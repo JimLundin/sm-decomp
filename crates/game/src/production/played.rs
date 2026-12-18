@@ -359,9 +359,10 @@ impl State {
         let inputs = turn.inputs;
         let Passing { timing, admitted } = turn.passing;
         let room = self.ordinary_room(inputs)?;
-        let played = self.play_actors_and_samus((turn, *clock, progress), (content, rules))?;
-        let (player, mut enemies, health) = (played.player, played.enemies, played.health);
-        let (random, mut palette) = (played.inputs.random, played.inputs.palette);
+        let candidates = self.play_actors_and_samus((turn, *clock, progress), (content, rules))?;
+        let (player, mut enemies, health) =
+            (candidates.player, candidates.enemies, candidates.health);
+        let (random, mut palette) = (candidates.inputs.random, candidates.inputs.palette);
         let mut her = player.report;
         let uploads = samus::tiles(&her, content)?;
         samus_picture::publish_suit_colours(&her, &content.owner_sets, &mut palette)?;
@@ -587,13 +588,9 @@ impl State {
         .map_err(|refusal| match refusal {
             play::RunningRefusal::Population(fault) | play::RunningRefusal::Player(fault) => fault,
         })?;
-        let empty = station::Enemies::none(self.quake);
-        let enemies = turn
-            .population
-            .map(station::Enemies::from_owner)
-            .unwrap_or(empty);
-        let player = turn.player.unwrap_or(samus::RoomTurn::held(&self.samus));
-        let health = self.health_frame(enemies.contact(), rules);
+        let enemies = station::Enemies::from_turn(turn.population, self.quake);
+        let player = samus::RoomTurn::from_turn(turn.player, &self.samus);
+        let health = self.health_frame(turn.encounter.hit, rules);
         Ok(OrdinaryCandidates {
             player,
             enemies,
@@ -757,7 +754,7 @@ impl State {
         (content, rules): (&Content, &Rules),
     ) -> Result<PassageCandidates, Fault> {
         let turn = play::PassageCut {
-            doors: self.passage.doors.clone(),
+            doors: &self.passage.doors,
             work: passing.timing.work_begun,
             fade: passing.timing.work_done,
             start: self.samus.movement.position,
@@ -783,14 +780,9 @@ impl State {
         .map_err(|refusal| match refusal {
             play::PassageRefusal::Population(fault) | play::PassageRefusal::Export(fault) => fault,
         })?;
-        let empty = station::Enemies::none(self.quake);
-        let enemies = turn
-            .population
-            .map(station::Enemies::from_owner)
-            .unwrap_or(empty);
         Ok(PassageCandidates {
-            exports: turn.export.candidate,
-            enemies,
+            exports: turn.export,
+            enemies: station::Enemies::from_turn(turn.population, self.quake),
             inputs: turn.inputs,
         })
     }

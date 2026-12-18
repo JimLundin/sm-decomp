@@ -15,7 +15,7 @@ pub use brightening::{BrighteningTurn, admitted_brightening_turns};
 pub use entry::RoomEntry;
 pub use passage_jump::{JumpHistoryVisit, passage_jump_history};
 pub use passage_population::{
-    DoorExport, DoorExportReceipt, PassageCandidates, PassageCut, PassageOutcome, PassageRefusal,
+    DoorExport, PassageCandidates, PassageCut, PassageOutcome, PassageRefusal,
 };
 pub use population::{
     ContactGeometry, FrameStartBlocking, OwnerCandidate, PlayerPresence, PopulationEncounter,
