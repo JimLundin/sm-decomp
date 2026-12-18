@@ -27,7 +27,15 @@ pub struct ShaftOverlay;
 impl ShaftOverlay {
     #[must_use]
     pub fn publish(video: &mut Video, content: &Shaft) -> Option<()> {
-        room::shaft_overlay(video, &content.overlay)
+        room::shaft_overlay(video, &content.overlay, super::RoomDisplay::Encode)
+    }
+
+    pub(super) fn install(
+        video: &mut Video,
+        content: &Shaft,
+        display: super::RoomDisplay,
+    ) -> Option<()> {
+        room::shaft_overlay(video, &content.overlay, display)
     }
 }
 
