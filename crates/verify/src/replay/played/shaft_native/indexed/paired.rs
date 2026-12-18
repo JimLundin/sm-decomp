@@ -26,6 +26,8 @@ impl Witness {
             self.ordinary_turns = self.ordinary_turns.saturating_add(1);
         }
         let previous_dust = self.right.samus.appearance.dust;
+        let before = self.right.room_video.video.batch.oam;
+        let used = self.right.room_video.video.batch.sprites;
         let right_output = self
             .right
             .step_with_shaft_picture_sink(
@@ -44,14 +46,26 @@ impl Witness {
         if self.right.samus.appearance.dust != previous_dust {
             self.dust_changes = self.dust_changes.saturating_add(1);
         }
-        if cut == 239
-            && (left.room_video.pending_platform().is_none()
-                || self.right.room_video.pending_platform().is_some()
-                || left.room_video.video.batch.oam == self.right.room_video.video.batch.oam)
+        // The shaft visit starts this span. The ordinary HUD writer queues BG tiles,
+        // so the held shaft batch keeps both OAM banks and its sprite position.
+        let video = &self.right.room_video;
+        if cut >= 239
+            && (video.pending_platform().is_some()
+                || video.video.batch.oam != before
+                || video.video.batch.sprites != used)
         {
             return Err(data_failure(
                 Some(cut),
-                "shaft sink did not discard the pending picture",
+                "discarded shaft picture wrote the batch",
+            ));
+        }
+        if cut == 239
+            && (left.room_video.pending_platform().is_none()
+                || left.room_video.video.batch.oam == video.video.batch.oam)
+        {
+            return Err(data_failure(
+                Some(cut),
+                "enabled shaft picture did not write the batch",
             ));
         }
         compare(cut, left, &self.right, output, &right_output)
