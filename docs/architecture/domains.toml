@@ -795,3 +795,7 @@ needs = [
     "S1", "S2", "S4", "S5", "CAM", "H1", "H2", "P1", "W1", "W2", "C1", "B8", "R1", "R2", "R2a", "R3",
     "E1", "E2", "E3", "E4", "A1", "AF0", "AF1", "AF2", "AF3", "AF4a", "AF5", "V3",
 ]
+
+[[model]]
+name = "actor-shutter"
+crate = "actors"

@@ -173,6 +173,7 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
             mini_map: hud::MiniMapPower::On,
         },
         station: station::State {
+            supplementary: actors::SupplementaryActors::empty(),
             actors: actors::ceres::StationActors::new(
                 doors
                     .into_iter()
@@ -946,4 +947,132 @@ fn checkpoint_keeps_semantic_light_independent_of_held_registers() {
         crate::exact::light::read(&video.video.committed),
         Some(ScreenLight::FULL)
     );
+}
+
+#[test]
+fn selected_population_commits_the_supplementary_turn_once() {
+    let fixture = actors::PopulationEntry {
+        family: actors::ActorFamily::Supplementary(actors::SupplementaryEntry::Shutter),
+        place: Pair {
+            x: Wrapping(80),
+            y: Wrapping(108),
+        },
+    };
+    let (mut room, mut video, mut content) = supplementary_fixture(fixture);
+    let progress = Progress::default();
+    let rules = rules();
+    let clock = clock();
+    room.load_whole_at_seed(
+        (&mut video, clock, &progress),
+        types::DoorwayId(0),
+        (&content, &rules),
+    )
+    .unwrap();
+    assert_eq!(room.station.supplementary.blocking().len(), 1);
+    room.passage.doors = Doors::Play;
+    room.samus.movement.pose.facing = types::Facing::Right;
+    room.samus.movement.choices = player::movement::Choices::starting_in(room.samus.movement.pose);
+    room.samus.figure.pose = room.samus.movement.pose;
+    room.samus.movement.position.x = types::fixed(Wrapping(67), 0);
+    room.samus.movement.run.way = types::Side::Right;
+    room.samus.movement.run.speed = types::fixed(Wrapping(2), 0);
+    let at = room.samus.movement.position.x;
+
+    let inputs = inputs(types::button::RIGHT);
+    let passing = passing();
+    let hud = hud_frame();
+    let cut = |inputs| Frame {
+        inputs,
+        passing: &passing,
+        hud: &hud,
+    };
+    let admit = |room, video, content| {
+        crate::production::RoomAdmission::new((&room, &video), content, rules.clone())
+            .unwrap()
+            .admit((room, Box::new(video), None, clock, progress.clone()))
+            .unwrap()
+    };
+    let mut live = admit(room.clone(), video.clone(), content.clone());
+    use player::appearance::AppearanceContent as _;
+    content.appearance = AppearanceContent::new(
+        Vec::new(),
+        content.appearance.paces().clone(),
+        content.appearance.pulse_colours().clone(),
+    )
+    .unwrap();
+    let mut refused = admit(room, video, content);
+    let before = refused.save().unwrap();
+    assert!(
+        refused
+            .advance(crate::production::SceneFrame::Played(cut(&inputs).into()).into())
+            .is_err()
+    );
+    assert_eq!(refused.save().unwrap(), before);
+    let saved = live.save().unwrap();
+    let mut restored = live.restore_from(&saved).unwrap();
+    let offered = |production: &mut crate::production::Production| {
+        let output = production
+            .advance(crate::production::SceneFrame::Played(cut(&inputs).into()).into())
+            .unwrap();
+        let Some(crate::production::SceneOutputs::Played(room)) = output.scene else {
+            panic!("expected selected room output");
+        };
+        (
+            room.room.station.population_sounds,
+            room.room.movement.unwrap().position_after_moves.x,
+        )
+    };
+    let click = sound::Offer {
+        cue: sound::CueId::Door,
+        allowance: sound::CueAllowance::One,
+        permission: sound::OfferPermission::Enabled,
+    };
+    assert_eq!(offered(&mut live), (vec![click], at));
+    assert_eq!(offered(&mut restored), (vec![click], at));
+    assert_eq!(live.save().unwrap(), restored.save().unwrap());
+    let opened = live.save().unwrap();
+    let mut restored = live.restore_from(&opened).unwrap();
+    let (clicks, to) = offered(&mut restored);
+    assert!(clicks.is_empty());
+    assert!(to.0 > at.0, "{to:?} stands at the former Shutter");
+}
+
+fn supplementary_fixture(
+    fixture: actors::PopulationEntry,
+) -> (State, super::room_video::RoomVideo, Content) {
+    let mut content = content();
+    let mut room = grounded();
+    let world = &content.rooms.world;
+    let mut destination = world.room(room.passage.room.id).unwrap().clone();
+    destination.default.level = vec![data::level::Block::default(); 256];
+    destination.default.scrolls = vec![data::level::ScrollArea::Green];
+    content.rooms.world =
+        data::assets::world::World::new(vec![destination], world.doorways().cloned().collect())
+            .unwrap();
+    content.loader = crate::content::loader::loader_content(
+        &content.rooms,
+        content.loader.flashbacks.clone(),
+        |_| None,
+    )
+    .unwrap();
+    content.loader.her.beams.push(rooms::loader::BeamColours {
+        switched_on: types::Set::default(),
+        colours: render::SeenColours([render::Colour::BLACK; render::SEEN_COLOURS]),
+    });
+    content.loader.tilesets.insert(
+        rooms::loader::TilesetId(0),
+        rooms::loader::Tileset {
+            colours: render::TileColours([render::RowColours([render::Colour::BLACK; 16]); 8]),
+        },
+    );
+    content
+        .loader
+        .rooms
+        .get_mut(&rooms::loader::RoomId(room.passage.room.id.0))
+        .unwrap()
+        .usual
+        .population
+        .push(fixture);
+    room.station.stage = Stage::Calm;
+    (room, super::room_video::RoomVideo::default(), content)
 }
