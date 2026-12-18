@@ -384,45 +384,58 @@ impl State {
         let Passing { timing, admitted } = turn.passing;
         let room = self.ordinary_room(inputs)?;
         let candidates = self.play_actors_and_samus((turn, *clock, progress), (content, rules))?;
-        let (player, mut enemies, health) =
-            (candidates.player, candidates.enemies, candidates.health);
-        let (random, mut palette) = (candidates.inputs.random, candidates.inputs.palette);
-        let mut her = player.report;
-        let uploads = samus::tiles(&her, content)?;
-        samus_picture::publish_suit_colours(&her, &content.owner_sets, &mut palette)?;
-        let mut samus = her.samus;
-        let pad_and_cover = self.station.pad(&mut samus, rules);
-        let camera =
-            self.follow_room_player(player.camera, &samus, (&room, inputs.camera_frame, rules))?;
-        let (body, shaft_picture) = self.play_body_picture(
-            (&her, health, camera.position()),
-            (&enemies, *timing),
-            (inputs, content),
-        )?;
-        let (hud_state, hud_outputs) = self.hud_frame(
-            (*clock, progress),
-            (
-                &warning::countdown_input(turn.hud, enemies.warning.as_ref())?,
-                hud::PostMoveHud {
-                    pose: samus.pose,
-                    position_before_pose_fit: player.early_map_position,
-                    energy: health.state.energy.whole,
+        let OrdinaryCandidates {
+            player,
+            enemies,
+            health,
+            inputs:
+                station::OwnerInputs {
+                    random,
+                    mut palette,
                 },
-            ),
-            (content, rules),
-        )?;
+        } = candidates;
+        let uploads = samus::tiles(&player.report, content)?;
+        samus_picture::publish_suit_colours(&player.report, &content.owner_sets, &mut palette)?;
+        let mut candidate = frame::OrdinaryCandidate {
+            movement: player.report.samus,
+            player,
+            pad_and_cover: self.station.pad_and_cover,
+            enemies,
+            health,
+            palette,
+        };
+        let mut receivers = frame::OrdinaryReceivers {
+            state: self,
+            turn,
+            clock: *clock,
+            progress,
+            room: &room,
+            content,
+            rules,
+        };
+        let samples = play::ordinary_samples(&mut receivers, &mut candidate)?;
         let clock_picture =
-            room_video.draw_clock(content, hud_outputs.countdown.picture, *timing)?;
-        let mut quake = ridley::flyby_effects(&enemies, &mut samus, content, &mut palette)?;
-        let reach =
-            self.late_shaft_turn(&mut enemies, (&mut her, &mut samus), (inputs, content))?;
-        let draw_shake = effects::quake::drawn_offset(quake, effects::quake::Time::Running);
-        let shaken = quake::update(&mut quake)?;
-        let doors = self.export_played_doors(
-            (turn.passing, content, rules),
-            (&her, &hud_state),
-            (&samus, &camera, &palette),
-        )?;
+            room_video.draw_clock(content, samples.hud_outputs().countdown.picture, *timing)?;
+        let play::OrdinaryDoors {
+            camera,
+            body: (body, shaft_picture),
+            hud_state,
+            hud_outputs,
+            quake,
+            draw_shake,
+            shaken,
+            reach,
+            doors,
+        } = play::ordinary_doors(&mut receivers, &mut candidate, samples)?;
+        let frame::OrdinaryCandidate {
+            player,
+            movement: samus,
+            pad_and_cover,
+            mut enemies,
+            health,
+            ..
+        } = candidate;
+        let mut her = player.report;
 
         let picture = shaft::composition::PictureFrame {
             view: camera.position(),
@@ -506,8 +519,8 @@ impl State {
         samus: &player::movement::Samus,
         (room, input, rules): (&::camera::Room, CameraFrame, &Rules),
     ) -> Result<::camera::Camera, Fault> {
-        let held = super::camera_semantic::subject(samus, None);
-        let subject = player.unwrap_or(held);
+        let subject =
+            play::room_camera_subject(player, || super::camera_semantic::subject(samus, None));
         let frame = super::camera_semantic::frame(subject, room, input);
         camera::follow(self.camera, &rules.camera, &frame)
     }
@@ -701,18 +714,21 @@ impl State {
                     mut palette,
                 },
         } = self.passage_population(passing, (*clock, progress), (content, rules))?;
-        let her = exports.scene.her;
         let view = exports.scene.camera;
-        let mut drawn = self.samus.clone();
-        drawn.movement.position = her;
-        let jump_visit = play::passage_jump_history(
-            &self.passage.doors,
-            passing.timing.work_begun,
-            &exports.report,
+        let play::PassageSamples {
+            drawn,
+            pad: pad_and_cover,
+            hud: out_of_play,
+        } = play::passage_samples(
+            &mut frame::PassageReceivers {
+                state: self,
+                passing,
+                held: JumpButton::of(inputs.held),
+                rules,
+            },
+            self.samus.clone(),
+            &exports,
         );
-        passage::write_jump_history(&mut drawn, jump_visit, JumpButton::of(inputs.held));
-        let pad_and_cover = self.passage_pad(&mut drawn.movement, &exports.report, rules);
-        let out_of_play = hud::out_of_play(&exports.report);
         let countdown = self.hud.countdown.passage_picture(out_of_play.doors_draw);
         let clock_picture = room_video.draw_clock(content, countdown, passing.timing)?;
         self.prepare_passage_shaft_picture(
