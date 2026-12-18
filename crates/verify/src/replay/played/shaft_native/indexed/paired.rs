@@ -45,8 +45,6 @@ impl Witness {
         if self.right.samus.appearance.dust != previous_dust {
             self.dust_changes = self.dust_changes.saturating_add(1);
         }
-        // The shaft visit starts this span. The ordinary HUD writer queues BG tiles,
-        // so the held shaft batch keeps both OAM banks and its sprite position.
         let video = &self.right.room_video;
         if cut >= 239
             && (video.pending_platform().is_some()
@@ -97,12 +95,12 @@ fn compare(
         fields!("state.station.escape_shaft", left, right; actor_clocks, effects);
     }
     fields!("state", left, right;
-        samus, health, hud, camera, progress, passage, station, quake, frame,
+        samus, health, hud, camera, exposure, progress, passage, station, quake, frame,
         play_time, shaft_sound, arrival, palette,
     );
     fields!("output", output, paired;
         movement, sounds, contact, doors, health, hud, early_map_position,
-        ceres_doors, shaft_actors, shaft_sound_offer, blackout_handoff, next_mode, quake,
+        station.ceres_doors, station.shaft_actors, station.shaft_sound_offer, station.elevator_reach, next_mode, quake,
     );
     Ok(())
 }
