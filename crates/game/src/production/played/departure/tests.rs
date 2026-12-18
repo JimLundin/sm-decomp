@@ -59,7 +59,7 @@ fn checkpoint_restores_tank_progress_and_asks_for_the_next_fill() {
     }];
     let first_output = first.advance(pickup.as_slice().into()).unwrap();
     let checkpoint = first.save().unwrap();
-    let mut restored = Production::restore(&checkpoint, Default::default(), rules).unwrap();
+    let mut restored = Production::restore(&checkpoint, Content::default(), rules).unwrap();
     assert_eq!(restored.world(), first.world());
     let fill = |energy| Bus {
         progress: Some(session::progress::Asked::FillEnergy(

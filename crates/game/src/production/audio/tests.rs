@@ -26,7 +26,7 @@ fn a_frame_offers_then_serves_and_the_service_presents_the_offered_cue() {
             }
             .into()
         ),
-        Ok(Default::default())
+        Ok(crate::production::Bus::default())
     );
     let state = production.transport().unwrap();
     assert_eq!(
