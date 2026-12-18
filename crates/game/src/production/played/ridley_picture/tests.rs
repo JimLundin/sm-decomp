@@ -62,7 +62,7 @@ fn the_content_keeps_the_babys_palette_and_refuses_one_the_writer_would_or_in() 
 
 #[test]
 fn without_ridley_only_her_picture_is_written() {
-    let mut room = state(Vec::new());
+    let room = state(Vec::new());
     let mut lone = SpriteDraw::default();
     lone.lone(Pair { x: 0, y: 0 }, SpriteAttributes::default());
     let samus = crate::production::played::samus_picture::BodyDraws(vec![(
