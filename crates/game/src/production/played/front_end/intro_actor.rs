@@ -21,13 +21,13 @@ impl TurnOwners<'_> {
 }
 
 #[derive(Clone, Copy)]
-pub(super) struct ActorBeat {
-    pub(super) parity: Parity,
+pub(in crate::production) struct ActorBeat {
+    pub(in crate::production) parity: Parity,
     appearance: AppearanceObservations,
 }
 
 impl ActorBeat {
-    pub(super) fn new(count: u16, answers: &impl Answers) -> Self {
+    pub(in crate::production) fn new(count: u16, answers: &impl Answers) -> Self {
         Self {
             parity: crate::production::played::frame::parity(count),
             appearance: AppearanceObservations {
@@ -90,17 +90,17 @@ pub struct Battle {
 }
 
 #[derive(Clone, Copy)]
-pub(super) struct FightWork {
-    pub(super) participation: scenes::intro::SamusTurn,
-    pub(super) dissolve: u16,
-    pub(super) returning: flashback::ReturnDissolve,
-    pub(super) parity: Parity,
+pub(in crate::production) struct FightWork {
+    pub(in crate::production) participation: scenes::intro::SamusTurn,
+    pub(in crate::production) dissolve: u16,
+    pub(in crate::production) returning: flashback::ReturnDissolve,
+    pub(in crate::production) parity: Parity,
 }
 
-pub(super) struct FightTurn {
-    pub(super) reply: FightReply,
-    pub(super) flash: Option<flashback::FlashRow>,
-    pub(super) sounds: Vec<super::Sound>,
+pub(in crate::production) struct FightTurn {
+    pub(in crate::production) reply: FightReply,
+    pub(in crate::production) flash: Option<flashback::FlashRow>,
+    pub(in crate::production) sounds: Vec<super::Sound>,
 }
 
 impl Battle {
@@ -294,7 +294,7 @@ impl Actors {
         }
     }
 
-    pub(super) fn equip(&mut self, equipment: Equipment) -> Result<(), Fault> {
+    pub(in crate::production) fn equip(&mut self, equipment: Equipment) -> Result<(), Fault> {
         let change = EquipmentChange {
             missiles: Stock {
                 count: equipment.missiles,
@@ -323,7 +323,11 @@ impl Actors {
         Ok(())
     }
 
-    pub(super) fn start(&mut self, height: i16, content: &ActorsContent) -> Result<(), Fault> {
+    pub(in crate::production) fn start(
+        &mut self,
+        height: i16,
+        content: &ActorsContent,
+    ) -> Result<(), Fault> {
         let room = self.rooms.as_mut().ok_or(Fault::ActorUnstarted)?;
         room.start(
             rooms::Start::Fight,
@@ -349,7 +353,10 @@ impl Actors {
         Ok(())
     }
 
-    pub(super) fn start_discovery(&mut self, content: &ActorsContent) -> Result<(), Fault> {
+    pub(in crate::production) fn start_discovery(
+        &mut self,
+        content: &ActorsContent,
+    ) -> Result<(), Fault> {
         let room = self.rooms.as_mut().ok_or(Fault::ActorUnstarted)?;
         let discovery = super::DiscoveryRoom::start(room, content)?;
         self.battle = None;
@@ -357,7 +364,7 @@ impl Actors {
         Ok(())
     }
 
-    pub(super) fn discovery_turn(
+    pub(in crate::production) fn discovery_turn(
         &mut self,
         frame: intro_discovery::Frame,
         beat: ActorBeat,
@@ -387,15 +394,15 @@ impl Actors {
     ) -> Result<FightTurn, Fault> {
         let dissolve = scenes::intro::return_dissolve(frame.requests());
         let turn = FightWork {
-            participation: frame.state().fight.into(),
+            participation: frame.samus_turn(),
             dissolve: frame.state().dissolve,
             returning: dissolve,
-            parity: scenes::intro::opposite_encounter_parity(beat.parity),
+            parity: scenes::intro::encounter_parity(beat.parity),
         };
         self.fight_turn(turn, (movie, beat), content)
     }
 
-    pub(super) fn fight_turn(
+    pub(in crate::production) fn fight_turn(
         &mut self,
         turn: FightWork,
         (movie, beat): (Set<ControllerButton>, ActorBeat),
