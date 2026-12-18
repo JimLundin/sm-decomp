@@ -148,8 +148,8 @@ name = "running-camera-reads-carried-position"
 rule = "world-camera/FollowingHer"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = "let frame = super::camera_semantic::frame(subject, &room, inputs.camera_frame);"
-after = "let subject = ::camera::Samus { position: self.samus.movement.position, ..subject };\n        let frame = super::camera_semantic::frame(subject, &room, inputs.camera_frame);"
+before = "let frame = super::camera_semantic::frame(subject, room, input);"
+after = "let subject = ::camera::Samus { position: self.samus.movement.position, ..subject };\n        let frame = super::camera_semantic::frame(subject, room, input);"
 case = "played chain-any-0003-DFD7 6 15"
 
 [[fault]]
