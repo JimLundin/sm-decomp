@@ -1,4 +1,5 @@
 use crate::state::{Destination, RunSnapshot};
+use serde::{Deserialize, Serialize};
 use types::options::{FileBegins, Settings};
 
 #[must_use]
@@ -12,7 +13,7 @@ pub const fn file_begins(destination: Destination) -> Option<FileBegins> {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SavedStart {
     pub run: Box<RunSnapshot>,
     pub settings: Settings,

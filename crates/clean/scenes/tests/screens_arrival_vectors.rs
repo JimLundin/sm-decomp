@@ -17,7 +17,7 @@ use types::{Facing, Pair, Set, StationId};
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VectorFile {
-    vector: Vec<Vector>,
+    vector: Vec<toml::Table>,
 }
 
 #[derive(Deserialize)]
@@ -492,15 +492,49 @@ before = { stage = "FadingIn", level = 1, screen = "Shown", count = 0 }
 after = { stage = "FadingIn", level = 2, screen = "Shown", count = 0 }
 "#;
 
+// The `ASavedArrivalBegins` vectors run from the Options report through flow's envelope, so
+// flow's `screens_arrival_saved_vectors` test runs them; this one checks they cite only that entry.
+const SAVED_ENTRY: &str = "ASavedArrivalBegins";
+const SAVED_REPORT_KEY: &str = "report";
+
+fn is_saved_entry(table: &toml::Table) -> bool {
+    table.contains_key(SAVED_REPORT_KEY)
+}
+
 fn read_vectors(text: &str) -> Vec<Vector> {
-    let vectors = toml::from_str::<VectorFile>(text).unwrap().vector;
-    assert!(!vectors.is_empty());
-    let tables = text
+    let tables = toml::from_str::<VectorFile>(text).unwrap().vector;
+    assert_ne!(tables.len(), 0);
+    let headers = text
         .lines()
         .filter(|line| line.starts_with("[[vector]]"))
         .count();
-    assert_eq!(vectors.len(), tables);
-    vectors
+    assert_eq!(tables.len(), headers);
+    tables
+        .into_iter()
+        .filter(|table| !is_saved_entry(table))
+        .map(|table| toml::Value::Table(table).try_into().unwrap())
+        .collect()
+}
+
+#[test]
+fn the_saved_entry_vectors_cite_only_the_saved_entry() {
+    let text = vector_file::read("screens-arrival").unwrap();
+    let saved: Vec<toml::Table> = toml::from_str::<VectorFile>(&text)
+        .unwrap()
+        .vector
+        .into_iter()
+        .filter(is_saved_entry)
+        .collect();
+    assert_ne!(saved.len(), 0);
+    for table in saved {
+        let entries = table["entries"].as_array().unwrap();
+        assert_eq!(
+            entries,
+            &[toml::Value::from(SAVED_ENTRY)],
+            "{}",
+            table["id"]
+        );
+    }
 }
 
 fn vectors() -> Vec<Vector> {
