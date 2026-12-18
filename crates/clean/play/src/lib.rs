@@ -3,10 +3,25 @@
 mod after_door;
 mod brightening;
 mod entry;
+mod passage_population;
+mod population;
 mod running_frame;
+mod running_population;
 
 pub use after_door::{ActorsAfterDoor, actors_after_door_report};
 pub use brightening::{BrighteningTurn, admitted_brightening_turns};
 pub use entry::RoomEntry;
+pub use passage_population::{
+    DoorExport, DoorExportReceipt, PassageCandidates, PassageCut, PassageOutcome, PassageRefusal,
+};
+pub use population::{
+    ContactGeometry, FrameStartBlocking, OwnerCandidate, PlayerPresence, PopulationEncounter,
+    PopulationHit, PopulationOffer, PopulationOpportunity, PopulationReceipt, PopulationTurn,
+    PopulationView,
+};
 pub use running_frame::{EarlyMiniMap, Player, PlayerTurn, Running, RunningFrame};
+pub use running_population::{
+    EncounteredPlayerTurn, RunningCandidates, RunningCut, RunningOutcome, RunningRefusal,
+    ScheduledTurn,
+};
 pub use save_files::SavedStart;
