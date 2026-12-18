@@ -81,3 +81,19 @@ starts = [true, true]
 fade_steps = [true, true]
 actor_increments = [5, 5]
 finished = [true, true]
+
+[[brightening]]
+id = "C-start-holds-shade"
+entries = ["BrighteningActorTurn"]
+source = "constructed"
+start = true
+fade_step = false
+order = ["Actors"]
+
+[[brightening]]
+id = "C-continuation-steps-fade"
+entries = ["BrighteningActorTurn"]
+source = "constructed"
+start = false
+fade_step = true
+order = ["Fade"]
