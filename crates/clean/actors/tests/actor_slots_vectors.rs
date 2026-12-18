@@ -143,20 +143,29 @@ impl Pass {
         pool.take_turns(|_, occupant| {
             let script = self.turns.get(&occupant);
             visits.push(occupant.clone());
-            let Some(script) = script else {
-                return Turned {
-                    stays: Some(occupant),
-                    arrivals: Vec::new(),
-                };
-            };
-            let leaves = script.leaves.is_set();
-            assert!(!(leaves && script.becomes.is_some()));
-            Turned {
-                stays: (!leaves).then(|| script.becomes.clone().unwrap_or(occupant)),
-                arrivals: script.arrivals.clone(),
-            }
+            scripted_turn(occupant, script)
         });
         visits
+    }
+}
+
+fn scripted_turn(occupant: String, script: Option<&Scripted>) -> Turned<String, Vec<String>> {
+    let Some(script) = script else {
+        return Turned {
+            stays: Some(occupant),
+            arrivals: Vec::new(),
+        };
+    };
+    let leaves = script.leaves.is_set();
+    assert!(!(leaves && script.becomes.is_some()));
+    let stays = if leaves {
+        None
+    } else {
+        Some(script.becomes.clone().unwrap_or(occupant))
+    };
+    Turned {
+        stays,
+        arrivals: script.arrivals.clone(),
     }
 }
 
