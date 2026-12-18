@@ -250,7 +250,7 @@ fn check_constructed_release(
     advance: impl FnOnce(
         &mut super::front_end::State,
         &mut super::Cartridge,
-    ) -> Vec<super::front_end::Sound>,
+    ) -> super::front_end::FrameReport,
 ) {
     use game::production::played::intro_rooms::DemoPad;
     use hud::Selection;
@@ -384,9 +384,9 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
         let frame = discovery_frame(observed.ending, controller, &run.admitted.scenes, &answers);
         let advance =
             |state: &mut super::front_end::State, cartridge: &mut super::Cartridge| match state
-                .step_with_cartridge(cartridge, &run.admitted.format, &frame)
+                .step_with_cartridge_report(cartridge, &run.admitted.format, &frame)
             {
-                Ok(sound) => sound,
+                Ok(report) => report,
                 Err(fault) => panic!("discovery production cut {cut}: {fault:?}"),
             };
         let releases_control =
@@ -395,21 +395,16 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
             check_constructed_release(&run, cut, advance);
             releases += 1;
         }
-        let sound = advance(&mut run.owners.state, &mut run.owners.cartridge);
+        let report = advance(&mut run.owners.state, &mut run.owners.cartridge);
         for continuation in restored.iter_mut().chain(restored_release.iter_mut()) {
             let super::Continuation {
                 state, cartridge, ..
             } = continuation;
-            assert!(advance(state, cartridge) == sound, "sound at {cut}");
+            assert_eq!(advance(state, cartridge), report, "report at {cut}");
             assert_eq!(*continuation, run.owners, "front end at {cut}");
         }
         let discovery =
             checked_discovery_room(observed, *cuts.start(), &run.owners.state, &mut scenes);
-        let publication = if finished || cut == *cuts.start() {
-            Some(discovery.publication.as_ref().unwrap())
-        } else {
-            None
-        };
         witness
             .check(
                 discovery::NativeCut {
@@ -419,10 +414,10 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
                 discovery::WitnessFrame {
                     state: discovery.encounter(),
                     scene: art,
-                    publication,
+                    publication: report.discovery.as_ref(),
                     cut,
                 },
-                &sound,
+                &report.sounds,
             )
             .unwrap();
         recorded_interruptions += usize::from(!discovery::completed(&previous, &current));

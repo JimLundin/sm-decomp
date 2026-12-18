@@ -63,6 +63,7 @@ impl Screens {
             screens,
             FrameReport {
                 sounds: stepped.sounds,
+                discovery: stepped.discovery,
                 ceres_flight,
                 mode,
             },

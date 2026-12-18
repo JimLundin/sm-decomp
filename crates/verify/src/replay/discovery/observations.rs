@@ -1,6 +1,12 @@
 use super::{DiscoveryOrder, DiscoveryState, ExpectedCut, FrameRecord, Observation, Pair, word};
 use actors::actor::Participation;
-use game::{intent::SpriteDraw, state::video::NmiBatch};
+use game::state::video::NmiBatch;
+use render::budget::Placing;
+use render::piece::PieceOffset;
+use render::sprite::{
+    SpriteClip, SpriteColourRow, SpriteColours, SpriteDrawRequest, SpriteFigure, SpriteLayer,
+    SpritePicture, SpritePiece, SpritePriority, SpriteRank, SpriteSize,
+};
 use scenes::clip;
 use scenes::discovery::{
     DiscoveryReply,
@@ -430,19 +436,34 @@ fn visible(
 pub(crate) fn draw(
     output: &super::Publication,
 ) -> Result<Option<(DiscoveryOrder, Vec<u8>)>, super::Outcome> {
-    let mut room = SpriteDraw::default();
-    room.lone(
-        Pair { x: 0, y: 0 },
-        data::spritemap::SpriteAttributes::default(),
-    );
-    let Some(draw) = output.sprites(&room) else {
+    let room_figure = SpriteFigure::new(vec![SpritePiece {
+        offset: PieceOffset::new(0, 0)
+            .ok_or_else(|| super::data_failure(None, "discovery room witness offset"))?,
+        size: SpriteSize::Small,
+        picture: SpritePicture::FIRST,
+        colour_row: SpriteColourRow::FIRST,
+        priority: SpritePriority::BEHIND_ALL,
+        flip: types::Flip::None,
+    }])
+    .ok_or_else(|| super::data_failure(None, "discovery room witness figure"))?;
+    let room = SpriteDrawRequest {
+        layer: SpriteLayer::Samus,
+        rank: SpriteRank::of::<0>(),
+        figure: &room_figure,
+        place: Pair { x: 0, y: 0 },
+        colours: SpriteColours::Own,
+        art_base: SpritePicture::FIRST,
+        placing: Placing::Lone,
+        clip: SpriteClip::Wraps,
+        window: None,
+    };
+    let Some(draw) = output.sprites(&[room]) else {
         return Ok(None);
     };
     let mut batch = NmiBatch::default();
     batch
-        .draw_sprites(render::budget::Placing::Wrapping, &draw)
+        .write_sprite_frame(&draw)
         .map_err(super::super::sprite_refusal(None))?;
-    batch.finalise_oam();
     let entries = batch
         .oam
         .low

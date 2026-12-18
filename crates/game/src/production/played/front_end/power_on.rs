@@ -27,6 +27,7 @@ pub(super) fn step(
             Ok((
                 State::PowerOn(boot),
                 FrameReport {
+                    discovery: None,
                     sounds: Vec::new(),
                     ceres_flight: None,
                     mode: Mode::PowerOn,

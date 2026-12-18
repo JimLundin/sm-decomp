@@ -1,3 +1,5 @@
+pub(crate) mod discovery;
+
 use crate::production::escape_departure::{Cinematics, Shaft, State as Escape};
 use crate::production::{
     AdmissionFault, OwnedState, ProductionContent, SceneContent, Selection, System,
