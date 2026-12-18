@@ -1,4 +1,9 @@
-use super::*;
+use super::{
+    ActorBeat, Actors, Answers, Content, ControllerButton, DiscoveryRequest, EncounterReplies,
+    Fault, FrameEnd, IntroEvent, IntroReport, MusicReply, Pending, PlayingIntro, Screen, Session,
+    Set, Sound, Stepped, actors_content, finished, heard, intro, intro_discovery, intro_script,
+    scene_mode, sounds,
+};
 use flow::modes::{FirstIntroWork, IntroAdmission, Mode, admit_intro_cut};
 use scenes::cut::CutEnd;
 use scenes::intro::{
@@ -51,32 +56,23 @@ impl PlayingIntro {
         let beat = ActorBeat::new(count, answers);
         let (report, drawn, directly_offered) = match self.pending.take() {
             Some(Pending::Timed(timed)) => {
-                self.timed(*timed, (work, beat), permissions, (context, answers))?
+                self.timed(*timed, (work, beat, permissions), (context, answers))?
             }
             Some(legacy) => {
                 self.pending = Some(legacy);
-                self.legacy((work, beat), permissions, context, answers)?
+                self.legacy((work, beat), permissions, (context, answers))?
             }
             None if permissions.new_work.offered() => {
                 let timed = TimedWork {
                     timing: IntroTiming {
                         scene: self.scene.intro.clone(),
-                        room: self
-                            .actors
-                            .battle
-                            .as_ref()
-                            .map(|_| scenes::intro::state::IntroRoom::Fight)
-                            .or(self
-                                .actors
-                                .discovery
-                                .as_ref()
-                                .map(|_| scenes::intro::state::IntroRoom::Discovery)),
+                        room: self.installed_room(),
                         work: IntroWork::AtRest,
                     },
                     pressed: Set::default(),
                     music: heard(answers)?,
                 };
-                self.timed(timed, (work, beat), permissions, (context, answers))?
+                self.timed(timed, (work, beat, permissions), (context, answers))?
             }
             None => (None, 0, Vec::new()),
         };
@@ -113,8 +109,7 @@ impl PlayingIntro {
         &mut self,
         (work, beat): (FrameEnd, ActorBeat),
         permissions: CutPermissions,
-        context: &Session<'_>,
-        answers: &impl Answers,
+        (context, answers): (&Session<'_>, &impl Answers),
     ) -> Result<PreparedOutput, Fault> {
         if !permissions.publication.offered() {
             return Ok((None, 0, Vec::new()));
@@ -136,8 +131,7 @@ impl PlayingIntro {
     fn timed(
         &mut self,
         mut work: TimedWork,
-        (completed, beat): (FrameEnd, ActorBeat),
-        permissions: CutPermissions,
+        (completed, beat, permissions): (FrameEnd, ActorBeat, CutPermissions),
         (context, answers): (&Session<'_>, &impl Answers),
     ) -> Result<PreparedOutput, Fault> {
         let starting =
@@ -196,39 +190,57 @@ impl PlayingIntro {
         events: Vec<IntroCutEvent<Picture>>,
         mut room_sounds: Vec<Sound>,
     ) -> Result<PreparedOutput, Fault> {
-        let mut offered = Vec::new();
-        let mut report = None;
+        let mut output = (None, 0, Vec::new());
         for event in events {
-            match event {
-                IntroCutEvent::Music(music) => offered.push(Sound::Music(music)),
-                IntroCutEvent::Scene(IntroEvent::EquipmentSet(equipment)) => {
-                    self.actors.equip(equipment).map_err(Fault::Intro)?
-                }
-                IntroCutEvent::Scene(IntroEvent::Click) => offered.push(Sound::IntroClick),
-                IntroCutEvent::RoomTurned(_) => offered.append(&mut room_sounds),
-                IntroCutEvent::Published(frame) => {
-                    self.scene.intro = frame.scene;
-                    frame.report.publish_colours(&mut self.scene.colours, None);
-                    self.publish_room(frame.room);
-                    let mut publication = frame.report;
-                    publication
-                        .events
-                        .retain(|event| *event != IntroEvent::Click);
-                    publication.music.clear();
-                    report = Some((publication, Vec::new()));
-                }
-                IntroCutEvent::InstallationRefused(_) | IntroCutEvent::RoomRefused(_) => {
-                    return Err(Fault::Intro(intro::Fault::IntroRoomTurn));
-                }
-                IntroCutEvent::Sampled { .. }
-                | IntroCutEvent::DrawAsked
-                | IntroCutEvent::Installed(_)
-                | IntroCutEvent::Scene(_)
-                | IntroCutEvent::RoomSound(_) => {}
-            }
+            self.receive_event(event, &mut room_sounds, &mut output)?;
         }
-        Ok((report, 0, offered))
+        Ok(output)
     }
+
+    fn installed_room(&self) -> Option<scenes::intro::state::IntroRoom> {
+        use scenes::intro::state::IntroRoom;
+        if self.actors.battle.is_some() {
+            return Some(IntroRoom::Fight);
+        }
+        self.actors.discovery.as_ref().map(|_| IntroRoom::Discovery)
+    }
+
+    fn receive_event(
+        &mut self,
+        event: IntroCutEvent<Picture>,
+        room_sounds: &mut Vec<Sound>,
+        output: &mut PreparedOutput,
+    ) -> Result<(), Fault> {
+        match event {
+            IntroCutEvent::Music(music) => output.2.push(Sound::Music(music)),
+            IntroCutEvent::Scene(IntroEvent::EquipmentSet(equipment)) => {
+                self.actors.equip(equipment).map_err(Fault::Intro)?
+            }
+            IntroCutEvent::Scene(IntroEvent::Click) => output.2.push(Sound::IntroClick),
+            IntroCutEvent::RoomTurned(_) => output.2.append(room_sounds),
+            IntroCutEvent::Published(frame) => {
+                self.scene.intro = frame.scene;
+                frame.report.publish_colours(&mut self.scene.colours, None);
+                self.publish_room(frame.room);
+                let mut publication = frame.report;
+                publication
+                    .events
+                    .retain(|event| *event != IntroEvent::Click);
+                publication.music.clear();
+                output.0 = Some((publication, Vec::new()));
+            }
+            IntroCutEvent::InstallationRefused(_) | IntroCutEvent::RoomRefused(_) => {
+                return Err(Fault::Intro(intro::Fault::IntroRoomTurn));
+            }
+            IntroCutEvent::Sampled { .. }
+            | IntroCutEvent::DrawAsked
+            | IntroCutEvent::Installed(_)
+            | IntroCutEvent::Scene(_)
+            | IntroCutEvent::RoomSound(_) => {}
+        }
+        Ok(())
+    }
+
     fn publish_room(&mut self, room: Option<scenes::intro::RoomPicture<Picture>>) {
         let Some(room) = room else {
             return;
@@ -272,7 +284,14 @@ impl Receiver<'_> {
         let returning = super::super::intro_actor::return_dissolve(
             turn.report.events.iter().filter_map(|event| match event {
                 IntroEvent::Flashback(request) => Some(*request),
-                _ => None,
+                IntroEvent::TextCleared
+                | IntroEvent::Click
+                | IntroEvent::EquipmentSet(_)
+                | IntroEvent::Discovery(_)
+                | IntroEvent::PictureSelected(_)
+                | IntroEvent::FlashingLightsBegin
+                | IntroEvent::Layout(_)
+                | IntroEvent::TextUpdates(_) => None,
             }),
         );
         let mut presentation = self
