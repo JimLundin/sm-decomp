@@ -131,21 +131,21 @@ impl Picture {
         &self,
         (room, video, clock, progress): (
             &played::State,
-            &game::state::video::Video,
+            &played::room_video::RoomVideo,
             played::frame::State,
             &Progress,
         ),
     ) -> Result<Vec<Observation>, Outcome> {
         let state = admitted_state(&room.station)
             .ok_or_else(|| data_failure(None, "held warning state"))?;
-        let mut fields = self.produced((room, video, progress), state, None)?;
+        let mut fields = self.produced((room, &video.video, progress), state, None)?;
         fields.extend(super::ceres_doors::actual(&room.station));
         fields.extend(super::quake::actual(room, None));
         fields.extend(super::frame::actual(clock));
         fields.extend(super::hud::countdown(room.hud.countdown));
         fields.push(super::hud::expiry_actual(hud::CountdownExpiry::NoExpiry));
         if let hud::Countdown::Begun(clock) = room.hud.countdown {
-            fields.extend(held_clock(&self.timer, room, clock)?);
+            fields.extend(held_clock(&self.timer, &video.clock_picture, clock)?);
         }
         Ok(fields)
     }
@@ -153,7 +153,7 @@ impl Picture {
     pub(crate) fn clock(
         &self,
         frame: &Frame<'_>,
-        room: &played::State,
+        picture: &played::clock_picture::ClockPicture,
     ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
         let Frame { current, cut, .. } = *frame;
         let bad = || data_failure(Some(cut), "Ceres countdown drawing");
@@ -175,13 +175,13 @@ impl Picture {
                 "clock.shadow",
                 shadow,
                 current.wram.get(native::SHADOW_OAM).ok_or_else(bad)?,
-                &room.clock_picture.prepared,
+                &picture.prepared,
             ),
             (
                 "clock.published",
                 published,
                 &current.oam,
-                &room.clock_picture.published,
+                &picture.published,
             ),
         ] {
             fields.push(named(field, i64::from(present)));
@@ -194,15 +194,15 @@ impl Picture {
 
 fn held_clock(
     timer: &data::assets::countdown::Figures,
-    room: &played::State,
+    picture: &played::clock_picture::ClockPicture,
     clock: hud::BegunCountdown,
 ) -> Result<Vec<Observation>, Outcome> {
     let (batch, pieces_drawn) = crate::replay::hud::countdown_drawn(timer, clock)
         .ok_or_else(|| data_failure(None, "held countdown drawing"))?;
     let expected = crate::replay::blackout::observe::oam_bytes(&batch.oam);
     Ok([
-        ("clock.shadow", &room.clock_picture.prepared),
-        ("clock.published", &room.clock_picture.published),
+        ("clock.shadow", &picture.prepared),
+        ("clock.published", &picture.published),
     ]
     .into_iter()
     .map(|(field, pieces)| {

@@ -67,13 +67,13 @@ impl LiveRoom {
                 countdown: TimerCentiseconds(timer.time_left.hundredths()),
             },
             picture: PreparedPicture {
-                timer_sprites: sprites(&room.clock_picture.prepared),
+                timer_sprites: sprites(&room_video.clock_picture.prepared),
             },
             light: room.arrival.arrival.brightness,
             published: BlackoutPicture {
                 light: crate::exact::light::read(&room_video.video.committed)
                     .ok_or(Fault::Picture)?,
-                timer_sprites: sprites(&room.clock_picture.published),
+                timer_sprites: sprites(&room_video.clock_picture.published),
             },
         }
         .admit()
@@ -81,7 +81,7 @@ impl LiveRoom {
             AdmissionFault::Light => Fault::Picture,
             AdmissionFault::Hold => Fault::State,
         })?;
-        publish(&mut scene, (room, room_video, clock), cut)?;
+        publish(&mut scene, (room_video, clock), cut)?;
         Ok(Self {
             scene,
             standing: None,
@@ -129,11 +129,11 @@ impl LiveRoom {
         let result = RoomPassResult {
             reach: Reach::NotReached,
             picture: PreparedPicture {
-                timer_sprites: sprites(&room.clock_picture.prepared),
+                timer_sprites: sprites(&room_video.clock_picture.prepared),
             },
         };
         let _ = grant.complete(result);
-        publish(&mut scene, (room, room_video, clock), cut)?;
+        publish(&mut scene, (room_video, clock), cut)?;
         self.scene = scene;
         self.standing = Some(standing);
         if self.awaits_blank() {
@@ -200,14 +200,14 @@ fn sprites(entries: &[[u8; 5]]) -> Vec<TimerSprite> {
 
 fn publish(
     scene: &mut BlackoutState,
-    (room, room_video, clock): (&played::State, &mut RoomVideo, played::frame::State),
+    (room_video, clock): (&mut RoomVideo, played::frame::State),
     cut: RoomCut,
 ) -> Result<(), Fault> {
     let mut counts = cut.counts();
     if cut.publication.requested() {
         scenes::blackout::advance(scene, &mut counts, Part::Published);
         if !matches!(scene.pass, WorkPass::Finished)
-            || scene.published.timer_sprites != sprites(&room.clock_picture.published)
+            || scene.published.timer_sprites != sprites(&room_video.clock_picture.published)
         {
             return Err(Fault::Picture);
         }
@@ -231,7 +231,7 @@ impl played::State {
     ) -> Result<(), Fault> {
         let mut live = self.blackout.take().ok_or(Fault::State)?;
         let mut scene = live.scene.clone();
-        let result = publish(&mut scene, (self, room_video, clock), cut);
+        let result = publish(&mut scene, (room_video, clock), cut);
         if result.is_ok() {
             live.scene = scene;
         }
