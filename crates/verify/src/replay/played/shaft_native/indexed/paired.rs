@@ -18,6 +18,12 @@ pub(in crate::replay::played) struct Witness {
     front: Option<FrontScrollEvidence>,
 }
 
+#[derive(Clone, Copy)]
+enum RoomRoute {
+    Ordinary,
+    Passage,
+}
+
 #[derive(Clone, Default)]
 struct FrontScrollEvidence {
     enabled: Scroll,
@@ -29,17 +35,16 @@ impl FrontScrollEvidence {
     fn compare(
         &mut self,
         cut: u64,
-        ordinary: bool,
+        route: RoomRoute,
         (seed, enabled, disabled): (Scroll, Scroll, Scroll),
     ) -> Result<(), Outcome> {
         if seed != disabled {
             return Err(data_failure(Some(cut), "discarded front scroll changed"));
         }
         if enabled != self.enabled && enabled != disabled {
-            let count = if ordinary {
-                &mut self.ordinary
-            } else {
-                &mut self.passage
+            let count = match route {
+                RoomRoute::Ordinary => &mut self.ordinary,
+                RoomRoute::Passage => &mut self.passage,
             };
             *count = count.saturating_add(1);
         }
@@ -60,10 +65,12 @@ impl Witness {
             &played::Outputs,
         ),
     ) -> Result<(), Outcome> {
-        let ordinary = self.right.passage.doors == Doors::Play && !self.right.arrival.preparing();
-        if ordinary {
+        let route = if self.right.passage.doors == Doors::Play && !self.right.arrival.preparing() {
             self.ordinary_turns = self.ordinary_turns.saturating_add(1);
-        }
+            RoomRoute::Ordinary
+        } else {
+            RoomRoute::Passage
+        };
         let previous_dust = self.right.samus.appearance.dust;
         let before = self.right_video.video.batch.oam;
         let used = self.right_video.video.batch.sprites;
@@ -102,7 +109,7 @@ impl Witness {
         if let Some(front) = &mut self.front {
             front.compare(
                 cut,
-                ordinary,
+                route,
                 (
                     before_scroll,
                     left_video.video.batch.registers.scroll[0],
