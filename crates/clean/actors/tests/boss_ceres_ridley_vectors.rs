@@ -33,10 +33,10 @@ const BODY_FADES_IN_MUSIC: MusicRequest = MusicRequest {
 };
 
 use actors::ceres::{
-    ActorPosition, ActorsFrame, FlybyRequests, FrameHit, FrameStart, HeadActor, HerPresence,
-    OverlayTurn, OwnTurns, PlacedWalls, RidleyColours, RidleyTurn, RoomActor, RumbleBurst,
-    RumbleParticle, ShakeUnderWay, ShownColours, StationActors, StationProgress, TurnResult,
-    VentTurn, WarningTurn,
+    ActorsFrame, FlybyRequests, FrameHit, FrameStart, HeadActor, HerPresence, OverlayTurn,
+    OwnTurns, PlacedWalls, RidleyColours, RidleyTurn, RoomActor, RumbleBurst, RumbleParticle,
+    ShakeUnderWay, ShownColours, StationActor, StationActors, StationProgress, TurnResult,
+    VentOrdinal, VentTurn, WarningTurn,
 };
 use actors::ceres::{
     AlternatingLook, Attack, Baby, BabyColours, BabyFigure, BabyLook, BabyRoutine, BeaconStep,
@@ -63,6 +63,7 @@ use actors::ceres::{
     FlybyTurn, FlybyWingBeat, FlybyZoom, GetawaySound, GetawayState, GetawayView, OutOfTheWay,
 };
 use actors::ceres::{GameFrames, QuakeRequest};
+use actors::slots::Slot;
 use enum_map::{Enum, enum_map};
 use render::{Colour, SeenColours};
 use serde::Deserialize;
@@ -3632,7 +3633,7 @@ struct VectorTurns<'a> {
 }
 
 impl VectorTurns<'_> {
-    fn turn_at(&self, at: ActorPosition) -> &OwnTurnRow {
+    fn turn_at(&self, at: Slot) -> &OwnTurnRow {
         static NOTHING: OwnTurnRow = OwnTurnRow {
             shake: None,
             hit: None,
@@ -3644,7 +3645,7 @@ impl VectorTurns<'_> {
             burst: None,
         };
         self.actors
-            .get(at.0)
+            .get(at.index())
             .and_then(|actor| actor.turn.as_ref())
             .unwrap_or(&NOTHING)
     }
@@ -3652,18 +3653,29 @@ impl VectorTurns<'_> {
 
 impl OwnTurns for VectorTurns<'_> {
     fn ridley(&mut self) -> RidleyTurn {
-        ridley_turn(self.turn_at(ActorPosition(0)))
+        ridley_turn(self.turn_at(Slot::FIRST))
     }
 
     fn warning(&mut self) -> WarningTurn {
-        warning_turn(self.turn_at(ActorPosition(0)))
+        warning_turn(self.turn_at(Slot::FIRST))
     }
 
     fn overlay(&mut self) -> OverlayTurn {
-        overlay_turn(self.turn_at(ActorPosition(0)))
+        overlay_turn(self.turn_at(Slot::FIRST))
     }
 
-    fn vent(&mut self, at: ActorPosition) -> VentTurn {
+    fn vent(&mut self, at: Slot, ordinal: VentOrdinal) -> VentTurn {
+        let vents_before = self
+            .actors
+            .iter()
+            .take(at.index())
+            .filter(|actor| actor.actor == ActorName::Vent)
+            .count();
+        assert_eq!(
+            usize::from(ordinal.get()),
+            vents_before,
+            "the vent's ordinal"
+        );
         VentTurn::Unmounted {
             touch: self.turn_at(at).hit.as_ref().map(touch),
         }
@@ -3692,32 +3704,34 @@ fn named_actor(name: ActorName) -> (ActorName, RoomActor) {
 }
 
 fn station_actors<T>(rows: &[T], build: impl Fn(&T) -> (ActorName, RoomActor)) -> StationActors {
-    let mut actors = StationActors::empty();
-    for (index, row) in rows.iter().enumerate() {
-        let (name, actor) = build(row);
-        match head_actor(name) {
-            Some(head) => {
-                assert_eq!(index, 0, "{name:?} heads the list");
-                actors.head = Some(head);
-            }
-            None => actors.rest.push(actor),
-        }
-    }
-    actors
+    let roster = rows
+        .iter()
+        .map(|row| {
+            let (name, actor) = build(row);
+            head_actor(name).map_or(StationActor::Room(actor), StationActor::Head)
+        })
+        .collect();
+    StationActors::new(roster).expect("a vector states an admitted roster")
 }
 
 fn actor_names(actors: &StationActors) -> Vec<ActorName> {
-    let head = actors.head.map(|head| match head {
-        HeadActor::Overlay => ActorName::Overlay,
-        HeadActor::Ridley => ActorName::Ridley,
-        HeadActor::Warning => ActorName::Warning,
-    });
-    head.into_iter()
-        .chain(actors.rest.iter().map(|actor| match actor {
-            RoomActor::Door(_) => ActorName::Door,
-            RoomActor::Vent => ActorName::Vent,
-        }))
+    actors
+        .occupied()
+        .map(|(_, actor)| match actor {
+            StationActor::Head(HeadActor::Overlay) => ActorName::Overlay,
+            StationActor::Head(HeadActor::Ridley) => ActorName::Ridley,
+            StationActor::Head(HeadActor::Warning) => ActorName::Warning,
+            StationActor::Room(RoomActor::Door(_)) => ActorName::Door,
+            StationActor::Room(RoomActor::Vent) => ActorName::Vent,
+        })
         .collect()
+}
+
+fn slot(ordinal: usize) -> Slot {
+    u8::try_from(ordinal)
+        .ok()
+        .and_then(StationActors::slot)
+        .expect("a station slot")
 }
 
 const fn size_row(start: ShakeStart) -> SizeRow {
@@ -3730,7 +3744,7 @@ const fn size_row(start: ShakeStart) -> SizeRow {
 fn turn_row(turn: &TurnResult) -> TurnRow {
     let colours: Vec<ShownName> = turn.colours.iter().map(shown_name).collect();
     TurnRow {
-        at: turn.at.0,
+        at: turn.at.index(),
         shake: turn.shake.map(size_row),
         drew: turn.drew.map(|number| format!("{number:04X}")),
         stage: turn.stage.map(stage_name),
@@ -3860,7 +3874,7 @@ impl StationVector {
         let started: Vec<usize> = turns
             .iter()
             .filter(|turn| turn.shake.is_some())
-            .map(|turn| turn.at.0)
+            .map(|turn| turn.at.index())
             .collect();
         if let Some(expected) = &after.started {
             compare(&mut failures, (id, "started"), expected, &started);
@@ -3893,21 +3907,18 @@ impl StationVector {
         expected: &[DoorLeftRow],
         (actors, turns): (&StationActors, &[TurnResult]),
     ) {
-        let first = usize::from(actors.head.is_some());
-        let doors: Vec<(usize, CeresDoor)> = actors
-            .rest
-            .iter()
-            .enumerate()
-            .filter_map(|(index, actor)| match actor {
-                RoomActor::Door(door) => Some((first.saturating_add(index), *door)),
-                RoomActor::Vent => None,
+        let doors: Vec<(Slot, CeresDoor)> = actors
+            .occupied()
+            .filter_map(|(at, actor)| match actor {
+                StationActor::Room(RoomActor::Door(door)) => Some((at, *door)),
+                StationActor::Room(RoomActor::Vent) | StationActor::Head(_) => None,
             })
             .collect();
         let id = self.id.as_str();
         compare(failures, (id, "doors"), &expected.len(), &doors.len());
         for ((at, door), row) in doors.iter().zip(expected) {
-            let turn = turns.iter().find(|turn| turn.at.0 == *at);
-            let field = format!("door {at}");
+            let turn = turns.iter().find(|turn| turn.at == *at);
+            let field = format!("door {}", at.ordinal());
             let (phase, step, wait) = phase_row(door.phase);
             compare(
                 failures,
@@ -3964,7 +3975,7 @@ impl StationVector {
         let after = &self.after;
         let shake = after.shake.map(|row| ShakeUnderWay {
             start: shake_start(row),
-            by: ActorPosition(row.by.expect("the shake under way names who started it")),
+            by: slot(row.by.expect("the shake under way names who started it")),
         });
         compare(failures, (id, "shake"), &shake, &frame.shake);
         let hit = after.hit.as_ref().map(|row| FrameHit {
@@ -3973,7 +3984,7 @@ impl StationVector {
                 push: PushFrames::new(row.push).expect("a push of at most 45 frames"),
             },
             worth: row.worth,
-            by: ActorPosition(row.by),
+            by: slot(row.by),
         });
         compare(failures, (id, "hit"), &hit, &frame.hit);
         compare(failures, (id, "goal"), &after.goal, &frame.goal);
@@ -4036,10 +4047,12 @@ impl RoomsVector {
 
 #[test]
 fn the_actors_list_saves_and_restores() {
-    let mut actors = StationActors::empty();
-    actors.head = Some(HeadActor::Ridley);
-    actors.rest.push(any_door());
-    actors.rest.push(RoomActor::Vent);
+    let actors = StationActors::new(vec![
+        StationActor::Head(HeadActor::Ridley),
+        StationActor::Room(any_door()),
+        StationActor::Room(RoomActor::Vent),
+    ])
+    .expect("an admitted roster");
     let saved = toml::to_string(&actors).unwrap();
     assert_eq!(toml::from_str::<StationActors>(&saved).unwrap(), actors);
 }

@@ -2,7 +2,7 @@ use std::cmp::Reverse;
 
 use serde::{Deserialize, Serialize};
 
-use crate::ceres::actors::ActorPosition;
+use crate::slots::Slot;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoomPoint {
@@ -270,7 +270,7 @@ pub enum ShaftPictureOrder {
     Overlay,
     Dust,
     Body(BodyChoice),
-    Vent(ActorPosition),
+    Vent(Slot),
     HeldBody,
 }
 

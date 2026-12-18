@@ -20,6 +20,8 @@ pub struct Family {
 pub struct Slot(u8);
 
 impl Slot {
+    pub const FIRST: Self = Self(0);
+
     #[must_use]
     pub const fn ordinal(self) -> u8 {
         self.0
@@ -71,8 +73,27 @@ impl<T, const N: usize> Slots<T, N> {
     }
 
     #[must_use]
+    pub fn slot(ordinal: u8) -> Option<Slot> {
+        Self::slots().nth(usize::from(ordinal))
+    }
+
+    #[must_use]
     pub const fn places(&self) -> &[Option<T>; N] {
         &self.places
+    }
+
+    #[must_use]
+    pub fn get(&self, slot: Slot) -> Option<&T> {
+        self.places.get(slot.index())?.as_ref()
+    }
+
+    pub fn get_mut(&mut self, slot: Slot) -> Option<&mut T> {
+        self.places.get_mut(slot.index())?.as_mut()
+    }
+
+    #[must_use]
+    pub fn free(&self) -> usize {
+        self.places.iter().filter(|place| place.is_none()).count()
     }
 
     pub fn occupied(&self) -> impl DoubleEndedIterator<Item = (Slot, &T)> {
