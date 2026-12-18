@@ -84,3 +84,60 @@ fn the_pool_codec_retains_waiting_and_showing_slots_and_rejects_stale_frames() {
         );
     }
 }
+
+#[test]
+fn room_effects_hide_vertical_overruns_without_reordering_pieces() {
+    use crate::state::video::OamEntry;
+    use data::spritemap::{SpriteAttributes, SpritemapEntry};
+    use render::budget::SlotsUsed;
+    let look = |tile, palette, priority| SpriteAttributes {
+        tile,
+        palette,
+        priority,
+        ..SpriteAttributes::default()
+    };
+    let picture = Spritemap {
+        entries: vec![
+            SpritemapEntry {
+                x: -4,
+                y: 0xfc,
+                size: SpriteSize::Large,
+                attributes: look(0x23, 5, 2),
+            },
+            SpritemapEntry {
+                x: 4,
+                y: 4,
+                size: SpriteSize::Small,
+                attributes: look(0x45, 5, 2),
+            },
+        ],
+    };
+    let mut batch = NmiBatch {
+        sprites: SlotsUsed(1),
+        ..NmiBatch::default()
+    };
+    batch
+        .draw_sprites(
+            Placing::Wrapping,
+            &burst_picture(&picture, Pair { x: 0, y: -2 }),
+        )
+        .unwrap();
+    batch
+        .draw_sprites(
+            Placing::Wrapping,
+            &burst_picture(&picture, Pair { x: 0, y: 254 }),
+        )
+        .unwrap();
+    let compact = |entry: &OamEntry| (entry.x, entry.y, entry.tile);
+    assert_eq!(
+        batch.oam.low[1..5].iter().map(compact).collect::<Vec<_>>(),
+        [
+            (252, HIDDEN_Y, 0x23),
+            (4, 2, 0x45),
+            (252, 250, 0x23),
+            (4, HIDDEN_Y, 0x45)
+        ]
+    );
+    assert_eq!(batch.sprites, SlotsUsed(5));
+    assert_eq!(batch.oam.high[0], 0b1100_1100);
+}

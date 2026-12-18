@@ -13,6 +13,23 @@ pub struct SpriteDraw {
     pub anchor: PixelPoint,
 }
 
+impl SpriteDraw {
+    #[must_use]
+    pub fn piece_position(self, offset: render::piece::PieceOffset) -> types::Pair<i16> {
+        const ROWS: core::ops::Range<i32> = -32..224;
+        const PARK: types::Pair<i16> = types::Pair { x: 384, y: 224 };
+        let y = i32::from(self.anchor.y).strict_add(i32::from(offset.y()));
+        if ROWS.contains(&y) {
+            types::Pair {
+                x: self.anchor.x.wrapping_add(offset.x()),
+                y: self.anchor.y.wrapping_add(i16::from(offset.y())),
+            }
+        } else {
+            PARK
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ZebesPublication {
     pub view: CinematicView,

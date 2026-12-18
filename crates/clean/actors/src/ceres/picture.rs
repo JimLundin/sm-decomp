@@ -281,6 +281,13 @@ pub struct FigureRequest {
     pub order: ShaftPictureOrder,
 }
 
+impl FigureRequest {
+    #[must_use]
+    pub fn burst_piece_row(row: i32, hidden: u8) -> i32 {
+        i32::from(u8::try_from(row).unwrap_or(hidden))
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShaftContribution<T, H = T> {
     Sprite { order: ShaftPictureOrder, draw: T },
