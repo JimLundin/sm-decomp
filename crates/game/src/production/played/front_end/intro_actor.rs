@@ -394,7 +394,7 @@ impl Actors {
     ) -> Result<FightTurn, Fault> {
         let dissolve = scenes::intro::return_dissolve(frame.requests());
         let turn = FightWork {
-            participation: frame.state().fight.into(),
+            participation: frame.samus_turn(),
             dissolve: frame.state().dissolve,
             returning: dissolve,
             parity: scenes::intro::encounter_parity(beat.parity),

@@ -1,16 +1,12 @@
 use super::intro_actor::{ActorBeat, SceneTurn};
 use super::intro_discovery;
-use super::{
-    Actors, ActorsContent, Answers, Content, Fault, Screen, Session, Sound, Stepped, finished,
-};
+use super::{Actors, ActorsContent, Answers, Content, Fault, Session, Sound};
 use crate::production::played::intro::{
     self, EncounterReplies, PendingRoomCheckpoint, Script, State,
 };
-use crate::production::scene_mode;
 use scenes::intro::{
     DiscoveryRequest, FlashbackRequest, FrameAwaitingReply, IntroEvent, IntroReport,
 };
-use scenes::menu::FrameEnd;
 use sound::MusicReply;
 use types::{ControllerButton, Set};
 
