@@ -164,6 +164,7 @@ pub struct Rules {
 pub struct State {
     pub blackout: Option<super::blackout::LiveRoom>,
     pub play_time: types::PlayTime,
+    #[serde(rename = "clock_picture")]
     pub saved_clock_picture: clock_picture::ClockPicture,
     pub room_tiles: room_tiles::ShaftBackground,
     pub samus: player::State,
