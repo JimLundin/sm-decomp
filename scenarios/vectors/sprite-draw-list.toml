@@ -137,7 +137,7 @@ hidden = { from = 2, to = 127 }
 [[vector]]
 id = "C-wraps-around"
 source = "constructed"
-entries = ["SpritePiecesWrap"]
+entries = ["SpritePiecesWrap", "SpriteFrameShowsEachPiece"]
 order = ["samus_shots"]
 figures = { a = [{ x = 250, y = 10, picture = 1 }], b = [{ x = 0, y = 0, picture = 2 }] }
 requests = [
@@ -146,7 +146,7 @@ requests = [
 ]
 sprites = [
   { request = 0, at = 0, column = 38, row = 4, picture = 1 },
-  { request = 1, at = 1, column = 492, row = 246, picture = 2 },
+  { request = 1, at = 1, column = 492, row = 246, picture = 2, decoded = { x = 492, y = -10 } },
 ]
 hidden = { from = 2, to = 127 }
 
