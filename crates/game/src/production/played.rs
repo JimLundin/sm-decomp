@@ -649,7 +649,12 @@ impl State {
         };
         let mut drawn = self.samus.clone();
         drawn.movement.position = her;
-        if passage::draws_jump(&self.passage.doors, passing.timing, &exports.report) {
+        let jump_visit = play::passage_jump_history(
+            &self.passage.doors,
+            passing.timing.work_begun,
+            &exports.report,
+        );
+        if matches!(jump_visit, play::JumpHistoryVisit::Offered) {
             drawn.passage_draw(player::movement::JumpButton::of(inputs.held));
         }
         let mut moved = drawn.movement;
