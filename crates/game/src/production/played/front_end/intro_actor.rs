@@ -394,7 +394,7 @@ impl Actors {
             });
         };
         let room = self.rooms.as_mut().ok_or(Fault::ActorUnstarted)?;
-        let visible = frame.state().fight == scenes::intro::state::FightVisibility::InFront;
+        let visible = frame.fight_in_front();
         let (candidates, sounds) = if visible {
             let mut owners = TurnOwners {
                 entry: &mut self.entry,
@@ -442,8 +442,7 @@ impl Actors {
             room.actor.health = room.actor.health.apply_ring_protection(protection);
             room.actor.samus.movement.apply_ring_push(hit);
         }
-        let hiding = effects.intro == Some(flashback::FightCue::HideSamus);
-        battle.weapon_draws = if visible && !hiding {
+        battle.weapon_draws = if frame.draws_fight_weapons(effects.intro) {
             self.cannon.drawn(movie);
             missiles::draw_twice(&mut room.actor.shots, VIEW, &content.missiles)
                 .map_err(Fault::IntroWeapon)?

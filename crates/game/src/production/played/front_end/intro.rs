@@ -84,7 +84,7 @@ impl PlayingIntro {
         let report = script.play(
             &mut scene,
             (pressed.values().any(|&down| down).into(), music),
-            |_| Ok(EncounterReplies::QUIET),
+            |_| Ok((EncounterReplies::QUIET, None)),
         )?;
         self.equipment(&report)?;
         self.pending = Some(Pending::Opening(Box::new((scene, report))));
@@ -207,7 +207,6 @@ impl PlayingIntro {
             None => (pressed, music, FightStart::AtThisCut),
         };
         let actors = &mut self.actors;
-        let mut flash = None;
         let mut sounds = Vec::new();
         let report = script.play(
             &mut self.scene,
@@ -215,14 +214,10 @@ impl PlayingIntro {
             |frame| {
                 let (replies, next_flash, next_sounds) =
                     actors.scene_turn(frame, (pressed, beat), (assets, fight_start))?;
-                flash = next_flash;
                 sounds = next_sounds;
-                Ok(replies)
+                Ok((replies, next_flash))
             },
         )?;
-        if let Some(flash) = flash {
-            super::super::flashback::publish_flash(&mut self.scene.colours, flash);
-        }
         self.equipment(&report)?;
         Ok((report, sounds))
     }
