@@ -9,6 +9,13 @@ Vectors: [screens-blackout.toml](../../scenarios/vectors/screens-blackout.toml).
 
 ## Header
 
+Area crate: `scenes`, module `scenes::blackout`.
+
+Receiver scope: the live reach admission in
+`crates/game/src/production/blackout/live_room.rs` (`LiveRoom::reached`) and the
+scoped pass exchange in `crates/game/src/production/blackout.rs` (`State::begin`).
+Their room work, transfer encoding and existing publication stay with their owners.
+
 The rotating shaft reports that Samus reached the elevator during ordinary play. This
 scene carries her from that report to the pending [station explosion](https://github.com/JimLundin/sm-decomp/blob/d45f84b0d/docs/behaviours/screens-explosion.md).
 It owns the wait on the platform, dimming and the ordered handoff. The shaft decides
@@ -25,6 +32,27 @@ and supplies the inputs `LockedStatusBar` lists. Samus's appearance owner suppli
 picture.
 
 Screens Blackout owns the scene state and the inputs and reports specific to its work.
+`scenes::blackout::ElevatorEntry` (add) receives the completed ordinary room pass
+at the elevator. The lock comes from
+[ElevatorReached](boss-ceres-ridley.md#elevatorreached) as `actors::ceres::ElevatorLock`.
+The receiver checks the full hold specified there. The actor and appearance owners keep
+the rest of the lock. The scoped
+reach borrows the same full hold from that producer contract.
+The already-carried fields use `scenes::blackout::BlackoutPicture`,
+`scenes::blackout::TimerCentiseconds`, `scenes::blackout::TimerSprite`,
+`scenes::blackout::FinishedPasses` and `scenes::blackout::StatusBarFrames`.
+The scoped room supplier receives `scenes::blackout::RoomPass` and returns
+`scenes::blackout::RoomPassResult` (add). The locked HUD reads
+`scenes::blackout::OrdinaryHudInputs`, `types::supplies::Supplies` and
+`types::WholeEnergy` as before.
+
+The scene's terminal receipt is `scenes::blackout::DepartureHandoff`.
+The existing bridge supplies the real platform carries in game and the receiving
+`scenes::explosion::HandOn`. Flow wraps that receipt under
+`flow::modes::ModeEnd::StationDispatched` and owns its handoff timing. See
+[the mode handoffs](modes.md#order-that-matters) and
+[the departure rows](screens-departure.md#scheduling-and-exchanges-in-flow) for the receiving
+entries and their cuts.
 Departure uses the same shared `FinishedPasses` count. Health and Run Progress remain
 with the carried run and provide the status bar's current energy and supplies.
 
@@ -45,6 +73,44 @@ Restore the scene phase with the corresponding pending room picture, scheduler c
 state and destination. A suspended cut may have completed room work without publishing its
 picture. The active room, current placement, full Health State and the palette continue across
 the handoff. Explosion setup owns subsequent changes to those that it uses.
+
+### AdmitElevatorWork
+- kind: Timing
+- summary: The platform wait begins on the completed reach pass and carries that pass's picture
+  across publication.
+- switch: Fixed
+- an ordinary room pass delivers the elevator lock → admit the wait with the actor's full hold
+  and the countdown time and prepared timer sprites from the completed pass. Carry the intended
+  light, the earlier published light, timer sprites and palette, and the two counts as they were
+  at the start of this pass. The ordinary pass has already counted play time and drawn its random
+  number and applied the elevator lock [R-entry-164, B-entry-held].
+- admission takes lit levels 1 through 15 and the full actor hold in `ElevatorReached`.
+  The intended light and earlier publication are carried independently. A malformed
+  hold or a nonlit intended light refuses admission [B-entry-held, B-entry-bad-hold,
+  B-entry-blank].
+- a cut holds the reach pass's picture → keep the prepared picture and the earlier publication
+  through continuation or a fresh opportunity before it publishes. On publication the prepared
+  picture becomes visible under `CutsMakeWork`. Only a later new work opportunity runs the first
+  locked room pass [B-entry-publish, B-entry-first-wait, R-entry-first-wait-165].
+- checked: oracle (R-entry-164, R-entry-first-wait-165); constructed (B-entry-held,
+  B-entry-publish, B-entry-first-wait, B-entry-bad-hold, B-entry-blank)
+
+### RoomPassExchange
+- kind: Timing
+- summary: A room opportunity supplies one pass and the completed pass supplies the scene's
+  countdown picture and reach.
+- switch: Fixed
+- new work grants a room pass under `CutsMakeWork` → supply its `RoomPass` before its result
+  exists. Complete that pass with its own `RoomPassResult` once. The ordinary pass's result
+  can admit the wait through `AdmitElevatorWork`. On scoped reach the observed
+  `RoomPass` precedes `StandAndLock`. A locked pass uses its own prepared countdown
+  picture and takes the wait or dim step of `PlatformWait` [B-exchange-ordinary,
+  B-exchange-reach, B-exchange-locked].
+- an opportunity grants no room pass → there is no room result to consume. The terminal receipt
+  is timed by `DepartureHandoff`. An already prepared room pass stays prepared until publication
+  under `CutsMakeWork` [B-exchange-blocked, B-dispatch-once, R-dispatch-242].
+- checked: oracle (R-dispatch-242); constructed (B-exchange-ordinary, B-exchange-reach,
+  B-exchange-locked, B-exchange-blocked, B-dispatch-once)
 
 ### CutsMakeWork
 - kind: Timing
@@ -116,8 +182,11 @@ the handoff. Explosion setup owns subsequent changes to those that it uses.
 - kind: Mechanic
 - summary: Samus stops on the elevator and the escape clock holds.
 - switch: Fixed
-- ordinary shaft work reports the reach after Samus's movement and room drawing → ask for a standing pose with her current facing, cancel a pending pose change and lock her. Freeze the countdown at the value produced by that room pass. Set the wait to 60 room work passes, with light held at its current level [B-reach].
-- A missing reach or a duplicate report while the scene is active leaves the wait alone [B-no-reach, B-duplicate].
+- ordinary shaft work reports the reach after Samus's movement and room drawing → ask for a standing
+  pose with her current facing, cancel a pending pose change and lock her. Freeze the countdown
+  at the value produced by that room pass. Admit the wait through `AdmitElevatorWork` [B-reach].
+- A missing reach leaves the shaft running. A report during locked work leaves its ordinary wait
+  progression alone [B-no-reach, B-duplicate].
 - checked: oracle (B-reach, B-no-reach, B-duplicate)
 
 ### PlatformWait
