@@ -3,6 +3,7 @@
 mod after_door;
 mod brightening;
 mod entry;
+mod late_reach;
 mod passage_jump;
 mod passage_population;
 mod population;
@@ -15,6 +16,7 @@ mod touchdown;
 pub use after_door::{ActorsAfterDoor, actors_after_door_report};
 pub use brightening::{BrighteningTurn, admitted_brightening_turns};
 pub use entry::RoomEntry;
+pub use late_reach::{LateReachReceiver, LateRoomReach};
 pub use passage_jump::{JumpHistoryVisit, passage_jump_history};
 pub use passage_population::{
     DoorExport, PassageCandidates, PassageCut, PassageOutcome, PassageRefusal,
