@@ -11,15 +11,29 @@ pub trait LateReachReceiver {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LateRoomReach {
-    pub current: Samus,
-    pub carried_pose: Pose,
+    current: Samus,
+    carried_pose: Pose,
 }
 
 impl LateRoomReach {
-    pub fn reach<R: LateReachReceiver>(
-        self,
-        receiver: &mut R,
-    ) -> Result<Option<R::Receipt>, R::Refusal> {
-        receiver.late_reach(self)
+    #[must_use]
+    pub const fn current(&self) -> &Samus {
+        &self.current
     }
+
+    #[must_use]
+    pub const fn carried_pose(&self) -> Pose {
+        self.carried_pose
+    }
+}
+
+pub fn late_room_reach<R: LateReachReceiver>(
+    carried: &Samus,
+    completed: Samus,
+    receiver: &mut R,
+) -> Result<Option<R::Receipt>, R::Refusal> {
+    receiver.late_reach(LateRoomReach {
+        current: completed,
+        carried_pose: carried.choices.latest,
+    })
 }
