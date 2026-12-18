@@ -175,16 +175,6 @@ fn owners(begun: &SavedArrivalBegun) -> Option<(Progress, hud::HudState, WholeEn
             explored.set(Pair { x, y }, row & (1u64 << x) != 0);
         }
     }
-    let hud = hud::HudState {
-        countdown: begun.countdown,
-        grid: hud::HudGrid::filled(hud::Tile::new(
-            types::Look::default(),
-            hud::ColourSet::new(0)?,
-        )),
-        shown: hud::Shown::default(),
-        selection: hud::Selection::None,
-        explored,
-        mini_map: hud::MiniMapPower::On,
-    };
+    let hud = hud::HudState::before_opening(begun.countdown, explored);
     Some((progress, hud, WholeEnergy::new(profile.energy.count)?))
 }

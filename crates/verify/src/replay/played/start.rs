@@ -103,7 +103,7 @@ pub(crate) fn admit(
                 rooms,
             },
             colours: super::colours::palette(&admitting.wram)?,
-            hud: unseen_hud().ok_or_else(bad)?,
+            hud: hud::HudState::before_opening(hud::Countdown::Dormant, hud::MapCellSet::default()),
             screens: carried.game.screens,
             energy: carried.game.health.energy.whole,
             brightness,
@@ -139,18 +139,4 @@ pub(crate) fn admit(
         clock,
         progress,
     ))
-}
-
-fn unseen_hud() -> Option<hud::HudState> {
-    Some(hud::HudState {
-        countdown: hud::Countdown::Dormant,
-        grid: hud::HudGrid::filled(hud::Tile::new(
-            types::Look::default(),
-            hud::ColourSet::new(0)?,
-        )),
-        shown: hud::Shown::default(),
-        selection: hud::Selection::None,
-        explored: hud::MapCellSet::default(),
-        mini_map: hud::MiniMapPower::On,
-    })
 }
