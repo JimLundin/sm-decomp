@@ -2,7 +2,9 @@
 
 ## Header
 
-Area crate: `play`. Mechanisms: none.
+Area crate: `play`.
+
+Mechanisms: none
 
 This is the publication part of a selected Movement opportunity. The completed
 `player::movement::Outcome` supplies its touchdown requests to Contact and the
@@ -12,7 +14,7 @@ transport and landing atmosphere rules belong to their respective domains.
 
 | Exchange | Receiver and type |
 | --- | --- |
-| Contact request | `types::SoundRequest` carried by `player::movement::Outcome` |
+| Contact | `types::SoundRequest` from `player::movement::Outcome`, resolved by the sender into `sound::Offer`. Contact receives the selected `sound::frame::FrameCadence`. |
 | Landing graphics | `player::appearance::AppearanceMoves` and `player::appearance::Air`, yielding `player::appearance::LandingAtmosphereCleared` when cleared |
 
 ## Entries
@@ -37,8 +39,10 @@ transport and landing atmosphere rules belong to their respective domains.
 ## Order that matters
 
 The visits execute against one mutable context so their effects and reported
-publications appear in visit order. The Contact visit may submit zero or more
-offers. The Landing Graphics visit may publish zero or one clear. The
+publications appear in visit order. The Contact visit takes the selected cadence even if it has no offers. It
+reports zero or more ordered offers. The sender decides queue admission. For
+example, demo suppression can leave the queue unchanged while retaining the
+Contact offer in the frame report. The Landing Graphics visit may publish zero or one clear. The
 selected frame's caller installs the completed figure after both visits
 succeed. The caller retains Movement admission and transaction boundaries.
 
