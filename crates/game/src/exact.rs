@@ -1,7 +1,7 @@
 pub mod art;
 pub(crate) mod checkpoint;
 pub(crate) mod checkpoint_identity;
-pub(crate) mod colours;
+pub mod colours;
 pub mod direct_dma;
 pub(crate) mod enemy_tiles;
 pub(crate) mod flight;
