@@ -90,7 +90,7 @@ pub(crate) fn run(
     let Some(PlayedWindow::FightPicture { appends }) = &case.expectations.played else {
         return Err(data_failure(None, "ordinary fight picture witnesses"));
     };
-    admit(&mut room.run.state.room_video.video, &room.seed)?;
+    admit(&mut room.run.room_video.video, &room.seed)?;
     let mut continuation = None;
     room.replay(case, |run, turn, _| {
         let cut = turn.cut;
@@ -101,7 +101,7 @@ pub(crate) fn run(
             turn.fields(run)
         };
         let held = append.map(|_| {
-            let video = &run.state.room_video.video;
+            let video = &run.room_video.video;
             [
                 Observation::quantity(DOOR_CURSOR, -1),
                 image(PREPARED, packed(&video.batch.oam)),

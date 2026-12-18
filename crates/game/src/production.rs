@@ -129,12 +129,12 @@ pub struct SavedProduction {
 impl SavedProduction {
     pub(super) fn for_scene(
         mode: crate::ModeState,
-        video: Option<&crate::state::video::Video>,
+        video: crate::VideoState,
         identity: Identity,
     ) -> Result<Self, canonical::EncodeError> {
         let world = State {
             mode: Some(mode),
-            video: video.map(|video| Box::new(video.clone())),
+            video: Some(video),
             ..State::default()
         };
         let selection = Selection::from_fn(|system| system == System::Scene);
@@ -174,7 +174,7 @@ impl Production {
 
     #[must_use]
     pub fn video(&self) -> Option<&crate::state::video::Video> {
-        self.world().video.as_deref()
+        self.world().video.as_ref().map(crate::VideoState::image)
     }
 
     #[must_use]

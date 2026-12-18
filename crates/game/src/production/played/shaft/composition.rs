@@ -2,6 +2,7 @@ use super::actor_picture::{ActorPictures, participation, room_point};
 use crate::exact::shaft_picture::{ShaftDraw, ShaftSprite, countdown_draw, dust_draw};
 use crate::production::blackout::StandingFrame;
 use crate::production::played::Inputs;
+use crate::production::played::room_video::RoomVideo;
 use crate::production::played::{
     Content, Fault, ShaftPictureSink, State,
     ridley_picture::Spans,
@@ -67,25 +68,32 @@ impl State {
 
     pub(in crate::production::played) fn assemble_play_picture(
         &mut self,
+        room_video: &mut RoomVideo,
         enemies: &mut Enemies,
         (hud, opportunity, frame): (&hud::HudState, ShaftPictureOpportunity, PictureFrame<'_>),
         (content, sink): (&Content, ShaftPictureSink),
     ) -> Result<Spans, Fault> {
         let ordinary = if enemies.shaft.is_some() {
-            self.prepare_shaft_picture(enemies, (opportunity, frame), (content, sink))?;
+            self.prepare_shaft_picture(room_video, enemies, (opportunity, frame), (content, sink))?;
             Spans {
                 samus: None,
                 door: None,
             }
         } else {
-            self.write_ordinary_sprites((frame.body.as_ref(), frame.view), enemies, content)?
+            self.write_ordinary_sprites(
+                room_video,
+                (frame.body.as_ref(), frame.view),
+                enemies,
+                content,
+            )?
         };
-        self.room_video.prepare_play_hud(hud)?;
+        room_video.prepare_play_hud(hud)?;
         Ok(ordinary)
     }
 
     pub(in crate::production::played) fn prepare_passage_shaft_picture(
         &mut self,
+        room_video: &mut RoomVideo,
         enemies: &mut Enemies,
         (view, samus, inputs): (Position, player::movement::Samus, &Inputs),
         (content, sink): (&Content, ShaftPictureSink),
@@ -105,11 +113,12 @@ impl State {
             held_body,
             samus_turn: None,
         };
-        self.prepare_shaft_picture(enemies, (opportunity, frame), (content, sink))
+        self.prepare_shaft_picture(room_video, enemies, (opportunity, frame), (content, sink))
     }
 
     fn prepare_shaft_picture(
         &mut self,
+        room_video: &mut RoomVideo,
         enemies: &mut Enemies,
         (opportunity, frame): (ShaftPictureOpportunity, PictureFrame<'_>),
         (content, sink): (&Content, ShaftPictureSink),
@@ -118,10 +127,7 @@ impl State {
             return Ok(());
         };
         let sampled = self.sample_shaft_picture(enemies, (preparation, frame), content)?;
-        sink.write(|| {
-            self.room_video
-                .prepare_shaft_picture(sampled.platform, sampled.draws, content)
-        })
+        sink.write(|| room_video.prepare_shaft_picture(sampled.platform, sampled.draws, content))
     }
 
     fn sample_shaft_picture(

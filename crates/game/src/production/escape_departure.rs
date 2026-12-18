@@ -122,6 +122,7 @@ impl State {
         let Some(dispatch) = out.dispatch else {
             return Ok(Output::Blackout(Box::new(out)));
         };
+        video.published = video.committed;
         let mut cinematic = shaft
             .dispatch(video, &dispatch, &content.departure, rules.station.effects)
             .map_err(departure_fault)?;
@@ -166,7 +167,6 @@ impl Shaft {
             room: self.room.clone(),
             landing: self.landing.clone(),
             progress: self.progress.clone(),
-            publication: video.committed,
             random: self.blackout.owners.random.number.0,
         };
         let run = departure::Run::from_station(

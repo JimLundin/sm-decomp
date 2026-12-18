@@ -140,7 +140,6 @@ pub(crate) fn origin(
         room,
         landing: landing_site::State::new(area, maps, shadow),
         progress: crate::replay::progress::decode(&record.wram)?,
-        publication: crate::ppu::registers(&record.ppu),
         random: word(record, 0x05e5)?,
     };
     let video = game::exact::encode::dma::seeded(
