@@ -353,7 +353,6 @@ fn options_begin() -> State {
             finished_frames: 5,
             random: NewGame.settled_random(),
         },
-        oam_dma: crate::state::video::DmaChannel::default(),
         enemy_staging: crate::production::played::room_video::EnemyStaging::Cleared,
     })
 }
@@ -440,7 +439,6 @@ fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
             finished_frames: 5,
             random: NewGame.settled_random(),
         },
-        oam_dma: crate::state::video::DmaChannel::default(),
         enemy_staging: crate::production::played::room_video::EnemyStaging::Cleared,
     });
     let sounds = step(
@@ -495,7 +493,6 @@ fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
             finished_frames: 5,
             random: NewGame.settled_random(),
         },
-        oam_dma: crate::state::video::DmaChannel::default(),
         enemy_staging: crate::production::played::room_video::EnemyStaging::Cleared,
     });
     let mut up = Set::default();
@@ -560,7 +557,6 @@ fn options_with_selection(menu: scenes::options::OptionsState, selected: FileSta
             finished_frames: 5,
             random: NewGame.settled_random(),
         },
-        oam_dma: crate::state::video::DmaChannel::default(),
         enemy_staging: crate::production::played::room_video::EnemyStaging::Cleared,
     })
 }
