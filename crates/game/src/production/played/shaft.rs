@@ -196,3 +196,25 @@ impl super::State {
 
 #[cfg(test)]
 mod tests;
+
+pub(super) struct LateReach<'a> {
+    pub shaft: &'a mut EscapeShaft,
+    pub start: Option<StartShaftRotation>,
+    pub track: &'a Track,
+}
+
+impl play::LateReachReceiver for LateReach<'_> {
+    type Receipt = ElevatorLock;
+    type Refusal = Fault;
+
+    fn late_reach(
+        &mut self,
+        player: play::LateRoomReach,
+    ) -> Result<Option<Self::Receipt>, Self::Refusal> {
+        self.shaft.late_turn(
+            self.start,
+            self.track,
+            (&player.current, player.carried_pose),
+        )
+    }
+}

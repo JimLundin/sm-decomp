@@ -1,0 +1,25 @@
+[[late_reach]]
+id = "R-shaft-reach"
+entries = ["LateRoomReach"]
+source = "recorded"
+row = "Ceres shaft elevator"
+cut = 164
+receiver_reads = "CompletedMovement"
+earlier_pose_from = "CarriedPlayer"
+
+[[late_reach]]
+id = "C-completed-player"
+entries = ["LateRoomReach"]
+source = "constructed"
+carried_position = [33, 20]
+completed_position = [34, 20]
+receiver_position = [34, 20]
+earlier_pose_from = "CarriedPlayer"
+
+[[late_reach]]
+id = "C-refused"
+entries = ["LateRoomReach"]
+source = "constructed"
+late_reach = "Refused"
+receiver_visits = 1
+result = "Refused"
