@@ -16,7 +16,8 @@ pub(super) fn publish(vram: &mut Vec<u16>, warning: Option<&Output>) -> Result<(
         tiles::warning_sheet(&mut updated, patch).ok_or(Fault::Actor(ActorFault::WARNING_STATE))?;
     }
     for glyph in &warning.text {
-        tiles::warning_letter(&mut updated, glyph).ok_or(Fault::Actor(ActorFault::WARNING_STATE))?;
+        tiles::warning_letter(&mut updated, glyph)
+            .ok_or(Fault::Actor(ActorFault::WARNING_STATE))?;
     }
     *vram = updated;
     Ok(())
