@@ -483,7 +483,7 @@ impl<'a> Run<'a> {
         };
         let hud = super::hud::Content::from_screens(&assets.screens)?;
         let language = match origin {
-            Start::Preparing(preparing) => preparing.carried.language,
+            Start::Preparing(preparing) => preparing.carried.game.language,
             Start::Room(seed) => seed::language(&seed.wram)?,
         };
         let warning_art = &assets.ceres.warning;

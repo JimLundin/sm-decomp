@@ -130,3 +130,67 @@ fn the_flight_plays_to_its_end_and_then_hands_on() {
     assert_eq!(step(&mut journey, &CLEAR), Err(Fault::RoomBegun));
     assert_eq!(journey, waiting);
 }
+
+#[test]
+fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
+    use crate::exact::save_files::Format;
+    use crate::production::{AdmissionFault, flight_admission as checkpoint};
+    use crate::state::video::Video;
+
+    let initial = crate::production::played::tests::state(Vec::new());
+    let art = scene();
+    let format = Format::test_format();
+    let rules = checkpoint::Rules {
+        scene: Rules::REFERENCE,
+        sprites: budget::Rules::REFERENCE,
+    };
+    let admit = |art, rules| checkpoint::Admission::new(art, format.clone(), rules).unwrap();
+    let admitted = admit(art.clone(), rules);
+    let mut live = checkpoint::Continuation {
+        journey: Journey::start(initial.frame),
+        arrival: checkpoint::ArrivalCarry {
+            screens: [[types::ScreenKind::Open; 25]; 2],
+            play_time: initial.play_time,
+            language: types::options::Language::English,
+            health: initial.health,
+            quake: initial.quake,
+            enemy_staging: Some(crate::production::played::room_video::EnemyStaging::Cleared),
+        },
+        video: Box::new(Video::default()),
+        cartridge: None,
+    };
+    for _ in 0..1000 {
+        let report = admitted
+            .advance(&mut live, Some(WorkStart), &CLEAR)
+            .unwrap()
+            .unwrap();
+        if report.arrived() {
+            break;
+        }
+    }
+    assert!(live.journey.arrival_waiting());
+    let saved = admitted.save(&live).unwrap();
+    let arrival = live.arrival;
+    drop(live);
+
+    let mut different_art = art.clone();
+    different_art.origin.x = 1;
+    assert_eq!(
+        admit(different_art, rules).restore(&saved),
+        Err(AdmissionFault::ContentChanged)
+    );
+    let mut different_rules = rules;
+    different_rules.scene.rhythm = render::light::FadeCount::constant::<2>();
+    assert_eq!(
+        admit(art.clone(), different_rules).restore(&saved),
+        Err(AdmissionFault::RulesChanged)
+    );
+    let admitted = admit(art, rules);
+    let mut restored = admitted.restore(&saved).unwrap();
+    assert_eq!(restored.arrival, arrival);
+    assert_eq!(
+        admitted.advance(&mut restored, Some(WorkStart), &FrameEnd::Lagged),
+        Ok(None)
+    );
+    assert_eq!(restored.journey.stage, Stage::Arrival(ScreenLight::BLACK));
+}
