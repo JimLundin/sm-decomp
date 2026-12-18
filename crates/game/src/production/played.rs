@@ -390,14 +390,7 @@ impl State {
         let (doors, room, report) = doors.into_parts();
         let shaft_sound_offer = self.shaft_outputs(enemies.shaft_actors, &report, admitted)?;
 
-        if let Some(uploads) = uploads {
-            self.room_video.video.batch.samus_tiles = uploads;
-        }
-        self.prepare_play_picture(
-            content,
-            ::camera::ViewPosition(camera.position()),
-            shaken.front,
-        );
+        self.prepare_play_tiles(uploads, content, (camera.position(), shaken.front));
 
         self.samus
             .played(samus, &her, player::movement::JumpButton::of(inputs.held));
@@ -454,6 +447,18 @@ impl State {
             enemies.ridley.as_ref(),
             content.ridley_ribs_art.as_ref(),
         )
+    }
+
+    fn prepare_play_tiles(
+        &mut self,
+        uploads: Option<crate::state::video::SamusTileUploads>,
+        content: &Content,
+        (position, shake): (types::Position, effects::quake::Offset),
+    ) {
+        if let Some(uploads) = uploads {
+            self.room_video.video.batch.samus_tiles = uploads;
+        }
+        self.prepare_play_picture(content, ::camera::ViewPosition(position), shake);
     }
 
     fn finish_room_actors(
