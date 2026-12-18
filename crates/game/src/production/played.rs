@@ -303,24 +303,22 @@ impl State {
         content: &Content,
         rules: &Rules,
     ) -> Result<Outputs, Fault> {
-        self.step_with_shaft_picture_sink(frame, content, rules, ShaftPictureSink::Encode)
+        self.step_with_shaft_picture_sink(frame, (content, rules), ShaftPictureSink::Encode)
     }
 
-    /// Runs every admitted logical visit before encoding or discarding the shaft picture.
     pub fn step_with_shaft_picture_sink(
         &mut self,
         frame: Frame<'_>,
-        content: &Content,
-        rules: &Rules,
+        (content, rules): (&Content, &Rules),
         shaft_picture: ShaftPictureSink,
     ) -> Result<Outputs, Fault> {
         let passing = frame.passing;
         let mut output = if self.arrival.preparing() {
             self.prepare(passing, content, rules)
         } else if matches!(self.passage.doors, Doors::Passing(_)) {
-            self.pass(frame, content, rules, shaft_picture)
+            self.pass(frame, (content, rules), shaft_picture)
         } else {
-            self.play(frame, content, rules, shaft_picture)
+            self.play(frame, (content, rules), shaft_picture)
         }?;
         warning_drawing::publish(&mut self.room_video.video, output.warning.as_ref())?;
         self.prepare_affine();
@@ -355,8 +353,7 @@ impl State {
     fn play(
         &mut self,
         turn: Frame<'_>,
-        content: &Content,
-        rules: &Rules,
+        (content, rules): (&Content, &Rules),
         shaft_picture_sink: ShaftPictureSink,
     ) -> Result<Outputs, Fault> {
         let inputs = turn.inputs;
@@ -422,8 +419,7 @@ impl State {
         let sprites = self.assemble_play_picture(
             &mut enemies,
             (&hud_state, shaft_picture, picture),
-            content,
-            shaft_picture_sink,
+            (content, shaft_picture_sink),
         )?;
         enemies.shake_ridley(shaken.actor_shake);
         let (doors, room, report) = doors.into_parts();
@@ -447,8 +443,6 @@ impl State {
         self.finish_room_frame(report.finishing, *timing, random);
         let arrival_mode = self.after_play(content, rules)?;
         let blackout_handoff = super::scene_mode::rooms_handoff(elevator_reach);
-        let next_mode =
-            arrival_mode.or_else(|| blackout_handoff.as_ref().map(|handoff| handoff.owner));
         Ok(Outputs {
             movement: her.outcome,
             samus_body: sprites.samus,
@@ -459,8 +453,9 @@ impl State {
             hud: Some(hud_outputs),
             early_map_position: Some(player.early_map_position),
             shaft_sound_offer,
+            next_mode: arrival_mode
+                .or_else(|| blackout_handoff.as_ref().map(|handoff| handoff.owner)),
             blackout_handoff,
-            next_mode,
             quake: Some(shaken),
             ..Outputs::from_enemies(report, enemies)
         })
@@ -626,8 +621,7 @@ impl State {
         Frame {
             inputs, passing, ..
         }: Frame<'_>,
-        content: &Content,
-        rules: &Rules,
+        (content, rules): (&Content, &Rules),
         shaft_picture_sink: ShaftPictureSink,
     ) -> Result<Outputs, Fault> {
         let mut random = self.frame.drawn(passing.timing, passing.admitted.random);
@@ -665,8 +659,7 @@ impl State {
         self.prepare_passage_shaft_picture(
             &mut enemies,
             (view, moved, inputs),
-            content,
-            shaft_picture_sink,
+            (content, shaft_picture_sink),
         )?;
         let shaft_sound_offer =
             self.shaft_outputs(enemies.shaft_actors, &exports.report, &passing.admitted)?;

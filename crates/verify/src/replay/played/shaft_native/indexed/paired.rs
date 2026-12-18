@@ -32,8 +32,7 @@ impl Witness {
             .right
             .step_with_shaft_picture_sink(
                 frame,
-                room,
-                room.rules(),
+                (room, room.rules()),
                 played::ShaftPictureSink::Discard,
             )
             .map_err(|fault| Outcome::Unsupported {
@@ -46,8 +45,6 @@ impl Witness {
         if self.right.samus.appearance.dust != previous_dust {
             self.dust_changes = self.dust_changes.saturating_add(1);
         }
-        // The shaft visit starts this span. The ordinary HUD writer queues BG tiles,
-        // so the held shaft batch keeps both OAM banks and its sprite position.
         let video = &self.right.room_video;
         if cut >= 239
             && (video.pending_platform().is_some()

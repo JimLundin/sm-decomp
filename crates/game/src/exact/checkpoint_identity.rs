@@ -28,11 +28,16 @@ impl ContentDigest {
 
 impl RulesDigest {
     pub fn of(rules: &ProductionRules) -> Result<Self, AdmissionFault> {
-        let encoded = rules.ceres_flight.as_ref().map_or_else(
-            || digest(RULES_DOMAIN, rules),
-            |flight| digest(RULES_DOMAIN, &(rules, flight)),
-        );
-        encoded.map(Self).map_err(|_| AdmissionFault::RulesEncoding)
+        let Some(flight) = &rules.ceres_flight else {
+            return Self::encode(rules);
+        };
+        Self::encode(&(rules, flight))
+    }
+
+    fn encode(value: &impl Serialize) -> Result<Self, AdmissionFault> {
+        digest(RULES_DOMAIN, value)
+            .map(Self)
+            .map_err(|_| AdmissionFault::RulesEncoding)
     }
 }
 

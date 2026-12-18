@@ -10,7 +10,6 @@ use actors::ceres::{PuffFigure, VentFacing};
 use hud::CountdownPicture;
 use types::Pair;
 
-/// Selects the destination for sampled shaft sprite and platform requests.
 #[derive(Clone, Copy)]
 pub enum ShaftPictureSink {
     Encode,
