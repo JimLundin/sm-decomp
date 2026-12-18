@@ -3,6 +3,7 @@ mod hud;
 mod live_room;
 mod picture;
 use super::save_files;
+use crate::exact::encode::display;
 use crate::exact::save_files::Format;
 use crate::samus_appearance_bridge::elevator::Art as StandingArt;
 use crate::state::video::{Oam, StandingStrips, Video, VramTransfer};
@@ -223,9 +224,7 @@ impl State {
     ) -> Result<Option<Box<Dispatch>>, Fault> {
         let o = &mut self.owners;
         match request {
-            Request::PrepareSpriteOnly => {
-                crate::exact::encode::display::blackout_sprites_only(&mut self.video)
-            }
+            Request::PrepareSpriteOnly => display::blackout_sprites_only(&mut self.video),
             Request::CaptureEscapeSave(FlightRoute::ZebesFlight) => {
                 let (area, station) = o.location;
                 let mut capture = o.run.clone();
