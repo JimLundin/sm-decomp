@@ -13,11 +13,11 @@ mod playback;
 mod weapons;
 
 pub(super) fn movement() -> (Production, ProductionContent, ProductionRules) {
-    let content = ProductionContent::Systems(Box::new(Content {
+    let content = Content {
         movement: Some(Box::new(movement_content(Wrapping(5)))),
         ..Content::default()
-    }));
-    let rules = ProductionRules::Systems(Box::default());
+    };
+    let rules = ProductionRules::default();
     let production = Production::admit(
         movement_seed(fixtures::samus()),
         content.clone(),
@@ -44,14 +44,14 @@ fn movement_content(width: types::Px) -> MovementContent {
     .unwrap()
 }
 
-fn movement_seed(samus: player::movement::Samus) -> OwnedState {
-    OwnedState::Systems {
-        world: Box::new(State {
+fn movement_seed(samus: player::movement::Samus) -> (Box<State>, Selection) {
+    (
+        Box::new(State {
             movement: Some(samus),
             ..State::default()
         }),
-        selection: Selection::from_fn(|system| system == System::Movement),
-    }
+        Selection::from_fn(|system| system == System::Movement),
+    )
 }
 
 pub(super) fn movement_frame(
@@ -140,7 +140,7 @@ fn carried_movement_and_restored_continuation_preserve_accumulated_fall() {
     let world = empty_world();
     let frame = || movement_frame(stimuli(), &world);
     let first = carried.advance(frame()).unwrap();
-    let after_first = carried.world().unwrap().movement.as_ref().unwrap();
+    let after_first = carried.world().movement.as_ref().unwrap();
     let first_y = after_first.position.y;
     assert_eq!(first_y, fixtures::samus().position.y);
     assert!(after_first.vertical.speed.0 > 0);
@@ -150,7 +150,7 @@ fn carried_movement_and_restored_continuation_preserve_accumulated_fall() {
     let continued = restored.advance(frame()).unwrap();
     assert_eq!(second, continued);
     assert_eq!(carried.state(), restored.state());
-    let after_second = carried.world().unwrap().movement.as_ref().unwrap();
+    let after_second = carried.world().movement.as_ref().unwrap();
     assert!(after_second.position.y.0 > first_y.0);
     assert_ne!(first, second);
 }
@@ -158,15 +158,10 @@ fn carried_movement_and_restored_continuation_preserve_accumulated_fall() {
 #[test]
 fn unknown_movement_pose_refuses_without_committing() {
     let (mut production, content, _) = movement();
-    let OwnedState::Systems { world, .. } = &mut production.state else {
-        panic!("movement scope");
-    };
+    let world = &mut production.state;
     let samus = world.movement.as_mut().unwrap();
     samus.pose.facing = types::Facing::Screen;
     let missing = samus.pose;
-    let ProductionContent::Systems(content) = content else {
-        panic!("movement content");
-    };
     assert!(content.movement.as_ref().unwrap().radius(missing).is_none());
     let before = production.clone();
     let saved = production.save().unwrap();
@@ -216,15 +211,11 @@ fn admitted_screen_pose_still_refuses_a_moving_elevator() {
 }
 
 #[test]
-fn wrong_scope_and_missing_input_leave_movement_and_checkpoint_unchanged() {
+fn missing_input_leaves_movement_and_checkpoint_unchanged() {
     let (mut production, _, _) = movement();
     let saved = production.save().unwrap();
     assert_eq!(
-        production.advance(AdvanceInput::Missing(Scope::Blackout)),
-        Err(ProductionFault::WrongScope)
-    );
-    assert_eq!(
-        production.advance(AdvanceInput::Systems(FrameInput::default())),
+        production.advance(FrameInput::default()),
         Err(ProductionFault::Unsupported(
             Unsupported::MissingSystemInput(System::Movement)
         ))
@@ -238,9 +229,7 @@ fn restore_refuses_other_rules_content_and_incomplete_state() {
     assert_eq!(
         Production::restore(
             &production.save().unwrap(),
-            ProductionContent::Systems(Box::new(fixtures::audio_system_content(
-                fixtures::audio_content(),
-            ))),
+            fixtures::audio_system_content(fixtures::audio_content(),),
             rules.clone()
         ),
         Err(AdmissionFault::ContentChanged)
@@ -249,20 +238,19 @@ fn restore_refuses_other_rules_content_and_incomplete_state() {
         Production::restore(
             &production.save().unwrap(),
             content.clone(),
-            ProductionRules::Blackout
+            Rules {
+                front_end: Some(played::front_end::Rules::REFERENCE),
+                ..Rules::default()
+            }
         ),
         Err(AdmissionFault::RulesChanged)
     );
     let mut corrupted = production.save().unwrap();
     corrupted.state.pop();
     let (_, mut changed_content, mut changed_rules) = movement();
-    let ProductionContent::Systems(content_values) = &mut changed_content else {
-        panic!("movement content is a systems context");
-    };
+    let content_values = &mut changed_content;
     content_values.movement = Some(Box::new(movement_content(Wrapping(6))));
-    let ProductionRules::Systems(rule_values) = &mut changed_rules else {
-        panic!("movement rules are a systems context");
-    };
+    let rule_values = &mut changed_rules;
     rule_values.camera.extra += Wrapping(1);
     let different = Production::admit(
         movement_seed(fixtures::samus()),
@@ -306,13 +294,12 @@ fn restore_accepts_independently_admitted_equal_contexts() {
 #[test]
 fn systems_checkpoint_keeps_owner_bytes_and_selection() {
     let (production, _, _) = movement();
-    let OwnedState::Systems { world, selection } = production.state() else {
-        panic!("movement scope");
-    };
+    let world = production.state();
+    let selection = production.selection;
     let saved = production.save().unwrap();
 
     assert_eq!(saved.state, canonical::to_bytes(world));
-    assert_eq!(saved.selection, Some(*selection));
+    assert_eq!(saved.selection, selection);
 }
 
 #[test]
@@ -351,10 +338,7 @@ fn falling_pad_chart_cancels_the_dash_only_on_the_fallback() {
                 world,
             ))
             .unwrap();
-        let after = production.world().unwrap().movement.as_ref().unwrap();
-        let ProductionOutputs::Systems(outputs) = outputs else {
-            panic!("movement outputs");
-        };
+        let after = production.world().movement.as_ref().unwrap();
         let outputs = outputs.movement.unwrap();
         assert_eq!(after.pose, player::pose::Pose { aim, ..seed.pose });
         assert_eq!(after.run.dash, dash);

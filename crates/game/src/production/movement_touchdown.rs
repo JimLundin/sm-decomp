@@ -1,7 +1,5 @@
 use super::audio::Content as AudioContent;
-use super::{
-    AdvanceInput, Borrowed, FrameInput, MovementFrame, MovementInputs, ProductionFault, Unsupported,
-};
+use super::{AdvanceInput, Borrowed, MovementFrame, MovementInputs, ProductionFault, Unsupported};
 use player::appearance::{Air, Figure, LandingAtmosphereCleared, UnsupportedAir};
 use sound::frame::FrameCadence;
 use sound::{CueId, Offer, OfferCurrent, QueueAllowance};
@@ -26,12 +24,12 @@ impl<'a> Input<'a> {
 
 impl<'a> From<Input<'a>> for AdvanceInput<'a> {
     fn from(input: Input<'a>) -> Self {
-        Self::Systems(FrameInput {
+        Self {
             borrowed: Borrowed {
                 touchdown: Some(input),
                 ..Borrowed::default()
             },
-        })
+        }
     }
 }
 

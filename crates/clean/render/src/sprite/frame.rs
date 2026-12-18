@@ -1,13 +1,11 @@
-use super::figure::{SpriteColourRow, SpritePicture, SpritePiece, SpritePriority, SpriteSize};
-use super::look::look;
+use super::look::SpriteLook;
 use super::order::SpriteFrameOrder;
-use super::plane::{PlaneSpot, spot};
+use super::plane::{PlaneSpot, SpriteDecodedPlace, spot};
 use super::request::SpriteDrawRequest;
 use crate::budget::{
     self, Draw, HiddenSlots, Pieces, Placement, Placing, Rules, SlotsUsed, begin_frame,
     finish_frame,
 };
-use types::Flip;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct SpriteRequestIndex(pub usize);
@@ -18,11 +16,9 @@ pub struct SpritePlacedPiece {
     pub placement: Placement,
     pub column: u16,
     pub row: u8,
-    pub size: SpriteSize,
-    pub picture: SpritePicture,
-    pub colour_row: SpriteColourRow,
-    pub priority: SpritePriority,
-    pub flip: Flip,
+    pub decoded: SpriteDecodedPlace,
+    pub mode: Placing,
+    pub look: SpriteLook,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,6 +30,7 @@ pub struct SpriteUnshown {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SpriteFrame {
     pub pieces: Vec<SpritePlacedPiece>,
+    pub missing_layers: Vec<SpriteRequestIndex>,
     pub dropped: Vec<SpriteRequestIndex>,
     pub unshown: Vec<SpriteUnshown>,
     pub refused: Vec<SpriteRequestIndex>,
@@ -47,7 +44,8 @@ pub fn frame(
     requests: &[SpriteDrawRequest<'_>],
 ) -> SpriteFrame {
     let mut drawing = Drawing::begin(rules);
-    for (request, drawn) in in_frame_order(order, requests) {
+    let listed = in_frame_order(order, requests, &mut drawing.frame.missing_layers);
+    for (request, drawn) in listed {
         if window_keeps(drawn) {
             drawing.request(request, drawn);
         } else {
@@ -67,16 +65,15 @@ fn window_keeps(request: &SpriteDrawRequest<'_>) -> bool {
 fn in_frame_order<'list, 'figure>(
     order: &SpriteFrameOrder,
     requests: &'list [SpriteDrawRequest<'figure>],
+    missing_layers: &mut Vec<SpriteRequestIndex>,
 ) -> Vec<(SpriteRequestIndex, &'list SpriteDrawRequest<'figure>)> {
-    let mut listed: Vec<_> = requests
-        .iter()
-        .enumerate()
-        .filter_map(|(index, request)| {
-            order
-                .place_of(request.layer)
-                .map(|layer_place| (layer_place, SpriteRequestIndex(index), request))
-        })
-        .collect();
+    let mut listed = Vec::new();
+    for (index, request) in requests.iter().enumerate() {
+        match order.place_of(request.layer) {
+            Some(layer_place) => listed.push((layer_place, SpriteRequestIndex(index), request)),
+            None => missing_layers.push(SpriteRequestIndex(index)),
+        }
+    }
     listed.sort_by_key(|&(layer_place, _, request)| (layer_place, request.rank));
     listed
         .into_iter()
@@ -86,7 +83,7 @@ fn in_frame_order<'list, 'figure>(
 
 struct KeptPiece {
     spot: PlaneSpot,
-    look: SpritePiece,
+    look: SpriteLook,
 }
 
 fn kept_pieces(request: &SpriteDrawRequest<'_>) -> Vec<KeptPiece> {
@@ -97,7 +94,7 @@ fn kept_pieces(request: &SpriteDrawRequest<'_>) -> Vec<KeptPiece> {
         .filter_map(|piece| {
             spot(request.clip, request.place, piece).map(|spot| KeptPiece {
                 spot,
-                look: look(*piece, request.art_base, request.colours),
+                look: piece.look().resolved(request.art_base, request.colours),
             })
         })
         .collect()
@@ -122,6 +119,7 @@ impl Drawing {
             used,
             frame: SpriteFrame {
                 pieces: Vec::new(),
+                missing_layers: Vec::new(),
                 dropped: Vec::new(),
                 unshown: Vec::new(),
                 refused: Vec::new(),
@@ -159,11 +157,9 @@ impl Drawing {
                 placement,
                 column: piece.spot.column,
                 row: piece.spot.row,
-                size: piece.look.size,
-                picture: piece.look.picture,
-                colour_row: piece.look.colour_row,
-                priority: piece.look.priority,
-                flip: piece.look.flip,
+                decoded: piece.spot.decoded,
+                mode: draw.placing(),
+                look: piece.look,
             });
         self.frame.pieces.extend(placed);
         if drawn.unshown != Pieces(0) {

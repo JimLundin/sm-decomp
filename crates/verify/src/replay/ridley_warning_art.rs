@@ -1,6 +1,6 @@
 use crate::cache::Cache;
 use data::assets::ridley_warning::{Art, SheetPatch};
-use game::exact::ridley_warning;
+use game::exact::encode::tiles;
 use import::rom::Rom;
 use oracle_record::FrameRecord;
 
@@ -20,7 +20,7 @@ fn check_batch(
 ) {
     let before = cut(cache, number.wrapping_sub(1));
     let after = cut(cache, number);
-    let span = ridley_warning::sheet(drawing, patch).unwrap();
+    let span = tiles::warning_sheet(drawing, patch).unwrap();
     assert!(
         before.vram[span.clone()] != drawing[span.clone()],
         "{row} {number} held art"
@@ -34,7 +34,7 @@ fn check_batch(
 fn check_text(drawing: &mut [u16], cache: &mut Cache, row: &str, art: &Art) {
     let heading = cut(cache, HEADING);
     let done = cut(cache, TYPING_DONE);
-    let span = ridley_warning::line(drawing, &art.heading).unwrap();
+    let span = tiles::warning_line(drawing, &art.heading).unwrap();
     assert!(
         heading.vram[span.clone()] == drawing[span.clone()],
         "{row} heading cells"
@@ -44,7 +44,7 @@ fn check_text(drawing: &mut [u16], cache: &mut Cache, row: &str, art: &Art) {
         "{row} carried heading cells"
     );
     for (index, letter) in art.english.iter().enumerate() {
-        let span = ridley_warning::letter(drawing, letter).unwrap();
+        let span = tiles::warning_letter(drawing, letter).unwrap();
         assert!(
             done.vram[span.clone()] == drawing[span],
             "{row} English slot {index}"

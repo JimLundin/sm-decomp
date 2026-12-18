@@ -34,7 +34,7 @@ pub fn check_requests(content: &EffectContent, requests: &[Request]) -> Result<(
     let Some(effect) = requests
         .iter()
         .filter_map(|request| match request {
-            Request::Start(effect) => Some(*effect),
+            Request::Start(effect) | Request::ReplaceActive(effect) => Some(*effect),
             Request::StopAll => None,
         })
         .find(|effect| !content.contains_key(effect))

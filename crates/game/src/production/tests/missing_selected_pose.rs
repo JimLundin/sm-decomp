@@ -1,5 +1,5 @@
 use super::super::{
-    ProductionContent, ProductionFault, Unsupported,
+    ProductionFault, Unsupported,
     tests::{empty_world, movement, movement_frame, stimuli},
 };
 use super::{Context, Identity};
@@ -21,8 +21,8 @@ fn missing_selected_body_refuses_after_an_actual_pose_transition() {
         )
     };
     control.advance(input()).unwrap();
-    let before = production.world().unwrap().movement.as_ref().unwrap();
-    let after = control.world().unwrap().movement.as_ref().unwrap();
+    let before = production.world().movement.as_ref().unwrap();
+    let after = control.world().movement.as_ref().unwrap();
     let initial = before.pose;
     let selected = after.pose;
     assert_eq!(
@@ -33,9 +33,7 @@ fn missing_selected_body_refuses_after_an_actual_pose_transition() {
         }
     );
 
-    let ProductionContent::Systems(content) = &mut candidate else {
-        panic!("movement content");
-    };
+    let content = &mut candidate;
     let content = content.movement.as_mut().unwrap();
     content.poses.retain(|entry| entry.pose != selected);
     assert!(content.pose(initial).is_some());

@@ -2,7 +2,7 @@ use crate::file_select::phase::WayOut;
 
 use crate::menu::MenuSound;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum FrameOfWork {
     Ends,
     GoesOn,

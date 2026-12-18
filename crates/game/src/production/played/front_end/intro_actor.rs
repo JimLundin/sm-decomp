@@ -70,7 +70,7 @@ use types::save_files::{Control, ControlBindings};
 use types::supplies::{Ammo, Stock};
 use types::{ControllerButton, Parity, Parts, Set};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Actors {
     pub entry: IntroEntryState,
     pub owned: Gear,
@@ -81,7 +81,7 @@ pub struct Actors {
     cannon: Cannon,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Battle {
     pub playback: Playback,
     pub encounter_draw: SpriteDraw,
@@ -105,9 +105,11 @@ impl Battle {
         let motion = motion(content, owners.entry_items, beat)?;
         let x = room.actor.samus.movement.position.x.pixel();
         let phase = self.playback.phase();
-        let turn = self
-            .playback
-            .turn(playback::WholeX(x.0), playback::CrossfadeCount(dissolve));
+        let turn = self.playback.turn(
+            &content.pad,
+            playback::WholeX(x.0),
+            playback::CrossfadeCount(dissolve),
+        );
         let control = room
             .actor
             .enter_turn(phase, motion.movement)
@@ -333,8 +335,10 @@ impl Actors {
         let background = flashback::RoomBackgroundY(height);
         let mut encounter = flashback::EncounterState::before_encounter(background);
         flashback::start(&mut encounter, background);
-        let mut playback = Playback::new(content.pad.clone());
-        if playback.start(playback::SceneStart::Battle) != Some(playback::Handoff::StartBattle) {
+        let mut playback = Playback::OFF;
+        if playback.start(&content.pad, playback::SceneStart::Battle)
+            != Some(playback::Handoff::StartBattle)
+        {
             return Err(Fault::IntroControls);
         }
         self.battle = Some(Battle {

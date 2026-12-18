@@ -10,6 +10,7 @@ use scenes::zebes::{
 use serde::{Deserialize, Serialize};
 
 use crate::exact::checkpoint::StoredSubtitles;
+use crate::exact::encode::colours;
 use crate::intent::SpriteDraw;
 pub use crate::production::systems::zebes::Cut;
 use crate::state::video::{CgramWord, NmiBatch, Oam};
@@ -53,7 +54,7 @@ pub struct Colours {
 impl Colours {
     #[must_use]
     pub fn cgram(&self) -> [CgramWord; render::PALETTE_SLOTS] {
-        self.palette.0.map(|colour| CgramWord(colour.bits()))
+        colours::palette(&self.palette)
     }
 }
 
@@ -196,16 +197,11 @@ impl State {
         request: Option<ColourEffectRequest>,
         frame: Frame,
     ) -> Result<(), Fault> {
-        let requests = match request {
-            Some(ColourEffectRequest::ReplaceActive { accent, .. }) => {
-                vec![Request::StopAll, Request::Start(accent)]
-            }
-            Some(
-                ColourEffectRequest::CaptionBrightens(effect)
-                | ColourEffectRequest::CaptionDims(effect),
-            ) => vec![Request::Start(effect)],
-            None => Vec::new(),
-        };
+        let request = request.map(|request| match request {
+            ColourEffectRequest::ReplaceActive { accent, .. } => Request::ReplaceActive(accent),
+            ColourEffectRequest::CaptionBrightens(effect)
+            | ColourEffectRequest::CaptionDims(effect) => Request::Start(effect),
+        });
         let frames = u8::from(frame.cut.finished());
         let Colours { palette, effects } = &mut self.colours;
         effects::palette::play_cut(
@@ -214,7 +210,7 @@ impl State {
             effects::palette::Cut {
                 content,
                 rules: frame.rules.effects,
-                requests: &requests,
+                requests: request.as_slice(),
                 finished_frames: frames,
             },
         )

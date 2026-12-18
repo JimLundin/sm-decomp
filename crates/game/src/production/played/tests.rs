@@ -22,6 +22,54 @@ pub(super) const MUSIC_READY: sound::MusicReply = sound::MusicReply {
     track: sound::MusicHeard::Silence,
 };
 
+#[test]
+fn quiet_quake_prepares_back_scroll_and_absent_output_holds_it() {
+    use crate::state::video::Scroll;
+    use effects::quake::{ActorShake, Effects, NO_OFFSET};
+    use render::level_lines::ShaftAnchor;
+    use rooms::doors::PassagePublication::Held;
+
+    let mut absent = state(Vec::new());
+    absent.passage.room.entry.view.room = rooms::shaft_entry::view::SHAFT_ENTRY_VIEW;
+    absent.room_video.picture.anchor = Some(ShaftAnchor(Scroll { x: 16, y: 32 }.pixels()));
+    let prior = Scroll { x: 7, y: 9 };
+    absent.room_video.picture.prepared = prior.pixels();
+    absent.room_video.video.batch.registers.scroll[1] = prior;
+    let mut quiet = absent.clone();
+
+    absent.prepare_ordinary_back_scroll(None, Held);
+    quiet.prepare_ordinary_back_scroll(
+        Some(Effects {
+            front: NO_OFFSET,
+            back: NO_OFFSET,
+            actor_shake: ActorShake::Unasked,
+        }),
+        Held,
+    );
+
+    let prepared = Scroll {
+        x: 0_u16.wrapping_sub(16),
+        y: 0_u16.wrapping_sub(32),
+    };
+    assert_eq!(absent.room_video.video.batch.registers.scroll[1], prior);
+    assert_eq!(quiet.room_video.video.batch.registers.scroll[1], prepared);
+    assert_eq!(
+        quiet.room_video.video.committed.scroll[1],
+        absent.room_video.video.committed.scroll[1]
+    );
+}
+
+#[test]
+fn passage_checkpoint_keeps_the_last_serviced_blocks() {
+    let mut played = state(Vec::new());
+    let serviced = Pair { x: 1, y: -2 };
+    played.exposure.serviced = serviced;
+    let saved = played.passage_checkpoint();
+    played.exposure = ::camera::ExposureState::filled(ViewPosition(played.camera.position()));
+    played.restore_passage(&saved).unwrap();
+    assert_eq!(played.exposure.serviced, serviced);
+}
+
 pub(super) fn figure() -> Figure {
     Figure {
         pose: fixtures::samus().pose,
@@ -82,6 +130,10 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
             }),
             RememberedPosition(her),
         ),
+        exposure: ::camera::ExposureState::filled(ViewPosition(Pair {
+            x: Wrapping(0),
+            y: Wrapping(0),
+        })),
         progress: session::progress::Progress::default(),
         passage: passage::State {
             doors: Doors::Play,
@@ -477,6 +529,7 @@ pub(super) fn passing() -> Passing {
             work_begun: true.into(),
             work_done: true.into(),
             publishes: true.into(),
+            shaft_slide_latch: true.into(),
         },
         admitted: Admitted {
             enemy_tiles: crate::production::played::passage::EnemyTileTransfer::Waiting,
@@ -709,16 +762,19 @@ fn armed_jump_is_spent_before_the_active_draw_counts() {
 #[test]
 fn production_restores_a_room_and_advances_without_the_original_owner() {
     use crate::production::{
-        AdvanceInput, OwnedState, Production, ProductionContent, ProductionRules,
+        Content as WorldContent, Production, Rules as WorldRules, SceneContent, SceneFrame,
     };
     use std::sync::Arc;
 
-    let content = ProductionContent::Played(Arc::new(content()));
-    let rules = ProductionRules::Played(Arc::new(rules()));
+    let content = SceneContent::Played(Arc::new(content()));
+    let rules = WorldRules {
+        played: Some(Arc::new(rules())),
+        ..WorldRules::default()
+    };
     let mut room = state(Vec::new());
     room.samus.movement.vertical.speed = Wrapping(0x1_4000);
-    let mut live = Production::admit(
-        OwnedState::Played(Box::new(room)),
+    let mut live = Production::admit_scene(
+        crate::ModeState::Played(Box::new(room)),
         content.clone(),
         rules.clone(),
     )
@@ -732,15 +788,23 @@ fn production_restores_a_room_and_advances_without_the_original_owner() {
         hud: &hud,
     };
 
-    live.advance(AdvanceInput::Played(frame)).unwrap();
+    live.advance(SceneFrame::Played(frame).into()).unwrap();
     let saved = live.save().unwrap();
-    let outputs = live.advance(AdvanceInput::Played(frame)).unwrap();
+    let outputs = live.advance(SceneFrame::Played(frame).into()).unwrap();
     let expected = live.save().unwrap();
     drop(live);
 
-    let mut restored = Production::restore(&saved, content, rules).unwrap();
+    let mut restored = Production::restore(
+        &saved,
+        WorldContent {
+            scene: Some(content),
+            ..WorldContent::default()
+        },
+        rules,
+    )
+    .unwrap();
     assert_eq!(
-        restored.advance(AdvanceInput::Played(frame)).unwrap(),
+        restored.advance(SceneFrame::Played(frame).into()).unwrap(),
         outputs
     );
     assert_eq!(restored.save().unwrap(), expected);

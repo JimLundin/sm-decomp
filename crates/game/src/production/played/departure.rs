@@ -5,7 +5,7 @@ mod frame;
 use serde::{Deserialize, Serialize};
 
 use super::{explosion, landing_site, zebes};
-use crate::production::ProductionOutputs;
+use crate::production::escape_departure::Output;
 use crate::state::video::{VRAM_WORDS, Video};
 use ::save_files::RunSnapshot;
 use flow::modes::{DepartureScene, DepartureState};
@@ -168,7 +168,7 @@ impl Run {
         content: &Content,
         rules: Rules,
         input: Input,
-    ) -> Result<ProductionOutputs, Fault> {
+    ) -> Result<Output, Fault> {
         match input {
             Input::Loader(work) => self.load(content, work),
             Input::Scene(cut) => self.scene_cut(content, rules, &cut),

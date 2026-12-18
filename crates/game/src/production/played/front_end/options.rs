@@ -9,10 +9,12 @@ pub(super) fn begin(
     answers: &impl Answers,
 ) -> Result<Option<Stepped>, Fault> {
     let file = answers.file();
-    let start = file
-        .as_ref()
-        .map_or(FileStart::NoWay, |file| file.entry.file);
-    match scenes::options::begin(file_select.menu.stage, start, work) {
+    let start = file.as_ref().map(|file| file.entry.file);
+    match scenes::options::begin(
+        file_select.menu.stage,
+        start.unwrap_or(FileStart::NoWay),
+        work,
+    ) {
         MenuBegins::NotYet => Ok(None),
         MenuBegins::NoWayToStart => Err(Fault::FileUnstarted),
         MenuBegins::Begun(menu) => {

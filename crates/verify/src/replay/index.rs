@@ -127,6 +127,7 @@ pub enum InputProvider {
     ScopedCeresWarning,
     PlayedShaftSound,
     PlayedRoomOutputs,
+    PlayedShaftScroll,
     ScopedCeresFightPicture,
     ShaftPictures,
     ScopedGetawayInputs,
@@ -306,6 +307,7 @@ impl InputProvider {
                 | Self::ScopedCeresWarning
                 | Self::PlayedShaftSound
                 | Self::PlayedRoomOutputs
+                | Self::PlayedShaftScroll
                 | Self::ShaftPictures
         )
     }
@@ -630,6 +632,7 @@ fn start_valid(case: &Case) -> bool {
                     case.inputs,
                     InputProvider::PlayedShaftSound
                         | InputProvider::PlayedRoomOutputs
+                        | InputProvider::PlayedShaftScroll
                         | InputProvider::ShaftPictures
                 )
         }

@@ -244,7 +244,7 @@ fn all_placed_items_count_a_hundred_percent() {
         })
         .collect();
     production.advance(reports.as_slice().into()).unwrap();
-    let progress = production.world().unwrap().progress.as_ref().unwrap();
+    let progress = production.world().progress.as_ref().unwrap();
     assert_eq!(progress.inventory.item_percentage(&Rules::reference()), 100);
     assert_ne!(*progress, Progress::default());
 }
