@@ -8,6 +8,7 @@ use rooms::doors::Finishing;
 use scenes::arrival::state::{ArrivalStage, ArrivalState, StatusBarWait};
 use scenes::arrival::{ArrivalScene, LoadingNews, Start};
 use serde::{Deserialize, Serialize};
+use session::progress::Progress;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct State {
@@ -76,7 +77,7 @@ impl State {
 impl super::State {
     pub(super) fn prepare(
         &mut self,
-        room_video: &mut RoomVideo,
+        (room_video, progress): (&mut RoomVideo, &Progress),
         passing: &Passing,
         content: &Content,
         rules: &Rules,
@@ -87,10 +88,11 @@ impl super::State {
         }
         let mut arrival = self.arrival.arrival;
         let report = if passing.timing.work_done.is_ready() {
-            Some(
-                self.arrival_scene(content, rules)
-                    .step(&mut arrival, news, &self.palette.target),
-            )
+            Some(self.arrival_scene(progress, content, rules).step(
+                &mut arrival,
+                news,
+                &self.palette.target,
+            ))
         } else {
             None
         };
@@ -98,7 +100,7 @@ impl super::State {
             .as_ref()
             .and_then(|report| report.status_bar_up.as_ref());
         let opening = status_bar_up
-            .map(|_| self.new_file_status_bar(content, rules))
+            .map(|_| self.new_file_status_bar(progress, content, rules))
             .transpose()?;
         if report.iter().any(|report| report.arrival.is_some())
             && arrival.status_bar != StatusBarWait::Up
@@ -143,6 +145,7 @@ impl super::State {
 
     fn new_file_status_bar(
         &self,
+        progress: &Progress,
         content: &Content,
         rules: &Rules,
     ) -> Result<hud::NewFileHud, Fault> {
@@ -158,12 +161,13 @@ impl super::State {
                 frame: self.frame.count,
             },
             self.health.energy.whole,
-            &self.progress.inventory.supplies,
+            &progress.inventory.supplies,
         ))
     }
 
     pub(super) fn after_play(
         &mut self,
+        progress: &Progress,
         content: &Content,
         rules: &Rules,
     ) -> Result<Option<Mode>, Fault> {
@@ -171,7 +175,7 @@ impl super::State {
             return Ok(None);
         }
         let mut arrival = self.arrival.arrival;
-        let report = self.arrival_scene(content, rules).step(
+        let report = self.arrival_scene(progress, content, rules).step(
             &mut arrival,
             types::Set::default(),
             &self.palette.target,
@@ -181,14 +185,19 @@ impl super::State {
         Ok(mode)
     }
 
-    fn arrival_scene<'a>(&self, content: &'a Content, rules: &Rules) -> ArrivalScene<'a> {
+    fn arrival_scene<'a>(
+        &self,
+        progress: &Progress,
+        content: &'a Content,
+        rules: &Rules,
+    ) -> ArrivalScene<'a> {
         ArrivalScene {
             start: &content.start,
             suit: content
                 .loader
                 .her
                 .suits
-                .worn(&self.progress.inventory.items_switched_on),
+                .worn(&progress.inventory.items_switched_on),
             sets: &content.owner_sets,
             rules: rules.arrival,
         }

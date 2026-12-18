@@ -11,6 +11,7 @@ use scenes::blackout::{
     AdmissionFault, BlackoutPicture, CarriedOwners, ElevatorEntry, ElevatorReach, FinishedPasses,
     PreparedPicture, RoomOpportunity, RoomPassResult, StatusBarFrames, TimerSprite,
 };
+use session::progress::Progress;
 use types::options::Language;
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -101,12 +102,13 @@ impl LiveRoom {
 
     pub fn worked(
         &mut self,
-        (room, room_video): (&mut played::State, &mut RoomVideo),
+        (room, room_video, progress): (&mut played::State, &mut RoomVideo, &Progress),
         standing: super::StandingFrame,
         publication: Publication,
     ) -> Result<Option<ReadyForBlank>, Fault> {
         let mut scene = self.scene.clone();
-        let RoomOpportunity::Pass(grant) = scenes::blackout::offer(&mut scene, self.owners(room))
+        let RoomOpportunity::Pass(grant) =
+            scenes::blackout::offer(&mut scene, self.owners(room, progress))
         else {
             return Err(Fault::State);
         };
@@ -132,7 +134,7 @@ impl LiveRoom {
 
     pub fn into_blackout(
         self,
-        (room, room_video): (&mut played::State, &mut RoomVideo),
+        (room, room_video, progress): (&mut played::State, &mut RoomVideo, &Progress),
         cartridge: front_end::Cartridge,
         hud: LockedHud,
     ) -> Result<(State, Box<crate::state::video::Video>), TransferFault> {
@@ -141,7 +143,7 @@ impl LiveRoom {
         }
         let location = (room.passage.room.area, room.passage.station);
         let (files, capture) = cartridge
-            .into_shaft_save(room, location)
+            .into_shaft_save((room, progress), location)
             .map_err(TransferFault::Cartridge)?;
         let state = State {
             owners: Owners {
@@ -162,12 +164,12 @@ impl LiveRoom {
 }
 
 impl LiveRoom {
-    fn owners(&self, room: &played::State) -> CarriedOwners {
+    fn owners(&self, room: &played::State, progress: &Progress) -> CarriedOwners {
         CarriedOwners {
             health: Health {
                 energy: room.health.energy.whole,
             },
-            supplies: room.progress.inventory.supplies,
+            supplies: progress.inventory.supplies,
             ordinary_hud: self.ordinary.clone(),
             language: self.language,
         }
@@ -228,12 +230,12 @@ impl played::State {
 
     pub fn advance_blackout(
         &mut self,
-        room_video: &mut RoomVideo,
+        (room_video, progress): (&mut RoomVideo, &Progress),
         standing: super::StandingFrame,
         publication: Publication,
     ) -> Result<Option<ReadyForBlank>, Fault> {
         let mut scene = self.blackout.take().ok_or(Fault::State)?;
-        let result = scene.worked((self, room_video), standing, publication);
+        let result = scene.worked((self, room_video, progress), standing, publication);
         self.blackout = Some(scene);
         result
     }

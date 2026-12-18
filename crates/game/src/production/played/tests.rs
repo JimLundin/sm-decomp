@@ -136,7 +136,6 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
             x: Wrapping(0),
             y: Wrapping(0),
         })),
-        progress: session::progress::Progress::default(),
         passage: passage::State {
             doors: Doors::Play,
             station: types::StationId(0),
@@ -515,9 +514,10 @@ pub(super) fn play_with(
     ceres: Stage,
 ) -> Result<Outputs, Fault> {
     let mut room_video = super::room_video::RoomVideo::default();
+    let mut progress = Progress::default();
     state.station.stage = ceres;
     state.step(
-        &mut room_video,
+        (&mut room_video, &mut progress),
         Frame {
             inputs: &inputs(held),
             passing: &passing(),
@@ -556,6 +556,7 @@ pub(super) fn passing() -> Passing {
 #[test]
 fn each_falling_frame_leaves_the_camera_at_her_new_remembered_centre() {
     let mut room_video = super::room_video::RoomVideo::default();
+    let mut progress = Progress::default();
     let mut state = state(Vec::new());
     state.samus.movement.vertical.speed = Wrapping(0x1_4000);
     let content = content();
@@ -565,7 +566,7 @@ fn each_falling_frame_leaves_the_camera_at_her_new_remembered_centre() {
         assert_eq!(state.camera.seen(), before);
         state
             .step(
-                &mut room_video,
+                (&mut room_video, &mut progress),
                 Frame {
                     inputs: &input,
                     passing: &passing(),
@@ -584,6 +585,7 @@ fn each_falling_frame_leaves_the_camera_at_her_new_remembered_centre() {
 #[test]
 fn two_finished_room_frames_draw_twice_and_wrap_their_own_counters() {
     let mut room_video = super::room_video::RoomVideo::default();
+    let mut progress = Progress::default();
     let mut state = state(Vec::new());
     state.frame.count = FrameCount(254);
     state.frame.finished_frames = u16::MAX;
@@ -594,7 +596,7 @@ fn two_finished_room_frames_draw_twice_and_wrap_their_own_counters() {
         shared_random::advance_random(&mut sequence);
         state
             .step(
-                &mut room_video,
+                (&mut room_video, &mut progress),
                 Frame {
                     inputs: &input,
                     passing: &passing(),
@@ -613,6 +615,7 @@ fn two_finished_room_frames_draw_twice_and_wrap_their_own_counters() {
 #[test]
 fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     let mut room_video = super::room_video::RoomVideo::default();
+    let mut progress = Progress::default();
     use player::movement::JumpButton;
     use types::{Buttons, button::JUMP};
 
@@ -636,7 +639,7 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     passing.timing.publishes = false.into();
     state
         .step(
-            &mut room_video,
+            (&mut room_video, &mut progress),
             Frame {
                 inputs: &inputs(Buttons::default()),
                 passing: &passing,
@@ -654,7 +657,7 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     passing.timing.work_begun = false.into();
     state
         .step(
-            &mut room_video,
+            (&mut room_video, &mut progress),
             Frame {
                 inputs: &inputs(JUMP),
                 passing: &passing,
@@ -673,7 +676,7 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     input.pressed = Buttons::default();
     state
         .step(
-            &mut room_video,
+            (&mut room_video, &mut progress),
             Frame {
                 inputs: &input,
                 passing: &passing,
@@ -717,13 +720,14 @@ fn grounded() -> State {
 #[test]
 fn fresh_jump_still_selects_takeoff_when_the_last_draw_held_jump() {
     let mut room_video = super::room_video::RoomVideo::default();
+    let mut progress = Progress::default();
     use player::pose::Action;
     use types::button::JUMP;
 
     let mut state = grounded();
     state
         .step(
-            &mut room_video,
+            (&mut room_video, &mut progress),
             Frame {
                 inputs: &inputs(JUMP),
                 passing: &passing(),
@@ -741,6 +745,7 @@ fn fresh_jump_still_selects_takeoff_when_the_last_draw_held_jump() {
 #[test]
 fn armed_jump_is_spent_before_the_active_draw_counts() {
     let mut room_video = super::room_video::RoomVideo::default();
+    let mut progress = Progress::default();
     use player::movement::{FrameBefore, JumpHeld};
     use player::pose::Action;
     use types::{Buttons, button::JUMP};
@@ -754,7 +759,7 @@ fn armed_jump_is_spent_before_the_active_draw_counts() {
     input.pressed = Buttons::default();
     state
         .step(
-            &mut room_video,
+            (&mut room_video, &mut progress),
             Frame {
                 inputs: &input,
                 passing: &passing(),
@@ -794,6 +799,7 @@ fn production_restores_a_room_and_advances_without_the_original_owner() {
         crate::State {
             mode: Some(crate::ModeState::Played(Box::new(room))),
             video: Some(crate::VideoState::Room(Box::default())),
+            progress: Some(Progress::default()),
             ..crate::State::default()
         },
         content.clone(),

@@ -54,6 +54,7 @@ pub(super) struct PostMoveHud {
 impl super::State {
     pub(super) fn hud_frame(
         &self,
+        progress: &session::progress::Progress,
         hud: &HudFrame,
         after: PostMoveHud,
         (content, rules): (&Content, &Rules),
@@ -67,7 +68,7 @@ impl super::State {
         };
         let mut hud_state = self.hud.clone();
         let outputs = hud_state
-            .frame_of_play(hud_content, &hud_inputs(hud, self, after))
+            .frame_of_play(hud_content, &hud_inputs(hud, (self, progress), after))
             .map_err(|_| Fault::Hud)?;
         if let Some(input) = unproduced(hud.stock_at_start, &outputs) {
             return Err(Fault::HudInput(input));
@@ -148,7 +149,7 @@ pub(super) fn out_of_play(report: &rooms::doors::Report) -> OutOfPlayInputs<'sta
 
 fn hud_inputs(
     hud: &HudFrame,
-    state: &super::State,
+    (state, progress): (&super::State, &session::progress::Progress),
     PostMoveHud {
         pose,
         position_before_pose_fit: after_moves,
@@ -181,7 +182,7 @@ fn hud_inputs(
         },
         mother_brain_falls: hud::MotherBrainFall::NoFall,
         energy,
-        supplies: state.progress.inventory.supplies,
+        supplies: progress.inventory.supplies,
         collected: None,
         click_context: ClickContext::Action(pose.action),
         dropped_before_status_bar: Dropped::Nothing,

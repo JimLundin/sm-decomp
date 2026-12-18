@@ -10,7 +10,10 @@ use types::Pair;
 fn frame_of_play(state: &mut State, hud: &HudFrame) -> FrameOutputs {
     let outputs = state
         .step(
-            &mut RoomVideo::default(),
+            (
+                &mut RoomVideo::default(),
+                &mut session::progress::Progress::default(),
+            ),
             crate::production::played::Frame {
                 inputs: &inputs(types::Buttons::default()),
                 passing: &passing(),
@@ -70,7 +73,7 @@ fn a_running_countdown_takes_the_rhythm_of_the_count_of_finished_frames_state_ca
 fn inputs_after(played: &State, after: &player::movement::Samus) -> hud::FrameInputs {
     super::hud_inputs(
         &hud_frame(),
-        played,
+        (played, &session::progress::Progress::default()),
         super::PostMoveHud {
             pose: after.pose,
             position_before_pose_fit: after.position,
@@ -142,6 +145,7 @@ fn hud_frame_of(played: &State, hud: &HudFrame) -> Result<(), super::super::Faul
     let samus = played.samus.movement;
     played
         .hud_frame(
+            &session::progress::Progress::default(),
             hud,
             super::PostMoveHud {
                 pose: samus.pose,
