@@ -18,8 +18,7 @@ impl Witness {
     pub(in crate::replay::played) fn advance(
         &mut self,
         cut: u64,
-        frame: played::Frame<'_>,
-        room: &RoomAdmission,
+        (frame, room): (played::Frame<'_>, &RoomAdmission),
         (left, output): (&played::State, &played::Outputs),
     ) -> Result<(), Outcome> {
         if self.right.passage.doors == Doors::Play && !self.right.arrival.preparing() {
@@ -65,16 +64,14 @@ impl Witness {
                 "enabled shaft picture did not write the batch",
             ));
         }
-        compare(cut, left, &self.right, output, &right_output)
+        compare(cut, (left, &self.right), (output, &right_output))
     }
 }
 
 fn compare(
     cut: u64,
-    left: &played::State,
-    right: &played::State,
-    output: &played::Outputs,
-    paired: &played::Outputs,
+    (left, right): (&played::State, &played::State),
+    (output, paired): (&played::Outputs, &played::Outputs),
 ) -> Result<(), Outcome> {
     macro_rules! fields {
         ($kind:literal, $a:expr, $b:expr; $($($field:ident).+),+ $(,)?) => {
@@ -148,13 +145,13 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
             checked_pictures = checked_pictures.saturating_add(physical.len());
         } else {
             turn.fields(&mut run)?;
-            if cut == 224 {
-                run.paired_gameplay = Some(Witness {
-                    right: run.state.clone(),
-                    ordinary_turns: 0,
-                    dust_changes: 0,
-                });
-            }
+        }
+        if cut == 224 {
+            run.paired_gameplay = Some(Witness {
+                right: run.state.clone(),
+                ordinary_turns: 0,
+                dust_changes: 0,
+            });
         }
         controller = controller.read(&current);
         previous = current;
