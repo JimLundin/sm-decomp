@@ -42,7 +42,7 @@ pub(crate) const BORROWED: &[&str] = &[
     "lag from the title on: how many frames of work finished in the interval, from the cut kind and the indexed extra requested NMI inside an interval; the total interrupt count must cover the work",
     "the random number as the game settles (shared-random's seeding of the boot), read from the record as the title begins",
     "audio from the intro on: whether a track waits and the sound count read by Samus at the start of her playable turn",
-    "T1 timing of an interrupted fight frame, from its CPU program counter and calling stack",
+    "Intro work, room advance and picture publication opportunities from the indexed cut declarations",
     "the initial platform battery; its startup scan finishes when the boot hands over to the title",
     "flight and Ceres: NMI work boundaries, audio queue replies, room setup readiness and passage fetch timing",
     "lag: completed shaft background work during the interrupted contents fetch",
