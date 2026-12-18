@@ -18,6 +18,9 @@
 #   `flip = "none"` unless given; `request` is the request's place in `requests`, from 0;
 #   `count = n` stands for n equal pieces at slots s, s + 1, ... going round modulo the table's
 #   128 slots (after slot 127 comes slot 0), or past the end at k, k + 1, ...
+# Optional `decoded` is a point, "parked" or "sunk" for a placed piece.
+# Optional `survivors` lists ordinary destinations still carrying a placed piece after cleanup.
+# `missing_layers` reports requests absent from the order, in input order; empty if absent.
 # `dropped`: the requests their window drops, in the order given; empty if absent.
 # `unshown`: `{ request, count }` for each draw the budget leaves pieces unshown; empty if absent.
 # `refused`: the request of each draw the budget refuses, once per refused draw, in order: a
@@ -649,6 +652,7 @@ requests = [
   { layer = "scene_objects", figure = "b", place = { x = 2, y = 2 }, placing = "capped", clip = "parks" },
 ]
 sprites = [{ request = 1, at = 0, column = 2, row = 2, picture = 2 }]
+missing_layers = [0]
 hidden = { from = 1, to = 127 }
 
 [[vector]]
@@ -750,7 +754,7 @@ hidden = {}
 [[vector]]
 id = "C-overflow-wrapping-covers-the-first"
 source = "constructed"
-entries = ["SpriteRequestsCountAgainstTheBudget"]
+entries = ["SpriteRequestsCountAgainstTheBudget", "SpriteFrameShowsEachPiece"]
 order = ["countdown", "samus"]
 figures = { first = [{ count = 100, x = 0, y = 0, picture = 1 }], second = [{ count = 40, x = 0, y = 0, picture = 2 }] }
 requests = [
@@ -762,6 +766,7 @@ sprites = [
   { request = 0, at = 100, count = 40, column = 20, row = 20, picture = 2 },
 ]
 hidden = { from = 12, to = 127 }
+survivors = [{ from = 0, to = 11, request = 0, picture = 2 }]
 
 [[vector]]
 id = "C-count-lone-each-piece"
@@ -837,3 +842,67 @@ sprites = [
 ]
 refused = [2, 2, 3]
 hidden = {}
+
+[[vector]]
+id = "C-placed-decoding-distinguishes-parking"
+source = "constructed"
+entries = ["SpritePiecesPark", "SpriteFrameShowsEachPiece"]
+order = ["scene_objects"]
+figures = { a = [{ x = 0, y = -32, picture = 1 }], b = [{ x = 0, y = -33, picture = 2 }] }
+requests = [
+  { layer = "scene_objects", figure = "a", place = { x = 384, y = 0 }, placing = "capped", clip = "parks" },
+  { layer = "scene_objects", figure = "b", place = { x = 384, y = 0 }, placing = "capped", clip = "parks" },
+]
+sprites = [
+  { request = 0, at = 0, column = 384, row = 224, picture = 1, decoded = { x = 384, y = -32 } },
+  { request = 1, at = 1, column = 384, row = 224, picture = 2, decoded = "parked" },
+]
+hidden = { from = 2, to = 127 }
+
+[[vector]]
+id = "C-overflow-wrapping-fills-exactly"
+source = "constructed"
+entries = ["SpriteRequestsCountAgainstTheBudget", "SpriteFrameShowsEachPiece"]
+order = ["scene_objects"]
+figures = { a = [{ count = 128, x = 0, y = 0, picture = 1 }] }
+requests = [{ layer = "scene_objects", figure = "a", place = { x = 10, y = 10 }, placing = "wrapping", clip = "wraps" }]
+sprites = [{ request = 0, at = 0, count = 128, column = 10, row = 10, picture = 1 }]
+hidden = { from = 0, to = 127 }
+survivors = []
+
+[[vector]]
+id = "C-discovery-scene-first-shares-budget"
+source = "constructed"
+entries = ["SpriteLayersInFrameOrder", "SpriteRequestsCountAgainstTheBudget", "SpriteFrameShowsEachPiece"]
+order = ["scene_objects", "samus", "samus_shots"]
+figures = { shell = [{ count = 126, x = 0, y = 0, picture = 2 }], caret = [{ x = 0, y = 0, picture = 1 }], room = [{ x = 0, y = 0, picture = 3 }], shot = [{ x = 0, y = 0, picture = 4 }] }
+requests = [
+  { layer = "samus", figure = "room", place = { x = 20, y = 20 }, placing = "wrapping", clip = "wraps" },
+  { layer = "scene_objects", rank = 1, figure = "shell", place = { x = 10, y = 10 }, placing = "wrapping", clip = "wraps", colours = { replaced = 5 } },
+  { layer = "scene_objects", figure = "caret", place = { x = 10, y = 10 }, placing = "wrapping", clip = "wraps" },
+  { layer = "samus_shots", figure = "shot", place = { x = 30, y = 30 }, placing = "wrapping", clip = "wraps" },
+]
+sprites = [
+  { request = 2, at = 0, column = 10, row = 10, picture = 1 },
+  { request = 1, at = 1, count = 126, column = 10, row = 10, picture = 2, colours = 5 },
+  { request = 0, at = 127, column = 20, row = 20, picture = 3 },
+  { request = 3, at = 0, column = 30, row = 30, picture = 4 },
+]
+hidden = { from = 1, to = 127 }
+survivors = [{ from = 0, to = 0, request = 3, picture = 4 }]
+
+[[vector]]
+id = "C-placed-decoding-distinguishes-sinking"
+source = "constructed"
+entries = ["SpritePiecesSink", "SpriteFrameShowsEachPiece"]
+order = ["scene_objects"]
+figures = { a = [{ x = 0, y = -16, picture = 1 }], b = [{ x = 0, y = -1, picture = 2, size = "large", row = 6, priority = 3, flip = "both" }] }
+requests = [
+  { layer = "scene_objects", figure = "a", place = { x = 23, y = 0 }, placing = "capped", clip = "wraps" },
+  { layer = "scene_objects", figure = "b", place = { x = 23, y = 0 }, placing = "capped", clip = { sinks = { column_carry = false } } },
+]
+sprites = [
+  { request = 0, at = 0, column = 23, row = 240, picture = 1, decoded = { x = 23, y = -16 } },
+  { request = 1, at = 1, column = 23, row = 240, picture = 2, size = "large", colours = 6, priority = 3, flip = "both", decoded = "sunk" },
+]
+hidden = { from = 2, to = 127 }
