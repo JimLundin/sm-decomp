@@ -1,8 +1,6 @@
 use super::Fault;
 use crate::production::hud::CountdownFigures;
-use crate::state::video::{
-    BgMode, CGRAM_COLOURS, CgramWord, Layer, NmiBatch, Registers, Video, VramWord,
-};
+use crate::state::video::{CGRAM_COLOURS, CgramWord, NmiBatch, Video, VramWord};
 use data::assets::countdown::Figures;
 use hud::CountdownPicture;
 use scenes::blackout::TimerSprite;
@@ -49,15 +47,4 @@ pub(super) fn colours(cgram: &[CgramWord; CGRAM_COLOURS]) -> Result<render::Pale
         *slot = render::Colour::new(word.0).ok_or(Fault::Picture)?;
     }
     Ok(palette)
-}
-
-pub(super) fn sprites_only(registers: &mut Registers) {
-    registers.mode = BgMode(9);
-    registers.main_screen = crate::state::video::Layers::default();
-    registers.main_screen.insert(Layer::Objects);
-    registers.sub_screen = crate::state::video::Layers::default();
-    registers.main_window_mask = crate::state::video::Layers::default();
-    registers.sub_window_mask = crate::state::video::Layers::default();
-    registers.colour_math.layers = crate::state::video::ColourMathLayers::default();
-    registers.colour_math.select = crate::state::video::ColourMathSelect::default();
 }
