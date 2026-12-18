@@ -16,10 +16,7 @@ pub(crate) fn seed(
             .map(|slot| usize::from(slot.0))
             .collect()
     };
-    let vent_slots: Vec<usize> = super::steam::slots(wram)?
-        .into_iter()
-        .map(usize::from)
-        .collect();
+    let vent_slots = super::steam::slots(wram)?.into_iter().map(usize::from);
     let ridley = ridley::seed(wram)?;
     let head = match &ridley {
         Some(_) => Some(HeadActor::Ridley),
@@ -30,7 +27,7 @@ pub(crate) fn seed(
         .into_iter()
         .zip(doors)
         .map(|(slot, door)| (slot, RoomActor::Door(door)))
-        .chain(vent_slots.into_iter().map(|slot| (slot, RoomActor::Vent)))
+        .chain(vent_slots.map(|slot| (slot, RoomActor::Vent)))
         .collect();
     rest.sort_by_key(|&(slot, _)| slot);
     let roster = head
