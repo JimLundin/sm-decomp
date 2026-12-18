@@ -51,6 +51,16 @@ impl Journey {
         Some(Self::start(frame))
     }
 
+    pub(in crate::production) fn from_intro(entry: scenes::flight::HandOn) -> Self {
+        Self::start(
+            frame::Counts {
+                finished_frames: entry.finished.0,
+                random: entry.random,
+            }
+            .before_room(),
+        )
+    }
+
     #[must_use]
     pub fn start(frame: frame::State) -> Self {
         Self {

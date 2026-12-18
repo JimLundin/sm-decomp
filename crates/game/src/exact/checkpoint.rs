@@ -101,3 +101,49 @@ impl From<StoredSubtitles> for bool {
         )
     }
 }
+
+pub(crate) mod departure {
+    use flow::modes::{DepartureScene, DepartureState, NextCut};
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+    use types::DoorwayId;
+
+    // Keep the checkpoint tags for the optional entry door.
+    #[derive(Serialize, Deserialize)]
+    enum Door {
+        Entered(DoorwayId),
+        NoDoor,
+    }
+
+    #[derive(Serialize, Deserialize)]
+    struct StoredDeparture {
+        scene: DepartureScene,
+        next_cut: NextCut,
+        entry_door: Door,
+    }
+
+    pub(crate) fn serialize<S: Serializer>(
+        state: &DepartureState,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        StoredDeparture {
+            scene: state.scene,
+            next_cut: state.next_cut,
+            entry_door: state.entry_door.map_or(Door::NoDoor, Door::Entered),
+        }
+        .serialize(serializer)
+    }
+
+    pub(crate) fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<DepartureState, D::Error> {
+        let stored = StoredDeparture::deserialize(deserializer)?;
+        Ok(DepartureState {
+            scene: stored.scene,
+            next_cut: stored.next_cut,
+            entry_door: match stored.entry_door {
+                Door::Entered(door) => Some(door),
+                Door::NoDoor => None,
+            },
+        })
+    }
+}

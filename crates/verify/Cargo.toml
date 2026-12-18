@@ -18,6 +18,7 @@ tilemap = { path = "../clean/tilemap" }
 camera = { path = "../clean/camera" }
 hud = { path = "../clean/hud" }
 shared_random = { path = "../clean/shared_random" }
+flow = { path = "../clean/flow" }
 session = { path = "../clean/session" }
 effects = { path = "../clean/effects" }
 save_files = { path = "../clean/save_files" }

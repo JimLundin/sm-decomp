@@ -23,7 +23,7 @@ fn held_clean_states_round_trip() {
         allowance: sound::QueueAllowance::Three,
         permission: sound::OfferPermission::Enabled,
     });
-    round_trips(&session::modes::Mode::Station);
+    round_trips(&flow::modes::Mode::Station);
 
     let mut clock = session::play_time::Clock::restore(session::play_time::PlayTime {
         hours: session::play_time::PlayHours::ZERO,
@@ -160,5 +160,26 @@ fn live_escape_refuses_the_observed_phase_tags_before_reading_their_payload() {
                 tag,
             }))
         );
+    }
+}
+
+#[test]
+fn departure_entry_door_keeps_the_prior_checkpoint_tags() {
+    use flow::modes::DepartureState;
+    use types::DoorwayId;
+
+    #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+    struct Saved(#[serde(with = "super::departure")] DepartureState);
+
+    let door = DoorwayId(0x1234);
+    for (state, bytes) in [
+        (
+            DepartureState::dispatched(Some(door)),
+            &[0, 0, 0, 0, 0x34, 0x12][..],
+        ),
+        (DepartureState::dispatched(None), &[0, 0, 0, 1][..]),
+    ] {
+        assert_eq!(canonical::to_bytes(&Saved(state)), bytes);
+        assert_eq!(canonical::from_bytes::<Saved>(bytes), Ok(Saved(state)));
     }
 }

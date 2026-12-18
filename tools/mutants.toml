@@ -2061,9 +2061,9 @@ case = "explosion/dark-light-and-draws"
 name = "departure-station-cuts-skip-their-draws"
 rule = "screens-departure/CinematicRandomDraws"
 responsibility = "departure"
-file = "crates/game/src/production/played/departure.rs"
-before = "            CutTaken::Station(draw) => {"
-after = "            CutTaken::Station(_) => { let draw = RandomDraw::Skipped;"
+file = "crates/game/src/frame/departure.rs"
+before = "        self.carry.random = random.number.0;"
+after = "        if !matches!(taken, CutTaken::Station(_)) { self.carry.random = random.number.0; }"
 case = "departure/dispatch-to-load"
 
 [[fault]]
@@ -2078,8 +2078,8 @@ case = "played chain-any-0011-DF45 239 2124"
 name = "played-shaft-loses-cinematic-work-count"
 responsibility = "played"
 file = "crates/game/src/production/escape_departure.rs"
-before = "                finished: run.finished.0,"
-after = "                finished: run.finished.0.wrapping_add(1),"
+before = "                finished: entry.finished.0,"
+after = "                finished: entry.finished.0.wrapping_add(1),"
 case = "played chain-any-0011-DF45 239 2124"
 
 
@@ -2459,7 +2459,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro.rs"
 before = '''    let end = scene_mode::intro_end(before, report.as_ref().map(|(report, _)| report));'''
 after = '''    let _ = scene_mode::intro_end(before, report.as_ref().map(|(report, _)| report));
-    let end = (before == scenes::intro::state::IntroStage::Done).then_some(session::modes::ModeEnd::IntroFinished);'''
+    let end = (before == scenes::intro::state::IntroStage::Done).then_some(flow::modes::ModeEnd::IntroFinished);'''
 case = "played any-power-on 0 15196"
 
 [[fault]]

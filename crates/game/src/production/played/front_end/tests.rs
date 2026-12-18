@@ -54,9 +54,8 @@ impl Answers for Begins {
 
     fn file(&self) -> Option<FileStart> {
         self.0.map(|begins| FileStart {
-            settings: Settings::default(),
             begins,
-            actor: actor_file(),
+            run: selected_run(),
         })
     }
 }
@@ -71,31 +70,28 @@ impl scenes::file_select::SaveMemory for NewGame {
     }
 }
 
-fn actor_file() -> super::ActorFile {
-    use ::save_files::Gear;
+fn selected_run() -> Box<::save_files::RunSnapshot> {
+    use ::save_files::{EncodedRun, Gear, SaveFormat};
     use types::supplies::Stock;
+    let format = crate::exact::save_files::Format::test_format();
+    let mut run = format.decode(&EncodedRun::zeroed());
+    let profile = &mut run.profile;
     let no_gear = Gear {
         items: Set::default(),
         beams: Set::default(),
         unnamed: ::save_files::UnnamedParts::NONE,
     };
-    super::ActorFile {
-        energy: Stock {
-            count: 99,
-            capacity: 99,
-        },
-        reserves: Stock {
-            count: 0,
-            capacity: 0,
-        },
-        owned: no_gear,
-        gear: no_gear,
-        buttons: types::save_files::default_controls(),
-        ammunition: enum_map::EnumMap::from_fn(|_| Stock {
-            count: 0,
-            capacity: 0,
-        }),
-    }
+    profile.energy = Stock {
+        count: 99,
+        capacity: 99,
+    };
+    profile.reserves = Stock::EMPTY;
+    profile.owned = no_gear;
+    profile.in_use = no_gear;
+    profile.controls = types::save_files::default_controls();
+    profile.ammunition = enum_map::EnumMap::from_fn(|_| Stock::EMPTY);
+    profile.settings = Settings::default();
+    Box::new(run)
 }
 
 impl Answers for NewGame {
@@ -128,9 +124,8 @@ impl Answers for NewGame {
 
     fn file(&self) -> Option<FileStart> {
         Some(FileStart {
-            settings: Settings::default(),
             begins: FileBegins::Intro,
-            actor: actor_file(),
+            run: selected_run(),
         })
     }
 }
@@ -249,7 +244,7 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
         next_owner: None,
         screen: Screen::Options(Options {
             menu,
-            actor: actor_file(),
+            run: selected_run(),
         }),
         counts: Counts {
             finished_frames: 5,
@@ -291,8 +286,8 @@ fn the_lend_creates_her_owners_and_the_return_reaches_the_weapons_count() {
     use types::ControllerButton;
     use types::save_files::{Binding, Control};
     use types::supplies::{Ammo, Stock};
-    let mut file = actor_file();
-    file.buttons = enum_map::enum_map! {
+    let mut file = selected_run().profile;
+    file.controls = enum_map::enum_map! {
         Control::Shoot => Binding::Button(ControllerButton::Y),
         Control::Jump => Binding::Button(ControllerButton::B),
         Control::Run => Binding::Button(ControllerButton::A),
@@ -301,13 +296,13 @@ fn the_lend_creates_her_owners_and_the_return_reaches_the_weapons_count() {
         Control::AimDown => Binding::Button(ControllerButton::R),
         Control::AimUp => Binding::Button(ControllerButton::L),
     };
-    let mut actors = super::Actors::waiting(file, Settings::default());
+    let mut actors = super::Actors::waiting(&file, Settings::default());
     assert_eq!(actors.energy(), Some(file.energy));
     assert!(actors.rooms.is_none());
     actors.equip(Equipment::LENT).unwrap();
     let room = actors.rooms.as_ref().unwrap();
     assert_eq!(room.actor.health.energy.whole.get(), file.energy.count);
-    assert_eq!(actors.players_map(), Some(&file.buttons));
+    assert_eq!(actors.players_map(), Some(&file.controls));
     assert_eq!(
         actors.ammunition(Ammo::Missiles),
         Stock {
@@ -316,7 +311,7 @@ fn the_lend_creates_her_owners_and_the_return_reaches_the_weapons_count() {
         }
     );
     actors.equip(Equipment::RETURNED).unwrap();
-    assert_eq!(actors.buttons(), &file.buttons);
+    assert_eq!(actors.buttons(), &file.controls);
     assert_eq!(
         actors.ammunition(Ammo::Missiles),
         Stock {
@@ -339,7 +334,7 @@ fn options_begin() -> State {
         screen: ScreenLight::Blank(Level::new(0).unwrap()),
     };
     State::Screens(Screens {
-        next_owner: Some(session::modes::Mode::Options),
+        next_owner: Some(flow::modes::Mode::Options),
         screen: Screen::FileSelect(super::FileSelect {
             menu,
             frame: scenes::file_select::FrameOfWork::Ends,
@@ -415,7 +410,7 @@ fn a_file_saved_at_the_ceres_arrival_hands_on_to_the_arrival() {
                 screen: ScreenLight::Lit(Level::new(15).unwrap()),
                 settings: Settings::default(),
             },
-            actor: actor_file(),
+            run: selected_run(),
         }),
         counts: Counts {
             finished_frames: 5,
@@ -446,7 +441,7 @@ fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
         screen: ScreenLight::Blank(Level::new(7).unwrap()),
     };
     let mut state = State::Screens(Screens {
-        next_owner: Some(session::modes::Mode::FileSelect),
+        next_owner: Some(flow::modes::Mode::FileSelect),
         screen: Screen::Title(title),
         counts: Counts {
             finished_frames: 5,
@@ -569,7 +564,7 @@ fn in_options(menu: scenes::options::OptionsState) -> State {
         next_owner: None,
         screen: Screen::Options(Options {
             menu,
-            actor: actor_file(),
+            run: selected_run(),
         }),
         counts: Counts {
             finished_frames: 5,
@@ -709,7 +704,7 @@ fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
                 screen: ScreenLight::Lit(Level::new(15).unwrap()),
                 settings: Settings::default(),
             },
-            actor: actor_file(),
+            run: selected_run(),
         }),
         counts: Counts {
             finished_frames: 5,
@@ -751,7 +746,7 @@ fn options_with_run(
         next_owner: None,
         screen: Screen::Options(Options {
             menu,
-            actor: actor_file(),
+            run: selected_run(),
         }),
         counts: Counts {
             finished_frames: 5,

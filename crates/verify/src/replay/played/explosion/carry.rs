@@ -5,7 +5,7 @@ use game::production::played::landing_site::{
     self, Area, AreaMaps, Entrance, ExploredMap, ShadowTilemaps,
 };
 use game::production::played::{
-    departure::{self, Carry, Room, Run, Scene},
+    departure::{Carry, Room, Run, Scene},
     explosion::Cut,
 };
 use game::state::video::{Video, VideoMemory};
@@ -125,7 +125,7 @@ pub(crate) fn check_placement_and_maps(
 pub(crate) fn origin(
     station: &game::production::played::explosion::State,
     record: &FrameRecord,
-) -> Result<(Carry, scenes::departure::DepartureState), Outcome> {
+) -> Result<(Carry, flow::modes::DepartureState), Outcome> {
     let (room, door, area, maps, shadow) = room(record)?;
     let carry = Carry {
         room,
@@ -152,7 +152,7 @@ pub(crate) fn origin(
             ..Video::default()
         },
     };
-    let dispatched = scenes::departure::DepartureState::dispatched(departure::entry_door(door));
+    let dispatched = flow::modes::DepartureState::dispatched(door);
     Ok((carry, dispatched))
 }
 
@@ -171,7 +171,7 @@ pub(crate) fn check(
         return Err(differs("random"));
     }
     let (observed_room, door, area, maps, shadow) = room(record)?;
-    if run.departure.entry_door != departure::entry_door(door) {
+    if run.departure.entry_door != door {
         return Err(differs("entry-door"));
     }
     let mut actual_room = carry.room.clone();
