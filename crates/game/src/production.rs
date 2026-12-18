@@ -198,8 +198,12 @@ impl Production {
 
     #[must_use]
     pub fn blackout_supplies(&self) -> Option<types::supplies::Supplies> {
-        if let Some(Escape::Shaft(shaft)) = self.escape() {
-            return Some(shaft.progress.inventory.supplies);
+        if matches!(self.escape(), Some(Escape::Shaft(_))) {
+            return self
+                .world()
+                .progress
+                .as_ref()
+                .map(|progress| progress.inventory.supplies);
         }
         let content = self.content();
         let SceneContent::Blackout(content) = content.scene.as_ref()? else {

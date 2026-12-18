@@ -77,6 +77,7 @@ pub(crate) fn admit(
         played::State,
         played::room_video::RoomVideo,
         played::frame::State,
+        session::progress::Progress,
     ),
     Outcome,
 > {
@@ -136,6 +137,7 @@ pub(crate) fn admit(
         state,
         room_video,
         clock,
+        progress,
     ))
 }
 

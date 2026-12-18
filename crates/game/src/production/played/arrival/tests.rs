@@ -5,6 +5,7 @@ use crate::production::played::tests::{clock, content, hud_frame, inputs, passin
 use core::num::Wrapping;
 use render::light::{Level, ScreenLight};
 use scenes::arrival::state::{ArrivalStage, ArrivalState, StatusBarWait};
+use session::progress::Progress;
 use types::Parts;
 
 const DARK: ScreenLight = ScreenLight::BLACK;
@@ -20,7 +21,11 @@ fn preparing() -> crate::production::played::State {
 
 fn frame(
     state: &mut crate::production::played::State,
-    owners: (&mut RoomVideo, &mut super::super::frame::State),
+    owners: (
+        &mut RoomVideo,
+        &mut super::super::frame::State,
+        &mut Progress,
+    ),
     work_begun: super::super::passage::WorkStart,
     work_done: rooms::doors::PassageWork,
     start: Readiness,
@@ -55,13 +60,14 @@ fn frame(
 fn the_preparation_draws_the_random_number_once_and_its_own_waits_count_as_finished_frames() {
     let mut dark = preparing();
     let mut room_video = RoomVideo::default();
+    let mut progress = Progress::default();
     let mut clock = clock();
     clock.random.number = shared_random::RandomNumber(0x1234);
     let before = dark.clone();
     let initial_random = clock.random;
     frame(
         &mut dark,
-        (&mut room_video, &mut clock),
+        (&mut room_video, &mut clock, &mut progress),
         false.into(),
         true.into(),
         Readiness::NotYet,
@@ -69,7 +75,7 @@ fn the_preparation_draws_the_random_number_once_and_its_own_waits_count_as_finis
     assert_eq!(clock.random, initial_random);
     frame(
         &mut dark,
-        (&mut room_video, &mut clock),
+        (&mut room_video, &mut clock, &mut progress),
         true.into(),
         false.into(),
         Readiness::NotYet,
@@ -78,7 +84,7 @@ fn the_preparation_draws_the_random_number_once_and_its_own_waits_count_as_finis
     assert_ne!(drawn, initial_random);
     frame(
         &mut dark,
-        (&mut room_video, &mut clock),
+        (&mut room_video, &mut clock, &mut progress),
         true.into(),
         true.into(),
         Readiness::NotYet,
@@ -94,6 +100,7 @@ fn the_preparation_draws_the_random_number_once_and_its_own_waits_count_as_finis
 fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing() {
     let mut state = preparing();
     let mut room_video = RoomVideo::default();
+    let progress = Progress::default();
     let mut clock = clock();
     clock.random.number = shared_random::RandomNumber(0x1234);
     let mut content = content();
@@ -103,7 +110,12 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
     passing.admitted.start = Readiness::FinalMusicWait;
     assert!(
         state
-            .prepare((&mut room_video, &mut clock), &passing, &content, &rules)
+            .prepare(
+                (&mut room_video, &mut clock, &progress),
+                &passing,
+                &content,
+                &rules
+            )
             .unwrap()
             .opening_hud
             .is_none()
@@ -112,7 +124,12 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
     for _ in 0..19 {
         assert!(
             state
-                .prepare((&mut room_video, &mut clock), &passing, &content, &rules)
+                .prepare(
+                    (&mut room_video, &mut clock, &progress),
+                    &passing,
+                    &content,
+                    &rules
+                )
                 .unwrap()
                 .opening_hud
                 .is_none()
@@ -120,7 +137,12 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
     }
     let before = state.clone();
     assert_eq!(
-        state.prepare((&mut room_video, &mut clock), &passing, &content, &rules),
+        state.prepare(
+            (&mut room_video, &mut clock, &progress),
+            &passing,
+            &content,
+            &rules
+        ),
         Err(super::Fault::HudStartup)
     );
     assert_eq!(state, before);
@@ -132,7 +154,12 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
     };
     content.opening_hud = Some((opening, [[hud::PreviewCell::Empty; 5]; 3]));
     let output = state
-        .prepare((&mut room_video, &mut clock), &passing, &content, &rules)
+        .prepare(
+            (&mut room_video, &mut clock, &progress),
+            &passing,
+            &content,
+            &rules,
+        )
         .unwrap();
     assert_eq!(output.opening_hud, Some(opening.upper_row));
     assert_eq!(state.hud.shown.energy, 81);
@@ -147,7 +174,12 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
     let published = state.hud.clone();
     assert!(
         state
-            .prepare((&mut room_video, &mut clock), &passing, &content, &rules)
+            .prepare(
+                (&mut room_video, &mut clock, &progress),
+                &passing,
+                &content,
+                &rules
+            )
             .unwrap()
             .opening_hud
             .is_none()
@@ -155,7 +187,12 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
     passing.admitted.start = Readiness::Ready;
     assert!(
         state
-            .prepare((&mut room_video, &mut clock), &passing, &content, &rules)
+            .prepare(
+                (&mut room_video, &mut clock, &progress),
+                &passing,
+                &content,
+                &rules
+            )
             .unwrap()
             .opening_hud
             .is_none()
@@ -170,6 +207,7 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
         render::SeenColours([render::Colour::new(0x0123).unwrap(); render::SEEN_COLOURS]);
     let mut arriving = preparing();
     let mut room_video = RoomVideo::default();
+    let mut progress = Progress::default();
     let mut clock = clock();
     clock.random.number = shared_random::RandomNumber(0x1234);
     arriving.palette.target.0 = [render::Colour::new(0x7fff).unwrap(); render::PALETTE_SLOTS];
@@ -178,7 +216,7 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
     passing.admitted.start = Readiness::Ready;
     arriving
         .step(
-            (&mut room_video, &mut clock),
+            (&mut room_video, &mut clock, &mut progress),
             crate::production::played::Frame {
                 inputs: &inputs(types::Buttons::default()),
                 passing: &passing,
@@ -217,7 +255,7 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
     for _ in 0..29 {
         frame(
             &mut arriving,
-            (&mut room_video, &mut clock),
+            (&mut room_video, &mut clock, &mut progress),
             true.into(),
             true.into(),
             Readiness::NotYet,
@@ -230,7 +268,7 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
     );
     frame(
         &mut arriving,
-        (&mut room_video, &mut clock),
+        (&mut room_video, &mut clock, &mut progress),
         true.into(),
         true.into(),
         Readiness::NotYet,
@@ -245,6 +283,7 @@ fn while_the_pad_holds_her_from_her_creation_no_body_of_hers_is_read() {
     content.movement = crate::production::MovementContent::unread();
     let mut arriving = preparing();
     let mut room_video = RoomVideo::default();
+    let mut progress = Progress::default();
     let mut clock = clock();
     clock.random.number = shared_random::RandomNumber(0x1234);
     arriving.arrival.arrival.status_bar = StatusBarWait::Up;
@@ -252,7 +291,7 @@ fn while_the_pad_holds_her_from_her_creation_no_body_of_hers_is_read() {
     passing.admitted.start = Readiness::Ready;
     let mut step = |state: &mut crate::production::played::State, passing: &Passing| {
         state.step(
-            (&mut room_video, &mut clock),
+            (&mut room_video, &mut clock, &mut progress),
             crate::production::played::Frame {
                 inputs: &inputs(types::Buttons::default()),
                 passing,

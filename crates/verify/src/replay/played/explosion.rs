@@ -180,7 +180,12 @@ fn check_carried(
         let video = production
             .video()
             .ok_or_else(|| data_failure(Some(cut), "departure video"))?;
-        carry::check((run, video), current, timing, cut)?;
+        let progress = production
+            .world()
+            .progress
+            .as_ref()
+            .ok_or_else(|| data_failure(Some(cut), "departure progress"))?;
+        carry::check((run, video, progress), current, timing, cut)?;
     }
     shaft::check_cartridge(production, current, cut)
 }
@@ -409,7 +414,7 @@ fn admit_seed(path: &Path, record: &FrameRecord) -> Result<(Production, Content)
 pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(game::State, Content), Outcome> {
     let content = departure_content(&crate::replay::cartridge::load(path)?);
     let station = explosion::seed_state(record, &content.station)?;
-    let (carry, departure, video) = carry::origin(&station, record)?;
+    let ((carry, departure), video, progress) = carry::origin(&station, record)?;
     let run = Run::from_station(station, departure, carry);
     Ok((
         game::State {
@@ -417,6 +422,7 @@ pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(game::State, Co
                 Box::new(run),
             )))),
             video: Some(video.into()),
+            progress: Some(progress),
             ..game::State::default()
         },
         content,

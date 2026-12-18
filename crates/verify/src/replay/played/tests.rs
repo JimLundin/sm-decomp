@@ -215,7 +215,7 @@ fn warning_defeat_is_carried_by_production() {
         let ready = rows.record(1585).unwrap();
         let active = rows.record(1586).unwrap();
         let next = rows.record(1587).unwrap();
-        let before = run.state.progress.clone();
+        let before = run.progress.clone();
         let native_before = crate::replay::progress::decode(&ready.wram).unwrap();
         let native_after = crate::replay::progress::decode(&active.wram).unwrap();
         assert!(!native_before.defeated[Area::Ceres][BossKind::MainBoss]);
@@ -236,10 +236,7 @@ fn warning_defeat_is_carried_by_production() {
                     .unwrap(),
                 (1, Stop::End),
             );
-            assert!(
-                played.state.progress == expected,
-                "{row} 1586 carried MainBoss"
-            );
+            assert!(played.progress == expected, "{row} 1586 carried MainBoss");
         }
         assert!(run.state == restored.state, "{row} 1586 restored state");
         let controller = super::seed_controller(&active).unwrap();
@@ -253,10 +250,7 @@ fn warning_defeat_is_carried_by_production() {
                     .unwrap(),
                 (1, Stop::End),
             );
-            assert!(
-                played.state.progress == expected,
-                "{row} 1587 held progress"
-            );
+            assert!(played.progress == expected, "{row} 1587 held progress");
         }
         assert!(run.state == restored.state, "{row} 1587 restored state");
         assert!(

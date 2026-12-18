@@ -4,6 +4,7 @@ use crate::state::video::{DMA_CHANNELS, Video};
 use data::assets::countdown::IndirectHdmaStart;
 use flow::modes::{Mode, ModeEnd, hand_on};
 use serde::{Deserialize, Serialize};
+use session::progress::Progress;
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Content {
@@ -18,7 +19,6 @@ pub struct Shaft {
     pub room: departure::Room,
     pub entry_door: Option<types::DoorwayId>,
     pub landing: landing_site::State,
-    pub progress: session::progress::Progress,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -82,7 +82,7 @@ impl State {
 
     pub(super) fn advance(
         &mut self,
-        (video, content): (&mut Video, &Content),
+        (video, progress, content): (&mut Video, &Progress, &Content),
         rules: departure::Rules,
         input: departure::Input,
     ) -> Result<Output, ProductionFault> {
@@ -92,7 +92,7 @@ impl State {
             Self::Cinematics(cinematic) => {
                 return cinematic
                     .run
-                    .advance((video, &content.departure), rules, input)
+                    .advance((video, progress, &content.departure), rules, input)
                     .map_err(departure_fault);
             }
             Self::Departure(_) | Self::Zebes(_) | Self::LandingSite(_) => {
@@ -104,11 +104,7 @@ impl State {
         };
         let out = shaft
             .blackout
-            .step(
-                video,
-                work,
-                (&content.shaft, shaft.progress.inventory.supplies),
-            )
+            .step(video, work, (&content.shaft, progress.inventory.supplies))
             .map_err(|f| ProductionFault::Unsupported(Unsupported::Blackout(f)))?;
         if out
             .requests
@@ -132,7 +128,7 @@ impl State {
         let out = cinematic
             .run
             .advance(
-                (video, &content.departure),
+                (video, progress, &content.departure),
                 rules,
                 departure::Input::Scene(station),
             )
@@ -168,7 +164,6 @@ impl Shaft {
         let carry = departure::Carry {
             room: self.room.clone(),
             landing: self.landing.clone(),
-            progress: self.progress.clone(),
             random: self.blackout.owners.random.number.0,
         };
         let run = departure::Run::from_station(
