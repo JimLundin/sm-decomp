@@ -9,7 +9,7 @@ use render::level_lines::{
     BackPreparation, FrontDeparture, FrontPicture, LevelLine, LineAxis, PassagePicture, PictureCut,
     PlacedLine,
 };
-use rooms::doors::{EscapeContext, PassagePublication, Report, Scene};
+use rooms::doors::{EscapeContext, Exports, PassagePublication};
 use types::{Cell, Pair, Parts, Position};
 
 impl super::State {
@@ -24,10 +24,10 @@ impl super::State {
     pub(super) fn apply_passage_view(
         &mut self,
         content: &super::Content,
-        scene: &Scene,
-        report: &Report,
+        exports: &Exports,
         timing: Timing,
     ) {
+        let Exports { scene, report, .. } = exports;
         let prior_front_scroll = self.room_video.video.batch.registers.scroll[0].pixels();
         let lines = self.exposure.passage(report.exposure);
         let cut = PictureCut {
