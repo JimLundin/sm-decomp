@@ -16,7 +16,7 @@ use types::Pair;
 
 pub const HIDDEN_Y: u8 = 240;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub enum RidleyBodySink {
     Encode,
     Discard,

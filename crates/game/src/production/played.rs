@@ -45,11 +45,19 @@ pub use crate::production::systems::shaft_picture::ShaftPictureSink;
 pub use hud::{HudFrame, UnproducedInput};
 pub use start::{NewGameBegins, StartContent};
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct PictureSinks {
     pub shaft: ShaftPictureSink,
     pub front_scroll: FrontScrollSink,
     pub ridley_body: RidleyBodySink,
+}
+
+impl PictureSinks {
+    pub const ENCODE: Self = Self {
+        shaft: ShaftPictureSink::Encode,
+        front_scroll: FrontScrollSink::Encode,
+        ridley_body: RidleyBodySink::Encode,
+    };
 }
 
 use crate::production::animation::AppearanceContent;

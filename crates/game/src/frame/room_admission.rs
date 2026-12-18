@@ -24,6 +24,7 @@ pub type RoomSnapshot = (
 #[derive(Clone, Copy, Debug)]
 pub struct RoomCut<'a> {
     pub frame: played::Frame<'a>,
+    pub pictures: played::PictureSinks,
     pub arrival: Option<(&'a (StatusBarStock, RoomName), types::options::Language)>,
 }
 
@@ -31,6 +32,7 @@ impl<'a> From<played::Frame<'a>> for RoomCut<'a> {
     fn from(frame: played::Frame<'a>) -> Self {
         Self {
             frame,
+            pictures: played::PictureSinks::ENCODE,
             arrival: None,
         }
     }
@@ -238,7 +240,11 @@ pub(super) fn advance_room(
     let timing = cut.frame.passing.timing;
     let played_fault = |fault| ProductionFault::Unsupported(Unsupported::Played(fault));
     let mut output = room
-        .step((video, clock, progress), cut.frame, (content, rules))
+        .step_with_picture_sinks(
+            (video, clock, progress),
+            cut.frame,
+            (content, rules, cut.pictures),
+        )
         .map_err(played_fault)?;
     if let Some(cartridge) = cartridge.filter(|_| timing.publishes()) {
         let receipt = cartridge.arrival_published(&content.cartridge_format);
