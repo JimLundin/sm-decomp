@@ -127,11 +127,6 @@ impl FrameAwaitingReply<'_> {
     }
 
     #[must_use]
-    pub const fn samus_turn(&self) -> crate::intro::work::SamusTurn {
-        crate::intro::work::SamusTurn::of(self.state.fight)
-    }
-
-    #[must_use]
     pub const fn draws_fight_weapons(&self, cue: Option<FightCue>) -> bool {
         self.fight_in_front() && !matches!(cue, Some(FightCue::HideSamus))
     }
