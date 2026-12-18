@@ -2,22 +2,24 @@
 
 use core::num::Wrapping;
 
+use actors::ceres::{ElevatorAnimation, ElevatorLock};
 use enum_map::EnumMap;
 use render::light::{Level, ScreenLight};
 use render::{Colour, PALETTE_SLOTS, Palette};
 use scenes::blackout::{
-    BlackoutCut, BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, CountdownRuns,
-    DepartureHandoff, FinishedPasses, FlightRoute, Health, Mover, OrdinaryHudInputs, PassSprite,
-    PreparedPicture, Reach, Request, RoomName, RoomPass, RoomWork, ShaftStage, SoundChannel,
-    StatusBarFrames, StatusBarStock, Surroundings, TimerActivity, TimerCentiseconds, TimerSprite,
-    WaitPasses, WorkPass, advance,
+    BlackoutCut, BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, CarriedOwners,
+    CountdownRuns, DepartureHandoff, ElevatorEntry, ElevatorReach, FinishedPasses, FlightRoute,
+    Health, Mover, OrdinaryHudInputs, PassSprite, PreparedPicture, Reach, Request, RoomName,
+    RoomOpportunity, RoomPass, RoomPassResult, RoomWork, ShaftStage, SoundChannel, StatusBarFrames,
+    StatusBarStock, Surroundings, TimerActivity, TimerCentiseconds, TimerSprite, WaitPasses,
+    WorkPass, advance, offer,
 };
 use serde::Deserialize;
 use sound::{MusicChange, MusicDelay, MusicRequest};
 use types::options::Language;
 use types::save_files::ExploredCells;
 use types::supplies::{Ammo, Reserve, ReserveMode, Stock, Supplies};
-use types::{Facing, Pair, WholeEnergy};
+use types::{Facing, Pair, Side, WholeEnergy};
 
 const INVENTED_TIME: u32 = 4_321;
 const INVENTED_ENERGY: u16 = 99;
@@ -82,6 +84,11 @@ struct Snapshot {
     hud_supplies: Option<SupplyFields>,
     hud_events: Option<Vec<String>>,
     carried: Option<Carried>,
+    admission_refused: Option<bool>,
+    offer_count: Option<usize>,
+    completed_count: Option<usize>,
+    entry_count: Option<usize>,
+    observed_requests: Option<Vec<String>>,
 }
 
 #[derive(Deserialize, Default, Clone)]
@@ -172,16 +179,21 @@ struct Carried {
     colours: Option<String>,
 }
 
-#[derive(Deserialize, Clone, Copy)]
+#[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct Input {
+    #[serde(default)]
     reached: ShaftReach,
-    drawn_timer: u32,
+    drawn_timer: Option<u32>,
+    accepted_hold: Option<u8>,
+    prepared_timer_pieces: Option<Vec<u16>>,
+    published_colours: Option<String>,
 }
 
-#[derive(Deserialize, Clone, Copy)]
+#[derive(Deserialize, Clone, Copy, Default)]
 #[serde(from = "bool")]
 enum ShaftReach {
+    #[default]
     BeforePlatform,
     AtPlatform,
 }
@@ -204,6 +216,9 @@ enum Take {
     VblankEnded,
     SaveFinished,
     Restore,
+    Admit,
+    Offer,
+    Complete,
 }
 
 fn energy(count: u16) -> WholeEnergy {
@@ -383,18 +398,9 @@ const fn request_name(request: &Request) -> Option<&'static str> {
     })
 }
 
-fn surroundings(before: &Snapshot, input: Option<Input>) -> Surroundings {
-    let reach = match input {
-        Some(Input {
-            reached: ShaftReach::AtPlatform,
-            drawn_timer,
-        }) => Reach::Reached(TimerCentiseconds(drawn_timer)),
-        _ => Reach::NotReached,
-    };
+fn owners(before: &Snapshot) -> CarriedOwners {
     let unstated_supplies = SupplyFields::default();
-    Surroundings {
-        reach,
-        timer_sprites: Vec::new(),
+    CarriedOwners {
         health: Health {
             energy: energy(before.energy.unwrap_or(INVENTED_ENERGY)),
         },
@@ -412,6 +418,45 @@ fn surroundings(before: &Snapshot, input: Option<Input>) -> Surroundings {
     }
 }
 
+fn elevator_reach(input: &Input) -> ElevatorReach {
+    ElevatorReach {
+        lock: ElevatorLock {
+            standing: Side::Right,
+            animation: ElevatorAnimation::Preserve,
+            hold: input.accepted_hold.unwrap_or(WaitPasses::WHOLE.get()),
+            scene_fade: [0, 0],
+        },
+        countdown: TimerCentiseconds(input.drawn_timer.unwrap_or(INVENTED_TIME)),
+    }
+}
+
+fn prepared(input: &Input) -> PreparedPicture {
+    PreparedPicture {
+        timer_sprites: sprites(input.prepared_timer_pieces.as_deref().unwrap_or(&[])),
+    }
+}
+
+fn result(input: &Input) -> RoomPassResult {
+    RoomPassResult {
+        reach: match input.reached {
+            ShaftReach::AtPlatform => Reach::Reached(elevator_reach(input)),
+            ShaftReach::BeforePlatform => Reach::NotReached,
+        },
+        picture: prepared(input),
+    }
+}
+
+fn entry(state: &BlackoutState, input: &Input) -> ElevatorEntry {
+    ElevatorEntry {
+        reach: elevator_reach(input),
+        picture: prepared(input),
+        light: state.light,
+        published: state.published.clone(),
+        finished: state.finished,
+        status_bar_frames: state.status_bar_frames,
+    }
+}
+
 fn restored(state: &BlackoutState) -> BlackoutState {
     let saved = toml::to_string(state).expect("the State saves");
     let restored = toml::from_str(&saved).expect("the State restores");
@@ -419,13 +464,95 @@ fn restored(state: &BlackoutState) -> BlackoutState {
     restored
 }
 
-fn run(vector: &Vector) -> (BlackoutState, Vec<Request>) {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Exchange {
+    Granted,
+    Completed,
+    Admitted,
+    Refused,
+}
+
+#[derive(Default)]
+struct Run {
+    requests: Vec<Request>,
+    exchanges: Vec<Exchange>,
+}
+
+impl Run {
+    fn take(&mut self, requests: Vec<Request>) {
+        for request in requests {
+            if request == Request::StandAndLock {
+                self.exchanges.push(Exchange::Admitted);
+            }
+            self.requests.push(request);
+        }
+    }
+
+    fn offer(
+        &mut self,
+        state: &mut BlackoutState,
+        owners: CarriedOwners,
+        completion: Option<RoomPassResult>,
+    ) {
+        match offer(state, owners) {
+            RoomOpportunity::Pass(grant) => {
+                self.exchanges.push(Exchange::Granted);
+                self.requests.push(Request::RoomPass(grant.pass().clone()));
+                if let Some(result) = completion {
+                    self.exchanges.push(Exchange::Completed);
+                    self.take(grant.complete(result));
+                }
+            }
+            RoomOpportunity::Dispatched(handoff) => {
+                self.requests.push(Request::DispatchExplosion(handoff));
+            }
+            RoomOpportunity::Withheld => assert!(completion.is_none(), "nothing to complete"),
+        }
+    }
+
+    fn admit(&mut self, state: &mut BlackoutState, input: &Input) {
+        match entry(state, input).admit() {
+            Ok(admitted) => {
+                *state = admitted;
+                self.exchanges.push(Exchange::Admitted);
+            }
+            Err(refused) => {
+                assert_eq!(
+                    *refused,
+                    entry(state, input),
+                    "a refused entry comes back whole"
+                );
+                self.exchanges.push(Exchange::Refused);
+            }
+        }
+    }
+
+    fn count(&self, exchange: Exchange) -> usize {
+        self.exchanges
+            .iter()
+            .filter(|seen| **seen == exchange)
+            .count()
+    }
+}
+
+fn run(vector: &Vector) -> (BlackoutState, Run) {
+    let unstated = Input::default();
+    let input = vector.input.as_ref().unwrap_or(&unstated);
     let mut state = state(&vector.before);
-    let mut requests = Vec::new();
-    for take in &vector.takes {
+    let mut run = Run::default();
+    let mut takes = vector.takes.iter().peekable();
+    while let Some(take) = takes.next() {
         let cut = match take {
-            Take::Begin => BlackoutCut::Begin(surroundings(&vector.before, vector.input)),
-            Take::Publish => BlackoutCut::Published(Box::new(palette(PUBLISHED_COLOURS))),
+            Take::Begin => BlackoutCut::Begin(Surroundings {
+                owners: owners(&vector.before),
+                result: result(input),
+            }),
+            Take::Publish => BlackoutCut::Published(Box::new(palette(
+                input
+                    .published_colours
+                    .as_deref()
+                    .unwrap_or(PUBLISHED_COLOURS),
+            ))),
             Take::Interrupt => BlackoutCut::Continue,
             Take::VblankEnded => BlackoutCut::VerticalIntervalEnded,
             Take::SaveFinished => BlackoutCut::SaveCompleted,
@@ -433,10 +560,22 @@ fn run(vector: &Vector) -> (BlackoutState, Vec<Request>) {
                 state = restored(&state);
                 continue;
             }
+            Take::Admit => {
+                run.admit(&mut state, input);
+                continue;
+            }
+            Take::Offer => {
+                let completion = takes
+                    .next_if(|next| matches!(next, Take::Complete))
+                    .map(|_| result(input));
+                run.offer(&mut state, owners(&vector.before), completion);
+                continue;
+            }
+            Take::Complete => panic!("{}: a completion without its offer", vector.id),
         };
-        requests.extend(advance(&mut state, cut));
+        run.take(advance(&mut state, cut));
     }
-    (state, requests)
+    (state, run)
 }
 
 fn check<T: PartialEq + core::fmt::Debug>(id: &str, field: &str, want: Option<T>, got: &T) {
@@ -552,8 +691,24 @@ fn check_carried(id: &str, want: &Carried, got: Option<&DepartureHandoff>) {
     );
 }
 
+fn observed_name(request: &Request) -> Option<&'static str> {
+    match request {
+        Request::RoomPass(_) => Some("RoomPass"),
+        other @ (Request::StandAndLock
+        | Request::DisableShaftInterrupts
+        | Request::PrepareSpriteOnly
+        | Request::CaptureEscapeSave(_)
+        | Request::FinishSaveWrite
+        | Request::Music(_)
+        | Request::Silence(_)
+        | Request::PrepareStationExplosion(_)
+        | Request::DispatchExplosion(_)) => request_name(other),
+    }
+}
+
 fn check_vector(vector: &Vector) {
-    let (state, requests) = run(vector);
+    let (state, run) = run(vector);
+    let requests = run.requests.as_slice();
     let after = &vector.after;
     let id = vector.id.as_str();
     let hold = match state.phase {
@@ -573,10 +728,6 @@ fn check_vector(vector: &Vector) {
         | BlackoutPhase::Hold(_)
         | BlackoutPhase::Fade
         | BlackoutPhase::AwaitBlank => None,
-    };
-    let pending = match &state.pass {
-        WorkPass::Prepared(picture) => pieces(&picture.timer_sprites),
-        WorkPass::Finished => Vec::new(),
     };
     let names: Vec<&str> = requests.iter().filter_map(request_name).collect();
     let room_work = names.iter().filter(|name| **name == "ContinueRoom").count();
@@ -629,6 +780,20 @@ fn check_vector(vector: &Vector) {
         after.shaft_rotates,
         &(state.shaft == ShaftStage::Rotating),
     );
+    check(id, "events", after.events.clone(), &events);
+    check_pictures(id, after, &state);
+    check_exchange(id, after, &run);
+    check_last_pass(id, after, requests);
+    if let Some(want) = &after.carried {
+        check_carried(id, want, carried);
+    }
+}
+
+fn check_pictures(id: &str, after: &Snapshot, state: &BlackoutState) {
+    let pending = match &state.pass {
+        WorkPass::Prepared(picture) => pieces(&picture.timer_sprites),
+        WorkPass::Finished => Vec::new(),
+    };
     check(
         id,
         "final_room_published",
@@ -647,11 +812,51 @@ fn check_vector(vector: &Vector) {
         after.displayed_timer_pieces.clone(),
         &pieces(&state.published.timer_sprites),
     );
-    check(id, "events", after.events.clone(), &events);
-    check_last_pass(id, after, &requests);
-    if let Some(want) = &after.carried {
-        check_carried(id, want, carried);
-    }
+    check(
+        id,
+        "colours",
+        after.colours.as_deref().map(palette),
+        &state.published.colours,
+    );
+}
+
+fn check_exchange(id: &str, after: &Snapshot, run: &Run) {
+    let observed: Vec<String> = run
+        .requests
+        .iter()
+        .filter_map(observed_name)
+        .map(str::to_owned)
+        .collect();
+    check(
+        id,
+        "observed_requests",
+        after.observed_requests.clone(),
+        &observed,
+    );
+    check(
+        id,
+        "offer_count",
+        after.offer_count,
+        &run.count(Exchange::Granted),
+    );
+    check(
+        id,
+        "completed_count",
+        after.completed_count,
+        &run.count(Exchange::Completed),
+    );
+    check(
+        id,
+        "entry_count",
+        after.entry_count,
+        &run.count(Exchange::Admitted),
+    );
+    check(
+        id,
+        "admission_refused",
+        after.admission_refused,
+        &run.exchanges.contains(&Exchange::Refused),
+    );
 }
 
 fn vectors() -> Vec<Vector> {
