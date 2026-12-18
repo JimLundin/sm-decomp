@@ -108,7 +108,7 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
             .prepare(
                 (&mut room_video, &mut clock, &progress),
                 &passing,
-                (&content, &rules)
+                (&content, &rules, super::super::RoomDisplay::Encode)
             )
             .unwrap()
             .opening_hud
@@ -121,7 +121,7 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
                 .prepare(
                     (&mut room_video, &mut clock, &progress),
                     &passing,
-                    (&content, &rules)
+                    (&content, &rules, super::super::RoomDisplay::Encode)
                 )
                 .unwrap()
                 .opening_hud
@@ -133,7 +133,7 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
         state.prepare(
             (&mut room_video, &mut clock, &progress),
             &passing,
-            (&content, &rules)
+            (&content, &rules, super::super::RoomDisplay::Encode)
         ),
         Err(super::Fault::HudStartup)
     );
@@ -149,7 +149,7 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
         .prepare(
             (&mut room_video, &mut clock, &progress),
             &passing,
-            (&content, &rules),
+            (&content, &rules, super::super::RoomDisplay::Encode),
         )
         .unwrap();
     assert_eq!(output.opening_hud, Some(opening.upper_row));
@@ -168,7 +168,7 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
             .prepare(
                 (&mut room_video, &mut clock, &progress),
                 &passing,
-                (&content, &rules)
+                (&content, &rules, super::super::RoomDisplay::Encode)
             )
             .unwrap()
             .opening_hud
@@ -180,7 +180,7 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
             .prepare(
                 (&mut room_video, &mut clock, &progress),
                 &passing,
-                (&content, &rules)
+                (&content, &rules, super::super::RoomDisplay::Encode)
             )
             .unwrap()
             .opening_hud

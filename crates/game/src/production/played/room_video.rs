@@ -242,13 +242,21 @@ impl RoomVideo {
 
     #[must_use]
     pub fn standard_graphics(&mut self, graphics: &StandardGraphics, accepted: u16) -> Option<()> {
+        self.standard_graphics_with_display(graphics, (accepted, super::RoomDisplay::Encode))
+    }
+
+    pub(super) fn standard_graphics_with_display(
+        &mut self,
+        graphics: &StandardGraphics,
+        (accepted, display): (u16, super::RoomDisplay),
+    ) -> Option<()> {
         if self.standard_objects.is_some() {
             return None;
         }
         self.standard_objects = Some(room::standard_graphics(
             &mut self.video,
             graphics,
-            accepted,
+            (accepted, display),
         )?);
         Some(())
     }
@@ -299,13 +307,6 @@ impl RoomVideo {
         }
     }
 
-    pub(super) fn publish(
-        &mut self,
-        standing: Option<&crate::samus_appearance_bridge::elevator::Art>,
-    ) -> Result<Vec<VramTransfer>, Fault> {
-        self.publish_room(standing, super::RoomDisplay::Encode)
-    }
-
     pub(super) fn publish_room(
         &mut self,
         standing: Option<&crate::samus_appearance_bridge::elevator::Art>,
@@ -338,8 +339,16 @@ impl RoomVideo {
 
     #[must_use]
     pub fn finish_standard_objects(&mut self, source: &[u8]) -> Option<()> {
+        self.finish_standard_objects_with_display(source, super::RoomDisplay::Encode)
+    }
+
+    pub(super) fn finish_standard_objects_with_display(
+        &mut self,
+        source: &[u8],
+        display: super::RoomDisplay,
+    ) -> Option<()> {
         let mut transfer = self.standard_objects?;
-        room::finish_standard_objects(&mut self.video, &mut transfer, source)?;
+        room::finish_standard_objects(&mut self.video, &mut transfer, (source, display))?;
         self.standard_objects = Some(transfer);
         Some(())
     }
