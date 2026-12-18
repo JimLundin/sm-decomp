@@ -155,6 +155,8 @@ fn report(message: std::fmt::Arguments<'_>) {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VectorFile {
+    #[serde(rename = "append")]
+    _ordinary_appends: serde::de::IgnoredAny,
     initialization: Initialization,
     paces: PacesTable,
     clips: BTreeMap<String, ClipTable>,
