@@ -41,3 +41,16 @@ it (the wall-jump dust, a shot's trail), which needs the slots used at that poin
 The draw list orders the whole frame at once, so this write becomes a request kind of its own
 (a leftover column at the next slot, taking none), added with its vectors when samus-appearance
 or weapons-projectiles moves.
+
+
+## Round 2 interface follow-up
+
+- Origin handling (#1440 item 4). Flight windows draws outside rows −128 through 382.
+  Explosion refuses a resulting picture with an origin outside rows 0 through 255, on
+  finished and stalled cuts alike. The four existing explosion origin vectors retain
+  the refusal and unchanged State. No shipped cut exercises the refusal. Deciding
+  whether a missing draw should replace it requires a separate behavior ruling.
+- Beyond-table lone draws. The current draw-list vectors use a small piece in the
+  first half-plane when writing beyond the end. Exact encoding for legacy lone pieces
+  suppresses size and horizontal extension settings. The native consumer and its
+  replay must establish that boundary before callers with different looks migrate.

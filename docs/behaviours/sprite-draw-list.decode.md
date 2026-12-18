@@ -78,3 +78,17 @@ physical table after its upload. Masks: none of its own; the budget's mid-frame 
 A domain moved onto the list keeps its own indexed cases, which then run through the list: the
 integrator wires the frame's order and every moved domain's requests to `render::sprite`, and
 game hands the encoder the frame the list gives.
+
+## Round 2 encoder boundary
+
+- The encoder validates each placed write, then applies it in order. An ordinary write
+  replaces the low entry and joins its high settings with the high settings already
+  present. A beyond-table write replaces the affected group of high settings. Cleanup
+  comes last and changes the row of hidden low entries. It preserves their other fields.
+- The legacy lone draw supplies zero high settings. This applies on an ordinary slot and
+  at a beyond-table destination. A placed record keeps the drawing mode alongside its
+  look to avoid applying the mapped-piece rule to a lone draw.
+- The encoder acceptance test for replacement should reuse an ordinary destination.
+  First place a large piece at column 300 and then a small piece at column 20. At the
+  end the later piece supplies the low position and look fields, and the encoded
+  column is 276 and size large. Both pieces and their artwork numbers may be invented.
