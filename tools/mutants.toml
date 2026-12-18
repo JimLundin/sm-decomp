@@ -490,8 +490,8 @@ name = "played-frame-count-not-restarted"
 rule = "world-doors/FinishedFrames"
 responsibility = "played"
 file = "crates/game/src/production/played/frame.rs"
-before = "Finishing::Restarts(_) => FrameCount(1),"
-after = "Finishing::Restarts(_) => FrameCount(frame.0.wrapping_add(1)),"
+before = "count: counts.frame,"
+after = "count: if matches!(finishing, Finishing::Restarts(_)) { FrameCount(self.count.0.wrapping_add(1)) } else { counts.frame },"
 case = "played chain-any-0003-DFD7 0 344"
 
 [[fault]]
@@ -535,8 +535,8 @@ case = "played chain-any-0001-DF45 0 300"
 name = "played-finished-frames-count-overruns"
 responsibility = "played"
 file = "crates/game/src/production/played/frame.rs"
-before = "Finishing::Overrun => count,"
-after = "Finishing::Overrun => count.wrapping_add(1),"
+before = "finished_frames: counts.finished.0,"
+after = "finished_frames: if matches!(finishing, Finishing::Overrun) { self.finished_frames.wrapping_add(1) } else { counts.finished.0 },"
 case = "played chain-any-0001-DF45 0 300"
 
 [[fault]]
@@ -634,8 +634,8 @@ name = "played-random-not-drawn"
 rule = "shared-random/AdvanceRandom"
 responsibility = "played"
 file = "crates/game/src/production/played/frame.rs"
-before = "if timing.work_begun.began() {"
-after = "if false {"
+before = ".opening(timing.work_begun)"
+after = ".opening({ let _ = timing; session::modes::WorkStart::Continues })"
 case = "played chain-any-0006-E0B5 0 300"
 
 [[fault]]
