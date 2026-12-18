@@ -326,9 +326,8 @@ impl State {
         content: &Content,
         rules: &Rules,
     ) -> Result<Outputs, Fault> {
-        let inputs = turn.inputs;
         let Passing { timing, admitted } = turn.passing;
-        let room = self.ordinary_room(inputs)?;
+        let room = self.ordinary_room(turn.inputs)?;
         let mut random = self.frame.drawn(*timing, admitted.random);
         let mut palette = self.palette.clone();
         let (player, (mut enemies, health)) =
@@ -341,7 +340,7 @@ impl State {
         let subject = player
             .camera_subject
             .unwrap_or_else(|| super::camera_semantic::subject(&samus, None));
-        let frame = super::camera_semantic::frame(subject, &room, inputs.camera_frame);
+        let frame = super::camera_semantic::frame(subject, &room, turn.inputs.camera_frame);
         let camera = camera::follow(self.camera, &rules.camera, &frame)?;
         let (body, shaft_picture) = self.play_body_picture(
             (&her, health, camera.position()),
@@ -349,7 +348,7 @@ impl State {
                 &enemies,
                 actors::ceres::picture::ShaftRoute::Play(timing.work_begun.began().into()),
             ),
-            (inputs, content),
+            (turn.inputs, content),
         )?;
         let (hud_state, hud_outputs) = self.hud_frame(
             &warning::countdown_input(turn.hud, enemies.warning.as_ref())?,
@@ -363,7 +362,7 @@ impl State {
         let clock_picture = self.draw_clock(content, hud_outputs.countdown.picture, *timing)?;
         let mut quake = ridley::flyby_effects(&enemies, &mut samus, content, &mut palette)?;
         let elevator_reach =
-            self.late_shaft_turn(&mut enemies, (&mut her, &mut samus), (inputs, content))?;
+            self.late_shaft_turn(&mut enemies, (&mut her, &mut samus), (turn.inputs, content))?;
         let draw_shake = effects::quake::drawn_offset(quake, effects::quake::Time::Running);
         let shaken = quake::update(&mut quake)?;
         let doors = self.passage.in_play(
@@ -398,8 +397,11 @@ impl State {
 
         self.prepare_play_tiles(uploads, content, camera.position());
 
-        self.samus
-            .played(samus, &her, player::movement::JumpButton::of(inputs.held));
+        self.samus.played(
+            samus,
+            &her,
+            player::movement::JumpButton::of(turn.inputs.held),
+        );
         self.station.pad_and_cover = pad_and_cover;
         self.camera = camera;
         self.passage.doors = doors;
