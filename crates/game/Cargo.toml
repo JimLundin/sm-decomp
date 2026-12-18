@@ -11,6 +11,7 @@ description = "Production clean model ownership and exact output encoding"
 path = "src/lib.rs"
 
 [dependencies]
+flow = { path = "../clean/flow" }
 session = { path = "../clean/session" }
 canonical = { path = "../canonical" }
 sound = { path = "../clean/sound" }

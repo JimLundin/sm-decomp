@@ -1,13 +1,12 @@
 use super::played::{departure, explosion, landing_site, zebes};
-use super::scene_mode;
 use super::{
     AdmissionFault, ProductionFault, ProductionOutputs, Unsupported, blackout, save_files,
 };
 use crate::state::video::{DMA_CHANNELS, Video};
 use data::assets::countdown::IndirectHdmaStart;
+use flow::modes::{Mode, ModeEnd, hand_on};
 use rooms::NamedStart;
 use serde::{Deserialize, Serialize};
-use session::modes::{Mode, ModeEnd};
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Content {
@@ -127,24 +126,33 @@ impl Shaft {
         content: &departure::Content,
         effects: effects::palette::Rules,
     ) -> Result<Cinematics, departure::Fault> {
-        scene_mode::require(Mode::Blackout, ModeEnd::StationDispatched, Mode::Station)
-            .ok_or(departure::Fault::Timing)?;
         let run = &receipt.run;
-        if run.destination != NamedStart::LandingSite {
+        let entry = scenes::explosion::HandOn {
+            finished: run.finished,
+            health: receipt.health,
+            subtitles: run.subtitles,
+            palette: Box::new(run.colours.clone()),
+            sprites: receipt.oam,
+            destination: run.destination,
+        };
+        let entry = hand_on(Mode::Blackout, ModeEnd::StationDispatched, entry)
+            .ok_or(departure::Fault::Timing)?
+            .entry;
+        if entry.destination != NamedStart::LandingSite {
             return Err(departure::Fault::Station(explosion::Fault::State));
         }
         let station = explosion::State::start(
             zebes::SceneSeed {
-                finished: run.finished.0,
-                health: receipt.health,
-                subtitles: run.subtitles,
+                finished: entry.finished.0,
+                health: entry.health,
+                subtitles: entry.subtitles,
                 colours: zebes::Colours {
-                    palette: run.colours.clone(),
+                    palette: *entry.palette,
                     effects: render::colour_effects::ColourEffectsState::all_free(effects.places),
                 },
-                oam: receipt.oam,
+                oam: entry.sprites,
             },
-            run.destination,
+            entry.destination,
         );
         let video = std::mem::take(&mut self.blackout.video);
         let carry = departure::Carry {
@@ -157,7 +165,7 @@ impl Shaft {
         };
         let run = departure::Run::from_station(
             station,
-            scenes::departure::DepartureState::dispatched(departure::entry_door(self.entry_door)),
+            flow::modes::DepartureState::dispatched(self.entry_door),
             carry,
         );
         let files = Box::new(self.blackout.owners.files.clone());

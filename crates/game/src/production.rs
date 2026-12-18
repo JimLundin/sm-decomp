@@ -419,8 +419,7 @@ impl Production {
         content: &ProductionContent,
         rules: &ProductionRules,
     ) -> Result<OwnedState, AdmissionFault> {
-        let mut seed = checkpoint::restore_seed(content, &saved.state, saved.selection)?;
-        scene_mode::restore_owner(&mut seed);
+        let seed = checkpoint::restore_seed(content, &saved.state, saved.selection)?;
         Self::validate_state(&seed, content, rules)?;
         Ok(seed)
     }

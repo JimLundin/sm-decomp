@@ -1,8 +1,7 @@
 use super::{Answers, Fault, FileSelect, Options, Screen, Sound, Stepped, finished};
 use crate::production::played::intro;
-use scenes::options::WayOut;
+use crate::production::scene_mode;
 use scenes::options::{FileStart, MenuBegins, NextPiece};
-use session::modes::ModeEnd;
 
 pub(super) fn begin(
     file_select: &FileSelect,
@@ -10,17 +9,20 @@ pub(super) fn begin(
     answers: &impl Answers,
 ) -> Result<Option<Stepped>, Fault> {
     let file = answers.file();
-    let start = FileStart::of(file.map(|file| file.settings));
+    let start = FileStart::of(file.as_ref().map(|file| file.run.profile.settings));
     match scenes::options::begin(file_select.menu.stage, start, work) {
         MenuBegins::NotYet => Ok(None),
         MenuBegins::NoWayToStart => Err(Fault::FileUnstarted),
         MenuBegins::Begun(menu) => {
-            let file = file.ok_or(Fault::FileUnstarted)?;
+            let entry = scenes::options::HandOn {
+                file: start,
+                run: file.ok_or(Fault::FileUnstarted)?.run,
+            };
             let finished = finished(work);
             Ok(Some(Stepped {
                 screen: Screen::Options(Options {
                     menu,
-                    actor: file.actor,
+                    run: entry.run,
                 }),
                 finished,
                 drawn: finished,
@@ -36,7 +38,7 @@ pub(super) fn step(
     work: scenes::menu::FrameEnd,
     answers: &impl Answers,
 ) -> Result<Stepped, Fault> {
-    let begins = answers.file().ok_or(Fault::FileUnstarted)?.begins;
+    let begins = answers.file_begins().ok_or(Fault::FileUnstarted)?;
     let mut menu = options.menu;
     let finished = finished(work);
     let sounds = match scenes::options::step(&mut menu, work, begins) {
@@ -44,21 +46,21 @@ pub(super) fn step(
         Err(NextPiece(_)) if matches!(work, scenes::menu::FrameEnd::TwoFinished(_)) => {
             return Err(Fault::TwoFinished);
         }
-        Err(NextPiece(WayOut::IntroBegins)) => {
-            let begun = intro::begins(menu.settings.language).map_err(|_| Fault::IntroLanguage)?;
+        Err(NextPiece(way)) => {
+            let selected = ::save_files::SavedStart {
+                settings: menu.settings,
+                run: options.run,
+            };
+            let (end, entry) = scene_mode::intro_file(way, selected).ok_or(Fault::HandedOn(way))?;
+            let begun = intro::begins(entry.settings.language).map_err(|_| Fault::IntroLanguage)?;
             return Ok(Stepped {
-                screen: Screen::Intro(Box::new(super::PlayingIntro::begin(
-                    begun,
-                    options.actor,
-                    menu.settings,
-                ))),
+                screen: Screen::Intro(Box::new(super::PlayingIntro::begin(begun, entry))),
                 finished,
                 drawn: finished,
-                end: Some(ModeEnd::NewFileReady),
+                end: Some(end),
                 sounds: Vec::new(),
             });
         }
-        Err(NextPiece(way)) => return Err(Fault::HandedOn(way)),
     };
     Ok(Stepped {
         screen: Screen::Options(Options { menu, ..options }),

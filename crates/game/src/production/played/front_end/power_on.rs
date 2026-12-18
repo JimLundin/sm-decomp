@@ -1,7 +1,7 @@
 use super::{Answers, Boot, Fault, FrameInput, FrameReport, Screens, Session, State};
 use crate::production::scene_mode;
+use flow::modes::{Mode, ModeEnd};
 use scenes::boot::{CutEnd, Outcome};
-use session::modes::{Mode, ModeEnd};
 
 pub(super) fn step(
     mut boot: Boot,

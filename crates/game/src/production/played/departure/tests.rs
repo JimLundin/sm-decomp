@@ -87,11 +87,12 @@ fn checkpoint_restores_tank_progress_and_asks_for_the_next_fill() {
 #[test]
 fn completed_station_and_restored_flight_refill_from_carried_progress() {
     use super::{
-        Carry, CutEnd, CutTaken, DepartureCut, DepartureState, EntryDoor, Room, Rules, Run, Scene,
-        StationHandoff, explosion, flight, landing_site, scene_mode, station_stage, take_cut,
-        zebes,
+        Carry, DepartureState, Room, Rules, Run, Scene, explosion,
+        frame::{flight, station_observation},
+        landing_site, zebes,
     };
     use crate::state::video::{Oam, Registers, Video};
+    use flow::modes::{SceneObservation, schedule_scene_cut};
     use scenes::explosion::state::ExplosionStage;
 
     let mut room = super::super::tests::state(Vec::new());
@@ -114,7 +115,7 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
         rooms::NamedStart::LandingSite,
     );
     station.scene.stage = ExplosionStage::Complete;
-    let departure = DepartureState::dispatched(EntryDoor::NoDoor);
+    let departure = DepartureState::dispatched(None);
     let carry = Carry {
         video: Video::default(),
         room: Room {
@@ -137,29 +138,22 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
         publication: Registers::default(),
         random: 0,
     };
-    let mut live = Run::from_station(station, departure, carry);
-    live.station_handed_on = StationHandoff::HandedOn;
-    let legacy = canonical::to_bytes(&(&live.scene, live.departure, &live.carry));
-    let mut restored = canonical::from_bytes::<Run>(&legacy).unwrap();
-    restored.restore_station_handoff();
-    assert_eq!(canonical::to_bytes(&restored), legacy);
+    let live = Run::from_station(station, departure, carry);
+    let checkpoint = canonical::to_bytes(&live);
+    let restored = canonical::from_bytes::<Run>(&checkpoint).unwrap();
+    assert_eq!(restored, live);
 
-    let mut flights = [live, restored].map(|mut run| {
+    let mut flights = [live, restored].map(|run| {
         let Scene::Station(station) = &run.scene else {
             panic!("the checkpoint must contain the last station picture");
         };
-        let report = scene_mode::station_work(station, run.station_handed_on, || {
-            station_stage(station.scene.stage)
-        })
-        .unwrap();
-        let CutTaken::FlightStarts(start, _) = take_cut(
-            &mut run.departure,
-            DepartureCut::Scene(CutEnd::Unfinished, report),
-        ) else {
-            panic!("the completed station must start the flight");
-        };
-        assert_eq!(start.run.health, room.health);
-        let mut flying = flight(start);
+        let observed = SceneObservation::Station(station_observation(station));
+        let plan = schedule_scene_cut(&run.departure, observed);
+        let start = plan
+            .flight_entry()
+            .expect("the completed station starts the flight");
+        assert_eq!(start.health, room.health);
+        let mut flying = flight(start.clone());
         flying.scene.stage = scenes::zebes::ZebesStage::Leaving;
         (run.carry, flying)
     });
