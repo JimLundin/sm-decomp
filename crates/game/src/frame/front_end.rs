@@ -39,12 +39,9 @@ impl Screens {
             .end
             .map(|end| hand_on(active, end, carried).ok_or(Fault::ModeEnd))
             .transpose()?;
-        let mode = match transition
-            .as_ref()
-            .filter(|handoff| handoff.opportunity.admission == Admission::ReportCut)
-        {
-            Some(handoff) => handoff.owner,
-            None => active,
+        let mode = match &transition {
+            Some(handoff) if handoff.opportunity.admission == Admission::ReportCut => handoff.owner,
+            _ => active,
         };
         let following_cut =
             transition.filter(|handoff| handoff.opportunity.first_work == FirstWork::FollowingCut);
