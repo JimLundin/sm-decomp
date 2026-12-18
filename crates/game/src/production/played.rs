@@ -560,7 +560,9 @@ impl State {
         } = exports.scene.clone();
         let mut enemies = match early {
             Some(enemies) => enemies,
-            None if !self.passage.doors.brightening() && exports.report.runs[Activity::Enemies] => {
+            None if play::actors_after_door_report(&self.passage.doors, &exports.report)
+                == play::ActorsAfterDoor::Opportunity =>
+            {
                 self.enemies(
                     (station::Running::Passage, passing.timing),
                     (content, rules),
