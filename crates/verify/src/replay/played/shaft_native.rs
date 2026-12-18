@@ -306,23 +306,28 @@ pub(crate) fn actual(state: &State, outputs: Option<&Outputs>) -> Vec<Observatio
                 )
             }),
         Events {
-            placement: if matches!(outputs, Some(out) if out.shaft_overlay_placement.is_some()) {
+            placement: if matches!(outputs, Some(out) if out.station.shaft_overlay_placement.is_some())
+            {
                 Placement::New
             } else {
                 Placement::Retained
             },
-            reach: outputs.and_then(|out| out.elevator_reach).map(|arrival| {
-                let [fade_delay, fade_count] = arrival.scene_fade;
-                [
-                    u16::from(arrival.hold),
-                    u16::from(fade_delay),
-                    u16::from(fade_count),
-                ]
-            }),
+            reach: outputs
+                .and_then(|out| out.station.elevator_reach)
+                .map(|arrival| {
+                    let [fade_delay, fade_count] = arrival.scene_fade;
+                    [
+                        u16::from(arrival.hold),
+                        u16::from(fade_delay),
+                        u16::from(fade_count),
+                    ]
+                }),
             locked: shaft.locked,
         },
     );
-    observations.extend(effects::actual(outputs.and_then(|out| out.shaft_actors)));
+    observations.extend(effects::actual(
+        outputs.and_then(|out| out.station.shaft_actors),
+    ));
     observations.extend(effect_pool::actual(shaft.effects.slots()));
     let clocks = &shaft.actor_clocks;
     let overlay = clocks.overlay();

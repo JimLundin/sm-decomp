@@ -1,4 +1,5 @@
 use super::{Fault, HudFrame, frame};
+use crate::production::played::station::ActorFault;
 use actors::ceres::GameFrames;
 use actors::ceres::ceres_progress::CeresDefeat;
 use actors::ceres::ceres_warning::WarningState;
@@ -86,10 +87,11 @@ impl Output {
         };
         let time = activation.countdown;
         if time.hundredths != 0 {
-            return Err(Fault::RidleyWarning);
+            return Err(Fault::Actor(ActorFault::WARNING_STATE));
         }
         Ok(Some(
-            hud::StartTime::new(time.minutes, time.seconds).ok_or(Fault::RidleyWarning)?,
+            hud::StartTime::new(time.minutes, time.seconds)
+                .ok_or(Fault::Actor(ActorFault::WARNING_STATE))?,
         ))
     }
 }
@@ -130,7 +132,7 @@ pub(super) fn run(
     (frame, mode): (frame::State, WarningTurnMode),
     (doors, palette): (&Doors, &Palettes),
 ) -> Result<Output, Fault> {
-    let bad = || Fault::RidleyWarning;
+    let bad = || Fault::Actor(ActorFault::WARNING_STATE);
     let colours = |origin: usize| {
         let [_, slot_one, _, slot_three] = *palette.current.0.get(origin..)?.first_chunk::<4>()?;
         Some(WarningColourPair {
@@ -232,7 +234,7 @@ pub(super) fn show_glow(output: &Output, palette: &mut Palettes) -> Result<(), F
             .current
             .0
             .get_mut(position)
-            .ok_or(Fault::RidleyWarning)? = colour;
+            .ok_or(Fault::Actor(ActorFault::WARNING_STATE))? = colour;
     }
     Ok(())
 }
