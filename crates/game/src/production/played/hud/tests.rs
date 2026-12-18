@@ -1,6 +1,7 @@
 use super::super::State;
 use super::super::tests::{content, hud_frame, inputs, passing, rules, state};
 use super::{HudFrame, UnproducedInput, countdown_begun};
+use crate::production::played::room_video::RoomVideo;
 use hud::{
     BegunCountdown, Countdown, CountdownAge, CountdownPlace, FrameOutputs, StartTime, TimeLeft,
 };
@@ -9,6 +10,7 @@ use types::Pair;
 fn frame_of_play(state: &mut State, hud: &HudFrame) -> FrameOutputs {
     let outputs = state
         .step(
+            &mut RoomVideo::default(),
             crate::production::played::Frame {
                 inputs: &inputs(types::Buttons::default()),
                 passing: &passing(),

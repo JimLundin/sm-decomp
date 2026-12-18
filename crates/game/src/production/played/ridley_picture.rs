@@ -1,3 +1,4 @@
+use crate::production::played::room_video::RoomVideo;
 use core::ops::Range;
 
 use actors::ceres::{
@@ -228,6 +229,7 @@ pub(super) struct Spans {
 impl State {
     pub(super) fn write_ordinary_sprites(
         &mut self,
+        room_video: &mut RoomVideo,
         (samus, view): (Option<&super::samus_picture::BodyDraws>, Position),
         enemies: &mut Enemies,
         content: &Content,
@@ -239,7 +241,7 @@ impl State {
         ) else {
             return Ok(Spans {
                 samus: samus
-                    .map(|body| self.write_ordinary_fight_body(body))
+                    .map(|body| self.write_ordinary_fight_body(room_video, body))
                     .transpose()?,
                 door: None,
             });
@@ -279,12 +281,12 @@ impl State {
         });
         clock.shake = u16::from(body.frames_left.get());
 
-        self.room_video.begin_ordinary_sprites();
-        let early_door = write_all(&mut self.room_video.video.batch, &early)?;
+        room_video.begin_ordinary_sprites();
+        let early_door = write_all(&mut room_video.video.batch, &early)?;
         let samus = samus
-            .map(|body| self.room_video.append_ordinary_body(body))
+            .map(|body| room_video.append_ordinary_body(body))
             .transpose()?;
-        let batch = &mut self.room_video.video.batch;
+        let batch = &mut room_video.video.batch;
         if let Some(draw) = &body.draw {
             write(batch, draw)?;
         }

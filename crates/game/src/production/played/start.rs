@@ -12,7 +12,7 @@ impl State {
         mut frame: frame::State,
         quake: effects::quake::State,
         staging: Option<super::room_video::EnemyStaging>,
-    ) -> Result<(Self, (hud::Room, types::Area)), Fault> {
+    ) -> Result<(Self, (hud::Room, types::Area), super::room_video::RoomVideo), Fault> {
         let NewGameBegins {
             start,
             loader,
@@ -54,7 +54,6 @@ impl State {
         let map = (started.map, started.room.area);
         Ok((
             Self {
-                room_video,
                 blackout: None,
                 cartridge: None,
                 play_time: ::save_files::NO_PLAY_TIME,
@@ -92,6 +91,7 @@ impl State {
                 arrival: arrival::State::after_flight(arrival_state),
             },
             map,
+            room_video,
         ))
     }
 }

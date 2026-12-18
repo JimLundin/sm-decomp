@@ -130,7 +130,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let production = Production::admit_scene_state(
         game::State {
             mode: Some(game::ModeState::Blackout(Box::new(state))),
-            video: Some(video),
+            video: Some(video.into()),
             ..game::State::default()
         },
         content,

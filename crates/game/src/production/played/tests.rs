@@ -30,15 +30,18 @@ fn quiet_quake_prepares_back_scroll_and_absent_output_holds_it() {
     use rooms::doors::PassagePublication::Held;
 
     let mut absent = state(Vec::new());
+    let mut absent_video = super::room_video::RoomVideo::default();
     absent.passage.room.entry.view.room = rooms::shaft_entry::view::SHAFT_ENTRY_VIEW;
-    absent.room_video.picture.anchor = Some(ShaftAnchor(Scroll { x: 16, y: 32 }.pixels()));
+    absent_video.picture.anchor = Some(ShaftAnchor(Scroll { x: 16, y: 32 }.pixels()));
     let prior = Scroll { x: 7, y: 9 };
-    absent.room_video.picture.prepared = prior.pixels();
-    absent.room_video.video.batch.registers.scroll[1] = prior;
+    absent_video.picture.prepared = prior.pixels();
+    absent_video.video.batch.registers.scroll[1] = prior;
     let mut quiet = absent.clone();
+    let mut quiet_video = absent_video.clone();
 
-    absent.prepare_ordinary_back_scroll(None, Held);
+    absent.prepare_ordinary_back_scroll(&mut absent_video, None, Held);
     quiet.prepare_ordinary_back_scroll(
+        &mut quiet_video,
         Some(Effects {
             front: NO_OFFSET,
             back: NO_OFFSET,
@@ -51,11 +54,11 @@ fn quiet_quake_prepares_back_scroll_and_absent_output_holds_it() {
         x: 0_u16.wrapping_sub(16),
         y: 0_u16.wrapping_sub(32),
     };
-    assert_eq!(absent.room_video.video.batch.registers.scroll[1], prior);
-    assert_eq!(quiet.room_video.video.batch.registers.scroll[1], prepared);
+    assert_eq!(absent_video.video.batch.registers.scroll[1], prior);
+    assert_eq!(quiet_video.video.batch.registers.scroll[1], prepared);
     assert_eq!(
-        quiet.room_video.video.committed.scroll[1],
-        absent.room_video.video.committed.scroll[1]
+        quiet_video.video.committed.scroll[1],
+        absent_video.video.committed.scroll[1]
     );
 }
 
@@ -109,7 +112,6 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
     State {
         blackout: None,
         cartridge: None,
-        room_video: super::room_video::RoomVideo::default(),
         shaft_sound: sound::RumbleSender::ready(sound::Sounds::Enabled),
         play_time: ::save_files::NO_PLAY_TIME,
         clock_picture: super::clock_picture::ClockPicture::default(),
@@ -512,8 +514,10 @@ pub(super) fn play_with(
     held: types::Buttons,
     ceres: Stage,
 ) -> Result<Outputs, Fault> {
+    let mut room_video = super::room_video::RoomVideo::default();
     state.station.stage = ceres;
     state.step(
+        &mut room_video,
         Frame {
             inputs: &inputs(held),
             passing: &passing(),
@@ -551,6 +555,7 @@ pub(super) fn passing() -> Passing {
 
 #[test]
 fn each_falling_frame_leaves_the_camera_at_her_new_remembered_centre() {
+    let mut room_video = super::room_video::RoomVideo::default();
     let mut state = state(Vec::new());
     state.samus.movement.vertical.speed = Wrapping(0x1_4000);
     let content = content();
@@ -560,6 +565,7 @@ fn each_falling_frame_leaves_the_camera_at_her_new_remembered_centre() {
         assert_eq!(state.camera.seen(), before);
         state
             .step(
+                &mut room_video,
                 Frame {
                     inputs: &input,
                     passing: &passing(),
@@ -577,6 +583,7 @@ fn each_falling_frame_leaves_the_camera_at_her_new_remembered_centre() {
 
 #[test]
 fn two_finished_room_frames_draw_twice_and_wrap_their_own_counters() {
+    let mut room_video = super::room_video::RoomVideo::default();
     let mut state = state(Vec::new());
     state.frame.count = FrameCount(254);
     state.frame.finished_frames = u16::MAX;
@@ -587,6 +594,7 @@ fn two_finished_room_frames_draw_twice_and_wrap_their_own_counters() {
         shared_random::advance_random(&mut sequence);
         state
             .step(
+                &mut room_video,
                 Frame {
                     inputs: &input,
                     passing: &passing(),
@@ -604,6 +612,7 @@ fn two_finished_room_frames_draw_twice_and_wrap_their_own_counters() {
 
 #[test]
 fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
+    let mut room_video = super::room_video::RoomVideo::default();
     use player::movement::JumpButton;
     use types::{Buttons, button::JUMP};
 
@@ -627,6 +636,7 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     passing.timing.publishes = false.into();
     state
         .step(
+            &mut room_video,
             Frame {
                 inputs: &inputs(Buttons::default()),
                 passing: &passing,
@@ -644,6 +654,7 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     passing.timing.work_begun = false.into();
     state
         .step(
+            &mut room_video,
             Frame {
                 inputs: &inputs(JUMP),
                 passing: &passing,
@@ -662,6 +673,7 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     input.pressed = Buttons::default();
     state
         .step(
+            &mut room_video,
             Frame {
                 inputs: &input,
                 passing: &passing,
@@ -704,12 +716,14 @@ fn grounded() -> State {
 
 #[test]
 fn fresh_jump_still_selects_takeoff_when_the_last_draw_held_jump() {
+    let mut room_video = super::room_video::RoomVideo::default();
     use player::pose::Action;
     use types::button::JUMP;
 
     let mut state = grounded();
     state
         .step(
+            &mut room_video,
             Frame {
                 inputs: &inputs(JUMP),
                 passing: &passing(),
@@ -726,6 +740,7 @@ fn fresh_jump_still_selects_takeoff_when_the_last_draw_held_jump() {
 
 #[test]
 fn armed_jump_is_spent_before_the_active_draw_counts() {
+    let mut room_video = super::room_video::RoomVideo::default();
     use player::movement::{FrameBefore, JumpHeld};
     use player::pose::Action;
     use types::{Buttons, button::JUMP};
@@ -739,6 +754,7 @@ fn armed_jump_is_spent_before_the_active_draw_counts() {
     input.pressed = Buttons::default();
     state
         .step(
+            &mut room_video,
             Frame {
                 inputs: &input,
                 passing: &passing(),
@@ -774,8 +790,12 @@ fn production_restores_a_room_and_advances_without_the_original_owner() {
     };
     let mut room = state(Vec::new());
     room.samus.movement.vertical.speed = Wrapping(0x1_4000);
-    let mut live = Production::admit_scene(
-        crate::ModeState::Played(Box::new(room)),
+    let mut live = Production::admit_scene_state(
+        crate::State {
+            mode: Some(crate::ModeState::Played(Box::new(room))),
+            video: Some(crate::VideoState::Room(Box::default())),
+            ..crate::State::default()
+        },
         content.clone(),
         rules.clone(),
     )

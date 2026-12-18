@@ -71,7 +71,7 @@ pub(crate) fn admit(
         record: admitting,
     }: Preparing<'_>,
     assets: &data::assets::Content,
-) -> Result<(seed::Room, played::State), Outcome> {
+) -> Result<(seed::Room, played::State, played::room_video::RoomVideo), Outcome> {
     let bad = || data_failure(None, "played new game's start");
     let progress = session::progress::Progress::default();
     let ceres = actors::ceres::Stage::Calm;
@@ -84,7 +84,7 @@ pub(crate) fn admit(
     .map_err(|_| bad())?;
     let owner_sets = game::content::loader::owner_sets().map_err(|_| bad())?;
     let ceres_colours = game::content::loader::ceres_colours(&rooms.actors).map_err(|_| bad())?;
-    let (mut state, map) = played::State::new_game(
+    let (mut state, map, room_video) = played::State::new_game(
         played::NewGameBegins {
             start: &assets.start,
             loader: played::StartContent {
@@ -126,6 +126,7 @@ pub(crate) fn admit(
             seeded_inside_contents: None,
         },
         state,
+        room_video,
     ))
 }
 
