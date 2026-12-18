@@ -15,14 +15,12 @@ pub(crate) struct ArrivalInputs {
     pub(crate) camera_frame: played::CameraFrame,
 }
 
-pub(crate) fn screens_before(wram: &[u8]) -> Result<[[types::ScreenKind; 25]; 2], Outcome> {
-    let bad = || data_failure(None, "played screens before the start");
-    let kinds = super::seed::screen_kinds(wram)?;
-    let (first, rest) = kinds.split_at_checked(25).ok_or_else(bad)?;
-    Ok([
-        first.try_into().map_err(|_| bad())?,
-        rest.try_into().map_err(|_| bad())?,
-    ])
+pub(crate) fn screens_before(
+    wram: &[u8],
+) -> Result<[types::ScreenKind; tilemap::SCREEN_COUNT], Outcome> {
+    super::seed::screen_kinds(wram)?
+        .try_into()
+        .map_err(|_| data_failure(None, "played screens before the start"))
 }
 
 impl Carried {
