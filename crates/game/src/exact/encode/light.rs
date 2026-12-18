@@ -13,6 +13,7 @@ pub(crate) const fn publish(video: &mut Video, light: ScreenLight) {
     write(&mut video.committed, light);
 }
 
+#[must_use]
 pub fn read(registers: &Registers) -> Option<ScreenLight> {
     let level = Level::new(registers.brightness.0)?;
     Some(if registers.is_forced_blank() {
