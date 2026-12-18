@@ -39,11 +39,14 @@ pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(Shaft, Content)
     let hud = blackout::hud::admit(record, &assets.screens, &mut blackout)?;
     blackout::standing::prepare_art(record, &mut blackout, rom, entry)?;
     let standing = assets.standing_samus.clone();
-    blackout.video.dma = record.ppu.dma.map(crate::replay::landing_site::channel);
+    blackout.video = Box::new(game::exact::encode::dma::with_snapshot(
+        *blackout.video,
+        record.ppu.dma.map(crate::replay::landing_site::channel),
+    ));
     blackout.video.batch.fixed_colour =
         crate::replay::landing_site::queued_colour(record)?.map(game::state::video::ColourWrite);
     setup_scroll(&mut blackout.video.batch.registers.scroll, record)?;
-    let raster_opening = raster_opening(record, &blackout.video.dma, rom)?;
+    let raster_opening = raster_opening(record, blackout.video.dma(), rom)?;
     let (placement, entry_door, area, maps, shadow) = carry::room(record)?;
     let shaft = Shaft {
         blackout,
@@ -164,7 +167,7 @@ pub(crate) fn check(
     if let Some(shaft) = shaft
         && let Some(i) = shaft
             .video
-            .dma
+            .dma()
             .iter()
             .zip(current.ppu.dma.map(crate::replay::landing_site::channel))
             .position(|(actual, expected)| *actual != expected)

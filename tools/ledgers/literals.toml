@@ -53,12 +53,9 @@
 ["crates/game/src/production/played/room_video.rs"]
 "const OVERLAY_PALETTE" = { "7" = 1 }
 "const SHADOW_WORDS" = { "1024" = 1 }
-"impl Default for RoomVideo::fn default" = { "4" = 1, "6" = 1 }
-"impl RoomVideo::fn finish_ridley_main_screen" = { "4" = 1 }
 "impl RoomVideo::fn finish_shaft_hdma" = { "3" = 1 }
 "impl RoomVideo::fn idle_hdma" = { "2" = 1, "5" = 1, "6" = 1 }
 "impl RoomVideo::fn queue_overlay_tiles" = { "2" = 1 }
-"impl RoomVideo::fn reset_ridley_main_screen" = { "4" = 1 }
 "impl RoomVideo::fn tileset" = { "2" = 1 }
 "impl ShaftOverlay::fn publish" = { "2" = 1 }
 

@@ -210,11 +210,12 @@ struct VramDma<'a> {
 }
 
 pub fn commit_exposures(video: &mut Video) {
+    let (dma, memory, batch) = video.dma_parts();
     let mut vram = VramDma {
-        words: &mut video.memory.vram,
-        channel: &mut video.dma[VRAM_CHANNEL],
+        words: &mut memory.vram,
+        channel: &mut dma[VRAM_CHANNEL],
     };
-    let LevelUploads { bg1, bg2 } = &mut video.batch.level;
+    let LevelUploads { bg1, bg2 } = &mut batch.level;
     let [bg1_column, bg1_row] = layer_uploads(bg1, 0);
     let [bg2_column, bg2_row] = layer_uploads(bg2, BG2_BUFFER_OFFSET);
     for upload in [bg1_column, bg2_column, bg1_row, bg2_row] {
