@@ -19,7 +19,8 @@
 #   `count = n` stands for n equal pieces at slots s, s + 1, ... going round modulo the table's
 #   128 slots (after slot 127 comes slot 0), or past the end at k, k + 1, ...
 # Optional `decoded` is a point, "parked" or "sunk" for a placed piece.
-# Optional `survivors` lists ordinary destinations still carrying a placed piece after cleanup.
+# Optional `survivors` checks the last ordinary low-write origin at each destination outside the
+# hide range. The harness projects this provenance from the ordered writes and hide range.
 # `missing_layers` reports requests absent from the order, in input order; empty if absent.
 # `dropped`: the requests their window drops, in the order given; empty if absent.
 # `unshown`: `{ request, count }` for each draw the budget leaves pieces unshown; empty if absent.
