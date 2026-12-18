@@ -1,6 +1,5 @@
 use super::actor_picture::{ActorPictures, participation, room_point};
 use crate::production::blackout::StandingFrame;
-use crate::production::frame::shaft_picture::{ShaftDraw, ShaftSprite, countdown_draw, dust_draw};
 use crate::production::played::Inputs;
 use crate::production::played::room_video::RoomVideo;
 use crate::production::played::{
@@ -8,6 +7,9 @@ use crate::production::played::{
     ridley_picture::Spans,
     samus_picture::{self, BodyDraws},
     station::Enemies,
+};
+use crate::production::systems::shaft_picture::{
+    ShaftDraw, ShaftSprite, countdown_draw, dust_draw,
 };
 use actors::ceres::AlternatingLook;
 use actors::ceres::picture::{
