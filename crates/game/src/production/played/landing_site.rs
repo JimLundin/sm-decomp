@@ -8,8 +8,8 @@ use enum_map::EnumMap;
 use rooms::NamedStart;
 use rooms::landing_load::{
     Bytes, Colours, Display, ExploredMap as ModelMap, LandingContent, LandingLoadState, LoadPhase,
-    MAP_CELLS, MapAvailability, Opening, PreparedMap, Progress, RoomEntrance, Rules, Selection,
-    UploadContent,
+    MAP_CELLS, MapAvailability, MapSquare, Opening, PreparedMap, Progress, RoomEntrance, Rules,
+    Selection, UploadContent,
 };
 use shared_random::RandomSequence;
 use types::WholeEnergy;
@@ -17,8 +17,7 @@ use types::WholeEnergy;
 use super::zebes::Flow;
 use crate::commit::{VRAM_CHANNEL, write_words};
 use crate::exact::direct_dma::{self, Transfer, TransferPosition};
-use crate::exact::landing_load;
-pub use crate::exact::landing_load::VideoControl;
+use crate::exact::encode::{colours, display, tiles};
 use crate::state::video::{Registers, Video};
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -169,7 +168,7 @@ impl State {
         progress(&mut load, content, position.accepted())?;
         let mut transfer = Transfer::new(
             content.sprite_source,
-            landing_load::page(upload.destination),
+            tiles::upload_page(upload.destination),
             u16::try_from(upload.length.0).map_err(|_| Fault::Carried)?,
         );
         transfer
@@ -177,10 +176,10 @@ impl State {
             .map_err(Fault::Dma)?;
         let mut live = video.committed;
         let mut next = video.batch.registers;
-        landing_load::encode_display(&mut live, &load.display.live).ok_or(Fault::Carried)?;
-        landing_load::encode_display(&mut next, &load.display.next).ok_or(Fault::Carried)?;
-        live.colour_math.fixed = landing_load::fixed(load.colours.backdrop);
-        if landing_load::queued(live.colour_math.fixed, video.batch.fixed_colour)
+        display::write(&mut live, &load.display.live).ok_or(Fault::Carried)?;
+        display::write(&mut next, &load.display.next).ok_or(Fault::Carried)?;
+        live.colour_math.fixed = colours::fixed(load.colours.backdrop);
+        if colours::queued(live.colour_math.fixed, video.batch.fixed_colour)
             != Ok(load.colours.queued)
         {
             return Err(Fault::Carried);
@@ -193,7 +192,7 @@ impl State {
         video.memory.oam.clear_first_position();
         write_words(
             &mut video.memory.vram,
-            landing_load::page(hud.destination),
+            tiles::upload_page(hud.destination),
             1,
             content.background.iter().copied(),
         );
@@ -237,7 +236,7 @@ impl State {
                 let explored = &begun.load.explored;
                 Some(AreaMaps {
                     active: ExploredMap {
-                        cells: landing_load::cells(&explored.explored)?,
+                        cells: cells(&explored.explored)?,
                         available: explored.available,
                     },
                     crateria: begun.crateria,
@@ -341,7 +340,7 @@ fn model_content(content: &Graphics) -> Result<LandingContent, Fault> {
     let fills = content.fills;
     Ok(LandingContent {
         lengths: EnumMap::from_array([
-            landing_load::word_bytes(content.background.len()).ok_or(Fault::Content)?,
+            tiles::word_bytes(content.background.len()).ok_or(Fault::Content)?,
             Bytes(u32::from(content.sprite_length)),
         ]),
         readable_sprites: Bytes(u32::try_from(content.sprites.len()).map_err(|_| Fault::Content)?),
@@ -371,13 +370,13 @@ fn pending(
         first_map: prepared(&carried.shadow.bg1).ok_or(Fault::Carried)?,
         second_map: prepared(&carried.shadow.bg2).ok_or(Fault::Carried)?,
         display: Display {
-            live: landing_load::decode_display(&video.committed).ok_or(Fault::Carried)?,
-            next: landing_load::decode_display(&video.batch.registers).ok_or(Fault::Carried)?,
+            live: display::read(&video.committed).ok_or(Fault::Carried)?,
+            next: display::read(&video.batch.registers).ok_or(Fault::Carried)?,
         },
         colours: Colours {
-            backdrop: landing_load::colour(fixed),
-            queued: landing_load::queued(fixed, video.batch.fixed_colour)
-                .map_err(|landing_load::PartialWrite| Fault::Carried)?,
+            backdrop: colours::colour(fixed),
+            queued: colours::queued(fixed, video.batch.fixed_colour)
+                .map_err(|colours::PartialWrite| Fault::Carried)?,
         },
     })
 }
@@ -397,7 +396,7 @@ fn stored(crateria: &ExploredMap) -> EnumMap<types::Area, ModelMap> {
 
 fn explored(map: &ExploredMap) -> ModelMap {
     ModelMap {
-        explored: landing_load::squares(&map.cells),
+        explored: squares(&map.cells),
         available: map.available,
     }
 }
@@ -406,7 +405,7 @@ fn prepared(words: &[u16]) -> Option<PreparedMap> {
     PreparedMap::new(
         words
             .iter()
-            .map(|&word| landing_load::word_cell(word))
+            .map(|&word| tiles::map_word_cell(word))
             .collect::<Option<_>>()?,
     )
 }
@@ -414,7 +413,7 @@ fn prepared(words: &[u16]) -> Option<PreparedMap> {
 fn words(map: &PreparedMap) -> Vec<u16> {
     map.cells()
         .iter()
-        .map(|&cell| landing_load::cell_word(cell))
+        .map(|&cell| tiles::map_cell_word(cell))
         .collect()
 }
 
@@ -475,3 +474,42 @@ impl Run {
 
 #[cfg(test)]
 mod tests;
+
+fn squares(cells: &MapCells) -> std::collections::BTreeSet<MapSquare> {
+    let mut squares = std::collections::BTreeSet::new();
+    for (row, &word) in (0_u32..).zip(&cells.0) {
+        let start = row.wrapping_mul(u64::BITS);
+        squares.extend(
+            (0..u64::BITS)
+                .filter(|&column| word.wrapping_shr(column) & 1 != 0)
+                .filter_map(|column| u16::try_from(start.wrapping_add(column)).ok())
+                .map(MapSquare),
+        );
+    }
+    squares
+}
+
+fn cells<'a>(squares: impl IntoIterator<Item = &'a MapSquare>) -> Option<MapCells> {
+    let mut cells = MapCells::default();
+    for square in squares {
+        let index = u32::from(square.0);
+        let word = cells
+            .0
+            .get_mut(usize::try_from(index.checked_div(u64::BITS)?).ok()?)?;
+        *word |= 1_u64.wrapping_shl(index.checked_rem(u64::BITS)?);
+    }
+    Some(cells)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VideoControl {
+    Carried,
+    Loading,
+}
+
+impl VideoControl {
+    #[must_use]
+    pub const fn auto_read(self) -> bool {
+        matches!(self, Self::Loading)
+    }
+}

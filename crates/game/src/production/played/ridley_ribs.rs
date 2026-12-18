@@ -1,5 +1,5 @@
 use super::Fault;
-use crate::{exact::ridley_ribs, state::video::NmiBatch};
+use crate::{exact::encode::tiles, state::video::NmiBatch};
 use actors::ceres::{RibLook, RidleyRun};
 use data::assets::ridley_ribs::Art;
 
@@ -17,6 +17,6 @@ pub(super) fn queue(
         RibLook::PartlyOpen => &art.partly_open,
         RibLook::Wide => &art.wide,
     };
-    ridley_ribs::queue(batch, strips);
+    tiles::queue_ribs(batch, strips);
     Ok(())
 }
