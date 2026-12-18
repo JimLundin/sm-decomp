@@ -3,7 +3,6 @@
 
 
 [runtime_callers]
-"crates/game/src/exact/encode/light.rs" = ["publish"]
 "crates/game/src/production/played/health.rs" = ["health_frame", "energy_the_hit_leaves"]
 "crates/game/src/production/played/frame.rs" = ["after"]
 
@@ -1185,18 +1184,26 @@ case = "weapons/intro-ordinary-missiles"
 [[fault]]
 name = "played-brightening-jump-draw-at-completion"
 responsibility = "played"
-file = "crates/game/src/production/played/passage.rs"
-before = '''        timing.work_begun.began()'''
-after = '''        timing.work_done.is_ready()'''
+file = "crates/game/src/production/played.rs"
+before = '''        let jump_visit = play::passage_jump_history(
+            &self.passage.doors,
+            passing.timing.work_begun,
+            &exports.report,
+        );'''
+after = '''        let jump_visit = play::passage_jump_history(
+            &self.passage.doors,
+            passing.timing.work_done.is_ready().into(),
+            &exports.report,
+        );'''
 case = "played chain-any-0009-DFD7 0 330"
 
 [[fault]]
 name = "passage-jump-count-held"
 rule = "samus-movement/Jumping"
 responsibility = "played"
-file = "crates/game/src/production/played.rs"
-before = '''drawn.passage_draw(player::movement::JumpButton::of(inputs.held));'''
-after = '''drawn.last_draw_jump = player::movement::JumpButton::of(inputs.held);'''
+file = "crates/game/src/production/played/passage.rs"
+before = '''drawn.passage_draw(jump);'''
+after = '''drawn.last_draw_jump = jump;'''
 case = "played chain-any-0009-DFD7 0 330"
 
 [[fault]]
@@ -1815,7 +1822,7 @@ rule = "screens-blackout/PlatformWait"
 responsibility = "blackout"
 file = "crates/game/src/production/blackout.rs"
 before = '''        if !cut.publication.requested() {'''
-after = '''        if scene.light == render::light::ScreenLight::BLACK { self.video.commit_registers(); }
+after = '''        if self.state.owners.scene.light == render::light::ScreenLight::BLACK { self.video.commit_registers(); }
         if !cut.publication.requested() {'''
 case = "blackout/elevator-through-dispatch"
 
@@ -2431,7 +2438,7 @@ case = "enemy-interactions/shaft-actor-picture"
 name = "shaft-wall-jump-dust-omits-picture"
 responsibility = "played"
 rule = "samus-appearance/WallJumpDustPicture"
-file = "crates/game/src/exact/shaft_picture.rs"
+file = "crates/game/src/frame/shaft_picture.rs"
 before = "dust::append(batch, dust, content.wall_jump_dust_art.as_ref())?;"
 after = "let _ = dust;"
 case = "played chain-any-0010-DF8D 0 518"
@@ -2493,8 +2500,9 @@ name = "station-burst-first-show-held"
 rule = "screens-explosion/StationBursts"
 responsibility = "explosion"
 file = "crates/game/src/production/played/explosion.rs"
-before = '''        let report = scenes::explosion::step(&mut next.model, &content.scene, advance)
-            .map_err(Fault::Origin)?;'''
+before = '''        let report =
+            scenes::explosion::step(&mut next.model, &mut finished, &content.scene, advance)
+                .map_err(Fault::Origin)?;'''
 after = '''        let mut scene = content.scene.clone();
         let track = &mut scene.tracks[scenes::explosion::state::BurstGroup::First].program;
         if let Some(types::program::Step::Show { hold, .. }) = track.0.first_mut() {
@@ -2502,7 +2510,7 @@ after = '''        let mut scene = content.scene.clone();
                 *hold = longer;
             }
         }
-        let report = scenes::explosion::step(&mut next.model, &scene, advance)
+        let report = scenes::explosion::step(&mut next.model, &mut finished, &scene, advance)
             .map_err(Fault::Origin)?;'''
 case = "explosion/dark-light-and-draws"
 
@@ -2511,8 +2519,9 @@ name = "station-burst-middle-pass-omitted"
 rule = "screens-explosion/StationBursts"
 responsibility = "explosion"
 file = "crates/game/src/production/played/explosion.rs"
-before = '''        let report = scenes::explosion::step(&mut next.model, &content.scene, advance)
-            .map_err(Fault::Origin)?;'''
+before = '''        let report =
+            scenes::explosion::step(&mut next.model, &mut finished, &content.scene, advance)
+                .map_err(Fault::Origin)?;'''
 after = '''        let mut scene = content.scene.clone();
         let track = &mut scene.tracks[scenes::explosion::state::BurstGroup::Middle].program;
         for row in &mut track.0 {
@@ -2522,7 +2531,7 @@ after = '''        let mut scene = content.scene.clone();
                 }
             }
         }
-        let report = scenes::explosion::step(&mut next.model, &scene, advance)
+        let report = scenes::explosion::step(&mut next.model, &mut finished, &scene, advance)
             .map_err(Fault::Origin)?;'''
 case = "explosion/dark-light-and-draws"
 
@@ -2592,3 +2601,38 @@ file = "crates/game/src/exact/encode/tiles.rs"
 before = "        *word = cell_word(cell);"
 after = "        *word = cell_word(cell) ^ 1;"
 case = "ridley/alternate-warning"
+
+[[fault]]
+name = "ceres-samus-restarts-sprite-table"
+responsibility = "ceres"
+file = "crates/game/src/exact/encode/sprites.rs"
+before = '''    pub(crate) fn append_body(&mut self, groups: &[BodyDraw]) -> Result<(), Refusal> {'''
+after = '''    pub(crate) fn append_body(&mut self, groups: &[BodyDraw]) -> Result<(), Refusal> {
+        self.restart_sprites();'''
+case = "ridley/ordinary-picture"
+
+[[fault]]
+name = "ceres-countdown-skips-first-sprite-slot"
+responsibility = "ceres"
+file = "crates/game/src/production/played/clock_picture.rs"
+before = '''Rules::REFERENCE, SlotsUsed::NONE'''
+after = '''Rules::REFERENCE, SlotsUsed(1)'''
+case = "ridley/alternate-warning"
+
+[[fault]]
+name = "encode-blackout-sprite-view-loses-bg3-priority"
+rule = "screens-blackout/DepartureHandoff"
+responsibility = "blackout"
+file = "crates/game/src/exact/encode/display.rs"
+before = "    registers.mode = BgMode(1 | BG3_FRONT);"
+after = "    registers.mode = BgMode(1);"
+case = "blackout/elevator-through-dispatch"
+
+[[fault]]
+name = "encode-room-back-scroll-shifts"
+rule = "world-background-picture/ShaftBackgroundTravels"
+responsibility = "camera"
+file = "crates/game/src/exact/encode/display.rs"
+before = "    video.batch.registers.scroll[1] = Scroll::from_pixels(pixels);"
+after = "    video.batch.registers.scroll[1] = Scroll::from_pixels(pixels);\n    video.batch.registers.scroll[1].x ^= 1;"
+case = "world-background-picture/shaft-slide-scroll"

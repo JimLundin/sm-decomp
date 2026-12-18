@@ -1,4 +1,4 @@
-use render::sprite::SpriteFigure;
+use render::sprite::{SpriteColourRow, SpriteFigure};
 pub use render::{Colour, Palette};
 use rooms::intro_rooms::state::CollisionGrid;
 pub use rooms::intro_rooms::state::GridSize;
@@ -37,6 +37,8 @@ pub struct Scene {
     pub caret_figure: SpriteFigure,
     pub caret_home: [u16; 2],
 }
+
+pub const CARET_COLOUR_ROW: SpriteColourRow = SpriteColourRow::of::<6>();
 
 pub const BACKED_CELLS: usize = 512;
 

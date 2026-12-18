@@ -6,7 +6,10 @@ mod plane;
 mod request;
 
 pub use figure::{SpriteFigure, SpritePiece};
-pub use frame::{SpriteFrame, SpritePlacedPiece, SpriteRequestIndex, SpriteUnshown, frame};
+pub use frame::{
+    SpriteContribution, SpriteContributionRefused, SpriteFrame, SpritePlacedPiece,
+    SpriteRequestIndex, SpriteUnshown, contribution, frame,
+};
 pub use look::{
     SpriteColourRow, SpriteColours, SpriteLook, SpritePicture, SpritePriority, SpriteSize,
 };

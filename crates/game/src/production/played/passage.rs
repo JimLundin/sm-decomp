@@ -567,12 +567,15 @@ pub struct Taken {
     pub(super) shaft_placement: Option<actors::ceres::OverlayPlacement>,
 }
 
-pub(super) fn draws_jump(doors: &Doors, timing: Timing, report: &rooms::doors::Report) -> bool {
-    if doors.brightening() {
-        timing.work_begun.began()
-    } else {
-        report.runs[rooms::doors::Activity::Drawn]
-    }
+pub(super) fn write_jump_history(
+    drawn: &mut player::State,
+    visit: play::JumpHistoryVisit,
+    jump: player::movement::JumpButton,
+) {
+    let play::JumpHistoryVisit::Offered = visit else {
+        return;
+    };
+    drawn.passage_draw(jump);
 }
 
 pub(super) struct Placed {

@@ -1,13 +1,13 @@
 use super::{Content, Fault};
 use crate::exact::direct_dma::Transfer;
-use crate::exact::encode::{dma, room, tiles};
+use crate::exact::encode::{display, dma, room, tiles};
 pub use crate::exact::enemy_tiles::EnemyStaging;
 use crate::exact::enemy_tiles::{self, EnemyUploads};
-use crate::exact::shaft_picture::{self, ShaftDraw};
 use crate::exact::vram_map::{RoomRegion, RoomTarget, VideoLayout::Room, place, room_region};
 use crate::intent::SpriteDraw;
 use crate::production::blackout::Platform;
 use crate::production::hud;
+use crate::production::systems::shaft_picture::{self, ShaftDraw};
 use crate::state::video::{
     DmaChannel, NmiBatch, VRAM_WORDS, Video, VramSource, VramStep, VramTransfer,
 };
@@ -86,10 +86,8 @@ impl Default for RoomVideo {
 
 impl RoomVideo {
     pub(super) fn back_scroll(&mut self, scroll: BackScroll, publication: PassagePublication) {
-        use crate::state::video::Scroll;
-
         if let Some(prepared) = scroll.prepared {
-            self.video.batch.registers.scroll[1] = Scroll::from_pixels(prepared);
+            display::prepare_back_scroll(&mut self.video, prepared);
         }
         if let Some(publishable) = scroll.publishable.filter(|_| publication.publishes()) {
             self.video.publish_back_scroll(publishable);
@@ -276,7 +274,10 @@ impl RoomVideo {
         body: &super::samus_picture::BodyDraws,
     ) -> Result<core::ops::Range<usize>, Fault> {
         let start = usize::from(self.video.batch.sprites.0);
-        body.write(&mut self.video.batch)?;
+        self.video
+            .batch
+            .append_body(&body.0)
+            .map_err(Fault::Sprites)?;
         Ok(start..usize::from(self.video.batch.sprites.0))
     }
 

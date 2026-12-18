@@ -105,6 +105,7 @@ fn leaving_the_shaft_uses_the_current_world_video() -> Result<(), super::Outcome
         let mut restored = live.restore_from(&saved).unwrap();
         let output = live.advance(SceneFrame::Departure(&input).into()).unwrap();
         if matches!(output.escape(), Some(Output::Explosion(_))) {
+            check_current_palette(&restored, &input, cut)?;
             let replayed = restored
                 .advance(SceneFrame::Departure(&input).into())
                 .unwrap();
@@ -116,6 +117,42 @@ fn leaving_the_shaft_uses_the_current_world_video() -> Result<(), super::Outcome
         previous = current;
     }
     panic!("shaft never entered the Station scene");
+}
+
+fn check_current_palette(
+    shaft: &game::production::Production,
+    input: &game::production::played::departure::Input,
+    cut: u64,
+) -> Result<(), super::Outcome> {
+    use game::production::played::departure::Scene;
+    use game::production::{SceneContent, SceneFrame};
+
+    let mut world = shaft.world().clone();
+    let (Some(game::VideoState::Platform(video)), Some(SceneContent::Escape(content))) =
+        (&mut world.video, &shaft.content().scene)
+    else {
+        panic!("shaft admission at {cut}");
+    };
+    let slot = 0xfe;
+    let colour = &mut video.memory.cgram[slot].0;
+    *colour ^= 1;
+    let expected = *colour;
+    let mut live = super::shaft::admit_owned(world, (**content).clone(), cut)?;
+    let mut restored = live.restore_from(&live.save().unwrap()).unwrap();
+    for production in [&mut live, &mut restored] {
+        production
+            .advance(SceneFrame::Departure(input).into())
+            .unwrap();
+        let run = production
+            .departure()
+            .expect("Station departure is admitted");
+        let Scene::Station(station) = &run.scene else {
+            panic!("station at {cut}");
+        };
+        assert_eq!(station.model.carried.palette.0[slot].bits(), expected);
+    }
+    assert_eq!(live, restored);
+    Ok(())
 }
 
 pub(super) const BLACKOUT_PUBLICATION_CUT: u64 = 13_313;

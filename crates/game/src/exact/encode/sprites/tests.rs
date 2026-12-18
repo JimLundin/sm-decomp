@@ -360,3 +360,109 @@ fn lone_placed_writes_preserve_the_low_entry_without_size_or_column_settings() {
     assert_eq!(full.oam.low[0].x, 10);
     assert_eq!(full.oam.low[0].y, 9);
 }
+
+#[test]
+fn owner_writes_are_atomic_and_keep_the_carried_table() {
+    use crate::exact::encode::sprites::Unencodable;
+    use crate::production::sprite_budget::Refusal;
+    use render::budget::Rules;
+    use render::piece::PieceOffset;
+    use render::sprite::{
+        SpriteClip, SpriteColourRow, SpriteColours, SpriteDrawRequest, SpriteFigure,
+        SpriteFrameOrder, SpriteLayer, SpritePicture, SpritePiece, SpritePriority, SpriteRank,
+        SpriteSize, contribution,
+    };
+
+    let figure = SpriteFigure::new(vec![SpritePiece {
+        offset: PieceOffset::new(0, 0).unwrap(),
+        size: SpriteSize::Large,
+        picture: SpritePicture::new(13).unwrap(),
+        colour_row: SpriteColourRow::FIRST,
+        priority: SpritePriority::BEHIND_ALL,
+        flip: Flip::None,
+    }])
+    .unwrap();
+    let ordinary = SpriteDrawRequest {
+        layer: SpriteLayer::SceneObjects,
+        rank: SpriteRank::of::<0>(),
+        figure: &figure,
+        place: Pair { x: 31, y: 19 },
+        colours: SpriteColours::Own,
+        art_base: SpritePicture::FIRST,
+        placing: Budget::Lone,
+        clip: SpriteClip::Wraps,
+        window: None,
+    };
+    let beyond = SpriteDrawRequest {
+        place: Pair { x: 260, y: 20 },
+        placing: Budget::Wrapping,
+        ..ordinary
+    };
+    let order = &SpriteFrameOrder::ANY_OTHER_SCREEN;
+    let mut seeded = batch(127);
+    let before = seeded.oam;
+    let refused =
+        contribution(Rules::REFERENCE, order, seeded.sprites, &[ordinary, beyond]).unwrap();
+    assert_eq!(
+        seeded.append_sprite_writes(&refused),
+        Err(Refusal::Unencodable(Unencodable::StrayWrite))
+    );
+    assert_eq!(seeded.oam, before);
+    assert_eq!(seeded.sprites, SlotsUsed(127));
+
+    let accepted = contribution(Rules::REFERENCE, order, seeded.sprites, &[ordinary]).unwrap();
+    seeded.append_sprite_writes(&accepted).unwrap();
+    assert_eq!(seeded.sprites, SlotsUsed(128));
+    assert_eq!(seeded.oam.high, before.high);
+    assert_eq!(&seeded.oam.low[..127], &before.low[..127]);
+    assert_eq!(
+        seeded.oam.low[127],
+        OamEntry {
+            x: 31,
+            y: 19,
+            tile: 13,
+            attributes: 0,
+        }
+    );
+
+    let carried = SpriteFigure::new(vec![
+        SpritePiece {
+            offset: PieceOffset::new(7, 4).unwrap(),
+            size: SpriteSize::Small,
+            picture: SpritePicture::new(5).unwrap(),
+            ..figure.pieces()[0]
+        },
+        SpritePiece {
+            offset: PieceOffset::new(6, 7).unwrap(),
+            ..figure.pieces()[0]
+        },
+    ])
+    .unwrap();
+    let wrapping = SpriteDrawRequest {
+        figure: &carried,
+        place: Pair { x: 0, y: 0 },
+        placing: Budget::Wrapping,
+        ..ordinary
+    };
+    let wrapped = contribution(Rules::REFERENCE, order, seeded.sprites, &[wrapping]).unwrap();
+    let previous_hidden = seeded.oam.low[2];
+    seeded.append_sprite_writes(&wrapped).unwrap();
+    assert_eq!(seeded.sprites, SlotsUsed(2));
+    assert_eq!(&seeded.oam.high[..4], &[15, 4, 5, 0]);
+    assert_eq!(&seeded.oam.high[4..], &before.high[4..]);
+    assert_eq!(seeded.oam.low[1].y, 7);
+    assert_eq!(seeded.oam.low[2], previous_hidden);
+
+    let settings = seeded.oam.high;
+    seeded.finalise_oam();
+    assert_eq!(seeded.sprites, SlotsUsed::NONE);
+    assert_eq!(seeded.oam.high, settings);
+    assert_eq!(
+        seeded.oam.low[2],
+        OamEntry {
+            y: HIDDEN_Y,
+            ..previous_hidden
+        }
+    );
+    assert_eq!(seeded.oam.low[1].y, 7);
+}

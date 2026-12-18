@@ -1,3 +1,5 @@
+#[path = "frame/shaft_picture.rs"]
+pub(crate) mod shaft_picture;
 use super::escape_departure::{self, State as Escape};
 use super::played::front_end;
 use super::played::{departure, landing_site, zebes as flight};
@@ -487,10 +489,7 @@ fn advance_video_mode(
             Some((SceneContent::FrontEnd(content), rules)),
             SceneFrame::FrontEnd(cut),
         ) => {
-            let rules = rules
-                .front_end
-                .as_ref()
-                .ok_or(ProductionFault::WrongScope)?;
+            let rules = rules.front_end.as_ref().ok_or(missing)?;
             state
                 .advance(
                     (
@@ -612,9 +611,7 @@ fn validate_escape(
             state.validate(content).map_err(AdmissionFault::Zebes)
         }
         (Escape::LandingSite(_), SceneContent::LandingSite(_))
-            if progress.is_some()
-                && clock.is_some()
-                && Video::has_valid_image(video) =>
+            if progress.is_some() && clock.is_some() && Video::has_valid_image(video) =>
         {
             Ok(())
         }

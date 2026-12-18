@@ -4,7 +4,7 @@ use flow::modes::StationOpening;
 use render::plane::PlaneTransform;
 use render::sprite::SpriteFrame;
 use rooms::NamedStart;
-use scenes::blackout::CompletedFrames;
+use scenes::blackout::{CompletedFrames, FinishedPasses};
 use scenes::explosion::state::ExplosionStage;
 use scenes::explosion::{
     FrameAdvance, MapRegion, OriginOutsideRows, PublishedPicture, SceneEvent, StationState,
@@ -120,8 +120,10 @@ impl State {
             ),
         };
         let mut next = self.clone();
-        let report = scenes::explosion::step(&mut next.model, &content.scene, advance)
-            .map_err(Fault::Origin)?;
+        let mut finished = FinishedPasses(clock.finished_frames);
+        let report =
+            scenes::explosion::step(&mut next.model, &mut finished, &content.scene, advance)
+                .map_err(Fault::Origin)?;
         let mut effects = EventEffects::default();
         for event in &report.events {
             next.receive(content, event, &mut effects)?;
@@ -147,7 +149,7 @@ impl State {
         let plane = report
             .plane
             .map(|transform| (transform, content.scene.pivot));
-        clock.finished_frames = clock.finished_frames.wrapping_add(u16::from(frames));
+        clock.finished_frames = finished.0;
         *self = next;
         Ok(Output {
             opening,

@@ -1,4 +1,3 @@
-use render::Palette;
 use render::light::ScreenLight;
 use serde::{Deserialize, Serialize};
 use types::bounded_quantity;
@@ -49,7 +48,6 @@ pub struct PreparedPicture {
 pub struct BlackoutPicture {
     pub light: ScreenLight,
     pub timer_sprites: Vec<TimerSprite>,
-    pub colours: Palette,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

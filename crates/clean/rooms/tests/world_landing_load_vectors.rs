@@ -6,10 +6,10 @@ use render::light::{Level, ScreenLight};
 use rooms::NamedStart;
 use rooms::landing_load::{
     BackgroundMode, Bg3Placement, Bytes, CellPriority, ColourBlending, ColourRow, Colours, Display,
-    DisplaySettings, ExploredMap, FillTile, LandingContent, LandingLoadState, Layer, LoadPhase,
-    MapAvailability, MapCell, MapSquare, Mosaic, MosaicSize, ObjectSizes, Opening, PreparedMap,
-    RoomEntrance, Rules, Scanning, Selection, TileSize, Unsupported, Upload, UploadContent,
-    WindowMask, accept, drain, open,
+    DisplaySettings, ExploredMap, FillTile, LandingContent, LandingLoadState, LandingView, Layer,
+    LoadPhase, MapAvailability, MapCell, MapSquare, Mosaic, MosaicSize, ObjectSizes, Opening,
+    PreparedMap, RoomEntrance, Rules, Scanning, Selection, TileSize, Unsupported, Upload,
+    UploadContent, WindowMask, accept, drain, open,
 };
 use serde::Deserialize;
 use types::{Area, Picture};
@@ -358,6 +358,25 @@ fn base_display() -> DisplayRecord {
     }
 }
 
+fn loading_display(view: LandingView) -> DisplaySettings {
+    match view {
+        LandingView::Loading => settings(&DisplayRecord {
+            blank: ScreenBlanking::Blanked,
+            brightness: 0,
+            mode: 1,
+            bg3_priority: Bg3Placement::Front,
+            tiles: "Small".to_owned(),
+            object_sizes: [8, 16],
+            primary: ["BG1", "BG2", "BG3", "Objects"].map(str::to_owned).to_vec(),
+            secondary: Vec::new(),
+            windows: WindowMask::Clear,
+            blending: ColourBlending::Off,
+            interlace: Scanning::Noninterlaced,
+            mosaic: (0, Vec::new()),
+        }),
+    }
+}
+
 fn explored(visited: &[u16], mapped: MapAvailability) -> ExploredMap {
     ExploredMap {
         explored: visited.iter().copied().map(MapSquare).collect(),
@@ -456,13 +475,22 @@ impl Run {
     }
 
     fn opening(&mut self) {
-        match open(
+        let carried_display = self.state.display;
+        let opening = open(
             &mut self.state,
             &Rules::reference(),
             &self.content,
             &self.stored,
-        ) {
-            Opening::Began { hud } => {
+        );
+        assert_eq!(self.state.display, carried_display);
+        match opening {
+            Opening::Began { hud, view } => {
+                assert_eq!(view, LandingView::Loading);
+                let settings = loading_display(view);
+                self.state.display = Display {
+                    live: settings,
+                    next: settings,
+                };
                 assert_eq!(hud.accepted, hud.length, "the HUD upload is whole");
                 self.around.random_draws = self.around.random_draws.wrapping_add(1);
                 self.around.queued_sprites = 0;

@@ -277,7 +277,7 @@ publishes the frame. The platform receives a new frame on a finished publication
 and retains the published picture across a cut with no new frame. Prepared and
 published output have separate proof boundaries.
 
-The indexed `discovery/egg-to-page-three` case must call that production composer.
+The indexed discovery/egg-to-page-three case must call that production composer.
 Its invented room piece witnesses both relative orders, and its existing observations
 cover the visible encounter pieces and their absence at hide. A planted swap of the
 visible order rows must fail that comparison. Constructed vectors cover the cinematic

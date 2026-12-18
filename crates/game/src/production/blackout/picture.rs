@@ -1,8 +1,6 @@
 use super::Fault;
 use crate::production::hud::CountdownFigures;
-use crate::state::video::{
-    BgMode, CGRAM_COLOURS, CgramWord, Layer, NmiBatch, Registers, Video, VramWord,
-};
+use crate::state::video::{CGRAM_COLOURS, CgramWord, NmiBatch, Video, VramWord};
 use data::assets::countdown::Figures;
 use hud::CountdownPicture;
 use scenes::blackout::TimerSprite;
@@ -29,11 +27,7 @@ pub(super) fn draw(
         .map_err(|_| Fault::Picture)?
         .sprites(picture)
         .ok_or(Fault::Timer)?;
-    for (i, _) in draw.pieces.iter().enumerate() {
-        if let Some(high) = batch.oam.high.get_mut(i / 4) {
-            *high &= !(3 << ((i % 4).wrapping_mul(2)));
-        }
-    }
+    crate::exact::encode::sprites::clear_high_oam_slots(&mut batch.oam, 0..draw.pieces.len());
     batch.restart_sprites();
     batch.draw_counted(count, &draw).map_err(Fault::Sprites)?;
     Ok(draw
@@ -49,15 +43,4 @@ pub(super) fn colours(cgram: &[CgramWord; CGRAM_COLOURS]) -> Result<render::Pale
         *slot = render::Colour::new(word.0).ok_or(Fault::Picture)?;
     }
     Ok(palette)
-}
-
-pub(super) fn sprites_only(registers: &mut Registers) {
-    registers.mode = BgMode(9);
-    registers.main_screen = crate::state::video::Layers::default();
-    registers.main_screen.insert(Layer::Objects);
-    registers.sub_screen = crate::state::video::Layers::default();
-    registers.main_window_mask = crate::state::video::Layers::default();
-    registers.sub_window_mask = crate::state::video::Layers::default();
-    registers.colour_math.layers = crate::state::video::ColourMathLayers::default();
-    registers.colour_math.select = crate::state::video::ColourMathSelect::default();
 }

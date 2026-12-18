@@ -16,6 +16,7 @@ mod reach;
 mod rules;
 mod run;
 mod sounds;
+mod sprite_group;
 mod starting;
 mod state;
 mod touchdown;
@@ -55,6 +56,7 @@ pub use placement::StandingPlacement;
 pub use reach::{ElevatorReach, StandingClip};
 pub use rules::AppearanceRules;
 pub use sounds::{GraphicalContact, Sound, SoundOffer, SoundQueue};
+pub use sprite_group::BodySpriteGroup;
 pub use state::{Animation, AppearanceState, Laps, LapsLeft, Playhead};
 pub use touchdown::{
     Air, AppearanceMoves, LandingAtmosphereCleared, MissingHalfHeight, TouchdownGraphics,

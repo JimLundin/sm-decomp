@@ -1,7 +1,6 @@
 use super::passage::{Room, Timing};
 use crate::exact::encode::tiles::{ExposureTarget, commit_exposures, expose};
-use crate::production::played::room_video::RoomVideo;
-use crate::state::video::Scroll;
+use crate::production::played::{FrontScrollSink, room_video::RoomVideo};
 use camera::ViewPosition;
 use data::assets::art::BlockLook;
 use data::assets::tilesets::Tilesets;
@@ -26,7 +25,7 @@ impl super::State {
         &mut self,
         room_video: &mut RoomVideo,
         content: &super::Content,
-        (exports, timing): (&Exports, Timing),
+        (exports, timing, front_scroll): (&Exports, Timing, FrontScrollSink),
     ) {
         let Exports { scene, report, .. } = exports;
         let prior_front_scroll = room_video.video.batch.registers.scroll[0].pixels();
@@ -51,7 +50,12 @@ impl super::State {
         if report.layer_2.is_some() {
             commit_exposures(&mut room_video.video);
         }
-        Self::prepare_front_scroll(room_video, scene.camera, effects::quake::NO_OFFSET);
+        Self::prepare_front_scroll(
+            room_video,
+            scene.camera,
+            effects::quake::NO_OFFSET,
+            front_scroll,
+        );
         self.camera = self.camera.passed(ViewPosition(scene.camera), scene.seen);
     }
 
@@ -59,7 +63,7 @@ impl super::State {
         &mut self,
         room_video: &mut RoomVideo,
         content: &super::Content,
-        (view, shake): (ViewPosition, effects::quake::Offset),
+        (view, shake, front_scroll): (ViewPosition, effects::quake::Offset, FrontScrollSink),
     ) {
         let lines = self.exposure.play(view);
         let cut = PictureCut {
@@ -67,7 +71,7 @@ impl super::State {
             ..self.ordinary_picture_cut()
         };
         self.prepare_room_picture(room_video, content, (cut, PassagePublication::Held));
-        Self::prepare_front_scroll(room_video, view.0, shake);
+        Self::prepare_front_scroll(room_video, view.0, shake, front_scroll);
     }
 
     pub(super) fn prepare_ordinary_back_scroll(
@@ -120,12 +124,21 @@ impl super::State {
         }
     }
 
-    fn prepare_front_scroll(room_video: &mut RoomVideo, view: Position, shake: Pair<i16>) {
+    fn prepare_front_scroll(
+        room_video: &mut RoomVideo,
+        view: Position,
+        shake: Pair<i16>,
+        sink: FrontScrollSink,
+    ) {
         let offset = room_video.picture.alignment.0;
-        room_video.video.batch.registers.scroll[0] = Scroll {
-            x: (view.x.pixel() + offset.x).0.wrapping_add_signed(shake.x),
-            y: (view.y.pixel() + offset.y).0.wrapping_add_signed(shake.y),
-        };
+        sink.prepare(
+            &mut room_video.video,
+            Pair {
+                x: view.x.pixel() + offset.x,
+                y: view.y.pixel() + offset.y,
+            },
+            shake,
+        );
     }
 
     fn expose_bg1(
