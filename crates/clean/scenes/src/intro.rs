@@ -12,24 +12,32 @@ mod opening;
 mod page_one;
 mod pages;
 mod passage;
+mod permissions;
 mod report;
 mod scene;
 mod script;
 pub mod state;
+mod work;
 
 pub use crate::fade_rhythm::Rules;
 pub use content::{Dissolve, DissolveSets, IndexedColour, IntroContent};
-pub use discovery::DiscoveryReply;
-pub use entry::HandOn;
+pub use discovery::{DiscoveryPictureClear, DiscoveryReply, discovery_picture_clear};
+pub use entry::{HandOn, IntroEntered, enter};
 pub use flashback::FightReply;
 pub use frame::{
-    AdvancePress, EncounterReplies, FrameAwaitingReply, FrameInputs, RoomTurnAwaited,
+    AdvancePress, EncounterReplies, FrameAwaitingReply, FrameInputs, HeldFrame, RoomTurnAwaited,
     ScriptContext, begin_frame, step,
 };
 pub use language::{UnsupportedLanguage, plays};
+pub use permissions::{CutPermissions, Offer};
 pub use report::{
     ButtonSetting, DiscoveryRequest, Equipment, FlashbackRequest, IntroEvent, IntroReport,
     PictureLayout, Recoloured, ScenePicture, ShownPicture, TextTiles,
 };
 pub use script::{IntroPictures, Letter, PictureName, Script, Shows, Signal, Step};
 pub use types::options::Language;
+pub use work::{
+    Installation, IntroCut, IntroCutEvent, IntroInstallation, IntroRoomContext, IntroRoomPlay,
+    IntroRoomTurn, IntroRoomTurned, IntroTiming, IntroWork, PreparedFrame, RoomContributions,
+    RoomPicture, SamusTurn, encounter_parity, return_dissolve, take_cut,
+};

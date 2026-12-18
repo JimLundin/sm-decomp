@@ -229,6 +229,27 @@ owners. The blackout dispatches at the start of new work after publishing the la
 picture, and the station takes that same cut. Station and Zebes flight publish their final
 cuts before the next owner takes its first work.
 
+### IntroCutAdmission
+
+- summary: Ordinary cuts can give the Intro all three opportunities. A declared interruption
+  can delay any of them independently.
+- kind: timing
+- switch: none
+- Intro is the active recipient and its first work is eligible, ordinary one-frame completion
+  → admit new work, room actor advance and prepared-frame publication. An ordinary hold
+  admits no work. Preserve the completion supplied on either cut [C-admit-ordinary,
+  C-admit-ordinary-hold].
+- Eligible Intro, exceptional timing with one unambiguous declaration → admit its three
+  permissions as supplied. An explicit offer of no permissions is valid. Preserve the cut's
+  separate completion and let the Intro resolve the effects [C-admit-split, C-admit-empty].
+- Exceptional timing identified as requiring a declaration, with the permissions missing
+  or with incompatible declarations for the same cut → return typed coverage Unsupported
+  before Intro changes state. The declaration provider identifies the exceptional cuts
+  without inspecting model effects [C-admit-missing, C-admit-conflicting].
+- The Intro is inactive, or its first work is still ineligible → withhold Intro admissions
+  under Flow's hand-on and mode rules [C-admit-ineligible].
+- checked: constructed.
+
 ## Source references
 
 - [hand_on.rs](../../crates/clean/flow/src/modes/hand_on.rs)

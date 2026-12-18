@@ -127,6 +127,11 @@ impl FrameAwaitingReply<'_> {
     }
 
     #[must_use]
+    pub const fn samus_turn(&self) -> crate::intro::work::SamusTurn {
+        crate::intro::work::SamusTurn::of(self.state.fight)
+    }
+
+    #[must_use]
     pub const fn draws_fight_weapons(&self, cue: Option<FightCue>) -> bool {
         self.fight_in_front() && !matches!(cue, Some(FightCue::HideSamus))
     }
@@ -156,6 +161,14 @@ impl FrameAwaitingReply<'_> {
     pub fn interrupt(self) -> (IntroReport, RoomTurnAwaited) {
         let turn = RoomTurnAwaited::after(&self.report);
         (self.report, turn)
+    }
+
+    pub fn hold(self) -> HeldFrame {
+        let turn = RoomTurnAwaited::after(&self.report).saved;
+        HeldFrame {
+            stage_step: self.report,
+            turn,
+        }
     }
 
     fn complete(self, saved: RoomTurnCheckpoint, replies: EncounterReplies) -> IntroReport {
@@ -212,6 +225,30 @@ impl RoomTurnAwaited {
             report: IntroReport::empty(),
         }
         .complete(self.saved, replies)
+    }
+}
+
+#[must_use = "the frame ends only when its room's turn is resumed"]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HeldFrame {
+    pub stage_step: IntroReport,
+    pub turn: RoomTurnCheckpoint,
+}
+
+impl HeldFrame {
+    #[must_use]
+    pub fn finish(
+        self,
+        state: &mut IntroState,
+        script: ScriptContext<'_>,
+        replies: EncounterReplies,
+    ) -> IntroReport {
+        FrameAwaitingReply {
+            state,
+            script,
+            report: self.stage_step,
+        }
+        .complete(self.turn, replies)
     }
 }
 

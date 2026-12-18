@@ -54,17 +54,23 @@ impl RowWindow {
 #[serde(deny_unknown_fields)]
 pub(crate) struct FrontEnd {
     opening_hud: RowWindow,
+    intro_permissions: IntroPermissions,
     extra_finished: std::collections::BTreeMap<String, Vec<u64>>,
 }
 
 impl FrontEnd {
     fn valid(&self) -> bool {
         self.opening_hud.valid()
+            && self.intro_permissions.valid()
             && self.extra_finished.iter().all(|(row, cuts)| {
                 !row.is_empty()
                     && matches!(cuts.first(), Some(&cut) if cut > 0)
                     && cuts.is_sorted_by(|first, second| first < second)
             })
+    }
+
+    pub(super) const fn intro_permissions(&self) -> &IntroPermissions {
+        &self.intro_permissions
     }
 
     pub(crate) fn extra_finished(&self, row: &str) -> &[u64] {
@@ -217,3 +223,102 @@ pub(crate) fn selected(case: &crate::replay::index::Case) -> Result<&Witnesses, 
 
 #[cfg(test)]
 mod tests;
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct IntroPermissions {
+    row: String,
+    first_eligible: u64,
+    last_intro_work: u64,
+    empty_holds: Vec<[u64; 2]>,
+    begin_only: Vec<u64>,
+    begin_and_room: Vec<u64>,
+    room_and_publish: Vec<u64>,
+    publish_only: Vec<u64>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum IntroPermission {
+    Hold,
+    Begin,
+    BeginAndRoom,
+    RoomAndPublish,
+    Publish,
+}
+
+impl IntroPermission {
+    pub(super) const fn permissions(self) -> scenes::intro::CutPermissions {
+        use scenes::intro::{
+            CutPermissions,
+            Offer::{Offered, Withheld},
+        };
+        let (new_work, room_advance, publication) = match self {
+            Self::Hold => (Withheld, Withheld, Withheld),
+            Self::Begin => (Offered, Withheld, Withheld),
+            Self::BeginAndRoom => (Offered, Offered, Withheld),
+            Self::RoomAndPublish => (Withheld, Offered, Offered),
+            Self::Publish => (Withheld, Withheld, Offered),
+        };
+        CutPermissions {
+            new_work,
+            room_advance,
+            publication,
+        }
+    }
+}
+
+impl IntroPermissions {
+    fn valid(&self) -> bool {
+        !self.row.is_empty()
+            && self.first_eligible > 0
+            && self.first_eligible <= self.last_intro_work
+            && self.empty_holds.iter().all(|&[first, last]| {
+                self.contains_cut(first) && self.contains_cut(last) && first <= last
+            })
+            && self.empty_holds.is_sorted_by(|a, b| a[1] < b[0])
+            && self.groups().iter().all(|(cuts, _)| {
+                cuts.is_sorted_by(|a, b| a < b) && cuts.iter().all(|&cut| self.contains_cut(cut))
+            })
+    }
+
+    const fn groups(&self) -> [(&[u64], IntroPermission); 4] {
+        [
+            (self.begin_only.as_slice(), IntroPermission::Begin),
+            (
+                self.begin_and_room.as_slice(),
+                IntroPermission::BeginAndRoom,
+            ),
+            (
+                self.room_and_publish.as_slice(),
+                IntroPermission::RoomAndPublish,
+            ),
+            (self.publish_only.as_slice(), IntroPermission::Publish),
+        ]
+    }
+
+    fn contains_cut(&self, cut: u64) -> bool {
+        (self.first_eligible..=self.last_intro_work).contains(&cut)
+    }
+
+    pub(super) fn covers(&self, row: &str, cut: u64) -> bool {
+        self.row == row && self.contains_cut(cut)
+    }
+
+    pub(super) fn declarations(&self, cut: u64) -> Vec<IntroPermission> {
+        let mut offers = Vec::new();
+        if self
+            .empty_holds
+            .iter()
+            .any(|&[first, last]| (first..=last).contains(&cut))
+        {
+            offers.push(IntroPermission::Hold);
+        }
+        offers.extend(
+            self.groups()
+                .into_iter()
+                .filter(|(cuts, _)| cuts.binary_search(&cut).is_ok())
+                .map(|(_, offer)| offer),
+        );
+        offers
+    }
+}

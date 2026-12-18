@@ -8,6 +8,7 @@ description = "The screens-boot, screens-title, screens-file-select, screens-opt
 
 [dependencies]
 hud = { path = "../hud" }
+player = { path = "../player" }
 render = { path = "../render" }
 rooms = { path = "../rooms" }
 save_files = { path = "../save_files" }

@@ -43,21 +43,30 @@ impl From<DiscoveryRoom> for SavedDiscoveryRoom {
     }
 }
 
-pub(super) struct DiscoveryTurn {
-    pub(super) reply: DiscoveryReply,
-    pub(super) sounds: Vec<super::Sound>,
+pub(in crate::production) struct DiscoveryTurn {
+    pub(in crate::production) reply: DiscoveryReply,
+    pub(in crate::production) sounds: Vec<super::Sound>,
 }
 
 #[derive(Clone, Copy)]
-pub(super) struct Frame {
-    pub(super) dissolve: u16,
-    pub(super) finish: Option<discovery::DiscoveryRequest>,
-    pub(super) parity: Parity,
+pub(in crate::production) struct Frame {
+    pub(in crate::production) dissolve: u16,
+    pub(in crate::production) finish: Option<discovery::DiscoveryRequest>,
+    pub(in crate::production) parity: Parity,
 }
 
 impl DiscoveryRoom {
-    pub(super) const fn take_publication(&mut self) -> Option<discovery::Publication> {
+    pub(in crate::production) const fn take_publication(
+        &mut self,
+    ) -> Option<discovery::Publication> {
         self.publication.take()
+    }
+
+    pub(in crate::production) fn retain_publication(
+        &mut self,
+        publication: Option<discovery::Publication>,
+    ) {
+        self.publication = publication;
     }
 
     pub(super) fn accepts_playback(&self, pad: &playback::Content) -> bool {

@@ -76,15 +76,18 @@ draw the baby through the intro's scripts.
 of the colour blend during a dissolve is the platform's line program (E3); the lag frames are
 the platform's (T1); playing the click and stopping the music are audio's (U1).
 
+**Timing.** [Intro work across cuts](#14-intro-work-across-cuts) specifies the separate work,
+room and publication admissions and the Intro's effects on each. T1 supplies their timing.
+
 **What it replaces.** The intro's own step walker and script position. The page, eyes, baby
 and caret keep their own choice of script, turns and the meaning of their signals.
 
 **Notation.** Places on the text layer are columns and rows of 8 px; screen places are pixels,
 x rightward and y downward, 16-bit. A colour is three channels (red, green, blue); a channel's
 level is in 256ths of a level, 0 to 8,191 (31 is `31 × 256`), and the colour shown is each
-channel's whole levels, `level / 256` modulo 32. Frames are frames of the intro; a frame here
-is one the game finishes (a lag frame is the platform's and carries nothing of this domain
-over).
+channel's whole levels, `level / 256` modulo 32.
+Frames in the script rules count Intro work frames. An interrupted work frame can carry
+its results to the next cut under the timing companion.
 
 ---
 
@@ -690,3 +693,120 @@ Draw list: the caret is a row of [the sprite draw list](sprite-draw-list.md) in 
    round may make it one shared entry.
 2. The Japanese pages are other content and a different end of page 5 (an arrow and a wait);
    this piece is English only.
+
+## 14. Intro work across cuts
+
+**Scope.** This section covers the
+first Intro work from Options, the installation and first turn of the fight and Discovery
+rooms, an interrupted turn before and after room work, and the publication of their prepared
+picture. It preserves the [Intro's order](#11-order-that-matters). The choices
+replace `IntroTiming`, `Pending`, the room start selection, the work draw count and the sound
+ordering in game's `crates/game/src/production/played/front_end/intro.rs`, and the fight participation and
+parity choices in `crates/game/src/production/played/front_end/intro_actor.rs`.
+
+**Reads and writes.** The Intro takes `scenes::intro::HandOn`, the selected settings and
+durable profile. It uses `player::intro_entry` for the waiting actor and the Intro's
+`AdvancePress` and `sound::MusicReply` for new work. It receives
+`scenes::intro::EncounterReplies` and issues the Intro's existing start, equipment, picture
+and sound outputs. `shared_random` owns the random sequence. The scene's new-work result asks
+for one draw from it. The receiving `scenes::intro` module owns the typed
+`scenes::intro::CutPermissions` payload. Its independently offered permissions are to begin
+new work, advance the room actors, and publish the prepared frame. Flow checks the active
+recipient and first-work eligibility under [IntroCutAdmission](modes.md#introcutadmission)
+before admitting that payload. The current completion
+input stays separate. The Intro decides the effects of admitted work from its state and input.
+Rendering, room loading, audio queues, playback, health and projectile mechanics retain the
+responsibilities named in the Intro and encounter specs.
+
+**Quantities.** A work frame is the unit of new work and consumes at most one random draw.
+One work frame can span multiple refreshes, and one prepared frame can publish at most once
+(`IntroWorkBegins`, `IntroPicturePublishes`). The pending frame carries the sampled pad and
+music reply, the scene and room effects already applied, what room work still awaits, and the
+prepared result if it awaits publication. These are checkpoint state (`IntroRoomAdvances`,
+`IntroPicturePublishes`). Fight participation reads pre-turn visibility; the prepared picture
+uses the final visibility. The encounter receives the opposite parity from the pre-completion
+frame count (`VisibleFightTurn`). The existing Intro stage and scene owners keep their units.
+
+### IntroWorkBegins
+
+- summary: The Intro can lend equipment or install a room while the current picture still holds.
+- kind: timing and mechanic
+- switch: none
+- New Intro recipient → derive the dark waiting scene and waiting actor from the hand-on,
+  retaining the supplied pad bindings and durable profile. The language support is the Intro's
+  existing language arm [C-entry].
+- At rest, new work admitted → sample the work frame's input and music reply and request one
+  random draw. Apply the opening loan or install a room if the stage asks for it. A fresh press
+  at the page 1 wait can start the fight; the existing Discovery request can install Discovery.
+  A start is delivered once, even if room work waits [C-uninterrupted, R-opening-loan,
+  R-fight-install, R-discovery-install].
+- Resuming a pending frame → retain the sampled press and music reply for its effects. The
+  captured press clears page 5 and opens page 6. A captured waiting reply keeps the opening
+  dark until a later new work frame sees the tune ready [C-held-press-clears-text,
+  C-held-music-delays-brightening].
+- Work already pending, or no new work admitted → leave the sampled input and work count alone,
+  and make no new start or random request [C-hold, C-no-waiting-room].
+- checked: oracle (named cuts in the decode note) and constructed.
+
+### IntroRoomAdvances
+
+- summary: A room can be installed before its first turn, and a turn can finish before it is shown.
+- kind: timing and mechanic
+- switch: none
+- The pending frame needs a room, its installation has been accepted, and room advance is
+  admitted → advance the room exactly once and receive the encounter reply. Use the stage's
+  current request and the pending work's sampled input. Room work follows the scene selected
+  by §§9 to 11. A start from the page wait installs the corresponding room before its first turn.
+  The outbound, encounter and pending-return work uses that room, through the final return
+  turn. Later ordinary actor participation ends at the hide or finish. Any remaining encounter
+  work follows its own rules. A retained room alone does not require a turn. The sampled Intro
+  press remains the work frame's press, and the demo supplies the room's controls.
+  Keep the resulting prepared frame if publication must wait [R-fight-first-turn,
+  R-discovery-first-turn, R-advanced-held,
+  R-text-resume, R-return-resume].
+- The pending frame needs room work but room advance waits → retain the pending frame and any
+  admitted installation or preparation [R-text-held, R-return-held].
+- A needed room is absent → refuse the advance before consuming it. A frame without room work
+  can prepare its picture from its scene work alone [C-missing-room, C-no-waiting-room].
+- checked: oracle (named cuts in the decode note) and constructed.
+
+### IntroPicturePublishes
+
+- summary: The previous displayed picture holds until the prepared frame can be shown.
+- kind: timing and output
+- switch: none
+- The frame is prepared and publication is admitted → publish once and clear its pending
+  publication. Completing an interrupted publication issues no second random draw, room turn
+  or already delivered start [R-opening-publishes, R-display-resumes, C-uninterrupted].
+- The frame is still preparing or publication waits → keep the previous published picture and
+  retain the pending work. An admission without a ready frame leaves the picture unchanged
+  [R-advanced-held, C-publish-too-soon].
+- Restoring after installation or after room work → preserve the effects already delivered
+  and publish the same result once from the restored continuation. Compare the shown
+  picture against both the held prior picture and the prepared content [C-restore-installed,
+  C-restore-prepared].
+- checked: oracle (named cuts in the decode note) and constructed.
+
+### VisibleFightTurn
+
+- summary: Samus and her shots take their last turn before they vanish from the fight.
+- kind: timing and output
+- switch: none
+- Fight room work admitted while the fight is visible → allow Samus's room turn, health tick
+  and shots. The encounter receives the opposite parity from the pre-completion counter.
+  Apply the encounter's hide after ordinary work and suppress Samus's and her shots' picture
+  on that same frame. Other encounter art keeps its own visibility [R-last-visible-turn, C-hide].
+- Fight room work admitted while Samus is already hidden → withhold her room work, health tick
+  and shots. The encounter's own remaining work stays under its existing rules [C-already-hidden].
+- checked: oracle (named cuts and visibility limits in the decode note) and constructed.
+
+### Order that matters across cuts
+
+A room installation comes before its first room turn. The stage's music offers, room and
+encounter sound offers, and text clicks retain that order when those owners make offers.
+`BattleBegins` makes no stage music offer. The
+ordinary turn and encounter reply precede a final hide. The Intro's existing script order
+applies before preparation is complete. When all three opportunities occur on one cut, the
+same effects occur in the same order [C-uninterrupted]. An interruption can leave installed
+actors or prepared changes observable while previously published video holds. Keep published
+picture, stage work and prepared effects separately observable at their existing seams.
