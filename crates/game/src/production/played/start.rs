@@ -74,8 +74,7 @@ impl State {
         let mut started = Started::load(
             &loader,
             Room::before_start(screens).ok_or(Fault::NewGame)?,
-            &mut palettes,
-            &mut random,
+            (&mut palettes, &mut random),
             (load, progress),
         )?;
         let samus = fresh(whole(start.place), start.facing, energy);
@@ -196,8 +195,7 @@ impl Started {
     fn load(
         content: &StartContent<'_>,
         mut room: Room,
-        palette: &mut Palettes,
-        random: &mut shared_random::RandomSequence,
+        (palette, random): (&mut Palettes, &mut shared_random::RandomSequence),
         (request, progress): (rooms::RoomLoadRequest, &session::progress::Progress),
     ) -> Result<Self, Fault> {
         let mut map = hud::Room {
@@ -236,10 +234,8 @@ impl State {
     pub(in crate::production) fn saved_arrival(
         entry: scenes::arrival::SavedArrivalBegun,
         (content, progress): (&super::Content, &session::progress::Progress),
-        current: render::Palette,
-        (hud, energy): (hud::HudState, types::WholeEnergy),
-        clock: &mut frame::State,
-        staging: Option<super::room_video::EnemyStaging>,
+        (current, hud, energy): (render::Palette, hud::HudState, types::WholeEnergy),
+        (clock, staging): (&mut frame::State, Option<super::room_video::EnemyStaging>),
     ) -> Result<(Self, super::room_video::RoomVideo), Fault> {
         let (state, _, video) = Self::start_at(
             StartRoom {

@@ -90,10 +90,8 @@ impl Production {
         let (state, mut room_video) = played::State::saved_arrival(
             begun,
             (cut.content, &progress),
-            current,
-            (hud, energy),
-            clock,
-            Some(screens.enemy_staging),
+            (current, hud, energy),
+            (clock, Some(screens.enemy_staging)),
         )
         .map_err(|fault| ProductionFault::Unsupported(Unsupported::Played(fault)))?;
         room_video.video = video;

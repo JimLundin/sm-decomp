@@ -62,61 +62,86 @@ fn buttons(button: Option<ControllerButton>) -> Set<ControllerButton> {
     pressed
 }
 
-fn opening(production: &mut Production, switch_language: bool) {
-    let mut switched = false;
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum LanguageChoice {
+    Change,
+    Keep,
+}
+
+fn opening_button(
+    screen: &front_end::Screen,
+    language: &mut LanguageChoice,
+) -> Option<ControllerButton> {
+    use front_end::Screen;
+    match screen {
+        Screen::Title(title)
+            if matches!(
+                title.stage,
+                scenes::title::TitleStage::Loading | scenes::title::TitleStage::TitleScreen { .. }
+            ) =>
+        {
+            Some(ControllerButton::Start)
+        }
+        Screen::FileSelect(file) if matches!(file.menu.stage, FileSelectStage::Menu(menu) if menu.phase == MenuPhase::Choosing) => {
+            Some(ControllerButton::A)
+        }
+        Screen::Options(options) => options_button(options.menu.stage, language),
+        Screen::Title(_) | Screen::FileSelect(_) | Screen::Intro(_) | Screen::SavedArrival(_) => {
+            None
+        }
+    }
+}
+
+fn options_button(stage: OptionsStage, language: &mut LanguageChoice) -> Option<ControllerButton> {
+    match stage {
+        OptionsStage::Choosing(OptionsItem::StartGame) if *language == LanguageChoice::Change => {
+            Some(ControllerButton::Down)
+        }
+        OptionsStage::Choosing(OptionsItem::EnglishText | OptionsItem::JapaneseText) => {
+            *language = LanguageChoice::Keep;
+            Some(ControllerButton::A)
+        }
+        OptionsStage::Choosing(OptionsItem::StartGame) => Some(ControllerButton::A),
+        OptionsStage::Loading(_)
+        | OptionsStage::Brightening(_)
+        | OptionsStage::Choosing(OptionsItem::ControllerSettings | OptionsItem::SpecialSettings)
+        | OptionsStage::Special(_)
+        | OptionsStage::DissolvingOut(_)
+        | OptionsStage::DissolvingIn(_)
+        | OptionsStage::Leaving { .. }
+        | OptionsStage::Returning(_)
+        | OptionsStage::HandedOn(_) => None,
+    }
+}
+
+fn opening(production: &mut Production, mut language: LanguageChoice) {
     for cut in 1..=5_000 {
-        let mut upload = DriverUpload::Continuing;
-        let pressed = buttons(match front(production) {
-            front_end::State::PowerOn(boot) => {
-                if boot.model.stage == PowerOnStage::SoundLoading {
-                    upload = DriverUpload::Ended;
-                }
-                None
+        let (button, upload) = match front(production) {
+            front_end::State::PowerOn(boot) if boot.model.stage == PowerOnStage::SoundLoading => {
+                (None, DriverUpload::Ended)
             }
-            front_end::State::Screens(screens) => match &screens.screen {
-                front_end::Screen::Title(title)
-                    if matches!(
-                        title.stage,
-                        scenes::title::TitleStage::Loading
-                            | scenes::title::TitleStage::TitleScreen { .. }
-                    ) =>
-                {
-                    Some(ControllerButton::Start)
-                }
-                front_end::Screen::FileSelect(file) if matches!(file.menu.stage, FileSelectStage::Menu(menu) if menu.phase == MenuPhase::Choosing) => {
-                    Some(ControllerButton::A)
-                }
-                front_end::Screen::Options(options) => match options.menu.stage {
-                    OptionsStage::Choosing(OptionsItem::StartGame)
-                        if switch_language && !switched =>
-                    {
-                        Some(ControllerButton::Down)
-                    }
-                    OptionsStage::Choosing(
-                        OptionsItem::EnglishText | OptionsItem::JapaneseText,
-                    ) => {
-                        switched = true;
-                        Some(ControllerButton::A)
-                    }
-                    OptionsStage::Choosing(OptionsItem::StartGame) => Some(ControllerButton::A),
-                    _ => None,
+            front_end::State::PowerOn(_) => (None, DriverUpload::Continuing),
+            front_end::State::Screens(screens) => (
+                opening_button(&screens.screen, &mut language),
+                DriverUpload::Continuing,
+            ),
+        };
+        let pressed = buttons(button);
+        let out = production.advance(
+            SceneFrame::FrontEnd(front_end::Cut {
+                end: front_end::FrameInput {
+                    work: scenes::menu::FrameEnd::OneFinished(pressed),
+                    upload,
                 },
-                _ => None,
-            },
-        });
-        let out = production
-            .advance(
-                SceneFrame::FrontEnd(front_end::Cut {
-                    end: front_end::FrameInput {
-                        work: scenes::menu::FrameEnd::OneFinished(pressed),
-                        upload,
-                    },
-                    in_flight: pressed,
-                    platform: &Platform,
-                })
-                .into(),
-            )
-            .unwrap_or_else(|fault| panic!("opening cut {cut}: {fault:?}"));
+                in_flight: pressed,
+                platform: &Platform,
+            })
+            .into(),
+        );
+        let out = match out {
+            Ok(out) => out,
+            Err(fault) => panic!("opening cut {cut}: {fault:?}"),
+        };
         if let Some(SceneOutputs::FrontEnd(report)) = out.scene
             && report.mode == front_end::Mode::Arrival
         {
@@ -139,12 +164,12 @@ fn opening(production: &mut Production, switch_language: bool) {
     panic!("opening never releases saved Arrival");
 }
 
-fn passing(start: Readiness, finished: bool) -> passage::Passing {
+fn passing(start: Readiness, work_done: rooms::doors::PassageWork) -> passage::Passing {
     passage::Passing {
         timing: passage::Timing {
             work_begun: true.into(),
-            work_done: finished.into(),
-            publishes: finished.into(),
+            work_done,
+            publishes: work_done.is_ready().into(),
             shaft_slide_latch: false.into(),
         },
         admitted: passage::Admitted {
@@ -187,12 +212,10 @@ fn saved_ceres_reaches_rooms_through_ordinary_production() {
     let rules = Arc::new(borrowed.played.rules().clone());
     let battery = ::save_files::BatteryImage::new(native.sram.to_vec()).unwrap();
     let (slot, original) = exercise(
-        &native,
-        &borrowed,
+        (&native, &borrowed),
         (&content, &rules),
         &opening_scenes.content,
-        &battery,
-        true,
+        (&battery, LanguageChoice::Change),
     );
     let mut invented = original;
     invented.profile.energy.count = 73;
@@ -220,12 +243,10 @@ fn saved_ceres_reaches_rooms_through_ordinary_production() {
         .unwrap();
     let saved = writer.image(&content.cartridge_format);
     let (_, loaded) = exercise(
-        &native,
-        &borrowed,
+        (&native, &borrowed),
         (&content, &rules),
         &opening_scenes.content,
-        &saved,
-        false,
+        (&saved, LanguageChoice::Keep),
     );
     assert_eq!(loaded.profile.energy, invented.profile.energy);
     assert_eq!(loaded.profile.controls, invented.profile.controls);
@@ -233,13 +254,39 @@ fn saved_ceres_reaches_rooms_through_ordinary_production() {
 }
 
 fn exercise(
-    native: &oracle_record::FrameRecord,
-    borrowed: &Run<'_>,
+    (native, borrowed): (&oracle_record::FrameRecord, &Run<'_>),
     (content, rules): (&Arc<played::Content>, &Arc<played::Rules>),
     opening_scenes: &scenes::intro::IntroContent,
-    battery: &::save_files::BatteryImage,
-    switch_language: bool,
+    (battery, language): (&::save_files::BatteryImage, LanguageChoice),
 ) -> (types::file_select::Slot, ::save_files::RunSnapshot) {
+    let mut production = boot(content, opening_scenes, (battery, language));
+    let saved = selected(&production, content, (battery, language));
+    let input = &borrowed.room.inputs;
+    let hud = super::hud::frame(
+        &borrowed.room.hud,
+        super::seed_controller(native).unwrap(),
+        None,
+    );
+    let owners = (input, &hud);
+    let restored = first_room(&mut production, (content, rules), owners, &saved);
+    continue_in_rooms((&mut production, restored), owners, content, &saved);
+    (saved.slot, saved.original)
+}
+
+struct Selected {
+    slot: types::file_select::Slot,
+    original: ::save_files::RunSnapshot,
+    expected: ::save_files::RunSnapshot,
+    battery: ::save_files::BatteryImage,
+    inherited_video: Box<Video>,
+    language: LanguageChoice,
+}
+
+fn boot(
+    content: &played::Content,
+    opening_scenes: &scenes::intro::IntroContent,
+    (battery, language): (&::save_files::BatteryImage, LanguageChoice),
+) -> Production {
     let mut video = Video::default();
     video.memory.vram[0x7fff] = 0xbeef;
     let world = State {
@@ -278,18 +325,25 @@ fn exercise(
         },
     )
     .unwrap();
-    opening(&mut production, switch_language);
+    opening(&mut production, language);
+    production
+}
 
-    let (pending, inherited_video) = match (front(&production), &production.state().video) {
-        (front_end::State::Screens(screens), Some(VideoState::Platform(video))) => {
-            match &screens.screen {
-                front_end::Screen::SavedArrival(pending) => (pending.clone(), video.clone()),
-                _ => panic!("saved Arrival report produced no pending entry"),
-            }
-        }
-        _ => panic!("pending Arrival worked on the report cut"),
+fn selected(
+    production: &Production,
+    content: &played::Content,
+    (battery, language): (&::save_files::BatteryImage, LanguageChoice),
+) -> Selected {
+    let (front_end::State::Screens(screens), Some(VideoState::Platform(video))) =
+        (front(production), &production.state().video)
+    else {
+        panic!("pending Arrival worked on the report cut");
     };
-    let slot = cartridge(&production).state.active.unwrap();
+    let front_end::Screen::SavedArrival(pending) = &screens.screen else {
+        panic!("saved Arrival report produced no pending entry");
+    };
+    let inherited_video = video.clone();
+    let slot = cartridge(production).state.active.unwrap();
     let original = ::save_files::SaveFiles::new(
         content.cartridge_format.clone(),
         front_end::Cartridge::power_on(&content.cartridge_format, battery).state,
@@ -303,24 +357,24 @@ fn exercise(
         pending.start.run == original,
         "saved payload at the Options report"
     );
-    let battery = cartridge(&production).image(&content.cartridge_format);
+    let battery = cartridge(production).image(&content.cartridge_format);
     assert_eq!(
-        cartridge(&production).state.pending,
+        cartridge(production).state.pending,
         ::save_files::PendingAction::Idle
     );
     assert_eq!(
         pending.start.settings.language != original.profile.settings.language,
-        switch_language,
+        language == LanguageChoice::Change,
         "saved final Options setting"
     );
     let mut expected = (*original).clone();
     expected.profile.settings = pending.start.settings;
     assert!(
-        cartridge(&production).started() == Some(&expected),
+        cartridge(production).started() == Some(&expected),
         "saved effective settings"
     );
-    if !switch_language {
-        let mut duplicate = cartridge(&production).clone();
+    if language == LanguageChoice::Keep {
+        let mut duplicate = cartridge(production).clone();
         duplicate
             .frame_end(
                 &content.cartridge_format,
@@ -336,41 +390,52 @@ fn exercise(
             "SAVED ARRIVAL duplicate control has identical battery image"
         ));
     }
+    Selected {
+        slot,
+        original: *original,
+        expected,
+        battery,
+        inherited_video,
+        language,
+    }
+}
+
+fn first_room(
+    production: &mut Production,
+    (content, rules): (&Arc<played::Content>, &Arc<played::Rules>),
+    (input, hud): (&played::Inputs, &played::HudFrame),
+    saved: &Selected,
+) -> Production {
     let mut restored = production
         .restore_from(&production.save().unwrap())
         .unwrap();
-    assert!(restored == production, "saved pending checkpoint");
+    assert!(&restored == production, "saved pending checkpoint");
     assert_eq!(
         production.state().video.as_ref().unwrap().image(),
-        inherited_video.as_ref()
+        saved.inherited_video.as_ref()
     );
     let before_clock = production.state().frame_clock.unwrap();
 
-    let input = &borrowed.room.inputs;
-    let hud = super::hud::frame(
-        &borrowed.room.hud,
-        super::seed_controller(native).unwrap(),
-        None,
+    let first = passing(
+        Readiness::StandardBackground { accepted: 1 },
+        rooms::doors::PassageWork::Pending,
     );
-    let first = passing(Readiness::StandardBackground { accepted: 1 }, false);
-    let cut = SceneFrame::SavedArrival(FirstCut {
+    let first_cut = FirstCut {
         content,
         rules,
         frame: played::Frame {
             inputs: input,
             passing: &first,
-            hud: &hud,
+            hud,
         },
-    });
+    };
+    let cut = SceneFrame::SavedArrival(first_cut);
     let mut wrong = Arc::unwrap_or_clone(Arc::clone(content));
     std::mem::swap(
         &mut wrong.cartridge_format.0.completed,
         &mut wrong.cartridge_format.0.incomplete,
     );
     let wrong = Arc::new(wrong);
-    let SceneFrame::SavedArrival(first_cut) = cut else {
-        unreachable!()
-    };
     let bad_cut = SceneFrame::SavedArrival(FirstCut {
         content: &wrong,
         ..first_cut
@@ -379,14 +444,17 @@ fn exercise(
         production.advance(bad_cut.into()).is_err(),
         "saved cartridge format must match"
     );
-    assert!(restored == production, "saved format refusal keeps pending");
+    assert!(
+        &restored == production,
+        "saved format refusal keeps pending"
+    );
 
     let out = production.advance(cut.into()).unwrap();
     assert!(
         restored.advance(cut.into()).unwrap() == out,
         "saved restored first output"
     );
-    assert!(restored == production, "saved restored first owner state");
+    assert!(&restored == production, "saved restored first owner state");
     let Some(SceneOutputs::SavedArrival(start)) = out.scene else {
         panic!("saved first station request");
     };
@@ -396,13 +464,32 @@ fn exercise(
     );
     assert_eq!(start.station.station, types::StationId(0));
     assert_eq!(start.room.room.cartridge_work, None);
+    check_first_room(production, content, saved, before_clock.finished_frames);
+    assert!(
+        production.advance(cut.into()).is_err(),
+        "saved entry consumed once"
+    );
+    restored = production
+        .restore_from(&production.save().unwrap())
+        .unwrap();
+    assert!(&restored == production, "saved first room checkpoint");
+    restored
+}
+
+fn check_first_room(
+    production: &Production,
+    content: &played::Content,
+    saved: &Selected,
+    before_finished: u16,
+) {
+    let expected = &saved.expected;
     assert_eq!(
-        room(&production).health.energy.whole.get(),
+        room(production).health.energy.whole.get(),
         expected.profile.energy.count,
         "saved energy"
     );
     assert_eq!(
-        room(&production).play_time,
+        room(production).play_time,
         expected.profile.play_time,
         "saved play time"
     );
@@ -421,22 +508,22 @@ fn exercise(
     );
     assert_eq!(
         production.state().frame_clock.unwrap().finished_frames,
-        before_clock.finished_frames
+        before_finished
     );
-    assert_eq!(cartridge(&production).state.active, Some(slot));
+    assert_eq!(cartridge(production).state.active, Some(saved.slot));
     assert!(
-        cartridge(&production).started() == Some(&expected),
+        cartridge(production).started() == Some(expected),
         "saved retained selected run"
     );
     let video = production.state().video.as_ref().unwrap().image();
     assert_eq!(video.memory.vram[0x7fff], 0xbeef, "saved inherited VRAM");
     assert!(
-        &video.memory.vram[0x4000..0x4800]
-            == &content.graphics.as_ref().unwrap().standard.background[..0x800],
+        video.memory.vram[0x4000..0x4800]
+            == content.graphics.as_ref().unwrap().standard.background[..0x800],
         "saved first standard graphics"
     );
     assert_eq!(
-        room(&production).arrival.arrival.brightness,
+        room(production).arrival.arrival.brightness,
         render::light::ScreenLight::BLACK
     );
     assert_eq!(
@@ -461,23 +548,22 @@ fn exercise(
         progress.events, expected.progress.events,
         "saved progress events"
     );
-    if !switch_language {
+    if saved.language == LanguageChoice::Keep {
         assert!(
             progress.stations[types::Area::Crateria].contains(&types::StationId(2)),
             "saved visited station"
         );
         assert!(progress.maps[types::Area::Crateria].is_known(), "saved map");
     }
-    assert!(
-        production.advance(cut.into()).is_err(),
-        "saved entry consumed once"
-    );
-    restored = production
-        .restore_from(&production.save().unwrap())
-        .unwrap();
-    assert!(restored == production, "saved first room checkpoint");
+}
 
-    let before_hud = room(&production).hud.explored;
+fn continue_in_rooms(
+    (production, mut restored): (&mut Production, Production),
+    (input, hud): (&played::Inputs, &played::HudFrame),
+    content: &played::Content,
+    saved: &Selected,
+) {
+    let before_hud = room(production).hud.explored;
     let mut hud_seen = false;
     let mut handoff = false;
     let readiness = [
@@ -494,29 +580,30 @@ fn exercise(
         .take(180)
         .enumerate()
     {
-        let readiness = if hud_seen && room(&production).arrival.preparing() {
+        let readiness = if hud_seen && room(production).arrival.preparing() {
             Readiness::Ready
         } else {
             start
         };
-        let passing = passing(readiness, true);
+        let passing = passing(readiness, rooms::doors::PassageWork::Ready);
         let work = SceneFrame::Played(
             played::Frame {
                 inputs: input,
                 passing: &passing,
-                hud: &hud,
+                hud,
             }
             .into(),
         );
-        let prior_play_time = room(&production).play_time;
-        let direct = production
-            .advance(work.into())
-            .unwrap_or_else(|fault| panic!("saved room cut {cut}: {fault:?}"));
+        let prior_play_time = room(production).play_time;
+        let direct = match production.advance(work.into()) {
+            Ok(out) => out,
+            Err(fault) => panic!("saved room cut {cut}: {fault:?}"),
+        };
         assert!(
             restored.advance(work.into()).unwrap() == direct,
             "saved continuation output at {cut}"
         );
-        assert!(restored == production, "saved continuation state at {cut}");
+        assert!(&restored == production, "saved continuation state at {cut}");
         let Some(SceneOutputs::Played(out)) = direct.scene else {
             panic!("saved ordinary room output at {cut}");
         };
@@ -534,24 +621,20 @@ fn exercise(
             "saved cartridge request and receipt at room cut {cut}"
         );
         assert_eq!(
-            cartridge(&production).state.pending,
+            cartridge(production).state.pending,
             ::save_files::PendingAction::Idle,
             "saved pending cartridge work at {cut}"
         );
         assert!(
-            cartridge(&production).image(&content.cartridge_format) == battery,
+            cartridge(production).image(&content.cartridge_format) == saved.battery,
             "saved battery at {cut}"
         );
         if out.opening_hud.is_some() {
             hud_seen = true;
+            assert_eq!(room(production).hud.explored, before_hud, "saved Ceres map");
             assert_eq!(
-                room(&production).hud.explored,
-                before_hud,
-                "saved Ceres map"
-            );
-            assert_eq!(
-                room(&production).hud.shown.energy,
-                expected.profile.energy.count,
+                room(production).hud.shown.energy,
+                saved.expected.profile.energy.count,
                 "saved HUD energy"
             );
             tests::diagnostic(format_args!("SAVED ARRIVAL hud room cut {cut}"));
@@ -559,7 +642,7 @@ fn exercise(
         if handoff {
             assert!(out.next_mode.is_none(), "saved Rooms handoff occurs once");
             assert_ne!(
-                room(&production).play_time,
+                room(production).play_time,
                 prior_play_time,
                 "saved next ordinary room work"
             );
@@ -578,5 +661,4 @@ fn exercise(
     }
     assert!(hud_seen, "saved profile reached the HUD");
     assert!(handoff, "saved Arrival reached ordinary Rooms");
-    (slot, *original)
 }
