@@ -10,7 +10,8 @@
   control is silent, so the relative body and reach visit is constructed.
 
 Constructed vectors check complete semantic visit sequences and refusal
-priority. The indexed shaft actor picture and shaft slide receipts cover
+priority. The recorded rows identify production witnesses. The constructed
+test does not parse or count recorded results. The indexed shaft actor picture and shaft slide receipts cover
 assigned actor and scroll observations. The four paired display
 witnesses in required-witnesses compare distinct display sinks with
 the same selected inputs. That is a differential independence check.
