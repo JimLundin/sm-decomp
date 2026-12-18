@@ -739,7 +739,6 @@ pub(crate) fn flashback_composite_row(
     current: &FrameRecord,
     colours: &Palette,
 ) -> Result<Option<(Observation, Observation)>, Outcome> {
-    // Flashback cuts 111 and 115, where the dissolve and boss both write the row.
     if !matches!(current.video_frame, 2331 | 2335) || !finished(current) {
         return Ok(None);
     }

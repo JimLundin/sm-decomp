@@ -713,7 +713,6 @@ impl From<NmiRequest> for bool {
 pub struct Video {
     pub memory: VideoMemory,
     pub committed: Registers,
-    /// Registers at the most recent completed scene publication.
     pub published: Registers,
     dma: [DmaChannel; DMA_CHANNELS],
     pub batch: NmiBatch,
