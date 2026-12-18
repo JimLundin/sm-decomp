@@ -431,7 +431,6 @@ fn a_file_save_memory_cannot_start_refuses_the_options_begin() {
 
 #[test]
 fn a_file_saved_at_the_ceres_arrival_hands_on_to_the_arrival() {
-    use scenes::options::WayOut;
     let save = Begins(Some(FileBegins::CeresArrival));
     let mut clock = Some(fixture_clock());
     let mut state = in_saved_arrival_options();
@@ -444,8 +443,22 @@ fn a_file_saved_at_the_ceres_arrival_hands_on_to_the_arrival() {
         &save,
     )
     .unwrap();
-    let fault = (0..32).find_map(|_| step_with(&mut state, &mut clock, finished(), &save).err());
-    assert_eq!(fault, Some(Fault::HandedOn(WayOut::CeresBegins)));
+    for _ in 0..32 {
+        step_with(&mut state, &mut clock, finished(), &save).unwrap();
+        if let State::Screens(Screens {
+            screen: Screen::SavedArrival(pending),
+            ..
+        }) = &state
+        {
+            assert_eq!(
+                pending.start.run.restart.destination,
+                ::save_files::Destination::CeresArrival
+            );
+            assert_eq!(pending.light, ScreenLight::BLACK);
+            return;
+        }
+    }
+    panic!("Options did not hand on the saved Arrival");
 }
 
 #[test]
@@ -706,7 +719,6 @@ fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
     use crate::exact::save_files::Format;
     use ::save_files::{BatteryImage, Destination, EncodedRun};
     use save_files::SaveFormat;
-    use scenes::options::WayOut;
     let format = Format::test_format();
     let mut cartridge = super::Cartridge::power_on(&format, &BatteryImage::zeroed());
     let mut run = format.decode(&EncodedRun::zeroed());
@@ -719,24 +731,41 @@ fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
     let mut clock = Some(fixture_clock());
     let mut state = in_saved_arrival_options();
     let content = content();
-    let mut play = |pressed: Set<ControllerButton>| {
-        state.step_with_cartridge(
-            (&mut cartridge, &mut clock),
-            &format,
-            &super::CartridgeFrame {
-                end: end(scenes::menu::FrameEnd::OneFinished(pressed)),
-                in_flight: pressed,
-                rules: &Rules::REFERENCE,
-                content: &content,
-                platform: &NewGame,
-            },
-        )
-    };
     let mut a = Set::default();
     a[ControllerButton::A] = true;
-    play(a).unwrap();
-    let fault = (0..32).find_map(|_| play(Set::default()).err());
-    assert_eq!(fault, Some(Fault::HandedOn(WayOut::CeresBegins)));
+    for pressed in std::iter::once(a).chain(std::iter::repeat(Set::default()).take(32)) {
+        let report = state
+            .step_with_cartridge_report(
+                (&mut cartridge, &mut clock),
+                &format,
+                &super::CartridgeFrame {
+                    end: end(scenes::menu::FrameEnd::OneFinished(pressed)),
+                    in_flight: pressed,
+                    rules: &Rules::REFERENCE,
+                    content: &content,
+                    platform: &NewGame,
+                },
+            )
+            .unwrap();
+        if report.mode == super::Mode::Arrival {
+            assert_eq!(
+                report.cartridge_work,
+                Some((
+                    ::save_files::FrameOfWork::Options(Settings::default()),
+                    ::save_files::SaveWork::SettingsFollowed
+                ))
+            );
+            assert!(matches!(
+                &state,
+                State::Screens(Screens {
+                    screen: Screen::SavedArrival(_),
+                    ..
+                })
+            ));
+            return;
+        }
+    }
+    panic!("Options did not report the saved Arrival");
 }
 
 fn options_with_run(
