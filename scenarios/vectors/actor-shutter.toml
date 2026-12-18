@@ -6,6 +6,8 @@ takes = ["Place"]
 states = ["Closed"]
 blocking = [true]
 clicks = [0]
+radius = [8, 8]
+draws = [0]
 
 [[vector]]
 id = "C-shutter-held-then-opens"
@@ -20,7 +22,46 @@ clicks = [0, 1, 0]
 id = "C-shutter-refusal-and-restore"
 entries = ["ShutterRollback"]
 source = "constructed"
-takes = ["Refuse", "Restore", "Turn", "Restore", "Turn"]
+takes = ["RefuseWouldOpen", "RestoreBeforeTurn", "Turn", "RestoreAfterTurn", "Turn"]
 states = ["Closed", "Closed", "Open", "Open", "Open"]
 blocking = [true, true, true, false, false]
 clicks = [0, 0, 1, 0, 0]
+proposed_clicks = [1, 0, 1, 0, 0]
+
+[[vector]]
+id = "C-shutter-capacity"
+entries = ["ShutterPlacement"]
+source = "constructed"
+takes = ["PlaceTwo"]
+states = ["Refused"]
+blocking = [false]
+clicks = [0]
+
+[[vector]]
+id = "C-shutter-replaces-room"
+entries = ["ShutterPlacement"]
+source = "constructed"
+takes = ["Place", "Turn", "ReplaceEmpty", "ReplaceShutter"]
+states = ["Closed", "Open", "Empty", "Closed"]
+blocking = [true, true, false, true]
+clicks = [0, 1, 0, 0]
+radius = [8, 8]
+draws = [0, 0, 0, 0]
+
+[[vector]]
+id = "C-shutter-contact-withheld"
+entries = ["ShutterOpens"]
+source = "constructed"
+takes = ["TurnWithoutContact"]
+states = ["Open"]
+blocking = [true]
+clicks = [1]
+
+[[vector]]
+id = "C-shutter-passage-held"
+entries = ["ShutterOpens"]
+source = "constructed"
+takes = ["Passage", "Turn"]
+states = ["Closed", "Open"]
+blocking = [false, true]
+clicks = [0, 1]
