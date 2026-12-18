@@ -3,7 +3,6 @@ pub enum OwnedState {
     Escape(Box<crate::production::escape_departure::State>),
     Blackout(Box<crate::production::blackout::State>),
     Intro(Box<crate::production::played::intro::State>),
-    Flashback(Box<scenes::flashback::EncounterState>),
     Discovery(Box<scenes::discovery::state::DiscoveryState>),
     Systems {
         world: Box<crate::State>,

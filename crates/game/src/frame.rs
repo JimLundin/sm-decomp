@@ -1,7 +1,7 @@
 #[path = "frame/zebes.rs"]
 pub mod zebes;
 
-use super::played::intro_rooms;
+use super::played::{flashback, intro_rooms};
 use crate::{IntroState, ModeState, State};
 use enum_map::{Enum, EnumMap};
 use player::appearance;
@@ -38,6 +38,7 @@ pub struct Rules {
     pub camera: camera::Rules,
     pub progress: session::progress::Rules,
     pub projectiles: projectiles::Rules,
+    pub flashback: flashback::Rules,
 }
 
 impl Default for Rules {
@@ -48,6 +49,7 @@ impl Default for Rules {
             camera: camera::Rules::REFERENCE,
             progress: session::progress::Rules::default(),
             projectiles: projectiles::Rules::REFERENCE,
+            flashback: flashback::Rules::REFERENCE,
         }
     }
 }
@@ -61,7 +63,7 @@ pub struct Borrowed<'a> {
     pub progress: Option<&'a [session::progress::Report]>,
     pub audio: Option<AudioFrame<'a>>,
     pub projectiles: Option<ProjectileFrame<'a>>,
-    pub scene: Option<SceneFrame>,
+    pub scene: Option<SceneFrame<'a>>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -80,16 +82,18 @@ pub struct AudioFrame<'a> {
 pub enum SceneContent {
     IntroRooms(Box<intro_rooms::Content>),
     Playback(super::playback::Content),
+    Flashback(Box<data::assets::flashback::Scene>),
 }
 
 #[derive(Clone, Copy, Debug)]
-pub enum SceneFrame {
+pub enum SceneFrame<'a> {
     IntroRooms(intro_rooms::Opportunity),
     Playback(super::playback::Cut),
+    Flashback(flashback::Cut<'a>),
 }
 
-impl From<SceneFrame> for super::AdvanceInput<'_> {
-    fn from(frame: SceneFrame) -> Self {
+impl<'a> From<SceneFrame<'a>> for super::AdvanceInput<'a> {
+    fn from(frame: SceneFrame<'a>) -> Self {
         Self::Systems(FrameInput {
             borrowed: Borrowed {
                 scene: Some(frame),
@@ -103,6 +107,7 @@ impl From<SceneFrame> for super::AdvanceInput<'_> {
 pub enum SceneOutputs {
     IntroRooms(Option<Box<intro_rooms::FirstTurn>>),
     Playback(super::playback::CutReport),
+    Flashback(Box<flashback::Publication>),
 }
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
@@ -338,6 +343,9 @@ fn validate_scene(
                 Err(AdmissionFault::Playback)
             }
         }
+        (Some(ModeState::Intro(IntroState::Flashback(_))), Some(SceneContent::Flashback(_))) => {
+            Ok(())
+        }
         _ => Err(AdmissionFault::WrongScope),
     }
 }
@@ -345,7 +353,7 @@ fn validate_scene(
 #[derive(Default)]
 pub(super) struct FrameWork<'a> {
     mode: Option<&'a mut ModeState>,
-    scene: Option<&'a SceneContent>,
+    scene: Option<(&'a SceneContent, flashback::Rules)>,
     figure: Option<&'a mut appearance::Figure>,
     movement: Option<(
         &'a mut player::movement::Samus,
@@ -374,7 +382,10 @@ impl<'a> FrameWork<'a> {
     pub(super) fn systems(world: &'a mut State, content: &'a Content, rules: &'a Rules) -> Self {
         Self {
             mode: world.mode.as_mut(),
-            scene: content.scene.as_ref(),
+            scene: content
+                .scene
+                .as_ref()
+                .map(|content| (content, rules.flashback)),
             figure: world.figure.as_mut(),
             movement: world
                 .movement
@@ -551,11 +562,11 @@ impl<'a> FrameWork<'a> {
         }
         Ok(())
     }
-    fn scene(&mut self, input: SceneFrame) -> Result<SceneOutputs, ProductionFault> {
+    fn scene(&mut self, input: SceneFrame<'_>) -> Result<SceneOutputs, ProductionFault> {
         match (self.mode.as_deref_mut(), self.scene, input) {
             (
                 Some(ModeState::Intro(IntroState::Rooms(state))),
-                Some(SceneContent::IntroRooms(rooms)),
+                Some((SceneContent::IntroRooms(rooms), _)),
                 SceneFrame::IntroRooms(input),
             ) => {
                 let (movement, movement_content, movement_rules) =
@@ -586,11 +597,18 @@ impl<'a> FrameWork<'a> {
             }
             (
                 Some(ModeState::Intro(IntroState::Playback(phase))),
-                Some(SceneContent::Playback(content)),
+                Some((SceneContent::Playback(content), _)),
                 SceneFrame::Playback(cut),
             ) => Ok(SceneOutputs::Playback(super::playback::advance(
                 phase, content, cut,
             ))),
+            (
+                Some(ModeState::Intro(IntroState::Flashback(state))),
+                Some((SceneContent::Flashback(art), rules)),
+                SceneFrame::Flashback(cut),
+            ) => Ok(SceneOutputs::Flashback(Box::new(flashback::advance(
+                state, art, rules, cut,
+            )))),
             _ => Err(ProductionFault::WrongScope),
         }
     }

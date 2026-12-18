@@ -1,6 +1,5 @@
 use self::played::discovery;
 use self::played::explosion;
-use self::played::flashback;
 use self::played::intro_rooms;
 use self::played::zebes;
 #[cfg(test)]
@@ -53,7 +52,6 @@ pub enum Scope {
     Escape,
     Blackout,
     Intro,
-    Flashback,
     Discovery,
     Systems,
 }
@@ -61,7 +59,6 @@ pub enum Scope {
 pub enum AdvanceInput<'a> {
     Blackout(blackout::Cut),
     Intro(played::intro::FrameEnd),
-    Flashback(flashback::Cut<'a>),
     Discovery(discovery::Frame),
     Departure(departure::Input),
     LandingSite(landing_site::Work),
@@ -75,7 +72,6 @@ pub enum ProductionOutputs {
     Explosion(Box<explosion::Output>),
     Blackout(Box<blackout::Output>),
     Intro(Option<Box<scenes::intro::IntroReport>>),
-    Flashback(flashback::Publication),
     Discovery(discovery::Publication),
     LandingSite,
     Zebes(Box<zebes::Output>),
@@ -188,11 +184,6 @@ impl Production {
                 ProductionContent::Systems(content),
                 ProductionRules::Systems(_),
             ) => systems::validate(world, *selection, content),
-            (
-                OwnedState::Flashback(_),
-                ProductionContent::Flashback(_),
-                ProductionRules::Flashback(_),
-            ) => Ok(()),
             (seed, content, rules) => entries::validate(seed, content, rules),
         }
     }
@@ -270,7 +261,6 @@ impl Production {
             OwnedState::Escape(_) => Scope::Escape,
             OwnedState::Blackout(_) => Scope::Blackout,
             OwnedState::Intro(_) => Scope::Intro,
-            OwnedState::Flashback(_) => Scope::Flashback,
             OwnedState::Discovery(_) => Scope::Discovery,
             OwnedState::Systems { .. } => Scope::Systems,
         }
@@ -301,12 +291,6 @@ impl Production {
                 systems::FrameWork::systems(world, content, rules)
                     .advance(*selection, input.borrowed)?,
             )),
-            (
-                OwnedState::Flashback(state),
-                ProductionContent::Flashback(art),
-                ProductionRules::Flashback(rules),
-                AdvanceInput::Flashback(cut),
-            ) => ProductionOutputs::Flashback(flashback::advance(state, art, *rules, cut)),
             (_, _, _, AdvanceInput::Missing(scope)) if scope == self.scope() => {
                 return Err(ProductionFault::Unsupported(Unsupported::MissingInput(
                     scope,
@@ -322,7 +306,6 @@ impl Production {
         match &self.state {
             OwnedState::Systems { world, .. } => world.audio.as_deref(),
             OwnedState::Intro(_)
-            | OwnedState::Flashback(_)
             | OwnedState::Discovery(_)
             | OwnedState::Escape(_)
             | OwnedState::Blackout(_) => None,
