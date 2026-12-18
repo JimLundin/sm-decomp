@@ -1,18 +1,20 @@
-use projectiles::{Event, ShotSlot};
+use projectiles::Event;
 use rooms::doors::{Report, RoomSound};
 use sound::audio::Request;
 use sound::{Offer, RumbleCue, RumbleHold, RumbleRelease, RumbleSender, RumbleTurn};
 
 pub trait ShotOwner {
     type Contact;
+    type ContactReceipt;
     type Draw;
+    type DrawOutput;
     type Refusal;
 
     fn update(&mut self) -> Result<Vec<Event>, Self::Refusal>;
 
-    fn contact(&mut self, contact: Self::Contact) -> Option<ShotSlot>;
+    fn contact(&mut self, contact: Self::Contact) -> Self::ContactReceipt;
 
-    fn draw(&mut self, draw: Self::Draw) -> Result<(), Self::Refusal>;
+    fn draw(&mut self, draw: Self::Draw) -> Result<Self::DrawOutput, Self::Refusal>;
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -22,26 +24,34 @@ pub struct ShotWork<Contacts, Draw> {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ShotWorkReport {
+pub struct ShotWorkReport<ContactReceipt, DrawOutput> {
     pub events: Vec<Event>,
-    pub consumed: Vec<Option<ShotSlot>>,
+    pub contacts: Vec<ContactReceipt>,
+    pub drawing: Option<DrawOutput>,
 }
 
 impl<Contacts: IntoIterator, Draw> ShotWork<Contacts, Draw> {
-    pub fn run<O>(self, owner: &mut O) -> Result<ShotWorkReport, O::Refusal>
+    pub fn run<O>(
+        self,
+        owner: &mut O,
+    ) -> Result<ShotWorkReport<O::ContactReceipt, O::DrawOutput>, O::Refusal>
     where
         O: ShotOwner<Contact = Contacts::Item, Draw = Draw>,
     {
         let events = owner.update()?;
-        let consumed = self
-            .contacts
-            .into_iter()
-            .map(|contact| owner.contact(contact))
-            .collect();
-        if let Some(draw) = self.draw {
-            owner.draw(draw)?;
+        let mut contacts = Vec::new();
+        for contact in self.contacts {
+            contacts.push(owner.contact(contact));
         }
-        Ok(ShotWorkReport { events, consumed })
+        let drawing = match self.draw {
+            Some(draw) => Some(owner.draw(draw)?),
+            None => None,
+        };
+        Ok(ShotWorkReport {
+            events,
+            contacts,
+            drawing,
+        })
     }
 }
 
