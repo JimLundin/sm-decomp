@@ -62,6 +62,7 @@ play_time = ["replay::played::play_time::continuous::ceres_clock_prefix"]
 
 # Check the focused played witnesses.
 played = [
+    "replay::played::tests::every_any_power_on_cut_resumes",
     "replay::played::power_on::tests::power_on_resumes_after_opening_and_battle_setup",
     "replay::played::power_on::tests::discovery_plays_from_page_two_and_resumes_across_interruptions",
     "replay::played::power_on::tests::power_on_holds_flashback_protection",
