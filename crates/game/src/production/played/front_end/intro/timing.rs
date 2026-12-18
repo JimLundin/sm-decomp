@@ -358,3 +358,25 @@ impl Receiver<'_> {
         })
     }
 }
+
+impl scenes::intro::IntroRoomPlay for Receiver<'_> {
+    type Picture = Picture;
+
+    fn install(
+        &mut self,
+        request: scenes::intro::IntroInstallation,
+    ) -> scenes::intro::Installation {
+        use scenes::intro::{Installation, IntroInstallation};
+        let result = actors_content(self.assets).and_then(|content| match request {
+            IntroInstallation::Fight { height } => self.actors.start(height, content),
+            IntroInstallation::Discovery => self.actors.start_discovery(content),
+        });
+        match result {
+            Ok(()) => Installation::Accepted,
+            Err(fault) => {
+                self.fault = Some(fault);
+                Installation::Refused
+            }
+        }
+    }
+}
