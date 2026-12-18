@@ -118,7 +118,7 @@ pub(crate) fn queue_overlay(batch: &mut NmiBatch, row: u16, cells: &[Cell]) {
     batch.vram.push(row_upload(to, source, words));
 }
 
-fn row_upload(to: VramWord, from: BusAddress, words: Vec<u16>) -> VramTransfer {
+const fn row_upload(to: VramWord, from: BusAddress, words: Vec<u16>) -> VramTransfer {
     VramTransfer {
         to,
         step: VramStep::Row,

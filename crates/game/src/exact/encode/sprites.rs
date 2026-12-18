@@ -67,7 +67,10 @@ fn placed_high(piece: &SpritePlacedPiece) -> u8 {
         return 0;
     }
     let [_, x_high] = piece.column.to_le_bytes();
-    mapped_high(x_high, piece.look.size == sprite::SpriteSize::Large)
+    mapped_high(
+        x_high,
+        u8::from(piece.look.size == sprite::SpriteSize::Large),
+    )
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -91,14 +94,12 @@ impl Oam {
     fn check_destination(placement: Placement, high: u8) -> Result<(), Unencodable> {
         match placement {
             Placement::Slot(slot) if usize::from(slot.get()) < OAM_SPRITES => Ok(()),
-            Placement::Beyond(setting) if setting_bytes(setting).end <= OAM_HIGH_BYTES => {
-                if high == 0 {
-                    Ok(())
-                } else {
-                    Err(Unencodable::StrayWrite)
-                }
+            Placement::Beyond(setting) if setting_bytes(setting).end > OAM_HIGH_BYTES => {
+                Err(Unencodable::OutsideTheTable)
             }
-            Placement::Slot(_) | Placement::Beyond(_) => Err(Unencodable::OutsideTheTable),
+            Placement::Beyond(_) if high == 0 => Ok(()),
+            Placement::Beyond(_) => Err(Unencodable::StrayWrite),
+            Placement::Slot(_) => Err(Unencodable::OutsideTheTable),
         }
     }
 
@@ -163,14 +164,14 @@ fn high_bits(piece: &SpritePiece) -> u8 {
     match piece.placing {
         Placing::Mapped(size) => {
             let [_, x_high, ..] = piece.at.x.to_le_bytes();
-            mapped_high(x_high, size == SpriteSize::Large)
+            mapped_high(x_high, u8::from(size == SpriteSize::Large))
         }
         Placing::Lone => 0,
     }
 }
 
-fn mapped_high(column: u8, large: bool) -> u8 {
-    (column & 1) | (u8::from(large) << 1)
+const fn mapped_high(column: u8, size: u8) -> u8 {
+    (column & 1) | (size << 1)
 }
 
 fn low_entry(x: u8, y: u8, look: SpriteAttributes) -> OamEntry {
