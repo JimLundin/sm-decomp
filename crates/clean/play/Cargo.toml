@@ -8,7 +8,9 @@ description = "Clean room gameplay scheduling"
 
 [dependencies]
 player = { path = "../player" }
+rooms = { path = "../rooms" }
 save_files = { path = "../save_files" }
+session = { path = "../session" }
 types = { path = "../types" }
 
 [dev-dependencies]
