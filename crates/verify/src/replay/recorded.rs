@@ -232,7 +232,7 @@ fn weapons_recipe(
         actual,
         seed,
         content: production_content,
-        rules: Default::default(),
+        rules: ProductionRules::default(),
     })
 }
 
@@ -266,7 +266,7 @@ fn departure_recipe(case: &Case, sources: &Sources, cache: &mut Cache) -> Result
         actual: Actual::Departure,
         seed: escape_seed(seed),
         content: scene_content(SceneContent::Departure(Box::new(departure))),
-        rules: Default::default(),
+        rules: ProductionRules::default(),
     })
 }
 
@@ -288,7 +288,7 @@ fn appearance_recipe(wram: &[u8], sources: &Sources) -> Result<Recipe, Outcome> 
             Selection::from_fn(|system| system == System::Appearance),
         ),
         content: clips,
-        rules: Default::default(),
+        rules: ProductionRules::default(),
     })
 }
 
@@ -314,8 +314,8 @@ fn recipe(
                     Box::new(world),
                     Selection::from_fn(|system| system == System::Camera),
                 ),
-                Default::default(),
-                Default::default(),
+                WorldContent::default(),
+                ProductionRules::default(),
             )
         }
         [Responsibility::Appearance] => return appearance_recipe(wram, sources),
@@ -333,7 +333,7 @@ fn recipe(
                 Actual::ColourEffects,
                 escape_seed(Escape::Zebes(Box::new(state))),
                 scene_content(SceneContent::Zebes(Box::new((*flight).clone()))),
-                Default::default(),
+                ProductionRules::default(),
             )
         }
         [Responsibility::Explosion] => {
@@ -351,7 +351,7 @@ fn recipe(
                 Actual::Explosion(station),
                 escape_seed(seed),
                 scene_content(SceneContent::Departure(Box::new(departure))),
-                Default::default(),
+                ProductionRules::default(),
             )
         }
         [Responsibility::Departure] => return departure_recipe(case, sources, cache),
@@ -365,7 +365,7 @@ fn recipe(
                 }),
                 Selection::from_fn(|system| system == System::Progress),
             ),
-            Default::default(),
+            WorldContent::default(),
             game::production::Rules {
                 progress: session::progress::Rules::reference(),
                 ..game::production::Rules::default()
