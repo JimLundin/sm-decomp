@@ -598,7 +598,7 @@ fn advance_scoped(
         return Ok(None);
     }
     let turn = state.first_turn(input, super::frame::parity(*finished_frames), environment)?;
-    *finished_frames = super::frame::finished(*finished_frames, rooms::doors::Finishing::Finished);
+    *finished_frames = finished_frames.wrapping_add(1);
     Ok(Some(turn))
 }
 
