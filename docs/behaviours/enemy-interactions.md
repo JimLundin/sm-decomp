@@ -2,6 +2,8 @@
 
 Mechanisms: render::budget, types::program
 
+Mechanism spec: [actor slots](actor-slots.md) (`actors::slots`)
+
 C1, enemy-interactions. Covers the shaft's mounted vent and burst pictures and the return
 shaft's combined sprite picture.
 Vectors: [enemy-interactions.toml](../../scenarios/vectors/enemy-interactions.toml).
@@ -30,7 +32,7 @@ programs and art.
 | centre, horizontal radius and projected offset | `RoomPoint`, whole-pixel unsigned centre, overlay extent in whole pixels, and the vent's signed displacement from B8 | ShaftActorDraw, PictureWindow |
 | draw visit | bool, whether to spend drawing shake before resolving the picture origin | ActorShake, PictureWindow |
 | refresh | bool from the post-draw room quake, for this turn's participating actors | ActorShake |
-| effect slots | `EffectSlots`, 18 stable places numbered 0 through 17, each empty or occupied | EffectSlots, EffectClip, ShaftPictureOrder |
+| effect slots | `EffectSlots`, the shaft row of actor slots, 18 stable places numbered 0 through 17 | EffectSlots, EffectClip, ShaftPictureOrder |
 | burst | kind (Smoke or SmallExplosion), with whole-pixel room centre from B8 | EffectSlots |
 | effect clip | a `types::program` program of one or more figure shows with `program::Frames` holds of 1 to 65,535 turns, followed by End | EffectClip |
 | effect cursor | a `program::Cursor` with its show position and positive hold in turns | EffectClip, ShaftPictureOrder |
@@ -71,16 +73,16 @@ placement. Unmodelled actor families and effect kinds require their own capabili
 
 ### EffectSlots
 - kind: mechanic.
-- summary: each burst takes the highest empty place in the room's pool.
-- params: none.
+- summary: the shaft supplies stationary bursts to its room's slot pool.
+- params: capacity 18, highest-free placement, descending turns.
 - switch: Fixed.
-- place the room's effect pool → all 18 slots start empty [C-effects-empty].
-- burst arrives with an empty slot → set the highest empty slot to the requested kind and
-  centre, with its cursor before the first figure and a hold of one. Accept arrivals in their
-  given order, before any existing effect advances
-  [C-effects-reuse, C-effects-full, R-effect-first].
-- all slots occupied at arrival → drop the new burst, even if an older slot empties later on that turn [C-effects-full].
-- a held turn with no new work → keep all slots unchanged [C-effects-hold, R-effect-hold].
+- place the room's effect pool → create the shaft row of [PlaceInASlot](actor-slots.md#placeinaslot)
+  [C-effects-empty].
+- burst arrives → offer the requested kind and centre to PlaceInASlot, in arrival order
+  before the burst pass. An admitted burst starts with its cursor before the first figure
+  and a hold of one [C-effects-reuse, C-effects-full, R-effect-first].
+- a held turn with no new work → hold the burst pass under
+  [SlotsTakeTurns](actor-slots.md#slotstaketurns) [C-effects-hold, R-effect-hold].
 - checked: oracle and constructed.
 
 ### EffectClip
@@ -88,12 +90,15 @@ placement. Unmodelled actor families and effect kinds require their own capabili
 - summary: a stationary burst plays once and disappears when it finishes or leaves the view.
 - params: none. Clip figures and durations are content.
 - switch: Fixed.
-- an advancing turn visits each occupied slot, including one filled this turn. Compute the centre relative to the lifetime view in whole pixels with 16-bit wrapping. Either axis outside 0 through 255 inclusive → empty the slot. This applies even to a burst that just arrived and could otherwise have a visible picture [C-effect-life-window, C-effects-reuse, R-effect-cut-off].
+- a burst takes a turn under [SlotsTakeTurns](actor-slots.md#slotstaketurns) → compute its centre
+  relative to the lifetime view in whole pixels with 16-bit wrapping. Either axis outside 0
+  through 255 inclusive → the burst leaves, even if it has just arrived and could otherwise
+  have a visible picture [C-effect-life-window, C-effects-reuse, R-effect-cut-off].
 - inside that window on an advancing turn → take one turn of
   [TheScriptsRun](world-blocks.md#thescriptsrun). Each show selects its figure for its content
-  hold. Keep the returned cursor, or empty the slot when the program ends
+  hold. The burst stays with the returned cursor, or leaves when the program ends
   [C-effect-first, C-effect-clip, R-effect-first, R-effect-change, R-effect-finishes].
-- the effect runner disabled → retain the slot and its cursor
+- the effect runner disabled → hold the burst pass under SlotsTakeTurns
   [C-effects-hold, R-effect-hold].
 - drawing → read the current show without spending its hold. A cursor before the first
   show supplies no figure [C-effect-waiting, R-effect-first].
