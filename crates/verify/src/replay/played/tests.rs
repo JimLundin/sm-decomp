@@ -697,9 +697,10 @@ fn darkening_applies_only_reported_actor_turns() {
         movement: super::movement::Content::load(&sources.rom).unwrap(),
         appearance: super::appearance::Content::load(&sources.rom).unwrap(),
     };
+    let quieting = 1615..=1634;
     let cases: [(&str, u64, &[std::ops::RangeInclusive<u64>]); 2] = [
         ("chain-any-0003-DFD7", 224, &[185..=189, 223..=224]),
-        ("chain-any-0006-E0B5", 1634, &[1615..=1634]),
+        ("chain-any-0006-E0B5", 1634, std::slice::from_ref(&quieting)),
     ];
     for (row, end, windows) in cases {
         let mut rows = super::open_rows(&sources, &lock, row).unwrap();
