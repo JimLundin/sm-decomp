@@ -30,7 +30,6 @@ pub enum FrameOfWork {
     Arrival,
 }
 
-/// The progress reported for cartridge work at the frame boundary.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SaveFrameEnd {
     FirstMilestone,
