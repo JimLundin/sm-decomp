@@ -94,11 +94,7 @@ pub fn prepare(batch: &mut NmiBatch, frame: StandingFrame, art: &Art) -> Result<
     if batch.reaches_the_table_end(&draw) {
         return Err(Fault::StandingPicture);
     }
-    for index in start..end {
-        if let Some(high) = batch.oam.high.get_mut(index / 4) {
-            *high &= !(3 << ((index % 4).wrapping_mul(2)));
-        }
-    }
+    batch.clear_high_oam_slots(start..end);
     batch
         .draw_sprites(budget::Placing::Wrapping, &draw)
         .map_err(Fault::Sprites)?;
