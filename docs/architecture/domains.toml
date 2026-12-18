@@ -222,6 +222,10 @@ name = "room-work"
 crate = "play"
 
 [[model]]
+name = "selected-systems"
+crate = "flow"
+
+[[model]]
 name = "flow-handoffs"
 crate = "flow"
 

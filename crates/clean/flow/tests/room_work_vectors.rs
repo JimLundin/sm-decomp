@@ -7,10 +7,6 @@ use serde::Deserialize;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VectorFile {
-    #[serde(rename = "frame_room")]
-    _frame_room: Vec<toml::Table>,
-    #[serde(rename = "frame_clock")]
-    _frame_clock: Vec<toml::Table>,
     selected_systems: Vec<SelectedVector>,
 }
 
@@ -50,7 +46,7 @@ fn constructed(source: &str) -> bool {
 }
 
 fn vectors() -> Result<VectorFile, String> {
-    toml::from_str(&vector_file::read("room-work")?).map_err(|error| error.to_string())
+    toml::from_str(&vector_file::read("selected-systems")?).map_err(|error| error.to_string())
 }
 
 fn selected_frame(selected: &[Owner]) -> SelectedFrame<Owner> {
@@ -102,9 +98,12 @@ fn selected_case(vector: &SelectedVector) -> Result<(), String> {
 
 #[test]
 fn constructed_selected_frames_visit_in_order_until_a_refusal() -> Result<(), String> {
-    vectors()?
+    for vector in vectors()?
         .selected_systems
         .iter()
         .filter(|vector| constructed(&vector.source))
-        .try_for_each(selected_case)
+    {
+        selected_case(vector)?;
+    }
+    Ok(())
 }
