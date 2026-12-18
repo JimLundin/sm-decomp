@@ -17,7 +17,7 @@ use crate::state::video::{
 };
 use crate::state::video::{RoomEffects, ShaftRaster, Sprites};
 use ::hud::HudState;
-use actors::ceres::{AlternatingLook, OverlayTurn};
+use actors::ceres::AlternatingLook;
 use data::assets::actors::{DoorEnemyTiles, EnemyTilePatch};
 use data::assets::art::TileSheet;
 use data::assets::landing_site::Graphics as StandardGraphics;
@@ -126,7 +126,7 @@ impl RoomVideo {
 
     pub(super) fn prepare_shaft_picture(
         &mut self,
-        turn: OverlayTurn,
+        platform: Option<AlternatingLook>,
         draws: Vec<ShaftDraw>,
         content: &Content,
     ) -> Result<(), Fault> {
@@ -138,7 +138,7 @@ impl RoomVideo {
         batch.restart_sprites();
         batch.clear_high_oam();
         shaft_picture::encode(&mut batch, draws, content)?;
-        self.pending_platform = turn.lights.and_then(|lights| lights.platform).map(|look| {
+        self.pending_platform = platform.map(|look| {
             let [first, second] = art.platform;
             Platform {
                 start: place(Room(RoomTarget::ShaftPlatform)),
