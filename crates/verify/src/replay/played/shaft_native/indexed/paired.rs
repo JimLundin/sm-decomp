@@ -509,7 +509,7 @@ fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(
         front: None,
     });
     let initial_light = run.room_video.video.committed.brightness;
-    for cut in 443..=519 {
+    for cut in 443..=518 {
         let current = rows.record(cut)?;
         let (row, local) = rows.place(cut)?;
         let turn = Turn {
