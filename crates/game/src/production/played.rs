@@ -625,12 +625,13 @@ impl State {
         } = exports.scene.clone();
         let mut enemies = match early {
             Some(enemies) => enemies,
-            None if !self.shaft_brightening() && exports.report.runs[Activity::Enemies] => self
-                .enemies(
+            None if !self.passage.doors.brightening() && exports.report.runs[Activity::Enemies] => {
+                self.enemies(
                     (station::Running::Passage, passing.timing),
                     (content, rules),
                     (&mut random, &mut palette),
-                )?,
+                )?
+            }
             None => station::Enemies::none(self.quake),
         };
         let mut drawn = self.samus.clone();
@@ -751,12 +752,8 @@ impl State {
         (content, rules): (&Content, &Rules),
         (random, palette): (&mut shared_random::RandomSequence, &mut Palettes),
     ) -> Result<Option<station::Enemies>, Fault> {
-        let runs = if self.shaft_brightening() {
-            timing.work_begun.began()
-        } else {
-            passage::enemies_run_before_fade(&self.passage.doors, timing)
-        };
-        if !runs {
+        let first = play::brightening_turns(timing.work_begun, timing.work_done).next();
+        if !self.passage.doors.brightening() || first != Some(play::BrighteningTurn::Actors) {
             return Ok(None);
         }
         self.enemies(
@@ -765,10 +762,6 @@ impl State {
             (random, palette),
         )
         .map(Some)
-    }
-
-    const fn shaft_brightening(&self) -> bool {
-        self.station.escape_shaft.is_some() && self.passage.doors.brightening()
     }
 
     fn passage_pad(

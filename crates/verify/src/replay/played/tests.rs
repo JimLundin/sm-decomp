@@ -550,11 +550,11 @@ fn ordinary_brightening_steps_doors_on_work_start() {
     let mut run = super::Run::from_record(&seed, &content, &witnesses).unwrap();
     let controller = super::seed_controller(&seed).unwrap();
     rows.replay(
-        Playback::new(seed, controller, 1..=309),
+        Playback::new(seed, controller, 1..=344),
         (),
         |(), turn, _| {
             let (_, output) = turn.advance(&mut run)?;
-            if turn.cut >= 305 {
+            if matches!(turn.cut, 305..=309 | 343..=344) {
                 let native = ceres::doors(&turn.current.wram)?
                     .into_iter()
                     .filter(|slot| {
