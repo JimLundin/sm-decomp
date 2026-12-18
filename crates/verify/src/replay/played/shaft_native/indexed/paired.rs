@@ -5,6 +5,7 @@ use crate::replay::{
     result::Outcome,
 };
 use game::production::{RoomAdmission, played};
+use game::state::video::Scroll;
 use rooms::doors::Doors;
 
 #[derive(Clone)]
@@ -14,6 +15,37 @@ pub(in crate::replay::played) struct Witness {
     right_video: Box<played::room_video::RoomVideo>,
     ordinary_turns: u64,
     dust_changes: u64,
+    front: Option<FrontScrollEvidence>,
+}
+
+#[derive(Clone, Default)]
+struct FrontScrollEvidence {
+    enabled: Scroll,
+    ordinary: u64,
+    passage: u64,
+}
+
+impl FrontScrollEvidence {
+    fn compare(
+        &mut self,
+        cut: u64,
+        ordinary: bool,
+        (seed, enabled, disabled): (Scroll, Scroll, Scroll),
+    ) -> Result<(), Outcome> {
+        if seed != disabled {
+            return Err(data_failure(Some(cut), "discarded front scroll changed"));
+        }
+        if enabled != self.enabled && enabled != disabled {
+            let count = if ordinary {
+                &mut self.ordinary
+            } else {
+                &mut self.passage
+            };
+            *count = count.saturating_add(1);
+        }
+        self.enabled = enabled;
+        Ok(())
+    }
 }
 
 impl Witness {
@@ -28,19 +60,32 @@ impl Witness {
             &played::Outputs,
         ),
     ) -> Result<(), Outcome> {
-        if self.right.passage.doors == Doors::Play && !self.right.arrival.preparing() {
+        let ordinary = self.right.passage.doors == Doors::Play && !self.right.arrival.preparing();
+        if ordinary {
             self.ordinary_turns = self.ordinary_turns.saturating_add(1);
         }
         let previous_dust = self.right.samus.appearance.dust;
         let before = self.right_video.video.batch.oam;
         let used = self.right_video.video.batch.sprites;
+        let before_scroll = self.right_video.video.batch.registers.scroll[0];
+        let sinks = if self.front.is_some() {
+            (
+                played::ShaftPictureSink::Encode,
+                played::FrontScrollSink::Discard,
+            )
+        } else {
+            (
+                played::ShaftPictureSink::Discard,
+                played::FrontScrollSink::Encode,
+            )
+        };
         let right_output = self
             .right
-            .step_with_shaft_picture_sink(
+            .step_with_picture_sinks(
                 (&mut self.right_video, &mut self.right_clock),
                 frame,
                 (room, room.rules()),
-                played::ShaftPictureSink::Discard,
+                sinks,
             )
             .map_err(|fault| Outcome::Unsupported {
                 cut: Some(cut),
@@ -54,6 +99,18 @@ impl Witness {
             self.dust_changes = self.dust_changes.saturating_add(1);
         }
         let video = &self.right_video;
+        if let Some(front) = &mut self.front {
+            front.compare(
+                cut,
+                ordinary,
+                (
+                    before_scroll,
+                    left_video.video.batch.registers.scroll[0],
+                    video.video.batch.registers.scroll[0],
+                ),
+            )?;
+            return compare(cut, (left, &self.right), (output, &right_output));
+        }
         if cut >= 239
             && (video.pending_platform().is_some()
                 || video.video.batch.oam != before
@@ -102,8 +159,9 @@ fn compare(
         }
         fields!("state.station.escape_shaft", left, right; actor_clocks, effects);
     }
+    fields!("state", left, right; samus.movement.jump_held, samus.last_draw_jump);
     fields!("state", left, right;
-        samus, health, hud, camera, progress, passage, station, quake,
+        samus, health, hud, camera, exposure, progress, passage, station, quake,
         play_time, shaft_sound, arrival, palette,
     );
     fields!("output", output, paired;
@@ -162,6 +220,7 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
                 right_clock: run.clock,
                 ordinary_turns: 0,
                 dust_changes: 0,
+                front: None,
             });
         }
         controller = controller.read(&current);
@@ -179,4 +238,118 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
         pair.ordinary_turns, pair.dust_changes,
     ));
     Ok(())
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn carried_passage_jump_history_without_front_scroll_writes() -> Result<(), Outcome> {
+    let sources = tests::sources();
+    let lock = read_lock(&sources)?;
+    let mut rows = super::super::super::open_rows(&sources, &lock, "chain-any-0009-DFD7")?;
+    let mut previous = rows.record(0)?;
+    let mut controller = seed_controller(&previous)?;
+    let content = ordinary::Content {
+        movement: crate::replay::movement::Content::load(&sources.rom)?,
+        appearance: crate::replay::appearance::Content::load(&sources.rom)?,
+    };
+    let witnesses = witnesses::indexed()?;
+    let mut run = Run::from_record(&previous, &content, &witnesses)?;
+    run.paired_gameplay = Some(Witness {
+        right: run.state.clone(),
+        right_video: run.room_video.clone(),
+        right_clock: run.clock,
+        ordinary_turns: 0,
+        dust_changes: 0,
+        front: Some(FrontScrollEvidence {
+            enabled: run.room_video.video.batch.registers.scroll[0],
+            ..FrontScrollEvidence::default()
+        }),
+    });
+    let mut history_checks = 0_usize;
+    for cut in 1..=330 {
+        let current = rows.record(cut)?;
+        let (row, local) = rows.place(cut)?;
+        let turn = Turn {
+            controller,
+            previous: &previous,
+            current: &current,
+            cut,
+            place: (&row, local),
+        };
+        turn.fields(&mut run)?;
+        if cut >= 171 {
+            history_checks = history_checks.saturating_add(check_jump(&turn, &run, &content)?);
+        }
+        if cut == 291 {
+            restore_front_pair(&mut run, cut)?;
+        }
+        controller = controller.read(&current);
+        previous = current;
+    }
+    let front = run
+        .paired_gameplay
+        .and_then(|pair| pair.front)
+        .expect("front-scroll pair");
+    tests::diagnostic(format_args!(
+        "paired 330 cuts, native jump fields {history_checks}, enabled front-scroll changes ordinary {} passage {}",
+        front.ordinary, front.passage,
+    ));
+    if front.ordinary == 0 || front.passage == 0 || history_checks != 320 {
+        return Err(data_failure(
+            Some(330),
+            "paired front-scroll or history coverage",
+        ));
+    }
+    Ok(())
+}
+
+fn restore_front_pair(run: &mut Run<'_>, cut: u64) -> Result<(), Outcome> {
+    let failure = || Outcome::CheckpointFailure { cut };
+    let mut pair = run.paired_gameplay.take().ok_or_else(failure)?;
+    let saved = run
+        .played
+        .save((&pair.right, &pair.right_video, None, pair.right_clock))
+        .map_err(|_| failure())?;
+    let (state, room_video, cartridge, clock) =
+        run.played.restore(&saved).map_err(|_| failure())?;
+    if state != pair.right
+        || room_video != pair.right_video
+        || cartridge.is_some()
+        || clock != pair.right_clock
+    {
+        return Err(failure());
+    }
+    let mut resumed = run.restore_room(cut)?;
+    pair.right = state;
+    pair.right_video = room_video;
+    pair.right_clock = clock;
+    resumed.paired_gameplay = Some(pair);
+    *run = resumed;
+    Ok(())
+}
+
+fn check_jump(
+    turn: &Turn<'_>,
+    run: &Run<'_>,
+    content: &ordinary::Content,
+) -> Result<usize, Outcome> {
+    use crate::replay::{compare::compare, played::samus};
+    let keep = |field: &crate::replay::compare::Observation| {
+        matches!(
+            field.field.as_str(),
+            "movement.jump-held" | "movement.last-draw-jump"
+        )
+    };
+    let expected: Vec<_> =
+        samus::expected(&turn.previous.wram, &turn.current.wram, &content.appearance)?
+            .into_iter()
+            .filter(keep)
+            .collect();
+    let actual: Vec<_> = samus::actual(&run.state.samus, &content.appearance)
+        .into_iter()
+        .filter(keep)
+        .collect();
+    compare(&expected, &actual)
+        .map_err(|fault| crate::replay::played::comparison_failure(turn.cut, fault))?;
+    Ok(expected.len())
 }
