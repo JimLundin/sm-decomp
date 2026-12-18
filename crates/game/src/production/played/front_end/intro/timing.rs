@@ -19,7 +19,7 @@ struct Picture {
     weapons: [crate::intent::SpriteDraw; 2],
 }
 
-pub(super) fn admit(work: FrameEnd, answers: &impl Answers) -> Result<CutPermissions, Fault> {
+fn admit(work: FrameEnd, answers: &impl Answers) -> Result<CutPermissions, Fault> {
     let completion = match work {
         FrameEnd::NoneFinished => CutEnd::Unfinished,
         FrameEnd::OneFinished(_) => CutEnd::Finished,
@@ -42,10 +42,10 @@ impl PlayingIntro {
     pub(super) fn step_permissions(
         mut self: Box<Self>,
         (work, count): (FrameEnd, u16),
-        permissions: CutPermissions,
         context: &Session<'_>,
         answers: &impl Answers,
     ) -> Result<Stepped, Fault> {
+        let permissions = admit(work, answers)?;
         let before = self.scene.intro.stage;
         let beat = ActorBeat::new(count, answers);
         let (report, drawn, directly_offered) = match self.pending.take() {

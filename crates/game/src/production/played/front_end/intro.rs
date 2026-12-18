@@ -207,8 +207,7 @@ impl PlayingIntro {
         context: &Session<'_>,
         answers: &impl Answers,
     ) -> Result<Stepped, Fault> {
-        let permissions = timing::admit(input.0, answers)?;
-        self.step_permissions(input, permissions, context, answers)
+        self.step_permissions(input, context, answers)
     }
 }
 
