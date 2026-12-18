@@ -2,6 +2,7 @@ use super::{Approach, CheckpointStep, DoorCase, Motion, Transition, cell, positi
 use crate::replay::authored_rooms::{load, loader};
 use game::production::played::room_video::RoomVideo;
 use game::production::played::{self, Inputs, frame::State as FrameClock};
+use game::production::{RoomAdmission, SceneFrame, SceneOutputs};
 use rooms::doors::{Doors, Passage, Phase};
 use session::progress::Progress;
 use types::{Heading, Pair, Parts, button};
@@ -9,8 +10,7 @@ use types::{Heading, Pair, Parts, button};
 struct Scenario {
     source: played::State,
     clock: FrameClock,
-    content: played::Content,
-    rules: played::Rules,
+    admitted: RoomAdmission,
     input: Inputs,
     hud: played::HudFrame,
 }
@@ -18,7 +18,7 @@ struct Scenario {
 impl Scenario {
     fn fresh(&self) -> played::State {
         let mut state = self.source.clone();
-        state.passage.room = load(&self.content.rooms).unwrap();
+        state.passage.room = load(&self.admitted.rooms).unwrap();
         state
     }
 
@@ -48,22 +48,37 @@ impl Scenario {
         state: &mut played::State,
         owners: (&mut RoomVideo, &mut FrameClock, &mut Progress),
     ) -> played::Outputs {
-        state
-            .step(
-                owners,
-                played::Frame {
-                    inputs: &self.input,
-                    passing: &passing(),
-                    hud: &self.hud,
-                },
-                (&self.content, &self.rules),
-            )
-            .unwrap()
+        let (video, clock, progress) = owners;
+        let mut production = self
+            .admitted
+            .admit((
+                state.clone(),
+                Box::new(video.clone()),
+                None,
+                *clock,
+                progress.clone(),
+            ))
+            .unwrap();
+        let frame = played::Frame {
+            inputs: &self.input,
+            passing: &passing(),
+            hud: &self.hud,
+        };
+        let output = production
+            .advance(SceneFrame::Played(frame.into()).into())
+            .unwrap();
+        let Some(SceneOutputs::Played(output)) = output.scene else {
+            panic!("authored room cut returned a different scene");
+        };
+        let (next, next_video, _, next_clock, next_progress) =
+            RoomAdmission::into_room(production).unwrap();
+        (*state, *video, *clock, *progress) = (next, *next_video, next_clock, next_progress);
+        output.room
     }
 
     fn restore(&self, state: &played::State) -> played::State {
         let mut fresh = state.clone();
-        fresh.passage.room = load(&self.content.rooms).unwrap();
+        fresh.passage.room = load(&self.admitted.rooms).unwrap();
         fresh.passage.doors = Doors::Play;
         fresh.passage.station = self.source.passage.station;
         fresh.passage.map_room = self.source.passage.map_room;
@@ -268,7 +283,7 @@ fn passing() -> played::passage::Passing {
 }
 
 pub(crate) fn run(case: &DoorCase) {
-    let (mut source, clock, content, rules, mut input, hud) =
+    let (mut source, clock, mut content, rules, mut input, hud) =
         crate::replay::played::authored_play();
     source.station.actors.leave();
     source.station.vents.clear();
@@ -279,24 +294,31 @@ pub(crate) fn run(case: &DoorCase) {
     source.passage.doors = Doors::Play;
     input.held = button::RIGHT;
     input.pressed = button::RIGHT;
+    content.rooms = case.rooms(None);
+    content.loader = loader(&content.rooms).unwrap();
+    let admitted = RoomAdmission::new((&source, &RoomVideo::default()), content, rules).unwrap();
     let mut scenario = Scenario {
         source,
         clock,
-        content,
-        rules,
+        admitted,
         input,
         hud,
     };
-    scenario.content.rooms = case.rooms(None);
-    scenario.content.loader = loader(&scenario.content.rooms).unwrap();
     let mut origin = scenario.fresh();
     let mut saved = None;
     check(case, &scenario, &origin, &case.contacts);
 
     for stage in &case.stage {
         if let Some(redirect) = &stage.redirect {
-            scenario.content.rooms = case.rooms(Some(redirect));
-            scenario.content.loader = loader(&scenario.content.rooms).unwrap();
+            let mut content = (*scenario.admitted).clone();
+            content.rooms = case.rooms(Some(redirect));
+            content.loader = loader(&content.rooms).unwrap();
+            scenario.admitted = RoomAdmission::new(
+                (&scenario.source, &RoomVideo::default()),
+                content,
+                scenario.admitted.rules().clone(),
+            )
+            .unwrap();
             origin = scenario.fresh();
         }
         if let Some(at) = stage.seal {
@@ -337,7 +359,7 @@ pub(crate) fn run(case: &DoorCase) {
 }
 
 fn check(case: &DoorCase, scenario: &Scenario, live: &played::State, contacts: &[super::Contact]) {
-    case.check_contacts(&scenario.content.rooms, &live.passage.room, contacts);
+    case.check_contacts(&scenario.admitted.rooms, &live.passage.room, contacts);
 }
 
 impl Scenario {
