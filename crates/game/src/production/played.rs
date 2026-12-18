@@ -616,9 +616,16 @@ impl State {
         };
         let track = content.shaft_track.as_ref().ok_or(Fault::Escape)?;
         let start = enemies.shaft_actors.and_then(|turn| turn.start_rotation);
-        let Some(lock) =
-            shaft.late_turn(start, track, (samus, self.samus.movement.choices.latest))?
-        else {
+        let reach = play::LateRoomReach {
+            current: *samus,
+            carried_pose: self.samus.movement.choices.latest,
+        };
+        let mut owner = shaft::LateReach {
+            shaft,
+            start,
+            track,
+        };
+        let Some(lock) = reach.reach(&mut owner)? else {
             return Ok(None);
         };
         let clip = match lock.animation {
