@@ -15,6 +15,7 @@ pub struct State {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ModeState {
     Intro(IntroState),
+    Escape(Box<crate::production::escape_departure::State>),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

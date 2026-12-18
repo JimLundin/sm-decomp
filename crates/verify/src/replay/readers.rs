@@ -4,7 +4,7 @@ use super::result::Outcome;
 use super::{audio, data_failure, movement};
 use crate::cache::Cache;
 use crate::replay::cache_failure;
-use game::production::{AdvanceInput, Production, ProductionOutputs};
+use game::production::{Production, ProductionOutputs};
 
 pub(crate) struct Tape<T> {
     first: u64,
@@ -159,7 +159,7 @@ impl InputReader {
                 .advance(game::production::SceneFrame::Discovery(*inputs.at(cut)?).into())
                 .map_err(|fault| super::production_failure(cut, fault)),
             Self::LandingSite(inputs) => production
-                .advance(AdvanceInput::LandingSite(*inputs.at(cut)?))
+                .advance(game::production::SceneFrame::LandingSite(*inputs.at(cut)?).into())
                 .map_err(|fault| super::production_failure(cut, fault)),
             Self::IntroRooms(inputs) => inputs.advance(production, cut),
             Self::MovementTouchdown(inputs) => inputs.advance(production, cut),
@@ -272,6 +272,11 @@ impl ActualReader {
             (Self::Discovery, InputReader::Discovery(_), SceneOutputs::Discovery(output)) => {
                 super::discovery::actual(production, Some(&output))
             }
+            (
+                Self::LandingSite,
+                InputReader::LandingSite(_),
+                SceneOutputs::Escape(game::production::escape_departure::Output::LandingSite),
+            ) => super::landing_site::actual(production),
             _ => Err(data_failure(Some(cut), "selected scene output")),
         }
     }
@@ -286,7 +291,8 @@ impl ActualReader {
             mut outputs,
             cut,
         } = projection;
-        if let ProductionOutputs::Systems(bus) = &mut outputs
+        if !matches!(self, Self::Recorded(_))
+            && let ProductionOutputs::Systems(bus) = &mut outputs
             && let Some(scene) = bus.scene.take()
         {
             return self.accept_scene(inputs, scene, (production, cut));
@@ -302,9 +308,6 @@ impl ActualReader {
             }
             (Self::Blackout(entry), InputReader::Blackout(_), ProductionOutputs::Blackout(out)) => {
                 super::blackout::actual(production, &out, *entry)
-            }
-            (Self::LandingSite, InputReader::LandingSite(_), ProductionOutputs::LandingSite) => {
-                super::landing_site::actual(production)
             }
             (
                 Self::MovementTouchdown(retained),

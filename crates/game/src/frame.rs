@@ -1,3 +1,5 @@
+use super::escape_departure::{self, State as Escape};
+use super::played::{departure, landing_site, zebes as flight};
 #[path = "frame/zebes.rs"]
 pub mod zebes;
 
@@ -40,6 +42,8 @@ pub struct Rules {
     pub projectiles: projectiles::Rules,
     pub flashback: flashback::Rules,
     pub intro: scenes::intro::Rules,
+    pub departure: departure::Rules,
+    pub zebes: flight::Rules,
 }
 
 impl Default for Rules {
@@ -52,6 +56,8 @@ impl Default for Rules {
             projectiles: projectiles::Rules::REFERENCE,
             flashback: flashback::Rules::REFERENCE,
             intro: scenes::intro::Rules::REFERENCE,
+            departure: departure::Rules::REFERENCE,
+            zebes: flight::Rules::REFERENCE,
         }
     }
 }
@@ -87,6 +93,10 @@ pub enum SceneContent {
     Flashback(Box<data::assets::flashback::Scene>),
     Discovery(Box<discovery::Discovery>),
     Intro(Box<scenes::intro::IntroContent>),
+    Escape(Box<escape_departure::Content>),
+    Departure(Box<departure::Content>),
+    Zebes(Box<data::assets::zebes::Zebes>),
+    LandingSite(Box<data::assets::landing_site::Graphics>),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -96,6 +106,9 @@ pub enum SceneFrame<'a> {
     Flashback(flashback::Cut<'a>),
     Discovery(discovery::Frame),
     Intro(&'a intro::FrameEnd),
+    Departure(&'a departure::Input),
+    Zebes(flight::Cut),
+    LandingSite(landing_site::Work),
 }
 
 impl<'a> From<SceneFrame<'a>> for super::AdvanceInput<'a> {
@@ -116,6 +129,20 @@ pub enum SceneOutputs {
     Flashback(Box<flashback::Publication>),
     Discovery(Box<discovery::Publication>),
     Intro(Option<Box<scenes::intro::IntroReport>>),
+    Escape(escape_departure::Output),
+}
+
+impl super::ProductionOutputs {
+    #[must_use]
+    pub fn escape(&self) -> Option<&escape_departure::Output> {
+        if let Self::Systems(bus) = self
+            && let Some(SceneOutputs::Escape(output)) = &bus.scene
+        {
+            Some(output)
+        } else {
+            None
+        }
+    }
 }
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
@@ -354,7 +381,69 @@ fn validate_scene(
         (Some(ModeState::Intro(IntroState::Flashback(_))), Some(SceneContent::Flashback(_)))
         | (Some(ModeState::Intro(IntroState::Discovery(_))), Some(SceneContent::Discovery(_)))
         | (Some(ModeState::Intro(IntroState::Script(_))), Some(SceneContent::Intro(_))) => Ok(()),
+        (Some(ModeState::Escape(state)), Some(content)) => validate_escape(state, content),
         _ => Err(AdmissionFault::WrongScope),
+    }
+}
+
+fn validate_escape(state: &Escape, content: &SceneContent) -> Result<(), AdmissionFault> {
+    match (state, content) {
+        (Escape::Shaft(_) | Escape::Cinematics(_), SceneContent::Escape(content)) => {
+            state.validate(content)
+        }
+        (Escape::Departure(run), SceneContent::Departure(content)) => {
+            run.validate(content).map_err(AdmissionFault::Departure)
+        }
+        (Escape::Zebes(state), SceneContent::Zebes(content)) => state
+            .flight
+            .validate(content)
+            .map_err(AdmissionFault::Zebes),
+        (Escape::LandingSite(_), SceneContent::LandingSite(_)) => Ok(()),
+        _ => Err(AdmissionFault::WrongScope),
+    }
+}
+
+fn advance_escape(
+    state: &mut Escape,
+    content: &SceneContent,
+    rules: &Rules,
+    input: SceneFrame<'_>,
+) -> Result<escape_departure::Output, ProductionFault> {
+    use escape_departure::Output;
+    match (state, content, input) {
+        (
+            state @ (Escape::Shaft(_) | Escape::Cinematics(_)),
+            SceneContent::Escape(content),
+            SceneFrame::Departure(input),
+        ) => state.advance(content, rules.departure, input.clone()),
+        (
+            Escape::Departure(run),
+            SceneContent::Departure(content),
+            SceneFrame::Departure(input),
+        ) => run
+            .advance(content, rules.departure, input.clone())
+            .map_err(|fault| ProductionFault::Unsupported(Unsupported::Departure(fault))),
+        (Escape::Zebes(state), SceneContent::Zebes(content), SceneFrame::Zebes(cut)) => state
+            .flight
+            .advance(
+                content,
+                flight::Frame {
+                    rules: rules.zebes,
+                    cut,
+                },
+                state.capacity,
+            )
+            .map(|out| Output::Zebes(Box::new(out)))
+            .map_err(|fault| ProductionFault::Unsupported(Unsupported::Zebes(fault))),
+        (
+            Escape::LandingSite(state),
+            SceneContent::LandingSite(content),
+            SceneFrame::LandingSite(work),
+        ) => state
+            .advance(content, work)
+            .map(|()| Output::LandingSite)
+            .map_err(|fault| ProductionFault::Unsupported(Unsupported::LandingSite(fault))),
+        _ => Err(ProductionFault::WrongScope),
     }
 }
 
@@ -629,6 +718,9 @@ impl<'a> FrameWork<'a> {
             ) => intro::played(state, frame.clone(), content, rules.intro)
                 .map(|report| SceneOutputs::Intro(report.map(Box::new)))
                 .map_err(|fault| ProductionFault::Unsupported(Unsupported::Intro(fault))),
+            (Some(ModeState::Escape(state)), Some((content, rules)), frame) => {
+                advance_escape(state, content, rules, frame).map(SceneOutputs::Escape)
+            }
             _ => Err(ProductionFault::WrongScope),
         }
     }

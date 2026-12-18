@@ -112,7 +112,6 @@ impl super::Production {
         match self.state {
             OwnedState::FrontEnd(_) => super::Scope::FrontEnd,
             OwnedState::Played(_) => super::Scope::Played,
-            OwnedState::Escape(_) => super::Scope::Escape,
             OwnedState::Blackout(_) => super::Scope::Blackout,
             OwnedState::Systems { .. } => super::Scope::Systems,
         }

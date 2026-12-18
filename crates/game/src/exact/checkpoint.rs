@@ -1,4 +1,3 @@
-use crate::production::escape_departure::{Cinematics, Shaft, State as Escape};
 use crate::production::{
     AdmissionFault, OwnedState, ProductionContent, SceneContent, Selection, System,
 };
@@ -10,34 +9,10 @@ pub fn save_state(
     Ok(match state {
         OwnedState::FrontEnd(state) => (canonical::try_to_bytes(state)?, None),
         OwnedState::Played(state) => (canonical::try_to_bytes(state)?, None),
-        OwnedState::Escape(state) => (escape_bytes(state)?, None),
         OwnedState::Blackout(state) => (canonical::try_to_bytes(state)?, None),
         OwnedState::Systems { world, selection } => {
             (canonical::try_to_bytes(world)?, Some(*selection))
         }
-    })
-}
-
-fn escape_bytes(state: &Escape) -> Result<Vec<u8>, canonical::EncodeError> {
-    match state {
-        Escape::Departure(run) => canonical::try_to_bytes(run),
-        Escape::Zebes(flight) => canonical::try_to_bytes(flight),
-        Escape::LandingSite(receiving) => canonical::try_to_bytes(receiving),
-        Escape::Shaft(_) | Escape::Cinematics(_) => canonical::try_to_bytes(state),
-    }
-}
-
-#[derive(serde::Deserialize)]
-#[serde(rename = "State")]
-enum LiveEscape {
-    Shaft(Box<Shaft>),
-    Cinematics(Box<Cinematics>),
-}
-
-fn restore_live_escape(state: &[u8]) -> Result<Escape, AdmissionFault> {
-    Ok(match decode(state)? {
-        LiveEscape::Shaft(shaft) => Escape::Shaft(shaft),
-        LiveEscape::Cinematics(cinematics) => Escape::Cinematics(cinematics),
     })
 }
 
@@ -53,15 +28,7 @@ pub fn restore_seed(
             OwnedState::FrontEnd(state)
         }
         ProductionContent::Played(_) => OwnedState::Played(decode(state)?),
-        ProductionContent::Escape(_) => OwnedState::Escape(Box::new(restore_live_escape(state)?)),
         ProductionContent::Blackout(_) => OwnedState::Blackout(decode(state)?),
-        ProductionContent::Departure(_) => {
-            OwnedState::Escape(Box::new(Escape::Departure(decode(state)?)))
-        }
-        ProductionContent::LandingSite(_) => {
-            OwnedState::Escape(Box::new(Escape::LandingSite(decode(state)?)))
-        }
-        ProductionContent::Zebes(_) => OwnedState::Escape(Box::new(Escape::Zebes(decode(state)?))),
         ProductionContent::Systems(content) => {
             let selection = selection.ok_or(AdmissionFault::WrongScope)?;
             let mut world: Box<State> = decode(state)?;
