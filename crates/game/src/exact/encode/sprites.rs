@@ -45,10 +45,10 @@ impl NmiBatch {
         for piece in &frame.pieces {
             let [x, _] = piece.column.to_le_bytes();
             let look = SpriteAttributes {
-                tile: piece.picture.get(),
-                palette: piece.colour_row.get(),
-                priority: piece.priority.get(),
-                flip: piece.flip,
+                tile: piece.look.picture.get(),
+                palette: piece.look.colour_row.get(),
+                priority: piece.look.priority.get(),
+                flip: piece.look.flip,
             };
             let entry = low_entry(x, piece.row, look);
             self.oam
@@ -63,8 +63,11 @@ impl NmiBatch {
 }
 
 fn placed_high(piece: &SpritePlacedPiece) -> u8 {
+    if piece.mode == Budget::Lone {
+        return 0;
+    }
     let [_, x_high] = piece.column.to_le_bytes();
-    mapped_high(x_high, piece.size == sprite::SpriteSize::Large)
+    mapped_high(x_high, piece.look.size == sprite::SpriteSize::Large)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
