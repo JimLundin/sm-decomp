@@ -9,8 +9,14 @@ use actors::ceres::{
     VentOrdinal, VentTurn, WarningTurn,
 };
 use actors::slots::Slot;
+pub(super) use play::PopulationHit as Contact;
+use play::{
+    ContactGeometry, FrameStartBlocking, OwnerCandidate, PlayerPresence, PopulationEncounter,
+    PopulationOffer, PopulationReceipt, PopulationTurn,
+};
 use render::Palettes;
-use types::{Hit, Pair, Parts as _};
+use session::progress::Progress;
+use types::{Hit, Pair, Parts as _, Position};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FaultOwner {
@@ -95,12 +101,12 @@ impl Report {
     pub(super) fn from_enemies(enemies: Enemies) -> Self {
         Self {
             actor_pass: enemies.frame,
-            ceres_doors: enemies.doors,
-            lights: enemies.lights,
+            ceres_doors: enemies.deferred.doors,
+            lights: enemies.deferred.lights,
             shaft_actors: enemies.shaft_actors,
             ridley: enemies.ridley,
             warning: enemies.warning,
-            steam_hit: enemies.steam_hit,
+            steam_hit: enemies.deferred.steam_hit,
             ..Self::quiet()
         }
     }
@@ -135,33 +141,21 @@ pub struct State {
 }
 
 #[derive(Clone, Copy)]
-pub(super) enum Running<'a> {
-    Play(Option<&'a Her>),
-    Passage,
+struct Running<'a> {
+    presence: PlayerPresence,
+    contact: Option<&'a Her>,
 }
 
 impl Running<'_> {
     const fn ridley_passage(self) -> actors::ceres::RidleyPassage {
-        match self {
-            Self::Play(_) => actors::ceres::RidleyPassage::Clear,
-            Self::Passage => actors::ceres::RidleyPassage::UnderWay,
+        match self.presence {
+            PlayerPresence::Ordinary(_) => actors::ceres::RidleyPassage::Clear,
+            PlayerPresence::Passage => actors::ceres::RidleyPassage::UnderWay,
         }
     }
 
     fn warning_mode(self, timing: Timing) -> actors::ceres::WarningTurnMode {
-        (matches!(self, Self::Play(_)) && timing.work_begun.began()).into()
-    }
-}
-
-#[derive(Clone, Copy)]
-pub(super) struct Contact {
-    pub(super) hit: Hit,
-    pub(super) worth: types::WholeEnergy,
-}
-
-impl Contact {
-    pub(super) const fn push(self) -> Hit {
-        self.hit
+        (matches!(self.presence, PlayerPresence::Ordinary(_)) && timing.work_begun.began()).into()
     }
 }
 
@@ -172,18 +166,90 @@ pub(super) struct Enemies {
     pub(super) ridley_clock: Option<ActorClock>,
     pub(super) warning: Option<warning::Output>,
     pub(super) vents: Option<Vec<Vent>>,
-    pub(super) contact: Option<Contact>,
-    pub(super) steam_hit: Option<Hit>,
-    pub(super) doors: Vec<actors::ceres::Run>,
-    pub(super) lights: Option<Lights>,
+    contact: Option<Contact>,
+    pub(super) deferred: Deferred,
     pub(super) shaft: Option<shaft::EscapeShaft>,
     pub(super) shaft_actors: Option<OverlayTurn>,
     pub(super) quake: effects::quake::State,
 }
 
+#[derive(Default)]
+pub(super) struct Deferred {
+    doors: Vec<actors::ceres::Run>,
+    lights: Option<Lights>,
+    steam_hit: Option<Hit>,
+}
+
+pub(super) struct OwnerInputs {
+    pub(super) random: shared_random::RandomSequence,
+    pub(super) palette: Palettes,
+}
+
+pub(super) struct Population<'a> {
+    pub(super) state: &'a super::State,
+    pub(super) timing: Timing,
+    pub(super) clock: super::frame::State,
+    pub(super) progress: &'a Progress,
+    pub(super) content: &'a Content,
+    pub(super) rules: &'a Rules,
+}
+
+impl PopulationTurn for Population<'_> {
+    type Inputs = OwnerInputs;
+    type Candidate = Enemies;
+    type Deferred = Deferred;
+    type Refusal = Fault;
+
+    fn turn(
+        self,
+        offer: PopulationOffer,
+        inputs: &mut OwnerInputs,
+    ) -> Result<PopulationReceipt<Enemies, Deferred>, Fault> {
+        let position = offer.view.start;
+        let contact = self
+            .state
+            .enemy_contact(position, offer.contact_geometry(), self.content)?;
+        let running = Running {
+            presence: offer.view.presence,
+            contact: contact.as_ref(),
+        };
+        let mut enemies = self.state.enemies(
+            ((running, self.timing, position), self.clock, self.progress),
+            (self.content, self.rules),
+            (&mut inputs.random, &mut inputs.palette),
+        )?;
+        let blocking = enemies
+            .frame
+            .as_ref()
+            .map(|frame| frame.blocking.clone())
+            .unwrap_or_default();
+        let hit = enemies.contact.take();
+        let deferred = core::mem::take(&mut enemies.deferred);
+        Ok(PopulationReceipt {
+            owner: OwnerCandidate {
+                candidate: enemies,
+                deferred,
+            },
+            encounter: PopulationEncounter {
+                hit,
+                blocking: FrameStartBlocking(blocking),
+            },
+        })
+    }
+}
+
 impl Enemies {
-    pub(super) const fn contact(&self) -> Option<Contact> {
-        self.contact
+    pub(super) fn from_turn(
+        owner: Option<OwnerCandidate<Self, Deferred>>,
+        quake: effects::quake::State,
+    ) -> Self {
+        let Some(owner) = owner else {
+            return Self::none(quake);
+        };
+        Self {
+            deferred: owner.deferred,
+            ..owner.candidate
+        }
     }
 
     pub(super) fn shake_ridley(&mut self, actors_asked: effects::quake::ActorShake) {
@@ -196,7 +262,7 @@ impl Enemies {
         self.frame.as_ref().and_then(|frame| frame.flyby)
     }
 
-    pub(super) const fn none(quake: effects::quake::State) -> Self {
+    pub(super) fn none(quake: effects::quake::State) -> Self {
         Self {
             actors: None,
             frame: None,
@@ -205,9 +271,7 @@ impl Enemies {
             warning: None,
             vents: None,
             contact: None,
-            steam_hit: None,
-            doors: Vec::new(),
-            lights: None,
+            deferred: Deferred::default(),
             shaft: None,
             shaft_actors: None,
             quake,
@@ -271,10 +335,16 @@ impl State {
 }
 
 impl super::State {
-    pub(super) fn enemy_contact(&self, content: &Content) -> Result<Option<Her>, Fault> {
-        if self.station.ridley.is_none()
-            && self.station.vents.is_empty()
-            && self.station.escape_shaft.is_none()
+    fn enemy_contact(
+        &self,
+        position: Position,
+        geometry: ContactGeometry,
+        content: &Content,
+    ) -> Result<Option<Her>, Fault> {
+        if matches!(geometry, ContactGeometry::Withheld)
+            || (self.station.ridley.is_none()
+                && self.station.vents.is_empty()
+                && self.station.escape_shaft.is_none())
         {
             return Ok(None);
         }
@@ -285,8 +355,8 @@ impl super::State {
             .ok_or(Fault::Body(samus.pose))?;
         Ok(Some(Her {
             position: Pair {
-                x: samus.position.x.pixel(),
-                y: samus.position.y.pixel(),
+                x: position.x.pixel(),
+                y: position.y.pixel(),
             },
             body,
             protection: u16::from(self.health.protection.get()),
@@ -301,10 +371,10 @@ impl super::State {
         }
     }
 
-    pub(super) fn enemies(
+    fn enemies(
         &self,
-        ((running, timing), clock, progress): (
-            (Running<'_>, Timing),
+        ((running, timing, position), clock, progress): (
+            (Running<'_>, Timing, Position),
             super::frame::State,
             &session::progress::Progress,
         ),
@@ -316,12 +386,12 @@ impl super::State {
         let warning_ready = station.ridley_warning_ready();
         let start = FrameStart {
             her: Pair {
-                x: self.samus.movement.position.x.pixel(),
-                y: self.samus.movement.position.y.pixel(),
+                x: position.x.pixel(),
+                y: position.y.pixel(),
             },
-            presence: match running {
-                Running::Play(_) => HerPresence::InTheRoom,
-                Running::Passage => HerPresence::InPassage,
+            presence: match running.presence {
+                PlayerPresence::Ordinary(_) => HerPresence::InTheRoom,
+                PlayerPresence::Passage => HerPresence::InPassage,
             },
             progress: StationProgress {
                 stage: station.stage,
@@ -387,10 +457,9 @@ impl super::State {
             ridley_clock,
             warning: turns.warning,
             vents: Some(turns.vents),
-            lights: turns.lights,
             shaft: turns.shaft,
             shaft_actors: turns.overlay.filter(|_| station.escape_shaft.is_some()),
-            ..answered(actors, frame, quake)?
+            ..answered(actors, frame, quake, turns.lights)?
         })
     }
 }
@@ -399,6 +468,7 @@ fn answered(
     actors: StationActors,
     frame: ActorsFrame,
     quake: effects::quake::State,
+    lights: Option<Lights>,
 ) -> Result<Enemies, Fault> {
     let doors = frame
         .turns
@@ -438,8 +508,11 @@ fn answered(
     Ok(Enemies {
         actors: Some(actors),
         contact,
-        steam_hit,
-        doors,
+        deferred: Deferred {
+            doors,
+            lights,
+            steam_hit,
+        },
         frame: Some(frame),
         ..Enemies::none(quake)
     })
@@ -505,10 +578,7 @@ impl Turns<'_> {
     }
 
     const fn her(&self) -> Option<&Her> {
-        match self.running {
-            Running::Play(her) => her,
-            Running::Passage => None,
-        }
+        self.running.contact
     }
 }
 
@@ -677,7 +747,18 @@ impl super::State {
         let mut random = clock.drawn(passing.timing, passing.admitted.random);
         let mut palette = self.palette.clone();
         let mut enemies = self.enemies(
-            ((Running::Play(None), passing.timing), *clock, progress),
+            (
+                (
+                    Running {
+                        presence: PlayerPresence::Ordinary(ContactGeometry::Withheld),
+                        contact: None,
+                    },
+                    passing.timing,
+                    self.samus.movement.position,
+                ),
+                *clock,
+                progress,
+            ),
             (content, rules),
             (&mut random, &mut palette),
         )?;

@@ -46,7 +46,7 @@ pub use start::{NewGameBegins, StartContent};
 
 use crate::production::animation::AppearanceContent;
 use crate::production::content::MovementContent;
-use crate::production::room_loading::{self, LoadFault, Rooms};
+use crate::production::room_loading::{LoadFault, Rooms};
 use crate::production::shaft::LightsFault;
 use ::hud::{FrameOutputs, HerMap, HudPictures};
 use actors::ceres::{ElevatorLock, RidleyContent, RidleyPlacing};
@@ -57,7 +57,7 @@ use player::appearance::Figure;
 use player::health::PlayedFrame;
 use player::pose::Pose;
 use render::{PALETTE_SLOTS, Palettes};
-use rooms::doors::{Activity, ColourGroup, Doors, Scene};
+use rooms::doors::{Activity, ColourGroup, Doors, Exports};
 use serde::{Deserialize, Serialize};
 use station::Report as StationReport;
 use types::{Buttons, Item, Parity, Set};
@@ -256,6 +256,19 @@ struct Work<'a> {
     rules: &'a Rules,
 }
 
+struct OrdinaryCandidates {
+    player: samus::RoomTurn,
+    enemies: station::Enemies,
+    health: PlayedFrame,
+    inputs: station::OwnerInputs,
+}
+
+struct PassageCandidates {
+    exports: Exports,
+    enemies: station::Enemies,
+    inputs: station::OwnerInputs,
+}
+
 impl State {
     pub fn step(
         &mut self,
@@ -348,13 +361,10 @@ impl State {
         let inputs = turn.inputs;
         let Passing { timing, admitted } = turn.passing;
         let room = self.ordinary_room(inputs)?;
-        let mut random = clock.drawn(*timing, admitted.random);
-        let mut palette = self.palette.clone();
-        let (player, (mut enemies, health)) = self.play_actors_and_samus(
-            (turn, *clock, progress),
-            (content, rules),
-            (&mut random, &mut palette),
-        )?;
+        let candidates = self.play_actors_and_samus((turn, *clock, progress), (content, rules))?;
+        let (player, mut enemies, health) =
+            (candidates.player, candidates.enemies, candidates.health);
+        let (random, mut palette) = (candidates.inputs.random, candidates.inputs.palette);
         let mut her = player.report;
         let uploads = samus::tiles(&her, content)?;
         samus_picture::publish_suit_colours(&her, &content.owner_sets, &mut palette)?;
@@ -548,41 +558,48 @@ impl State {
             progress,
         ): (Frame<'_>, frame::State, &Progress),
         (content, rules): (&Content, &Rules),
-        (random, palette): (&mut shared_random::RandomSequence, &mut Palettes),
-    ) -> Result<(samus::RoomTurn, (station::Enemies, PlayedFrame)), Fault> {
+    ) -> Result<OrdinaryCandidates, Fault> {
         let locked = self.elevator_locked();
-        let at_start = if locked {
-            None
+        let player = if locked || self.station.pad_and_cover.holds_her() {
+            play::ScheduledTurn::Held
         } else {
-            self.enemy_contact(content)?
+            play::ScheduledTurn::Admitted(samus::MovingPlayer {
+                state: self,
+                inputs,
+                content,
+                rules,
+            })
         };
-        let enemies = self.enemies(
-            (
-                (station::Running::Play(at_start.as_ref()), passing.timing),
+        let turn = play::RunningCut {
+            population: play::ScheduledTurn::Admitted(station::Population {
+                state: self,
+                timing: passing.timing,
                 clock,
                 progress,
-            ),
-            (content, rules),
-            (random, palette),
-        )?;
-        let hit = enemies.contact();
-        let blocking = enemies
-            .frame
-            .as_ref()
-            .map(|frame| frame.blocking.clone())
-            .unwrap_or_default();
-        let played = (enemies, self.health_frame(hit, rules));
-        if locked || self.station.pad_and_cover.holds_her() {
-            Ok((samus::RoomTurn::held(&self.samus), played))
-        } else {
-            let energy = self.energy_the_hit_leaves(hit);
-            self.her_frame(
-                (inputs, &blocking),
-                samus::content(content, rules),
-                (hit, energy),
-            )
-            .map(|her| (her, played))
+                content,
+                rules,
+            }),
+            player,
+            start: self.samus.movement.position,
+            contact_geometry: (!locked).into(),
         }
+        .run(station::OwnerInputs {
+            random: clock.drawn(passing.timing, passing.admitted.random),
+            palette: self.palette.clone(),
+        })
+        .map_err(|refusal| match refusal {
+            play::RunningRefusal::Population(fault) | play::RunningRefusal::Player(fault) => fault,
+        })?;
+        let enemies = station::Enemies::from_turn(turn.population, self.quake);
+        let held = samus::RoomTurn::held(&self.samus);
+        let player = turn.player.unwrap_or(held);
+        let health = self.health_frame(turn.encounter.hit, rules);
+        Ok(OrdinaryCandidates {
+            player,
+            enemies,
+            health,
+            inputs: turn.inputs,
+        })
     }
 
     fn late_shaft_turn(
@@ -637,34 +654,17 @@ impl State {
             (ShaftPictureSink, FrontScrollSink),
         ),
     ) -> Result<Outputs, Fault> {
-        let mut random = clock.drawn(passing.timing, passing.admitted.random);
-        let mut before = self.palette.clone();
-        let early = self.brightening_actors(
-            (passing.timing, *clock, progress),
-            (content, rules),
-            (&mut random, &mut before),
-        )?;
-        let mut exports = self.passage_export(&before, passing, (content, rules))?;
-        let Scene {
-            her,
-            camera: view,
-            palettes: mut palette,
-            ..
-        } = exports.scene.clone();
-        let late = play::actors_after_door_report(&self.passage.doors, &exports.report);
-        let mut enemies = match (early, late) {
-            (Some(enemies), _) => enemies,
-            (None, play::ActorsAfterDoor::Opportunity) => self.enemies(
-                (
-                    (station::Running::Passage, passing.timing),
-                    *clock,
-                    progress,
-                ),
-                (content, rules),
-                (&mut random, &mut palette),
-            )?,
-            (None, play::ActorsAfterDoor::Held) => station::Enemies::none(self.quake),
-        };
+        let PassageCandidates {
+            mut exports,
+            mut enemies,
+            inputs:
+                station::OwnerInputs {
+                    mut random,
+                    mut palette,
+                },
+        } = self.passage_population(passing, (*clock, progress), (content, rules))?;
+        let her = exports.scene.her;
+        let view = exports.scene.camera;
         let mut drawn = self.samus.clone();
         drawn.movement.position = her;
         let jump_visit = play::passage_jump_history(
@@ -750,31 +750,44 @@ impl State {
         )
     }
 
-    fn passage_export(
+    fn passage_population(
         &self,
-        before: &Palettes,
         passing: &Passing,
+        (clock, progress): (frame::State, &Progress),
         (content, rules): (&Content, &Rules),
-    ) -> Result<rooms::doors::Exports, Fault> {
-        let arrival = self
-            .passage
-            .held()
-            .map(|through| room_loading::arrival(&content.rooms.world, through))
-            .transpose()
-            .map_err(Fault::Load)?;
-        Ok(self.passage.doors.clone().step(
-            passage::scene(&self.samus.movement, &self.camera, before),
-            &rooms::doors::Inputs {
-                doorway: arrival,
-                escape: self.escape_picture_context(),
-                ..passing.doors_inputs(
-                    passage::OUT_OF_PLAY,
-                    hud::countdown_begun(&self.hud),
-                    (&self.passage.room.music, content),
-                )
+    ) -> Result<PassageCandidates, Fault> {
+        let turn = play::PassageCut {
+            doors: &self.passage.doors,
+            work: passing.timing.work_begun,
+            fade: passing.timing.work_done,
+            start: self.samus.movement.position,
+            population: station::Population {
+                state: self,
+                timing: passing.timing,
+                clock,
+                progress,
+                content,
+                rules,
             },
-            &rules.doors,
-        ))
+            export: passage::ExportTurn {
+                state: self,
+                passing,
+                content,
+                rules,
+            },
+        }
+        .run(station::OwnerInputs {
+            random: clock.drawn(passing.timing, passing.admitted.random),
+            palette: self.palette.clone(),
+        })
+        .map_err(|refusal| match refusal {
+            play::PassageRefusal::Population(fault) | play::PassageRefusal::Export(fault) => fault,
+        })?;
+        Ok(PassageCandidates {
+            exports: turn.export,
+            enemies: station::Enemies::from_turn(turn.population, self.quake),
+            inputs: turn.inputs,
+        })
     }
 
     fn passage_quake(
@@ -792,26 +805,6 @@ impl State {
             quake::stop(&mut quake);
         }
         quake
-    }
-
-    fn brightening_actors(
-        &self,
-        (timing, clock, progress): (Timing, frame::State, &Progress),
-        (content, rules): (&Content, &Rules),
-        (random, palette): (&mut shared_random::RandomSequence, &mut Palettes),
-    ) -> Result<Option<station::Enemies>, Fault> {
-        if !self.passage.doors.brightening()
-            || play::admitted_brightening_turns(timing.work_begun, timing.work_done).next()
-                != Some(play::BrighteningTurn::Actors)
-        {
-            return Ok(None);
-        }
-        self.enemies(
-            ((station::Running::Passage, timing), clock, progress),
-            (content, rules),
-            (random, palette),
-        )
-        .map(Some)
     }
 
     fn passage_pad(
