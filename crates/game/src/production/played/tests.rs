@@ -193,14 +193,17 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
             phase: effects::quake::QuakePhase(0),
             shake: None,
         },
-        frame: frame::State {
-            count: FrameCount(0),
-            finished_frames: 0,
-            random: shared_random::RandomSequence {
-                number: shared_random::RandomNumber(0),
-            },
-        },
         arrival: arrival::State::PLAYING,
+    }
+}
+
+pub(super) fn clock() -> frame::State {
+    frame::State {
+        count: FrameCount(0),
+        finished_frames: 0,
+        random: shared_random::RandomSequence {
+            number: shared_random::RandomNumber(0),
+        },
     }
 }
 
@@ -504,11 +507,11 @@ pub(super) fn play(
     held: types::Buttons,
     ceres: Stage,
 ) -> Result<Outputs, Fault> {
-    play_with(state, &content(), held, ceres)
+    play_with((state, &mut clock()), &content(), held, ceres)
 }
 
 pub(super) fn play_with(
-    state: &mut State,
+    (state, clock): (&mut State, &mut frame::State),
     content: &Content,
     held: types::Buttons,
     ceres: Stage,
@@ -516,7 +519,7 @@ pub(super) fn play_with(
     let mut room_video = super::room_video::RoomVideo::default();
     state.station.stage = ceres;
     state.step(
-        &mut room_video,
+        (&mut room_video, clock),
         Frame {
             inputs: &inputs(held),
             passing: &passing(),
@@ -554,6 +557,7 @@ pub(super) fn passing() -> Passing {
 
 #[test]
 fn each_falling_frame_leaves_the_camera_at_her_new_remembered_centre() {
+    let mut clock = clock();
     let mut room_video = super::room_video::RoomVideo::default();
     let mut state = state(Vec::new());
     state.samus.movement.vertical.speed = Wrapping(0x1_4000);
@@ -564,7 +568,7 @@ fn each_falling_frame_leaves_the_camera_at_her_new_remembered_centre() {
         assert_eq!(state.camera.seen(), before);
         state
             .step(
-                &mut room_video,
+                (&mut room_video, &mut clock),
                 Frame {
                     inputs: &input,
                     passing: &passing(),
@@ -582,18 +586,19 @@ fn each_falling_frame_leaves_the_camera_at_her_new_remembered_centre() {
 
 #[test]
 fn two_finished_room_frames_draw_twice_and_wrap_their_own_counters() {
+    let mut clock = clock();
     let mut room_video = super::room_video::RoomVideo::default();
     let mut state = state(Vec::new());
-    state.frame.count = FrameCount(254);
-    state.frame.finished_frames = u16::MAX;
-    let mut sequence = state.frame.random;
+    clock.count = FrameCount(254);
+    clock.finished_frames = u16::MAX;
+    let mut sequence = clock.random;
     let content = content();
     let input = inputs(types::Buttons::default());
     for (hud_count, finished) in [(255, 0), (0, 1)] {
         shared_random::advance_random(&mut sequence);
         state
             .step(
-                &mut room_video,
+                (&mut room_video, &mut clock),
                 Frame {
                     inputs: &input,
                     passing: &passing(),
@@ -603,14 +608,15 @@ fn two_finished_room_frames_draw_twice_and_wrap_their_own_counters() {
                 &rules(),
             )
             .unwrap();
-        assert_eq!(state.frame.count.0, hud_count);
-        assert_eq!(state.frame.finished_frames, finished);
-        assert_eq!(state.frame.random, sequence);
+        assert_eq!(clock.count.0, hud_count);
+        assert_eq!(clock.finished_frames, finished);
+        assert_eq!(clock.random, sequence);
     }
 }
 
 #[test]
 fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
+    let mut clock = clock();
     let mut room_video = super::room_video::RoomVideo::default();
     use player::movement::JumpButton;
     use types::{Buttons, button::JUMP};
@@ -635,7 +641,7 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     passing.timing.publishes = false.into();
     state
         .step(
-            &mut room_video,
+            (&mut room_video, &mut clock),
             Frame {
                 inputs: &inputs(Buttons::default()),
                 passing: &passing,
@@ -653,7 +659,7 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     passing.timing.work_begun = false.into();
     state
         .step(
-            &mut room_video,
+            (&mut room_video, &mut clock),
             Frame {
                 inputs: &inputs(JUMP),
                 passing: &passing,
@@ -672,7 +678,7 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     input.pressed = Buttons::default();
     state
         .step(
-            &mut room_video,
+            (&mut room_video, &mut clock),
             Frame {
                 inputs: &input,
                 passing: &passing,
@@ -715,6 +721,7 @@ fn grounded() -> State {
 
 #[test]
 fn fresh_jump_still_selects_takeoff_when_the_last_draw_held_jump() {
+    let mut clock = clock();
     let mut room_video = super::room_video::RoomVideo::default();
     use player::pose::Action;
     use types::button::JUMP;
@@ -722,7 +729,7 @@ fn fresh_jump_still_selects_takeoff_when_the_last_draw_held_jump() {
     let mut state = grounded();
     state
         .step(
-            &mut room_video,
+            (&mut room_video, &mut clock),
             Frame {
                 inputs: &inputs(JUMP),
                 passing: &passing(),
@@ -739,6 +746,7 @@ fn fresh_jump_still_selects_takeoff_when_the_last_draw_held_jump() {
 
 #[test]
 fn armed_jump_is_spent_before_the_active_draw_counts() {
+    let mut clock = clock();
     let mut room_video = super::room_video::RoomVideo::default();
     use player::movement::{FrameBefore, JumpHeld};
     use player::pose::Action;
@@ -753,7 +761,7 @@ fn armed_jump_is_spent_before_the_active_draw_counts() {
     input.pressed = Buttons::default();
     state
         .step(
-            &mut room_video,
+            (&mut room_video, &mut clock),
             Frame {
                 inputs: &input,
                 passing: &passing(),
@@ -792,6 +800,7 @@ fn production_restores_a_room_and_advances_without_the_original_owner() {
     let mut live = Production::admit_scene_state(
         crate::State {
             mode: Some(crate::ModeState::Played(Box::new(room))),
+            frame_clock: Some(clock()),
             video: Some(crate::VideoState::Room(Box::default())),
             ..crate::State::default()
         },

@@ -1,12 +1,13 @@
 use super::{Approach, CheckpointStep, DoorCase, Motion, Transition, cell, position, replace};
 use crate::replay::authored_rooms::{load, loader};
 use game::production::played::room_video::RoomVideo;
-use game::production::played::{self, Inputs};
+use game::production::played::{self, Inputs, frame::State as FrameClock};
 use rooms::doors::{Doors, Passage, Phase};
 use types::{Heading, Pair, Parts, button};
 
 struct Scenario {
     source: played::State,
+    clock: FrameClock,
     content: played::Content,
     rules: played::Rules,
     input: Inputs,
@@ -41,10 +42,14 @@ impl Scenario {
         }
     }
 
-    fn step(&self, state: &mut played::State, room_video: &mut RoomVideo) -> played::Outputs {
+    fn step(
+        &self,
+        state: &mut played::State,
+        owners: (&mut RoomVideo, &mut FrameClock),
+    ) -> played::Outputs {
         state
             .step(
-                room_video,
+                owners,
                 played::Frame {
                     inputs: &self.input,
                     passing: &passing(),
@@ -76,7 +81,8 @@ impl Scenario {
 
     fn observe(&self, case: &DoorCase, state: &mut played::State, expected: &Transition) {
         let mut room_video = RoomVideo::default();
-        let output = self.step(state, &mut room_video);
+        let mut clock = self.clock;
+        let output = self.step(state, (&mut room_video, &mut clock));
         let movement = output.movement.unwrap();
         let reached: Vec<_> = movement
             .reached
@@ -110,25 +116,27 @@ impl Scenario {
         };
         let mut turns = 0_u16;
         while turns < 1024 && !scope(state) {
-            self.step(state, &mut room_video);
+            self.step(state, (&mut room_video, &mut clock));
             turns = turns.saturating_add(1);
         }
         assert_ne!(turns, 1024, "played passage did not offer placement");
-        self.placement(case, (state, &mut room_video), expected);
+        self.placement(case, (state, &mut room_video, &mut clock), expected);
     }
 
     fn placement(
         &self,
         case: &DoorCase,
-        (live, video): (&mut played::State, &mut RoomVideo),
+        (live, video, clock): (&mut played::State, &mut RoomVideo, &mut FrameClock),
         expected: &Transition,
     ) {
         let before = live.camera.seen();
         let view_at_placement = live.camera.position();
         let mut restored = self.restore(live);
         let mut restored_video = video.clone();
-        let same_output = self.step(live, video) == self.step(&mut restored, &mut restored_video);
-        let same_state = restored == *live && restored_video == *video;
+        let mut restored_clock = *clock;
+        let same_output = self.step(live, (video, clock))
+            == self.step(&mut restored, (&mut restored_video, &mut restored_clock));
+        let same_state = restored == *live && restored_video == *video && restored_clock == *clock;
         assert!(
             same_output && same_state,
             "restored turn produces the same placement"
@@ -181,8 +189,10 @@ impl Scenario {
         );
         let mut placed = self.restore(live);
         let mut placed_video = video.clone();
-        let same_output = self.step(live, video) == self.step(&mut placed, &mut placed_video);
-        let same_state = placed == *live && placed_video == *video;
+        let mut placed_clock = *clock;
+        let same_output = self.step(live, (video, clock))
+            == self.step(&mut placed, (&mut placed_video, &mut placed_clock));
+        let same_state = placed == *live && placed_video == *video && placed_clock == *clock;
         assert!(
             same_output && same_state,
             "restored turn continues from the placed body"
@@ -230,7 +240,8 @@ fn passing() -> played::passage::Passing {
 }
 
 pub(crate) fn run(case: &DoorCase) {
-    let (mut source, content, rules, mut input, hud) = crate::replay::played::authored_play();
+    let (mut source, clock, content, rules, mut input, hud) =
+        crate::replay::played::authored_play();
     source.station.actors.leave();
     source.station.vents.clear();
     source.station.warning = None;
@@ -242,6 +253,7 @@ pub(crate) fn run(case: &DoorCase) {
     input.pressed = button::RIGHT;
     let mut scenario = Scenario {
         source,
+        clock,
         content,
         rules,
         input,
