@@ -1,11 +1,9 @@
-use std::collections::BTreeMap;
-
 use super::look::SpriteLook;
 use super::order::SpriteFrameOrder;
 use super::plane::{PlaneSpot, SpriteDecodedPlace, spot};
 use super::request::SpriteDrawRequest;
 use crate::budget::{
-    self, Draw, HiddenSlots, Pieces, Placement, Placing, Rules, SlotIndex, SlotsUsed, begin_frame,
+    self, Draw, HiddenSlots, Pieces, Placement, Placing, Rules, SlotsUsed, begin_frame,
     finish_frame,
 };
 
@@ -37,22 +35,6 @@ pub struct SpriteFrame {
     pub unshown: Vec<SpriteUnshown>,
     pub refused: Vec<SpriteRequestIndex>,
     pub hidden: Option<HiddenSlots>,
-}
-
-impl SpriteFrame {
-    #[must_use]
-    pub fn survivors(&self) -> BTreeMap<SlotIndex, &SpritePlacedPiece> {
-        let mut last_writes = BTreeMap::new();
-        for piece in &self.pieces {
-            if let Placement::Slot(slot) = piece.placement {
-                last_writes.insert(slot, piece);
-            }
-        }
-        if let Some(hidden) = self.hidden {
-            last_writes.retain(|slot, _| !(hidden.first..=hidden.last).contains(slot));
-        }
-        last_writes
-    }
 }
 
 #[must_use]
