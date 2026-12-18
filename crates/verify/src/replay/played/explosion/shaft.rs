@@ -28,25 +28,25 @@ pub(crate) fn interrupted(record: &FrameRecord) -> Result<bool, Outcome> {
                 && nmi.interrupted_pc == 0x0080_82ce))
 }
 
-pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(Shaft, Content), Outcome> {
+pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(game::State, Content), Outcome> {
     let image = crate::replay::cartridge::open(path)?;
     let assets = crate::replay::cartridge::from_rom(&image)?;
     let rom = image.lorom();
     let format = Format(assets.save.clone());
     let figures = assets.looks.clock.clone();
     let entry = blackout::Entry::from(interrupted(record)?);
-    let mut blackout = blackout::seed::read(record, rom, &format, entry)?;
+    let (mut blackout, mut video) = blackout::seed::read(record, rom, &format, entry)?;
     let hud = blackout::hud::admit(record, &assets.screens, &mut blackout)?;
-    blackout::standing::prepare_art(record, &mut blackout, rom, entry)?;
+    blackout::standing::prepare_art(record, &mut video, rom, entry)?;
     let standing = assets.standing_samus.clone();
-    blackout.video = Box::new(game::exact::encode::dma::with_snapshot(
-        *blackout.video,
+    video = Box::new(game::exact::encode::dma::with_snapshot(
+        *video,
         record.ppu.dma.map(crate::replay::landing_site::channel),
     ));
-    blackout.video.batch.fixed_colour =
+    video.batch.fixed_colour =
         crate::replay::landing_site::queued_colour(record)?.map(game::state::video::ColourWrite);
-    setup_scroll(&mut blackout.video.batch.registers.scroll, record)?;
-    let raster_opening = raster_opening(record, blackout.video.dma(), rom)?;
+    setup_scroll(&mut video.batch.registers.scroll, record)?;
+    let raster_opening = raster_opening(record, video.dma(), rom)?;
     let (placement, entry_door, area, maps, shadow) = carry::room(record)?;
     let shaft = Shaft {
         blackout,
@@ -68,12 +68,26 @@ pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(Shaft, Content)
         raster_opening,
         departure: departure_content(&assets),
     };
-    Ok((shaft, assets))
+    Ok((world(shaft, video), assets))
 }
 
-pub(crate) fn admit_owned(shaft: Shaft, assets: Content, cut: u64) -> Result<Production, Outcome> {
-    Production::admit_scene(
-        game::ModeState::Escape(Box::new(State::Shaft(Box::new(shaft)))),
+pub(crate) fn world(shaft: Shaft, video: Box<game::state::video::Video>) -> game::State {
+    game::State {
+        mode: Some(game::ModeState::Escape(Box::new(State::Shaft(Box::new(
+            shaft,
+        ))))),
+        video: Some(video),
+        ..game::State::default()
+    }
+}
+
+pub(crate) fn admit_owned(
+    world: game::State,
+    assets: Content,
+    cut: u64,
+) -> Result<Production, Outcome> {
+    Production::admit_scene_state(
+        world,
         SceneContent::Escape(Box::new(assets)),
         game::production::Rules::default(),
     )
@@ -124,26 +138,17 @@ pub(crate) fn check(
         current,
         cut,
     } = observed;
+    let video = production
+        .video()
+        .ok_or_else(|| data_failure(Some(cut), "shaft publication"))?;
     if explosion::pending(current)? || explosion::pending(previous)? {
-        let shaft = production
-            .blackout()
-            .ok_or_else(|| data_failure(Some(cut), "shaft publication"))?;
-        super::super::room_video::compare_shaft_bg2_scroll(&shaft.video, current, cut)?;
+        super::super::room_video::compare_shaft_bg2_scroll(video, current, cut)?;
     }
     let disable_interrupts = output
         .requests
         .contains(&owner::Request::DisableShaftInterrupts);
-    let shaft = if disable_interrupts {
-        Some(
-            production
-                .blackout()
-                .ok_or_else(|| data_failure(Some(cut), "shaft publication"))?,
-        )
-    } else {
-        None
-    };
-    if let Some(shaft) = shaft {
-        let actual = shaft.video.memory.vram.as_slice();
+    if disable_interrupts {
+        let actual = video.memory.vram.as_slice();
         let native = current.vram.as_ref();
         let mut words = (0x6060..0x6080).chain(0x60e0..0x6100).chain(0x6140..0x6180);
         if let Some(word) = words.find(|&word| actual.get(word) != native.get(word)) {
@@ -164,9 +169,8 @@ pub(crate) fn check(
         &blackout::hud::expected(previous, current)?,
         &blackout::hud::actual(production, &output.regular_publication)?,
     )?;
-    if let Some(shaft) = shaft
-        && let Some(i) = shaft
-            .video
+    if disable_interrupts
+        && let Some(i) = video
             .dma()
             .iter()
             .zip(current.ppu.dma.map(crate::replay::landing_site::channel))

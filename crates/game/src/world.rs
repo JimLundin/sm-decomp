@@ -10,6 +10,7 @@ pub struct State {
     pub progress: Option<session::progress::Progress>,
     pub projectiles: Option<Box<projectiles::State>>,
     pub audio: Option<Box<sound::State>>,
+    pub video: Option<Box<crate::state::video::Video>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

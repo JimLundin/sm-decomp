@@ -720,6 +720,11 @@ pub struct Video {
 
 impl Video {
     #[must_use]
+    pub(crate) fn has_vram(&self) -> bool {
+        self.memory.vram.len() == VRAM_WORDS
+    }
+
+    #[must_use]
     pub const fn dma(&self) -> &[DmaChannel; DMA_CHANNELS] {
         &self.dma
     }
