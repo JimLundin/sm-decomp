@@ -8,6 +8,7 @@ mod passage_jump;
 mod passage_load;
 mod passage_population;
 mod population;
+mod room_admission;
 mod room_work;
 mod running_frame;
 mod running_population;
@@ -28,6 +29,7 @@ pub use population::{
     PopulationHit, PopulationOffer, PopulationOpportunity, PopulationReceipt, PopulationTurn,
     PopulationView,
 };
+pub use room_admission::{PadHold, RoomLock, RoomPlayerAdmission, passage_pad};
 pub use room_work::{
     RoomCounts, RoomPreparation, RoomSequences, RoomTurn, RoomWork, SelectedSystems,
 };
