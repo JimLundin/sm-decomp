@@ -120,6 +120,17 @@ impl RoomAdmission {
         )
     }
 
+    pub fn restore_production(
+        &self,
+        saved: &SavedProduction,
+    ) -> Result<Production, AdmissionFault> {
+        Production::restore(
+            saved,
+            context_content(Arc::new((*self.content).clone())),
+            context_rules(Arc::new((*self.rules).clone())),
+        )
+    }
+
     pub fn restore(&self, saved: &SavedProduction) -> Result<RoomSnapshot, AdmissionFault> {
         let world = Production::restore_admitted(saved, &self.context())?;
         room_snapshot(*world)
