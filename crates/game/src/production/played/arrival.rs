@@ -2,11 +2,11 @@ use super::passage::{Passing, Timing};
 use super::{Content, Fault, Outputs, Rules, frame};
 use crate::production::scene_mode;
 use actors::ceres::PadAndCover;
+use flow::modes::Mode;
 use rooms::doors::Finishing;
 use scenes::arrival::state::{ArrivalStage, ArrivalState, StatusBarWait};
 use scenes::arrival::{ArrivalScene, LoadingNews, Start};
 use serde::{Deserialize, Serialize};
-use session::modes::Mode;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct State {

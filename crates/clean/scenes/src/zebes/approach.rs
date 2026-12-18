@@ -5,7 +5,8 @@ use types::Fixed;
 
 use crate::hold::Rules;
 use crate::zebes::hold;
-use crate::zebes::state::{ZebesStage, ZebesState, ZebesView};
+use crate::zebes::state::{ZebesStage, ZebesState};
+use render::CinematicView;
 
 const SHIFT_Y: Fixed = num::Wrapping(8_192);
 const SHIFT_X_APPROACHING: i32 = -32_768;
@@ -52,7 +53,7 @@ pub fn leftward(state: &mut ZebesState, rules: Rules) {
     if zoom.get() < VANISH_ZOOM {
         state.pose.zoom = zoom.shifted(LEFTWARD_ZOOM_STEP);
     } else {
-        state.view = ZebesView::SpritesOnly;
+        state.view = CinematicView::SpritesOnly;
         state.stage = hold::hold_begins(rules);
     }
 }

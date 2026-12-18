@@ -1,6 +1,6 @@
 use super::{Answers, Fault, FrameReport, Screen, Screens, Session};
 use super::{file_select, options, title};
-use session::modes::{Mode, next_mode};
+use flow::modes::{Admission, FirstWork, Mode, hand_on};
 
 impl Screens {
     pub(super) fn step(
@@ -24,26 +24,34 @@ impl Screens {
             (Screen::FileSelect(state), Mode::Options) => {
                 options::begin(&state, work, answers)?.ok_or(Fault::ModeEnd)?
             }
-            (Screen::Options(state), Mode::Options) => options::step(state, work, answers)?,
+            (Screen::Options(state), Mode::Options) => options::step(state, work)?,
             (Screen::Intro(state), Mode::Intro) => {
                 state.step((work, self.counts.finished_frames), context, answers)?
             }
             _ => return Err(Fault::ModeEnd),
         };
         let counts = self.counts.after(stepped.finished, stepped.drawn);
-        let mode = next_mode(active, stepped.end).unwrap_or(active);
-        let ceres_flight = if mode == Mode::FlightToCeres {
-            Some(crate::production::played::flight::Journey::start(
-                counts.before_room(),
-            ))
-        } else {
-            None
+        let carried = scenes::flight::HandOn {
+            finished: scenes::blackout::FinishedPasses(counts.finished_frames),
+            random: counts.random,
         };
-        let next_owner = if mode != stepped.screen.kind() && ceres_flight.is_none() {
-            Some(mode)
-        } else {
-            None
-        };
+        let transition = stepped
+            .end
+            .map(|end| hand_on(active, end, carried).ok_or(Fault::ModeEnd))
+            .transpose()?;
+        let mode = transition
+            .as_ref()
+            .filter(|handoff| handoff.opportunity.admission == Admission::ReportCut)
+            .map_or(active, |handoff| handoff.owner);
+        let following_cut =
+            transition.filter(|handoff| handoff.opportunity.first_work == FirstWork::FollowingCut);
+        let ceres_flight = following_cut
+            .as_ref()
+            .filter(|handoff| handoff.owner == Mode::FlightToCeres)
+            .map(|handoff| crate::production::played::flight::Journey::from_intro(handoff.entry));
+        let next_owner = following_cut
+            .map(|handoff| handoff.owner)
+            .filter(|owner| *owner != stepped.screen.kind() && ceres_flight.is_none());
         let screens = Self {
             next_owner,
             screen: stepped.screen,

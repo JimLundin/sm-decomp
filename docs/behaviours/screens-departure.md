@@ -1,8 +1,11 @@
 # From the elevator to the Landing Site
 
-Mechanisms: render::colour_effects, render::palette
+Area crate: `flow`, module `modes`.
 
-Vectors: [screens-departure.toml](../../scenarios/vectors/screens-departure.toml).
+Mechanisms: render::cinematic, render::colour_effects, render::palette
+
+Vectors: [screens-departure.toml](../../scenarios/vectors/screens-departure.toml) and
+[flow-handoffs.toml](../../scenarios/vectors/flow-handoffs.toml).
 
 ## Header
 
@@ -53,6 +56,40 @@ The flight asks for the Landing Site load only on a cut that finishes
 ([screens-zebes](screens-zebes.md) `LandingSiteLoadBegins`; a stalled cut sends nothing), so
 Loading always begins with new work and the load can open. Loading without new work, where every
 cut is refused [D-loader-waits], is a state a caller can set but a run never reaches.
+
+### Scheduling and exchanges in flow
+
+These are the [mode](modes.md) rows for departure. Keep the existing rule IDs and evidence
+as scheduling moves into `flow::modes`.
+
+| Exchange | Receiving type or entry |
+| --- | --- |
+| Blackout dispatch | `flow::modes::ModeEnd::StationDispatched` (moved). Its producer supplies `scenes::blackout::DepartureHandoff` data. `scenes::explosion::HandOn` (add) receives the route, completed count, subtitles, last published colours and sprites, and carried Health. |
+| Station display | `render::CinematicView` receives the opening selection, moved from `scenes::zebes::ZebesView`. Keep its variants and serialized names. Zebes can re-export the same type. The scene supplies its finished picture. |
+| Station end | `flow::modes::ModeEnd::ZebesFlightReady` (moved), from the existing station exit report. `scenes::zebes::HandOn` (add) receives the inherited run and destination. |
+| Flight end | `flow::modes::ModeEnd::LandingLoadReady` (moved), from `scenes::zebes::LandingHandoff`. `rooms::LandingLoadEntry` (add) receives `rooms::NamedStart` and `Option<types::DoorwayId>`. |
+| Clock | `scenes::cut::CutEnd` describes whether a cut finished. The scene reports the count in `scenes::blackout::FinishedPasses`; T1 supplies finished work, including the two frames in station setup. |
+| Random beats | `shared_random::RandomSequence` advances once when flow issues a draw, using the existing sequence rule. |
+| Capacity and refill | `session::progress` carries energy capacity. `player::health::State` receives capacity through its refill operation and owns play start. |
+| Inherited appearance | The receiving Zebes entry gets `render::Palette`, `render::colour_effects::ColourEffectsState` and the last published sprite picture as the receiver's opaque picture value. |
+
+The departure selector receives observations before issuing any work. The runner supplies
+whether an opportunity begins new work and later reports its completion. The station
+producer classifies its current observable phase as Dark, Setup or Running before work,
+or offers the carried hand-on from its last cut. The last station cut publishes the
+station's final picture and ends with the report that flight is ready. The next cut
+begins with that hand-on pending. Its cut-start observation selects both who takes
+the cut and the opening view. The flight starts only on that following opportunity.
+Flight supplies its load request after its own work. Loader offers Open or Continue
+as its pending work requires.
+These are the existing cut observations in `flow::modes` when the departure rows move.
+Calling code translates producer outputs to those observations. The selector can be
+tested with fixture reports and never inspects a concrete scene state.
+
+Departure accepts named Health and the published sprite picture. It does not inspect either.
+Its receiver types carry that picture opaquely so selecting work and routing
+the last picture do not depend on a particular sprite representation or on game. The
+platform keeps the existing picture losslessly across the integration boundary.
 
 ### SceneTakesTheCut
 - kind: Timing
@@ -115,19 +152,46 @@ cut is refused [D-loader-waits], is a state a caller can set but a run never rea
 - the station in its dark opening → the entry door stays as the blackout left it [R-dark-243].
 - checked: oracle (R-setup-251, R-dark-243); constructed (D-flight-starts, D-loader-opens)
 
+### StationDisplay
+- kind: output and timing
+- summary: the station opens in darkness, prepares its plane and sprites while blank, and
+  then publishes its scene pictures.
+- switch: Fixed
+- During the dark opening, the display stays black with its carried view. Dark work
+  selects no new view [R-dispatch-242, R-dark-243, D-view-dark].
+- At the start of a setup cut, select `ShipAndSprites` with no secondary
+  layers. The screen remains blank, including on unfinished setup cuts. A completed
+  setup cut can publish the scene's prepared picture while the scene still holds blank
+  [R-setup-251, R-setup-283, D-view-setup-holds, D-view-setup-finishes].
+- Running station work selects no opening view. Finished work publishes the picture the
+  station supplies, including its light. Unfinished work leaves the last picture
+  in place [D-view-running, D-view-running-holds].
+- The first flight work after the station hands on to the Landing Site selects the
+  flight's `MosaicPage` and sprites before the flight's picture appears. A
+  refused destination leaves display selection and publication unchanged
+  [R-flight-1005, D-view-flight, D-view-refused].
+- checked: oracle (R-dispatch-242, R-dark-243, R-setup-251, R-setup-283,
+  R-stall-306, R-stall-333, R-flight-1005, R-flight-1014);
+  constructed (the seven display vectors).
+
 ## Source references
 
-- [src/departure/outcome.rs](../../crates/clean/scenes/src/departure/outcome.rs)
+- [src/modes/departure/outcome.rs](../../crates/clean/flow/src/modes/departure/outcome.rs)
   - `CinematicRandomDraws` (`RandomDraw`)
   - `SceneTakesTheCut` (`CutTaken`)
-- [src/departure/take.rs](../../crates/clean/scenes/src/departure/take.rs)
+- [src/modes/departure/take.rs](../../crates/clean/flow/src/modes/departure/take.rs)
   - `CinematicRandomDraws` (module, `flight_frame`, `station_draw`)
   - `EntryDoorForgotten` (module, `entry_door_kept`)
-  - `SceneTakesTheCut` (module, `flight_starts`, `flight_takes`, `loader_accepted`, `loader_cut`,
-    `next_cut_after`, `scene_cut`, `station_takes`, `take_cut`)
-- [clean/scenes/src/departure/state.rs](../../crates/clean/scenes/src/departure/state.rs)
-  - `EntryDoorForgotten` (`EntryDoor`)
+  - `SceneTakesTheCut` (`finish_scene_cut`, `flight_starts`, `flight_takes`,
+    `loader_accepted`, `next_cut_after`, `station_takes`, `take_loader_cut`)
+- [clean/flow/src/modes/departure/state.rs](../../crates/clean/flow/src/modes/departure/state.rs)
+  - `EntryDoorForgotten` (`DepartureState::entry_door`)
   - `SceneTakesTheCut` (`DepartureScene`, `DepartureState::dispatched`)
+- [schedule.rs](../../crates/clean/flow/src/modes/departure/schedule.rs)
+  - `SceneTakesTheCut` (`schedule_scene_cut`, `station_observed`)
+  - `StationDisplay` (`ScheduledCut::station_display`)
+- [display.rs](../../crates/clean/flow/src/modes/departure/display.rs)
+  - `StationDisplay` (`StationDisplay::of_station`, `StationDisplay::publication`)
 - [game/src/production/played/departure.rs](../../crates/game/src/production/played/departure.rs)
   - `CinematicRandomDraws` (`Run::scene_cut`)
   - `SceneTakesTheCut` (`Fault::Timing`, `Run::load`, `Run::scene_cut`, `hands_on`)

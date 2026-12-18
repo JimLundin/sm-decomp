@@ -70,39 +70,54 @@ A model that leaves PowerOn in place holds 270 of 15,196. Delaying the intro rep
 differs at 7512. This comparison supplies scene report timing. Production replay still needs
 to prove the live scene producers and the complete receipt.
 
-## Connected running order
-The running vectors name the lock row `chain-any-0003-DFD7` as Ceres running.
+## Flow migration and saved routes
 
-Observer, integrator and gate material. Keep this section outside the export.
+The options and save-file authorities are [OptionsBegins and OptionsLeave][opts] and
+[StartRoute](save-files.md#startroute). For Intro the last options fade is 567 and the
+joining pass is 568. The InPlay choice enters the start path immediately without the fade;
+the bank note distinguishes entering that path on the press from the subsequent dispatch.
+Escape's saved restart enters the station explosion directly, without an elevator dispatch.
+Its saved entry and starting values have no witness here. Saved Ceres entry differs from
+the witnessed entry after a flight, even though both run Arrival. Saved normal play enters
+the saved room, with no passage through Ceres. Unknown destinations are a constructed
+Unsupported edge at options admission. The original menu path for unknown destinations
+is outside the compared scope. File select again and controller settings are separate
+options exits and have no flow vectors in this migration.
 
-- Bank [82](https://patrickjohnston.org/bank/82), page SHA-256
-  `a925e5aca5ee4596616fad8ff0c3f628bc86451ab583bb704a26f5ac412417f6`.
-  Samus current-state handler at $82:8B58, before contact/enemy work and the new-state
-  handler at $82:8B69. Scrolling is at $82:8B8A, drawing at $82:8B98. In bank 90,
-  $90:A404..A419 checks the contact qualifiers and $90:E73B advances the live clip.
-  See the Appearance decode for the carried clip cues and Movement decode for the early
-  map read. The native turn never calls a pure Appearance look-ahead as a separate turn.
-- The authenticated packets `connected-ordinary-v1` and `connected-run-slope-v1` supply
-  current snapshots and their hashes. evidence.py checks all 227 member hashes and
-  compares position ($0AF6..0AFC) and playhead ($0A94/96) over the 25 consecutive cuts.
-  Previous position at Movement, previous playhead at Contact and Animation, and completed
-  position at Camera each agree 25/25. Previous position substituted at Camera agrees 0/25.
-  This establishes what each consumer reads. It cannot establish Appearance before Camera
-  as a data dependency when joined through a completed Movement result.
-- The existing 9-cut witness compares 153 fields and 36 outputs and restores 9 times.
-  Its extra publication test reports five holds, four advances, wrap at 14 and a single
-  Contact at 10 with graphics and Footstep offer. Audio delivery is outside this case.
-  The 16-cut witness compares 272 fields and 64 outputs and restores 16 times. The
-  indexed case retains its authentic conditions and the stale-Run fault at 141.
-- The early-map fixture compares both axes, complete exploration and 15 cells at 79 and
-  80. Early versus completed position differs only at 79. This is the existing
-  wrong-sample fault witness, not evidence that a whole HUD turn has to run before
-  Appearance. At 79 the case compares all selected carried owners, at 80 only the map.
-  Preserve each cut's admitted producers and present output mask.
-- The schedule is the model's typed output. Keep the scope admission, unauthorised-input
-  refusal and candidate commit in game. A pure lookup against carried Appearance can
-  run before Movement; the live appearance state advances only once. Begin with the
-  existing scopes and receipts, include checkpoint restoration, and run the existing
-  map-position mutant after imports. Plant a stale camera-input fault and require a
-  first-camera-field difference in the running window. A pure permutation of independent
-  consumers would be a poor fault control.
+The table moves under the existing `modes` registry ID. Once the flow crate exists,
+change the `crate` for both `modes` and `screens-departure` to `flow`, keeping their
+IDs and transition/departure vector values. The root's mechanical registry change
+also moves `RunningFrame` and its six vectors to a dedicated registered session model
+so the session check continues to run until #1025 takes it into play. The tools give
+each registry model one crate. The observer branch keeps the existing spec, registry
+and harness associations until the crates and tests move together. The new
+flow-handoffs file is for the confined flow harness.
+
+The mode cut observations are separate from the partly constructed receiving values.
+The first Intro setup work is cut 1 of `any-intro-0568`. Its entry at cut 0 is already
+admitted. The first flight setup work is cut 1 of `any-fly-to-ceres`, after the end
+on its cut 0. The first room work follows the final arrival fade at 8537. The reach
+at 13236 still contains ordinary room work; the subsequent locked pass is the first
+Blackout-owned work. See [the opening join][intro], [flight setup][flight],
+[PlayBegins][arrival], and [LockedRoomPass][blackout]. Receiver tokens in the vectors
+are constructed and do not stand in for a comparison of the real constructed State.
+
+Decision 47 allows the runner to compose scenes and play. The mode-selection and work
+routing contract can be tested with an opaque carried value. It should not require
+constructing a real intro scene or room. The concrete receiving Intro payload attaches
+at the scene boundary as `scenes::intro::HandOn`. A typed enum of every scene's payload
+inside the selector would bind it to individual scene entry shapes. The gate should
+review the entry bridge and the #1193(c) runner together before integration.
+
+## Migration receipt
+
+At naming tip `feee53a776ea3220ba6003461ac183015aecb9d4`, the existing played report
+holds 15,196 cuts and reaches expected Unsupported at cut 15,197 with no first
+deviation. Detail SHA-256:
+`50004880060bf76b3e7904a919e22888e1c0dfa9fa8e7d664de4808b9bf7d4b3`.
+This is the migration baseline. Preserve the existing replay keys
+`game-mode.active` and `game-time.elapsed`. Compare every receipt change and declare any
+rule-label migration. Measure the first differing cut if the receipt moves. Preserve
+the existing fault `game-mode-intro-delays-flight` against
+`played any-power-on 0 15196`. If its adapter moves, replant it against the receiving
+cut, record the actual first difference and restore the control.

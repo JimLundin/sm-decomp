@@ -1,0 +1,25 @@
+[package]
+name = "flow"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Clean mode selection and scene handoffs"
+
+[dependencies]
+render = { path = "../render" }
+rooms = { path = "../rooms" }
+scenes = { path = "../scenes" }
+shared_random = { path = "../shared_random" }
+types = { path = "../types" }
+serde = { workspace = true, features = ["derive"] }
+
+[dev-dependencies]
+vector_file = { path = "../../vector_file" }
+toml.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true

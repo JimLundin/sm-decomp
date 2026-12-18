@@ -3,12 +3,6 @@ use serde::{Deserialize, Serialize};
 use types::DoorwayId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum EntryDoor {
-    Entered(DoorwayId),
-    NoDoor,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum StationCuts {
     FirstToCome,
     Underway,
@@ -40,12 +34,12 @@ pub enum NextCut {
 pub struct DepartureState {
     pub scene: DepartureScene,
     pub next_cut: NextCut,
-    pub entry_door: EntryDoor,
+    pub entry_door: Option<DoorwayId>,
 }
 
 impl DepartureState {
     #[must_use]
-    pub const fn dispatched(entry_door: EntryDoor) -> Self {
+    pub const fn dispatched(entry_door: Option<DoorwayId>) -> Self {
         Self {
             scene: DepartureScene::Station(StationCuts::FirstToCome),
             next_cut: NextCut::BeginsNewWork,
