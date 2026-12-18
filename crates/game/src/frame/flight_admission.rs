@@ -164,7 +164,7 @@ impl Admission {
     ) -> Result<SavedProduction, canonical::EncodeError> {
         SavedProduction::for_scene(
             crate::ModeState::CeresFlight(Box::new(state.clone())),
-            Some(video),
+            Box::new(video.clone()).into(),
             self.identity,
         )
     }
@@ -185,7 +185,13 @@ impl Admission {
         let Some(crate::ModeState::CeresFlight(state)) = world.mode else {
             return Err(AdmissionFault::WrongScope);
         };
-        Ok((*state, world.video.ok_or(AdmissionFault::WrongScope)?))
+        Ok((
+            *state,
+            world
+                .video
+                .and_then(crate::VideoState::into_platform)
+                .ok_or(AdmissionFault::WrongScope)?,
+        ))
     }
 }
 

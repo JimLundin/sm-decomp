@@ -1,5 +1,6 @@
 use super::Figures;
 use crate::intent::SpriteDraw;
+use crate::production::played::room_video::RoomVideo;
 use crate::production::played::station::Enemies;
 use crate::production::played::tests::{content, state};
 use actors::ceres::{BabyLook, HisPicture, RoomAsDrawn};
@@ -71,6 +72,7 @@ fn without_ridley_only_her_picture_is_written() {
     let mut enemies = Enemies::none(room.quake);
     let spans = room
         .write_ordinary_sprites(
+            &mut RoomVideo::default(),
             (Some(&samus), room.camera.position()),
             &mut enemies,
             &content(),

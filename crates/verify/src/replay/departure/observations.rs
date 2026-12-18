@@ -400,7 +400,7 @@ pub(crate) fn actual(production: &Production, cut: u64) -> Result<Vec<Observatio
         palette(video.memory.cgram.iter().map(|c| c.0)),
         plane(&video.committed),
         bytes("display", canonical::to_bytes(&video.committed)),
-        bytes("published", canonical::to_bytes(&carry.publication)),
+        bytes("published", canonical::to_bytes(&video.published)),
         bytes(
             "mirrors",
             landing_site::display_mirrors(&video.batch, carry.landing.control()),

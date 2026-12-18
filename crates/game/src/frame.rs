@@ -2,6 +2,7 @@ use super::escape_departure::{self, State as Escape};
 use super::played::front_end;
 use super::played::{departure, landing_site, zebes as flight};
 use super::{blackout, flight_admission, played};
+use crate::VideoState;
 use crate::state::video::Video;
 use std::sync::Arc;
 #[path = "frame/zebes.rs"]
@@ -407,40 +408,47 @@ fn validate_scene(
             Some(ModeState::Intro(IntroState::Script(_) | IntroState::Delivery(_))),
             Some(SceneContent::Intro(_)),
         ) => Ok(()),
-        (Some(ModeState::Escape(state)), Some(content)) => {
-            validate_escape(state, world.video.as_deref(), content)
-        }
+        (Some(ModeState::Escape(state)), Some(content)) => validate_escape(
+            state,
+            world.video.as_ref().and_then(VideoState::platform),
+            content,
+        ),
         (Some(ModeState::Played(state)), Some(SceneContent::Played(content)))
             if rules.played.is_some() =>
         {
-            super::room_admission::validate(state, content)
+            let video = world
+                .video
+                .as_ref()
+                .and_then(VideoState::room)
+                .ok_or(AdmissionFault::WrongScope)?;
+            super::room_admission::validate(state, video, content)
         }
         (Some(ModeState::FrontEnd(state)), Some(SceneContent::FrontEnd(content)))
             if rules.front_end.is_some() =>
         {
             state
-                .validate(world.video.as_deref(), content)
+                .validate(world.video.as_ref().and_then(VideoState::platform), content)
                 .map_err(AdmissionFault::FrontEnd)
         }
         (Some(ModeState::CeresFlight(state)), Some(SceneContent::CeresFlight(content)))
             if rules.ceres_flight == Some(content.rules()) =>
         {
-            content.validate(state, world.video.as_deref())
+            content.validate(state, world.video.as_ref().and_then(VideoState::platform))
         }
         (Some(ModeState::Blackout(state)), Some(SceneContent::Blackout(content))) => state
-            .validate(world.video.as_deref(), content)
+            .validate(world.video.as_ref().and_then(VideoState::platform), content)
             .map_err(AdmissionFault::Blackout),
         _ => Err(AdmissionFault::WrongScope),
     }
 }
 
-fn advance_opening(
-    (state, video): (Option<&mut ModeState>, Option<&mut Video>),
-    context: Option<(&SceneContent, &Rules)>,
+fn advance_video_mode(
+    (state, video): (Option<&mut ModeState>, Option<&mut VideoState>),
+    admitted: Option<(&SceneContent, &Rules)>,
     input: SceneFrame<'_>,
 ) -> Result<SceneOutputs, ProductionFault> {
-    let video = video.ok_or(ProductionFault::WrongScope)?;
-    match (state, context, input) {
+    let missing = ProductionFault::WrongScope;
+    match (state, admitted, input) {
         (
             Some(ModeState::FrontEnd(state)),
             Some((SceneContent::FrontEnd(content), rules)),
@@ -451,7 +459,14 @@ fn advance_opening(
                 .as_ref()
                 .ok_or(ProductionFault::WrongScope)?;
             state
-                .advance((video, content), rules, cut)
+                .advance(
+                    (
+                        video.and_then(VideoState::platform_mut).ok_or(missing)?,
+                        content,
+                    ),
+                    rules,
+                    cut,
+                )
                 .map(|out| SceneOutputs::FrontEnd(Box::new(out)))
                 .map_err(|fault| ProductionFault::Unsupported(Unsupported::FrontEnd(fault)))
         }
@@ -460,9 +475,55 @@ fn advance_opening(
             Some((SceneContent::CeresFlight(content), rules)),
             SceneFrame::CeresFlight(cut),
         ) if rules.ceres_flight == Some(content.rules()) => content
-            .advance((state, video), cut)
+            .advance(
+                (
+                    state,
+                    video.and_then(VideoState::platform_mut).ok_or(missing)?,
+                ),
+                cut,
+            )
             .map(|report| SceneOutputs::CeresFlight(report.map(Box::new)))
             .map_err(|fault| ProductionFault::Unsupported(Unsupported::CeresFlight(fault))),
+        (Some(ModeState::Escape(state)), Some((content, rules)), frame) => advance_escape(
+            state,
+            (video.and_then(VideoState::platform_mut), content),
+            rules,
+            frame,
+        )
+        .map(SceneOutputs::Escape),
+        (
+            Some(ModeState::Played(state)),
+            Some((SceneContent::Played(content), rules)),
+            SceneFrame::Played(frame),
+        ) => {
+            let rules = rules.played.as_deref().ok_or(ProductionFault::WrongScope)?;
+            state
+                .step(
+                    video
+                        .and_then(VideoState::room_mut)
+                        .ok_or(ProductionFault::WrongScope)?,
+                    frame,
+                    content,
+                    rules,
+                )
+                .map(|out| SceneOutputs::Played(Box::new(out)))
+                .map_err(|fault| ProductionFault::Unsupported(Unsupported::Played(fault)))
+        }
+        (
+            Some(ModeState::Blackout(state)),
+            Some((SceneContent::Blackout(content), _)),
+            SceneFrame::Blackout(cut),
+        ) => state
+            .output(
+                (
+                    video
+                        .and_then(VideoState::platform_mut)
+                        .ok_or(ProductionFault::WrongScope)?,
+                    content,
+                ),
+                cut,
+            )
+            .map(|out| SceneOutputs::Blackout(Box::new(out))),
         _ => Err(ProductionFault::WrongScope),
     }
 }
@@ -548,7 +609,7 @@ fn advance_escape(
 #[derive(Default)]
 pub(super) struct FrameWork<'a> {
     mode: Option<&'a mut ModeState>,
-    video: Option<&'a mut Video>,
+    video: Option<&'a mut VideoState>,
     scene: Option<(&'a SceneContent, &'a Rules)>,
     figure: Option<&'a mut appearance::Figure>,
     movement: Option<(
@@ -578,7 +639,7 @@ impl<'a> FrameWork<'a> {
     pub(super) fn systems(world: &'a mut State, content: &'a Content, rules: &'a Rules) -> Self {
         Self {
             mode: world.mode.as_mut(),
-            video: world.video.as_deref_mut(),
+            video: world.video.as_mut(),
             scene: content.scene.as_ref().map(|content| (content, rules)),
             figure: world.figure.as_mut(),
             movement: world
@@ -826,38 +887,8 @@ impl<'a> FrameWork<'a> {
                 .advance(content, rules.intro, cut)
                 .map(|report| SceneOutputs::Intro(report.map(Box::new)))
                 .map_err(|fault| ProductionFault::Unsupported(Unsupported::Intro(fault))),
-            (Some(ModeState::Escape(state)), Some((content, rules)), frame) => {
-                advance_escape(state, (self.video.as_deref_mut(), content), rules, frame)
-                    .map(SceneOutputs::Escape)
-            }
-            (
-                Some(ModeState::Played(state)),
-                Some((SceneContent::Played(content), rules)),
-                SceneFrame::Played(frame),
-            ) => {
-                let rules = rules.played.as_deref().ok_or(ProductionFault::WrongScope)?;
-                state
-                    .step(frame, content, rules)
-                    .map(|out| SceneOutputs::Played(Box::new(out)))
-                    .map_err(|fault| ProductionFault::Unsupported(Unsupported::Played(fault)))
-            }
-            (
-                Some(ModeState::Blackout(state)),
-                Some((SceneContent::Blackout(content), _)),
-                SceneFrame::Blackout(cut),
-            ) => state
-                .output(
-                    (
-                        self.video
-                            .as_deref_mut()
-                            .ok_or(ProductionFault::WrongScope)?,
-                        content,
-                    ),
-                    cut,
-                )
-                .map(|out| SceneOutputs::Blackout(Box::new(out))),
             (state, content, input) => {
-                advance_opening((state, self.video.as_deref_mut()), content, input)
+                advance_video_mode((state, self.video.as_deref_mut()), content, input)
             }
         }
     }

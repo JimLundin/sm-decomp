@@ -67,7 +67,6 @@ pub struct Carry {
     pub room: Room,
     pub landing: landing_site::State,
     pub progress: session::progress::Progress,
-    pub publication: crate::state::video::Registers,
     pub random: u16,
 }
 
@@ -182,7 +181,7 @@ impl Run {
 
 impl Carry {
     fn flight_cut(
-        &mut self,
+        &self,
         (video, content): (&mut Video, &data::assets::zebes::Zebes),
         flight: &mut zebes::State,
         frame: zebes::Frame,

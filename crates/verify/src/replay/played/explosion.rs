@@ -371,7 +371,7 @@ pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(game::State, Co
             mode: Some(game::ModeState::Escape(Box::new(Escape::Departure(
                 Box::new(run),
             )))),
-            video: Some(video),
+            video: Some(video.into()),
             ..game::State::default()
         },
         content,

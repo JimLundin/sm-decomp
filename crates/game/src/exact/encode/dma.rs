@@ -16,6 +16,7 @@ pub fn seeded(
     let mut video = with_snapshot(Video::default(), dma);
     video.memory = memory;
     video.committed = committed;
+    video.published = committed;
     video.batch = batch;
     video
 }

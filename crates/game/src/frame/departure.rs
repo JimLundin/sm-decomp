@@ -129,7 +129,7 @@ impl Run {
         }
         self.carry.random = random.number.0;
         if done.end() == CutEnd::Finished {
-            self.carry.publication = video.committed;
+            video.published = video.committed;
         }
         Ok(output)
     }

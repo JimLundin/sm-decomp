@@ -411,7 +411,7 @@ fn new_game(
     if cut == end {
         return Ok((1, Stop::End));
     }
-    play.state.room_video.video = video;
+    play.room_video.video = video;
     if let Some(live) = cartridge {
         if live.format != play.played.cartridge_format {
             return Err(Outcome::CheckpointFailure { cut });
@@ -419,7 +419,7 @@ fn new_game(
         play.state.cartridge = Some(live.cartridge);
         play.cartridge_witness = Some(live.witness);
     }
-    play.state = play.decode_room(cut)?;
+    (play.state, play.room_video) = play.decode_room(cut)?;
     let (more, stop) = play.through(
         rows,
         Playback::new(current, entry.controller, cut.saturating_add(1)..=end),

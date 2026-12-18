@@ -1,3 +1,4 @@
+use crate::production::played::room_video::RoomVideo;
 use actors::ceres::Stage;
 use actors::ceres::picture::{BodyChoice, ShaftPictureOpportunity, ShaftPictureOrder};
 use player::appearance::{
@@ -147,10 +148,11 @@ impl State {
 
     pub(super) fn write_ordinary_fight_body(
         &mut self,
+        room_video: &mut RoomVideo,
         body: &BodyDraws,
     ) -> Result<core::ops::Range<usize>, Fault> {
-        self.room_video.begin_ordinary_sprites();
-        self.room_video.append_ordinary_body(body)
+        room_video.begin_ordinary_sprites();
+        room_video.append_ordinary_body(body)
     }
 }
 

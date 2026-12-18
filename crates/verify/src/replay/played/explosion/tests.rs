@@ -29,11 +29,14 @@ fn shaft_bg2_scroll_reaches_the_station_and_flight() {
         ("chain-any-0011-DF45".into(), 239)
     );
     let prepared = rows.record(518).unwrap();
-    let video = &room.state.room_video.video;
+    let video = &room.room_video.video;
     super::super::room_video::compare_shaft_bg2_scroll(video, &prepared, 13_311).unwrap();
 
     let (mut shaft, assets) = super::shaft::seed(&sources.rom, &prepared).unwrap();
-    let shaft_video = shaft.video.as_deref_mut().unwrap();
+    let shaft_video = match shaft.video.as_mut().unwrap() {
+        game::VideoState::Platform(video) => video,
+        game::VideoState::Room(_) => panic!("shaft uses platform video"),
+    };
     shaft_video.committed.scroll[1] = video.committed.scroll[1];
     shaft_video.batch.registers.scroll[1] = video.batch.registers.scroll[1];
     let mut movie = open_rows(&sources, &lock, "any-power-on").unwrap();
@@ -79,7 +82,10 @@ fn leaving_the_shaft_uses_the_current_world_video() -> Result<(), super::Outcome
     let mut rows = super::super::open_rows(&sources, &lock, "any-power-on")?;
     let mut previous = rows.record(13_311)?;
     let (mut shaft, content) = super::shaft::seed(&sources.rom, &previous)?;
-    let video = shaft.video.as_deref_mut().unwrap();
+    let video = match shaft.video.as_mut().unwrap() {
+        game::VideoState::Platform(video) => video,
+        game::VideoState::Room(_) => panic!("shaft uses platform video"),
+    };
     let word = 0x5fff;
     let changed = video.memory.vram[word] ^ 1;
     video.memory.vram[word] = changed;

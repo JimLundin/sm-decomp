@@ -80,7 +80,7 @@ fn first_owners(
     Ok((
         game::State {
             mode: Some(game::ModeState::Blackout(Box::new(state))),
-            video: Some(video),
+            video: Some(video.into()),
             ..game::State::default()
         },
         blackout::Content {

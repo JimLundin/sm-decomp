@@ -66,6 +66,7 @@ impl Video {
         committed.colour_math.fixed = fixed;
         committed.mode7 = mode7;
         self.committed = committed;
+        self.published = committed;
     }
 
     pub fn process_vram_writes(&mut self, graphics: &Graphics) -> Vec<VramTransfer> {

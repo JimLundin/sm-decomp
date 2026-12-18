@@ -713,6 +713,8 @@ impl From<NmiRequest> for bool {
 pub struct Video {
     pub memory: VideoMemory,
     pub committed: Registers,
+    /// Registers at the most recent completed scene publication.
+    pub published: Registers,
     dma: [DmaChannel; DMA_CHANNELS],
     pub batch: NmiBatch,
     pub nmi_requested: NmiRequest,
@@ -720,7 +722,7 @@ pub struct Video {
 
 impl Video {
     #[must_use]
-    pub(crate) fn has_vram(&self) -> bool {
+    pub(crate) const fn has_vram(&self) -> bool {
         self.memory.vram.len() == VRAM_WORDS
     }
 
