@@ -1,5 +1,6 @@
 use crate::state::video::{Brightness, ForcedBlank, Registers, Video};
 use render::light::{Level, ScreenLight};
+use rooms::doors::PassagePublication;
 
 pub fn write(registers: &mut Registers, light: ScreenLight) {
     registers.forced_blank = ForcedBlank::from(matches!(light, ScreenLight::Blank(_)));
@@ -10,9 +11,13 @@ pub(crate) fn publish(video: &mut Video, light: ScreenLight) {
     write(&mut video.committed, light);
 }
 
-pub(crate) fn held_or_published(video: &mut Video, light: ScreenLight, publishes: bool) {
+pub(crate) fn held_or_published(
+    video: &mut Video,
+    light: ScreenLight,
+    publication: PassagePublication,
+) {
     write(&mut video.batch.registers, light);
-    if publishes {
+    if publication.publishes() {
         publish(video, light);
     }
 }

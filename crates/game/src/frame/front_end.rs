@@ -43,7 +43,10 @@ impl Screens {
                     }),
                 )
             }
-            screen => (
+            screen @ (Screen::Title(_)
+            | Screen::FileSelect(_)
+            | Screen::Options(_)
+            | Screen::Intro(_)) => (
                 screen,
                 stepped
                     .end

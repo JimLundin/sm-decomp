@@ -733,7 +733,7 @@ fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
     let content = content();
     let mut a = Set::default();
     a[ControllerButton::A] = true;
-    for pressed in std::iter::once(a).chain(std::iter::repeat(Set::default()).take(32)) {
+    for pressed in std::iter::once(a).chain(std::iter::repeat_n(Set::default(), 32)) {
         let report = state
             .step_with_cartridge_report(
                 (&mut cartridge, &mut clock),
