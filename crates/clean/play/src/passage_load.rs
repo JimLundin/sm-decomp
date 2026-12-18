@@ -1,13 +1,6 @@
 use rooms::doors::{PendingRoomLoad, RoomLoadCompletion, RoomLoadCompletionRefusal};
 use types::DoorwayId;
 
-pub trait PassageLoader {
-    type Output;
-    type Refusal;
-
-    fn load(self, doorway: DoorwayId) -> Result<LoadedPassageRoom<Self::Output>, Self::Refusal>;
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LoadedPassageRoom<O> {
     pub output: O,
@@ -33,19 +26,14 @@ impl<R> PassageLoadRefusal<R> {
     }
 }
 
-pub type PassageLoadOutcome<L> =
-    Result<Option<<L as PassageLoader>::Output>, PassageLoadRefusal<<L as PassageLoader>::Refusal>>;
-
-pub fn passage_load_handoff<L: PassageLoader>(
+pub fn passage_load_handoff<O, R>(
     pending: Option<PendingRoomLoad<'_>>,
-    loader: L,
-) -> PassageLoadOutcome<L> {
+    load: impl FnOnce(DoorwayId) -> Result<LoadedPassageRoom<O>, R>,
+) -> Result<Option<O>, PassageLoadRefusal<R>> {
     let Some(pending) = pending else {
         return Ok(None);
     };
-    let room = loader
-        .load(pending.doorway())
-        .map_err(PassageLoadRefusal::Loader)?;
+    let room = load(pending.doorway()).map_err(PassageLoadRefusal::Loader)?;
     pending
         .loaded(room.completion)
         .map_err(PassageLoadRefusal::Rooms)?;

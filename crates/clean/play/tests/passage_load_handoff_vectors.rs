@@ -3,7 +3,7 @@
 use core::num::Wrapping;
 use std::borrow::Cow;
 
-use play::{LoadedPassageRoom, PassageLoadRefusal, PassageLoader, passage_load_handoff};
+use play::{LoadedPassageRoom, PassageLoadRefusal, passage_load_handoff};
 use render::{Colour, PALETTE_SLOTS, Palette, Palettes};
 use rooms::doors::{
     Arrival, ColourGroup, ContentsProgress, Door, Doors, EscapeContext, EscapeRoute, Exports,
@@ -104,10 +104,7 @@ struct Loader<'v> {
     visits: &'v mut Vec<DoorwayId>,
 }
 
-impl PassageLoader for Loader<'_> {
-    type Output = LoadedRoom;
-    type Refusal = LoaderFault;
-
+impl Loader<'_> {
     fn load(self, doorway: DoorwayId) -> Result<LoadedPassageRoom<LoadedRoom>, LoaderFault> {
         self.visits.push(doorway);
         let replied = |doorway| {
@@ -292,7 +289,7 @@ fn each_door_export_hands_its_load_to_the_requesting_doorway() {
             completion: row.completion,
             visits: &mut visits,
         };
-        let outcome = passage_load_handoff(exports.room_load(), loader);
+        let outcome = passage_load_handoff(exports.room_load(), |doorway| loader.load(doorway));
 
         assert_eq!(visits.len(), row.loader_calls, "{id}: loader calls");
         let received = row.loader_receives.map(doorway);
