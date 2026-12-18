@@ -58,10 +58,10 @@ pub use crate::ceres::ceres_warning::{
     WarningGlow, WarningHold, WarningPhase, WarningState, WarningTypingProgress,
 };
 pub use actors::{
-    ActorPosition, ActorsFrame, DoorTurn, FlybyRequests, FrameHit, FrameStart, HeadActor,
-    HerPresence, OwnTurns, PlacedWalls, RidleyColours, RidleyTurn, RoomActor, ShakeUnderWay,
-    ShownColours, StationActors, StationProgress, TurnResult, WarningGlowUpdate, WarningHandoff,
-    WarningTurn, blocking,
+    ActorsFrame, DoorTurn, FlybyRequests, FrameHit, FrameStart, HeadActor, HerPresence, OwnTurns,
+    PlacedWalls, RidleyColours, RidleyTurn, RoomActor, RosterRefused, ShakeUnderWay, ShownColours,
+    StationActor, StationActors, StationProgress, TurnResult, VentOrdinal, WarningGlowUpdate,
+    WarningHandoff, WarningTurn, blocking,
 };
 pub use baby::{
     Baby, BabyColours, BabyCry, BabyFigure, BabyLook, BabyRoutine, BabyRun, FidgetFigure,

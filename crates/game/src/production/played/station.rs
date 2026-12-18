@@ -3,10 +3,12 @@ use super::{Content, Fault, Rules, ceres_doors, ridley, shaft, warning};
 use actors::actor::{ActorClock, Participation};
 use actors::ceres::ceres_warning::WarningState;
 use actors::ceres::{
-    ActorPosition, ActorsFrame, CeresDoor, CeresRidley, FlybyRequests, FrameStart, HeadActor, Her,
-    HerPresence, Lights, OverlayTurn, OwnTurns, PadAndCover, PlacedWalls, RidleyRun, RidleyTurn,
-    RoomActor, ShownColours, Stage, StationActors, StationProgress, Vent, VentTurn, WarningTurn,
+    ActorsFrame, CeresDoor, CeresRidley, FlybyRequests, FrameStart, HeadActor, Her, HerPresence,
+    Lights, OverlayTurn, OwnTurns, PadAndCover, PlacedWalls, RidleyRun, RidleyTurn, RoomActor,
+    ShownColours, Stage, StationActor, StationActors, StationProgress, Vent, VentOrdinal, VentTurn,
+    WarningTurn,
 };
+use actors::slots::Slot;
 use render::Palettes;
 use types::{Hit, Pair, Parts as _};
 
@@ -103,22 +105,6 @@ impl Enemies {
     }
 }
 
-pub fn in_room_order(
-    head: Option<HeadActor>,
-    doors: impl Iterator<Item = (usize, CeresDoor)>,
-    vents: impl Iterator<Item = usize>,
-) -> StationActors {
-    let mut rest: Vec<(usize, RoomActor)> = doors
-        .map(|(slot, door)| (slot, RoomActor::Door(door)))
-        .chain(vents.map(|slot| (slot, RoomActor::Vent)))
-        .collect();
-    rest.sort_by_key(|&(slot, _)| slot);
-    StationActors {
-        head,
-        rest: rest.into_iter().map(|(_, actor)| actor).collect(),
-    }
-}
-
 impl State {
     #[must_use]
     pub const fn ridley_warning_ready(&self) -> bool {
@@ -129,15 +115,12 @@ impl State {
     }
 
     pub fn doors(&self) -> impl Iterator<Item = &CeresDoor> {
-        self.actors.rest.iter().filter_map(|actor| match actor {
-            RoomActor::Door(door) => Some(door),
-            RoomActor::Vent => None,
-        })
+        self.actors.doors()
     }
 
     #[must_use]
     pub fn shaft_overlay(&self) -> bool {
-        self.actors.head == Some(HeadActor::Overlay)
+        self.actors.get(Slot::FIRST) == Some(&StationActor::Head(HeadActor::Overlay))
     }
 
     pub(super) fn ran(&mut self, enemies: &mut Enemies) {
@@ -244,7 +227,6 @@ impl super::State {
             drawn,
             content,
             rules,
-            vent_index: vent_indices(&actors),
             ridley: None,
             warning: None,
             shaft: station.escape_shaft.clone(),
@@ -253,7 +235,6 @@ impl super::State {
             vents: station.vents.clone(),
             fault: None,
         };
-        let before = actors.clone();
         let frame = actors.take_turns(&start, &mut turns, (|_| drawn, &rules.ceres));
         if let Some(fault) = turns.fault {
             return Err(fault);
@@ -295,35 +276,29 @@ impl super::State {
             lights: turns.lights,
             shaft: turns.shaft,
             shaft_actors: turns.overlay.filter(|_| station.escape_shaft.is_some()),
-            ..answered(&before, actors, frame, quake)?
+            ..answered(actors, frame, quake)?
         })
     }
 }
 
 fn answered(
-    before: &StationActors,
     actors: StationActors,
     frame: ActorsFrame,
     quake: effects::quake::State,
 ) -> Result<Enemies, Fault> {
-    let at_start = |at: ActorPosition| {
-        at.0.checked_sub(usize::from(before.head.is_some()))
-            .and_then(|index| before.rest.get(index))
-    };
     let doors = frame
         .turns
         .iter()
         .filter_map(|turn| {
             let door = turn.door?;
-            let index = turn.at.0.checked_sub(usize::from(actors.head.is_some()))?;
-            match actors.rest.get(index)? {
-                RoomActor::Door(after) => Some(actors::ceres::Run {
-                    door: *after,
-                    sound: door.sound,
-                    shake: turn.shake,
-                }),
-                RoomActor::Vent => None,
-            }
+            let StationActor::Room(RoomActor::Door(after)) = actors.get(turn.at)? else {
+                return None;
+            };
+            Some(actors::ceres::Run {
+                door: *after,
+                sound: door.sound,
+                shake: turn.shake,
+            })
         })
         .collect();
     let contact = frame
@@ -339,7 +314,12 @@ fn answered(
         .transpose()?;
     let steam_hit = frame
         .hit
-        .filter(|hit| matches!(at_start(hit.by), Some(RoomActor::Vent)))
+        .filter(|hit| {
+            matches!(
+                actors.get(hit.by),
+                Some(StationActor::Room(RoomActor::Vent))
+            )
+        })
         .map(|hit| hit.hit);
     Ok(Enemies {
         actors: Some(actors),
@@ -357,22 +337,6 @@ fn next_random(number: u16) -> u16 {
     };
     shared_random::advance_random(&mut sequence);
     sequence.number.0
-}
-
-fn vent_indices(actors: &StationActors) -> Vec<Option<usize>> {
-    let mut next = 0_usize;
-    actors
-        .rest
-        .iter()
-        .map(|actor| match actor {
-            RoomActor::Vent => {
-                let index = next;
-                next = next.saturating_add(1);
-                Some(index)
-            }
-            RoomActor::Door(_) => None,
-        })
-        .collect()
 }
 
 fn show_colours(
@@ -406,7 +370,6 @@ struct Turns<'a> {
     drawn: u16,
     content: &'a Content,
     rules: &'a Rules,
-    vent_index: Vec<Option<usize>>,
     ridley: Option<RidleyRun>,
     warning: Option<warning::Output>,
     shaft: Option<shaft::EscapeShaft>,
@@ -527,16 +490,8 @@ impl OwnTurns for Turns<'_> {
         }
     }
 
-    fn vent(&mut self, at: ActorPosition) -> VentTurn {
-        let behind =
-            at.0.checked_sub(usize::from(self.state.station.actors.head.is_some()));
-        let Some(index) = behind
-            .and_then(|behind| self.vent_index.get(behind).copied())
-            .flatten()
-        else {
-            self.refuse(Fault::StationActor);
-            return VentTurn::Unmounted { touch: None };
-        };
+    fn vent(&mut self, _at: Slot, ordinal: VentOrdinal) -> VentTurn {
+        let index = usize::from(ordinal.get());
         let camera = self.state.vent_camera();
         let her = self.her().copied();
         if self.shaft.is_some() {
