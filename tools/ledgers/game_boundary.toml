@@ -35,7 +35,7 @@ decisions = 6
 decisions = 14
 
 ["crates/game/src/production/escape_departure.rs"]
-decisions = 13
+decisions = 11
 
 ["crates/game/src/production/hud.rs"]
 decisions = 7
@@ -77,7 +77,7 @@ decisions = 1
 decisions = 10
 
 ["crates/game/src/production/played/explosion.rs"]
-decisions = 30
+decisions = 29
 
 ["crates/game/src/production/played/flashback.rs"]
 decisions = 11

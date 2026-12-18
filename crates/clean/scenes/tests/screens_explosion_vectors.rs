@@ -6,14 +6,17 @@ use std::collections::BTreeMap;
 
 use enum_map::enum_map;
 use render::budget;
-use render::colour_effects::ColourEffectRef;
+use render::colour_effects::{ColourEffectRef, ColourEffectsState, Place, RunningEffect};
 use render::light::{FadeCount, Level, ScreenLight};
 use render::piece::PieceOffset;
-use render::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
+use render::plane::{PlaneAngle, PlanePose, PlaneTransform, PlaneZoom, transform};
 use render::sprite::SpriteFrame;
 use render::sprite::{
     SpriteColourRow, SpriteFigure, SpritePicture, SpritePiece, SpritePriority, SpriteSize,
 };
+use render::{Colour, PALETTE_SLOTS, Palette};
+use rooms::NamedStart;
+use scenes::blackout::{CompletedFrames, FinishedPasses};
 use scenes::clip;
 use scenes::explosion::state::{
     ArtSet, AsteroidContent, AsteroidField, BackdropContent, BackdropFrame, Burst, BurstGroup,
@@ -22,10 +25,13 @@ use scenes::explosion::state::{
     SpriteDrawing, StationFlashStyle,
 };
 use scenes::explosion::{
-    CutEnd, DrawSubject, FrameAdvance, MapRegion, PublishedPicture, Rules, SceneDraw, SceneEvent,
-    backdrop_frame, draws, sprite_frame, step,
+    AdmissionRefused, DrawSubject, FrameAdvance, HandOn, MapRegion, PublishedPicture, Rules,
+    SceneDraw, SceneEvent, StationObservation, StationState, backdrop_frame, draws, sprite_frame,
+    step,
 };
-use serde::{Deserialize, Deserializer};
+use scenes::zebes::HandOn as ZebesHandOn;
+use scenes::zebes::content::SubtitleChoice;
+use serde::{Deserialize, Deserializer, Serialize};
 use sound::{
     MusicChange, MusicDelay, MusicHeard, MusicPasses, MusicReply, MusicRequest, MusicSet,
     MusicTrack, MusicWaiting,
@@ -39,6 +45,7 @@ const SUBPIXELS_PER_PIXEL: f64 = 65_536.0;
 #[serde(deny_unknown_fields)]
 struct VectorFile {
     vector: Vec<Vector>,
+    entry_vector: Vec<EntryVector>,
 }
 
 #[derive(Deserialize)]
@@ -128,12 +135,29 @@ struct FlashRow {
 }
 
 impl Vector {
-    fn completion(&self) -> CutEnd {
+    fn advance<'a>(&self, music: &'a MusicReply, rules: Rules) -> FrameAdvance<'a> {
         if self.advance.unwrap_or(true) {
-            CutEnd::Finished
+            finished_cut(music, rules)
         } else {
-            CutEnd::Unfinished
+            FrameAdvance::Unfinished
         }
+    }
+}
+
+const fn finished_cut(music: &MusicReply, rules: Rules) -> FrameAdvance<'_> {
+    cut_completing(CompletedFrames::ONE, music, rules)
+}
+
+const fn cut_completing(
+    completed: CompletedFrames,
+    music: &MusicReply,
+    rules: Rules,
+) -> FrameAdvance<'_> {
+    FrameAdvance::Finished {
+        completed,
+        music,
+        rules,
+        sprite_budget: budget::Rules::REFERENCE,
     }
 }
 
@@ -151,10 +175,12 @@ fn effect_ref(name: &str) -> ColourEffectRef {
     }
 }
 
+fn vector_file() -> VectorFile {
+    toml::from_str(&vector_file::read("screens-explosion").unwrap()).unwrap()
+}
+
 fn vectors() -> Vec<Vector> {
-    toml::from_str::<VectorFile>(&vector_file::read("screens-explosion").unwrap())
-        .unwrap()
-        .vector
+    vector_file().vector
 }
 
 fn subpixels(pixels: f64) -> Fixed {
@@ -845,28 +871,26 @@ fn every_vector_passes() {
         };
         let scene = scene_for(vector.scene.as_ref());
         let rules = rules_for(vector.rules.as_ref());
-        let mut state = start_of(vector, &scene);
-        let before = state.clone();
-        check_before(&mut gaps, vector, &state, &scene);
+        let mut station = stand_in_station(start_of(vector, &scene));
+        let before = station.clone();
+        check_before(&mut gaps, vector, &station.scene, &scene);
         let music = vector.music();
-        let advance =
-            FrameAdvance::from_cut(vector.completion(), &music, rules, budget::Rules::REFERENCE);
-        let result = step(&mut state, &scene, advance);
-        check_after(&mut gaps, vector, &state, &scene);
+        let result = step(&mut station, &scene, vector.advance(&music, rules));
+        check_after(&mut gaps, vector, &station.scene, &scene);
         let refused = vector.output.refused.unwrap_or(false);
         gaps.check("refused", &refused, &result.is_err());
         let events = if let Ok(report) = result {
-            let state_draws = check_draws(&mut gaps, vector, &state, &scene);
+            let state_draws = check_draws(&mut gaps, vector, &station.scene, &scene);
             let expected = expected_picture(vector, state_draws);
             gaps.check("picture", &expected, &report.picture);
             let expected_plane = match expected {
-                PublishedPicture::Draws { .. } => Some(transform(state.pose)),
+                PublishedPicture::Draws { .. } => Some(transform(station.scene.pose)),
                 PublishedPicture::None => None,
             };
             gaps.check("plane", &expected_plane, &report.plane);
             report.events
         } else {
-            gaps.check("refused state", &before, &state);
+            gaps.check("refused state", &before, &station);
             gaps.check("refused picture", &None, &vector.output.picture);
             Vec::new()
         };
@@ -885,19 +909,18 @@ fn every_vector_passes() {
 fn imported_asteroid_motion_wraps_a_negative_fraction_after_addition() {
     let mut scene = shipped_scene(None);
     scene.sky.asteroids[AsteroidField::Large].speed = subpixels(-0.25);
-    let mut state = ExplosionState::begun();
-    state.stage = ExplosionStage::WaitingForMusic;
-    state.asteroids[AsteroidField::Large] = subpixels(0.125);
+    let mut station = stand_in_station(ExplosionState::begun());
+    station.scene.stage = ExplosionStage::WaitingForMusic;
+    station.scene.asteroids[AsteroidField::Large] = subpixels(0.125);
 
     let music = music_reply(MusicWaiting::Pending);
-    let advance = FrameAdvance::Finished {
-        music: &music,
-        rules: Rules::SPACE_REFERENCE,
-        sprite_budget: budget::Rules::REFERENCE,
-    };
-    let report = step(&mut state, &scene, advance).unwrap();
+    let advance = finished_cut(&music, Rules::SPACE_REFERENCE);
+    let report = step(&mut station, &scene, advance).unwrap();
 
-    assert_eq!(state.asteroids[AsteroidField::Large], subpixels(511.875));
+    assert_eq!(
+        station.scene.asteroids[AsteroidField::Large],
+        subpixels(511.875)
+    );
     let PublishedPicture::Draws { draws, .. } = report.picture else {
         panic!("the sky should publish on a finished music wait");
     };
@@ -921,17 +944,13 @@ fn an_imported_blank_holds_while_drifting_then_jumps_to_end() {
         },
         program::Step::End,
     ]));
-    let mut state = ExplosionState::begun();
-    state.stage = ExplosionStage::Station;
-    state.age = PictureAge(128);
-    let advance = |state: &mut ExplosionState| {
+    let mut station = stand_in_station(ExplosionState::begun());
+    station.scene.stage = ExplosionStage::Station;
+    station.scene.age = PictureAge(128);
+    let advance = |station: &mut Station| {
         let music = music_reply(MusicWaiting::Pending);
-        let advance = FrameAdvance::Finished {
-            music: &music,
-            rules: Rules::SPACE_REFERENCE,
-            sprite_budget: budget::Rules::REFERENCE,
-        };
-        let report = step(state, &scene, advance).unwrap();
+        let advance = finished_cut(&music, Rules::SPACE_REFERENCE);
+        let report = step(station, &scene, advance).unwrap();
         let PublishedPicture::Draws { draws, .. } = report.picture else {
             panic!("the sky should publish even when the burst is blank");
         };
@@ -942,8 +961,8 @@ fn an_imported_blank_holds_while_drifting_then_jumps_to_end() {
         );
     };
 
-    advance(&mut state);
-    let burst = state.bursts[0];
+    advance(&mut station);
+    let burst = station.scene.bursts[0];
     assert_eq!(
         burst.cursor,
         program::Cursor {
@@ -954,15 +973,542 @@ fn an_imported_blank_holds_while_drifting_then_jumps_to_end() {
     );
     assert_eq!(burst.position, point(47.25, 43.9375));
 
-    advance(&mut state);
-    assert_eq!(state.bursts[0].position, point(47.5, 43.875));
-    assert_eq!(state.bursts[0].cursor.hold, program::Frames::ONE);
+    advance(&mut station);
+    assert_eq!(station.scene.bursts[0].position, point(47.5, 43.875));
+    assert_eq!(station.scene.bursts[0].cursor.hold, program::Frames::ONE);
 
-    advance(&mut state);
-    assert!(!state.bursts.iter().any(|live| live.id == burst.id));
+    advance(&mut station);
+    assert!(!station.scene.bursts.iter().any(|live| live.id == burst.id));
+}
+
+#[test]
+fn a_setup_cut_completing_two_frames_runs_the_scene_once() {
+    let scene = shipped_scene(None);
+    let mut setup = stand_in_station(ExplosionState::begun());
+    setup.scene.stage = ExplosionStage::Pending(DarkFrames::new(0).unwrap());
+    setup.carried.finished = FinishedPasses(700);
+    let mut one_frame = setup.clone();
+    let mut two_frames = setup;
+    let music = music_reply(MusicWaiting::Pending);
+    let two = CompletedFrames::new(2).unwrap();
+
+    let once = step(
+        &mut one_frame,
+        &scene,
+        finished_cut(&music, Rules::SPACE_REFERENCE),
+    )
+    .unwrap();
+    let report = step(
+        &mut two_frames,
+        &scene,
+        cut_completing(two, &music, Rules::SPACE_REFERENCE),
+    )
+    .unwrap();
+
+    assert_eq!(two_frames.scene.stage, ExplosionStage::WaitingForMusic);
+    let installs = report
+        .events
+        .iter()
+        .filter(|event| matches!(event, SceneEvent::InstallArt(_)))
+        .count();
+    assert_eq!(installs, 1, "one setup report");
+    assert_eq!(report, once, "the scene runs once for the cut");
+    assert_eq!(two_frames.scene, one_frame.scene);
+    assert_eq!(two_frames.carried.finished, FinishedPasses(702));
 }
 
 #[test]
 fn the_vector_file_holds_53_vectors() {
     assert_eq!(vectors().len(), 53);
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CarriedHealth {
+    whole: u16,
+    fractional: Option<u8>,
+    carried: Option<String>,
+}
+
+type Sprites = Vec<u16>;
+type Station = StationState<CarriedHealth, Sprites>;
+type Observation = StationObservation<CarriedHealth, Sprites>;
+type Refusal = Box<AdmissionRefused<CarriedHealth, Sprites>>;
+
+const UNLISTED_PLACES: u8 = 8;
+const UNLISTED_PALETTE: &str = "Colours-0";
+const PALETTE_PREFIX: &str = "Colours-";
+const LIGHT_PREFIX: &str = "Light-";
+const UNLISTED_HOLD: u16 = 1;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EntryVector {
+    id: String,
+    source: String,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
+    entry: Option<CarriedRow>,
+    before: Option<ObservedBefore>,
+    takes: Vec<Take>,
+    after: EntryAfter,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+enum Take {
+    Admit,
+    Finish,
+    Stall,
+    Restore,
+    Observe,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CarriedRow {
+    destination: NamedStart,
+    finished: u16,
+    subtitles: SubtitleChoice,
+    health: CarriedHealth,
+    palette: Option<String>,
+    sprites: Option<Sprites>,
+    effect_places: Option<u8>,
+    places: Option<Vec<String>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ObservedBefore {
+    stage: Option<String>,
+    dark: Option<u8>,
+    flight: Option<CarriedRow>,
+    stages: Option<Vec<String>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ObservedRow {
+    observation: String,
+    flight: Option<CarriedRow>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AdmissionRow {
+    events: Vec<String>,
+    colour_requests: Vec<String>,
+    pages: Vec<String>,
+    picture: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EntryAfter {
+    destination: Option<NamedStart>,
+    stage: Option<String>,
+    dark: Option<u8>,
+    level: Option<u8>,
+    finished: Option<u16>,
+    subtitles: Option<SubtitleChoice>,
+    health: Option<CarriedHealth>,
+    palette: Option<String>,
+    sprites: Option<Sprites>,
+    effect_places: Option<usize>,
+    active_effects: Option<usize>,
+    events: Option<Vec<String>>,
+    picture: Option<String>,
+    admission: Option<AdmissionRow>,
+    refused: Option<bool>,
+    incoming: Option<CarriedRow>,
+    observation: Option<String>,
+    flight: Option<CarriedRow>,
+    reads: Option<Vec<ObservedRow>>,
+    observations: Option<Vec<String>>,
+}
+
+fn entry_vectors() -> Vec<EntryVector> {
+    vector_file().entry_vector
+}
+
+fn palette_named(name: &str) -> Box<Palette> {
+    let bits = name
+        .strip_prefix(PALETTE_PREFIX)
+        .and_then(|number| number.parse().ok())
+        .expect("a palette name with a numeric suffix");
+    let colour = Colour::new(bits).expect("a colour of three five-bit channels");
+    Box::new(Palette([colour; PALETTE_SLOTS]))
+}
+
+fn place_named(name: &str) -> Place {
+    if name == "Free" {
+        return Place::Free;
+    }
+    let effect = name
+        .strip_prefix(LIGHT_PREFIX)
+        .and_then(|number| number.parse().ok())
+        .expect("a colour effect place with a numeric suffix");
+    Place::Running(RunningEffect {
+        effect: ColourEffectRef(effect),
+        samples_shown: 0,
+        frames_left: 1,
+    })
+}
+
+impl CarriedRow {
+    fn hand_on(&self) -> HandOn<CarriedHealth, Sprites> {
+        HandOn {
+            finished: FinishedPasses(self.finished),
+            health: self.health.clone(),
+            subtitles: self.subtitles,
+            palette: palette_named(self.palette.as_deref().unwrap_or(UNLISTED_PALETTE)),
+            sprites: self.sprites.clone().unwrap_or_default(),
+            destination: self.destination,
+        }
+    }
+
+    fn capacity(&self) -> num::NonZeroU8 {
+        num::NonZeroU8::new(self.effect_places.unwrap_or(UNLISTED_PLACES))
+            .expect("a positive count of colour effect places")
+    }
+
+    fn places(&self) -> ColourEffectsState {
+        let Some(names) = &self.places else {
+            return ColourEffectsState::all_free(self.capacity());
+        };
+        ColourEffectsState {
+            places: names.iter().map(|name| place_named(name)).collect(),
+        }
+    }
+
+    fn station(&self, scene: ExplosionState) -> Station {
+        StationState {
+            scene,
+            carried: self.hand_on(),
+            places: self.places(),
+        }
+    }
+
+    fn flight(&self) -> ZebesHandOn<CarriedHealth, Sprites> {
+        let carried = self.hand_on();
+        ZebesHandOn {
+            finished: carried.finished,
+            health: carried.health,
+            subtitles: carried.subtitles,
+            palette: carried.palette,
+            sprites: carried.sprites,
+            places: self.places(),
+            destination: carried.destination,
+        }
+    }
+}
+
+const STAND_IN_CARRIES: CarriedRow = CarriedRow {
+    destination: NamedStart::LandingSite,
+    finished: 0,
+    subtitles: SubtitleChoice::EnglishOnly,
+    health: CarriedHealth {
+        whole: 99,
+        fractional: None,
+        carried: None,
+    },
+    palette: None,
+    sprites: None,
+    effect_places: None,
+    places: None,
+};
+
+fn stand_in_station(scene: ExplosionState) -> Station {
+    STAND_IN_CARRIES.station(scene)
+}
+
+fn observed_station(before: &ObservedBefore, stage: &str) -> Station {
+    let mut scene = ExplosionState::begun();
+    scene.stage = stage_of(stage, Some(UNLISTED_HOLD), before.dark);
+    before
+        .flight
+        .as_ref()
+        .unwrap_or(&STAND_IN_CARRIES)
+        .station(scene)
+}
+
+fn restored(station: &Station) -> Station {
+    let saved = toml::to_string(station).expect("the station State saves");
+    let restored: Station = toml::from_str(&saved).expect("the station State restores");
+    assert_eq!(station, &restored);
+    restored
+}
+
+fn expected_observation(observation: &str, flight: Option<&CarriedRow>) -> Observation {
+    let Some(flight) = flight else {
+        let stage = toml::Value::String(observation.to_owned())
+            .try_into()
+            .expect("a named station stage");
+        return StationObservation::Stage(stage);
+    };
+    assert_eq!(observation, "HandOnPending", "only a flight is pending");
+    StationObservation::HandOnPending(flight.flight())
+}
+
+#[derive(Default)]
+struct EntryRun<'scene> {
+    station: Option<Station>,
+    refusal: Option<Refusal>,
+    events: Vec<SceneEvent>,
+    pictures: Vec<PublishedPicture<'scene>>,
+    planes: Vec<Option<PlaneTransform>>,
+    reads: Vec<Observation>,
+}
+
+impl<'scene> EntryRun<'scene> {
+    fn take(&mut self, vector: &EntryVector, take: Take, scene: &'scene ExplosionScene) {
+        let music = music_reply(MusicWaiting::Pending);
+        let advance = match take {
+            Take::Admit => return self.admit(vector),
+            Take::Restore => {
+                self.station = Some(restored(self.station()));
+                return;
+            }
+            Take::Observe => return self.observe(),
+            Take::Finish => finished_cut(&music, Rules::SPACE_REFERENCE),
+            Take::Stall => FrameAdvance::Unfinished,
+        };
+        let station = self.station.as_mut().expect("a cut follows admission");
+        let report = step(station, scene, advance).expect("the dark opening refuses no step");
+        self.events.extend(report.events);
+        self.pictures.push(report.picture);
+        self.planes.push(report.plane);
+    }
+
+    fn admit(&mut self, vector: &EntryVector) {
+        let row = vector
+            .entry
+            .as_ref()
+            .expect("an Admit take reads the entry");
+        let admitted: Result<Station, Refusal> = row.hand_on().admit(row.capacity());
+        match admitted {
+            Ok(station) => self.station = Some(station),
+            Err(refusal) => self.refusal = Some(refusal),
+        }
+    }
+
+    fn observe(&mut self) {
+        let station = self.station();
+        let before = station.clone();
+        let observation = station.observe();
+        assert_eq!(station, &before, "observing changes nothing");
+        self.reads.push(observation);
+    }
+
+    fn station(&self) -> &Station {
+        self.station
+            .as_ref()
+            .expect("the station exists before this take")
+    }
+}
+
+fn run_entry<'scene>(
+    vector: &EntryVector,
+    scene: &'scene ExplosionScene,
+    station: Option<Station>,
+) -> EntryRun<'scene> {
+    let mut run = EntryRun {
+        station,
+        ..EntryRun::default()
+    };
+    for &take in &vector.takes {
+        run.take(vector, take, scene);
+    }
+    run
+}
+
+fn no_rows(gaps: &mut Mismatches<'_>, field: &str, rows: &[String]) {
+    gaps.check(field, &Vec::<String>::new(), &rows.to_vec());
+}
+
+fn check_carries(gaps: &mut Mismatches<'_>, after: &EntryAfter, station: &Station) {
+    let carried = &station.carried;
+    if let Some(destination) = after.destination {
+        gaps.check("destination", &destination, &carried.destination);
+    }
+    if let Some(finished) = after.finished {
+        gaps.check("finished", &FinishedPasses(finished), &carried.finished);
+    }
+    if let Some(subtitles) = after.subtitles {
+        gaps.check("subtitles", &subtitles, &carried.subtitles);
+    }
+    if let Some(health) = &after.health {
+        gaps.check("health", health, &carried.health);
+    }
+    if let Some(palette) = &after.palette {
+        gaps.check("palette", &palette_named(palette), &carried.palette);
+    }
+    if let Some(sprites) = &after.sprites {
+        gaps.check("sprites", sprites, &carried.sprites);
+    }
+    let places = &station.places.places;
+    if let Some(count) = after.effect_places {
+        gaps.check("effect places", &count, &places.len());
+    }
+    if let Some(count) = after.active_effects {
+        let running = places
+            .iter()
+            .filter(|place| matches!(place, Place::Running(_)))
+            .count();
+        gaps.check("active effects", &count, &running);
+    }
+}
+
+fn check_scene(gaps: &mut Mismatches<'_>, after: &EntryAfter, scene: &ExplosionState) {
+    if let Some(stage) = &after.stage {
+        gaps.check("stage", &stage.as_str(), &stage_name(scene.stage));
+    }
+    if let Some(dark) = after.dark {
+        gaps.check("dark", &Some(dark), &dark_of(scene.stage));
+    }
+    if let Some(level) = after.level {
+        gaps.check("level", &light_of(level), &scene.light);
+    }
+}
+
+fn check_admission(
+    gaps: &mut Mismatches<'_>,
+    vector: &EntryVector,
+    run: &EntryRun<'_>,
+    scene: &ExplosionScene,
+) {
+    let Some(admission) = &vector.after.admission else {
+        return;
+    };
+    assert!(
+        matches!(vector.takes.as_slice(), [Take::Admit]),
+        "{}: an admission is read before any cut",
+        vector.id
+    );
+    no_rows(gaps, "admission events", &admission.events);
+    no_rows(
+        gaps,
+        "admission colour requests",
+        &admission.colour_requests,
+    );
+    no_rows(gaps, "admission pages", &admission.pages);
+    gaps.check("admission picture", &"none", &admission.picture.as_str());
+    let Some(station) = &run.station else {
+        gaps.check("admitted", &true, &false);
+        return;
+    };
+    let drawn = draws(&station.scene, scene).unwrap();
+    gaps.check("admission draws", &0, &drawn.len());
+}
+
+fn check_publication(gaps: &mut Mismatches<'_>, after: &EntryAfter, run: &EntryRun<'_>) {
+    if let Some(rows) = &after.events {
+        no_rows(gaps, "event rows", rows);
+        gaps.check("events", &Vec::new(), &run.events);
+    }
+    if let Some(picture) = &after.picture {
+        assert_eq!(picture, "none", "the entry vectors publish no picture");
+        let unpublished = vec![PublishedPicture::None; run.pictures.len()];
+        gaps.check("picture", &unpublished, &run.pictures);
+        gaps.check("plane", &vec![None; run.planes.len()], &run.planes);
+    }
+}
+
+fn check_refusal(gaps: &mut Mismatches<'_>, after: &EntryAfter, run: &EntryRun<'_>) {
+    gaps.check(
+        "refused",
+        &after.refused.unwrap_or(false),
+        &run.refusal.is_some(),
+    );
+    let (Some(incoming), Some(refusal)) = (&after.incoming, &run.refusal) else {
+        return;
+    };
+    gaps.check("incoming hand-on", &incoming.hand_on(), &refusal.hand_on);
+    gaps.check("incoming places", &incoming.capacity(), &refusal.places);
+    gaps.check("refused station", &None, &run.station);
+}
+
+fn check_reads(gaps: &mut Mismatches<'_>, after: &EntryAfter, reads: &[Observation]) {
+    if let Some(observation) = &after.observation {
+        let expected = vec![expected_observation(observation, after.flight.as_ref())];
+        gaps.check("observation", &expected, &reads.to_vec());
+    }
+    if let Some(rows) = &after.reads {
+        let expected: Vec<Observation> = rows
+            .iter()
+            .map(|row| expected_observation(&row.observation, row.flight.as_ref()))
+            .collect();
+        gaps.check("reads", &expected, &reads.to_vec());
+    }
+}
+
+fn check_each_stage(
+    gaps: &mut Mismatches<'_>,
+    vector: &EntryVector,
+    scene: &ExplosionScene,
+    stages: &[String],
+) {
+    let before = vector.before.as_ref().expect("stages are a before field");
+    let reads: Vec<Observation> = stages
+        .iter()
+        .flat_map(|stage| run_entry(vector, scene, Some(observed_station(before, stage))).reads)
+        .collect();
+    let expected: Vec<Observation> = vector
+        .after
+        .observations
+        .iter()
+        .flatten()
+        .map(|observation| expected_observation(observation, None))
+        .collect();
+    gaps.check("observations", &expected, &reads);
+}
+
+fn check_entry_vector(gaps: &mut Mismatches<'_>, vector: &EntryVector, scene: &ExplosionScene) {
+    let before = vector.before.as_ref();
+    if let Some(stages) = before.and_then(|before| before.stages.as_ref()) {
+        return check_each_stage(gaps, vector, scene, stages);
+    }
+    let station = before
+        .map(|before| observed_station(before, before.stage.as_deref().expect("a before stage")));
+    let run = run_entry(vector, scene, station);
+    let after = &vector.after;
+    if let Some(station) = &run.station {
+        check_carries(gaps, after, station);
+        check_scene(gaps, after, &station.scene);
+    }
+    check_admission(gaps, vector, &run, scene);
+    check_publication(gaps, after, &run);
+    check_refusal(gaps, after, &run);
+    check_reads(gaps, after, &run.reads);
+}
+
+#[test]
+fn every_entry_vector_passes() {
+    let vectors = entry_vectors();
+    let scene = shipped_scene(None);
+    let mut found = Vec::new();
+    for vector in &vectors {
+        assert!(
+            vector.source == "constructed" || vector.source.starts_with("recorded: "),
+            "{}: unknown source {}",
+            vector.id,
+            vector.source
+        );
+        let mut gaps = Mismatches {
+            id: &vector.id,
+            found: &mut found,
+        };
+        check_entry_vector(&mut gaps, vector, &scene);
+    }
+    assert!(
+        found.is_empty(),
+        "{} mismatches over {} vectors:\n{}",
+        found.len(),
+        vectors.len(),
+        found.join("\n")
+    );
+}
+
+#[test]
+fn the_entry_vector_file_holds_13_vectors() {
+    assert_eq!(entry_vectors().len(), 13);
 }

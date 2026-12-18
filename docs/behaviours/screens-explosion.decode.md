@@ -157,3 +157,92 @@ asteroid positions and their drawn whole pixels with the existing baseline.
 
 The [explosion replay comparison](../../crates/verify/src/replay/explosion.rs) checks
 `SceneStartsDark` with `DARK_FRAMES`.
+
+## Incoming station receiver, #1352(b)
+
+The admission and producer cases are the `entry_vector` records in
+[the station vectors](../../scenarios/vectors/screens-explosion.toml).
+
+The original's live boundary is `chain-any-0011-DF45` cuts 241 to 242, movie 13,313 to 13,314.
+The shaft's blank publication and completed save are already present at 241. Finished count
+`$05B6` moves from 12,033 to 12,034. Forced blank on `$51`, Station pending at
+`$1F51 = C11B`, Landing Site destination `$D914 = 22`, capacity 99 at `$09C4`,
+and English-only choice at `$09E2` hold. The current Health comparator reads
+whole energy at `$09C2`, fractional energy at `$0A4C`, pending fractional and
+whole loss at `$0A4E` and `$0A50`, warning at `$0A6A`, and protection at `$18A8`.
+All eight colour effect IDs at `$1E7D..1E8C` are zero on both cuts. The original's
+capacity at this point is eight places. The production receiver takes the configured
+capacity, so the constructed vector uses three places.
+
+The palette and the entire low sprite table are unchanged across the first completed
+dark cut. Two high-table bytes clear under the scheduler's frame-start mask described
+under Picture above. The receiver takes the prior full sprite carry; the encoded
+frame-start change belongs to the scheduler and is not new Station drawing. No new mask
+or comparison policy is proposed. The all-free entry leaves the existing setup stop
+and navigation light start in order. The cache has no active effect at 241 to 242 and
+cannot alone discriminate that setup stop. Existing constructed and replay witnesses
+cover the setup request.
+
+At `ea5c8e7c03` and `f5939d85bc`, the live blackout's `Shaft::dispatch` in
+`crates/game/src/production/escape_departure.rs` wraps the real hand-on under the
+flow scheduler. The adapter then validates Landing Site, constructs the free
+effect places and uses `zebes::SceneSeed` to build `explosion::State`. These are
+the decisions at the receiving seam. Use the actual palette, encoded sprites and
+opaque Health in production. The current room, landing state, progress, platform
+video, RNG, battery and flow continuation are independent platform carries.
+No selected-save route or timer-expiry admission is added. The outgoing
+`BeginZebesFlight` contract retains its existing timing. The producer
+projection that flow reads is specified below.
+
+Production proof. Retain the existing indexed observation digests and counts for
+the explosion/dark-light-and-draws case (763 cuts, 1,526 fields, 2,289 outputs and 763 restores)
+and the departure/dispatch-to-load case (1,882 cuts, 5,646 fields and 1,882 restores).
+Those cases seed the carried owners from the record at 241. Only the joined
+`played chain-any-0011-DF45 239 2124` runs the real blackout receipt into Station
+at 242. Also repeat `played any-power-on` through the same boundary. Compare the
+result against its reviewed scope and Unsupported boundary. Exercise a planted
+default Health or dropped incoming finished count in the actual receiving route.
+`StationWitness::check_outputs` compares framed Health and the finished count
+in the station context on 242. The dark cut's existing station comparison does
+not compare CGRAM or full sprites, so such a fault needs a new narrow independent
+observation before claiming production detection at entry. Report the first row,
+cut and field, revert the fault, and rerun the passing joined witness.
+
+## Station producer observation
+
+At `9a11c68944`, the departure adapter used `station_observation`
+and `hands_on`. It mapped the concrete Station phase and dark count
+to the scheduling report and built the flight entry from the live Station carries.
+The station's report replaces that phase projection. The flow scheduler continues
+to use its scheduled cut for both work and display. The receiving flight still
+takes the next cut and its existing route check.
+
+| Before cut | Next cut | Producer observation and independent trace |
+| --- | --- | --- |
+| 249 | 250 | `Dark`, one remaining; requested interval increments the count to 12,042. |
+| 250 | 251 | `Setup`, zero remaining; the first overrun leaves the count at 12,042. |
+| 282 | 283 | `Setup` even though the settled cut finishes two frames and enters music wait at 12,044. |
+| 1003 | 1004 | `Running` during dimming; the station publishes its last picture and reports completion. |
+| 1004 | 1005 | `HandOnPending` from completed Station, finished 12,738; flight starts in an overrun. |
+
+The cached phase words are `C11B` through 282, `C2E4` on 283, `C627` on 1003
+and `C699` on 1004 and 1005. The frame counts, image publication and masks are
+the existing [departure](screens-departure.decode.md) and station evidence.
+The constructed terminal snapshot distinguishes a carried palette, sprites, and an
+active colour effect in its places from defaults. It verifies restore and a repeated
+read before flow consumes the report. The station's next-cut projection does
+not add work, clock advances, effect starts or a new sprite publication.
+
+For integration, add a narrow comparison of the offered opening selection on the
+played route starting at 239. Use the independent
+[StationDisplay](screens-departure.md#stationdisplay) rule and the cached display
+shadow trace: expect `Keep` on 250 during the last dark work and
+`Select(ShipAndSprites)` on 251 before stalled setup. Compare the actual opening
+selection used by production for the cut. The existing pending Station witness does
+not compare opening selection or display registers. Plant the wrong `Dark` observation
+when the wait reaches zero. The new comparison should first detect it at 251.
+
+For the joined terminal fault, discard the carried finished count. The flight
+projection compares that count on held cut 1005. It skips the palette on that cut.
+Record the first differing row, cut and field for each fault, then revert and rerun
+the passing route.

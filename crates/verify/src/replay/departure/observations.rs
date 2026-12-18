@@ -329,11 +329,11 @@ pub(crate) fn actual(production: &Production, cut: u64) -> Result<Vec<Observatio
     let maximum = carry.progress.inventory.supplies.energy_capacity.get();
     let (phase, finished, destination, japanese, health) = match &run.scene {
         Scene::Station(s) => (
-            u16::from(s.scene.stage == scenes::explosion::state::ExplosionStage::Complete),
-            s.finished,
-            crate::replay::zebes::destination_word(s.destination)?,
+            u16::from(s.model.scene.stage == scenes::explosion::state::ExplosionStage::Complete),
+            s.model.carried.finished.0,
+            crate::replay::zebes::destination_word(s.model.carried.destination)?,
             s.subtitles_enabled(),
-            &s.health,
+            &s.model.carried.health,
         ),
         Scene::Flight(s) => {
             let phase = if !matches!(carry.landing.phase(), Phase::Pending) {

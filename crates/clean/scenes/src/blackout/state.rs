@@ -71,6 +71,19 @@ impl FinishedPasses {
     pub const fn counted_up(self) -> Self {
         Self(self.0.wrapping_add(1))
     }
+
+    #[must_use]
+    pub const fn counted_on(self, completed: CompletedFrames) -> Self {
+        Self(self.0.wrapping_add(completed.get()))
+    }
+}
+
+bounded_quantity! {
+    pub struct CompletedFrames(Bounded<core::num::NonZeroU16, 1, { u16::MAX }>) as u16;
+}
+
+impl CompletedFrames {
+    pub const ONE: Self = Self(types::bounded::Bounded::LOWEST);
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

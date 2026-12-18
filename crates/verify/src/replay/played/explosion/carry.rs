@@ -127,6 +127,8 @@ pub(crate) fn origin(
     record: &FrameRecord,
 ) -> Result<(Carry, flow::modes::DepartureState), Outcome> {
     let (room, door, area, maps, shadow) = room(record)?;
+    let sprites = station.model.carried.sprites;
+    let cgram = game::exact::colours::palette(&station.model.carried.palette);
     let carry = Carry {
         room,
         landing: landing_site::State::new(area, maps, shadow),
@@ -136,16 +138,16 @@ pub(crate) fn origin(
         video: Video {
             memory: VideoMemory {
                 vram: record.vram.to_vec(),
-                oam: station.oam,
-                cgram: station.colours.cgram(),
+                oam: sprites,
+                cgram,
             },
             committed: crate::ppu::registers(&record.ppu),
             dma: record.ppu.dma.map(crate::replay::landing_site::channel),
             batch: game::state::video::NmiBatch {
                 fixed_colour: crate::replay::landing_site::queued_colour(record)?
                     .map(game::state::video::ColourWrite),
-                cgram: station.colours.cgram(),
-                oam: station.oam,
+                cgram,
+                oam: sprites,
                 registers: crate::ppu::registers(&record.ppu),
                 ..game::state::video::NmiBatch::default()
             },
@@ -190,8 +192,8 @@ pub(crate) fn check(
     }
     let (health, settled) = match &run.scene {
         Scene::Station(state) => (
-            &state.health,
-            !matches!(state.scene.stage, ExplosionStage::Pending(_)),
+            &state.model.carried.health,
+            !matches!(state.model.scene.stage, ExplosionStage::Pending(_)),
         ),
         Scene::Flight(state) => (
             &state.health,
