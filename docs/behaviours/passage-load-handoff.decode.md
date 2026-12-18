@@ -15,3 +15,9 @@ The test does not establish the relative order of rendering, warning,
 sound service or placement output consumers that read separate facts.
 The model owns only the sequencing of the pending request and its
 matching completion, including which side refused.
+
+With the actual selected adapter's completion omitted, the pending
+population witness stopped first at cut 146 on
+`Played(RoomLoadCompletion(Missing))`. This is before RoomSet and
+Population. The control establishes the earlier typed handoff. The
+restored witness controls the uninterrupted and checkpoint continuations.
