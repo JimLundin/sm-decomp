@@ -16,6 +16,8 @@ mod content;
 #[path = "frame/scene_entries.rs"]
 mod entries;
 pub mod escape_departure;
+#[path = "frame/flight_admission.rs"]
+pub mod flight_admission;
 #[path = "frame/front_end_admission.rs"]
 mod front_end_admission;
 pub mod hud;

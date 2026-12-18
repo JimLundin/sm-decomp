@@ -16,13 +16,13 @@ pub enum FrameEnd {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WorkStart;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum SetupDraw {
     Pending,
     AlreadyDrawn,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Journey {
     pub stage: Stage,
     pub frame: frame::State,
@@ -30,7 +30,7 @@ pub struct Journey {
     arrival_on_next_work: Option<ScreenLight>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Stage {
     Flight(State),
     Arrival(ScreenLight),
@@ -77,6 +77,11 @@ impl Journey {
             setup_draw: SetupDraw::AlreadyDrawn,
             ..Self::start(frame)
         }
+    }
+
+    #[must_use]
+    pub const fn arrival_waiting(&self) -> bool {
+        self.arrival_on_next_work.is_some()
     }
 
     pub fn step(
