@@ -22,16 +22,20 @@ content-dependent presentation checks, and candidate installation.
   `player::movement::Samus` candidate. An admitted player's completed
   `camera::Samus` remains the camera subject. A held player supplies
   the post-pad subject. Camera follows once [R-camera, C-ordinary].
-- The body sample reads the completed `camera::Camera` and the earlier
-  `player::PlayerReport`. The HUD receives the early `types::Position`,
-  post-pad `player::pose::Pose` and accepted `types::WholeEnergy`. Carry
-  `hud::HudState` and `hud::FrameOutputs` forward [R-map, C-ordinary].
-- The flight and late reach receivers see the current movement in that
-  order. Capture the draw offset before quake advances. The doorway
-  receives the current `player::movement::Samus`, the completed camera,
-  current palette and the HUD's `rooms::doors::PassageTimer`. The
-  completed `rooms::doors::Exports` goes to subsequent consumers.
-  Body and HUD carry their earlier samples [R-reach, C-ordinary].
+- The candidate carries its earlier `player::PlayerReport` and current
+  `player::movement::Samus`. The body adapter reads that report with the
+  completed `camera::Camera`. The HUD adapter reads early
+  `types::Position`, post-pad `player::pose::Pose` and accepted
+  `types::WholeEnergy` from the candidate. Carry `hud::HudState` and
+  `hud::FrameOutputs` forward [R-map, C-ordinary].
+- The sampled candidate continues through flight and late reach. The
+  reach adapter uses `play::late_room_reach` and applies its receipt
+  through the existing appearance owner. Capture the draw offset before
+  quake advances. The door adapter reads the current movement and
+  palette from the candidate and projects a `rooms::doors::PassageTimer`
+  from the carried HUD state. It receives the completed camera.
+  Carry `rooms::doors::Exports` alongside the earlier body and HUD
+  samples [R-reach, C-ordinary].
 - Return a refusal before the following semantic visit. Flow's withheld
   room opportunity is covered by the existing selected-scene proof.
   Test refusals in each admitted phase [C-refusal, C-late-refusal].
@@ -53,8 +57,10 @@ current actor cue and door report to the existing Play sound entry.
   `rooms::doors::Exports`. Its exported position feeds the
   `player::State` used by jump history and then pad. The HUD's
   `hud::OutOfPlayInputs` and the player's pad admission read the same
-  `rooms::doors::Report`. The existing shaft picture later receives the
-  resulting figure [C-passage].
+  `rooms::doors::Report`. Jump and pad adapters use Play's existing
+  admission entries. The HUD receipt can borrow area cells. The current
+  Game passage supplies the same area. The shaft picture later reads
+  the resulting figure [C-passage].
 - checked: constructed (C-passage).
 
 Game retains the passage clock and shaft picture boundaries and passes
