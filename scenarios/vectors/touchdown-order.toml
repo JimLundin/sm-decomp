@@ -2,7 +2,7 @@
 id = "R-soft-57"
 entries = ["TouchdownPublication"]
 source = "recorded"
-row = "chain-any-0003-DFD7"
+row = "Magnet Stairs touchdown"
 cut = 57
 contact = "Land"
 graphics = "Clear"
@@ -13,7 +13,7 @@ published = ["Contact", "Graphics"]
 id = "R-soft-124"
 entries = ["TouchdownPublication"]
 source = "recorded"
-row = "chain-any-0003-DFD7"
+row = "Magnet Stairs touchdown"
 cut = 124
 contact = "Land"
 graphics = "Clear"
