@@ -384,26 +384,8 @@ impl State {
         let Passing { timing, admitted } = turn.passing;
         let room = self.ordinary_room(inputs)?;
         let candidates = self.play_actors_and_samus((turn, *clock, progress), (content, rules))?;
-        let OrdinaryCandidates {
-            player,
-            enemies,
-            health,
-            inputs:
-                station::OwnerInputs {
-                    random,
-                    mut palette,
-                },
-        } = candidates;
-        let uploads = samus::tiles(&player.report, content)?;
-        samus_picture::publish_suit_colours(&player.report, &content.owner_sets, &mut palette)?;
-        let mut candidate = frame::OrdinaryCandidate {
-            movement: player.report.samus,
-            player,
-            pad_and_cover: self.station.pad_and_cover,
-            enemies,
-            health,
-            palette,
-        };
+        let (mut candidate, random, uploads) =
+            self.prepare_ordinary_candidate(candidates, content)?;
         let mut receivers = frame::OrdinaryReceivers {
             state: self,
             turn,
@@ -495,6 +477,41 @@ impl State {
             quake: Some(shaken),
             ..Outputs::quiet(report)
         })
+    }
+
+    fn prepare_ordinary_candidate(
+        &self,
+        candidates: OrdinaryCandidates,
+        content: &Content,
+    ) -> Result<
+        (
+            frame::OrdinaryCandidate,
+            shared_random::RandomSequence,
+            Option<crate::state::video::SamusTileUploads>,
+        ),
+        Fault,
+    > {
+        let OrdinaryCandidates {
+            player,
+            enemies,
+            health,
+            inputs:
+                station::OwnerInputs {
+                    random,
+                    mut palette,
+                },
+        } = candidates;
+        let uploads = samus::tiles(&player.report, content)?;
+        samus_picture::publish_suit_colours(&player.report, &content.owner_sets, &mut palette)?;
+        let candidate = frame::OrdinaryCandidate {
+            movement: player.report.samus,
+            player,
+            pad_and_cover: self.station.pad_and_cover,
+            enemies,
+            health,
+            palette,
+        };
+        Ok((candidate, random, uploads))
     }
 
     fn export_played_doors(

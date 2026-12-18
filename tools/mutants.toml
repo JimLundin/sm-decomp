@@ -177,7 +177,8 @@ rule = "samus-movement/MovesAsShePosed"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
 before = '''self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
-after = '''samus.position = self.samus.movement.position;
+after = '''let mut samus = samus;
+        samus.position = self.samus.movement.position;
         self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
 case = "played chain-any-0003-DFD7 0 15"
 
@@ -562,10 +563,10 @@ case = "played chain-any-0002-DF8D 0 30"
 name = "played-reaction-state-dropped"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''let mut candidate = frame::OrdinaryCandidate {'''
+before = '''let candidate = frame::OrdinaryCandidate {'''
 after = '''let mut player = player;
         player.report.samus = self.samus.movement;
-        let mut candidate = frame::OrdinaryCandidate {'''
+        let candidate = frame::OrdinaryCandidate {'''
 case = "played chain-any-0003-DFD7 0 41"
 
 [[fault]]
