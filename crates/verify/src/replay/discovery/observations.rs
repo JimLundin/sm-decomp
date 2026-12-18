@@ -4,8 +4,8 @@ use game::state::video::NmiBatch;
 use render::budget::Placing;
 use render::piece::PieceOffset;
 use render::sprite::{
-    SpriteClip, SpriteColourRow, SpriteColours, SpriteDrawRequest, SpriteFigure, SpriteLayer,
-    SpritePicture, SpritePiece, SpritePriority, SpriteRank, SpriteSize,
+    SpriteColourRow, SpriteDrawRequest, SpriteFigure, SpriteLayer, SpritePicture, SpritePiece,
+    SpritePriority, SpriteRank, SpriteSize,
 };
 use scenes::clip;
 use scenes::discovery::{
@@ -463,17 +463,13 @@ fn composed(
         flip: types::Flip::None,
     }])
     .ok_or_else(|| super::data_failure(None, "discovery room witness figure"))?;
-    let room = SpriteDrawRequest {
-        layer: SpriteLayer::Samus,
-        rank: SpriteRank::of::<0>(),
-        figure: &room_figure,
-        place: Pair { x: 0, y: 0 },
-        colours: SpriteColours::Own,
-        art_base: SpritePicture::FIRST,
-        placing: Placing::Lone,
-        clip: SpriteClip::Wraps,
-        window: None,
-    };
+    let room = SpriteDrawRequest::unclipped(
+        SpriteLayer::Samus,
+        SpriteRank::of::<0>(),
+        &room_figure,
+        Pair { x: 0, y: 0 },
+        Placing::Lone,
+    );
     let Some(draw) = output.sprites(&[room], caret_figure) else {
         return Ok(None);
     };
