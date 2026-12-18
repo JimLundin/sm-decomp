@@ -78,8 +78,9 @@ impl Run {
         };
         let (output, requested_load) = match (&mut self.scene, scheduled.owner()) {
             (Scene::Station(station), CutOwner::Station) => {
+                let display = opening.ok_or(Fault::Timing)?;
                 let out = station
-                    .advance(&content.station, rules.station, cut)
+                    .advance(&content.station, rules.station, cut, display.opening)
                     .map_err(Fault::Station)?;
                 self.carry.station_pages(&out.pages)?;
                 (ProductionOutputs::Explosion(Box::new(out)), false)
