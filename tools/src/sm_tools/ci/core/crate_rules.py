@@ -26,24 +26,20 @@ lazy from sm_tools.repository.core.cargo_graph import Graph
 
 ENGINE: Final[FrozenOrderedSet[str]] = FrozenOrderedSet(("data", "game", "app"))
 ADDRESSED: Final[FrozenOrderedSet[str]] = FrozenOrderedSet(("game", "app"))
-COLOUR_OWNERS: Final = FrozenOrderedSet[str](
-    (
-        "crates/clean/render/src/palette.rs",
-        "crates/game/src/state/video.rs",
-    )
-)
+COLOUR_OWNERS: Final = FrozenOrderedSet[str]((
+    "crates/clean/render/src/palette.rs",
+    "crates/game/src/state/video.rs",
+))
 VRAM_MAP: Final = "crates/game/src/exact/vram_map.rs"
 REPLAY: Final = "crates/verify/src/replay"
 FAILURE_TEXT: Final = "failure_text"
 LEDGER: Final = "tools/ledgers/crate-dependencies.toml"
 LISTS: Final = FrozenOrderedSet(("arguments", "tuple_expression", "token_tree"))
-TYPED: Final = FrozenOrderedSet(
-    (
-        "parameter",
-        "field_declaration",
-        "let_declaration",
-    )
-)
+TYPED: Final = FrozenOrderedSet((
+    "parameter",
+    "field_declaration",
+    "let_declaration",
+))
 ITEMS: Final = FrozenOrderedSet(("function_item", "mod_item", "impl_item"))
 ATTRIBUTES: Final = FrozenOrderedSet(("attribute_item", "inner_attribute_item"))
 ADDRESS_TYPES: Final = FrozenOrderedSet(("BusAddress", "RomAddress"))
@@ -53,16 +49,14 @@ OFFSET_DIGITS: Final = 4
 H: Final = "[0-9A-Fa-f]"
 END: Final = r"(?!\w)"
 OBSERVER: Final = re.compile(rf"(?:[Pp]robes?|[Oo]bservers?){END}")
-ADDRESS_FORMS: Final = "|".join(
-    (
-        rf"0x7[EeFf]_?{H}{{4}}",
-        rf"\${H}{{2}}:?{H}{{4}}",
-        rf"0x[89A-Da-d]{H}_?[89A-Fa-f]{H}{{3}}",
-        rf"0x21{H}{{2}}",
-        rf"0x42{H}{{2}}",
-        rf"0x43[0-7]{H}",
-    )
-)
+ADDRESS_FORMS: Final = "|".join((
+    rf"0x7[EeFf]_?{H}{{4}}",
+    rf"\${H}{{2}}:?{H}{{4}}",
+    rf"0x[89A-Da-d]{H}_?[89A-Fa-f]{H}{{3}}",
+    rf"0x21{H}{{2}}",
+    rf"0x42{H}{{2}}",
+    rf"0x43[0-7]{H}",
+))
 ADDRESS: Final = re.compile(f"(?:{ADDRESS_FORMS}){END}")
 ROUTINE: Final = re.compile(rf"(?<!\w)(?:func|sub|loc)_{H}{{2}}_?{H}{{4}}{END}")
 DEBUG: Final = re.compile(r"(?<!\{)(?:\{\{)*\{[^{}]*:[^{}]*\?\}")
@@ -92,7 +86,9 @@ def descendants(node: Node) -> Iterator[Node]:
 
 
 def code(node: Node) -> OrderedSequence[Node]:
-    return FrozenList(child for child in node.children if child.type not in COMMENTS)
+    return FrozenList(
+        child for child in node.children if child.type not in COMMENTS
+    )
 
 
 def spelling(node: Node | None) -> str:
@@ -113,7 +109,9 @@ def named(pattern: Pattern[str], *, node: Node) -> bool:
 
 
 def hex_width(node: Node) -> int | None:
-    found = HEX.match(spelling(node)) if node.type == "integer_literal" else None
+    found = (
+        HEX.match(spelling(node)) if node.type == "integer_literal" else None
+    )
     return len(found.group("digits").replace("_", "")) if found else None
 
 
@@ -150,7 +148,9 @@ def address_fields(node: Node) -> bool:
         and last_segment(node.child_by_field_name("name")) in ADDRESS_TYPES
         and any(
             spelling(field.child_by_field_name("field")) in ADDRESS_FIELDS
-            and getattr(unwrapped(field.child_by_field_name("value")), "type", "")
+            and getattr(
+                unwrapped(field.child_by_field_name("value")), "type", ""
+            )
             == "integer_literal"
             for field in (body.named_children if body is not None else ())
         )
@@ -185,7 +185,9 @@ def byte_slice(node: Node | None) -> bool:
 
 
 def raw_wram(node: Node) -> bool:
-    name = node.child_by_field_name("pattern") or node.child_by_field_name("name")
+    name = node.child_by_field_name("pattern") or node.child_by_field_name(
+        "name"
+    )
     return (
         node.type in TYPED
         and any(part.lower() == "wram" for part in spelling(name).split("_"))
@@ -245,47 +247,45 @@ class Rule:
 
 
 NONE: Final = FrozenOrderedSet[str]()
-RULES: Final = FrozenList(
-    (
-        Rule(
-            name="rule 4 (no probe or observer)",
-            kind=Kind.OBSERVER,
-            crates=ENGINE,
-            owners=NONE,
-        ),
-        Rule(
-            name="K9 (no routine-label names)",
-            kind=Kind.ROUTINE,
-            crates=ENGINE,
-            owners=NONE,
-        ),
-        Rule(name="K8 (no expect)", kind=Kind.EXPECT, crates=ENGINE, owners=NONE),
-        Rule(
-            name="rule 5 (no SNES address literal)",
-            kind=Kind.ADDRESS,
-            crates=ADDRESSED,
-            owners=NONE,
-        ),
-        Rule(
-            name="rule 5 (no split SNES address literal)",
-            kind=Kind.SPLIT,
-            crates=ADDRESSED,
-            owners=NONE,
-        ),
-        Rule(
-            name="rule 5 (no raw WRAM slice)",
-            kind=Kind.WRAM,
-            crates=ADDRESSED,
-            owners=NONE,
-        ),
-        Rule(
-            name="Colour",
-            kind=Kind.COLOUR,
-            crates=CrateScope.ALL,
-            owners=COLOUR_OWNERS,
-        ),
-    )
-)
+RULES: Final = FrozenList((
+    Rule(
+        name="rule 4 (no probe or observer)",
+        kind=Kind.OBSERVER,
+        crates=ENGINE,
+        owners=NONE,
+    ),
+    Rule(
+        name="K9 (no routine-label names)",
+        kind=Kind.ROUTINE,
+        crates=ENGINE,
+        owners=NONE,
+    ),
+    Rule(name="K8 (no expect)", kind=Kind.EXPECT, crates=ENGINE, owners=NONE),
+    Rule(
+        name="rule 5 (no SNES address literal)",
+        kind=Kind.ADDRESS,
+        crates=ADDRESSED,
+        owners=NONE,
+    ),
+    Rule(
+        name="rule 5 (no split SNES address literal)",
+        kind=Kind.SPLIT,
+        crates=ADDRESSED,
+        owners=NONE,
+    ),
+    Rule(
+        name="rule 5 (no raw WRAM slice)",
+        kind=Kind.WRAM,
+        crates=ADDRESSED,
+        owners=NONE,
+    ),
+    Rule(
+        name="Colour",
+        kind=Kind.COLOUR,
+        crates=CrateScope.ALL,
+        owners=COLOUR_OWNERS,
+    ),
+))
 
 
 def detail(kind: Kind, *, node: Node) -> str | None:
@@ -364,8 +364,8 @@ def skipped(node: Node) -> bool:
     )
 
 
-def literal_vram_base(node: Node | None) -> bool:
-    node = unwrapped(node)
+def literal_vram_base(expression: Node | None) -> bool:
+    node = unwrapped(expression)
     if node is None:
         return False
     if node.type == "binary_expression":
@@ -375,8 +375,9 @@ def literal_vram_base(node: Node | None) -> bool:
 
 def raw_vram_place(node: Node) -> bool:
     if node.type == "range_expression":
-        # Four-digit hexadecimal bounds in game are reserved for VRAM ranges.
-        return any(hex_width(child) == OFFSET_DIGITS for child in node.named_children)
+        return any(
+            hex_width(child) == OFFSET_DIGITS for child in node.named_children
+        )
     if (
         node.type != "call_expression"
         or last_segment(node.child_by_field_name("function")) != "VramWord"
@@ -414,7 +415,9 @@ def vram_findings(trees: ReadableMapping[str, Node]) -> Iterator[Finding]:
         if not path.startswith(game) or path == VRAM_MAP or holds_tests(path):
             continue
         module = path.removesuffix(".rs")
-        if any(module == test or module.startswith(f"{test}/") for test in tested):
+        if any(
+            module == test or module.startswith(f"{test}/") for test in tested
+        ):
             continue
         yield from vram_places(path, node=root)
 
@@ -465,7 +468,8 @@ def _finding_order(found: Finding) -> tuple[tuple[str, int], tuple[str, str]]:
 def source_findings(texts: ReadableMapping[str, str]) -> FrozenList[Finding]:
     parser = Parser(RUST)
     trees = FrozenOrderedDict(
-        (path, parser.parse(text.encode()).root_node) for path, text in texts.items()
+        (path, parser.parse(text.encode()).root_node)
+        for path, text in texts.items()
     )
     return FrozenList(
         sorted(
@@ -508,47 +512,45 @@ def inventory_findings(
 ) -> FrozenList[Finding]:
     expected = workspace(graph)
     path, rule = LEDGER, "crate inventory"
-    return FrozenList(
-        (
-            *(
-                Finding(
-                    path=PurePosixPath(path),
-                    line=0,
-                    rule=rule,
-                    detail=f"missing row for {name}",
-                )
-                for name in expected
-                if name not in table
-            ),
-            *(
-                Finding(
-                    path=PurePosixPath(path),
-                    line=0,
-                    rule=rule,
-                    detail=f"{name} is missing {dependency}",
-                )
-                for name, used in expected.items()
-                for dependency in used - table.get(name, used)
-            ),
-            *(
-                Finding(
-                    path=PurePosixPath(path),
-                    line=0,
-                    rule=rule,
-                    detail=f"{name} has stale dependency {dependency}",
-                )
-                for name, used in expected.items()
-                for dependency in table.get(name, used) - used
-            ),
-            *(
-                Finding(
-                    path=PurePosixPath(path),
-                    line=0,
-                    rule=rule,
-                    detail=f"stale row for {name}",
-                )
-                for name in table
-                if name not in expected
-            ),
-        )
-    )
+    return FrozenList((
+        *(
+            Finding(
+                path=PurePosixPath(path),
+                line=0,
+                rule=rule,
+                detail=f"missing row for {name}",
+            )
+            for name in expected
+            if name not in table
+        ),
+        *(
+            Finding(
+                path=PurePosixPath(path),
+                line=0,
+                rule=rule,
+                detail=f"{name} is missing {dependency}",
+            )
+            for name, used in expected.items()
+            for dependency in used - table.get(name, used)
+        ),
+        *(
+            Finding(
+                path=PurePosixPath(path),
+                line=0,
+                rule=rule,
+                detail=f"{name} has stale dependency {dependency}",
+            )
+            for name, used in expected.items()
+            for dependency in table.get(name, used) - used
+        ),
+        *(
+            Finding(
+                path=PurePosixPath(path),
+                line=0,
+                rule=rule,
+                detail=f"stale row for {name}",
+            )
+            for name in table
+            if name not in expected
+        ),
+    ))
