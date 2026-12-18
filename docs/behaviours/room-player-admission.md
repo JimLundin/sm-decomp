@@ -19,20 +19,19 @@ in which Flow has made no gameplay visit.
 - switch: none
 - Starting lock active → ordinary player held, start-of-frame population
   contact geometry withheld. The existing population still visits once
-  [R-shaft-locked, C-locked].
+  [C-locked].
 - Pad holds and starting lock open → ordinary player held, contact
-  geometry available [R-pad-held, C-pad-held].
+  geometry available [C-pad-held].
 - Neither holds → ordinary player admitted once with the existing
-  population encounter and start contact geometry [R-pad-released, C-free].
+  population encounter and start contact geometry [C-free].
 - Passage report admits `rooms::doors::Activity::Projectiles` → visit the
   pad opportunity once. Otherwise keep the carried pad and cover
-  [R-passage-pad, C-passage-pad, C-passage-held].
-- checked: oracle (R-shaft-locked, R-pad-held, R-pad-released,
-  R-passage-pad); constructed (C-locked, C-pad-held, C-free,
-  C-passage-pad, C-passage-held).
+  [C-passage-pad, C-passage-held].
+- checked: constructed (C-locked, C-pad-held, C-free, C-passage-pad, C-passage-held).
 
-Pass the carried hold facts to Play as typed facts. Play selects the
-existing `ScheduledTurn` and `ContactGeometry` for `RunningCut`. This
+Pass `play::RoomLock` (open or locked) and `play::PadHold` (released or
+holding) as independent start facts. Play selects the existing
+`play::ScheduledTurn` and `play::ContactGeometry` for `play::RunningCut`. This
 decision leaves the returned encounter and health effects available even
 on a held player turn. Do not name a particular actor in the new Play
 admission surface. The ordinary player adapter may be lazy to avoid
