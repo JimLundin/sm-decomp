@@ -115,7 +115,7 @@ impl ShaftEffects {
     }
 
     fn empty(&self) -> bool {
-        self.slots().0.iter().all(Option::is_none)
+        self.slots().places().iter().all(Option::is_none)
     }
 
     fn validate(&self, art: Option<&BurstArt>) -> Result<(), Fault> {
