@@ -9,49 +9,43 @@ from sm_tools.repository.core.rust import RUST, Walk, descendants, holds_tests
 
 PHYSICAL: Final = FrozenOrderedSet(("memory", "committed", "dma"))
 ACCESS: Final = FrozenOrderedSet(("dma_mut", "dma_parts", "with_snapshot"))
-ASSIGNMENTS: Final = FrozenOrderedSet(
-    (
-        "assignment_expression",
-        "compound_assignment_expr",
-    )
-)
-PROJECTIONS: Final = FrozenOrderedSet(
-    (
-        "index_expression",
-        "parenthesized_expression",
-        "unary_expression",
-        "reference_expression",
-    )
-)
-MUTATING_METHODS: Final = FrozenOrderedSet(
-    (
-        "append",
-        "clear",
-        "clone_from",
-        "copy_within",
-        "drain",
-        "extend",
-        "fill",
-        "fill_with",
-        "first_mut",
-        "get_mut",
-        "insert",
-        "iter_mut",
-        "last_mut",
-        "pop",
-        "push",
-        "remove",
-        "resize",
-        "retain",
-        "rotate_left",
-        "rotate_right",
-        "sort",
-        "swap",
-        "swap_remove",
-        "truncate",
-        "write",
-    )
-)
+ASSIGNMENTS: Final = FrozenOrderedSet((
+    "assignment_expression",
+    "compound_assignment_expr",
+))
+PROJECTIONS: Final = FrozenOrderedSet((
+    "index_expression",
+    "parenthesized_expression",
+    "unary_expression",
+    "reference_expression",
+))
+MUTATING_METHODS: Final = FrozenOrderedSet((
+    "append",
+    "clear",
+    "clone_from",
+    "copy_within",
+    "drain",
+    "extend",
+    "fill",
+    "fill_with",
+    "first_mut",
+    "get_mut",
+    "insert",
+    "iter_mut",
+    "last_mut",
+    "pop",
+    "push",
+    "remove",
+    "resize",
+    "retain",
+    "rotate_left",
+    "rotate_right",
+    "sort",
+    "swap",
+    "swap_remove",
+    "truncate",
+    "write",
+))
 MUTATING_PREFIXES: Final = (
     "clear_",
     "copy_",
