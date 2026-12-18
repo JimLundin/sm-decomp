@@ -50,7 +50,7 @@ decisions = 0
 decisions = 0
 
 ["crates/game/src/production/played.rs"]
-decisions = 21
+decisions = 20
 
 ["crates/game/src/production/played/arrival.rs"]
 decisions = 27
@@ -134,7 +134,7 @@ decisions = 15
 decisions = 44
 
 ["crates/game/src/production/played/passage.rs"]
-decisions = 36
+decisions = 35
 
 ["crates/game/src/production/played/quake.rs"]
 decisions = 2
