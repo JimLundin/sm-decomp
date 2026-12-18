@@ -19,7 +19,8 @@ struct VectorFile {
 #[serde(deny_unknown_fields)]
 struct RoomVector {
     id: String,
-    source: String,
+    #[serde(rename = "source")]
+    _source: String,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     #[serde(rename = "cut")]
@@ -179,12 +180,8 @@ fn room_case(vector: &RoomVector) -> Result<(), String> {
 }
 
 #[test]
-fn constructed_room_turns_visit_the_chosen_turn_once() -> Result<(), String> {
-    for vector in vectors()?
-        .frame_room
-        .iter()
-        .filter(|vector| constructed(&vector.source))
-    {
+fn room_turns_visit_the_chosen_turn_once() -> Result<(), String> {
+    for vector in &vectors()?.frame_room {
         room_case(vector)?;
     }
     Ok(())
