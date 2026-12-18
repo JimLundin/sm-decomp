@@ -115,17 +115,24 @@ impl Run<'_> {
                 start: played::arrival::Readiness::NotYet,
             },
         };
-        let effects = self
-            .state
-            .step_flyby(
-                (&mut self.clock, &self.progress),
-                &passing,
-                (&self.played, self.played.rules()),
-            )
+        use game::production::{RoomAdmission, SceneFrame, SceneOutputs};
+        let mut production = self.room_production(cut)?;
+        let output = production
+            .advance(SceneFrame::RidleyFlyby(&passing).into())
             .map_err(|fault| Outcome::Unsupported {
                 cut: Some(cut),
                 dependency: format!("played flyby frame {}", crate::replay::failure_text(&fault)),
             })?;
+        let Some(SceneOutputs::RidleyFlyby(effects)) = output.scene else {
+            return Err(Outcome::CheckpointFailure { cut });
+        };
+        (
+            self.state,
+            self.room_video,
+            self.cartridge,
+            self.clock,
+            self.progress,
+        ) = RoomAdmission::into_room(production).map_err(|_| Outcome::CheckpointFailure { cut })?;
         let mut expected = ridley::flyby::expected(previous, current)?;
         expected.extend(ridley::expected(&current.wram)?);
         expected.extend(ceres_doors::expected(&current.wram)?);
