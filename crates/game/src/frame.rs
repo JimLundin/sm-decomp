@@ -994,6 +994,23 @@ impl<'a> FrameWork<'a> {
         }
     }
 
+    fn shot_outputs(
+        weapons: super::weapons::WeaponsOutputs,
+        drawing: Option<super::weapons::FlyingPicture>,
+    ) -> ProjectileOutputs {
+        match drawing {
+            Some(picture) => {
+                ProjectileOutputs::Drawing(Box::new(super::weapons::ShotDrawingOutputs {
+                    weapons,
+                    pictures: picture.pictures,
+                    first_sprite: picture.first_sprite,
+                    batch: picture.batch,
+                }))
+            }
+            None => ProjectileOutputs::Contact(weapons),
+        }
+    }
+
     fn projectiles(
         &mut self,
         frame: ProjectileFrame<'_>,
@@ -1006,18 +1023,8 @@ impl<'a> FrameWork<'a> {
                 None,
             ) => {
                 let (weapons, drawing) =
-                    super::weapons::advance(state, shot, content, rules, drawing)?;
-                Ok(match drawing {
-                    Some(picture) => {
-                        ProjectileOutputs::Drawing(Box::new(super::weapons::ShotDrawingOutputs {
-                            weapons,
-                            pictures: picture.pictures,
-                            first_sprite: picture.first_sprite,
-                            batch: picture.batch,
-                        }))
-                    }
-                    None => ProjectileOutputs::Contact(weapons),
-                })
+                    super::weapons::advance(state, (shot, drawing), content, rules)?;
+                Ok(Self::shot_outputs(weapons, drawing))
             }
             (
                 ProjectileContent::IntroMissiles(content),

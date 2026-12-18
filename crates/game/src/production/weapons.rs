@@ -302,10 +302,9 @@ impl beam::World for CandidateWorld<'_> {
 
 pub(super) fn advance(
     state: &mut beam::State,
-    shot: Opportunity<'_>,
+    (shot, drawing): (Opportunity<'_>, Option<FlyingDraw<'_>>),
     content: &PowerContent,
     rules: beam::Rules,
-    drawing: Option<FlyingDraw<'_>>,
 ) -> Result<(WeaponsOutputs, Option<FlyingPicture>), ProductionFault> {
     let mut owner = ShotOwner {
         state,
