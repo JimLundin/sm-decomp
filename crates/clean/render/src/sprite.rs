@@ -5,9 +5,11 @@ mod order;
 mod plane;
 mod request;
 
-pub use figure::{
-    SpriteColourRow, SpriteFigure, SpritePicture, SpritePiece, SpritePriority, SpriteSize,
-};
+pub use figure::{SpriteFigure, SpritePiece};
 pub use frame::{SpriteFrame, SpritePlacedPiece, SpriteRequestIndex, SpriteUnshown, frame};
+pub use look::{
+    SpriteColourRow, SpriteColours, SpriteLook, SpritePicture, SpritePriority, SpriteSize,
+};
 pub use order::{SpriteActorDepth, SpriteFrameOrder, SpriteLayer, SpriteRank};
-pub use request::{SpriteClip, SpriteColours, SpriteDrawRequest, SpriteSpan, SpriteWindow};
+pub use plane::SpriteDecodedPlace;
+pub use request::{SpriteClip, SpriteDrawRequest, SpriteSpan, SpriteWindow};

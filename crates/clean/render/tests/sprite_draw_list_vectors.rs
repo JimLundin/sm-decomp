@@ -2,12 +2,13 @@
 
 use std::collections::BTreeMap;
 
-use render::budget::{Pieces, Placement, Rules, TableSize};
+use render::budget::{Pieces, Placement, Placing, Rules, TableSize};
 use render::piece::PieceOffset;
 use render::sprite::{
-    SpriteClip, SpriteColourRow, SpriteColours, SpriteDrawRequest, SpriteFigure, SpriteFrame,
-    SpriteFrameOrder, SpriteLayer, SpritePicture, SpritePiece, SpritePriority, SpriteRank,
-    SpriteRequestIndex, SpriteSize, SpriteUnshown, SpriteWindow, frame,
+    SpriteClip, SpriteColourRow, SpriteColours, SpriteDecodedPlace, SpriteDrawRequest,
+    SpriteFigure, SpriteFrame, SpriteFrameOrder, SpriteLayer, SpriteLook, SpritePicture,
+    SpritePiece, SpritePriority, SpriteRank, SpriteRequestIndex, SpriteSize, SpriteSpan,
+    SpriteUnshown, SpriteWindow, frame,
 };
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -29,10 +30,12 @@ struct Vector {
     figures: BTreeMap<String, Vec<PieceRow>>,
     requests: Vec<RequestRow>,
     sprites: Vec<SpriteRow>,
+    missing_layers: Option<Vec<usize>>,
     dropped: Option<Vec<usize>>,
     unshown: Option<Vec<UnshownRow>>,
     refused: Option<Vec<usize>>,
     hidden: HiddenRow,
+    survivors: Option<Vec<SurvivorRow>>,
     #[serde(rename = "source")]
     _source: String,
     #[serde(rename = "entries")]
@@ -67,6 +70,13 @@ struct RequestRow {
 }
 
 #[derive(Deserialize)]
+#[serde(untagged)]
+enum DecodedRow {
+    Point(Pair<i16>),
+    Word(String),
+}
+
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SpriteRow {
     request: usize,
@@ -80,6 +90,7 @@ struct SpriteRow {
     size: Option<SpriteSize>,
     priority: Option<SpritePriority>,
     flip: Option<String>,
+    decoded: Option<DecodedRow>,
 }
 
 #[derive(Deserialize)]
@@ -96,17 +107,18 @@ struct HiddenRow {
     to: Option<u16>,
 }
 
-type Shown = (
-    usize,
-    (Option<u16>, Option<u16>),
-    u16,
-    u8,
-    SpritePicture,
-    SpriteColourRow,
-    SpriteSize,
-    SpritePriority,
-    Flip,
-);
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SurvivorRow {
+    from: u16,
+    to: u16,
+    request: usize,
+    picture: SpritePicture,
+}
+
+type Destination = (Option<u16>, Option<u16>);
+type Shown = (usize, Destination, u16, u8, Placing, SpriteLook);
+type Survivor = (u16, usize, SpritePicture);
 
 fn vectors() -> Vec<Vector> {
     let text = vector_file::read("sprite-draw-list").unwrap();
@@ -125,6 +137,15 @@ fn flip(word: Option<&String>) -> Flip {
         return Flip::None;
     };
     named(word)
+}
+
+fn decoded(row: &DecodedRow) -> SpriteDecodedPlace {
+    match row {
+        DecodedRow::Point(point) => SpriteDecodedPlace::Point(*point),
+        DecodedRow::Word(word) => {
+            SpriteDecodedPlace::deserialize(StrDeserializer::<Error>::new(word)).unwrap()
+        }
+    }
 }
 
 fn figure(rows: &[PieceRow]) -> SpriteFigure {
@@ -162,7 +183,10 @@ fn request<'figure>(
     }
 }
 
-fn expected_sprites(rows: &[SpriteRow]) -> Vec<Shown> {
+fn expected_sprites(
+    rows: &[SpriteRow],
+    requests: &[RequestRow],
+) -> Vec<(Shown, Option<SpriteDecodedPlace>)> {
     let slots = TableSize::REFERENCE.slots();
     rows.iter()
         .flat_map(|row| {
@@ -172,17 +196,16 @@ fn expected_sprites(rows: &[SpriteRow]) -> Vec<Shown> {
                     (None, Some(beyond)) => (None, Some(beyond.strict_add(ahead))),
                     _ => panic!("a sprite is `at` a slot or `beyond` the end"),
                 };
-                (
-                    row.request,
-                    placement,
-                    row.column,
-                    row.row,
-                    row.picture,
-                    row.colours.unwrap_or(SpriteColourRow::FIRST),
-                    row.size.unwrap_or(SpriteSize::Small),
-                    row.priority.unwrap_or(SpritePriority::BEHIND_ALL),
-                    flip(row.flip.as_ref()),
-                )
+                let look = SpriteLook {
+                    size: row.size.unwrap_or(SpriteSize::Small),
+                    picture: row.picture,
+                    colour_row: row.colours.unwrap_or(SpriteColourRow::FIRST),
+                    priority: row.priority.unwrap_or(SpritePriority::BEHIND_ALL),
+                    flip: flip(row.flip.as_ref()),
+                };
+                let mode = named(&requests[row.request].placing);
+                let shown = (row.request, placement, row.column, row.row, mode, look);
+                (shown, row.decoded.as_ref().map(decoded))
             })
         })
         .collect()
@@ -202,13 +225,44 @@ fn actual_sprites(frame: &SpriteFrame) -> Vec<Shown> {
                 placement,
                 piece.column,
                 piece.row,
-                piece.picture,
-                piece.colour_row,
-                piece.size,
-                piece.priority,
-                piece.flip,
+                piece.mode,
+                piece.look,
             )
         })
+        .collect()
+}
+
+fn decoded_differences(
+    expected: &[(Shown, Option<SpriteDecodedPlace>)],
+    frame: &SpriteFrame,
+) -> Vec<String> {
+    expected
+        .iter()
+        .zip(&frame.pieces)
+        .enumerate()
+        .filter_map(|(write, ((_, wanted), piece))| {
+            let wanted = (*wanted)?;
+            (wanted != piece.decoded).then(|| {
+                format!(
+                    "decoded write {write}: expected {wanted:?}, got {:?}",
+                    piece.decoded
+                )
+            })
+        })
+        .collect()
+}
+
+fn expected_survivors(rows: &[SurvivorRow]) -> Vec<Survivor> {
+    rows.iter()
+        .flat_map(|row| (row.from..=row.to).map(|slot| (slot, row.request, row.picture)))
+        .collect()
+}
+
+fn actual_survivors(frame: &SpriteFrame) -> Vec<Survivor> {
+    frame
+        .survivors()
+        .into_iter()
+        .map(|(slot, piece)| (slot.get(), piece.request.0, piece.look.picture))
         .collect()
 }
 
@@ -220,27 +274,39 @@ fn indices(rows: Option<&Vec<usize>>) -> Vec<SpriteRequestIndex> {
         .collect()
 }
 
+fn list_difference(
+    name: &str,
+    expected: Option<&Vec<usize>>,
+    got: &[SpriteRequestIndex],
+) -> Option<String> {
+    let expected = indices(expected);
+    (expected != got).then(|| format!("{name}: expected {expected:?}, got {got:?}"))
+}
+
 fn differences(vector: &Vector, frame: &SpriteFrame) -> Vec<String> {
     let mut found = Vec::new();
-    let expected = expected_sprites(&vector.sprites);
+    let expected = expected_sprites(&vector.sprites, &vector.requests);
+    let shown: Vec<Shown> = expected.iter().map(|(shown, _)| *shown).collect();
     let actual = actual_sprites(frame);
-    if expected != actual {
-        found.push(format!("sprites: expected {expected:?}, got {actual:?}"));
+    if shown != actual {
+        found.push(format!("sprites: expected {shown:?}, got {actual:?}"));
     }
-    let dropped = indices(vector.dropped.as_ref());
-    if dropped != frame.dropped {
-        found.push(format!(
-            "dropped: expected {dropped:?}, got {:?}",
-            frame.dropped
-        ));
-    }
-    let refused = indices(vector.refused.as_ref());
-    if refused != frame.refused {
-        found.push(format!(
-            "refused: expected {refused:?}, got {:?}",
-            frame.refused
-        ));
-    }
+    found.extend(decoded_differences(&expected, frame));
+    found.extend(list_difference(
+        "missing layers",
+        vector.missing_layers.as_ref(),
+        &frame.missing_layers,
+    ));
+    found.extend(list_difference(
+        "dropped",
+        vector.dropped.as_ref(),
+        &frame.dropped,
+    ));
+    found.extend(list_difference(
+        "refused",
+        vector.refused.as_ref(),
+        &frame.refused,
+    ));
     let unshown: Vec<SpriteUnshown> = vector
         .unshown
         .iter()
@@ -262,6 +328,13 @@ fn differences(vector: &Vector, frame: &SpriteFrame) -> Vec<String> {
         .map(|slots| (slots.first.get(), slots.last.get()));
     if hidden != got {
         found.push(format!("hidden: expected {hidden:?}, got {got:?}"));
+    }
+    if let Some(rows) = &vector.survivors {
+        let expected = expected_survivors(rows);
+        let got = actual_survivors(frame);
+        if expected != got {
+            found.push(format!("survivors: expected {expected:?}, got {got:?}"));
+        }
     }
     found
 }
@@ -307,5 +380,40 @@ fn an_order_naming_a_layer_twice_cannot_be_built() {
     assert_eq!(
         SpriteFrameOrder::ANY_OTHER_SCREEN.layers(),
         [SpriteLayer::SceneObjects]
+    );
+}
+
+#[test]
+fn a_span_cannot_be_built_inverted() {
+    assert_eq!(SpriteSpan::new(3, 2), None);
+    assert_eq!(SpriteSpan::new(2, 2), Some(SpriteSpan { from: 2, to: 2 }));
+    assert_eq!(
+        SpriteSpan::new(-128, 382),
+        Some(SpriteSpan {
+            from: -128,
+            to: 382
+        })
+    );
+}
+
+#[test]
+fn a_figure_piece_reads_as_its_look() {
+    let piece = SpritePiece {
+        offset: PieceOffset::new(-4, 2).unwrap(),
+        size: SpriteSize::Large,
+        picture: SpritePicture::new(7).unwrap(),
+        colour_row: SpriteColourRow::new(6).unwrap(),
+        priority: SpritePriority::new(3).unwrap(),
+        flip: Flip::Both,
+    };
+    assert_eq!(
+        piece.look(),
+        SpriteLook {
+            size: SpriteSize::Large,
+            picture: SpritePicture::new(7).unwrap(),
+            colour_row: SpriteColourRow::new(6).unwrap(),
+            priority: SpritePriority::new(3).unwrap(),
+            flip: Flip::Both,
+        }
     );
 }
