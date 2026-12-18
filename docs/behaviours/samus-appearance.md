@@ -1299,7 +1299,7 @@ late tilt step (§13).
 The migration covers the ordinary Ridley fight. Shaft, passage, held and locked
 pictures and tile uploads keep their existing paths. The constructed rotating
 case checks the conversion from appearance coordinates to the sprite plane.
-[Vectors](../../scenarios/vectors/samus-ordinary-append.toml).
+[Vectors](../../scenarios/vectors/samus-appearance.toml).
 
 - kind: output.
 - summary: her picture joins the picture being prepared at its current sprite cursor.
