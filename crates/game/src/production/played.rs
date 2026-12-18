@@ -75,7 +75,7 @@ use player::appearance::Figure;
 use player::health::PlayedFrame;
 use player::pose::Pose;
 use render::{PALETTE_SLOTS, Palettes};
-use rooms::doors::{Activity, ColourGroup, Exports};
+use rooms::doors::{ColourGroup, Exports};
 use serde::{Deserialize, Serialize};
 use station::Report as StationReport;
 use types::{Buttons, Item, Parity, Set};
@@ -598,37 +598,37 @@ impl State {
         ): (Frame<'_>, frame::State, &Progress),
         (content, rules): (&Content, &Rules),
     ) -> Result<OrdinaryCandidates, Fault> {
-        let locked = self.elevator_locked();
-        let player = if locked || self.station.pad_and_cover.holds_her() {
-            play::ScheduledTurn::Held
-        } else {
-            play::ScheduledTurn::Admitted(samus::MovingPlayer {
-                state: self,
-                inputs,
-                content,
-                rules,
-            })
+        let admission = play::RoomPlayerAdmission {
+            lock: self.elevator_locked().into(),
+            pad: self.station.pad_and_cover.holds_her().into(),
         };
-        let turn = play::RunningCut {
-            population: play::ScheduledTurn::Admitted(station::Population {
-                state: self,
-                timing: passing.timing,
-                clock,
-                progress,
-                content,
-                rules,
-            }),
-            player,
-            start: self.samus.movement.position,
-            contact_geometry: (!locked).into(),
-        }
-        .run(station::OwnerInputs {
-            random: clock.drawn(passing.timing, passing.admitted.random),
-            palette: self.palette.clone(),
-        })
-        .map_err(|refusal| match refusal {
-            play::RunningRefusal::Population(fault) | play::RunningRefusal::Player(fault) => fault,
-        })?;
+        let turn = admission
+            .running_cut(
+                play::ScheduledTurn::Admitted(station::Population {
+                    state: self,
+                    timing: passing.timing,
+                    clock,
+                    progress,
+                    content,
+                    rules,
+                }),
+                || samus::MovingPlayer {
+                    state: self,
+                    inputs,
+                    content,
+                    rules,
+                },
+                self.samus.movement.position,
+            )
+            .run(station::OwnerInputs {
+                random: clock.drawn(passing.timing, passing.admitted.random),
+                palette: self.palette.clone(),
+            })
+            .map_err(|refusal| match refusal {
+                play::RunningRefusal::Population(fault) | play::RunningRefusal::Player(fault) => {
+                    fault
+                }
+            })?;
         let enemies = station::Enemies::from_turn(turn.population, self.quake);
         let held = samus::RoomTurn::held(&self.samus);
         let player = turn.player.unwrap_or(held);
@@ -853,11 +853,9 @@ impl State {
         report: &rooms::doors::Report,
         rules: &Rules,
     ) -> actors::ceres::PadAndCover {
-        if report.runs[Activity::Projectiles] {
+        play::passage_pad(report, self.station.pad_and_cover, |_| {
             self.station.pad(moved, rules)
-        } else {
-            self.station.pad_and_cover
-        }
+        })
     }
 }
 
