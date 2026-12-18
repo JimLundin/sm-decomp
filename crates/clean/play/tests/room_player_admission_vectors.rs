@@ -1,6 +1,5 @@
 #![cfg(test)]
 
-use core::cell::Cell;
 use core::num::Wrapping;
 use play::{
     ContactGeometry, PadHold, RoomLock, RoomPlayerAdmission, RunningCut, ScheduledTurn, passage_pad,
@@ -134,7 +133,7 @@ fn admission_of<T>(turn: &ScheduledTurn<T>) -> Admission {
 
 fn check_start(row: &StartVector) {
     let id = &row.id;
-    let built = Cell::new(0_u8);
+    let mut built = 0_u8;
     let admission = RoomPlayerAdmission {
         lock: row.lock.into(),
         pad: row.pad.into(),
@@ -147,7 +146,7 @@ fn check_start(row: &StartVector) {
     } = admission.running_cut(
         ScheduledTurn::Admitted(POPULATION),
         || {
-            built.set(built.get().wrapping_add(1));
+            built = built.wrapping_add(1);
             ORDINARY
         },
         start(),
@@ -165,7 +164,7 @@ fn check_start(row: &StartVector) {
         Admission::Admitted => 1,
         Admission::Held => 0,
     };
-    assert_eq!(built.get(), expected_builds, "{id}: player adapter builds");
+    assert_eq!(built, expected_builds, "{id}: player adapter builds");
     assert_eq!(given_start, start(), "{id}: start position");
     assert_eq!(
         contact_geometry,
@@ -178,7 +177,7 @@ fn check_passage(row: &PassageVector) {
     let id = &row.id;
     let mut report = Report::play();
     report.runs[Activity::Projectiles] = row.projectiles == Admission::Admitted;
-    let visits = Cell::new(0_u8);
+    let mut visits = 0_u8;
     let carried = (0x12_u8, "the carried cover");
     let visited = (0x34_u8, "the visited cover");
     let returned = passage_pad(&report, carried, |prior| {
@@ -186,14 +185,14 @@ fn check_passage(row: &PassageVector) {
             prior, carried,
             "{id}: the pad visit reads the carried value"
         );
-        visits.set(visits.get().wrapping_add(1));
+        visits = visits.wrapping_add(1);
         visited
     });
     let (expected_visits, expected) = match row.pad_visit {
         PadVisit::Visited => (1, visited),
         PadVisit::Carried => (0, carried),
     };
-    assert_eq!(visits.get(), expected_visits, "{id}: pad visits");
+    assert_eq!(visits, expected_visits, "{id}: pad visits");
     assert_eq!(returned, expected, "{id}: pad and cover");
 }
 
