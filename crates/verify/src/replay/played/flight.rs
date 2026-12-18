@@ -422,6 +422,21 @@ fn new_game(
     Ok((more.saturating_add(1), stop))
 }
 
+fn advance_failure(fault: AdvanceFault, cut: u64) -> Outcome {
+    match fault {
+        AdvanceFault::Checkpoint => Outcome::CheckpointFailure { cut },
+        AdvanceFault::Journey(fault) => Outcome::Unsupported {
+            cut: Some(cut),
+            dependency: format!("played frame {}", crate::replay::failure_text(&fault)),
+        },
+        AdvanceFault::Sprites(fault) => crate::replay::sprite_refusal(Some(cut))(fault),
+        AdvanceFault::Cartridge(fault) => Outcome::Unsupported {
+            cut: Some(cut),
+            dependency: format!("played cartridge {}", crate::replay::failure_text(&fault)),
+        },
+    }
+}
+
 fn flight_compared(
     expected: &[Observation],
     actual: &[Observation],
@@ -539,7 +554,11 @@ impl Run {
         };
         let prior_stage = self.owners.journey.stage;
         let mut decoded = checkpoint.map(|prior| self.decoded(prior)).transpose()?;
-        let start = super::finished(previous).then_some(flight::WorkStart);
+        let start = if super::finished(previous) {
+            Some(flight::WorkStart)
+        } else {
+            None
+        };
         let report = self
             .admitted
             .advance(
@@ -552,18 +571,7 @@ impl Run {
                 start,
                 &end,
             )
-            .map_err(|fault| match fault {
-                AdvanceFault::Checkpoint => Outcome::CheckpointFailure { cut },
-                AdvanceFault::Journey(fault) => Outcome::Unsupported {
-                    cut: Some(cut),
-                    dependency: format!("played frame {}", crate::replay::failure_text(&fault)),
-                },
-                AdvanceFault::Sprites(fault) => crate::replay::sprite_refusal(Some(cut))(fault),
-                AdvanceFault::Cartridge(fault) => Outcome::Unsupported {
-                    cut: Some(cut),
-                    dependency: format!("played cartridge {}", crate::replay::failure_text(&fault)),
-                },
-            })?;
+            .map_err(|fault| advance_failure(fault, cut))?;
         if let Some((owners, video, cartridge, frame)) = &mut decoded
             && self
                 .admitted
