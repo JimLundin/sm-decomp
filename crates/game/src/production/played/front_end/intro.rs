@@ -14,17 +14,6 @@ use scenes::menu::FrameEnd;
 use sound::MusicReply;
 use types::{ControllerButton, Set};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum IntroTiming {
-    #[default]
-    Unspecified,
-    SettingUpFight,
-    SettingUpDiscovery,
-    ClearingText,
-    PreparingReturn,
-    FinalisingSprites,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PlayingIntro {
     pub scene: State,
@@ -45,6 +34,7 @@ enum Pending {
         pressed: Set<ControllerButton>,
         music: MusicReply,
     },
+    Timed(Box<TimedWork>),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -74,94 +64,10 @@ impl PlayingIntro {
         }
     }
 
-    fn begin_opening(
-        &mut self,
-        pressed: Set<ControllerButton>,
-        music: &MusicReply,
-        script: Script<'_>,
-    ) -> Result<(), intro::Fault> {
-        let mut scene = self.scene.clone();
-        let report = script.play(
-            &mut scene,
-            (pressed.values().any(|&down| down).into(), music),
-            |_| Ok((EncounterReplies::QUIET, None)),
-        )?;
-        self.equipment(&report)?;
-        self.pending = Some(Pending::Opening(Box::new((scene, report))));
-        Ok(())
-    }
-
     fn equipment(&mut self, report: &IntroReport) -> Result<(), intro::Fault> {
         for equipment in report.equipment_changes() {
             self.actors.equip(equipment)?;
         }
-        Ok(())
-    }
-
-    fn interrupt(
-        &mut self,
-        (pressed, music): (Set<ControllerButton>, MusicReply),
-        context: &Session<'_>,
-        timing: IntroTiming,
-    ) -> Result<(), intro::Fault> {
-        if self.pending.is_some() {
-            return Ok(());
-        }
-        let script = intro_script(context);
-        if self.scene.intro.stage.is_beginning() {
-            return self.begin_opening(pressed, &music, script);
-        }
-        if timing == IntroTiming::SettingUpDiscovery {
-            return self.interrupt_discovery((pressed, &music), script, context.content);
-        }
-        if !self.scene.intro.stage.awaits_page_one() || !pressed.values().any(|&down| down) {
-            return Ok(());
-        }
-        let mut preview = self.scene.intro.clone();
-        let frame = scenes::intro::begin_frame(
-            &mut preview,
-            scenes::intro::AdvancePress::Any,
-            &music,
-            scenes::intro::ScriptContext {
-                content: script.content,
-                rules: script.rules,
-            },
-        );
-        if !frame
-            .requests()
-            .any(|request| request == FlashbackRequest::StartZebesFight)
-        {
-            return Ok(());
-        }
-        if timing != IntroTiming::SettingUpFight {
-            return Err(intro::Fault::IntroTiming);
-        }
-        self.actors
-            .start(frame.state().height, actors_content(context.content)?)?;
-        self.pending = Some(Pending::Fight { pressed, music });
-        Ok(())
-    }
-
-    fn interrupt_discovery(
-        &mut self,
-        (pressed, music): (Set<ControllerButton>, &MusicReply),
-        script: Script<'_>,
-        content: &Content,
-    ) -> Result<(), intro::Fault> {
-        let (pending, report) = script.interrupt(
-            self.scene.clone(),
-            pressed.values().any(|&down| down).into(),
-            music,
-        )?;
-        if !report
-            .events
-            .contains(&IntroEvent::Discovery(DiscoveryRequest::StartDiscovery))
-        {
-            return Err(intro::Fault::IntroTiming);
-        }
-        self.actors.start_discovery(actors_content(content)?)?;
-        self.scene = pending.state().clone();
-        self.pending = Some(Pending::Discovery(Box::new(pending.checkpoint())));
         Ok(())
     }
 
@@ -203,7 +109,9 @@ impl PlayingIntro {
             }
             Some(Pending::Fight { pressed, music }) => (pressed, music, FightStart::AtPreviousCut),
             Some(Pending::BeforeRoom { pressed, music }) => (pressed, music, FightStart::AtThisCut),
-            Some(Pending::SpriteCommit) => return Err(intro::Fault::IntroTiming),
+            Some(Pending::SpriteCommit | Pending::Timed(_)) => {
+                return Err(intro::Fault::IntroTiming);
+            }
             None => (pressed, music, FightStart::AtThisCut),
         };
         let actors = &mut self.actors;
@@ -289,103 +197,17 @@ pub(super) fn actors_content(content: &Content) -> Result<&ActorsContent, intro:
     content.actors.as_ref().ok_or(intro::Fault::ZebesFightRoom)
 }
 
-impl PlayingIntro {
-    fn interrupt_battle(
-        &mut self,
-        beat: impl FnOnce() -> super::intro_actor::ActorBeat,
-        context: &Session<'_>,
-        answers: &impl Answers,
-    ) -> Result<Option<(IntroReport, Vec<Sound>)>, Fault> {
-        let pressed = answers.pending_buttons();
-        let music = heard(answers)?;
-        match answers.intro_timing() {
-            IntroTiming::FinalisingSprites => {
-                let report = self
-                    .finish((pressed, music), beat(), context)
-                    .map_err(Fault::Intro)?;
-                self.pending = Some(Pending::SpriteCommit);
-                Ok(Some(report))
-            }
-            IntroTiming::ClearingText | IntroTiming::PreparingReturn => {
-                self.pending = Some(Pending::BeforeRoom { pressed, music });
-                Ok(None)
-            }
-            IntroTiming::SettingUpFight
-            | IntroTiming::SettingUpDiscovery
-            | IntroTiming::Unspecified => Err(Fault::Intro(intro::Fault::IntroTiming)),
-        }
-    }
+mod timing;
+use timing::TimedWork;
 
+impl PlayingIntro {
     pub(super) fn step(
-        mut self: Box<Self>,
-        (work, count): (FrameEnd, u16),
+        self: Box<Self>,
+        input: (FrameEnd, u16),
         context: &Session<'_>,
         answers: &impl Answers,
     ) -> Result<Stepped, Fault> {
-        let before = self.scene.intro.stage;
-        let beat = || super::intro_actor::ActorBeat::new(count, answers);
-        let finished = finished(work);
-        let mut drawn = finished;
-        let mut report = match work {
-            FrameEnd::NoneFinished if self.pending.is_some() => None,
-            FrameEnd::NoneFinished
-                if self.actors.battle.is_some()
-                    && answers.intro_timing() != IntroTiming::SettingUpDiscovery =>
-            {
-                drawn = 1;
-                self.interrupt_battle(beat, context, answers)?
-            }
-            FrameEnd::NoneFinished if matches!(&self.actors.discovery, Some(discovery) if super::super::discovery::room_continues(discovery.encounter())) =>
-            {
-                self.pending = Some(Pending::BeforeRoom {
-                    pressed: answers.pending_buttons(),
-                    music: heard(answers)?,
-                });
-                drawn = 1;
-                None
-            }
-            FrameEnd::NoneFinished => {
-                self.interrupt(
-                    (answers.pending_buttons(), heard(answers)?),
-                    context,
-                    answers.intro_timing(),
-                )
-                .map_err(Fault::Intro)?;
-                drawn = u16::from(self.pending.is_some());
-                None
-            }
-            FrameEnd::OneFinished(_) if self.pending == Some(Pending::SpriteCommit) => {
-                self.pending = None;
-                drawn = 0;
-                None
-            }
-            FrameEnd::OneFinished(pressed) => {
-                drawn = u16::from(self.pending.is_none());
-                Some(
-                    self.finish((pressed, heard(answers)?), beat(), context)
-                        .map_err(Fault::Intro)?,
-                )
-            }
-            FrameEnd::TwoFinished(_) => return Err(Fault::TwoFinished),
-        };
-        let end = scene_mode::intro_end(before, report.as_ref().map(|(report, _)| report));
-        let discovery = self
-            .actors
-            .discovery
-            .as_mut()
-            .and_then(super::DiscoveryRoom::take_publication)
-            .map(|mut publication| {
-                publication.show_caret(report.as_mut().and_then(|(intro, _)| intro.caret.take()));
-                publication
-            });
-        Ok(Stepped {
-            screen: Screen::Intro(self),
-            discovery,
-            finished,
-            drawn,
-            sounds: sounds(report),
-            end,
-        })
+        self.step_permissions(input, context, answers)
     }
 }
 

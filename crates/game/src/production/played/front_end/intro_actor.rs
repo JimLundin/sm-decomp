@@ -89,6 +89,14 @@ pub struct Battle {
     pub encounter: flashback::EncounterState,
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct FightWork {
+    pub(super) participation: scenes::intro::SamusTurn,
+    pub(super) dissolve: u16,
+    pub(super) returning: flashback::ReturnDissolve,
+    pub(super) parity: Parity,
+}
+
 pub(super) struct FightTurn {
     pub(super) reply: FightReply,
     pub(super) flash: Option<flashback::FlashRow>,
@@ -170,7 +178,7 @@ impl Battle {
 
     fn encounter_turn(
         &mut self,
-        (frame, parity): (&FrameAwaitingReply<'_>, Parity),
+        (dissolve, parity): (flashback::ReturnDissolve, Parity),
         play: &flashback::RoomPlay,
         normal: RowColours,
     ) -> flashback::Effects {
@@ -178,21 +186,22 @@ impl Battle {
             &mut self.encounter,
             flashback::Rules::REFERENCE,
             flashback::EncounterTurn {
-                parity: match parity {
-                    Parity::Even => Parity::Odd,
-                    Parity::Odd => Parity::Even,
-                },
-                dissolve: if frame.requests().any(|request| {
-                    request == scenes::intro::FlashbackRequest::HideFightSamusAndShots
-                }) {
-                    flashback::ReturnDissolve::ReachesZero
-                } else {
-                    flashback::ReturnDissolve::Continuing
-                },
+                parity,
+                dissolve,
                 play,
             },
             normal,
         )
+    }
+}
+
+pub(super) fn return_dissolve(
+    mut requests: impl Iterator<Item = scenes::intro::FlashbackRequest>,
+) -> flashback::ReturnDissolve {
+    if requests.any(|request| request == scenes::intro::FlashbackRequest::HideFightSamusAndShots) {
+        flashback::ReturnDissolve::ReachesZero
+    } else {
+        flashback::ReturnDissolve::Continuing
     }
 }
 
@@ -386,6 +395,29 @@ impl Actors {
         (movie, beat): (Set<ControllerButton>, ActorBeat),
         content: &ActorsContent,
     ) -> Result<FightTurn, Fault> {
+        let dissolve = return_dissolve(frame.requests());
+        let turn = FightWork {
+            participation: if frame.fight_in_front() {
+                scenes::intro::SamusTurn::Plays
+            } else {
+                scenes::intro::SamusTurn::Withheld
+            },
+            dissolve: frame.state().dissolve,
+            returning: dissolve,
+            parity: match beat.parity {
+                Parity::Even => Parity::Odd,
+                Parity::Odd => Parity::Even,
+            },
+        };
+        self.fight_turn(turn, (movie, beat), content)
+    }
+
+    pub(super) fn fight_turn(
+        &mut self,
+        turn: FightWork,
+        (movie, beat): (Set<ControllerButton>, ActorBeat),
+        content: &ActorsContent,
+    ) -> Result<FightTurn, Fault> {
         let Some(battle) = &mut self.battle else {
             return Ok(FightTurn {
                 reply: FightReply::Fighting,
@@ -394,14 +426,14 @@ impl Actors {
             });
         };
         let room = self.rooms.as_mut().ok_or(Fault::ActorUnstarted)?;
-        let visible = frame.fight_in_front();
+        let visible = turn.participation == scenes::intro::SamusTurn::Plays;
         let (candidates, sounds) = if visible {
             let mut owners = TurnOwners {
                 entry: &mut self.entry,
                 cannon: &mut self.cannon,
                 entry_items: self.gear.items,
             };
-            battle.actor_turn((room, &mut owners), (frame.state().dissolve, beat), content)?
+            battle.actor_turn((room, &mut owners), (turn.dissolve, beat), content)?
         } else {
             (Vec::new(), Vec::new())
         };
@@ -416,8 +448,11 @@ impl Actors {
                 })
                 .collect(),
         };
-        let effects =
-            battle.encounter_turn((frame, beat.parity), &play, content.encounter.normal_boss);
+        let effects = battle.encounter_turn(
+            (turn.returning, turn.parity),
+            &play,
+            content.encounter.normal_boss,
+        );
         if let Some(hit) = effects.missile_impact {
             apply_impact(&mut room.actor.shots, hit.0, &content.missiles)?;
         }
@@ -442,7 +477,7 @@ impl Actors {
             room.actor.health = room.actor.health.apply_ring_protection(protection);
             room.actor.samus.movement.apply_ring_push(hit);
         }
-        battle.weapon_draws = if frame.draws_fight_weapons(effects.intro) {
+        battle.weapon_draws = if visible && effects.intro != Some(flashback::FightCue::HideSamus) {
             self.cannon.drawn(movie);
             missiles::draw_twice(&mut room.actor.shots, VIEW, &content.missiles)
                 .map_err(Fault::IntroWeapon)?

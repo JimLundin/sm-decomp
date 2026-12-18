@@ -53,6 +53,52 @@ impl IntroStage {
     pub const fn is_beginning(self) -> bool {
         matches!(self, Self::Begins)
     }
+
+    #[must_use]
+    pub const fn room(self) -> Option<IntroRoom> {
+        match self {
+            Self::IntoFight | Self::Fight | Self::PageTwoPending | Self::OutOfFight => {
+                Some(IntroRoom::Fight)
+            }
+            Self::IntoDiscovery
+            | Self::Discovery
+            | Self::PageThreePending
+            | Self::OutOfDiscovery => Some(IntroRoom::Discovery),
+            Self::Begins
+            | Self::OpeningLoads
+            | Self::OpeningBrightens
+            | Self::OpeningPause
+            | Self::FirstTune
+            | Self::SecondTuneLoads
+            | Self::SecondTune
+            | Self::OpeningDarkens
+            | Self::PageOneMadeReady
+            | Self::PageOneLoads
+            | Self::PageOneBrightens
+            | Self::PageOneWaits
+            | Self::PageTwoWaits
+            | Self::PageThreeWaits
+            | Self::IntoDelivery
+            | Self::Delivery
+            | Self::PageFourPending
+            | Self::OutOfDelivery
+            | Self::PageFourWaits
+            | Self::ToScene
+            | Self::Scene
+            | Self::ToPageFive
+            | Self::ToText
+            | Self::Text
+            | Self::WaitingForPress
+            | Self::FadingOut
+            | Self::Done => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum IntroRoom {
+    Fight,
+    Discovery,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

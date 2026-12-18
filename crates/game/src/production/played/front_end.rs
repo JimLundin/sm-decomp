@@ -11,7 +11,7 @@ mod intro_actor;
 mod intro_cannon;
 mod intro_discovery;
 
-pub use intro::{IntroTiming, PlayingIntro};
+pub use intro::PlayingIntro;
 pub use intro_actor::{Actors, Battle};
 pub use intro_discovery::DiscoveryRoom;
 mod options;
@@ -126,7 +126,7 @@ pub struct AppearanceObservations {
 }
 
 pub trait Answers: SaveMemory {
-    fn intro_timing(&self) -> IntroTiming;
+    fn intro_timing(&self) -> flow::modes::IntroCutTiming<'_>;
     fn pending_buttons(&self) -> Set<ControllerButton>;
     fn sounds_waiting(&self) -> player::appearance::SoundsWaiting;
     fn hurt(&self) -> Option<player::appearance::PulseObservations>;
@@ -152,6 +152,7 @@ pub enum Sound {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FrameReport {
+    pub intro_picture: Option<IntroPicturePublication>,
     pub sounds: Vec<Sound>,
     pub discovery: Option<super::discovery::Publication>,
     pub cartridge_boot: Option<::save_files::BootReport>,
@@ -159,6 +160,9 @@ pub struct FrameReport {
     pub ceres_flight: Option<flow::modes::HandOn<()>>,
     pub mode: Mode,
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct IntroPicturePublication;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
@@ -172,6 +176,7 @@ pub enum Fault {
     FileUnstarted,
     HandedOn(WayOut),
     IntroLanguage,
+    IntroCoverage(flow::modes::UnsupportedCutCoverage),
     Intro(super::intro::Fault),
 }
 
@@ -216,6 +221,7 @@ pub struct Session<'a> {
 }
 
 struct Stepped {
+    intro_picture: Option<IntroPicturePublication>,
     screen: Screen,
     discovery: Option<super::discovery::Publication>,
     finished: u16,

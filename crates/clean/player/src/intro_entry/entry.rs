@@ -2,6 +2,7 @@ use crate::intro_entry::state::{
     ControlMapChoice, Creation, EquipmentChange, IntroEntryState, IntroFile, Presence,
 };
 
+#[must_use]
 pub const fn readied_from(file: IntroFile) -> IntroEntryState {
     IntroEntryState {
         supplies: file.supplies,

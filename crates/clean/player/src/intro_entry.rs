@@ -4,6 +4,7 @@ mod rules;
 pub mod state;
 
 pub use crate::intro_entry::state::{Creation, IntroEntryState, IntroInput};
+pub use entry::readied_from;
 pub use rules::IntroEntryRules;
 
 #[must_use]
@@ -14,7 +15,7 @@ pub fn receive(
 ) -> Option<Creation> {
     match input {
         IntroInput::File(file) => {
-            *state = entry::readied_from(file);
+            *state = readied_from(file);
             None
         }
         IntroInput::Change(change) => {
