@@ -54,8 +54,7 @@ impl Run {
     pub(super) fn scene_cut(
         &mut self,
         video: &mut Video,
-        content: &Content,
-        rules: Rules,
+        (content, rules): (&Content, Rules),
         cut: &explosion::Cut,
     ) -> Result<Output, Fault> {
         let end = match cut {

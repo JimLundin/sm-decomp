@@ -107,8 +107,7 @@ impl State {
             .step(
                 video,
                 work,
-                &content.shaft,
-                shaft.progress.inventory.supplies,
+                (&content.shaft, shaft.progress.inventory.supplies),
             )
             .map_err(|f| ProductionFault::Unsupported(Unsupported::Blackout(f)))?;
         if out
@@ -124,7 +123,11 @@ impl State {
         };
         video.published = video.committed;
         let mut cinematic = shaft
-            .dispatch(video, &dispatch, &content.departure, rules.station.effects)
+            .dispatch(
+                video,
+                &dispatch,
+                (&content.departure, rules.station.effects),
+            )
             .map_err(departure_fault)?;
         let out = cinematic
             .run
@@ -144,8 +147,7 @@ impl Shaft {
         &self,
         video: &Video,
         receipt: &blackout::Dispatch,
-        content: &departure::Content,
-        effects: effects::palette::Rules,
+        (content, effects): (&departure::Content, effects::palette::Rules),
     ) -> Result<Cinematics, departure::Fault> {
         let run = &receipt.run;
         let entry = scenes::explosion::HandOn {

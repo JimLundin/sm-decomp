@@ -144,7 +144,7 @@ impl Run {
         video: Option<&Video>,
         content: &Content,
     ) -> Result<(), Fault> {
-        if !video.is_some_and(Video::has_vram) || !self.carry.landing.holds_maps() {
+        if !Video::has_valid_image(video) || !self.carry.landing.holds_maps() {
             return Err(Fault::Intake);
         }
         match (&self.scene, self.departure.scene) {
@@ -173,7 +173,7 @@ impl Run {
     ) -> Result<Output, Fault> {
         match input {
             Input::Loader(work) => self.load(video, content, work),
-            Input::Scene(cut) => self.scene_cut(video, content, rules, &cut),
+            Input::Scene(cut) => self.scene_cut(video, (content, rules), &cut),
             Input::Shaft { .. } => Err(Fault::Timing),
         }
     }

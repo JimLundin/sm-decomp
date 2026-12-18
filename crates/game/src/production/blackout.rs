@@ -143,7 +143,7 @@ impl State {
             .ok_or(super::ProductionFault::Unsupported(
                 super::Unsupported::Blackout(Fault::OrdinaryHud),
             ))?;
-        self.step(video, cut, content, supplies)
+        self.step(video, cut, (content, supplies))
             .map_err(|why| super::ProductionFault::Unsupported(super::Unsupported::Blackout(why)))
     }
 
@@ -175,7 +175,7 @@ impl State {
             || retired != matches!(countdown, Countdown::Dormant)
             || saving != matches!(o.files.cartridge.pending, PendingAction::Write { .. })
             || retired && !prepared && s.published.light != ScreenLight::BLACK
-            || !video.is_some_and(Video::has_vram)
+            || !Video::has_valid_image(video)
         {
             return Err(Fault::State);
         }
@@ -191,7 +191,7 @@ impl State {
         let mut next = self.clone();
         let mut next_video = video.clone();
         let supplies = content.scoped_supplies.ok_or(Fault::OrdinaryHud)?;
-        let output = next.step(&mut next_video, cut, content, supplies)?;
+        let output = next.step(&mut next_video, cut, (content, supplies))?;
         *self = next;
         *video = next_video;
         Ok(output)
@@ -201,8 +201,7 @@ impl State {
         &mut self,
         video: &mut Video,
         cut: Cut,
-        content: &Content,
-        supplies: Supplies,
+        (content, supplies): (&Content, Supplies),
     ) -> Result<Output, Fault> {
         Step { state: self, video }.advance(cut, content, supplies)
     }

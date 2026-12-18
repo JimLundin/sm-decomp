@@ -128,7 +128,7 @@ impl CheckpointContent {
     ) -> Result<(), AdmissionFault> {
         use canonical::DecodeError::Refused;
 
-        if !video.is_some_and(Video::has_vram)
+        if !Video::has_valid_image(video)
             || matches!(state.journey.stage, flight::Stage::Arrival(_))
                 && state.journey.arrival_waiting()
         {
