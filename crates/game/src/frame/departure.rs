@@ -80,7 +80,7 @@ impl Run {
             (Scene::Station(station), CutOwner::Station) => {
                 let display = opening.ok_or(Fault::Timing)?;
                 let out = station
-                    .advance(&content.station, rules.station, cut, display.opening)
+                    .advance(&content.station, rules.station, (cut, display.opening))
                     .map_err(Fault::Station)?;
                 self.carry.station_pages(&out.pages)?;
                 (Output::Explosion(Box::new(out)), false)
