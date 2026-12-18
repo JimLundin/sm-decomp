@@ -13,10 +13,10 @@ use scenes::intro::state::{
 };
 use scenes::intro::{
     AdvancePress, CutPermissions, DissolveSets, EncounterReplies, Equipment, HandOn, HeldFrame,
-    Installation, IntroContent, IntroCut, IntroCutEvent, IntroEntered, IntroEvent, IntroReport,
-    IntroRoomPlay, IntroRoomTurn, IntroRoomTurned, IntroTiming, IntroWork, Language, Letter, Offer,
-    PreparedFrame, RoomContributions, RoomPicture, Rules, SamusTurn, ScriptContext, Shows, Step,
-    enter, take_cut,
+    Installation, IntroContent, IntroCut, IntroCutEvent, IntroEntered, IntroEvent,
+    IntroInstallation, IntroReport, IntroRoomPlay, IntroRoomTurn, IntroRoomTurned, IntroTiming,
+    IntroWork, Language, Letter, Offer, PreparedFrame, RoomContributions, RoomPicture, Rules,
+    SamusTurn, ScriptContext, Shows, Step, enter, take_cut,
 };
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
@@ -248,7 +248,7 @@ const SOUND_IDENTITIES: [SoundIdentity; 4] = [
 /// What the Intro asked of the room's owner, in the order it asked.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Call {
-    Install(IntroRoom),
+    Install(IntroInstallation),
     Turn(IntroRoom),
 }
 
@@ -257,6 +257,13 @@ impl Call {
         match self {
             Self::Install(_) => "install",
             Self::Turn(_) => "turn",
+        }
+    }
+
+    const fn room(self) -> IntroRoom {
+        match self {
+            Self::Install(request) => request.room(),
+            Self::Turn(room) => room,
         }
     }
 }
@@ -282,10 +289,10 @@ const fn turned_room(turn: IntroRoomTurn) -> IntroRoom {
 impl IntroRoomPlay for Room {
     type Picture = Drawn;
 
-    fn install(&mut self, room: IntroRoom) -> Installation {
-        self.calls.push(Call::Install(room));
+    fn install(&mut self, request: IntroInstallation) -> Installation {
+        self.calls.push(Call::Install(request));
         if self.answer == Installation::Accepted {
-            self.installed = Some(room);
+            self.installed = Some(request.room());
         }
         self.answer
     }
@@ -639,13 +646,13 @@ fn sound_name(event: &Event, room: &Room) -> Option<String> {
     }
 }
 
-/// The call each returned event says the room's owner received.
-const fn call_reported(event: &Event) -> Option<Call> {
+/// The call each returned event says the room's owner received, by its name and room.
+const fn call_reported(event: &Event) -> Option<(&'static str, IntroRoom)> {
     match event {
         IntroCutEvent::Installed(room) | IntroCutEvent::InstallationRefused(room) => {
-            Some(Call::Install(*room))
+            Some(("install", *room))
         }
-        IntroCutEvent::RoomTurned(turn) => Some(Call::Turn(turned_room(*turn))),
+        IntroCutEvent::RoomTurned(turn) => Some(("turn", turned_room(*turn))),
         IntroCutEvent::Sampled { .. }
         | IntroCutEvent::DrawAsked
         | IntroCutEvent::Scene(_)
@@ -748,8 +755,12 @@ fn run_cuts(
 /// Checks what the room's owner itself received, beyond what the Intro returned: installs
 /// and turns in the stated order, each one also reported by an event.
 fn check_calls(failures: &mut Failures, expect: &Expect, events: &[Event], calls: &[Call]) {
-    let reported: Vec<Call> = events.iter().filter_map(call_reported).collect();
-    failures.check("calls reported", Some(calls.to_vec()), &reported);
+    let reported: Vec<(&str, IntroRoom)> = events.iter().filter_map(call_reported).collect();
+    let received: Vec<(&str, IntroRoom)> = calls
+        .iter()
+        .map(|call| (call.name(), call.room()))
+        .collect();
+    failures.check("calls reported", Some(received), &reported);
     let names: Vec<String> = calls.iter().map(|call| call.name().to_owned()).collect();
     let stated = expect.order.as_ref().map(|order| {
         order
@@ -762,7 +773,7 @@ fn check_calls(failures: &mut Failures, expect: &Expect, events: &[Event], calls
     let installs: Vec<&str> = calls
         .iter()
         .filter_map(|call| match call {
-            Call::Install(room) => Some(room_name(*room)),
+            Call::Install(request) => Some(room_name(request.room())),
             Call::Turn(_) => None,
         })
         .collect();
@@ -1034,10 +1045,67 @@ fn an_accepted_installation_precedes_the_turn_on_one_cut() {
     assert_eq!(
         taken.calls,
         [
-            Call::Install(IntroRoom::Fight),
+            Call::Install(IntroInstallation::Fight { height: 0 }),
             Call::Turn(IntroRoom::Fight)
         ]
     );
+}
+
+/// The picture's height page 1 stands at, which the fight starts from (`PageOneIsMadeReady`).
+const PAGE_ONE_HEIGHT: i16 = 8;
+
+// Spec: IntroWorkBegins, IntroRoomAdvances, BattleBegins. The press at page 1's wait starts
+// the fight from page 1's settled picture. The room's owner receives that height with the
+// installation, before the fight's first turn, and the background keeps its position.
+#[test]
+fn the_fight_starts_from_the_current_picture_height() {
+    let vectors = timing_vectors();
+    let start = vectors
+        .iter()
+        .find(|vector| vector.id == "C-uninterrupted")
+        .expect("the file holds C-uninterrupted");
+    let Ok(Case::Scene(initial, _)) = start.case() else {
+        panic!("C-uninterrupted is a scene case");
+    };
+    let mut state = timing(initial);
+    state.scene.height = PAGE_ONE_HEIGHT;
+    let mut room = Room {
+        sounds: Vec::new(),
+        art: UNNAMED_ART,
+        answer: Installation::Accepted,
+        installed: None,
+        calls: Vec::new(),
+        untimely: Vec::new(),
+    };
+    let content = content();
+    let cut = IntroCut {
+        permissions: permissions([true; 3]),
+        pressed: AdvancePress::Any,
+        music: music(MusicWaiting::from(false)),
+        frame_count: Parity::Even,
+    };
+    let script = ScriptContext {
+        content: &content,
+        rules: Rules::REFERENCE,
+    };
+    let events = take_cut(&mut state, &cut, script, &mut room);
+    assert_eq!(
+        room.calls,
+        [
+            Call::Install(IntroInstallation::Fight {
+                height: PAGE_ONE_HEIGHT
+            }),
+            Call::Turn(IntroRoom::Fight)
+        ]
+    );
+    assert_eq!(room.untimely, []);
+    let shown = events.iter().find_map(|event| {
+        let IntroCutEvent::Published(frame) = event else {
+            return None;
+        };
+        Some(frame.scene.height)
+    });
+    assert_eq!(shown, Some(PAGE_ONE_HEIGHT));
 }
 
 // Spec: IntroRoomAdvances. A refused installation leaves no installed room, so the room's
@@ -1046,7 +1114,10 @@ fn an_accepted_installation_precedes_the_turn_on_one_cut() {
 fn a_refused_installation_takes_no_turn_on_one_cut() {
     let (taken, failures) = fight_start_on_one_cut(Installation::Refused);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
-    assert_eq!(taken.calls, [Call::Install(IntroRoom::Fight)]);
+    assert_eq!(
+        taken.calls,
+        [Call::Install(IntroInstallation::Fight { height: 0 })]
+    );
     assert!(
         taken
             .events
