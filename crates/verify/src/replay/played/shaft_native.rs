@@ -306,7 +306,8 @@ pub(crate) fn actual(state: &State, outputs: Option<&Outputs>) -> Vec<Observatio
                 )
             }),
         Events {
-            placement: if matches!(outputs, Some(out) if out.shaft_overlay_placement.is_some()) {
+            placement: if matches!(outputs, Some(out) if out.station.shaft_overlay_placement.is_some())
+            {
                 Placement::New
             } else {
                 Placement::Retained
@@ -325,7 +326,9 @@ pub(crate) fn actual(state: &State, outputs: Option<&Outputs>) -> Vec<Observatio
             locked: shaft.locked,
         },
     );
-    observations.extend(effects::actual(outputs.and_then(|out| out.shaft_actors)));
+    observations.extend(effects::actual(
+        outputs.and_then(|out| out.station.shaft_actors),
+    ));
     observations.extend(effect_pool::actual(shaft.effects.slots()));
     let clocks = &shaft.actor_clocks;
     let overlay = clocks.overlay();

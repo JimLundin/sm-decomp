@@ -1,6 +1,7 @@
 use super::passage::Timing;
 use super::{Fault, warning::Output};
 use crate::exact::encode::tiles;
+use crate::production::played::station::ActorFault;
 use crate::state::video::Video;
 use render::Colour;
 use render::Palettes;
@@ -11,7 +12,8 @@ pub(super) fn publish(video: &mut Video, warning: Option<&Output>) -> Result<(),
     else {
         return Ok(());
     };
-    tiles::publish_warning(video, &warning.art, &warning.text).ok_or(Fault::RidleyWarning)
+    tiles::publish_warning(video, &warning.art, &warning.text)
+        .ok_or(Fault::Actor(ActorFault::WARNING_STATE))
 }
 
 const ENGLISH: std::ops::Range<usize> = 81..84;
@@ -35,8 +37,8 @@ impl Default for TextColours {
 impl TextColours {
     pub fn advance(&mut self, palette: &Palettes, timing: Timing) -> Result<(), Fault> {
         self.live = [
-            row(palette, ENGLISH).ok_or(Fault::RidleyWarning)?,
-            row(palette, HEADING).ok_or(Fault::RidleyWarning)?,
+            row(palette, ENGLISH).ok_or(Fault::Actor(ActorFault::WARNING_STATE))?,
+            row(palette, HEADING).ok_or(Fault::Actor(ActorFault::WARNING_STATE))?,
         ];
         if timing.publishes() {
             self.published = self.live;
