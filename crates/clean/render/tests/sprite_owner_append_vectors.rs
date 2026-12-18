@@ -170,16 +170,25 @@ struct Group<'row> {
     figures: Vec<SpriteFigure>,
 }
 
+fn group_pieces(row: &GroupRow, total: usize) -> Vec<PieceRow> {
+    let Some(pieces) = &row.pieces else {
+        return vec![PLAIN; total];
+    };
+    pieces.clone()
+}
+
 fn group(row: &GroupRow) -> Group<'_> {
     let runs = runs(row);
     let total = runs.iter().map(|RunRow(_, count)| count).sum();
-    let pieces = row.pieces.clone().unwrap_or_else(|| vec![PLAIN; total]);
+    let pieces = group_pieces(row, total);
     assert_eq!(pieces.len(), total, "a group's pieces fill its runs");
     let mut rest = pieces.as_slice();
     let figures = runs
         .iter()
         .map(|RunRow(_, count)| {
-            let (taken, left) = rest.split_at(*count);
+            let (taken, left) = rest
+                .split_at_checked(*count)
+                .expect("a group contains every run");
             rest = left;
             SpriteFigure::new(taken.iter().copied().map(piece).collect()).unwrap()
         })
@@ -287,11 +296,11 @@ impl Picture {
                 "group {number}: refusal {refusal:?} expected, render answered {answer:?}"
             )),
         }
+        if row.refusal.is_some() && !row.slots.is_empty() {
+            self.found
+                .push(format!("group {number}: a refused group lists slots"));
+        }
         if row.refusal.is_some() {
-            if !row.slots.is_empty() {
-                self.found
-                    .push(format!("group {number}: a refused group lists slots"));
-            }
             self.expect_cursor(number, row.next, before);
         }
     }
@@ -306,13 +315,7 @@ impl Picture {
             ));
         }
         if row.pieces.is_some() {
-            let wanted = expected_writes(group);
-            let got = actual_writes(&placed);
-            if got != wanted {
-                self.found.push(format!(
-                    "group {number} writes: expected {wanted:?}, got {got:?}"
-                ));
-            }
+            self.expect_writes(number, group, &placed);
         }
         let wanted_unshown = row.unshown.unwrap_or(0);
         if unshown(&placed) != wanted_unshown {
@@ -324,6 +327,16 @@ impl Picture {
         self.expect_cursor(number, row.next, placed.next);
         self.used = placed.next;
         self.writes.extend(placed.pieces);
+    }
+
+    fn expect_writes(&mut self, number: usize, group: &Group<'_>, placed: &SpriteContribution) {
+        let wanted = expected_writes(group);
+        let got = actual_writes(placed);
+        if got != wanted {
+            self.found.push(format!(
+                "group {number} writes: expected {wanted:?}, got {got:?}"
+            ));
+        }
     }
 
     fn expect_cursor(&mut self, number: usize, wanted: u16, got: SlotsUsed) {
