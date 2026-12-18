@@ -45,6 +45,7 @@ impl RoomAdmission {
             &mut played::State,
             &mut RoomVideo,
             Option<&mut front_end::Cartridge>,
+            &mut played::frame::State,
         ),
         frame: played::Frame<'_>,
     ) -> Result<played::Outputs, played::Fault> {
@@ -53,14 +54,19 @@ impl RoomAdmission {
 
     pub fn save(
         &self,
-        (state, video, cartridge): (&played::State, &RoomVideo, Option<&front_end::Cartridge>),
+        (state, video, cartridge, clock): (
+            &played::State,
+            &RoomVideo,
+            Option<&front_end::Cartridge>,
+            played::frame::State,
+        ),
     ) -> Result<SavedProduction, canonical::EncodeError> {
         SavedProduction::for_scene(
             crate::State {
                 mode: Some(crate::ModeState::Played(Box::new(state.clone()))),
                 video: Some(crate::VideoState::Room(Box::new(video.clone()))),
                 cartridge: cartridge.cloned().map(Box::new),
-                frame_clock: None,
+                frame_clock: Some(clock),
                 ..crate::State::default()
             },
             self.identity,
@@ -75,6 +81,7 @@ impl RoomAdmission {
             played::State,
             Box<RoomVideo>,
             Option<Box<front_end::Cartridge>>,
+            played::frame::State,
         ),
         AdmissionFault,
     > {
@@ -94,21 +101,23 @@ impl RoomAdmission {
                 .and_then(crate::VideoState::into_room)
                 .ok_or(AdmissionFault::WrongScope)?,
             world.cartridge,
+            world.frame_clock.ok_or(AdmissionFault::WrongScope)?,
         ))
     }
 }
 
 pub(super) fn advance(
-    (state, video, cartridge): (
+    (state, video, cartridge, clock): (
         &mut played::State,
         &mut RoomVideo,
         Option<&mut front_end::Cartridge>,
+        &mut played::frame::State,
     ),
     frame: played::Frame<'_>,
     content: &played::Content,
     rules: &played::Rules,
 ) -> Result<played::Outputs, played::Fault> {
-    let output = state.step(video, frame, content, rules)?;
+    let output = state.step((video, clock), frame, content, rules)?;
     if let Some(cartridge) = cartridge.filter(|_| frame.passing.timing.publishes()) {
         cartridge
             .frame_end(

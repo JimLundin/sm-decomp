@@ -584,7 +584,10 @@ fn native_brightening_door_turns(turn: &super::rows::Turn<'_>) -> Result<usize, 
 }
 
 fn compare_brightening_progress(
-    state: &game::production::played::State,
+    (state, clock): (
+        &game::production::played::State,
+        game::production::played::frame::State,
+    ),
     turn: &super::rows::Turn<'_>,
 ) -> Result<(), super::Outcome> {
     use rooms::doors::{Doors, Passage, Phase};
@@ -611,7 +614,7 @@ fn compare_brightening_progress(
     );
     let expected_clock = super::frame::seed(wram)?;
     assert_eq!(
-        state.frame.finished_frames, expected_clock.finished_frames,
+        clock.finished_frames, expected_clock.finished_frames,
         "{} cut {}: finished frames",
         turn.place.0, turn.cut
     );
@@ -650,7 +653,7 @@ fn brightening_steps_doors_on_work_start() {
                         "{row} cut {}: Ceres door turns",
                         turn.cut
                     );
-                    compare_brightening_progress(&run.state, &turn)?;
+                    compare_brightening_progress((&run.state, run.clock), &turn)?;
                 }
                 Ok(())
             },

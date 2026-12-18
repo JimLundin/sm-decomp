@@ -193,7 +193,7 @@ impl super::State {
 
     pub(super) fn enemies(
         &self,
-        (running, timing): (Running<'_>, Timing),
+        ((running, timing), clock): ((Running<'_>, Timing), super::frame::State),
         (content, rules): (&Content, &Rules),
         (random, palette): (&mut shared_random::RandomSequence, &mut Palettes),
     ) -> Result<Enemies, Fault> {
@@ -221,6 +221,7 @@ impl super::State {
         let drawn = next_random(random.number.0);
         let mut turns = Turns {
             state: self,
+            clock,
             running,
             timing,
             random: *random,
@@ -364,6 +365,7 @@ fn show_colours(
 
 struct Turns<'a> {
     state: &'a super::State,
+    clock: super::frame::State,
     running: Running<'a>,
     timing: Timing,
     random: shared_random::RandomSequence,
@@ -410,7 +412,7 @@ impl OwnTurns for Turns<'_> {
             ridley,
             actors::ceres::RidleyFrame {
                 passage: self.running.ridley_passage(),
-                finished: actors::ceres::GameFrames(self.state.frame.finished_frames),
+                finished: actors::ceres::GameFrames(self.clock.finished_frames),
                 picture: actors::ceres::FightPictureInputs::LEFT_UNHURT,
             },
             (
@@ -448,7 +450,7 @@ impl OwnTurns for Turns<'_> {
         match warning::run(
             state,
             content,
-            (self.state.frame, self.running.warning_mode(self.timing)),
+            (self.clock, self.running.warning_mode(self.timing)),
             (&self.state.passage.doors, &self.state.palette),
         ) {
             Ok(output) => {
@@ -474,8 +476,8 @@ impl OwnTurns for Turns<'_> {
             start_rotation: None,
         };
         let turn = match &mut self.shaft {
-            Some(shaft) => shaft.overlay_turn(self.state, self.drawn, self.rules),
-            None => self.state.calm_overlay(self.rules),
+            Some(shaft) => shaft.overlay_turn((self.state, self.clock), self.drawn, self.rules),
+            None => self.state.calm_overlay(self.clock, self.rules),
         };
         match turn {
             Ok(turn) => {
@@ -543,6 +545,7 @@ pub struct FlybyOutput {
 impl super::State {
     pub fn step_flyby(
         &mut self,
+        clock: &mut super::frame::State,
         passing: &Passing,
         content: &Content,
         rules: &Rules,
@@ -553,10 +556,10 @@ impl super::State {
         {
             return Err(Fault::RidleyGetawayPush);
         }
-        let mut random = self.frame.drawn(passing.timing, passing.admitted.random);
+        let mut random = clock.drawn(passing.timing, passing.admitted.random);
         let mut palette = self.palette.clone();
         let mut enemies = self.enemies(
-            (Running::Play(None), passing.timing),
+            ((Running::Play(None), passing.timing), *clock),
             (content, rules),
             (&mut random, &mut palette),
         )?;
@@ -571,7 +574,7 @@ impl super::State {
         self.station.ran(&mut enemies);
         self.palette = palette;
         self.quake = quake;
-        self.frame = self.frame.after(rooms::doors::Finishing::Finished, random);
+        *clock = clock.after(rooms::doors::Finishing::Finished, random);
         Ok(FlybyOutput {
             picture,
             quake: offsets,
