@@ -1,0 +1,131 @@
+[[frame_room]]
+id = "R-arrival-prepares"
+source = "recorded: Ceres arrival"
+entries = ["RoomWork"]
+cut = 184
+arriving = true
+crossing = false
+turn = "Preparation"
+
+[[frame_room]]
+id = "R-return-crossing"
+source = "recorded: Ceres return fade"
+entries = ["RoomWork"]
+cut = 1617
+arriving = false
+crossing = true
+turn = "Passage"
+
+[[frame_room]]
+id = "R-magnet-stairs-play"
+source = "recorded: Ceres running"
+entries = ["RoomWork"]
+cut = 10
+arriving = false
+crossing = false
+turn = "Play"
+
+[[frame_clock]]
+id = "R-return-opening"
+source = "recorded: Ceres return fade"
+entries = ["RoomClock"]
+cuts = [1613, 1615, 1619, 1623, 1627, 1631]
+room_turn = "Passage"
+work_begins = true
+draws_per_cut = 1
+completed = false
+
+[[frame_clock]]
+id = "R-return-ready"
+source = "recorded: Ceres return fade"
+entries = ["RoomClock"]
+cuts = [1617, 1621, 1625, 1629, 1633]
+prepared = true
+published = false
+count_steps_per_cut = 0
+
+[[frame_clock]]
+id = "R-return-publish"
+source = "recorded: Ceres return fade"
+entries = ["RoomClock"]
+cuts = [1618, 1622, 1626, 1630, 1634]
+prepared = false
+published = true
+count_steps_per_cut = 1
+
+[[frame_clock]]
+id = "R-shaft-suspended"
+source = "recorded: Ceres last shaft passage"
+entries = ["RoomClock"]
+cuts = [240, 241]
+draws = [0, 0]
+count_steps = [0, 1]
+
+[[frame_clock]]
+id = "R-hall-bursts"
+source = "recorded: Ceres hall"
+entries = ["RoomClock"]
+cuts = [241, 256, 271]
+draws_per_cut = 2
+offer_admitted = false
+permission_restored = 278
+
+[[frame_clock]]
+id = "R-shaft-bursts"
+source = "recorded: Ceres last shaft"
+entries = ["RoomClock"]
+cuts = [1, 6, 11, 16, 21, 26, 31]
+draws_per_cut = 2
+offer_admitted = true
+first_presentation = 1
+
+[[frame_clock]]
+id = "C-forced-restart"
+source = "constructed: passage restart while the picture is held"
+entries = ["RoomClock"]
+completion = "Restart"
+published = false
+before = [65535, 7]
+after = [0, 1]
+
+[[frame_clock]]
+id = "C-passage-continues"
+source = "constructed: established passage with a supplied sequence continues"
+entries = ["RoomClock"]
+room_turn = "Passage"
+work_begins = false
+supplied_starting_sequence = true
+draws_per_cut = 0
+retain_supplied_sequence = true
+
+[[frame_room]]
+id = "C-preparation-crossing"
+source = "constructed"
+entries = ["RoomWork"]
+arriving = true
+crossing = true
+turn = "Preparation"
+
+[[frame_clock]]
+id = "C-ordinary-start"
+source = "constructed"
+entries = ["RoomClock"]
+room_turn = "Play"
+work_begins = true
+draws_per_cut = 1
+
+[[frame_clock]]
+id = "C-overrun"
+source = "constructed"
+entries = ["RoomClock"]
+completion = "Overrun"
+before = [24, 5]
+after = [24, 5]
+
+[[frame_clock]]
+id = "C-finished-wrap"
+source = "constructed"
+entries = ["RoomClock"]
+completion = "Finished"
+before = [65535, 255]
+after = [0, 0]
