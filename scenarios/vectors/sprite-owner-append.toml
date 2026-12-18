@@ -109,3 +109,47 @@ cuts = [
   { picture = "Absent", publishes = false, prepared = "", displayed = "A" },
   { picture = "Absent", publishes = true, prepared = "", displayed = "" },
 ]
+
+# Content counts list TIME first, then digits 0 through 9.
+[[countdown]]
+id = "C-countdown-append-aggregate"
+picture = "Shown"
+start = 127
+time = [0, 0, 0]
+counts = [65530, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+refusal = "Pieces"
+written_slots = []
+next = 127
+prepared_before = "A"
+displayed_before = "B"
+prepared = "A"
+displayed = "B"
+
+[[countdown]]
+id = "C-countdown-append-unused"
+picture = "Absent"
+counts = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 65536]
+refusal = "Pieces"
+publishes = true
+prepared_before = "A"
+displayed_before = "B"
+prepared = "A"
+displayed = "B"
+
+[[countdown]]
+id = "C-countdown-append-unread"
+picture = "Kept"
+counts = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 65536]
+publishes = true
+prepared_before = "A"
+displayed_before = "B"
+prepared = "A"
+displayed = "A"
+
+[[countdown]]
+id = "C-countdown-append-normalise"
+place = [128, 48]
+# An invented TIME piece with a signed column offset and a row offset as supplied by content.
+input_piece = { x = 511, y = 255, picture = 1025, colour = 7, priority = 7, size = "Large", flip = "Both" }
+normalized_offset = [-1, -1]
+output_piece = { column = 127, row = 47, picture = 1, colour = 5, priority = 3, size = "Large", flip = "Both" }
