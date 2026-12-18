@@ -105,13 +105,6 @@ impl play::EncounteredPlayerTurn for MovingPlayer<'_> {
 }
 
 impl RoomTurn {
-    pub(super) const fn from_turn(turn: Option<Self>, player: &player::State) -> Self {
-        match (turn, player) {
-            (Some(turn), _) => turn,
-            (None, player) => Self::held(player),
-        }
-    }
-
     pub(super) const fn held(player: &player::State) -> Self {
         let report = player.held();
         Self {
