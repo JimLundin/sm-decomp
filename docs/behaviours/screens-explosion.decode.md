@@ -230,10 +230,16 @@ active colour effect in its places from defaults. It verifies restore and a repe
 read before flow consumes the report. The station's next-cut projection does
 not add work, clock advances, effect starts or a new sprite publication.
 
-For integration, plant a zero-dark boundary fault and check the joined route
-starting at 239. An incorrect `Dark` at 251 should first change the opening
-display witness on that cut. A premature `HandOnPending` during the last
-station work should first change the scene or display at 1004. A discarded
-finished count or palette in the terminal report is checked after the station
-publishes, beginning with the flight handoff at 1005, subject to the existing
-comparison masks. Record the first compared field and restore the passing route.
+For integration, add a narrow comparison of the offered opening selection on the
+played route starting at 239. Use the independent
+[StationDisplay](screens-departure.md#stationdisplay) rule and the cached display
+shadow trace: expect `Keep` on 250 during the last dark work and
+`Select(ShipAndSprites)` on 251 before stalled setup. Compare the actual opening
+selection used by production for the cut. The existing pending Station witness does
+not compare opening selection or display registers. Plant the wrong `Dark` observation
+when the wait reaches zero. The new comparison should first detect it at 251.
+
+For the joined terminal fault, discard the carried finished count. The flight
+projection compares that count on held cut 1005. It skips the palette on that cut.
+Record the first differing row, cut and field for each fault, then revert and rerun
+the passing route.
