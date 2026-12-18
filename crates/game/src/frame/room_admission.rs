@@ -274,19 +274,28 @@ pub(super) fn advance_room(
                 .ordinary_hud(hud.clone())
                 .ok_or_else(|| blackout_fault(super::blackout::Fault::OrdinaryHud))?;
             room.blackout = Some(
-                LiveRoom::reached((room, video, *clock), handoff, reach, (ordinary, language))
-                    .map_err(blackout_fault)?,
+                LiveRoom::reached(
+                    (room, video, *clock),
+                    handoff,
+                    (reach, cut.pictures.display),
+                    (ordinary, language),
+                )
+                .map_err(blackout_fault)?,
             );
             None
         }
         (_, Some(_), _) => return Err(blackout_fault(super::blackout::Fault::State)),
         (Some(_), None, _) if timing.work_begun.began() => {
             let standing = StandingFrame::from_locked(&room.samus, room.camera.position(), view);
-            room.advance_blackout((video, *clock, progress), standing, reach)
-                .map_err(blackout_fault)?
+            room.advance_blackout(
+                (video, *clock, progress),
+                standing,
+                (reach, cut.pictures.display),
+            )
+            .map_err(blackout_fault)?
         }
         (Some(live), None, _) if publication.requested() && live.pending_publication() => {
-            room.publish_blackout((video, *clock), reach)
+            room.publish_blackout((video, *clock), (reach, cut.pictures.display))
                 .map_err(blackout_fault)?;
             None
         }
