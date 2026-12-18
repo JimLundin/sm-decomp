@@ -22,7 +22,6 @@ pub struct TouchdownPublication<'a> {
 
 impl TouchdownPublication<'_> {
     pub fn publish<R: TouchdownReceivers>(&self, receivers: &mut R) -> Result<(), R::Refusal> {
-        // Spec: TouchdownPublication.
         receivers.contact(self.requests)?;
         receivers.landing_graphics(self.moves, self.completed)
     }
