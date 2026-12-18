@@ -85,8 +85,11 @@ fn room_video_restore_keeps_shaft_shadow_and_pending_publication() {
     let platform = place(Room(RoomTarget::ShaftPlatform));
     let enemy_sheet = index(Room(RoomTarget::EnemySheet));
     let mut room = RoomVideo::default();
-    room.tileset(&TileSheet(vec![Tile([[1; TILE_SIDE]; TILE_SIDE]); 192]))
-        .unwrap();
+    room.tileset(
+        &TileSheet(vec![Tile([[1; TILE_SIDE]; TILE_SIDE]); 192]),
+        super::super::RoomDisplay::Encode,
+    )
+    .unwrap();
     room.room_loaded(vec![DoorEnemyTiles {
         to: enemy_sheet,
         words: vec![0x4567],
@@ -119,7 +122,8 @@ fn room_video_restore_keeps_shaft_shadow_and_pending_publication() {
     assert_eq!(room.video.memory.oam.low[0].x, 0);
     assert_eq!(room.video.committed.scroll[1], Scroll::default());
 
-    room.install_door_enemy_tiles().unwrap();
+    room.install_door_enemy_tiles(super::super::RoomDisplay::Encode)
+        .unwrap();
     room.publish(None).unwrap();
     room.back_scroll(
         BackScroll {
@@ -139,4 +143,23 @@ fn room_video_restore_keeps_shaft_shadow_and_pending_publication() {
         &[7, 8, 9, 10]
     );
     assert_eq!(room.video.memory.oam.low[0].x, 12);
+}
+
+#[test]
+fn discarded_tileset_keeps_its_staging_source_for_later_shaft_work() {
+    use super::super::RoomDisplay;
+
+    let sheet = TileSheet(vec![Tile([[1; TILE_SIDE]; TILE_SIDE]); 192]);
+    let mut encoded = RoomVideo::default();
+    let mut discarded = encoded.clone();
+    encoded.tileset(&sheet, RoomDisplay::Encode).unwrap();
+    discarded.tileset(&sheet, RoomDisplay::Discard).unwrap();
+
+    assert!(encoded.shaft_bg2_shadow().is_some());
+    assert_eq!(encoded.shaft_bg2_shadow(), discarded.shaft_bg2_shadow());
+    assert_ne!(encoded.video.memory.vram, discarded.video.memory.vram);
+    assert_eq!(
+        restore(discarded.clone()).shaft_bg2_shadow(),
+        discarded.shaft_bg2_shadow()
+    );
 }

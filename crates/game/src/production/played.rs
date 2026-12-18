@@ -728,7 +728,11 @@ impl State {
             exports.room_load(),
             (content, (&mut palette, &mut random)),
         )?;
-        self.passage_video(room_video, (taken.as_ref(), &passing.admitted), content)?;
+        self.passage_video(
+            room_video,
+            (taken.as_ref(), &passing.admitted),
+            (content, sinks.display),
+        )?;
         Self::queue_ridley_ribs(room_video, &enemies, content)?;
         let ridley_placed = taken
             .as_ref()
