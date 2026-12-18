@@ -195,7 +195,7 @@ crate = "flow"
 
 [[model]]
 name = "running-frame"
-crate = "session"
+crate = "play"
 
 [[model]]
 name = "flow-handoffs"

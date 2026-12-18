@@ -1,53 +1,69 @@
-# The connected running frame
+# The ordinary running frame
 
 ## Header
 
-Area crate: `session`. The room frame schedule moves to `play` with #1025.
+Area crate: `play`. MODEL decision 47 assigns the gameplay order to this crate.
 
 Mechanisms: none
 
-This entry covers the ordinary running scope with a plain figure and its optional early mini-map.
-It replaces the choice of turn and the values passed between owners in
-production/connected.rs's frame. Game keeps admission and atomic installation
-of each owner's returned state. The scope reads Movement, Appearance and Camera's existing types
-and HUD's existing mini-map input. It leaves geometry, clip rules, following, graphics, sound
-permissions and consumer implementation to their owning domains.
+This entry covers admitted free running with a plain figure. The room's held
+player, the entrance pad and the escape elevator are outside this entry.
+Admission and installation of the candidate remain with game. This replaces
+the game's choice of samples linking the ordinary player turn to camera
+following and the early mini-map in the continuous played room.
+
+The player turn takes `player::PlayerFrame` and gives
+`player::PlayerReport`. Camera receives `camera::Frame` with
+`camera::Samus` from the completed movement. The optional map receives the
+position for `hud::MiniMapInputs`. [Movement](samus-movement.md),
+[Appearance](samus-appearance.md), [Camera](world-camera.md) and
+[HUD](interface-hud.md) own the rules for their inputs and results.
 
 | Quantity | Unit and domain type | Read by |
 | --- | --- | --- |
-| playing figure | one Appearance Figure, as the previous frame left it | Appearance, Movement |
-| early position | one Movement Position, after her moves | mini-map |
-| completed motion | one Movement Outcome and the resulting Samus State | Appearance, Camera |
-| completed turn | one successful connected frame | frame continuation |
+| playing figure | one `player::appearance::Figure`, as the previous frame left it | player turn |
+| early position | one `types::Position` after moves, in pixels and fractions | mini-map, in whole pixels |
+| completed motion | one `player::movement::Outcome` and resulting `player::movement::Samus` | Appearance and Camera |
+| candidate generation | one admitted player turn, with one resulting Appearance state | frame continuation |
 
 ## Entries
 
 ### RunningFrame
 
 - kind: mechanic
-- summary: motion, the mini-map and the camera each read her at their own point in the frame.
+- summary: the camera and mini-map each read her from the point in motion that they show.
 - switch: none
-- Ordinary running → Movement gets the playing figure's sprite and the Appearance cues that bear
-  on her movement. Appearance uses that playing figure for the live clip and receives her
-  movement events, dash, descent, vertical speed and newly selected figure. Camera follows
-  with the completed Movement result
-  [R-running, R-running-release, C-moving-and-turning].
-- Early mini-map present → give the map her position after her moves, before any further
-  displacement from aiming or fitting the new figure. Camera still follows completed Movement
-  [R-map-distinct, R-map-equal, C-moving-and-turning].
-- Early mini-map absent → the map has no turn [C-moving-without-map].
-- checked: oracle (R-running, R-running-release, R-map-distinct, R-map-equal); constructed
-  (C-moving-and-turning, C-moving-without-map).
+- Free running → the player uses the carried figure and its live clip cues
+  for movement. Appearance uses that figure and the movement's events, dash,
+  descent, vertical speed and newly selected figure. The running turn
+  reaches the live Appearance state once. Camera receives the completed
+  player position and motion [R-running, R-running-release, C-moving-and-turning].
+- Early mini-map present → supply her position after moves, before any
+  displacement from aiming or fitting the new figure. Camera still receives
+  completed motion [R-map-distinct, R-map-equal, C-moving-and-turning].
+- Early mini-map absent → there is no early map sample. The player and
+  camera still take their turns [C-moving-without-map].
+- Player candidate refused → return the player's refusal. There is no new
+  sample for camera or the mini-map and no candidate to install
+  [C-player-candidate-refused].
+- checked: oracle (R-running, R-running-release, R-map-distinct, R-map-equal);
+  constructed (C-moving-and-turning, C-moving-without-map, C-player-candidate-refused).
 
 ## Order that matters
 
-Movement precedes the consumers of its result. The mini-map's earlier reading can be handed to it
-after Movement returns if the early position is preserved. Appearance and Camera can independently
-consume their Movement outputs in this scope. The schedule returns Movement, the optional MiniMap,
-Appearance and Camera in that order. The Appearance cues that Movement uses concern the carried
-figure and clip
-and grant no permission to advance the live Appearance state twice.
+The carried player's result supplies both samples after the player turn
+returns. Appearance advances within that turn. The early position survives
+subsequent player displacement and can be supplied at the HUD's existing
+opportunity. Camera reads the completed position in the same admitted
+frame. The two consumers have no dependency on each other's result.
 
-The connected scope always reaches its selected owners on an admitted turn. A refusal leaves
-the carried state and completed turn count intact. Admission requires the ordinary running
-family available in this scope. Frame completion and hardware publication are outside this entry.
+The refusal rule applies at candidate generation. If a later room operation
+or picture publication fails, the owner of that operation keeps its existing
+fault and installation rules. The entry leaves HUD inputs other than the
+early position, frame completion and picture staging and publication to
+their owners.
+
+## Source references
+
+- [play's running frame](../../crates/clean/play/src/running_frame.rs)
+  holds the player turn and the two samples in `RunningFrame::run`.

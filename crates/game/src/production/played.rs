@@ -355,14 +355,16 @@ impl State {
         let room = self.ordinary_room(inputs)?;
         let mut random = self.frame.drawn(*timing, admitted.random);
         let mut palette = self.palette.clone();
-        let (mut her, (mut enemies, health)) =
+        let (player, (mut enemies, health)) =
             self.play_actors_and_samus(turn, (content, rules), (&mut random, &mut palette))?;
+        let mut her = player.report;
         let uploads = samus::tiles(&her, content)?;
         samus_picture::publish_suit_colours(&her, &content.owner_sets, &mut palette)?;
         let mut samus = her.samus;
         let pad_and_cover = self.station.pad(&mut samus, rules);
-        let frame =
-            super::camera_semantic::frame(&samus, her.outcome.as_ref(), &room, inputs.camera_frame);
+        let held_camera = || super::camera_semantic::subject(&samus, None);
+        let subject = player.camera.unwrap_or_else(held_camera);
+        let frame = super::camera_semantic::frame(subject, &room, inputs.camera_frame);
         let camera = camera::follow(self.camera, &rules.camera, &frame)?;
         let (body, shaft_picture) = self.play_body_picture(
             (&her, health, camera.position()),
@@ -372,12 +374,11 @@ impl State {
             ),
             (inputs, content),
         )?;
-        let early_map_position = her.after_moves();
         let (hud_state, hud_outputs) = self.hud_frame(
             &warning::countdown_input(turn.hud, enemies.warning.as_ref())?,
             hud::PostMoveHud {
                 pose: samus.pose,
-                position_before_pose_fit: early_map_position,
+                position_before_pose_fit: player.early_map_position,
                 energy: health.state.energy.whole,
             },
             (content, rules),
@@ -445,7 +446,7 @@ impl State {
             contact: her.contact,
             health: Some(health),
             hud: Some(hud_outputs),
-            early_map_position: Some(early_map_position),
+            early_map_position: Some(player.early_map_position),
             shaft_sound_offer,
             elevator_reach,
             next_mode,
@@ -531,7 +532,7 @@ impl State {
         }: Frame<'_>,
         (content, rules): (&Content, &Rules),
         (random, palette): (&mut shared_random::RandomSequence, &mut Palettes),
-    ) -> Result<(PlayerReport, (station::Enemies, PlayedFrame)), Fault> {
+    ) -> Result<(samus::RoomTurn, (station::Enemies, PlayedFrame)), Fault> {
         let locked = self.elevator_locked();
         let at_start = if locked {
             None
@@ -551,7 +552,7 @@ impl State {
             .unwrap_or_default();
         let played = (enemies, self.health_frame(hit, rules));
         if locked || self.station.pad_and_cover.holds_her() {
-            Ok((self.samus.held(), played))
+            Ok((samus::RoomTurn::held(&self.samus), played))
         } else {
             let energy = self.energy_the_hit_leaves(hit);
             self.her_frame(

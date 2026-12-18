@@ -27,8 +27,8 @@ fn a_held_frame_reads_her_as_her_motion_last_left_her() {
     state.camera = restored(state.camera, LeadSetting::Ahead, last_read);
     let her = state.samus.held();
     let room = state.passage.room.camera.clone();
-    let frame =
-        crate::production::camera_semantic::frame(&her.samus, her.outcome.as_ref(), &room, NO_BOSS);
+    let subject = crate::production::camera_semantic::subject(&her.samus, her.outcome.as_ref());
+    let frame = crate::production::camera_semantic::frame(subject, &room, NO_BOSS);
     let camera = state.camera.step(&rules().camera, &frame);
     assert_eq!(camera.last_read(), last_read);
 }
