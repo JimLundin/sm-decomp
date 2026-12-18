@@ -301,7 +301,7 @@ fn check_station_opening(
         StationOpening::Keep => current_view == shadow(previous)?,
         StationOpening::Select(_) => {
             let [mode, main, sub] = current_view;
-            mode & 7 == 7 && main & 0x1f == 0x11 && sub & 0x1f == 0
+            [mode & 7, main & 0x1f, sub & 0x1f] == [7, 0x11, 0]
         }
     };
     if !native_holds || explosion::byte(current, 0x51)? & 0x80 == 0 {
