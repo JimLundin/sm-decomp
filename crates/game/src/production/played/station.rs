@@ -141,21 +141,21 @@ pub struct State {
 }
 
 #[derive(Clone, Copy)]
-pub(super) enum Running<'a> {
-    Play(Option<&'a Her>),
-    Passage,
+struct Running<'a> {
+    presence: PlayerPresence,
+    contact: Option<&'a Her>,
 }
 
 impl Running<'_> {
     const fn ridley_passage(self) -> actors::ceres::RidleyPassage {
-        match self {
-            Self::Play(_) => actors::ceres::RidleyPassage::Clear,
-            Self::Passage => actors::ceres::RidleyPassage::UnderWay,
+        match self.presence {
+            PlayerPresence::Ordinary(_) => actors::ceres::RidleyPassage::Clear,
+            PlayerPresence::Passage => actors::ceres::RidleyPassage::UnderWay,
         }
     }
 
     fn warning_mode(self, timing: Timing) -> actors::ceres::WarningTurnMode {
-        (matches!(self, Self::Play(_)) && timing.work_begun.began()).into()
+        (matches!(self.presence, PlayerPresence::Ordinary(_)) && timing.work_begun.began()).into()
     }
 }
 
@@ -206,23 +206,23 @@ impl PopulationTurn for Population<'_> {
         inputs: &mut OwnerInputs,
     ) -> Result<PopulationReceipt<Enemies, Deferred>, Fault> {
         let position = offer.view.start;
-        let contact = match offer.contact_geometry() {
-            ContactGeometry::Available => self.state.enemy_contact(position, self.content)?,
-            ContactGeometry::Withheld => None,
-        };
-        let running = match offer.view.presence {
-            PlayerPresence::Ordinary(_) => Running::Play(contact.as_ref()),
-            PlayerPresence::Passage => Running::Passage,
+        let contact = self
+            .state
+            .enemy_contact(position, offer.contact_geometry(), self.content)?;
+        let running = Running {
+            presence: offer.view.presence,
+            contact: contact.as_ref(),
         };
         let mut enemies = self.state.enemies(
             ((running, self.timing, position), self.clock, self.progress),
             (self.content, self.rules),
             (&mut inputs.random, &mut inputs.palette),
         )?;
-        let blocking = match &enemies.frame {
-            Some(frame) => frame.blocking.clone(),
-            None => Vec::new(),
-        };
+        let blocking = enemies
+            .frame
+            .as_ref()
+            .map(|frame| frame.blocking.clone())
+            .unwrap_or_default();
         let hit = enemies.contact();
         let deferred = core::mem::take(&mut enemies.deferred);
         Ok(PopulationReceipt {
@@ -333,10 +333,16 @@ impl State {
 }
 
 impl super::State {
-    fn enemy_contact(&self, position: Position, content: &Content) -> Result<Option<Her>, Fault> {
-        if self.station.ridley.is_none()
-            && self.station.vents.is_empty()
-            && self.station.escape_shaft.is_none()
+    fn enemy_contact(
+        &self,
+        position: Position,
+        geometry: ContactGeometry,
+        content: &Content,
+    ) -> Result<Option<Her>, Fault> {
+        if matches!(geometry, ContactGeometry::Withheld)
+            || (self.station.ridley.is_none()
+                && self.station.vents.is_empty()
+                && self.station.escape_shaft.is_none())
         {
             return Ok(None);
         }
@@ -363,7 +369,7 @@ impl super::State {
         }
     }
 
-    pub(super) fn enemies(
+    fn enemies(
         &self,
         ((running, timing, position), clock, progress): (
             (Running<'_>, Timing, Position),
@@ -381,9 +387,9 @@ impl super::State {
                 x: position.x.pixel(),
                 y: position.y.pixel(),
             },
-            presence: match running {
-                Running::Play(_) => HerPresence::InTheRoom,
-                Running::Passage => HerPresence::InPassage,
+            presence: match running.presence {
+                PlayerPresence::Ordinary(_) => HerPresence::InTheRoom,
+                PlayerPresence::Passage => HerPresence::InPassage,
             },
             progress: StationProgress {
                 stage: station.stage,
@@ -501,9 +507,9 @@ fn answered(
         actors: Some(actors),
         contact,
         deferred: Deferred {
-            steam_hit,
             doors,
             lights,
+            steam_hit,
         },
         frame: Some(frame),
         ..Enemies::none(quake)
@@ -570,10 +576,7 @@ impl Turns<'_> {
     }
 
     const fn her(&self) -> Option<&Her> {
-        match self.running {
-            Running::Play(her) => her,
-            Running::Passage => None,
-        }
+        self.running.contact
     }
 }
 
@@ -744,7 +747,10 @@ impl super::State {
         let mut enemies = self.enemies(
             (
                 (
-                    Running::Play(None),
+                    Running {
+                        presence: PlayerPresence::Ordinary(ContactGeometry::Withheld),
+                        contact: None,
+                    },
                     passing.timing,
                     self.samus.movement.position,
                 ),

@@ -157,7 +157,10 @@ fn the_shaft_door_reads_the_overlay_bursts_draw() {
         .enemies(
             (
                 (
-                    Running::Passage,
+                    Running {
+                        presence: play::PlayerPresence::Passage,
+                        contact: None,
+                    },
                     passing().timing,
                     room.samus.movement.position,
                 ),
