@@ -27,7 +27,12 @@ impl ShaftBackground {
     }
 
     #[must_use]
-    pub fn install_background(self, video: &mut Video, effects: &[u16]) -> Option<()> {
+    pub fn install_background(
+        self,
+        video: &mut Video,
+        effects: &[u16],
+        display: super::super::display::RoomDisplay,
+    ) -> Option<()> {
         let (span, fill) = match self {
             Self::Pending => return Some(()),
             Self::EffectsPrepared => (room_region(RoomRegion::EffectsPreparation), Some(0x184e)),
@@ -38,11 +43,10 @@ impl ShaftBackground {
             Self::BackgroundTransferred => (room_region(RoomRegion::ShaftBackground), Some(0x0338)),
         };
         let words = video.memory.vram.get_mut(span)?;
-        if let Some(fill) = fill {
-            words.fill(fill);
-        } else {
-            words.copy_from_slice(effects);
-        }
+        display.stage(|| match fill {
+            Some(fill) => words.fill(fill),
+            None => words.copy_from_slice(effects),
+        });
         Some(())
     }
 }
