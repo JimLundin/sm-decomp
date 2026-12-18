@@ -1891,8 +1891,8 @@ name = "colour-effects-setup-keeps-running-effects"
 rule = "world-palette-effects/EffectStarts"
 responsibility = "colour-effects"
 file = "crates/game/src/production/played/zebes.rs"
-before = "vec![Request::StopAll, Request::Start(accent)]"
-after = "vec![Request::Start(accent)]"
+before = "=> Request::ReplaceActive(accent),"
+after = "=> Request::Start(accent),"
 case = "colour-effects/flight-to-zebes"
 
 [[fault]]
