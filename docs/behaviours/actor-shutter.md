@@ -1,40 +1,59 @@
 # Shutter fixture
 
+Mechanisms: actors::slots, actors::population
+
 This constructed fixture exercises the population boundary. A room opts in through
 a modeled entry in its ordered population. Existing rooms contain no Shutter.
-Unmodeled entries retain their existing admission behavior. The fixture does
-not use actor program rows.
+Unmodeled entries retain their existing admission behavior.
 
 ## Header
 
 Owner: `actors`. Placement extends `actors::ActorFamily` and uses
-`actors::PopulationEntry`. The clean turn uses the existing population
-opportunity, `types::Hitbox`, and a deferred sound request through the
-shared sound channel. Only the contents of the family roster determine
-whether the Shutter participates. Play and game select no Shutter-specific
-branch.
+`actors::PopulationEntry`. The turn contributes `types::Hitbox` and defers
+`sound::sender::Offer` with `sound::audio::CueId::Door`,
+`CueAllowance::One` and `OfferPermission::Enabled`. The selected population
+owner combines this family's geometry and offers through common channels.
 
 ### ShutterPlacement
 
-An admitted Shutter starts closed at the entry's position and contributes
-one blocking box with a radius of eight pixels on both axes. It uses the
-population's order and admission capacity. It replaces any previous room's
-Shutter state when the new population is installed. Placement makes no
-sound and consumes no random number.
+- kind: mechanic.
+- summary: Place a closed Shutter at room admission.
+- switch: Fixed.
+- arms:
+  - The Shutter row uses [PlaceInASlot](actor-slots.md#placeinaslot) and
+    [SlotsTakeTurns](actor-slots.md#slotstaketurns) with one slot of its own,
+    lowest-free placement and ascending visits. A second Shutter entry refuses
+    admission. Existing Ceres entries keep their relative order and capacity.
+    The Shutter turns after the Ceres contribution. [C-shutter-admitted,
+    C-shutter-capacity]
+  - [ReplaceRoomOccupants](actor-slots.md#replaceroomoccupants) installs the
+    new entry or clears the slot. A placed Shutter starts closed with blocking
+    radius eight pixels on both axes. Placement emits no sound and takes no
+    random draw. [C-shutter-admitted, C-shutter-replaces-room]
 
 ### ShutterOpens
 
-On its first admitted ordinary before-player opportunity, a closed Shutter
-supplies its entry blocking box for that opportunity and proposes open
-state and one deferred click. The player sees the blocking geometry that
-was present at the start of their turn. A held opportunity keeps the
-Shutter and makes no request. An open Shutter has no blocking geometry
-or click. The saved state distinguishes open from closed.
+- kind: mechanic.
+- summary: The first ordinary turn opens the Shutter.
+- switch: Fixed.
+- arms:
+  - `BeforePlayer` with ordinary presence and a closed Shutter returns the
+    starting blocking box, proposes open state and defers one Door click.
+    Availability of player contact geometry does not alter the offer.
+    [C-shutter-held-then-opens, C-shutter-contact-withheld]
+  - An open Shutter yields no box or sound. Held population and passage
+    opportunities keep the slot state and yield no sound.
+    [C-shutter-held-then-opens, C-shutter-passage-held]
 
 ### ShutterRollback
 
-Shutter changes and the click belong to the population candidate. If the
-selected frame refuses, restore or retry starts with the old Shutter and
-no committed click. A successful retry commits the opening and queues one
-click. A restored successful checkpoint permits passage through the same
-box and does not queue a second click.
+- kind: mechanic.
+- summary: The turn candidate and sound commit together.
+- switch: Fixed.
+- arms:
+  - A refused selected turn discards the would-open candidate and its deferred
+    click. Restoring the pre-turn checkpoint keeps the closed Shutter.
+    [C-shutter-refusal-and-restore]
+  - A successful retry opens and queues one click. Restoring the post-turn
+    checkpoint retains open state. The following ordinary turn is unblocked and
+    requests no second click. [C-shutter-refusal-and-restore]
