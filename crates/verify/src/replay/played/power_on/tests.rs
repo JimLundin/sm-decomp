@@ -468,13 +468,12 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
     ))
     .unwrap();
     let named = |id: &str| index.cases.iter().find(|case| case.id.0 == id).unwrap();
-    let case = named("discovery/egg-to-page-three");
+    let window = named("discovery/egg-to-page-three").cache_window().unwrap();
     let caret_figure = crate::replay::cartridge::load(&sources.rom)
         .unwrap()
         .scenes
         .intro
         .caret_figure;
-    let window = case.cache_window().unwrap();
     let cuts = window.cuts;
     let mut rows = super::super::open_rows(&sources, &lock, window.row).unwrap();
     let mut previous = rows.record(window.origin).unwrap();
@@ -501,10 +500,11 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
         let frame = discovery_frame(observed.ending, controller, &run.admitted.scenes, &answers);
         let advance = |state: &mut super::front_end::State,
                        cartridge: &mut super::Cartridge,
-                       clock: &mut Option<super::FrameClock>| {
-            state
-                .step_with_cartridge_report((cartridge, clock), &run.admitted.format, &frame)
-                .unwrap_or_else(|fault| panic!("discovery production cut {cut}: {fault:?}"))
+                       clock: &mut Option<super::FrameClock>| match state
+            .step_with_cartridge_report((cartridge, clock), &run.admitted.format, &frame)
+        {
+            Ok(report) => report,
+            Err(fault) => panic!("discovery production cut {cut}: {fault:?}"),
         };
         let releases_control =
             crate::replay::playback::discovery_released(&previous.wram, &current.wram).unwrap();
