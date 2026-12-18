@@ -431,7 +431,7 @@ impl State {
         self.clock_picture = clock_picture;
         self.finish_room_actors(room_video, &mut enemies, (*timing, quake, shaken));
         self.finish_room_frame(clock, (report.finishing, *timing), random);
-        let arrival_mode = self.after_play(progress, content, rules)?;
+        let arrival_mode = self.after_play((room_video, *timing), progress, content, rules)?;
         let blackout_handoff = super::scene_mode::rooms_handoff(reach);
         Ok(Outputs {
             movement: her.outcome,

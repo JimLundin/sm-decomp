@@ -10,6 +10,13 @@ pub(crate) fn publish(video: &mut Video, light: ScreenLight) {
     write(&mut video.committed, light);
 }
 
+pub(crate) const fn held_or_published(video: &mut Video, light: ScreenLight, publishes: bool) {
+    write(&mut video.batch.registers, light);
+    if publishes {
+        publish(video, light);
+    }
+}
+
 #[must_use]
 pub fn read(registers: &Registers) -> Option<ScreenLight> {
     let level = Level::new(registers.brightness.0)?;

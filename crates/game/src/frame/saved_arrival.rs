@@ -44,6 +44,14 @@ impl Production {
     ) -> Result<Bus, ProductionFault> {
         let mut candidate = self.state.clone();
         let wrong = ProductionFault::WrongScope;
+        let Some(SceneContent::FrontEnd(opening)) = &self.context.content.scene else {
+            return Err(wrong);
+        };
+        if opening.format != cut.content.cartridge_format
+            || !cut.frame.passing.timing.work_begun.began()
+        {
+            return Err(wrong);
+        }
         if !self.selection[System::Scene] {
             return Err(wrong);
         }
@@ -66,7 +74,7 @@ impl Production {
         {
             return Err(wrong);
         }
-        let video = candidate
+        let mut video = candidate
             .video
             .take()
             .and_then(VideoState::into_platform)
@@ -75,6 +83,8 @@ impl Production {
         let current =
             crate::exact::encode::colours::read_palette(&video.memory.cgram).ok_or(wrong)?;
         let begun = pending.begin(&cut.content.start, current.clone());
+        crate::exact::encode::light::write(&mut video.committed, begun.state.brightness);
+        crate::exact::encode::light::write(&mut video.batch.registers, begun.state.brightness);
         let station = begun.station;
         let (progress, hud, energy) = owners(&begun).ok_or(wrong)?;
         let (state, mut room_video) = played::State::saved_arrival(
