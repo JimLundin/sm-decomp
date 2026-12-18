@@ -40,7 +40,7 @@ pub mod zebes;
 
 pub use crate::content::{ImportFault, RoomIntake};
 pub use crate::exact::encode::display::FrontScrollSink;
-pub use crate::production::frame::shaft_picture::ShaftPictureSink;
+pub use crate::production::systems::shaft_picture::ShaftPictureSink;
 pub use hud::{HudFrame, UnproducedInput};
 pub use start::{NewGameBegins, StartContent};
 
