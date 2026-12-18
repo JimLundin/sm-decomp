@@ -1,6 +1,6 @@
 use super::Progress;
 use super::passage::Timing;
-use super::{Content, Fault, Frame, FrontScrollSink, Outputs, RoomVideo, Rules, ShaftPictureSink};
+use super::{Content, Fault, Frame, Outputs, PictureSinks, RoomVideo, Rules};
 use hud::{FinishedFrames, FrameCount};
 use play::{RoomCounts, RoomSequences};
 use rooms::doors::Finishing;
@@ -101,11 +101,7 @@ pub(super) struct RoomWork<'state, 'input> {
         &'state mut Progress,
     ),
     pub frame: Frame<'input>,
-    pub admitted: (
-        &'state Content,
-        &'state Rules,
-        (ShaftPictureSink, FrontScrollSink),
-    ),
+    pub admitted: (&'state Content, &'state Rules, PictureSinks),
 }
 
 impl play::RoomWork for RoomWork<'_, '_> {
