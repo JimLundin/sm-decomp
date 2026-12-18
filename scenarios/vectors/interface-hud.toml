@@ -5384,3 +5384,89 @@ later_drop = "Selection"
 end_selection = {}
 outcome = { kind = "Ran", eligible = true, after = "Missiles" }
 switched = true
+
+[[countdown_append]]
+id = "C-countdown-append-order"
+entries = ["CountdownInTheSharedPicture"]
+start = 124
+place = [128, 48]
+time = [1, 2, 3]
+# One invented piece per figure, offset zero, own colour 2.
+figures = ["TIME", "0", "1", "0", "2", "0", "3"]
+columns = [128, 100, 108, 124, 132, 148, 156]
+written_columns = [128, 100, 108, 124]
+written_slots = [124, 125, 126, 127]
+written_colours = [5, 5, 5, 5]
+unshown = 3
+next = 128
+
+[[countdown_append]]
+id = "C-countdown-append-full"
+entries = ["CountdownInTheSharedPicture"]
+start = 128
+place = [220, 48]
+time = [0, 0, 0]
+figures = ["TIME", "0", "0", "0", "0", "0", "0"]
+written_slots = []
+unshown = 7
+next = 128
+
+[[countdown_append]]
+id = "C-countdown-append-hold"
+entries = ["CountdownInTheSharedPicture"]
+prepared_before = "A"
+displayed_before = "B"
+cuts = [
+  { picture = "Kept", publishes = false, prepared = "A", displayed = "B" },
+  { picture = "Kept", publishes = true, prepared = "A", displayed = "A" },
+  { picture = "Absent", publishes = false, prepared = "", displayed = "A" },
+  { picture = "Absent", publishes = true, prepared = "", displayed = "" },
+]
+
+# Content counts list TIME first, then digits 0 through 9.
+[[countdown_append]]
+id = "C-countdown-append-aggregate"
+entries = ["CountdownInTheSharedPicture"]
+picture = "Shown"
+start = 127
+time = [0, 0, 0]
+counts = [65530, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+refusal = "Aggregate"
+written_slots = []
+next = 127
+prepared_before = "A"
+displayed_before = "B"
+prepared = "A"
+displayed = "B"
+
+[[countdown_append]]
+id = "C-countdown-append-unused"
+entries = ["CountdownInTheSharedPicture"]
+picture = "Absent"
+counts = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 65536]
+refusal = "Art"
+publishes = true
+prepared_before = "A"
+displayed_before = "B"
+prepared = "A"
+displayed = "B"
+
+[[countdown_append]]
+id = "C-countdown-append-unread"
+entries = ["CountdownInTheSharedPicture"]
+picture = "Kept"
+counts = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 65536]
+publishes = true
+prepared_before = "A"
+displayed_before = "B"
+prepared = "A"
+displayed = "A"
+
+[[countdown_append]]
+id = "C-countdown-append-normalise"
+entries = ["CountdownInTheSharedPicture"]
+place = [128, 48]
+# An invented TIME piece with a signed column offset and a row offset as supplied by content.
+input_piece = { x = 511, y = 255, picture = 1025, colour = 7, priority = 7, size = "Large", flip = "Both" }
+normalized_offset = [-1, -1]
+output_piece = { column = 127, row = 47, picture = 1, colour = 5, priority = 3, size = "Large", flip = "Both" }

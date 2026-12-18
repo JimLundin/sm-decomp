@@ -19,7 +19,6 @@ use serde::de::IgnoredAny;
 use types::{Body, Facing, Flip, Pair, Parity, PushFrames};
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct VectorFile {
     append: Vec<AppendVector>,
 }
@@ -102,7 +101,7 @@ struct Case {
 const ENTRY: &str = "OrdinaryBodyAppends";
 
 fn read() -> VectorFile {
-    toml::from_str(&vector_file::read("samus-ordinary-append").unwrap())
+    toml::from_str(&vector_file::read("samus-appearance").unwrap())
         .expect("expected the ordinary append vectors to read")
 }
 

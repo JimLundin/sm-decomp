@@ -59,6 +59,8 @@ mod shape {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub struct VectorFile {
+        #[serde(rename = "countdown_append")]
+        _countdown_appends: serde::de::IgnoredAny,
         pub pictures: PicturesIn,
         pub vector: Vec<VectorIn>,
         pub countdown: Vec<CountdownIn>,
