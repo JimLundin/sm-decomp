@@ -5,6 +5,7 @@
 
 [[append]]
 id = "C-append-shared-wrap"
+entries = ["SpriteOwnersShareTheNextSlot"]
 start = 126
 before_settings = { "0" = 1, "127" = 0 }
 groups = [
@@ -19,6 +20,7 @@ final_rows = { "0" = 41, "1" = 51, "127" = 240 }
 
 [[append]]
 id = "C-append-capped-prefix"
+entries = ["SpriteOwnersShareTheNextSlot"]
 start = 127
 groups = [
   { run = ["Capped", 2], slots = [127], unshown = 1, next = 128 },
@@ -29,6 +31,7 @@ hide = []
 
 [[append]]
 id = "C-append-empty"
+entries = ["SpriteOwnersShareTheNextSlot"]
 start = 0
 before_settings = { "0" = 3 }
 groups = [{ run = ["Capped", 0], slots = [], next = 0 }]
@@ -38,6 +41,7 @@ after_settings = { "0" = 3 }
 
 [[append]]
 id = "C-append-budget-refusal"
+entries = ["SpriteOwnersShareTheNextSlot"]
 start = 134
 groups = [
   { runs = [["Lone", 1]], slots = ["beyond:6"], next = 135 },
@@ -47,6 +51,7 @@ hide = []
 
 [[append]]
 id = "C-append-destination-refusal"
+entries = ["SpriteOwnersShareTheNextSlot"]
 start = 127
 groups = [
   { pieces = [[20, 21, 8, 0], [266, 31, 9, 1]], runs = [["Lone", 1], ["Wrapping", 1]], refusal = "StrayWrite", slots = [], next = 127 },
@@ -55,6 +60,7 @@ hide = [127, 127]
 
 [[append]]
 id = "C-append-beyond-settings"
+entries = ["SpriteOwnersShareTheNextSlot"]
 start = 128
 before_settings_bytes = [255, 255, 255, 255]
 groups = [
@@ -66,6 +72,7 @@ hide = [2, 127]
 
 [[append]]
 id = "C-append-carried-settings"
+entries = ["SpriteOwnersShareTheNextSlot"]
 start = 0
 before_settings = { "0" = 3, "1" = 3, "2" = 1 }
 groups = [
