@@ -496,6 +496,13 @@ fn discovery_caret(sources: &crate::replay::Sources) -> render::sprite::SpriteFi
         .caret_figure
 }
 
+fn discovery_cases() -> crate::replay::index::Index {
+    crate::replay::index::Index::parse(include_str!(
+        "../../../../../../scenarios/replay/index.toml"
+    ))
+    .unwrap()
+}
+
 fn discovery_entry_cuts(first: u64, cut: u64) -> Option<Vec<scenes::intro::CutPermissions>> {
     use super::super::witnesses::IntroPermission;
     let offer = match cut.checked_sub(first) {
@@ -545,7 +552,7 @@ fn check_held_discovery_return(
         };
         (intro.scene.intro.stage, intro.has_pending())
     };
-    let mut held = run.fork(cut - 1).unwrap();
+    let mut held = run.fork(cut.saturating_sub(1)).unwrap();
     let first = advance(
         &mut held,
         CutPermissions {
@@ -578,14 +585,11 @@ fn check_held_discovery_return(
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
-    use crate::replay::{discovery, index::Index};
+    use crate::replay::discovery;
 
     let sources = crate::replay::played::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
-    let index = Index::parse(include_str!(
-        "../../../../../../scenarios/replay/index.toml"
-    ))
-    .unwrap();
+    let index = discovery_cases();
     let named = |id: &str| index.cases.iter().find(|case| case.id.0 == id).unwrap();
     let window = named("discovery/egg-to-page-three").cache_window().unwrap();
     let caret_figure = discovery_caret(&sources);
