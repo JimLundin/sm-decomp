@@ -33,11 +33,8 @@ bounded_quantity! {
 }
 
 impl VentOrdinal {
-    const FIRST: Self = Self::new(0).expect("0 is the first vent ordinal");
+    const FIRST: Self = Self(types::bounded::Bounded::LOWEST);
 
-    /// The ordinal of the vent offered after this one. The station's 32 slots hold at most 32
-    /// vents, so the last ordinal falls only to a vent in the last slot, which no vent follows:
-    /// it keeps the last ordinal rather than read past the bound.
     fn following(self) -> Self {
         self.get()
             .checked_add(1)
