@@ -62,3 +62,8 @@ or picture publication fails, the owner of that operation keeps its existing
 fault and installation rules. The entry leaves HUD inputs other than the
 early position, frame completion and picture staging and publication to
 their owners.
+
+## Source references
+
+- [play's running frame](../../crates/clean/play/src/running_frame.rs)
+  holds the player turn and the two samples in `RunningFrame::run`.
