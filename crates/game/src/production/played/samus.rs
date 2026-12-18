@@ -83,6 +83,27 @@ pub(super) struct RoomTurn {
     pub(super) camera: Option<camera::Samus>,
 }
 
+pub(super) struct MovingPlayer<'a> {
+    pub(super) state: &'a super::State,
+    pub(super) inputs: &'a Inputs,
+    pub(super) content: &'a super::Content,
+    pub(super) rules: &'a super::Rules,
+}
+
+impl play::EncounteredPlayerTurn for MovingPlayer<'_> {
+    type Candidate = RoomTurn;
+    type Refusal = Fault;
+
+    fn turn(self, encounter: &play::PopulationEncounter) -> Result<RoomTurn, Fault> {
+        let energy = self.state.energy_the_hit_leaves(encounter.hit);
+        self.state.her_frame(
+            (self.inputs, &encounter.blocking.0),
+            content(self.content, self.rules),
+            (encounter.hit, energy),
+        )
+    }
+}
+
 impl RoomTurn {
     pub(super) const fn held(player: &player::State) -> Self {
         let report = player.held();
@@ -127,7 +148,7 @@ impl super::State {
         }
         .run(&PlayerFrame {
             view_left: self.camera.position().x.pixel(),
-            ..frame_inputs(inputs, hit.map(Contact::push), energy)
+            ..frame_inputs(inputs, hit.map(|contact| contact.hit), energy)
         })
         .map_err(unplayed)
         .and_then(RoomTurn::running)

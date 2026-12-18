@@ -90,6 +90,53 @@ pub struct Passing {
     pub admitted: Admitted,
 }
 
+pub(super) struct ExportTurn<'a> {
+    pub(super) state: &'a super::State,
+    pub(super) passing: &'a Passing,
+    pub(super) content: &'a Content,
+    pub(super) rules: &'a Rules,
+}
+
+impl play::DoorExport for ExportTurn<'_> {
+    type Inputs = super::station::OwnerInputs;
+    type Candidate = Exports;
+    type Refusal = Fault;
+
+    fn export(
+        self,
+        doors: &Doors,
+        fade: PassageWork,
+        inputs: &mut Self::Inputs,
+    ) -> Result<play::DoorExportReceipt<Exports>, Fault> {
+        let state = self.state;
+        let content = self.content;
+        let arrival = doors
+            .doorway()
+            .map(|through| room_loading::arrival(&content.rooms.world, through))
+            .transpose()
+            .map_err(Fault::Load)?;
+        let candidate = doors.clone().step(
+            scene(&state.samus.movement, &state.camera, &inputs.palette),
+            &rooms::doors::Inputs {
+                turn_ready: fade,
+                doorway: arrival,
+                escape: state.escape_picture_context(),
+                ..self.passing.doors_inputs(
+                    OUT_OF_PLAY,
+                    super::hud::countdown_begun(&state.hud),
+                    (&state.passage.room.music, content),
+                )
+            },
+            &self.rules.doors,
+        );
+        inputs.palette = candidate.scene.palettes.clone();
+        Ok(play::DoorExportReceipt {
+            report: candidate.report.clone(),
+            candidate,
+        })
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Timing {
     pub work_begun: WorkStart,

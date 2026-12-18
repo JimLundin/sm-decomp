@@ -9,8 +9,14 @@ use actors::ceres::{
     VentOrdinal, VentTurn, WarningTurn,
 };
 use actors::slots::Slot;
+pub(super) use play::PopulationHit as Contact;
+use play::{
+    ContactGeometry, FrameStartBlocking, OwnerCandidate, PlayerPresence, PopulationEncounter,
+    PopulationOffer, PopulationReceipt, PopulationTurn,
+};
 use render::Palettes;
-use types::{Hit, Pair, Parts as _};
+use session::progress::Progress;
+use types::{Hit, Pair, Parts as _, Position};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FaultOwner {
@@ -153,18 +159,6 @@ impl Running<'_> {
     }
 }
 
-#[derive(Clone, Copy)]
-pub(super) struct Contact {
-    pub(super) hit: Hit,
-    pub(super) worth: types::WholeEnergy,
-}
-
-impl Contact {
-    pub(super) const fn push(self) -> Hit {
-        self.hit
-    }
-}
-
 pub(super) struct Enemies {
     pub(super) actors: Option<StationActors>,
     pub(super) frame: Option<ActorsFrame>,
@@ -172,7 +166,7 @@ pub(super) struct Enemies {
     pub(super) ridley_clock: Option<ActorClock>,
     pub(super) warning: Option<warning::Output>,
     pub(super) vents: Option<Vec<Vent>>,
-    pub(super) contact: Option<Contact>,
+    contact: Option<Contact>,
     pub(super) deferred: Deferred,
     pub(super) shaft: Option<shaft::EscapeShaft>,
     pub(super) shaft_actors: Option<OverlayTurn>,
@@ -186,9 +180,74 @@ pub(super) struct Deferred {
     steam_hit: Option<Hit>,
 }
 
+pub(super) struct OwnerInputs {
+    pub(super) random: shared_random::RandomSequence,
+    pub(super) palette: Palettes,
+}
+
+pub(super) struct Population<'a> {
+    pub(super) state: &'a super::State,
+    pub(super) timing: Timing,
+    pub(super) clock: super::frame::State,
+    pub(super) progress: &'a Progress,
+    pub(super) content: &'a Content,
+    pub(super) rules: &'a Rules,
+}
+
+impl PopulationTurn for Population<'_> {
+    type Inputs = OwnerInputs;
+    type Candidate = Enemies;
+    type Deferred = Deferred;
+    type Refusal = Fault;
+
+    fn turn(
+        self,
+        offer: PopulationOffer,
+        inputs: &mut OwnerInputs,
+    ) -> Result<PopulationReceipt<Enemies, Deferred>, Fault> {
+        let position = offer.view.start;
+        let contact = match offer.contact_geometry() {
+            ContactGeometry::Available => self.state.enemy_contact(position, self.content)?,
+            ContactGeometry::Withheld => None,
+        };
+        let running = match offer.view.presence {
+            PlayerPresence::Ordinary(_) => Running::Play(contact.as_ref()),
+            PlayerPresence::Passage => Running::Passage,
+        };
+        let mut enemies = self.state.enemies(
+            ((running, self.timing, position), self.clock, self.progress),
+            (self.content, self.rules),
+            (&mut inputs.random, &mut inputs.palette),
+        )?;
+        let blocking = match &enemies.frame {
+            Some(frame) => frame.blocking.clone(),
+            None => Vec::new(),
+        };
+        let hit = enemies.contact();
+        let deferred = core::mem::take(&mut enemies.deferred);
+        Ok(PopulationReceipt {
+            owner: OwnerCandidate {
+                candidate: enemies,
+                deferred,
+            },
+            encounter: PopulationEncounter {
+                hit,
+                blocking: FrameStartBlocking(blocking),
+            },
+        })
+    }
+}
+
 impl Enemies {
     pub(super) const fn contact(&self) -> Option<Contact> {
         self.contact
+    }
+
+    pub(super) fn from_owner(owner: OwnerCandidate<Self, Deferred>) -> Self {
+        Self {
+            deferred: owner.deferred,
+            ..owner.candidate
+        }
     }
 
     pub(super) fn shake_ridley(&mut self, actors_asked: effects::quake::ActorShake) {
@@ -274,7 +333,7 @@ impl State {
 }
 
 impl super::State {
-    pub(super) fn enemy_contact(&self, content: &Content) -> Result<Option<Her>, Fault> {
+    fn enemy_contact(&self, position: Position, content: &Content) -> Result<Option<Her>, Fault> {
         if self.station.ridley.is_none()
             && self.station.vents.is_empty()
             && self.station.escape_shaft.is_none()
@@ -288,8 +347,8 @@ impl super::State {
             .ok_or(Fault::Body(samus.pose))?;
         Ok(Some(Her {
             position: Pair {
-                x: samus.position.x.pixel(),
-                y: samus.position.y.pixel(),
+                x: position.x.pixel(),
+                y: position.y.pixel(),
             },
             body,
             protection: u16::from(self.health.protection.get()),
@@ -306,8 +365,8 @@ impl super::State {
 
     pub(super) fn enemies(
         &self,
-        ((running, timing), clock, progress): (
-            (Running<'_>, Timing),
+        ((running, timing, position), clock, progress): (
+            (Running<'_>, Timing, Position),
             super::frame::State,
             &session::progress::Progress,
         ),
@@ -319,8 +378,8 @@ impl super::State {
         let warning_ready = station.ridley_warning_ready();
         let start = FrameStart {
             her: Pair {
-                x: self.samus.movement.position.x.pixel(),
-                y: self.samus.movement.position.y.pixel(),
+                x: position.x.pixel(),
+                y: position.y.pixel(),
             },
             presence: match running {
                 Running::Play(_) => HerPresence::InTheRoom,
@@ -683,7 +742,15 @@ impl super::State {
         let mut random = clock.drawn(passing.timing, passing.admitted.random);
         let mut palette = self.palette.clone();
         let mut enemies = self.enemies(
-            ((Running::Play(None), passing.timing), *clock, progress),
+            (
+                (
+                    Running::Play(None),
+                    passing.timing,
+                    self.samus.movement.position,
+                ),
+                *clock,
+                progress,
+            ),
             (content, rules),
             (&mut random, &mut palette),
         )?;
