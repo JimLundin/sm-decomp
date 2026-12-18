@@ -57,7 +57,6 @@ struct AppendVector {
     first_lower_settings: Option<u8>,
     cases: Option<Vec<Case>>,
     refusal: Option<String>,
-    // The adapter's proof: settings, low writes, slots, cursor, cleanup and encoding.
     #[serde(rename = "existing_settings")]
     _existing_settings: Option<IgnoredAny>,
     #[serde(rename = "introduced_settings")]

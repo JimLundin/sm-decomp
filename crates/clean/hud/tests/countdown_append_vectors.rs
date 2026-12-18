@@ -53,7 +53,6 @@ struct CountdownVector {
     input_piece: Option<InputPieceIn>,
     normalized_offset: Option<PieceOffset>,
     output_piece: Option<OutputPieceIn>,
-    // Publication copies the prepared projection to the displayed one: the adapters' rule.
     #[serde(rename = "publishes")]
     _publication_is_the_adapters: Option<IgnoredAny>,
     #[serde(rename = "displayed_before")]
@@ -86,8 +85,6 @@ struct CutIn {
     _displayed_is_the_adapters: String,
 }
 
-// The raw map's x, y, picture and priority are normalised by the import adapter, checked there;
-// the HUD reads the typed piece that normalised_offset and output_piece describe.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct InputPieceIn {
@@ -152,7 +149,6 @@ fn plain_piece(picture: SpritePicture) -> SpritePiece {
 #[derive(Debug)]
 struct TooManyPiecesInContent;
 
-/// The content each vector supplies, resolved only when the HUD asks for it.
 enum Content {
     OnePieceEach,
     Counts([usize; 11]),
@@ -257,8 +253,6 @@ fn run(picture: CountdownPicture, content: &Content, from: SlotsUsed) -> Run {
     Run { answer, art }
 }
 
-/// The countdown-only projection a contribution leaves prepared: `Kept` and a refusal leave it
-/// as it was, `Absent` empties it.
 fn prepared_after(before: &str, answer: &Answer) -> Option<String> {
     match answer {
         Ok(CountdownContribution::Kept) | Err(_) => Some(before.to_owned()),

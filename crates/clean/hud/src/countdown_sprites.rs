@@ -65,7 +65,6 @@ impl CountdownPicture {
         rules: Rules,
         from: SlotsUsed,
     ) -> Result<CountdownContribution, CountdownRefusal<ArtRefusal>> {
-        // Spec: CountdownInTheSharedPicture.
         match self {
             Self::Kept => Ok(CountdownContribution::Kept),
             Self::Absent => art()
