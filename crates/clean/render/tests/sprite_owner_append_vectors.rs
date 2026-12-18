@@ -24,8 +24,8 @@ const BEYOND: &str = "beyond:";
 #[serde(deny_unknown_fields)]
 struct AppendFile {
     append: Vec<AppendVector>,
-    #[serde(rename = "countdown")]
-    _countdown_belongs_to_the_hud: IgnoredAny,
+    #[serde(rename = "vector")]
+    _frames: IgnoredAny,
 }
 
 #[derive(Deserialize)]
@@ -96,7 +96,7 @@ type Write = (
 );
 
 fn vectors() -> Vec<AppendVector> {
-    let text = vector_file::read("sprite-owner-append").unwrap();
+    let text = vector_file::read("sprite-draw-list").unwrap();
     toml::from_str::<AppendFile>(&text).unwrap().append
 }
 
