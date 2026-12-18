@@ -407,7 +407,7 @@ impl<'content> CutCheck<'_, 'content> {
 }
 
 impl<'a> Run<'a> {
-    fn restore_room(&self, cut: u64) -> Result<Self, Outcome> {
+    fn decode_room(&self, cut: u64) -> Result<played::State, Outcome> {
         let saved = self
             .played
             .save(&self.state)
@@ -416,6 +416,14 @@ impl<'a> Run<'a> {
             .played
             .restore(&saved)
             .map_err(|_| Outcome::CheckpointFailure { cut })?;
+        if state != self.state {
+            return Err(Outcome::CheckpointFailure { cut });
+        }
+        Ok(state)
+    }
+
+    fn restore_room(&self, cut: u64) -> Result<Self, Outcome> {
+        let state = self.decode_room(cut)?;
         Ok(Self {
             state,
             played: self.played.clone(),
@@ -756,6 +764,7 @@ impl<'a> Run<'a> {
         Outcome,
     > {
         use game::production::escape_departure::Shaft;
+        self.state = self.decode_room(next)?;
         let unsupported = |dependency| Outcome::Unsupported {
             cut: Some(next),
             dependency,

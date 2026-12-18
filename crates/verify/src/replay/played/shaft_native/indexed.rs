@@ -227,11 +227,7 @@ fn locked_picture(
 }
 
 pub(crate) fn restore<'a>(run: &Run<'a>, cut: u64) -> Result<Run<'a>, Outcome> {
-    let candidate = run.restore_room(cut)?;
-    if candidate.state != run.state {
-        return Err(Outcome::CheckpointFailure { cut });
-    }
-    Ok(candidate)
+    run.restore_room(cut)
 }
 
 fn check_hall_publication(

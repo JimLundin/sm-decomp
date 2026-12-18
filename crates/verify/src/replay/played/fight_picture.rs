@@ -79,11 +79,7 @@ pub(crate) fn observations(
 }
 
 fn restored<'a>(run: &super::Run<'a>, cut: u64) -> Result<super::Run<'a>, Outcome> {
-    let restored = run.restore_room(cut)?;
-    if restored.state != run.state {
-        return Err(Outcome::CheckpointFailure { cut });
-    }
-    Ok(restored)
+    run.restore_room(cut)
 }
 
 pub(crate) fn run(
