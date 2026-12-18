@@ -13,7 +13,7 @@ use render::budget::{Placing, Rules};
 use render::sprite::{self, SpriteColours, SpriteDrawRequest, SpriteFrameOrder, SpriteLayer};
 use types::Pair;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub enum ShaftPictureSink {
     Encode,
     Discard,

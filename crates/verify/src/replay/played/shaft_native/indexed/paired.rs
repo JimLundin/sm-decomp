@@ -4,7 +4,7 @@ use crate::replay::{
     played::{Run, ordinary, read_lock, rows::Turn, seed_controller, tests, witnesses},
     result::Outcome,
 };
-use game::production::{RoomAdmission, played};
+use game::production::{RoomAdmission, RoomCut, SceneFrame, SceneOutputs, played};
 use game::state::video::Scroll;
 use rooms::doors::Doors;
 use session::progress::Progress;
@@ -83,24 +83,13 @@ impl Witness {
         let before = self.right_video.video.batch.oam;
         let used = self.right_video.video.batch.sprites;
         let before_scroll = self.right_video.video.batch.registers.scroll[0];
-        let right_output = self
-            .right
-            .step_with_picture_sinks(
-                (
-                    &mut self.right_video,
-                    &mut self.right_clock,
-                    &mut self.right_progress,
-                ),
-                frame,
-                (room, room.rules(), self.sinks),
-            )
-            .map_err(|fault| Outcome::Unsupported {
-                cut: Some(cut),
-                dependency: format!(
-                    "paired played frame {}",
-                    crate::replay::failure_text(&fault)
-                ),
-            })?;
+        let (right_output, blackout) = self.advance_production(cut, frame, room)?;
+        if blackout.is_some() {
+            return Err(data_failure(
+                Some(cut),
+                "paired ordinary or passage room left its scope",
+            ));
+        }
         assert_eq!(self.right_clock, left_clock, "frame clock at {cut}");
         if self.right.samus.appearance.dust != previous_dust {
             self.dust_changes = self.dust_changes.saturating_add(1);
@@ -145,6 +134,59 @@ impl Witness {
             ));
         }
         compare(cut, (left, &self.right), (output, &right_output))
+    }
+
+    fn advance_production(
+        &mut self,
+        cut: u64,
+        frame: played::Frame<'_>,
+        room: &RoomAdmission,
+    ) -> Result<
+        (
+            played::Outputs,
+            Option<game::production::blackout::ReadyForBlank>,
+        ),
+        Outcome,
+    > {
+        let failure = || Outcome::CheckpointFailure { cut };
+        let mut production = room
+            .admit((
+                self.right.clone(),
+                self.right_video.clone(),
+                None,
+                self.right_clock,
+                self.right_progress.clone(),
+            ))
+            .map_err(|_| failure())?;
+        let output = production
+            .advance(
+                SceneFrame::Played(RoomCut {
+                    frame,
+                    pictures: self.sinks,
+                    arrival: None,
+                })
+                .into(),
+            )
+            .map_err(|fault| Outcome::Unsupported {
+                cut: Some(cut),
+                dependency: format!(
+                    "paired played frame {}",
+                    crate::replay::failure_text(&fault)
+                ),
+            })?;
+        let Some(SceneOutputs::Played(output)) = output.scene else {
+            return Err(failure());
+        };
+        let (state, video, cartridge, clock, progress) =
+            RoomAdmission::into_room(production).map_err(|_| failure())?;
+        if cartridge.is_some() {
+            return Err(failure());
+        }
+        self.right = state;
+        self.right_video = video;
+        self.right_clock = clock;
+        self.right_progress = progress;
+        Ok((output.room, output.blackout))
     }
 }
 

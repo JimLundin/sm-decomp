@@ -1233,6 +1233,7 @@ impl<'a> Run<'a> {
             .advance(
                 SceneFrame::Played(RoomCut {
                     frame,
+                    pictures: played::PictureSinks::ENCODE,
                     arrival: arrival.as_ref().map(|hud| (hud, self.language)),
                 })
                 .into(),

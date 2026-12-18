@@ -14,7 +14,7 @@ use scenes::flight::{FlightReport, FlightView, PlaneOverflow};
 use scenes::zebes::{ZebesPublication, ZebesView};
 use types::{Pair, Px, Set, set_of};
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub enum FrontScrollSink {
     Encode,
     Discard,
