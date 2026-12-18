@@ -4,13 +4,10 @@ use crate::exact::encode::{display, dma, room, tiles};
 pub use crate::exact::enemy_tiles::EnemyStaging;
 use crate::exact::enemy_tiles::{self, EnemyUploads};
 use crate::exact::vram_map::{RoomRegion, RoomTarget, VideoLayout::Room, place, room_region};
-use crate::intent::SpriteDraw;
 use crate::production::blackout::Platform;
 use crate::production::hud;
 use crate::production::systems::shaft_picture::{self, ShaftDraw};
-use crate::state::video::{
-    DmaChannel, NmiBatch, VRAM_WORDS, Video, VramSource, VramStep, VramTransfer,
-};
+use crate::state::video::{DmaChannel, VRAM_WORDS, Video, VramSource, VramStep, VramTransfer};
 use crate::state::video::{RoomEffects, ShaftRaster, Sprites};
 use ::hud::HudState;
 use actors::ceres::AlternatingLook;
@@ -19,13 +16,11 @@ use data::assets::art::TileSheet;
 use data::assets::landing_site::Graphics as StandardGraphics;
 use data::assets::shaft::{OVERLAY_BYTES, OVERLAY_SOURCE, Shaft};
 use data::dma::{BusAddress, Graphics};
-use render::budget::Placing;
 use render::level_lines::{BackScroll, BackgroundPicture};
 use rooms::doors::PassagePublication;
 use serde::{Deserialize, Serialize};
 
 const SHADOW_WORDS: usize = 1024;
-const OVERLAY_PALETTE: u8 = 7;
 
 pub struct ShaftOverlay;
 
@@ -33,21 +28,6 @@ impl ShaftOverlay {
     #[must_use]
     pub fn publish(video: &mut Video, content: &Shaft) -> Option<()> {
         room::shaft_overlay(video, &content.overlay)
-    }
-
-    pub(crate) fn draw(
-        batch: &mut NmiBatch,
-        content: &Shaft,
-        at: crate::intent::ScreenPoint,
-    ) -> Result<(), Fault> {
-        let mut draw = SpriteDraw::default();
-        draw.place(&content.figure, at);
-        for piece in &mut draw.pieces {
-            piece.look.palette = OVERLAY_PALETTE;
-        }
-        batch
-            .draw_sprites(Placing::Wrapping, &draw)
-            .map_err(Fault::Sprites)
     }
 }
 
