@@ -1,0 +1,84 @@
+[[shot_work]]
+id = "R-power-contact"
+entries = ["ShotWork"]
+source = "recorded"
+row = "Magnet Stairs power shot"
+cuts = [157, 158, 159, 160]
+contacts = [0, 1]
+
+[[shot_work]]
+id = "R-power-flies"
+entries = ["ShotWork"]
+source = "recorded"
+row = "Magnet Stairs power shot"
+cuts = [157, 159]
+flying_picture = true
+
+[[shot_work]]
+id = "R-power-consumed"
+entries = ["ShotWork"]
+source = "recorded"
+row = "Magnet Stairs power shot"
+cut = 160
+actor_consumed_shot = true
+flying_picture = false
+
+[[shot_work]]
+id = "C-contact-order"
+entries = ["ShotWork"]
+source = "constructed"
+contacts = [1, 0]
+draw = true
+visits = ["Update", "Contact1", "Contact0", "Draw"]
+
+[[shot_work]]
+id = "C-no-drawing"
+entries = ["ShotWork"]
+source = "constructed"
+contacts = [0]
+visits = ["Update", "Contact0"]
+
+[[shot_work]]
+id = "C-refused-update"
+entries = ["ShotWork"]
+source = "constructed"
+contacts = [0]
+draw = true
+refusal = "Update"
+visits = ["Update"]
+
+[[room_sound_work]]
+id = "R-hall-silent"
+entries = ["RoomSoundWork"]
+source = "recorded"
+row = "Ceres hall"
+cuts = [241, 256, 271]
+offer_admitted = false
+permission_restored = 278
+
+[[room_sound_work]]
+id = "R-shaft-audible"
+entries = ["RoomSoundWork"]
+source = "recorded"
+row = "Ceres last shaft"
+cuts = [1, 6, 11, 16, 21, 26, 31]
+offer_admitted = true
+first_presentation = 1
+
+[[room_sound_work]]
+id = "C-service-only"
+entries = ["RoomSoundWork"]
+source = "constructed"
+cue = false
+service = true
+visits = ["Sender"]
+
+[[room_sound_work]]
+id = "C-release-with-cue"
+entries = ["RoomSoundWork"]
+source = "constructed"
+permission_before = false
+cue = true
+release = true
+offer_admitted = false
+permission_after = true

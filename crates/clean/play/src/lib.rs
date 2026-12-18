@@ -9,6 +9,7 @@ mod population;
 mod room_work;
 mod running_frame;
 mod running_population;
+mod shot_audio;
 mod touchdown;
 
 pub use after_door::{ActorsAfterDoor, actors_after_door_report};
@@ -32,4 +33,5 @@ pub use running_population::{
     ScheduledTurn,
 };
 pub use save_files::SavedStart;
+pub use shot_audio::{ShotOwner, ShotWork, ShotWorkReport, room_sound_work};
 pub use touchdown::{TouchdownPublication, TouchdownReceivers};

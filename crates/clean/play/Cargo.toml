@@ -9,10 +9,12 @@ description = "Clean room gameplay scheduling"
 [dependencies]
 hud = { path = "../hud" }
 player = { path = "../player" }
+projectiles = { path = "../projectiles" }
 rooms = { path = "../rooms" }
 save_files = { path = "../save_files" }
 session = { path = "../session" }
 shared_random = { path = "../shared_random" }
+sound = { path = "../sound" }
 types = { path = "../types" }
 
 [dev-dependencies]

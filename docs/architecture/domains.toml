@@ -234,6 +234,10 @@ name = "selected-systems"
 crate = "flow"
 
 [[model]]
+name = "shot-audio-order"
+crate = "play"
+
+[[model]]
 name = "flow-handoffs"
 crate = "flow"
 
