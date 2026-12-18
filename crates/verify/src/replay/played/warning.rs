@@ -82,7 +82,7 @@ impl Picture {
             ));
         }
         fields.extend(self.art(expected.phase, &current.vram).ok_or_else(bad)?);
-        let actual = self.produced(room, state, outputs.warning.as_ref())?;
+        let actual = self.produced(room, state, outputs.station.warning.as_ref())?;
         Ok((fields, actual))
     }
 
