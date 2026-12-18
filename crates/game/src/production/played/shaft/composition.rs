@@ -91,7 +91,11 @@ impl State {
             self.write_ordinary_sprites(
                 room_video,
                 (frame.body.as_ref(), frame.view),
-                (enemies, content),
+                (
+                    enemies,
+                    content,
+                    crate::exact::encode::sprites::RidleyBodySink::Encode,
+                ),
             )?
         };
         room_video.prepare_play_hud(hud)?;

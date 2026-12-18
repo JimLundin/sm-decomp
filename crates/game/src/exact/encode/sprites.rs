@@ -15,6 +15,25 @@ use types::Pair;
 
 pub const HIDDEN_Y: u8 = 240;
 
+#[derive(Clone, Copy)]
+pub enum RidleyBodySink {
+    Encode,
+    Discard,
+}
+
+impl RidleyBodySink {
+    pub(crate) fn write<T, E>(
+        self,
+        draw: Option<&T>,
+        encode: impl FnOnce(&T) -> Result<(), E>,
+    ) -> Result<(), E> {
+        match (self, draw) {
+            (Self::Encode, Some(draw)) => encode(draw),
+            (Self::Encode | Self::Discard, _) => Ok(()),
+        }
+    }
+}
+
 pub(crate) fn clear_high_oam_slots(oam: &mut Oam, slots: Range<usize>) {
     for index in slots {
         if let Some(high) = oam.high.get_mut(index / 4) {
