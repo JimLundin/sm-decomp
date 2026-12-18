@@ -43,8 +43,8 @@ pub use content::{MovementContent, PoseContent, ProductionContent, ProductionRul
 pub use movement::MovementInputs;
 use played::{departure, landing_site};
 pub use systems::{
-    AudioFrame, Borrowed, Bus, Content, FrameInput, MovementFrame, ProjectileFrame,
-    ProjectileOutputs, Rules, Selection, System,
+    AudioFrame, Borrowed, Bus, Content, FrameInput, MovementFrame, ProjectileContent,
+    ProjectileFrame, ProjectileOutputs, Rules, Selection, System,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,7 +56,6 @@ pub enum Scope {
     Playback,
     Flashback,
     Discovery,
-    IntroMissiles,
     Systems,
 }
 
@@ -66,7 +65,6 @@ pub enum AdvanceInput<'a> {
     IntroRooms(intro_rooms::Opportunity),
     Flashback(flashback::Cut<'a>),
     Playback(playback::Cut),
-    IntroMissiles(intro_missile_scope::Input<'a>),
     Discovery(discovery::Frame),
     Departure(departure::Input),
     LandingSite(landing_site::Work),
@@ -83,7 +81,6 @@ pub enum ProductionOutputs {
     IntroRooms(Option<Box<intro_rooms::FirstTurn>>),
     Flashback(flashback::Publication),
     Playback(playback::CutReport),
-    IntroMissiles(Box<intro_missile_scope::Output>),
     Discovery(discovery::Publication),
     LandingSite,
     Zebes(Box<zebes::Output>),
@@ -125,6 +122,7 @@ pub enum Unsupported {
     WeaponImpactSound,
     MissingInput(Scope),
     MissingSystemInput(System),
+    MissingIntroMissilePicture,
     PoseContent(player::pose::Pose),
     ElevatorBody,
     BeamWorld,
@@ -214,11 +212,6 @@ impl Production {
                 OwnedState::Flashback(_),
                 ProductionContent::Flashback(_),
                 ProductionRules::Flashback(_),
-            )
-            | (
-                OwnedState::IntroMissiles(_),
-                ProductionContent::IntroMissiles(_),
-                ProductionRules::IntroMissiles(_),
             ) => Ok(()),
             (seed, content, rules) => entries::validate(seed, content, rules),
         }
@@ -301,7 +294,6 @@ impl Production {
             OwnedState::IntroRooms(_) => Scope::IntroRooms,
             OwnedState::Flashback(_) => Scope::Flashback,
             OwnedState::Discovery(_) => Scope::Discovery,
-            OwnedState::IntroMissiles(_) => Scope::IntroMissiles,
             OwnedState::Systems { .. } => Scope::Systems,
         }
     }
@@ -375,8 +367,7 @@ impl Production {
             | OwnedState::Playback(_)
             | OwnedState::Discovery(_)
             | OwnedState::Escape(_)
-            | OwnedState::Blackout(_)
-            | OwnedState::IntroMissiles(_) => None,
+            | OwnedState::Blackout(_) => None,
         }
     }
 

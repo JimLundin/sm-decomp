@@ -8,7 +8,7 @@ use super::{
 };
 use game::{
     production::{
-        OwnedState, Production, ProductionContent, ProductionRules,
+        Bus, Production, ProjectileContent, ProjectileOutputs, Rules, Selection as Systems, System,
         intro_missile_scope::{Output, State},
         played::intro_missiles::{Content, ITEM},
     },
@@ -70,10 +70,17 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
         previous = Some(frame);
     }
 
-    let content = ProductionContent::IntroMissiles(Box::new(content));
-    let rules = ProductionRules::IntroMissiles(w1::Rules::REFERENCE);
-    let production = Production::admit(seed, content, rules)
-        .map_err(|_| data_failure(None, "cinematic weapon admission"))?;
+    let content = game::production::Content {
+        projectiles: Some(ProjectileContent::IntroMissiles(Box::new(content))),
+        ..game::production::Content::default()
+    };
+    let production = Production::admit_world(
+        seed,
+        Systems::from_fn(|system| system == System::Projectiles),
+        content,
+        Rules::default(),
+    )
+    .map_err(|_| data_failure(None, "cinematic weapon admission"))?;
     Ok(readers::AdmittedCase {
         production,
         schedule,
@@ -86,7 +93,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     })
 }
 
-fn seed(frame: &FrameRecord) -> Result<OwnedState, Outcome> {
+fn seed(frame: &FrameRecord) -> Result<game::State, Outcome> {
     if !inputs::starts_demo(frame)? || word(frame, 0x0ccc)? != 0 || word(frame, 0x0cce)? != 0 {
         return Err(data_failure(
             Some(frame.index),
@@ -120,28 +127,46 @@ fn seed(frame: &FrameRecord) -> Result<OwnedState, Outcome> {
             ));
         }
     };
-    Ok(OwnedState::IntroMissiles(Box::new(State {
-        weapons: Box::new(w1::State::reset(fractions)),
-        stock: Stock {
-            count: word(frame, 0x09c6)?,
-            capacity: word(frame, 0x09c8)?,
-        },
-        selection,
-        protection: word(frame, 0x18ac)?,
-        pending: None,
-    })))
+    Ok(game::State {
+        projectiles: Some(Box::new(w1::State::reset(fractions))),
+        mode: Some(game::ModeState::Intro(Box::new(State {
+            stock: Stock {
+                count: word(frame, 0x09c6)?,
+                capacity: word(frame, 0x09c8)?,
+            },
+            selection,
+            protection: word(frame, 0x18ac)?,
+            pending: None,
+        }))),
+        ..game::State::default()
+    })
 }
 
 pub(crate) fn actual(
     production: &Production,
     output: Option<&Output>,
 ) -> Result<Vec<Observation>, Outcome> {
-    let OwnedState::IntroMissiles(state) = production.state() else {
-        return Err(data_failure(None, "cinematic weapon owned scope"));
+    let missing = || data_failure(None, "cinematic weapon owned scope");
+    let world = production.world().ok_or_else(missing)?;
+    let weapons = world.projectiles.as_deref().ok_or_else(missing)?;
+    let Some(game::ModeState::Intro(state)) = &world.mode else {
+        return Err(missing());
     };
-    let mut observations = observe::actual_state(state);
+    let mut observations =
+        observe::weapon_state(weapons, (state.stock, state.selection, state.protection));
     observations.extend(observe::actual_output(output));
     Ok(observations)
+}
+
+pub(crate) fn actual_turn(
+    production: &Production,
+    bus: Bus,
+    cut: u64,
+) -> Result<Vec<Observation>, Outcome> {
+    let Some(ProjectileOutputs::IntroMissiles(output)) = bus.projectiles else {
+        return Err(data_failure(Some(cut), "cinematic weapon output"));
+    };
+    actual(production, Some(&output))
 }
 
 fn word(frame: &FrameRecord, address: usize) -> Result<u16, Outcome> {

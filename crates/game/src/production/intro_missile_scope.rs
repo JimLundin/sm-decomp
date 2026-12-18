@@ -1,4 +1,4 @@
-use super::{ProductionFault, Scope, Unsupported, played::intro_missiles, weapons::QuietBeamWorld};
+use super::{ProductionFault, Unsupported, played::intro_missiles, weapons::QuietBeamWorld};
 use crate::{
     state::video::{NmiBatch, Oam},
     weapons_projectiles_bridge::Fault,
@@ -11,7 +11,6 @@ use types::supplies::Stock;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
-    pub weapons: Box<projectiles::State>,
     pub stock: Stock,
     pub selection: Selection,
     pub protection: u16,
@@ -27,6 +26,7 @@ pub enum Presentation {
     Hidden,
 }
 
+#[derive(Clone, Copy)]
 pub struct Turn<'a> {
     pub update: &'a w1::UpdateInput,
     pub release: w1::MissileRelease,
@@ -34,6 +34,17 @@ pub struct Turn<'a> {
     pub contact: &'a dyn Fn(&[w1::MissileCandidate]) -> Option<w1::ShotSlot>,
 }
 
+impl std::fmt::Debug for Turn<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Turn")
+            .field("update", self.update)
+            .field("release", &self.release)
+            .field("world", self.world)
+            .finish_non_exhaustive()
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
 pub struct Input<'a> {
     pub turn: Option<Turn<'a>>,
     pub presentation: Presentation,
@@ -73,7 +84,7 @@ impl w1::World for Terrain<'_> {
 }
 
 pub(super) fn advance(
-    state: &mut State,
+    (weapons, state): (&mut projectiles::State, &mut State),
     input: Input<'_>,
     content: &intro_missiles::Content,
     rules: w1::Rules,
@@ -92,7 +103,7 @@ pub(super) fn advance(
         };
         let prepared = intro_missiles::prepare(
             content.turn(turn.update, rules, &mut terrain),
-            &state.weapons,
+            weapons,
             intro_missiles::missile_supply(state.stock, state.selection, turn.release),
         );
         if let Some(fault) = terrain.fault {
@@ -100,7 +111,7 @@ pub(super) fn advance(
         }
         let result = prepared
             .commit(
-                &mut state.weapons,
+                weapons,
                 &mut intro_missiles::Owners {
                     stock: &mut state.stock,
                     selection: &mut state.selection,
@@ -110,7 +121,7 @@ pub(super) fn advance(
             .map_err(ProductionFault::Weapons)?;
         output.impact = (turn.contact)(&result.candidates);
         if let Some(slot) = output.impact
-            && !intro_missiles::hit(&mut state.weapons, slot, content)
+            && !intro_missiles::hit(weapons, slot, content)
         {
             return Err(ProductionFault::Weapons(Fault::Applicability));
         }
@@ -120,12 +131,12 @@ pub(super) fn advance(
     output.sprites = match input.presentation {
         Presentation::Hold => None,
         Presentation::Prepare(view) => {
-            state.pending = Some(prepare(state, view, content)?);
+            state.pending = Some(prepare(weapons, view, content)?);
             None
         }
         Presentation::DrawAndPublish(view) => {
             state.pending = None;
-            Some(prepare(state, view, content)?)
+            Some(prepare(weapons, view, content)?)
         }
         Presentation::Hidden => {
             state.pending = None;
@@ -134,19 +145,19 @@ pub(super) fn advance(
             Some(batch.oam)
         }
         Presentation::Publish => Some(state.pending.take().ok_or(ProductionFault::Unsupported(
-            Unsupported::MissingInput(Scope::IntroMissiles),
+            Unsupported::MissingIntroMissilePicture,
         ))?),
     };
     Ok(output)
 }
 
 fn prepare(
-    state: &mut State,
+    weapons: &mut projectiles::State,
     view: w1::ScreenOrigin,
     content: &intro_missiles::Content,
 ) -> Result<Oam, ProductionFault> {
-    let visits = intro_missiles::draw_twice(&mut state.weapons, view, content)
-        .map_err(ProductionFault::Weapons)?;
+    let visits =
+        intro_missiles::draw_twice(weapons, view, content).map_err(ProductionFault::Weapons)?;
     let mut batch = NmiBatch::default();
     for visit in &visits {
         batch

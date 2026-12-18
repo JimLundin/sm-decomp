@@ -1,7 +1,7 @@
 use super::{data_failure, word};
 use crate::replay::{played::platform::finished, readers::CutTape, result::Outcome, weapons};
 use game::production::{
-    AdvanceInput, Production, ProductionOutputs,
+    Production, ProductionOutputs,
     intro_missile_scope::{Input, Presentation, Turn},
     played::intro_missiles::Content,
     weapons::QuietBeamWorld,
@@ -189,10 +189,13 @@ impl Inputs {
             contact: &contact,
         });
         production
-            .advance(AdvanceInput::IntroMissiles(Input {
-                turn,
-                presentation: input.drawing,
-            }))
+            .advance(
+                Input {
+                    turn,
+                    presentation: input.drawing,
+                }
+                .into(),
+            )
             .map_err(|fault| crate::replay::production_failure(cut, fault))
     }
 }

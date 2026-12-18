@@ -11,7 +11,8 @@ use crate::cache::Cache;
 use game::production::escape_departure::State as Escape;
 use game::production::{
     AdvanceInput, Borrowed, Content as WorldContent, FrameInput, OwnedState, Production,
-    ProductionContent, ProductionOutputs, ProductionRules, ProjectileOutputs, Selection, System,
+    ProductionContent, ProductionOutputs, ProductionRules, ProjectileContent, ProjectileOutputs,
+    Selection, System,
 };
 
 use serde::{Deserialize, Serialize};
@@ -184,7 +185,9 @@ fn weapons_recipe(
         selection: Selection::from_fn(|system| system == System::Projectiles),
     };
     let production_content = ProductionContent::Systems(Box::new(WorldContent {
-        projectiles: Some(Box::new(content.weapons.clone())),
+        projectiles: Some(ProjectileContent::Ordinary(Box::new(
+            content.weapons.clone(),
+        ))),
         ..WorldContent::default()
     }));
     let (source, actual) = if case.inputs == InputProvider::ScopedShotDrawingInputs {
