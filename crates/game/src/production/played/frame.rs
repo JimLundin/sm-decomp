@@ -110,11 +110,11 @@ impl play::RoomWork for RoomWork<'_, '_> {
 
     fn preparation(self) -> Result<Self::Outcome, Self::Refusal> {
         let (room_video, clock, progress) = self.owners;
-        let (content, rules, _) = self.admitted;
+        let (content, rules, sinks) = self.admitted;
         self.state.prepare(
             (room_video, clock, progress),
             self.frame.passing,
-            (content, rules),
+            (content, rules, sinks.display),
         )
     }
 
