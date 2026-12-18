@@ -395,3 +395,53 @@ fn a_passage_turn_contributes_no_box_and_no_sound() {
     assert_eq!(passage.deferred, Vec::new());
     assert_eq!(passage.candidate, held);
 }
+
+fn checkpoint_text(actors: &SupplementaryActors) -> String {
+    toml::to_string(&Checkpoint {
+        actors: actors.clone(),
+    })
+    .expect("a supplementary checkpoint saves")
+}
+
+#[test]
+fn an_empty_roster_saves_and_loads_as_empty() {
+    let empty = SupplementaryActors::empty();
+    let saved = checkpoint_text(&empty);
+    assert_eq!(saved, "[actors]\nshutters = []\n");
+    let loaded = toml::from_str::<Checkpoint>(&saved)
+        .expect("an empty checkpoint loads")
+        .actors;
+    assert_eq!(loaded, empty);
+    assert_eq!(seen(&loaded), Seen::Unplaced(Unplaced::Empty));
+    assert_eq!(loaded.blocking(), Vec::new());
+    let replaced = admit_supplementary(&population(0)).expect("an empty room is admitted");
+    assert_eq!(saved_and_loaded(&replaced), empty);
+}
+
+#[test]
+fn an_occupied_roster_saves_and_loads_with_its_state() {
+    let closed = admit_supplementary(&population(1)).expect("one Shutter is admitted");
+    let open = closed.turn(HerPresence::InTheRoom).candidate;
+    for (held, state) in [(&closed, ShutterState::Closed), (&open, ShutterState::Open)] {
+        let loaded = toml::from_str::<Checkpoint>(&checkpoint_text(held))
+            .expect("an occupied checkpoint loads")
+            .actors;
+        assert_eq!(&loaded, held);
+        assert_eq!(seen(&loaded), Seen::Shutter(state));
+        assert_eq!(loaded.blocking(), held.blocking());
+        assert_eq!(
+            loaded.turn(HerPresence::InTheRoom),
+            held.turn(HerPresence::InTheRoom)
+        );
+    }
+}
+
+#[test]
+fn a_checkpoint_holding_more_shutters_than_the_slot_is_refused() {
+    let one = checkpoint_text(&admit_supplementary(&population(1)).expect("one Shutter"));
+    let (_, shutter) = one
+        .split_once("[[actors.shutters]]")
+        .expect("the occupant saves as a table");
+    let two = format!("{one}\n[[actors.shutters]]{shutter}");
+    assert!(toml::from_str::<Checkpoint>(&two).is_err(), "{two}");
+}

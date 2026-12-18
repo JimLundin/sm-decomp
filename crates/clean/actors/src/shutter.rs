@@ -72,6 +72,7 @@ impl Shutter {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "Vec<Shutter>", into = "Vec<Shutter>")]
 pub(crate) struct ShutterSlots {
     places: [Option<Shutter>; SHUTTER_SLOTS],
 }
@@ -84,13 +85,19 @@ impl ShutterSlots {
     }
 
     pub(crate) fn admit(centres: Vec<Pair<Px>>) -> Result<Self, SupplementaryRefused> {
-        if centres.len() > SHUTTER_SLOTS {
+        Self::holding(centres.into_iter().map(Shutter::placed).collect())
+    }
+
+    /// The slot filled with these occupants in order, or refused when they
+    /// outnumber it.
+    fn holding(occupants: Vec<Shutter>) -> Result<Self, SupplementaryRefused> {
+        if occupants.len() > SHUTTER_SLOTS {
             return Err(SupplementaryRefused {
                 family: SupplementaryEntry::Shutter,
             });
         }
         let mut slots = Self::empty().slots();
-        slots.replace(centres.into_iter().map(Shutter::placed));
+        slots.replace(occupants);
         Ok(Self::from(&slots))
     }
 
@@ -110,6 +117,20 @@ impl ShutterSlots {
 
     const fn slots(self) -> Slots<Shutter, SHUTTER_SLOTS> {
         Slots::restored(SHUTTER_FAMILY, self.places)
+    }
+}
+
+impl TryFrom<Vec<Shutter>> for ShutterSlots {
+    type Error = SupplementaryRefused;
+
+    fn try_from(occupants: Vec<Shutter>) -> Result<Self, Self::Error> {
+        Self::holding(occupants)
+    }
+}
+
+impl From<ShutterSlots> for Vec<Shutter> {
+    fn from(slots: ShutterSlots) -> Self {
+        slots.occupants().collect()
     }
 }
 
