@@ -11,10 +11,8 @@ Vectors: [screens-blackout.toml](../../scenarios/vectors/screens-blackout.toml).
 
 Area crate: `scenes`, module `scenes::blackout`.
 
-Receiver scope: the live reach admission in
-`crates/game/src/production/blackout/live_room.rs` (`LiveRoom::reached`) and the
-scoped pass exchange in `crates/game/src/production/blackout.rs` (`State::begin`).
-Their room work, transfer encoding and existing publication stay with their owners.
+Receiver scope: admit the ordinary reach from live room play and exchange room work
+with the scoped caller.
 
 The rotating shaft reports that Samus reached the elevator during ordinary play. This
 scene carries her from that report to the pending [station explosion](https://github.com/JimLundin/sm-decomp/blob/d45f84b0d/docs/behaviours/screens-explosion.md).
@@ -86,8 +84,11 @@ the handoff. Explosion setup owns subsequent changes to those that it uses.
   number and applied the elevator lock [R-entry-164, B-entry-held].
 - admission takes lit levels 1 through 15 and the full actor hold in `ElevatorReached`.
   The intended light and earlier publication are carried independently. A malformed
-  hold or a nonlit intended light refuses admission [B-entry-held, B-entry-bad-hold,
-  B-entry-blank].
+  hold or a nonlit intended light refuses admission without consuming carried facts
+  [B-entry-held, B-entry-bad-hold, B-entry-blank].
+- live admission creates the scene from the completed ordinary pass. Once admitted,
+  the live scene takes work and publication through its existing lifecycle
+  [B-entry-held, B-entry-publish].
 - a cut holds the reach pass's picture → keep the prepared picture and the earlier publication
   through continuation or a fresh opportunity before it publishes. On publication the prepared
   picture becomes visible under `CutsMakeWork`. Only a later new work opportunity runs the first
@@ -102,15 +103,21 @@ the handoff. Explosion setup owns subsequent changes to those that it uses.
 - switch: Fixed
 - new work grants a room pass under `CutsMakeWork` → supply its `RoomPass` before its result
   exists. Complete that pass with its own `RoomPassResult` once. The ordinary pass's result
-  can admit the wait through `AdmitElevatorWork`. On scoped reach the observed
-  `RoomPass` precedes `StandAndLock`. A locked pass uses its own prepared countdown
-  picture and takes the wait or dim step of `PlatformWait` [B-exchange-ordinary,
-  B-exchange-reach, B-exchange-locked].
+  can admit the wait through `AdmitElevatorWork`. An ordinary result distinguishes
+  continuing from reaching; the scoped reach carries the full hold from
+  `ElevatorReached`. A locked result carries the prepared countdown picture
+  for the wait or dim step of `PlatformWait` [B-exchange-ordinary, B-exchange-reach,
+  B-exchange-locked].
+- each granted pass accepts one result, tied to its grant. The exchange consumes
+  the grant with that result in one work operation. The caller can only supply
+  the result for that grant. A new offer, scene save or publication operates
+  outside this operation. Reach data belongs to ordinary results. Publication applies to completed passes under `CutsMakeWork`
+  [B-exchange-ordinary, B-exchange-reach, B-exchange-locked, B-exchange-terminal].
 - an opportunity grants no room pass → there is no room result to consume. The terminal receipt
   is timed by `DepartureHandoff`. An already prepared room pass stays prepared until publication
-  under `CutsMakeWork` [B-exchange-blocked, B-dispatch-once, R-dispatch-242].
+  under `CutsMakeWork` [B-exchange-blocked, B-exchange-terminal, B-dispatch-once, R-dispatch-242].
 - checked: oracle (R-dispatch-242); constructed (B-exchange-ordinary, B-exchange-reach,
-  B-exchange-locked, B-exchange-blocked, B-dispatch-once)
+  B-exchange-locked, B-exchange-blocked, B-exchange-terminal, B-dispatch-once)
 
 ### CutsMakeWork
 - kind: Timing
@@ -226,6 +233,8 @@ the handoff. Explosion setup owns subsequent changes to those that it uses.
 Draw list: the countdown and her standing picture are rows of [the sprite draw
 list](sprite-draw-list.md).
 
+- On a scoped reach the ordinary `RoomPass` precedes `StandAndLock`
+  [B-exchange-reach].
 - On a wait or dimming pass the timer's sprites come first, then Samus's standing picture. The timer
   covers her where they overlap [B-locked-picture, R-wait-200].
 
