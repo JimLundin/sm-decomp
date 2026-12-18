@@ -95,12 +95,12 @@ impl Report {
     pub(super) fn from_enemies(enemies: Enemies) -> Self {
         Self {
             actor_pass: enemies.frame,
-            ceres_doors: enemies.doors,
-            lights: enemies.lights,
+            ceres_doors: enemies.deferred.doors,
+            lights: enemies.deferred.lights,
             shaft_actors: enemies.shaft_actors,
             ridley: enemies.ridley,
             warning: enemies.warning,
-            steam_hit: enemies.steam_hit,
+            steam_hit: enemies.deferred.steam_hit,
             ..Self::quiet()
         }
     }
@@ -173,12 +173,17 @@ pub(super) struct Enemies {
     pub(super) warning: Option<warning::Output>,
     pub(super) vents: Option<Vec<Vent>>,
     pub(super) contact: Option<Contact>,
-    pub(super) steam_hit: Option<Hit>,
-    pub(super) doors: Vec<actors::ceres::Run>,
-    pub(super) lights: Option<Lights>,
+    pub(super) deferred: Deferred,
     pub(super) shaft: Option<shaft::EscapeShaft>,
     pub(super) shaft_actors: Option<OverlayTurn>,
     pub(super) quake: effects::quake::State,
+}
+
+#[derive(Default)]
+pub(super) struct Deferred {
+    doors: Vec<actors::ceres::Run>,
+    lights: Option<Lights>,
+    steam_hit: Option<Hit>,
 }
 
 impl Enemies {
@@ -196,7 +201,7 @@ impl Enemies {
         self.frame.as_ref().and_then(|frame| frame.flyby)
     }
 
-    pub(super) const fn none(quake: effects::quake::State) -> Self {
+    pub(super) fn none(quake: effects::quake::State) -> Self {
         Self {
             actors: None,
             frame: None,
@@ -205,9 +210,7 @@ impl Enemies {
             warning: None,
             vents: None,
             contact: None,
-            steam_hit: None,
-            doors: Vec::new(),
-            lights: None,
+            deferred: Deferred::default(),
             shaft: None,
             shaft_actors: None,
             quake,
@@ -387,10 +390,9 @@ impl super::State {
             ridley_clock,
             warning: turns.warning,
             vents: Some(turns.vents),
-            lights: turns.lights,
             shaft: turns.shaft,
             shaft_actors: turns.overlay.filter(|_| station.escape_shaft.is_some()),
-            ..answered(actors, frame, quake)?
+            ..answered(actors, frame, quake, turns.lights)?
         })
     }
 }
@@ -399,6 +401,7 @@ fn answered(
     actors: StationActors,
     frame: ActorsFrame,
     quake: effects::quake::State,
+    lights: Option<Lights>,
 ) -> Result<Enemies, Fault> {
     let doors = frame
         .turns
@@ -438,8 +441,11 @@ fn answered(
     Ok(Enemies {
         actors: Some(actors),
         contact,
-        steam_hit,
-        doors,
+        deferred: Deferred {
+            steam_hit,
+            doors,
+            lights,
+        },
         frame: Some(frame),
         ..Enemies::none(quake)
     })
