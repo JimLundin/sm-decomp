@@ -501,11 +501,10 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
         let frame = discovery_frame(observed.ending, controller, &run.admitted.scenes, &answers);
         let advance = |state: &mut super::front_end::State,
                        cartridge: &mut super::Cartridge,
-                       clock: &mut Option<super::FrameClock>| match state
-            .step_with_cartridge_report((cartridge, clock), &run.admitted.format, &frame)
-        {
-            Ok(report) => report,
-            Err(fault) => panic!("discovery production cut {cut}: {fault:?}"),
+                       clock: &mut Option<super::FrameClock>| {
+            state
+                .step_with_cartridge_report((cartridge, clock), &run.admitted.format, &frame)
+                .unwrap_or_else(|fault| panic!("discovery production cut {cut}: {fault:?}"))
         };
         let releases_control =
             crate::replay::playback::discovery_released(&previous.wram, &current.wram).unwrap();
