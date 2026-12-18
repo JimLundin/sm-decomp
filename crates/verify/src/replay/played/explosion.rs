@@ -105,15 +105,21 @@ fn through(
                 station: timing.clone(),
             },
         };
-        let prove_checkpoint = rows.proving_checkpoints();
-        let restored = shaft_checkpoint(&production, checkpoints, &input, cut, prove_checkpoint)?;
+        let restore = rows.proving_checkpoints() || checks_shaft_cut(checkpoints, &input);
+        let restored = if restore {
+            Some(shaft_checkpoint(&production, cut)?)
+        } else {
+            None
+        };
         let direct = production.advance(SceneFrame::Departure(&input).into());
-        if let Some(mut restored) = restored {
-            let replayed = restored.advance(SceneFrame::Departure(&input).into());
-            if replayed != direct || restored != production {
-                return Ok((held, Stop::At(Outcome::CheckpointFailure { cut })));
-            }
-            rows.checked_checkpoint(cut.saturating_sub(1))?;
+        let resumed = restored.map(|mut saved| {
+            let replayed = saved.advance(SceneFrame::Departure(&input).into());
+            replayed == direct && saved == production
+        });
+        match resumed {
+            Some(false) => return Ok((held, Stop::At(Outcome::CheckpointFailure { cut }))),
+            Some(true) => rows.checked_checkpoint(cut.saturating_sub(1))?,
+            None => {}
         }
         let output = match direct {
             Ok(output) => output,
@@ -200,29 +206,22 @@ fn departure_work(output: &ProductionOutputs) -> Option<ModelWork> {
     }
 }
 
-fn shaft_checkpoint(
-    production: &Production,
-    checkpoints: Checkpoints,
-    input: &Input,
-    cut: u64,
-    prove_checkpoint: bool,
-) -> Result<Option<Production>, Outcome> {
+fn checks_shaft_cut(checkpoints: Checkpoints, input: &Input) -> bool {
     use game::production::blackout::{Cut, Work};
-    if !prove_checkpoint
-        && (checkpoints == Checkpoints::Omitted
-            || !matches!(
-                input,
-                Input::Shaft {
-                    work: Cut {
-                        work: Work::VerticalEnded | Work::SaveCompleted,
-                        ..
-                    },
+    checkpoints == Checkpoints::Required
+        && matches!(
+            input,
+            Input::Shaft {
+                work: Cut {
+                    work: Work::VerticalEnded | Work::SaveCompleted,
                     ..
-                }
-            ))
-    {
-        return Ok(None);
-    }
+                },
+                ..
+            }
+        )
+}
+
+fn shaft_checkpoint(production: &Production, cut: u64) -> Result<Production, Outcome> {
     let fail = |_| Outcome::CheckpointFailure { cut };
     let saved = production.save().map_err(fail)?;
     let restored = production
@@ -231,7 +230,7 @@ fn shaft_checkpoint(
     if restored != *production {
         return Err(Outcome::CheckpointFailure { cut });
     }
-    Ok(Some(restored))
+    Ok(restored)
 }
 
 #[derive(Default)]

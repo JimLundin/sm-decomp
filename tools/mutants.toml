@@ -2387,16 +2387,15 @@ name = "shaft-effect-layer-reversed"
 rule = "enemy-interactions/ShaftPictureOrder"
 responsibility = "shaft-picture"
 file = "crates/game/src/production/played/shaft/composition.rs"
-before = """self.room_video
-            .prepare_shaft_picture(turn, preparation.compose(draws), content)"""
-after = """{
+before = "draws: preparation.compose(draws),"
+after = """draws: {
     let mut draws = preparation.compose(draws);
     let effect = |draw: &ShaftDraw| matches!(draw.order(), ShaftPictureOrder::Effect(_));
     if let (Some(first), Some(last)) = (draws.iter().position(effect), draws.iter().rposition(effect)) {
         draws[first..=last].reverse();
     }
-    self.room_video.prepare_shaft_picture(turn, draws, content)
-}"""
+    draws
+},"""
 case = "enemy-interactions/shaft-actor-picture"
 
 [[fault]]

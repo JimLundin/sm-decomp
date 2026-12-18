@@ -16,6 +16,14 @@ const OAM_CHANNEL: usize = 0;
 pub(crate) const VRAM_CHANNEL: usize = 1;
 
 impl Video {
+    pub(crate) fn publish_blackout_display(&mut self) {
+        if self.batch.sprites.0 != 0 {
+            self.batch.finalise_oam();
+        }
+        self.commit_registers();
+        self.upload_oam_and_cgram();
+    }
+
     pub const fn upload_oam_and_cgram(&mut self) {
         self.upload_oam();
         self.upload_cgram();

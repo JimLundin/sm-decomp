@@ -324,7 +324,7 @@ impl State {
         let CountdownPicture::Shown { time, .. } = timer else {
             return Err(Fault::Timer);
         };
-        let reach = if matches!(cut.work, Work::Fresh(ElevatorArrival::Reached)) {
+        let reach = if cut.work == Work::Fresh(ElevatorArrival::Reached) {
             Reach::Reached(ElevatorReach {
                 hold: ElevatorReach::FULL_HOLD,
                 countdown: TimerCentiseconds(time.hundredths()),
@@ -428,11 +428,7 @@ impl State {
         if !unpublished || !matches!(scene.pass, WorkPass::Finished) {
             return Ok(Default::default());
         }
-        if self.video.batch.sprites.0 != 0 {
-            self.video.batch.finalise_oam();
-        }
-        self.video.commit_registers();
-        self.video.upload_oam_and_cgram();
+        self.video.publish_blackout_display();
         let serviced = if queued == StandingStrips::default() {
             StandingStrips::default()
         } else {
