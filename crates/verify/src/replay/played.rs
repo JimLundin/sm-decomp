@@ -563,8 +563,7 @@ impl<'a> Run<'a> {
                 .load_whole_at_seed(
                     (&mut room_video, clock, &progress),
                     through,
-                    &played,
-                    &rules,
+                    (&played, &rules),
                 )
                 .map_err(seed_contents_failure)?;
         }

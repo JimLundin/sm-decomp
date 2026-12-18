@@ -26,8 +26,7 @@ impl super::State {
         &mut self,
         room_video: &mut RoomVideo,
         content: &super::Content,
-        exports: &Exports,
-        timing: Timing,
+        (exports, timing): (&Exports, Timing),
     ) {
         let Exports { scene, report, .. } = exports;
         let prior_front_scroll = room_video.video.batch.registers.scroll[0].pixels();
@@ -48,7 +47,7 @@ impl super::State {
         } else {
             timing.publishes
         };
-        self.prepare_room_picture(room_video, content, cut, latch);
+        self.prepare_room_picture(room_video, content, (cut, latch));
         if report.layer_2.is_some() {
             commit_exposures(&mut room_video.video);
         }
@@ -60,15 +59,14 @@ impl super::State {
         &mut self,
         room_video: &mut RoomVideo,
         content: &super::Content,
-        view: ViewPosition,
-        shake: effects::quake::Offset,
+        (view, shake): (ViewPosition, effects::quake::Offset),
     ) {
         let lines = self.exposure.play(view);
         let cut = PictureCut {
             lines,
             ..self.ordinary_picture_cut()
         };
-        self.prepare_room_picture(room_video, content, cut, PassagePublication::Held);
+        self.prepare_room_picture(room_video, content, (cut, PassagePublication::Held));
         Self::prepare_front_scroll(room_video, view.0, shake);
     }
 
@@ -93,13 +91,12 @@ impl super::State {
         &self,
         room_video: &mut RoomVideo,
         content: &super::Content,
-        cut: PictureCut,
-        publication: PassagePublication,
+        (cut, publication): (PictureCut, PassagePublication),
     ) {
         let update = room_video.picture.step(&cut);
         let sources = cut.lines.into_iter().flat_map(|offer| offer.lines);
         for (line, placed) in sources.zip(update.front_lines) {
-            self.expose_bg1(room_video, content, line, placed);
+            self.expose_bg1(room_video, content, (line, placed));
         }
         room_video.back_scroll(update.back, publication);
     }
@@ -135,8 +132,7 @@ impl super::State {
         &self,
         room_video: &mut RoomVideo,
         content: &super::Content,
-        line: LevelLine,
-        placed: PlacedLine,
+        (line, placed): (LevelLine, PlacedLine),
     ) {
         let room = &self.passage.room;
         let level = Cell {

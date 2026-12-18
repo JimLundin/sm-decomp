@@ -147,18 +147,17 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
     let checkpoint = canonical::to_bytes(&flights[1]);
     flights[1] = canonical::from_bytes(&checkpoint).unwrap();
     let content = zebes::tests::bare_content();
-    for (carry, mut flying) in flights {
-        let out = carry
-            .flight_cut(
-                (&mut video, &content),
-                progress.inventory.supplies.energy_capacity,
-                &mut flying,
-                zebes::Frame {
-                    rules: Rules::REFERENCE.flight,
-                    cut: zebes::Cut::Finished,
-                },
-            )
-            .unwrap();
+    for (_, mut flying) in flights {
+        let out = Carry::flight_cut(
+            (&mut video, &content),
+            progress.inventory.supplies.energy_capacity,
+            &mut flying,
+            zebes::Frame {
+                rules: Rules::REFERENCE.flight,
+                cut: zebes::Cut::Finished,
+            },
+        )
+        .unwrap();
         assert!(out.scene.requests.handoff.is_some());
         assert_eq!(
             flying.flow,

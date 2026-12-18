@@ -266,8 +266,7 @@ impl super::State {
     pub(super) fn passage_video(
         &mut self,
         room_video: &mut RoomVideo,
-        taken: Option<&Taken>,
-        admitted: &Admitted,
+        (taken, admitted): (Option<&Taken>, &Admitted),
         content: &Content,
     ) -> Result<(), Fault> {
         let graphics = content.graphics.as_deref();
@@ -352,16 +351,14 @@ impl super::State {
         &mut self,
         (room_video, clock, progress): (&mut RoomVideo, super::frame::State, &Progress),
         through: types::DoorwayId,
-        content: &Content,
-        rules: &Rules,
+        (content, rules): (&Content, &Rules),
     ) -> Result<(), Fault> {
         let mut palette = self.palette.clone();
         let mut random = clock.random;
         let taken = self.load_next_room(
             (room_video, progress),
             through,
-            content,
-            (&mut palette, &mut random),
+            (content, (&mut palette, &mut random)),
         )?;
         if random != clock.random {
             return Err(Fault::FamiliesDrawAtSeed);
@@ -382,12 +379,14 @@ impl super::State {
         &mut self,
         (room_video, progress): (&mut RoomVideo, &Progress),
         load: Option<rooms::doors::PendingRoomLoad<'_>>,
-        content: &Content,
-        carry: (&mut Palettes, &mut shared_random::RandomSequence),
+        (content, carry): (
+            &Content,
+            (&mut Palettes, &mut shared_random::RandomSequence),
+        ),
     ) -> Result<Option<Taken>, Fault> {
         load.map(|load| {
             let mut taken =
-                self.load_next_room((room_video, progress), load.doorway(), content, carry)?;
+                self.load_next_room((room_video, progress), load.doorway(), (content, carry))?;
             load.loaded(taken.completion.take())
                 .map_err(Fault::RoomLoadCompletion)?;
             Ok(taken)
@@ -399,8 +398,10 @@ impl super::State {
         &mut self,
         (room_video, progress): (&mut RoomVideo, &Progress),
         through: types::DoorwayId,
-        content: &Content,
-        carry: (&mut Palettes, &mut shared_random::RandomSequence),
+        (content, carry): (
+            &Content,
+            (&mut Palettes, &mut shared_random::RandomSequence),
+        ),
     ) -> Result<Taken, Fault> {
         let turn = LoadTurn {
             load: RoomLoad::Passage {
