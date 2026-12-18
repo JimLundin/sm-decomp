@@ -393,7 +393,6 @@ impl State {
         let door_scene = passage::scene(&samus, &camera, &palette);
         let doors = self.passage.in_play(&her, door_scene, &work)?;
 
-        Self::queue_ridley_ribs(room_video, &enemies, content)?;
         let picture = shaft::composition::PictureFrame {
             view: camera.position(),
             shake: draw_shake,
@@ -408,7 +407,6 @@ impl State {
             (&mut enemies, content),
             (&hud_state, shaft_picture, picture),
         )?;
-        enemies.shake_ridley(shaken.actor_shake);
         let (doors, room, report) = doors.into_parts();
         let shaft_offer = self.shaft_outputs(enemies.shaft_actors, &report, admitted)?;
 
@@ -671,23 +669,20 @@ impl State {
             passing.timing.work_begun,
             &exports.report,
         );
-        if matches!(jump_visit, play::JumpHistoryVisit::Offered) {
-            drawn.passage_draw(player::movement::JumpButton::of(inputs.held));
-        }
-        let mut moved = drawn.movement;
-        let pad_and_cover = self.passage_pad(&mut moved, &exports.report, rules);
+        passage::write_jump_history(&mut drawn, jump_visit, JumpButton::of(inputs.held));
+        let pad_and_cover = self.passage_pad(&mut drawn.movement, &exports.report, rules);
         let out_of_play = hud::out_of_play(&exports.report);
         let countdown = self.hud.countdown.passage_picture(out_of_play.doors_draw);
         let clock_picture = self.draw_clock(content, countdown, passing.timing)?;
         self.prepare_passage_shaft_picture(
             (room_video, shaft_picture_sink),
             (&mut enemies, content),
-            (view, moved, inputs),
+            (view, drawn.movement, inputs),
         )?;
         let shaft_sound_offer =
             self.shaft_outputs(enemies.shaft_actors, &exports.report, &passing.admitted)?;
         self.station.pad_and_cover = pad_and_cover;
-        self.samus.movement = moved;
+        self.samus.movement = drawn.movement;
         self.samus.last_draw_jump = drawn.last_draw_jump;
         self.apply_passage_view(
             room_video,

@@ -520,6 +520,17 @@ pub struct Taken {
     pub(super) shaft_placement: Option<actors::ceres::OverlayPlacement>,
 }
 
+pub(super) fn write_jump_history(
+    drawn: &mut player::State,
+    visit: play::JumpHistoryVisit,
+    jump: player::movement::JumpButton,
+) {
+    let play::JumpHistoryVisit::Offered = visit else {
+        return;
+    };
+    drawn.passage_draw(jump);
+}
+
 pub(super) struct Placed {
     pub(super) actors: StationActors,
     pub(super) station: actors::ceres::StationProgress,
