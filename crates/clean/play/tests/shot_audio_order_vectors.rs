@@ -56,8 +56,10 @@ struct ShotVector {
 
 impl ShotVector {
     fn draws(&self) -> bool {
-        self.draw
-            .unwrap_or_else(|| self.visits.iter().any(|visit| visit == "Draw"))
+        if let Some(draw) = self.draw {
+            return draw;
+        }
+        self.visits.iter().any(|visit| visit == "Draw")
     }
 }
 
@@ -202,9 +204,13 @@ fn each_constructed_shot_visits_update_contacts_in_order_then_draw() {
             })
             .collect();
         assert_eq!(report.contacts, receipts, "{id}: contact receipts in order");
-        let drawing = row.draws().then(|| Drawing {
-            after: owner.consumed.clone(),
-        });
+        let drawing = if row.draws() {
+            Some(Drawing {
+                after: owner.consumed.clone(),
+            })
+        } else {
+            None
+        };
         assert_eq!(report.drawing, drawing, "{id}: drawing after the contacts");
     }
 }
