@@ -844,6 +844,14 @@ without the touchdown graphics opportunity and without that cinematic guard.
 The shared [sound request type](../../crates/clean/types/src/lib.rs) carries the library
 choice in `SoundLibrary` for `TouchdownRequests`.
 
+The touchdown's `SpinEnded` call at `$91:F06B` reaches the library-1 entry
+`$80:9049` with allowance 6. The drawing call reaches `$80:9021` later. Running
+the two paths with identical invented FIFO contents at each length 0 through 15
+gave rejection by touchdown and admission by drawing at lengths 6 through 14.
+Both reject at 15. Running both producers in frame order with six initially waiting
+appended only the drawing request; with five waiting, both appended.
+[Bank 91](https://patrickjohnston.org/bank/91/) · [Bank 80](https://patrickjohnston.org/bank/80/)
+
 Graphics are a separate consumer. `$91:F0A5..F0AA` dispatch by area; the Ceres entry
 of `$91:F0AE` selects `$91:F0BE`, clearing atmospheric slots `$0AF0`/`$0AF2`. Other
 area admission at `$91:F0C5` includes its own cinematic/room/liquid rules. Entering the
@@ -861,6 +869,14 @@ motion, accepted upright touchdown, cinematic inactive; independently predicted 
 whole below 5 and fraction nonzero. The cue found at the prior library-3 next slot is
 `SamusLandedOrWallJumped`, allowance 6. Cut 157 separately offers `CeresDoorOpening`; it
 is not the landing cue. No collision word or pose-history field injects these events.
+
+In `boss-phantoon` at cuts 24 → 25, a plain spin lands in the spin landing pose.
+Two `SpinEnded` entries advance the Samus queue's write index from an empty queue.
+One is sent that frame and one remains waiting. In `chain-0232-D5A7` at cuts
+319 → 320, a screw spin lands with nine sounds waiting. The only appended Samus
+entry is `SpinEnded`, so the recorded cut agrees with rejecting the touchdown's
+screw ending and admitting drawing's spin end. These cuts observe appends and
+sender state. The individual offers and their allowances come from the source paths.
 
 Prior selected-sprite witnesses cover mismatched current items, SpaceJump and OtherSuit,
 and both wall-jump sprite choices. A proper refused oversized ball target and an accepted

@@ -137,8 +137,24 @@ Source: `$90:EA7F..EAAA`, external wrapper `$90:EAAB..EAB2`, plus the energy res
 of `$90:E9CE..EA44`. The threshold comparison is signed after subtracting 31:
 within admitted whole energy `0..32767`, it means at most 30 versus greater than 30.
 The warning word changes independently of whether the audio queue accepts the request.
-Audio library 3 requests 2 (start) and 1 (silence), with a maximum queued count of 6,
-are exact-encoding/audio details, not model codes. No queue acceptance is asserted here.
+The warning requests library 3 sound 2 (start) or 1 (silence), with allowance 6.
+Admission belongs to [audio transport](audio-transport.md#offeracceptance).
+
+Independent source probes held whole energy at 29, 30 and 31, each with fractions 0
+and 65535 and the incoming warning both Off and On. At 29 and 30, Off starts the
+warning and On makes no request. At 31, On stops it and Off makes no request. All
+changes to the warning hold when the Contact queue has six entries and rejects the
+request. With one fraction of pending loss from 30 whole and no fraction, animation
+first loops at 30, then the loss leaves 29 whole and 65535 fraction, and the warning
+starts at 29. The probes executed the bank 90 paths and their queue call from the
+pinned ROM against invented inputs, with their instructions checked against the
+published logs. [Bank 90](https://patrickjohnston.org/bank/90/) ·
+[Bank 80](https://patrickjohnston.org/bank/80/)
+
+In the installed recordings, consecutive requested gameplay cuts show the warning
+On at 29 whole (for example, `boss-phantoon` cut 1) and Off at 31 whole
+(`chain-0106-AD5E` cut 373). None reaches 30 whole. The exact boundary and request
+outcomes above come from source execution.
 
 ### EnergyRefilled
 
