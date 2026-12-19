@@ -9,18 +9,13 @@ from std.collections import (
 )
 from std.record import record
 
-from sm_tools.ci.core.replay_data import LOCK, PINS, ROM_LINK
+from sm_tools.ci.core.replay_data import NATIVE_FOLDER, PINS, ROM_LINK
 from sm_tools.ci.shell.replay_data import current
-from sm_tools.repository.shell.progress import read_played_movie
-from sm_tools.shell.engine_runner import (
-    Job,
-    JobResult,
-    Selection,
-    run_selection,
-)
+from sm_tools.shell.engine_runner import Selection, run_selection
 from sm_tools.shell.git import git
-from sm_tools.shell.repository_data import RepositoryDataError
-lazy from sm_tools.core.engine_runner import BuildRequest, Receipt
+from sm_tools.shell.io import ensure_directory, resolved
+lazy from sm_tools.core.engine_runner import Receipt
+lazy from sm_tools.shell.engine_runner import Job
 
 
 @final
@@ -39,11 +34,11 @@ def source_identity(root: Path) -> SourceIdentity | None:
         "--untracked-files=normal",
         "--ignore-submodules=none",
     )
-    if status.returncode or any(
-        line[1:2] != " " for line in status.stdout.splitlines()
+    if (
+        status.returncode
+        or has_hidden_paths(checkout)
+        or any(line[1:2] != " " for line in status.stdout.splitlines())
     ):
-        return None
-    if has_hidden_paths(checkout):
         return None
     head = git(checkout, "rev-parse", "HEAD")
     tree = git(checkout, "write-tree")
@@ -68,7 +63,7 @@ def installed_inputs(
     cache = environment.get("SM_CACHE")
     if not cache:
         return FrozenOrderedDict()
-    install = (root / cache).resolve().parent
+    install = resolved(root / cache).parent
     if current(install) is not None:
         return FrozenOrderedDict()
     rom = environment.get("SM_ROM")
@@ -79,13 +74,12 @@ def installed_inputs(
             (
                 "rom_sha256",
                 PINS.rom,
-                rom
-                and (root / rom).resolve() == (install / ROM_LINK).resolve(),
+                rom and resolved(root / rom) == resolved(install / ROM_LINK),
             ),
             (
                 "asset_sha256",
                 PINS.asset,
-                native and (root / native).resolve() == install / "native",
+                native and resolved(root / native) == install / NATIVE_FOLDER,
             ),
         )
         if installed
@@ -99,35 +93,17 @@ def pinned_playback(inputs: ReadableMapping[str, str]) -> bool:
     )
 
 
-def played_movie(
-    root: Path, environment: ReadableMapping[str, str]
-) -> str | None:
-    lock = environment.get("SM_LOCK")
-    if lock is None or (root / lock).resolve() != (root / LOCK).resolve():
-        return None
-    try:
-        return read_played_movie(root)
-    except OSError, RepositoryDataError:
-        return None
-
-
-def guard_source(job: Job, *, root: Path, source: SourceIdentity) -> Job:
-    def run(
-        paths: ReadableMapping[BuildRequest, Path], scratch: Path
-    ) -> JobResult:
-        result = job.run(paths, scratch)
-        if result.outcome != "passed" or source_identity(root) == source:
-            return result
-        return JobResult(outcome="incomplete", receipts=result.receipts)
-
-    return Job(name=job.name, builds=job.builds, run=run)
-
-
 def receipt_path(
     name: str, *, root: Path, environment: ReadableMapping[str, str]
 ) -> Path:
     folder = environment.get("SM_RUN_RECEIPTS") or "target/engine-runs"
     return root / (environment.get("SM_RUN_RECEIPT") or f"{folder}/{name}.toml")
+
+
+def revision_of(root: Path) -> str:
+    head = git(str(root), "rev-parse", "HEAD")
+    head.check_returncode()
+    return head.stdout.strip()
 
 
 def execute(
@@ -138,36 +114,25 @@ def execute(
     environment: ReadableMapping[str, str],
     inputs: ReadableMapping[str, str] | None = None,
 ) -> Receipt:
-    output = receipt_path(name, root=root, environment=environment)
-    output.parent.mkdir(parents=True, exist_ok=True)
-    head = git(str(root), "rev-parse", "HEAD")
-    head.check_returncode()
     pins = (
         inputs
         if inputs is not None
         else installed_inputs(root, environment=environment)
     )
-    revision = head.stdout.strip()
-    reviewed = name == "played" and pins.get("mode") == "reviewed"
-    source = (
-        source_identity(root) if reviewed and pinned_playback(pins) else None
-    )
-    movie = played_movie(root, environment) if source is not None else None
-    if movie is not None and source is not None and source.revision == revision:
-        pins = FrozenOrderedDict.of({
-            **pins,
-            "movie": movie,
-            "tree": source.tree,
-        })
-        jobs = tuple(
-            guard_source(job, root=root, source=source) for job in jobs
-        )
     selection = Selection(
-        revision=revision,
+        revision=revision_of(root),
         name=name,
         inputs=pins,
         jobs=jobs,
     )
+    return execute_selection(selection, root=root, environment=environment)
+
+
+def execute_selection(
+    selection: Selection, *, root: Path, environment: ReadableMapping[str, str]
+) -> Receipt:
+    output = receipt_path(selection.name, root=root, environment=environment)
+    ensure_directory(output.parent)
     return run_selection(
         selection, output=output, log=print, environment=environment
     )

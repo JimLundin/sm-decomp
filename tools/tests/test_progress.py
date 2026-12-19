@@ -51,7 +51,8 @@ def test_only_a_power_on_run_supplies_reach_and_stop() -> None:
     )
 
     assert progress.consecutive_frames == 4
-    assert progress.selected == runs[0]
+    power_on, *_ = runs
+    assert progress.selected == power_on
     assert progress.stop == Stop(
         frame=5, status="unsupported", reason=None, issue=1
     )
