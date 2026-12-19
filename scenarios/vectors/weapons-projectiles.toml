@@ -1145,3 +1145,35 @@ entries = ["MissileTravel"]
 operation = "cinematic_missile_update"
 before = { mode = "ShotsOnly", count = 1, width_screens = 0, shots = [{ slot = 0, x = 4294963200, speed = -32760 }] }
 after = { candidates = [[0, 127]], shots = [{ slot = 0, x = 8366080, speed = 32696 }] }
+
+[[vector]]
+id = "W-cool-low-ready"
+source = "constructed"
+entries = ["HoldingShoot"]
+operation = "spawn"
+before = { aim = "Right", centre = [40, 60], offset = [0, 0], moving_offset = [0, 0], lift = 0, cooldown = 257, count = 0, shoot = true, damages = [0, 0, 0, 0, 0], damage = 12, radius = [3, 2], new = true }
+after = { spawned = true, count = 1, cooldown = 15, slot = 0 }
+
+[[vector]]
+id = "W-cool-low-wait"
+source = "constructed"
+entries = ["HoldingShoot"]
+operation = "spawn"
+before = { aim = "Right", centre = [40, 60], offset = [0, 0], moving_offset = [0, 0], lift = 0, cooldown = 258, count = 0, shoot = true, damages = [0, 0, 0, 0, 0], damage = 12, radius = [3, 2], new = true }
+after = { spawned = false, count = 0, cooldown = 257 }
+
+[[vector]]
+id = "W-contact-last-span"
+source = "constructed"
+entries = ["ShotContact"]
+operation = "contact"
+before = { axis = "Horizontal", centre = 32, radius = 3, perpendicular = 255, perpendicular_radius = 127, speed = 1024, screens = 4, responses = [false, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true] }
+after = { leading = 34, start = 128, span = 15, visited = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], blocked = false }
+
+[[vector]]
+id = "W-contact-over-span"
+source = "constructed"
+entries = ["ShotContact"]
+operation = "contact"
+before = { axis = "Horizontal", centre = 32, radius = 3, perpendicular = 255, perpendicular_radius = 128, speed = 1024, screens = 4 }
+after = { leading = 34, start = 127, span = 16, visited = [], blocked = false }
