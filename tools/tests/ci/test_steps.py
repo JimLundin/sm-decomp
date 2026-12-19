@@ -19,7 +19,12 @@ from sm_tools.ci.core.steps import (
     stale_caches,
 )
 from sm_tools.ci.shell.replay_data import FILE_DIGESTS, file_digests, sha256
-from sm_tools.ci.shell.steps import caches, unit_of
+from sm_tools.ci.shell.steps import (
+    SourcePart,
+    caches,
+    rust_source_checks,
+    unit_of,
+)
 from sm_tools.shell.process import timed
 from sm_tools.shell.tool_pins import standalone_version
 
@@ -378,6 +383,10 @@ language = "rust"
 path = "."
 checks = ["lint", "test"]
 test-files = ["SM_ROM"]
+test-trees = ["SM_CACHE"]
+[[part]]
+language = "typescript"
+path = "dashboard"
 [[part]]
 language = "python"
 path = "tools"
@@ -461,6 +470,7 @@ def test_fork_source_excludes_only_the_private_rust_tests(
     tmp_path: Path,
 ) -> None:
     fixture_checkout(tmp_path)
+    original = (tmp_path / "checks.toml").read_bytes()
     records = tmp_path / "verified.jsonl"
     _ = records.write_text("\n".join(PASSED) + "\n", encoding="utf-8")
     write_executable(
@@ -471,12 +481,17 @@ from sys import argv
 from os import environ
 from tomllib import loads
 config = loads(Path("checks.toml").read_text())
-rust, python = config["part"]
+rust, dashboard, python = config["part"]
+assert dashboard == {{"language": "typescript", "path": "dashboard"}}
+assert rust["test-files"] == ["SM_ROM"]
+assert rust["test-trees"] == ["SM_CACHE"]
 assert rust["checks"] == ["lint"]
 assert python["checks"] == ["lint", "test"]
 assert "GH_TOKEN" not in environ and "GITHUB_TOKEN" not in environ
-assert "SM_REPLAY_DATA" not in environ
-assert "SM_ROM" not in environ and "SM_ROM_KEY" not in environ
+assert not {{"SM_REPLAY_DATA", "SM_ROM", "SM_ROM_KEY", "SM_CACHE", "SM_LOCK"}} & environ.keys()
+assert not {{"SM_AUDIO_NATIVE", "SM_CONNECTED_SOURCE", "SM_SEARCH_PACKET", "SM_TOUCH_PACKET"}} & environ.keys()
+with Path({str(tmp_path / "actions")!r}).open("a", encoding="utf-8") as log:
+    print(argv[11], file=log)
 if argv[11] == "verify":
     print(Path({str(records)!r}).read_text(), end="")
 """,
@@ -490,9 +505,27 @@ if argv[11] == "verify":
             "GITHUB_TOKEN": "fixture",
             "SM_ROM": "private-path",
             "SM_ROM_KEY": "fixture-key",
+            "SM_CACHE": "private-cache",
+            "SM_LOCK": "private-lock",
+            "SM_AUDIO_NATIVE": "private-audio",
+            "SM_CONNECTED_SOURCE": "private-source",
+            "SM_SEARCH_PACKET": "private-search",
+            "SM_TOUCH_PACKET": "private-touch",
         }),
     )
     assert done.returncode == 0, done.stderr
-    assert 'checks = ["lint", "test"]' in (tmp_path / "checks.toml").read_text(
-        encoding="utf-8"
-    )
+    assert (tmp_path / "actions").read_text(encoding="utf-8") == "run\nverify\n"
+    assert (tmp_path / "checks.toml").read_bytes() == original
+
+
+@pytest.mark.parametrize(
+    "part",
+    FrozenList((
+        SourcePart(language="rust"),
+        SourcePart(language="rust", checks=FrozenList[str]()),
+        SourcePart(language="rust", checks=FrozenList(("test",))),
+    )),
+)
+def test_source_requires_an_explicit_rust_selection(part: SourcePart) -> None:
+    with pytest.raises(SystemExit, match="explicit checks"):
+        _ = rust_source_checks(part)
