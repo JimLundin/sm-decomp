@@ -1,0 +1,221 @@
+#![cfg(test)]
+
+use enum_map::EnumMap;
+use player::State;
+use player::appearance::{
+    AppearanceProgram, BoostStage, Branch, Clip, ClipMarks, ClipProgress, Control, Figure, Frames,
+    Hold, Pace, Paces, Step,
+};
+use player::pose::{Action, Aim, Body, Gun, LandedFrom, Legs, Pose, Sprite};
+use types::program::{Program, Step as Row, StepIndex, Times};
+use types::{Facing, Position, WholeEnergy};
+
+const BASE: Figure = Figure {
+    pose: Pose {
+        body: Body::Upright,
+        action: Action::Falling,
+        facing: Facing::Left,
+        aim: Aim::Forward,
+        gun: Gun::Stowed,
+        legs: Legs::Together,
+    },
+    sprite: Sprite::Plain,
+};
+
+fn figure(body: Body, action: Action, aim: Aim) -> Figure {
+    Figure {
+        pose: Pose {
+            body,
+            action,
+            aim,
+            ..BASE.pose
+        },
+        ..BASE
+    }
+}
+
+fn hold() -> Hold {
+    Hold::new(4).unwrap()
+}
+
+fn show() -> Row<AppearanceProgram> {
+    AppearanceProgram::show(hold(), None)
+}
+
+const AGAIN: Row<AppearanceProgram> = Row::Family(Control::Again(Step::FIRST));
+
+fn clip(rows: impl Into<Vec<Row<AppearanceProgram>>>) -> Clip {
+    Clip::new(Program(rows.into()), ClipMarks::default())
+}
+
+fn paces(rows: usize) -> Paces {
+    Paces {
+        plain: Pace(vec![hold(); rows]),
+        boosted: EnumMap::from_fn(|_| Pace(vec![hold(); rows])),
+    }
+}
+
+#[test]
+fn row_count_and_starting_positions_follow_the_figure() {
+    let paces = paces(0);
+    let short = clip([show(), AGAIN]);
+    let two_shows = clip([show(), show(), AGAIN]);
+    assert!(short.admits(BASE, &paces));
+    for (body, action, aim) in [
+        (Body::Upright, Action::Spinning, Aim::Forward),
+        (Body::Upright, Action::Still, Aim::Up),
+        (Body::Upright, Action::Landing(LandedFrom::Spin), Aim::Up),
+        (Body::Upright, Action::Jumping, Aim::Up),
+        (Body::Crouched, Action::Still, Aim::Up),
+    ] {
+        let figure = figure(body, action, aim);
+        assert!(!short.admits(figure, &paces), "{figure:?}");
+        assert!(two_shows.admits(figure, &paces), "{figure:?}");
+    }
+    assert!(!clip([show()]).admits(BASE, &paces));
+    assert!(!clip([AGAIN, AGAIN]).admits(BASE, &paces));
+    assert!(!clip([show(), show()]).admits(BASE, &paces));
+    for (shown, admitted) in [(255, true), (256, false)] {
+        let mut rows = vec![show(); shown];
+        rows.push(AGAIN);
+        assert_eq!(clip(rows).admits(BASE, &paces), admitted);
+    }
+}
+
+#[test]
+fn run_paces_cover_each_show_in_all_stages() {
+    let running = figure(Body::Upright, Action::Running, Aim::Forward);
+    let clip = clip([show(), Row::Family(Control::Rest), show(), AGAIN]);
+    let full = paces(3);
+    assert!(clip.admits(running, &full));
+    assert!(clip.admits(BASE, &paces(0)));
+    let mut short = full.clone();
+    short.plain.0.truncate(2);
+    assert!(!clip.admits(running, &short));
+    for stage in BoostStage::ALL {
+        let mut short = full.clone();
+        short.boosted[stage].0.truncate(2);
+        assert!(!clip.admits(running, &short), "{stage:?}");
+    }
+}
+
+#[test]
+fn redirects_and_marks_name_rows_with_the_required_shape() {
+    let paces = paces(0);
+    let branch = Branch {
+        spin: Step::FIRST,
+        space_jump: Step(2),
+        screw_attack: Step(2),
+    };
+    for control in [Control::Branch(branch), Control::Rest, Control::Breathe] {
+        assert!(clip([show(), Row::Family(control), show(), AGAIN]).admits(BASE, &paces));
+    }
+    for control in [
+        Control::Branch(Branch {
+            screw_attack: Step::SECOND,
+            ..branch
+        }),
+        Control::Again(Step(3)),
+        Control::Rest,
+        Control::Breathe,
+    ] {
+        assert!(
+            !clip([show(), Row::Family(control)]).admits(BASE, &paces),
+            "{control:?}"
+        );
+    }
+    let mut clip = clip([show(), show(), AGAIN]);
+    clip.marks = ClipMarks {
+        kick: Some(Step(2)),
+        fast_fall: Some(Step::SECOND),
+        rising: Some(Step::FIRST),
+        contacts: [Step::FIRST, Step::SECOND].into_iter().collect(),
+    };
+    assert!(clip.admits(BASE, &paces));
+    let marks = clip.marks.clone();
+    for invalid in [
+        ClipMarks {
+            kick: Some(Step::FIRST),
+            ..marks.clone()
+        },
+        ClipMarks {
+            kick: Some(Step(3)),
+            ..marks.clone()
+        },
+        ClipMarks {
+            fast_fall: Some(Step(2)),
+            ..marks.clone()
+        },
+        ClipMarks {
+            rising: Some(Step(3)),
+            ..marks.clone()
+        },
+        ClipMarks {
+            contacts: std::iter::once(Step(2)).collect(),
+            ..marks
+        },
+    ] {
+        clip.marks = invalid;
+        assert!(!clip.admits(BASE, &paces), "{:?}", clip.marks);
+    }
+}
+
+#[test]
+fn her_ends_preserve_the_read_ahead_and_use_family_controls() {
+    let paces = paces(3);
+    for control in [Control::End, Control::EndUnlessJump] {
+        let mut clip = clip([show(), show(), Row::Family(control)]);
+        assert!(clip.admits(BASE, &paces));
+        for (body, action) in [
+            (Body::Upright, Action::Still),
+            (Body::Upright, Action::Running),
+            (Body::Ball, Action::Falling),
+            (Body::SpringBall, Action::Morphing),
+        ] {
+            assert!(!clip.admits(figure(body, action, Aim::Forward), &paces));
+        }
+        for marks in [
+            ClipMarks {
+                kick: Some(Step::SECOND),
+                ..ClipMarks::default()
+            },
+            ClipMarks {
+                fast_fall: Some(Step::FIRST),
+                ..ClipMarks::default()
+            },
+            ClipMarks {
+                rising: Some(Step::FIRST),
+                ..ClipMarks::default()
+            },
+        ] {
+            clip.marks = marks;
+            assert!(!clip.admits(BASE, &paces));
+        }
+    }
+    for row in [
+        Row::Goto(StepIndex(0)),
+        Row::Repeat {
+            from: StepIndex(0),
+            times: Times::try_from(1).unwrap(),
+        },
+        Row::End,
+    ] {
+        assert!(!clip([show(), row, AGAIN]).admits(BASE, &paces));
+    }
+}
+
+#[test]
+fn the_report_uses_one_look_for_the_selected_figure_and_step() {
+    let position = Position {
+        x: types::ZERO,
+        y: types::ZERO,
+    };
+    let mut state = State::appears(position, Facing::Right, WholeEnergy::ZERO);
+    state.figure = BASE;
+    state.appearance.animation.progress = ClipProgress::new(Step::SECOND, Frames::NONE);
+    let report = state.held();
+    let look = report.body_look();
+    assert_eq!(look.figure, BASE);
+    assert_eq!(look.step, Step::SECOND);
+    assert_eq!(report.body_drawing(position, None).look, look);
+}

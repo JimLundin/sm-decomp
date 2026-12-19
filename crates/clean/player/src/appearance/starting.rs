@@ -5,7 +5,7 @@ use crate::appearance::inputs::{Figure, Inputs, MoveEvent};
 use crate::appearance::progress::ClipProgress;
 
 #[derive(Clone, Copy)]
-enum Start {
+pub(crate) enum Start {
     Kept,
     At(Step),
 }
@@ -118,13 +118,18 @@ pub fn start(
 }
 
 fn start_of(from: Pose, takes: Pose) -> Start {
-    let Some(row) = TABLE
-        .iter()
-        .find(|row| row.takes.contains(takes) && row.from.contains(from))
-    else {
+    let Some(row) = rows_for(takes).find(|row| row.from.contains(from)) else {
         return Start::At(Step::FIRST);
     };
     row.starts
+}
+
+pub(crate) fn possible_starts(pose: Pose) -> impl Iterator<Item = Start> {
+    rows_for(pose).map(|row| row.starts)
+}
+
+fn rows_for(pose: Pose) -> impl Iterator<Item = &'static Row> {
+    TABLE.iter().filter(move |row| row.takes.contains(pose))
 }
 
 fn hand_over_slowdown(inputs: &Inputs) -> ClipSlowdown {
