@@ -21,8 +21,6 @@ use types::weapons::UpdateMode;
 
 const BYTE_BITS: u32 = 8;
 const PIXEL_BITS: u32 = 16;
-const SPEED_TO_POSITION: i32 = 256;
-const LOW_BYTE: u16 = 255;
 const CELL_MASK: u16 = 65520;
 const CELL_BITS: u32 = 4;
 const MAX_SPAN: u16 = 16;
@@ -32,22 +30,22 @@ const PRESSED_SPACING: u16 = 15;
 const HELD_SPACING: u16 = 25;
 const INITIAL_TRAIL: u16 = 4;
 const PROTECTION: u16 = 10;
-const CARDINAL_BASE: u16 = 1024;
-const DIAGONAL_BASE: u16 = 683;
+const CARDINAL_BASE: i16 = 1024;
+const DIAGONAL_BASE: i16 = 683;
 const UP_SHIFT: u32 = 2;
 const UP_EXTENSION: u16 = 49152;
 const IMPACT_DAMAGE: Damage = Damage(8);
 const VIEW_LOW: i16 = -64;
 const VIEW_HIGH: i16 = 320;
+const SCREEN_WIDTH: u16 = 256;
 const SCREEN_HEIGHT: u16 = 256;
 const IMPACT_LOW: i16 = -48;
 const IMPACT_HIGH: i16 = 304;
 const MISSILE_SPACING: u16 = 10;
 const MISSILE_PROTECTION: u16 = 20;
-const MISSILE_LAUNCH_BASE: u16 = 256;
+const MISSILE_LAUNCH_BASE: i16 = 256;
 const LEFT_SPEED_GAIN: i16 = 80;
 const EXHAUST_INTERVAL: u16 = 4;
-const VISIBLE_SCREEN_END: u16 = 256;
 
 #[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
@@ -73,16 +71,42 @@ impl FixedPosition {
     }
     #[must_use]
     pub fn from_parts(integer: u16, fraction: PixelFraction) -> Self {
-        Self(u32::from(integer).wrapping_shl(PIXEL_BITS) | u32::from(fraction.0))
+        Self((u32::from(integer) << PIXEL_BITS) | u32::from(fraction.0))
     }
     pub fn move_by(&mut self, speed: BeamSpeed) {
-        let distance = i32::from(speed.0)
-            .wrapping_mul(SPEED_TO_POSITION)
-            .cast_unsigned();
-        self.0 = self.0.wrapping_add(distance);
+        let distance = i32::from(speed.0) << BYTE_BITS;
+        self.0 = self.0.wrapping_add_signed(distance);
     }
     fn shift_integer(&mut self, amount: i16) {
-        *self = Self::from_parts(self.integer().wrapping_add_signed(amount), self.fraction());
+        self.0 = self.0.wrapping_add_signed(i32::from(amount) << PIXEL_BITS);
+    }
+}
+impl BeamSpeed {
+    const fn accelerated(self, acceleration: Self, axis: i16) -> Self {
+        Self(self.0.wrapping_add(acceleration.0.wrapping_mul(axis)))
+    }
+
+    const fn with_inheritance(self, motion: u16) -> Self {
+        Self(self.0.wrapping_add(motion.cast_signed()))
+    }
+
+    const fn with_upward_inheritance(self, movement: Inheritance) -> Self {
+        if movement.up.low_pixels() == 0 {
+            return self;
+        }
+        let motion = movement.up.inherited_word(movement.right.fraction);
+        self.with_inheritance((motion >> UP_SHIFT) | UP_EXTENSION)
+    }
+}
+impl MovementDistance {
+    const fn low_pixels(self) -> u8 {
+        let [low, _] = self.whole.to_le_bytes();
+        low
+    }
+
+    const fn inherited_word(self, fraction: PixelFraction) -> u16 {
+        let [_, high_fraction] = fraction.0.to_le_bytes();
+        u16::from_le_bytes([high_fraction, self.low_pixels()])
     }
 }
 impl ShotBody {
@@ -114,74 +138,53 @@ pub fn cannon_origin(input: &CannonInput) -> Option<(Heading, SamusCentre)> {
     } else {
         input.muzzle.stationary[heading]
     };
-    Some((
-        heading,
-        SamusCentre(Pair {
-            x: input
-                .centre
-                .0
-                .x
-                .wrapping_add(offset_word(offset.x.cast_unsigned())),
-            y: input
-                .centre
-                .0
-                .y
-                .wrapping_add(offset_word(offset.y.cast_unsigned()))
-                .wrapping_sub(offset_word(input.muzzle.lift)),
-        }),
-    ))
+    Some((heading, input.centre.cannon_at(offset, input.muzzle.lift)))
 }
-const fn offset_word(value: u64) -> u16 {
-    let [_, _, _, _, _, _, high, low] = value.to_be_bytes();
-    u16::from_be_bytes([high, low])
+impl SamusCentre {
+    const fn cannon_at(self, offset: Offset, lift: u64) -> Self {
+        let mut centre = offset.applied_to(self.0);
+        centre.y = centre.y.wrapping_sub(pixel_word(lift.to_le_bytes()));
+        Self(centre)
+    }
+}
+impl Offset {
+    const fn applied_to(self, centre: Pair<u16>) -> Pair<u16> {
+        Pair {
+            x: centre.x.wrapping_add(pixel_word(self.x.to_le_bytes())),
+            y: centre.y.wrapping_add(pixel_word(self.y.to_le_bytes())),
+        }
+    }
+}
+const fn pixel_word([low, high, ..]: [u8; 8]) -> u16 {
+    u16::from_le_bytes([low, high])
 }
 #[must_use]
 pub fn inherited_motion(heading: Heading, movement: Inheritance) -> Pair<BeamSpeed> {
     let axes = heading.axes();
-    let base = if axes.x != 0 && axes.y != 0 {
-        DIAGONAL_BASE
+    let (forward, backward) = if axes.x != 0 && axes.y != 0 {
+        (BeamSpeed(DIAGONAL_BASE), BeamSpeed(-DIAGONAL_BASE))
     } else {
-        CARDINAL_BASE
+        (BeamSpeed(CARDINAL_BASE), BeamSpeed(-CARDINAL_BASE))
     };
     let x = match axes.x.cmp(&0) {
-        std::cmp::Ordering::Greater => base
-            .wrapping_add(low_whole(movement.right))
-            .wrapping_add(high_fraction(movement.left.fraction)),
-        std::cmp::Ordering::Less => base
-            .wrapping_neg()
-            .wrapping_add(low_whole(movement.left))
-            .wrapping_add(high_fraction(movement.camera_vertical_fraction)),
-        std::cmp::Ordering::Equal => 0,
+        std::cmp::Ordering::Greater => {
+            forward.with_inheritance(movement.right.inherited_word(movement.left.fraction))
+        }
+        std::cmp::Ordering::Less => backward.with_inheritance(
+            movement
+                .left
+                .inherited_word(movement.camera_vertical_fraction),
+        ),
+        std::cmp::Ordering::Equal => BeamSpeed(0),
     };
-    let y = inherited_vertical(axes.y, base, movement);
-    Pair {
-        x: BeamSpeed(x.cast_signed()),
-        y: BeamSpeed(y.cast_signed()),
-    }
-}
-const fn low_whole(distance: MovementDistance) -> u16 {
-    (distance.whole & LOW_BYTE).wrapping_shl(BYTE_BITS)
-}
-const fn high_fraction(fraction: PixelFraction) -> u16 {
-    fraction.0.wrapping_shr(BYTE_BITS)
-}
-const fn inherited_vertical(axis: i16, base: u16, movement: Inheritance) -> u16 {
-    if axis > 0 {
-        return base
-            .wrapping_add(low_whole(movement.down))
-            .wrapping_add(high_fraction(movement.up.fraction));
-    }
-    if axis == 0 {
-        return 0;
-    }
-    if movement.up.whole & LOW_BYTE == 0 {
-        return base.wrapping_neg();
-    }
-    let inherited = low_whole(movement.up)
-        .wrapping_add(high_fraction(movement.right.fraction))
-        .wrapping_shr(UP_SHIFT)
-        | UP_EXTENSION;
-    base.wrapping_neg().wrapping_add(inherited)
+    let y = match axes.y.cmp(&0) {
+        std::cmp::Ordering::Greater => {
+            forward.with_inheritance(movement.down.inherited_word(movement.up.fraction))
+        }
+        std::cmp::Ordering::Less => backward.with_upward_inheritance(movement),
+        std::cmp::Ordering::Equal => BeamSpeed(0),
+    };
+    Pair { x, y }
 }
 pub fn prepare_shot(
     state: &mut State,
@@ -277,16 +280,8 @@ fn first_zero_damage_slot(state: &State) -> Option<ShotSlot> {
 }
 pub const fn accelerate(body: &mut ShotBody, rules: Rules) {
     let axes = body.heading.axes();
-    body.speed.x.0 = body
-        .speed
-        .x
-        .0
-        .wrapping_add(rules.acceleration.0.wrapping_mul(axes.x));
-    body.speed.y.0 = body
-        .speed
-        .y
-        .0
-        .wrapping_add(rules.acceleration.0.wrapping_mul(axes.y));
+    body.speed.x = body.speed.x.accelerated(rules.acceleration, axes.x);
+    body.speed.y = body.speed.y.accelerated(rules.acceleration, axes.y);
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EdgeGeometry {
@@ -295,15 +290,40 @@ pub struct EdgeGeometry {
     pub span_minus_one: u16,
 }
 impl EdgeGeometry {
+    fn from_motion(centre: Pair<u16>, radius: Pair<Radius>, speed: BeamSpeed, axis: Axis) -> Self {
+        let (along, perpendicular, r, across) = match axis {
+            Axis::Horizontal => (centre.x, centre.y, radius.x, radius.y),
+            Axis::Vertical => (centre.y, centre.x, radius.y, radius.x),
+        };
+        let leading = if speed.0.is_negative() {
+            along.wrapping_sub(u16::from(r.0))
+        } else {
+            r.far_edge(along)
+        };
+        let start = perpendicular.wrapping_sub(u16::from(across.0));
+        let span_minus_one = across
+            .far_edge(perpendicular)
+            .wrapping_sub(start & CELL_MASK)
+            >> CELL_BITS;
+        Self {
+            leading,
+            start,
+            span_minus_one,
+        }
+    }
+
     #[must_use]
     pub const fn requested(self, screens: u16) -> bool {
-        self.span_minus_one < MAX_SPAN
-            && self
-                .leading
-                .wrapping_shr(BYTE_BITS)
-                .wrapping_sub(screens)
-                .cast_signed()
-                < 0
+        self.span_minus_one < MAX_SPAN && within_room_screens(self.leading, screens)
+    }
+}
+impl Radius {
+    fn far_edge(self, centre: u16) -> u16 {
+        centre.wrapping_add_signed(i16::from(self.0).saturating_sub(1))
+    }
+
+    fn along(self, axis: i16) -> i16 {
+        i16::from(self.0).saturating_mul(axis)
     }
 }
 #[must_use]
@@ -313,26 +333,7 @@ pub fn edge_geometry(
     speed: BeamSpeed,
     axis: Axis,
 ) -> EdgeGeometry {
-    let (along, perpendicular, r, across) = match axis {
-        Axis::Horizontal => (centre.x, centre.y, radius.x, radius.y),
-        Axis::Vertical => (centre.y, centre.x, radius.y, radius.x),
-    };
-    let leading = if speed.0 < 0 {
-        along.wrapping_sub(u16::from(r.0))
-    } else {
-        along.wrapping_add(u16::from(r.0)).wrapping_sub(1)
-    };
-    let start = perpendicular.wrapping_sub(u16::from(across.0));
-    let span_minus_one = perpendicular
-        .wrapping_add(u16::from(across.0))
-        .wrapping_sub(1)
-        .wrapping_sub(start & CELL_MASK)
-        .wrapping_shr(CELL_BITS);
-    EdgeGeometry {
-        leading,
-        start,
-        span_minus_one,
-    }
+    EdgeGeometry::from_motion(centre, radius, speed, axis)
 }
 impl ShotBody {
     fn contact(&self, slot: ShotSlot, axis: Axis, room: RoomScreens) -> Option<Contact> {
@@ -353,7 +354,7 @@ impl ShotBody {
             radius: self.radius,
             leading_boundary: edge.leading,
             perpendicular_start: edge.start,
-            cell_count: edge.span_minus_one.wrapping_add(1),
+            cell_count: edge.span_minus_one.saturating_add(1),
         })
     }
 }
@@ -372,12 +373,8 @@ pub fn burst(shot: &mut ShotState, slot: ShotSlot, impact_clip: &ClipId, events:
         return;
     };
     let axes = body.heading.axes();
-    body.position
-        .x
-        .shift_integer(i16::from(body.radius.x.0).wrapping_mul(axes.x));
-    body.position
-        .y
-        .shift_integer(i16::from(body.radius.y.0).wrapping_mul(axes.y));
+    body.position.x.shift_integer(body.radius.x.along(axes.x));
+    body.position.y.shift_integer(body.radius.y.along(axes.y));
     body.damage = IMPACT_DAMAGE;
     body.clip = impact_clip.clone();
     body.next_frame = ClipFrame::at(0);
@@ -399,9 +396,7 @@ pub fn update_trail(body: &mut ShotBody, slot: ShotSlot, rules: Rules, events: &
 }
 #[must_use]
 pub fn within_lifetime_view(centre: Pair<u16>, camera: ScreenOrigin) -> bool {
-    let x = centre.x.wrapping_sub(camera.0.x).cast_signed();
-    let y = centre.y.wrapping_sub(camera.0.y).cast_signed();
-    (VIEW_LOW..VIEW_HIGH).contains(&x) && (VIEW_LOW..VIEW_HIGH).contains(&y)
+    camera.relative_centre(centre).within_lifetime_view()
 }
 #[must_use]
 pub fn inside_view(centre: Pair<u16>, camera: ScreenOrigin) -> bool {
@@ -445,7 +440,7 @@ pub fn update_clip(body: &mut ShotBody, clips: &ClipLibrary) -> bool {
         body.trail_appearance = Some(appearance.clone());
     }
     body.remaining_hold = FrameWord(frame.hold.value());
-    body.next_frame = ClipFrame::at(index.index().wrapping_add(1));
+    body.next_frame = index.following();
     false
 }
 struct UpdatePass<'a, W> {
@@ -574,7 +569,7 @@ impl<'a, W: World> UpdatePass<'a, W> {
             .extend(missile_exhaust(body, slot, &mut state.exhaust, missile));
         missile_travel(body, self.input.inheritance);
         let centre = body.centre();
-        if width_admits_contact(centre.x, self.input.room.0.x)
+        if within_room_screens(centre.x, self.input.room.0.x)
             && self.world.contact_point(slot, centre) == ContactResponse::Blocks
         {
             missile_burst(shot, &mut state.cooldown, &missile.impact_clip);
@@ -662,21 +657,18 @@ pub fn missile_travel(body: &mut ShotBody, movement: Inheritance) {
     body.speed.x = if body.kind == ShotKind::Missile(MissileLaunch::Pending) {
         body.kind = ShotKind::Missile(MissileLaunch::Launched);
         body.speed.y = BeamSpeed(0);
-        let launch = low_whole(movement.left)
-            .wrapping_add(high_fraction(movement.camera_vertical_fraction))
-            .wrapping_sub(MISSILE_LAUNCH_BASE);
-        BeamSpeed(launch.cast_signed())
+        BeamSpeed(-MISSILE_LAUNCH_BASE).with_inheritance(
+            movement
+                .left
+                .inherited_word(movement.camera_vertical_fraction),
+        )
     } else {
-        BeamSpeed(body.speed.x.0.wrapping_sub(LEFT_SPEED_GAIN))
+        body.speed.x.accelerated(BeamSpeed(LEFT_SPEED_GAIN), -1)
     };
     body.position.x.move_by(body.speed.x);
 }
-const fn width_admits_contact(whole_x: u16, width_screens: u16) -> bool {
-    whole_x
-        .wrapping_shr(BYTE_BITS)
-        .wrapping_sub(width_screens)
-        .cast_signed()
-        < 0
+const fn within_room_screens(pixel: u16, screens: u16) -> bool {
+    types::below(pixel >> BYTE_BITS, screens)
 }
 pub fn missile_burst(shot: &mut ShotState, cooldown: &mut FrameWord, impact_clip: &ClipId) -> bool {
     let ShotState::Flying { body, .. } = shot else {
@@ -737,10 +729,7 @@ fn place_puff(
         return;
     };
     *free = ExhaustSlot::Puff(ExhaustPuff {
-        position: Pair {
-            x: centre.x.wrapping_add(offset_word(offset.x.cast_unsigned())),
-            y: centre.y.wrapping_add(offset_word(offset.y.cast_unsigned())),
-        },
+        position: offset.applied_to(centre),
         appearance: appearance.clone(),
         picture: None,
         next_frame: ClipFrame::at(0),
@@ -906,7 +895,7 @@ fn flying_missile_picture(
         return None;
     }
     let picture = body.picture.clone()?;
-    let screen = screen_centre(body.centre(), view);
+    let screen = view.relative_centre(body.centre());
     if screen.0.y >= SCREEN_HEIGHT {
         return None;
     }
@@ -930,8 +919,8 @@ fn visit_puff(
         return None;
     }
     let picture = puff.picture.clone()?;
-    let screen = screen_centre(puff.position, view);
-    if screen.0.x >= VISIBLE_SCREEN_END || screen.0.y >= VISIBLE_SCREEN_END {
+    let screen = view.relative_centre(puff.position);
+    if screen.0.x >= SCREEN_WIDTH || screen.0.y >= SCREEN_HEIGHT {
         return None;
     }
     Some(ExhaustIntent {
@@ -953,14 +942,26 @@ fn age_puff(puff: &mut ExhaustPuff, missile: &MissileContent) -> bool {
     };
     puff.picture = Some(frame.picture.clone());
     puff.remaining_hold = FrameWord(frame.hold.get());
-    puff.next_frame = ClipFrame::at(puff.next_frame.index().wrapping_add(1));
+    puff.next_frame = puff.next_frame.following();
     false
 }
-const fn screen_centre(centre: Pair<u16>, view: ScreenOrigin) -> ScreenCentre {
-    ScreenCentre(Pair {
-        x: centre.x.wrapping_sub(view.0.x),
-        y: centre.y.wrapping_sub(view.0.y),
-    })
+impl ScreenOrigin {
+    const fn relative_centre(self, centre: Pair<u16>) -> ScreenCentre {
+        ScreenCentre(Pair {
+            x: centre.x.wrapping_sub(self.0.x),
+            y: centre.y.wrapping_sub(self.0.y),
+        })
+    }
+}
+impl ScreenCentre {
+    fn within_lifetime_view(self) -> bool {
+        let view = VIEW_LOW..VIEW_HIGH;
+        view.contains(&self.0.x.cast_signed()) && view.contains(&self.0.y.cast_signed())
+    }
+
+    fn within_impact_width(self) -> bool {
+        (IMPACT_LOW..IMPACT_HIGH).contains(&self.0.x.cast_signed())
+    }
 }
 #[must_use]
 pub fn pictures(state: &State, phase: FlickerPhase, view: &DrawView) -> PictureIntents {
@@ -993,16 +994,13 @@ fn picture_for(
         return None;
     }
     let screen = match view {
-        DrawView::Normal(origin) => screen_centre(body.centre(), *origin),
+        DrawView::Normal(origin) => origin.relative_centre(body.centre()),
         DrawView::Rotating(centres) => centres[slot],
     };
     if screen.0.y >= SCREEN_HEIGHT {
         return None;
     }
-    if impact
-        && matches!(view, DrawView::Normal(_))
-        && !(IMPACT_LOW..IMPACT_HIGH).contains(&screen.0.x.cast_signed())
-    {
+    if impact && matches!(view, DrawView::Normal(_)) && !screen.within_impact_width() {
         return None;
     }
     Some((
