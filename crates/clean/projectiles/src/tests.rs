@@ -9,7 +9,7 @@ const TEST_POSITION: [u32; 2] = [6_553_600, 13_107_200];
 const TEST_DAMAGE: u16 = 12;
 const TEST_ROOM: [u16; 2] = [4, 4];
 const TEST_SLOTS: usize = 5;
-const SUPPLIED_CASES: usize = 117;
+const SUPPLIED_CASES: usize = 136;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Suite {

@@ -993,3 +993,155 @@ entries = ["NewlyCreated"]
 operation = "created"
 before = { "state" = { "cooldown" = 17, "count" = 2, "slots" = [{ "phase" = "Flying", "heading" = "Right", "consumed" = false, "position" = [7548928, 13238272], "speed" = [1056, 0], "radius" = [3, 2], "damage" = 12, "trail" = 2, "clip" = "Power", "remaining" = 1, "next" = 1, "picture" = "Spark", "appearance" = "Dots" }, { "phase" = "Free", "trail" = 2, "retained_fraction" = [40000, 1234] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 512] }, { "phase" = "Impact", "heading" = "Right", "position" = [10293248, 13238272], "speed" = [1040, 0], "radius" = [5, 5], "damage" = 8, "trail" = 4, "clip" = "Impact", "remaining" = 3, "next" = 1, "picture" = "Burst", "appearance" = "Dots" }, { "phase" = "Free", "trail" = 3, "retained_fraction" = [65535, 0] }] }, "puffs" = [{ "slot" = 3, "x" = 40, "y" = 60, "age" = 1 }, { "slot" = 17, "x" = 57, "y" = 77, "age" = 2 }] }
 after = { "state" = { "cooldown" = 0, "count" = 0, "slots" = [{ "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "puffs" = [], "events" = [] }
+
+[[vector]]
+id = "W-contact-screen-equal"
+source = "constructed"
+entries = ["ShotContact"]
+operation = "contact"
+before = { axis = "Horizontal", centre = 0, radius = 0, perpendicular = 1, perpendicular_radius = 1, speed = 0, screens = 255, responses = [true] }
+after = { leading = 65535, start = 0, span = 0, visited = [], blocked = false }
+
+[[vector]]
+id = "W-contact-screen-inside"
+source = "constructed"
+entries = ["ShotContact"]
+operation = "contact"
+before = { axis = "Horizontal", centre = 0, radius = 0, perpendicular = 1, perpendicular_radius = 1, speed = 0, screens = 256, responses = [true] }
+after = { leading = 65535, start = 0, span = 0, visited = [0], blocked = true }
+
+[[vector]]
+id = "W-contact-screen-high-inside"
+source = "constructed"
+entries = ["ShotContact"]
+operation = "contact"
+before = { axis = "Horizontal", centre = 0, radius = 0, perpendicular = 1, perpendicular_radius = 1, speed = 0, screens = 33023, responses = [true] }
+after = { leading = 65535, start = 0, span = 0, visited = [0], blocked = true }
+
+[[vector]]
+id = "W-contact-screen-high-outside"
+source = "constructed"
+entries = ["ShotContact"]
+operation = "contact"
+before = { axis = "Horizontal", centre = 0, radius = 0, perpendicular = 1, perpendicular_radius = 1, speed = 0, screens = 33024, responses = [true] }
+after = { leading = 65535, start = 0, span = 0, visited = [], blocked = false }
+
+[[vector]]
+id = "W-missile-burst-at-cap"
+source = "constructed"
+entries = ["MissileBurst"]
+operation = "cinematic_missile_update"
+before = { mode = "ShotsOnly", count = 1, cooldown = 20, hit_slot = 0, shots = [{ slot = 0 }] }
+after = { cooldown = 20, hit = 0, shots = [{ slot = 0, phase = "Impact" }] }
+
+[[vector]]
+id = "W-missile-burst-above-cap"
+source = "constructed"
+entries = ["MissileBurst"]
+operation = "cinematic_missile_update"
+before = { mode = "ShotsOnly", count = 1, cooldown = 21, hit_slot = 0, shots = [{ slot = 0 }] }
+after = { cooldown = 20, hit = 0, shots = [{ slot = 0, phase = "Impact" }] }
+
+[[vector]]
+id = "W-missile-burst-high-cap"
+source = "constructed"
+entries = ["MissileBurst"]
+operation = "cinematic_missile_update"
+before = { mode = "ShotsOnly", count = 1, cooldown = 32788, hit_slot = 0, shots = [{ slot = 0 }] }
+after = { cooldown = 20, hit = 0, shots = [{ slot = 0, phase = "Impact" }] }
+
+[[vector]]
+id = "W-missile-burst-high-retained"
+source = "constructed"
+entries = ["MissileBurst"]
+operation = "cinematic_missile_update"
+before = { mode = "ShotsOnly", count = 1, cooldown = 32789, hit_slot = 0, shots = [{ slot = 0 }] }
+after = { cooldown = 32789, hit = 0, shots = [{ slot = 0, phase = "Impact" }] }
+
+[[vector]]
+id = "W-clip-load-zero"
+source = "constructed"
+entries = ["BeamPictures"]
+operation = "clip"
+before = { remaining = 1, next = 0, picture = "Old", radius = [9, 7], appearance = "Mist", frames = [{ hold = 0, picture = "Spark", radius = [3, 2], appearance = "Dots" }], ending = "RepeatFrom", repeat = 0 }
+after = { remaining = 0, next = 1, picture = "Spark", radius = [3, 2], appearance = "Dots", removed = false }
+
+[[vector]]
+id = "W-missile-trail-wrap"
+source = "constructed"
+entries = ["MissileExhaust"]
+operation = "cinematic_missile_update"
+before = { mode = "ShotsOnly", count = 1, shots = [{ slot = 0, trail = 0 }] }
+after = { exhaust = [], puffs = [], shots = [{ slot = 0, trail = 65535 }] }
+
+[[vector]]
+id = "W-count-high-full"
+source = "constructed"
+entries = ["HoldingShoot"]
+operation = "spawn"
+before = { aim = "Right", centre = [40, 60], offset = [0, 0], moving_offset = [0, 0], lift = 0, cooldown = 0, count = 32772, shoot = true, damages = [0, 0, 0, 0, 0], damage = 12, radius = [3, 2], new = true }
+after = { spawned = false, count = 32772, cooldown = 0 }
+
+[[vector]]
+id = "W-count-high-available"
+source = "constructed"
+entries = ["HoldingShoot"]
+operation = "spawn"
+before = { aim = "Right", centre = [40, 60], offset = [0, 0], moving_offset = [0, 0], lift = 0, cooldown = 0, count = 32773, shoot = true, damages = [0, 0, 0, 0, 0], damage = 12, radius = [3, 2], new = true }
+after = { spawned = true, count = 32774, cooldown = 15, slot = 0 }
+
+[[vector]]
+id = "W-reserve-count-wrap"
+source = "constructed"
+entries = ["HoldingShoot"]
+operation = "spawn"
+before = { aim = "Right", centre = [40, 60], offset = [0, 0], moving_offset = [0, 0], lift = 0, cooldown = 0, count = 65535, shoot = true, damages = [0, 0, 0, 0, 0], damage = 12, radius = [3, 2], new = true }
+after = { spawned = true, count = 0, cooldown = 15, slot = 0 }
+
+[[vector]]
+id = "W-cancel-count-wrap"
+source = "constructed"
+entries = ["HoldingShoot"]
+operation = "spawn"
+before = { aim = "Forbidden", centre = [40, 60], offset = [0, 0], moving_offset = [0, 0], lift = 0, cooldown = 0, count = 65535, shoot = true, damages = [0, 0, 0, 0, 0], damage = 12, radius = [3, 2], new = true }
+after = { spawned = false, count = 65535, cooldown = 1 }
+
+[[vector]]
+id = "W-remove-count-positive"
+source = "constructed"
+entries = ["EndingShot"]
+operation = "end"
+before = { phase = "Flying", consumed = true, count = 32768, trail = 3 }
+after = { phase = "Free", count = 32767, trail = 3 }
+
+[[vector]]
+id = "W-remove-count-negative"
+source = "constructed"
+entries = ["EndingShot"]
+operation = "end"
+before = { phase = "Flying", consumed = true, count = 32769, trail = 3 }
+after = { phase = "Free", count = 0, trail = 3 }
+
+[[vector]]
+id = "W-missile-screen-high-inside"
+source = "constructed"
+entries = ["MissileTravel"]
+operation = "cinematic_missile_update"
+before = { mode = "ShotsOnly", count = 1, width_screens = 33023, block = true, shots = [{ slot = 0, x = 65536 }] }
+after = { contacts = [[0, 65535, 27]], candidates = [], shots = [{ slot = 0, phase = "Impact" }] }
+
+[[vector]]
+id = "W-missile-screen-high-outside"
+source = "constructed"
+entries = ["MissileTravel"]
+operation = "cinematic_missile_update"
+before = { mode = "ShotsOnly", count = 1, width_screens = 33024, block = true, shots = [{ slot = 0, x = 65536 }] }
+after = { contacts = [], candidates = [[0, 65535]], shots = [{ slot = 0, phase = "Flying" }] }
+
+[[vector]]
+id = "W-missile-flight-wrap"
+source = "constructed"
+entries = ["MissileTravel"]
+operation = "cinematic_missile_update"
+before = { mode = "ShotsOnly", count = 1, width_screens = 0, shots = [{ slot = 0, x = 4294963200, speed = -32760 }] }
+after = { candidates = [[0, 127]], shots = [{ slot = 0, x = 8366080, speed = 32696 }] }
