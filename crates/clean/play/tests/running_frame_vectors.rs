@@ -310,6 +310,15 @@ impl player::HerPoses for Floor {
     }
 }
 
+impl Floor {
+    const fn block(&self, row: u16) -> types::Block {
+        match self.solid_from_row {
+            Some(start) if row >= start => types::Block::Solid,
+            _ => types::Block::Air,
+        }
+    }
+}
+
 impl types::World for Floor {
     type Reason = core::convert::Infallible;
 
@@ -317,13 +326,9 @@ impl types::World for Floor {
         let mut row = Wrapping(span.first.y());
         let row_step = Wrapping(u16::from(span.way == types::SpanWay::Down));
         move || {
-            let solid = matches!(self.solid_from_row, Some(start) if row.0 >= start);
+            let block = self.block(row.0);
             row += row_step;
-            Ok(if solid {
-                types::Block::Solid
-            } else {
-                types::Block::Air
-            })
+            Ok(block)
         }
     }
 
