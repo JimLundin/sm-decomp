@@ -1,13 +1,11 @@
 use actors::ActorFamily;
 use render::{ColourOwner, OwnerSets, SeenColours};
 use session::progress::{Condition, EnteredRoom, Progress, RoomStates, Version};
-use tilemap::{DoorContact, Placement, RoomCells, ScreensAtStart, ScreensSize};
-use types::{DoorwayId, Pair};
+use tilemap::Placement;
+use types::DoorwayId;
 
-use crate::doors::DoorCell;
-use crate::loader::content::{
-    DoorwayPlan, LoaderContent, RoomPlan, StartPlacePlan, Tileset, VersionPlan,
-};
+use crate::loader::content::{DoorwayPlan, RoomPlan, StartPlacePlan, Tileset, VersionPlan};
+use crate::loader::geometry::{BuiltRoom, LoaderContent};
 use crate::loader::request::{Entrance, RoomId, RoomLoadRefusal, RoomLoadRequest, RoomVersion};
 
 #[derive(Clone, Copy, Debug)]
@@ -16,14 +14,6 @@ pub struct RoomAndEntrance<'c> {
     pub room: &'c RoomPlan,
     pub doorway: Option<(DoorwayId, &'c DoorwayPlan)>,
     pub place: Option<&'c StartPlacePlan>,
-}
-
-#[derive(Clone, Debug)]
-pub struct BuiltRoom {
-    pub cells: RoomCells,
-    pub size: ScreensSize,
-    pub camera: camera::Room,
-    pub door_cells: Vec<DoorCell>,
 }
 
 #[derive(Clone, Debug)]
@@ -37,7 +27,7 @@ pub struct Chosen<'c> {
     pub destination: RoomVersion,
     pub plan: &'c VersionPlan,
     pub tileset: &'c Tileset,
-    pub built: BuiltRoom,
+    pub built: &'c BuiltRoom,
     pub colours: ContentsColours<'c>,
 }
 
@@ -195,82 +185,19 @@ impl<'c> RoomAndEntrance<'c> {
             .ok_or(RoomLoadRefusal::UnknownVersion)?;
         let tileset = tileset(content, plan)?;
         let species = species_colours(content, plan, sets)?;
-        let built = self.build(plan, content)?;
+        let destination = RoomVersion {
+            room: self.room_id,
+            version,
+        };
+        let built = content.geometry(destination)?;
         let beam = beam(content, run)?;
         every_part_and_family_taken(plan)?;
         Ok(Chosen {
-            destination: RoomVersion {
-                room: self.room_id,
-                version,
-            },
+            destination,
             plan,
             tileset,
             built,
             colours: ContentsColours { beam, species },
         })
     }
-
-    fn build(
-        &self,
-        plan: &VersionPlan,
-        content: &LoaderContent,
-    ) -> Result<BuiltRoom, RoomLoadRefusal> {
-        let Pair { x: across, y: down } = self.room.size;
-        let own_screens = usize::from(across).saturating_mul(usize::from(down));
-        if matches!(&plan.screens, ScreensAtStart::Preset(own) if own.len() != own_screens) {
-            return Err(RoomLoadRefusal::ScreensNotRoomSize);
-        }
-        let size = Pair {
-            x: usize::from(across),
-            y: usize::from(down),
-        };
-        let camera = camera::Room::new(plan.screens.kinds().to_vec(), size, self.room.heights)
-            .map_err(RoomLoadRefusal::CameraRoom)?;
-        let held = ScreensSize::new(across, down).ok_or(RoomLoadRefusal::ScreensNotHeld)?;
-        plan.cells
-            .hold_placements(&plan.placements)
-            .map_err(RoomLoadRefusal::PlacementOutside)?;
-        let mut cells = plan.cells.clone();
-        content
-            .slope_shapes
-            .place_packed(&mut cells, &plan.slopes)
-            .map_err(RoomLoadRefusal::SlopeNotPlaced)?;
-        let door_cells = door_cells(&cells, plan, content)?;
-        Ok(BuiltRoom {
-            cells,
-            size: held,
-            camera,
-            door_cells,
-        })
-    }
-}
-
-fn door_cells(
-    cells: &RoomCells,
-    plan: &VersionPlan,
-    content: &LoaderContent,
-) -> Result<Vec<DoorCell>, RoomLoadRefusal> {
-    let contacts = cells
-        .room_door_contacts(&plan.blocks)
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(RoomLoadRefusal::DoorCellRefused)?;
-    if plan.blocks.doors.iter().any(|exit| {
-        !contacts.iter().any(|&(_, contact)| {
-            matches!(contact, DoorContact::NoPassage(place) | DoorContact::Passage { place, .. } if place == exit.key)
-        })
-    }) {
-        return Err(RoomLoadRefusal::ExitWithoutDoorCell);
-    }
-    let dark_beyond = |exit| {
-        content
-            .doorways
-            .get(&exit)
-            .map(|doorway| doorway.items_dark)
-            .ok_or(RoomLoadRefusal::ExitToUnknownDoorway(exit))
-    };
-    let mut door_cells = Vec::new();
-    for contact in contacts {
-        door_cells.extend(DoorCell::from_contact(contact, dark_beyond)?);
-    }
-    Ok(door_cells)
 }

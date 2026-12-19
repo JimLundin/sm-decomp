@@ -3167,6 +3167,8 @@ order here is in the vectors' `after` tables.
 
 ## Source references
 
+- [src/ceres/ceres_progress.rs](../../crates/clean/actors/src/ceres/ceres_progress.rs)
+  - `PopulationStage` and `WarningEnds` share `CeresDefeat` for the run's boss identity.
 - [src/ceres/colours_where.rs](../../crates/clean/actors/src/ceres/colours_where.rs)
   - `ColoursWhere` (module, `RidleyRun::colour_runs`, `RidleyRun::flyby_colours`)
 - [src/ceres/fade_steps.rs](../../crates/clean/actors/src/ceres/fade_steps.rs)

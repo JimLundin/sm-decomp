@@ -1103,13 +1103,14 @@ fn room_loading_uses_ceres_defeat_before_placing_actors_or_haze() {
     let load = |area, haze, actor, progress| {
         let (mut state, mut video, mut content) = supplementary_fixture(actor);
         state.station.stage = Stage::Escape;
-        let plan = content
-            .loader
+        let mut plans = content.loader.into_plans();
+        let plan = plans
             .rooms
             .get_mut(&RoomId(state.passage.room.id.0))
             .unwrap();
         plan.area = area;
         plan.usual.haze = haze;
+        content.loader = plans.prepare();
         state
             .load_whole_at_seed(
                 (&mut video, clock(), progress),
@@ -1152,30 +1153,31 @@ fn supplementary_fixture(
     content.rooms.world =
         data::assets::world::World::new(vec![destination], world.doorways().copied().collect())
             .unwrap();
-    content.loader = crate::content::loader::loader_content(
+    let mut plans = crate::content::loader::loader_content(
         &content.rooms,
         content.loader.flashbacks.clone(),
         |_| None,
     )
-    .unwrap();
-    content.loader.her.beams.push(rooms::loader::BeamColours {
+    .unwrap()
+    .into_plans();
+    plans.her.beams.push(rooms::loader::BeamColours {
         switched_on: types::Set::default(),
         colours: render::SeenColours([render::Colour::BLACK; render::SEEN_COLOURS]),
     });
-    content.loader.tilesets.insert(
+    plans.tilesets.insert(
         rooms::loader::TilesetId(0),
         rooms::loader::Tileset {
             colours: render::TileColours([render::RowColours([render::Colour::BLACK; 16]); 8]),
         },
     );
-    content
-        .loader
+    plans
         .rooms
         .get_mut(&rooms::loader::RoomId(room.passage.room.id.0))
         .unwrap()
         .usual
         .population
         .extend(fixture);
+    content.loader = plans.prepare();
     room.station.stage = Stage::Calm;
     (room, super::room_video::RoomVideo::default(), content)
 }

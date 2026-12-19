@@ -52,9 +52,9 @@ the intro rooms and the landing load, whose load sequences become its rows (§5)
 - The loader's content (§ The content): rooms, versions, doorways, start places, tilesets,
   species' colours, her colours, slope shapes and the flashbacks' rooms, read where game's content
   loader gives it.
-- The carried run: her items (beam and suit, switched on) and the run's progress, as
-  `session::progress::Progress` holds them, and the station's stage (boss-ceres-ridley §1.3),
-  from which the loader derives the families' `actors::ceres::StationProgress` (§4).
+- The carried run supplies version conditions and her switched-on beams and suit through
+  `session::progress::Progress`.
+- The room setup supplies an `effects::haze::HazeColour` for versions that place haze.
 - What the families give back for the population, in the same turn: their answer, either their
   reply, `actors::PopulationReply` (their own colours and how many numbers they drew from the shared
   random sequence), or `Unsupported`. The answer is `actors::FamiliesAnswer` (`Reply` or
@@ -92,7 +92,7 @@ the intro rooms and the landing load, whose load sequences become its rows (§5)
 - the HUD: `hud::Room` and the area, `types::Area`;
 - the actors: the new room's population, `actors::Population` (its entries
   `actors::PopulationEntry`, each with its family `actors::ActorFamily`, in the population's order),
-  whole, with the run and the number the families draw from (§4). Its giving is the old room's
+  whole, with the number the families draw from (§4). Its giving is the old room's
   actors' going: they all go as the population is given. `actors::population` hands each family's
   entries to that family's module; the Ceres family is `actors::ceres`, whose answer is
   boss-ceres-ridley's §22.5;
@@ -129,11 +129,11 @@ answer included, every refusal is met before the turn changes anything. Where a 
 one, it gives the first in this list's order. A refusal another owner's result gives is that result,
 carried in the refusal as its owner gives it; the loader restates none of its owner's conditions,
 and where one owner's result can name more than one fault, the first that owner's result gives is
-the turn's. In its turn the loader asks the owners in the list's order,
-each on the version's own content, never on the room before: the camera; the blocks' screens; the
+the turn's. Content preparation checks each version's geometry in the list's order and keeps its
+result with that version: the camera, the blocks' screens, the
 placements; the packed slopes; `tilemap`'s door contacts over every cell of the version, in cell
-order (row by row from the top left); then the door cells' list, `rooms::doors::DoorCell::of_room`,
-in cell order; then, last, the families, with the population. So a door cell `tilemap` refuses
+order (row by row from the top left); then the door cells' list in cell order. The load reads
+the selected version's result and asks the families last. So a door cell `tilemap` refuses
 anywhere in the room is given before an exit to an unknown doorway at an earlier cell:
 - `UnsupportedStart`: a named start the content maps to no room and start place (`Elsewhere`
   always: owner the save-file and import side);
@@ -428,7 +428,7 @@ Listed alphabetically: the order is §3's and §6's.
 - params: none.
 - switch: none.
 - A passage's load, or a start load → the population is given, every entry once, in
-  the population's order, with the run and the number the families draw from; each entry is
+  the population's order, with the number the families draw from; each entry is
   its family, its place and the family's own parameter. The giving is the old room's actors'
   going: they all go as it is given [RL-actors-order, RL-start-whole, RL-passage-whole].
 - A passage's load → the families draw from the shared random number at the passage's
@@ -485,9 +485,9 @@ Listed alphabetically: the order is §3's and §6's.
   RL-refuse-slope-shape, RL-refuse-slope-outside, RL-refuse-door-mark, RL-refuse-door-place,
   RL-refuse-exit, RL-refuse-exit-doorway, RL-refuse-beams, RL-refuse-part, RL-refuse-family,
   RL-refuse-door-order, RL-refuse-placement-first].
-- A refusal another owner's result gives → the loader asks that owner on the version's own
-  content, in the load's turn, and carries the owner's refusal as it is; it
-  checks none of the owner's conditions itself. It asks them in the Boundary's order: the door
+- A refusal another owner's result gives → preparation checks the version's own content and the
+  load returns the selected version's refusal as its owner gave it. Preparation follows the
+  Boundary's order: the door
   contacts over every cell before the door cells' list, so a cell without a mark later in the
   room is given before an exit to an unknown doorway earlier in it [RL-refuse-camera,
   RL-refuse-screens-held, RL-refuse-slope-shape, RL-refuse-slope-outside, RL-refuse-door-mark,
@@ -537,7 +537,8 @@ Listed alphabetically: the order is §3's and §6's.
 - A play load whose version supplies no Ceres haze → place none, regardless of progress
   [RL-haze-none, RL-haze-none-defeated, RL-haze-seal-only].
 - The room's haze is part of its setup on the load's turn and independent of whether its setup
-  seals the door. [Ceres haze](world-haze.md) takes the chosen colour and runs its fade.
+  seals the door. The Ceres setup reads Ridley's defeat status from the same snapshot used for
+  actor placement. [Ceres haze](world-haze.md) takes the chosen colour and runs its fade.
 - The shaft's setup run by a passage → its first block-script turn is the blocks' run the
   passage runs as the slide ends (world-doors' `Arriving`, `WhatRuns`; world-shaft-entry's
   `ShaftDoorSeals`) [RL-setup-order].
@@ -643,7 +644,7 @@ Each is the receiving crate's type; this spec names it and does not restate it.
 | the haze | a room setup's `effects::haze::HazeColour` when it places a haze; no request otherwise | nothing |
 | the HUD | `hud::Room` and `types::Area` | nothing |
 | the run | `session::progress::EnteredRoom` | `session::progress::Version` |
-| `actors` | the population (`actors::Population`), whole and in order, with the run and the number the families draw from (`RoomLoadPlacesActors`); its giving clears the old room's actors | the families' answer (`actors::FamiliesAnswer`): their reply (`actors::PopulationReply`), their colours, draw count and placement requests in population order; or `Unsupported` |
+| `actors` | the population (`actors::Population`), whole and in order, with the number the families draw from (`RoomLoadPlacesActors`); its giving clears the old room's actors | the families' answer (`actors::FamiliesAnswer`): their reply (`actors::PopulationReply`), their colours, draw count and placement requests in population order; or `Unsupported` |
 | each belonging's owner | `LetGo(belonging)` | nothing |
 | the platform | the tileset and the starting tile patches to upload | nothing |
 
@@ -659,15 +660,12 @@ module `actors::ceres`.
   take, with an `Other(species)` arm, which the loader refuses as `FamilyNotTaken` on the turn
   the version is chosen); its place, x and y in px; and the family's own parameter. An entry's
   place in the population's order is the actors' order: which acts and draws first
-  (`RoomLoadPlacesActors`). With it travel the run as the families read it, and the number the
-  families draw from: at a passage, the shared random number advanced for the passage's
+  (`RoomLoadPlacesActors`). It carries the number the families draw from. At a passage, that is
+  the shared random number advanced for the passage's
   `rooms::loader::PopulationWorkStarts`; at a start, the shared random number as it stands
-  (`RoomLoadPlacesActors`). The run reaches the families as
-  `actors::ceres::StationProgress` (the station's stage and Ridley beaten), which the loader
-  derives from the run at the giving and keeps no copy of: Ridley beaten from
-  `session::progress::Progress`'s defeated bosses, the stage from the run's station stage
-  (boss-ceres-ridley §1.3), which the loader's turn reads beside `Progress`. `actors` reads no
-  `session` type; the derived `StationProgress` is the one Ridley beaten the families see.
+  (`RoomLoadPlacesActors`). The engine supplies `actors::ceres::StationProgress` to Ceres
+  placement separately. Its stage comes from the station's carried state (boss-ceres-ridley
+  §1.3) and its Ridley outcome comes from the run's defeated bosses before placement.
 - The station's stage after the answer: the answer leaves the stage the placing set (a placed
   Ridley sets `Calm`, boss-ceres-ridley's `PopulationStage`), and an entry after him in the
   population reads that stage; the engine carries it into the run's station stage as it carries
@@ -806,10 +804,8 @@ hold the evidence.
     runs over both frames, inside the passage's contents work, where the player sees nothing.
     The spec places the population in a single load. The gap notes record both cuts. Owner:
     this spec, with boss-ceres-ridley's S-arrive-ridley.
-13. Where the run's station stage lives: the loader's turn reads it beside
-    `session::progress::Progress`, which holds no stage, and derives
-    `actors::ceres::StationProgress` from both at each giving (§4). The engine carries the stage
-    beside `Progress` until P1 gives it a place in the run. Owners: boss-ceres-ridley and P1.
+13. Where the station stage lives: the engine carries it in the station's state alongside
+    `session::progress::Progress` and supplies both to Ceres placement (§4).
 14. Two copies of the screens' kinds: the loader hands the room's screens to `tilemap` and, as
     `camera::Room`'s run, to the camera. A scroll placement changes `tilemap`'s alone, so the
     camera's copy can go stale within the room. Which owner keeps the one copy the other reads
@@ -821,3 +817,16 @@ hold the evidence.
     shared-random's `PassageWorkStarts`. No room setup or object draws in that interval in
     the 17 cached passages. A passage with an earlier consumer would need its draw ordered
     before the population's first draw. Owner: the frame's order.
+
+## Source references
+
+- `RoomLoadColours` uses `HerColours::beam` for the equipped key and `RowColours::seen` for
+  its visible row. [Loader colours](../../crates/clean/rooms/src/loader/content.rs) and
+  [render palette](../../crates/clean/render/src/palette.rs).
+- `RoomLoadRefuses` prepares geometry before play and applies the selected version's result
+  in refusal order. [Preparation](../../crates/clean/rooms/src/loader/geometry.rs) and
+  [selection](../../crates/clean/rooms/src/loader/resolve.rs).
+- `RoomLoadSetsUp` takes its haze colour from the Ceres setup. `RoomLoadPlacesActors` gives
+  Actors the population and draw in one call.
+  [Ceres setup](../../crates/clean/rooms/src/ceres_setup.rs) and
+  [load turn](../../crates/clean/rooms/src/loader/turn.rs).

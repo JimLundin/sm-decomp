@@ -22,7 +22,7 @@ pub struct TilesetId(pub u16);
 pub struct TilePatchId(pub u16);
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
-pub struct LoaderContent {
+pub struct LoaderPlans {
     pub rooms: BTreeMap<RoomId, RoomPlan>,
     pub doorways: BTreeMap<DoorwayId, DoorwayPlan>,
     pub named_starts: EnumMap<NamedStart, Option<NamedPlace>>,
