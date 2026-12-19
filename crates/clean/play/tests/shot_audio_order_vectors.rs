@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use play::{ShotOwner, ShotWork, ShotWorkReport, room_sound_work};
-use projectiles::{Event, FrameWord, ShotSlot};
+use projectiles::{Event, ShotSlot};
 use rooms::doors::{Report, RoomSound};
 use serde::Deserialize;
 use sound::audio::Request;
@@ -84,7 +84,7 @@ fn vectors() -> VectorFile {
     toml::from_str(&text).expect("expected the vectors to parse")
 }
 
-const UPDATE_EVENT: Event = Event::Protection(FrameWord(1));
+const UPDATE_EVENT: Event = Event::PendingAimConsumed;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct AdmittedContact {

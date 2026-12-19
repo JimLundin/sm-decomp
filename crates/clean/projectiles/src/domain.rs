@@ -558,7 +558,7 @@ pub trait World {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Event {
     FireSound(ShotSlot),
-    Protection(FrameWord),
+    Protection(collision::ProtectionFrames),
     PendingAimConsumed,
     ImpactSound(ShotSlot),
     Trail {

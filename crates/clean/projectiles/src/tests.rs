@@ -2134,10 +2134,7 @@ fn intro_fight_lock_shots_only_hit_and_hide() -> Result<(), String> {
     let released = turn(&mut s, &lock);
     assert_eq!(
         released.events,
-        vec![
-            Event::MissileDebit,
-            Event::Protection(FrameWord(MISSILE_PROTECTION))
-        ]
+        vec![Event::MissileDebit, Event::Protection(MISSILE_PROTECTION)]
     );
     let flying = |slot, whole_x| MissileCandidate { slot, whole_x };
     assert_eq!(released.candidates, vec![flying(ShotSlot::Slot0, LOCK_X)]);
@@ -2218,7 +2215,7 @@ fn fresh_muzzle_impact_outside_view() -> Result<(), String> {
         events,
         vec![
             Event::FireSound(ShotSlot::Slot0),
-            Event::Protection(FrameWord(PROTECTION)),
+            Event::Protection(PROTECTION),
             Event::ImpactSound(ShotSlot::Slot0)
         ]
     );

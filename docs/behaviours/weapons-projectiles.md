@@ -25,7 +25,8 @@ fractional speed. Equipment and the surrounding caller supply whether uncharged 
 firing applies; this spec receives that eligibility as `shoot` after selection. W2 answers shot
 contacts and owns each block's
 response. C1/B8 report a shot consumed after its motion; enemy overlap, damage and vulnerability
-are theirs. AF3 imports muzzle descriptors, damage, clips and pictures in the named format below.
+are theirs. Firing reports incoming-shot protection to contact as `collision::ProtectionFrames`.
+AF3 imports muzzle descriptors, damage, clips and pictures in the named format below.
 Drawing supplies `FlickerPhase { Even, Odd }` for the current presentation and a
 `DrawView`: Normal carries `ScreenOrigin`; Rotating carries a complete map from live ShotSlot
 to already transformed `ScreenCentre` pixels, then consumes ordered picture intents; trail effects and sound queues consume requests.
