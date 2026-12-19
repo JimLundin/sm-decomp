@@ -234,6 +234,18 @@ pub struct TurnResult {
 }
 
 impl TurnResult {
+    fn door_run(&self, actors: &StationActors) -> Option<Run> {
+        let door = self.door?;
+        let StationActor::Room(RoomActor::Door(after)) = actors.get(self.at)? else {
+            return None;
+        };
+        Some(Run {
+            door: *after,
+            sound: door.sound,
+            shake: self.shake,
+        })
+    }
+
     const fn quiet(at: Slot) -> Self {
         Self {
             at,
@@ -284,17 +296,7 @@ impl ActorsFrame {
     pub fn door_runs(&self, actors: &StationActors) -> Vec<Run> {
         self.turns
             .iter()
-            .filter_map(|turn| {
-                let door = turn.door?;
-                let StationActor::Room(RoomActor::Door(after)) = actors.get(turn.at)? else {
-                    return None;
-                };
-                Some(Run {
-                    door: *after,
-                    sound: door.sound,
-                    shake: turn.shake,
-                })
-            })
+            .filter_map(|turn| turn.door_run(actors))
             .collect()
     }
 
