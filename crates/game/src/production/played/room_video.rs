@@ -379,7 +379,7 @@ impl super::State {
         &self,
         room_video: &RoomVideo,
     ) -> Option<super::landing_site::ShadowTilemaps> {
-        use super::room_tiles::ShaftBackground;
+        use super::ShaftBackground;
         if self.room_tiles != ShaftBackground::BackgroundTransferred {
             return None;
         }

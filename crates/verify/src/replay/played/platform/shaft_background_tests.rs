@@ -31,7 +31,7 @@ fn shaft_background_carries_across_native_fetch_cuts() {
     });
     let witnesses = rows.witnesses().unwrap();
     let trace = &witnesses.shaft().unwrap().background;
-    let mut background = game::production::played::room_tiles::ShaftBackground::default();
+    let mut background = game::production::played::ShaftBackground::default();
     let path = std::env::var("SM_ROM").unwrap();
     let rom = import::rom::Rom::new(std::fs::read(path).unwrap()).unwrap();
     let effects = &crate::replay::cartridge::from_rom(&rom)

@@ -116,7 +116,7 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
         shaft_sound: sound::RumbleSender::ready(sound::Sounds::Enabled),
         play_time: ::save_files::NO_PLAY_TIME,
         saved_clock_picture: super::clock_picture::ClockPicture::default(),
-        room_tiles: super::room_tiles::ShaftBackground::Pending,
+        room_tiles: super::ShaftBackground::Pending,
         samus: player::State {
             last_draw_jump: player::movement::JumpButton::Up,
             travelled: player::movement::TravelledDistances::default(),
@@ -541,7 +541,7 @@ pub(super) fn passing() -> Passing {
         },
         admitted: Admitted {
             enemy_tiles: crate::production::played::passage::EnemyTileTransfer::Waiting,
-            shaft_background: super::room_tiles::ShaftBackground::Pending,
+            shaft_background: super::ShaftBackground::Pending,
             shaft_raster: crate::production::played::passage::ShaftRaster::Pending,
             room_hdma: crate::production::played::passage::RoomHdma::Hold,
             contents: rooms::doors::ContentsProgress::BeforeSet,

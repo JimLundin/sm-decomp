@@ -25,7 +25,6 @@ mod ridley_picture;
 mod ridley_ribs;
 mod room_bg1;
 mod room_palette;
-pub mod room_tiles;
 pub mod room_video;
 pub mod samus;
 pub(crate) mod samus_picture;
@@ -40,6 +39,7 @@ pub mod zebes;
 
 pub use crate::content::{ImportFault, RoomIntake};
 pub use crate::exact::encode::display::{FrontScrollSink, RoomDisplay};
+pub use crate::exact::encode::room::shaft::ShaftBackground;
 pub use crate::exact::encode::sprites::RidleyBodySink;
 pub use crate::production::systems::shaft_picture::ShaftPictureSink;
 pub use hud::{HudFrame, UnproducedInput};
@@ -170,7 +170,7 @@ pub struct State {
     pub play_time: types::PlayTime,
     #[serde(rename = "clock_picture")]
     pub saved_clock_picture: clock_picture::ClockPicture,
-    pub room_tiles: room_tiles::ShaftBackground,
+    pub room_tiles: ShaftBackground,
     pub samus: player::State,
     pub camera: ::camera::Camera,
     pub exposure: ::camera::ExposureState,

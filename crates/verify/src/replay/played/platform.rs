@@ -269,8 +269,8 @@ pub(crate) fn room_hdma(
 pub(crate) fn shaft_background(
     record: &FrameRecord,
     doors: &Doors,
-) -> game::production::played::room_tiles::ShaftBackground {
-    use game::production::played::room_tiles::ShaftBackground;
+) -> game::production::played::ShaftBackground {
+    use game::production::played::ShaftBackground;
     if !fetch_under_way(doors) {
         return ShaftBackground::Pending;
     }
@@ -292,7 +292,7 @@ pub(crate) fn shaft_background(
 pub(crate) fn compare_shaft_background(
     trace: &super::witnesses::shaft::Background,
     (state, video): (
-        game::production::played::room_tiles::ShaftBackground,
+        game::production::played::ShaftBackground,
         &game::state::video::Video,
     ),
     record: &FrameRecord,

@@ -151,7 +151,7 @@ pub struct Timing {
 pub struct Admitted {
     pub contents: rooms::doors::ContentsProgress,
     pub enemy_tiles: EnemyTileTransfer,
-    pub shaft_background: super::room_tiles::ShaftBackground,
+    pub shaft_background: super::ShaftBackground,
     pub shaft_raster: ShaftRaster,
     pub room_hdma: RoomHdma,
     pub audio: PassageAudio,
@@ -368,7 +368,7 @@ impl super::State {
     fn finish_shaft_background(
         &mut self,
         (room_video, display): (&mut RoomVideo, super::RoomDisplay),
-        work: super::room_tiles::ShaftBackground,
+        work: super::ShaftBackground,
         effects: &[u16],
     ) -> Result<(), Fault> {
         if !self.passage.room.entry.view.affine() {

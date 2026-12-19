@@ -605,7 +605,7 @@ impl<'a> Run<'a> {
             shaft_sound: shaft_sound::seed(&seed.wram)?,
             play_time: play_time::read(&seed.wram)?,
             saved_clock_picture: played::clock_picture::ClockPicture::default(),
-            room_tiles: played::room_tiles::ShaftBackground::Pending,
+            room_tiles: played::ShaftBackground::Pending,
             samus: samus::seed(&seed.wram, &content.appearance)?,
             camera: camera::seed(&seed.wram, &camera::Content)?,
             exposure: seed::room_exposure(&seed.wram)?,
