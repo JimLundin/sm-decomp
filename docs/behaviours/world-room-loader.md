@@ -67,8 +67,8 @@ the intro rooms and the landing load, whose load sequences become its rows (§5)
   [RoomStart](world-blocks.md#roomstart): `tilemap::State`'s start of the screens with the room
   built and of the placements with the contents);
 - the camera: `camera::Room` (the room's screens, size and aim heights) and a room built, the
-  camera's `room_built` lead change (world-camera's `TheLeadSetting`). The camera keeps the
-  room it is given; the loader keeps none of it;
+  camera's `room_built` lead change (world-camera's `TheLeadSetting`). The loader prepares each
+  version's initial camera room. The camera owns its live copy;
 - the passage: the room's `rooms::doors::DoorCell` list, with the room built. The doorway's
   `rooms::doors::Arrival` is not the loader's: the passage takes it from the door she touched
   before it asks for the room (world-doors' `Squaring`);
@@ -485,10 +485,11 @@ Listed alphabetically: the order is §3's and §6's.
   RL-refuse-slope-shape, RL-refuse-slope-outside, RL-refuse-door-mark, RL-refuse-door-place,
   RL-refuse-exit, RL-refuse-exit-doorway, RL-refuse-beams, RL-refuse-part, RL-refuse-family,
   RL-refuse-door-order, RL-refuse-placement-first].
-- A refusal another owner's result gives → preparation checks the version's own content and the
-  load returns the selected version's refusal as its owner gave it. Preparation follows the
-  Boundary's order: the door
-  contacts over every cell before the door cells' list, so a cell without a mark later in the
+- Preparation checks each version's geometry and keeps the result until a load selects that
+  version. At load time the loader checks the tileset, species and their colour owners before
+  it uses that result. It checks the beam, parts, families and reply afterwards. Geometry
+  checks follow the Boundary's order. Door contacts over every cell come before the door
+  cells' list, so a cell without a mark later in the
   room is given before an exit to an unknown doorway earlier in it [RL-refuse-camera,
   RL-refuse-screens-held, RL-refuse-slope-shape, RL-refuse-slope-outside, RL-refuse-door-mark,
   RL-refuse-door-place, RL-refuse-exit-doorway, RL-refuse-door-order,

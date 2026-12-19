@@ -464,3 +464,27 @@ fn audio(last: &[u8], now: &[u8], cut: u64) -> Result<Vec<u8>, Outcome> {
     r.push(10);
     Ok(r)
 }
+
+#[test]
+fn shaft_comparison_hides_only_the_first_colour_of_each_sprite_row() {
+    let vram = vec![0x1111; game::state::video::VRAM_WORDS];
+    let colours = [0x2222; render::PALETTE_SLOTS];
+    let oam = vec![0x33; OAM_BYTES];
+    let mut raw = memory(&vram, colours, &oam);
+    raw.extend(words([7, 9]));
+    let dispatched = [0x4444; render::PALETTE_SLOTS];
+    raw.extend(memory(&[], dispatched, &oam));
+    let mut observations = [field("memory", raw.clone()), field("room", raw.clone())];
+    sprite_firsts_unseen(&mut observations);
+
+    let mut expected = raw.clone();
+    for (start, value) in [(VRAM_BYTES, 0x22), (DISPATCH_COLOURS, 0x44)] {
+        let palette = start..start + CGRAM_BYTES;
+        assert!(raw[palette.clone()].iter().all(|&byte| byte == value));
+        for row in expected[palette].chunks_exact_mut(SET_BYTES).skip(8) {
+            row[..COLOUR_BYTES].fill(0);
+        }
+    }
+    assert_eq!(observations[0].bytes, expected);
+    assert_eq!(observations[1].bytes, raw);
+}
