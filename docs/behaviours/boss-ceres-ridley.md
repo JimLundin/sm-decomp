@@ -952,6 +952,10 @@ read it back.
 - switch: Fixed.
 - A run, `Awake` → `EyeFading`, 1 step shown; the eye's colours: the set the first step names
   [F-eye-first, F-eye-one-step]
+- On ordinary entry into his room → the passage's
+  [brightening](world-doors.md#thefades) finishes before `RidleyWaits` starts its wait.
+  His first eye step follows the wait, with his body already black in the lit room. The
+  first eye step in the game's content still shows black [F-room-fade, F-eye-first, F-eye-step].
 - A run, `EyeFading`, `n` steps shown, `n` under the steps' count → `n + 1` steps shown; the
   eye's colours: the set step `n + 1` names, the same set as the last run's or not [F-eye-step,
   F-eye-same-set, F-eye-last]
@@ -1398,10 +1402,10 @@ keep their incoming values through these runs.
 - params: the wall positions, the colours the getaway body's set shows and the walls' eight
   colours are content.
 - switch: Fixed.
-- His coast ends → place the left and right getaway walls in `Placed` (§11). Select the body's
-  colours for `BackgroundBody` and the same wall colours for `BackgroundWalls` and
-  `SpriteWalls`, each over its owner (`ColoursWhere`). He ends
-  this run `GetawayReady`, with the station still `Calm` [RT-walls, RT-walls-and-tip]
+- His coast ends → place the left and right getaway walls in `Placed` (§11). Set the colours
+  of Ridley's flyby picture, the room's wall tiles and the wall figures, as given by
+  `ColoursWhere`. He ends this run `GetawayReady`, with the station still `Calm`
+  [RT-walls, RT-walls-and-tip]
 - The tail on this last run → keep its swing directions, angles, lag, marks, pace and offsets.
   It keeps each segment's swinging state. Relink its places from the stopped body with those
   offsets (`TailBends`), and apply `TailStretches` with the stretching each segment brought
@@ -1476,7 +1480,7 @@ direction, pose, travel and release of the push. His pass deals no damage.
   Its drawing coefficients are `(c, s, −s, c)`, where
   `c = trunc(s(a + 64) × z / 256)` and `s = trunc(s(a) × z / 256)`.
   Select the body's set `floor(z / 256)`, counted from zero, for the 15
-  colours of `BackgroundBody`, over `Flyby` (`ColoursWhere`)
+  colours of Ridley's flyby body, over `Flyby` (`ColoursWhere`)
   [G-first, G-negative-turn, G-pass]
 - A picture on a count of finished frames divisible by four → advance the baby
   one beat, wrapping after the fourth. Show the look of the new beat in the
@@ -3137,22 +3141,24 @@ numbered as the tip's look.
   body's eleven, then his eye's three. The owners are §22.5's [RP-colours-eye, RP-colours-body,
   RP-colours-getaway]
 - The baby's set (`BabyCries`) → its fifteen colours over `Baby` [RP-colours-eye]
-- The eye's set (`EyeFadesIn`) → his colours over `Ridley`: his body's black, as his placing
-  left it (`RidleyPlaced`), then the eye's set [RP-colours-eye]
+- The eye's set (`EyeFadesIn`) → his colours over `Ridley`: his body's black, the colour his
+  placing set as the fade's goal and the room already shows when it finishes brightening,
+  then the eye's set [RP-colours-eye, F-room-fade, F-eye-first]
 - The body's set (`BodyFadesIn`) → his colours over `Ridley`: the body's set, then his eye as its
   fade left it, the set its last step names; and the body's set over `RidleySpecies`
   [RP-colours-body, RP-colours-body-eye]
-- The getaway's `BackgroundBody` (`GetawayBackdrop`) → its fifteen colours over `Flyby`;
-  `BackgroundWalls` → the walls' eight over `WallTiles`; `SpriteWalls` → the walls' eight over
-  `Doors`, the owner every wall and door kind is drawn in (`TheDoorsColours`)
-  [RP-colours-getaway]
+- The end of the coast (`GetawayBackdrop`) → the fifteen colours for Ridley's flyby body over
+  `Flyby`, and the same eight wall colours over two owners. `WallTiles` colours the tiles of the
+  room's walls. `Doors` colours the getaway wall figures that appear at the sides when the
+  flyby begins (`GetawayWalls`), sharing their colours with the doors that use that owner
+  (`TheDoorsColours`) [RP-colours-getaway]
 - The flyby's body colours (`GetawayPicture`) → their fifteen over `Flyby` [RP-colours-flyby]
 - So the eye's and body's fade changes the doors' colours too, and his body shows in the hurt
   colours the frames he is hurt, while the door of his room keeps its own.
 - checked: oracle (the waking's and the getaway's colours, as `ColoursTogether`: on every frame
-  of `chain-any-0006-E0B5` from 145 to 1269, his owners' colours as these sets leave them; there
-  the room's tiles already hold the walls' eight, so the `WallTiles` arm is constructed only);
-  constructed.
+  of `chain-any-0006-E0B5` from 145 to 1269, his owners' colours as these sets leave them).
+  Constructed. The room's tiles already hold the walls' eight in the recording, so the
+  constructed case distinguishes the `WallTiles` lay.
 
 ### 23.2 Order that matters
 
