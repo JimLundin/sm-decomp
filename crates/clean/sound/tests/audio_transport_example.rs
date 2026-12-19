@@ -207,6 +207,7 @@ fn complete_public_caller_example() {
 }
 #[test]
 fn a_frame_completes_at_most_two_turns_of_a_kind() {
+    assert_eq!(TurnCount::new(0), Some(TurnCount::ZERO));
     assert_eq!(TurnCount::new(2), Some(TurnCount::TWO));
     assert_eq!(TurnCount::new(3), None);
 }

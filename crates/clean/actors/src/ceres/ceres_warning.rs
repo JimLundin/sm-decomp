@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use types::{bounded::Bounded, bounded_quantity};
 
 pub const WARNING_GLOW_LOOKS: usize = 16;
+const LAST_GLOW: u16 = 15;
 const HEADING_RUNS: u8 = 128;
 const SUBTITLE_RUNS: u8 = 32;
 
@@ -144,7 +145,7 @@ pub enum WarningPhase {
 }
 
 bounded_quantity! {
-    pub struct WarningGlow(Bounded<u8, 0, 15>) as u8;
+    pub struct WarningGlow(Bounded<u8, 0, LAST_GLOW>) as u8;
 }
 
 impl WarningGlow {

@@ -3,7 +3,7 @@ use core::num;
 
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(
     try_from = "S::Number",
     into = "S::Number",
@@ -190,6 +190,20 @@ macro_rules! storage_form {
 
 storage_form!(u8, u8, Some, core::convert::identity);
 storage_form!(u16, u16, Some, core::convert::identity);
+
+impl<const MIN: u16, const MAX: u16> Bounded<u16, MIN, MAX> {
+    #[must_use]
+    pub const fn clamped(number: u16) -> Self {
+        const { assert!(MIN <= MAX) };
+        if number < MIN {
+            Self::LOWEST
+        } else if number > MAX {
+            Self::HIGHEST
+        } else {
+            Self(number)
+        }
+    }
+}
 
 impl<const MAX: u16> Bounded<u16, 0, MAX> {
     #[must_use]

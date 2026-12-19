@@ -317,7 +317,7 @@ const IN_CELL: u16 = 15;
 
 const LAST_CELL: u16 = 4_095;
 
-const MOST_CELLS: u16 = 4_096;
+const MOST_CELLS: u16 = LAST_CELL + 1;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(try_from = "Cell", into = "Cell")]
@@ -379,45 +379,18 @@ pub enum SpanWay {
     Right,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
-#[serde(try_from = "u16", into = "u16")]
-pub struct SpanLength(u16);
+bounded_quantity! {
+    #[derive(Hash)]
+    pub struct SpanLength(Bounded<u16, 1, MOST_CELLS>) as u16;
+}
 
 impl SpanLength {
-    pub const ONE: Self = Self(1);
-
-    #[must_use]
-    pub const fn new(cells: u16) -> Option<Self> {
-        if cells >= 1 && cells <= MOST_CELLS {
-            Some(Self(cells))
-        } else {
-            None
-        }
-    }
+    pub const ONE: Self = Self(bounded::Bounded::LOWEST);
 
     #[must_use]
     pub const fn across(near: Px, far: Px) -> Self {
         let cells = far.0.wrapping_sub(near.0 & !IN_CELL) >> CELL_BITS;
-        Self(cells.wrapping_add(1))
-    }
-
-    #[must_use]
-    pub const fn get(self) -> u16 {
-        self.0
-    }
-}
-
-impl TryFrom<u16> for SpanLength {
-    type Error = &'static str;
-
-    fn try_from(cells: u16) -> Result<Self, Self::Error> {
-        Self::new(cells).ok_or("a span holds 1 to 4,096 cells")
-    }
-}
-
-impl From<SpanLength> for u16 {
-    fn from(length: SpanLength) -> Self {
-        length.get()
+        Self(bounded::Bounded::clamped(cells.wrapping_add(1)))
     }
 }
 

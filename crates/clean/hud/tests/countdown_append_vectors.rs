@@ -20,6 +20,19 @@ const TIME_PICTURE: u16 = 10;
 const INVENTED_OWN_ROW: u8 = 2;
 const TIME: &str = "TIME";
 
+#[test]
+fn the_ten_digits_are_the_countdown_indices() {
+    use enum_map::Enum;
+
+    for index in 0..10 {
+        let digit = Digit::new(index).unwrap();
+        assert_eq!(Digit::from_usize(usize::from(index)), digit);
+        assert_eq!(digit.into_usize(), usize::from(index));
+    }
+    assert!(Digit::new(10).is_none());
+    assert_eq!(Digit::from_usize(10).value(), 0);
+}
+
 #[derive(Deserialize)]
 struct AppendFile {
     countdown_append: Vec<CountdownVector>,

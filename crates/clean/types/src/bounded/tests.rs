@@ -198,3 +198,42 @@ fn the_end_steps_stop_at_either_end() {
     assert_eq!(Declared::TOP.raised(), Declared::TOP);
     assert_eq!(Declared::BOTTOM.lowered(), Declared::BOTTOM);
 }
+
+#[test]
+fn play_time_parts_refuse_the_first_value_after_rollover() {
+    use crate::{PlayFrames, PlayHours, PlayMinutes, PlaySeconds};
+
+    assert_eq!(load_byte::<PlayHours>(99).unwrap(), PlayHours::MAX);
+    assert!(load_byte::<PlayHours>(100).is_err());
+    assert_eq!(load_byte::<PlayMinutes>(59).unwrap(), PlayMinutes::MAX);
+    assert!(load_byte::<PlayMinutes>(60).is_err());
+    assert_eq!(load_byte::<PlaySeconds>(59).unwrap(), PlaySeconds::MAX);
+    assert!(load_byte::<PlaySeconds>(60).is_err());
+    assert_eq!(load_byte::<PlayFrames>(59).unwrap(), PlayFrames::MAX);
+    assert!(load_byte::<PlayFrames>(60).is_err());
+}
+
+#[test]
+fn a_span_includes_both_endpoints_even_across_the_pixel_wrap() {
+    use crate::SpanLength;
+    use core::num::Wrapping;
+
+    assert_eq!(
+        SpanLength::across(Wrapping(0), Wrapping(15)),
+        SpanLength::ONE
+    );
+    assert_eq!(SpanLength::across(Wrapping(16), Wrapping(15)).get(), 4096);
+    assert!(load_word::<SpanLength>(0).is_err());
+    assert!(load_word::<SpanLength>(4097).is_err());
+}
+
+#[test]
+fn a_derived_word_stays_within_both_ends() {
+    type Count = Bounded<u16, 1, 4096>;
+
+    assert_eq!(Count::clamped(0), Count::LOWEST);
+    assert_eq!(Count::clamped(1), Count::LOWEST);
+    assert_eq!(Count::clamped(25).get(), 25);
+    assert_eq!(Count::clamped(4096), Count::HIGHEST);
+    assert_eq!(Count::clamped(u16::MAX), Count::HIGHEST);
+}
