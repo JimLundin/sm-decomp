@@ -12,8 +12,12 @@ effects, so the station starts with every place free. The setup's stop comes bef
 first advance, so no case reads those places and nothing seen depends on them. A seed at the
 station's request reads its places from the record.
 
-### G2. Room loading's stop has no producer (#1023)
+### G2. The Landing Site stop has no live receiver (#1023)
 
-At the flight's hand-off the engine accent is still running. The spec leaves its stop to room
-loading (R2), which stops the effects as it loads the Landing Site. No room-loading model sends
-that stop yet; #1023 makes room loading a clean domain.
+The engine accent is still present at the flight's hand-off and through the first cut of the
+Landing Site load. The first cut without it is cut 60 of `any-zebes-arrival`. The room loader
+now emits `RoomLoadEvent::LetGo(Belonging::ColourEffects)` for a start load or passage.
+The production departure flow can open the loading prefix with the flight's places still held.
+The cue has no production consumer, and the indexed prefix ends before room initialization
+and the clear. The receiving load owns when to clear the effects.
+[Decode evidence](world-palette-effects.decode.md#sources).
