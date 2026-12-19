@@ -89,6 +89,7 @@ played = [
     "replay::played::tests::station_slots::mounted_vent_offers_distinguish_skipped_from_held",
     "replay::played::tests::station_slots::room_load_replaces_the_carried_ceres_population_in_order",
     "replay::played::tests::station_slots::room_transfer_does_not_offer_the_cleared_ceres_population",
+    "replay::played::tests::station_slots::the_added_shutter_opens_once_during_ordinary_replay",
     "replay::played::tests::station_slots::walls_and_warning_keep_their_slots_across_live_station_turns",
     "replay::played::return_fade::native_return_darkening",
     "replay::played::return_timing::tests::the_room_set_checkpoint_keeps_population_placement_pending",

@@ -112,6 +112,30 @@ fn carry(
     cuts: std::ops::RangeInclusive<u64>,
     mut observe: impl FnMut(&Run<'_>, &Outputs, rows::Turn<'_>) -> Result<(), Outcome>,
 ) {
+    at_station(row, cuts, |mut run, mut records, playback| {
+        records
+            .replay(playback, (), |(), turn, _| {
+                let outputs = roster_turn(&mut run, turn)?;
+                observe(&run, &outputs, turn)
+            })
+            .expect("carried Ceres station comparisons");
+    });
+}
+
+fn roster_turn(run: &mut Run<'_>, turn: rows::Turn<'_>) -> Result<Outputs, Outcome> {
+    let restored = restore_roster(run, turn.cut);
+    let direct = turn.advance(run)?;
+    if let Some(mut restored) = restored {
+        turn.check_continuation(&mut restored, run, &direct)?;
+    }
+    Ok(direct.1)
+}
+
+fn at_station(
+    row: &str,
+    cuts: std::ops::RangeInclusive<u64>,
+    check: impl FnOnce(Run<'_>, rows::Rows<'_>, rows::Playback),
+) {
     let inputs = sources();
     let lock = read_lock(&inputs).unwrap();
     let content = ordinary::Content {
@@ -122,22 +146,82 @@ fn carry(
     let mut records = open_rows(&inputs, &lock, row).unwrap();
     let origin = records.record(cuts.start().saturating_sub(1)).unwrap();
     let controller = crate::replay::played::seed_controller(&origin).unwrap();
-    let mut run =
+    let run =
         Run::from_record(&origin, &content, &witnesses).expect("Ceres station fixture origin");
-    records
-        .replay(
-            rows::Playback::new(origin, controller, cuts),
-            (),
-            |(), turn, _| {
-                let restored = restore_roster(&run, turn.cut);
-                let direct = turn.advance(&mut run)?;
-                if let Some(mut restored) = restored {
-                    turn.check_continuation(&mut restored, &run, &direct)?;
-                }
-                observe(&run, &direct.1, turn)
-            },
-        )
-        .expect("carried Ceres station comparisons");
+    check(run, records, rows::Playback::new(origin, controller, cuts));
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn the_added_shutter_opens_once_during_ordinary_replay() {
+    at_station(
+        "chain-any-0005-E06B",
+        1..=340,
+        |mut run, mut records, playback| {
+            use data::assets::world::rooms::CERES_RIDLEY_ROOM;
+            use game::production::RoomAdmission;
+            use std::num::Wrapping;
+            let mut content = (*run.played).clone();
+            let mut plans = content.loader.into_plans();
+            let room = plans.rooms.get_mut(&CERES_RIDLEY_ROOM).unwrap();
+            room.usual.population.push(actors::PopulationEntry {
+                family: actors::ActorFamily::Supplementary(actors::SupplementaryEntry::Shutter),
+                place: types::Pair {
+                    x: Wrapping(8),
+                    y: Wrapping(8),
+                },
+            });
+            content.loader = plans.prepare();
+            run.played = RoomAdmission::new(
+                (&run.state, &run.room_video),
+                content,
+                run.played.rules().clone(),
+            )
+            .unwrap();
+            records
+                .replay(playback, (), |(), turn, _| shutter_turn(&mut run, turn))
+                .expect("a single door offer on the first ordinary turn");
+        },
+    );
+}
+
+fn shutter_turn(run: &mut Run<'_>, turn: rows::Turn<'_>) -> Result<(), Outcome> {
+    let resumed = match turn.cut {
+        147 | 185 | 321 | 322 => Some(run.restore_room(turn.cut.saturating_sub(1))?),
+        _ => None,
+    };
+    let direct = turn.advance(run)?;
+    if let Some(mut resumed) = resumed {
+        turn.check_continuation(&mut resumed, run, &direct)?;
+        *run = resumed;
+    }
+    room_population(&run.state.station.actors, turn, 184)?;
+    check_shutter(run, &direct.1, turn.cut)
+}
+
+fn check_shutter(run: &Run<'_>, output: &Outputs, cut: u64) -> Result<(), Outcome> {
+    let click = sound::Offer {
+        cue: sound::CueId::Door,
+        allowance: sound::CueAllowance::One,
+        permission: sound::OfferPermission::Enabled,
+    };
+    let expected = if cut == 321 { Some(click) } else { None };
+    if output.station.population_sounds != expected.as_slice() {
+        return Err(Outcome::Difference {
+            cut,
+            field: "ceres.shutter.door-offer".into(),
+        });
+    }
+    let added = &run.state.station.supplementary;
+    if added.occupants().count() != usize::from(cut >= 146)
+        || added.blocking().len() != usize::from((146..=320).contains(&cut))
+    {
+        return Err(Outcome::Difference {
+            cut,
+            field: "ceres.shutter.blocking".into(),
+        });
+    }
+    Ok(())
 }
 
 fn restore_roster<'c>(run: &Run<'c>, cut: u64) -> Option<Run<'c>> {
