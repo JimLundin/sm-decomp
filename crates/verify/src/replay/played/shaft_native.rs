@@ -255,19 +255,6 @@ pub(crate) fn expected(frame: &Frame<'_>) -> Result<Vec<Observation>, Outcome> {
     Ok(observations)
 }
 
-fn vent_slots(
-    station: &game::production::played::station::State,
-) -> impl Iterator<Item = usize> + '_ {
-    use actors::population::roster::{RoomActor, StationActor};
-    station
-        .actors
-        .occupied()
-        .filter_map(|(slot, actor)| match actor {
-            StationActor::Room(RoomActor::Vent) => Some(slot.index()),
-            StationActor::Room(RoomActor::Door(_)) | StationActor::Head(_) => None,
-        })
-}
-
 pub(crate) fn actual(
     state: &State,
     outputs: Option<&Outputs>,
@@ -303,15 +290,12 @@ pub(crate) fn actual(
             hold: rotation.hold,
             matrix: rotation.view.matrix,
         },
-        vent_slots(&state.station)
+        state
+            .station
+            .actors
+            .vent_slots()
             .zip(&shaft.vents)
-            .map(|(slot, vent)| {
-                (
-                    u16::try_from(slot).unwrap_or(u16::MAX),
-                    vent.offset.0.x,
-                    vent.offset.0.y,
-                )
-            }),
+            .map(|(slot, vent)| (u16::from(slot.ordinal()), vent.offset.0.x, vent.offset.0.y)),
         Events {
             placement: if matches!(outputs, Some(out) if out.station.shaft_overlay_placement.is_some())
             {
@@ -337,18 +321,20 @@ pub(crate) fn actual(
         outputs.and_then(|out| out.station.shaft_actors),
     )?);
     observations.extend(effect_pool::actual(shaft.effects.slots()));
-    let clocks = &shaft.actor_clocks;
-    let overlay = clocks.overlay();
-    observations.push(clock(0, overlay.count, overlay.shake));
+    let slots =
+        core::iter::once(0).chain(state.station.actors.vent_slots().map(|slot| slot.index()));
     observations.extend(
-        vent_slots(&state.station)
-            .zip(&clocks.vents)
-            .map(|(slot, vent)| {
-                let state = vent.state();
-                clock(slot, state.count, state.shake)
-            }),
+        slots
+            .zip(clocks(shaft))
+            .map(|(slot, actor)| clock(slot, actor.count, actor.shake)),
     );
     Ok(observations)
+}
+
+pub(super) fn clocks(
+    shaft: &game::production::played::shaft::EscapeShaft,
+) -> impl Iterator<Item = actors::clock::ActorClock> {
+    core::iter::once(shaft.overlay.clock).chain(shaft.vents.iter().map(|vent| vent.clock))
 }
 
 fn clock(slot: usize, count: u16, shake: u16) -> Observation {

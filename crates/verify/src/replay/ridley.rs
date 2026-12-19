@@ -152,16 +152,6 @@ pub(crate) fn seed(wram: &[u8]) -> Result<Option<CeresRidley>, Outcome> {
     Ok(observed(wram)?.map(|(ridley, _)| ridley))
 }
 
-pub(crate) fn clock(wram: &[u8]) -> Result<actors::clock::ActorClock, Outcome> {
-    let Some(slot) = slot(wram)? else {
-        return Ok(actors::clock::ActorClock::default());
-    };
-    Ok(actors::clock::ActorClock {
-        count: slot_word(wram, slot, source::ENEMY_FRAME_COUNTER)?,
-        shake: slot_word(wram, slot, source::ENEMY_SHAKE_TIMER)?,
-    })
-}
-
 pub(crate) fn observed(wram: &[u8]) -> Result<Option<(CeresRidley, Shows)>, Outcome> {
     let Some(slot) = slot(wram)? else {
         return Ok(None);
@@ -202,6 +192,10 @@ pub(crate) fn observed(wram: &[u8]) -> Result<Option<(CeresRidley, Shows)>, Outc
         roaring: u8::from(read(wram, ROARING)? != 0),
     };
     let ridley = CeresRidley {
+        clock: actors::clock::ActorClock {
+            count: slot_word(wram, slot, source::ENEMY_FRAME_COUNTER)?,
+            shake: slot_word(wram, slot, source::ENEMY_SHAKE_TIMER)?,
+        },
         wings: fight_wings(wram)?,
         ribs: super::played::ridley_ribs::decode_clock(wram)?,
         phase,

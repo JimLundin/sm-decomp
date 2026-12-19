@@ -2,7 +2,7 @@ use super::passage::{Passing, Timing};
 use super::{Content, Fault, Rules, ceres_doors, ridley, shaft, warning};
 use actors::bosses::ridley::outcome::CeresDefeat;
 use actors::bosses::ridley::{CeresRidley, RidleyPlacing, RidleyRun};
-use actors::clock::{ActorClock, Participation};
+use actors::clock::Participation;
 use actors::door::CeresDoor;
 use actors::population::contact::Her;
 use actors::population::roster::{
@@ -45,7 +45,6 @@ pub enum FaultOwner {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ActorRefusal {
     Cursor,
-    VentClocks,
     Raster,
     EffectContent,
     SoundAllowance,
@@ -66,7 +65,6 @@ pub struct ActorFault {
 
 impl ActorFault {
     pub const SHAFT_CURSOR: Self = Self::new(FaultOwner::Shaft, ActorRefusal::Cursor);
-    pub const SHAFT_VENT_CLOCKS: Self = Self::new(FaultOwner::Shaft, ActorRefusal::VentClocks);
     pub const SHAFT_RASTER: Self = Self::new(FaultOwner::Shaft, ActorRefusal::Raster);
     pub const SHAFT_EFFECT_CONTENT: Self =
         Self::new(FaultOwner::Shaft, ActorRefusal::EffectContent);
@@ -155,7 +153,6 @@ pub struct State {
     pub pad_and_cover: PadAndCover,
     pub escape_shaft: Option<shaft::EscapeShaft>,
     pub ridley: Option<CeresRidley>,
-    pub ridley_clock: ActorClock,
     pub warning: Option<WarningState>,
     pub stage: Stage,
 }
@@ -191,7 +188,6 @@ pub(super) struct Enemies {
     supplementary: Option<actors::SupplementaryActors>,
     pub(super) frame: Option<ActorsFrame>,
     pub(super) ridley: Option<RidleyRun>,
-    pub(super) ridley_clock: Option<ActorClock>,
     pub(super) warning: Option<warning::Output>,
     pub(super) vents: Option<Vec<Vent>>,
     pub(super) deferred: Deferred,
@@ -315,8 +311,8 @@ impl Enemies {
     }
 
     pub(super) fn shake_ridley(&mut self, actors_asked: effects::quake::ActorShake) {
-        if let Some(clock) = self.ridley_clock.as_mut().filter(|_| actors_asked.asked()) {
-            clock.refresh(Participation::Ran);
+        if let Some(run) = self.ridley.as_mut().filter(|_| actors_asked.asked()) {
+            run.ridley.clock.refresh(Participation::Ran);
         }
     }
 
@@ -330,7 +326,6 @@ impl Enemies {
             supplementary: None,
             frame: None,
             ridley: None,
-            ridley_clock: None,
             warning: None,
             vents: None,
             deferred: Deferred::default(),
@@ -372,9 +367,6 @@ impl State {
         } else if let Some(run) = &enemies.ridley {
             self.ridley = Some(run.ridley);
         }
-        if let Some(clock) = enemies.ridley_clock {
-            self.ridley_clock = clock;
-        }
         if let Some(shaft) = enemies.shaft.take() {
             self.escape_shaft = Some(shaft);
         }
@@ -391,7 +383,6 @@ impl State {
             self.stage = placed.station.stage;
             self.vents = placed.vents;
             self.ridley = placed.ridley.map(|placing| placing.ridley);
-            self.ridley_clock = ActorClock::default();
             self.warning = None;
             self.escape_shaft = placed.shaft;
         }
@@ -512,14 +503,8 @@ impl super::State {
                 )
                 .map_err(|_| Fault::Actor(ActorFault::STATION_STATE))?;
         }
-        let ridley_clock = turns.ridley.as_ref().map(|_| {
-            let mut clock = station.ridley_clock;
-            clock.advance(Participation::Ran);
-            clock
-        });
         Enemies {
             ridley: turns.ridley,
-            ridley_clock,
             warning: turns.warning,
             vents: Some(turns.vents),
             shaft: turns.shaft,

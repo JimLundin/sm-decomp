@@ -220,13 +220,7 @@ fn compare(
     }
 
     if let (Some(left), Some(right)) = (&left.station.escape_shaft, &right.station.escape_shaft) {
-        if left.actor_clocks.overlay().shake != right.actor_clocks.overlay().shake {
-            return Err(Outcome::Difference {
-                cut,
-                field: "paired.state.station.escape_shaft.actor_clocks.overlay.shake".into(),
-            });
-        }
-        fields!("state.station.escape_shaft", left, right; actor_clocks, effects);
+        fields!("state.station.escape_shaft", left, right; overlay.clock.shake, overlay.clock.count, vents, effects);
     }
     fields!("state", left, right; samus.movement.jump_held, samus.last_draw_jump);
     fields!("state", left, right;

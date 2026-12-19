@@ -6,10 +6,14 @@ pub mod picture;
 pub mod rotation;
 
 use crate::clock::{ActorClock, Participation};
+use crate::shaft::overlay::{OverlayTurn, ShaftOverlay};
 use crate::shaft::picture::{
     Displacement, DrawView, FigureId, FigureRequest, PreScrollView, RoomPoint, ShaftPictureOrder,
 };
 use crate::slots::Slot;
+use crate::vent::MountedVent;
+use crate::vent::puff::{PuffFigure, VentFacing};
+use types::quake::ActorShake;
 
 const OVERLAY_RIGHT: i32 = 256;
 const OVERLAY_TOP: i16 = -8;
@@ -90,4 +94,75 @@ fn overlay_in_view(centre: RoomPoint, radius: u16, view: PreScrollView) -> bool 
     (radius.saturating_neg()..=OVERLAY_RIGHT.saturating_add(radius))
         .contains(&i32::from(relative.x))
         && (OVERLAY_TOP..=OVERLAY_BOTTOM).contains(&relative.y)
+}
+
+#[derive(Debug, Default)]
+pub struct ActorPictures {
+    pub overlay: Option<FigureRequest>,
+    pub vents: Vec<(VentFacing, PuffFigure, FigureRequest)>,
+}
+
+impl ActorPictures {
+    pub fn resolve(
+        shaft: (&mut ShaftOverlay, &mut [MountedVent]),
+        (overlay, radius): (OverlayTurn, u16),
+        turns: impl Iterator<Item = (Slot, Participation)>,
+        (before, draw, refresh): (PreScrollView, DrawView, ActorShake),
+    ) -> Self {
+        let (head, vents) = shaft;
+        let shown = overlay.figure.map(|centre| {
+            (
+                ShaftActor::Overlay {
+                    centre: centre.into(),
+                    radius,
+                },
+                FigureId(0),
+            )
+        });
+        let picture = ActorDrawVisit::schedule(Participation::Ran, shown, before)
+            .and_then(|visit| visit.draw(&mut head.clock, draw));
+        if refresh.asked() {
+            head.clock.refresh(Participation::Ran);
+        }
+        let vents = vents
+            .iter_mut()
+            .zip(turns)
+            .filter_map(|(vent, at)| vent_picture(vent, at, (before, draw, refresh)))
+            .collect();
+        Self {
+            overlay: picture,
+            vents,
+        }
+    }
+}
+
+fn vent_picture(
+    vent: &mut MountedVent,
+    (slot, turn): (Slot, Participation),
+    (before, draw, refresh): (PreScrollView, DrawView, ActorShake),
+) -> Option<(VentFacing, PuffFigure, FigureRequest)> {
+    let request = vent.vent.shown_puff_figure().and_then(|figure| {
+        let narrow = |value: i32| {
+            let [lo, hi, ..] = value.to_le_bytes();
+            i16::from_le_bytes([lo, hi])
+        };
+        let actor = ShaftActor::Vent {
+            slot,
+            mount: vent.vent.position.into(),
+            offset: Displacement {
+                dx: narrow(vent.offset.0.x),
+                dy: narrow(vent.offset.0.y),
+            },
+        };
+        let visit = ActorDrawVisit::schedule(
+            turn,
+            Some((actor, FigureId(u16::from(figure.get())))),
+            before,
+        )?;
+        Some((vent.vent.facing, figure, visit.draw(&mut vent.clock, draw)?))
+    });
+    if refresh.asked() {
+        vent.clock.refresh(turn);
+    }
+    request
 }

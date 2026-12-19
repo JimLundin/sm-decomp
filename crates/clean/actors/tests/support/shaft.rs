@@ -205,6 +205,10 @@ impl OverlayVector {
         assert_eq!(
             overlay,
             ShaftOverlay {
+                clock: actors::clock::ActorClock {
+                    count: u16::from(!self.input.place.is_set()),
+                    shake: 0
+                },
                 anchor,
                 phase: self.after.phase()
             },
@@ -234,6 +238,7 @@ impl OverlayVector {
 
     fn turn(&self, anchor: Pair<Px>) -> (ShaftOverlay, OverlayOutput) {
         let saved = ShaftOverlay {
+            clock: actors::clock::ActorClock::PLACED,
             anchor,
             phase: self.before.as_ref().unwrap().phase(),
         };

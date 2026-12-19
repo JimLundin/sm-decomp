@@ -124,6 +124,7 @@ fn discarding_the_body_writer_still_spends_ridleys_retained_shake() {
     let mut content = content();
     content.ridley_picture = Some(art(0));
     let ridley = CeresRidley {
+        clock: ActorClock { count: 1, shake: 2 },
         phase: RidleyPhase::InFlight(FlightPhase::Hovering),
         look: Some(RidleyLook::Rest),
         position: Pair {
@@ -154,10 +155,8 @@ fn discarding_the_body_writer_still_spends_ridleys_retained_shake() {
         rib_reveal: None,
         hurt_refresh: None,
     });
-    enabled.ridley_clock = Some(ActorClock { count: 1, shake: 2 });
     let mut disabled = Enemies::none(room.quake);
     disabled.ridley = enabled.ridley.clone();
-    disabled.ridley_clock = enabled.ridley_clock;
     let mut enabled_video = RoomVideo::default();
     let mut disabled_video = enabled_video.clone();
     let unchanged = disabled_video.video.batch.oam;
@@ -188,15 +187,13 @@ fn discarding_the_body_writer_still_spends_ridleys_retained_shake() {
         )
         .unwrap();
     }
-    assert_eq!(
-        enabled.ridley_clock,
-        Some(ActorClock { count: 1, shake: 1 })
-    );
-    assert_eq!(disabled.ridley_clock, enabled.ridley_clock);
+    let clock = |enemies: &Enemies| enemies.ridley.as_ref().unwrap().ridley.clock;
+    assert_eq!(clock(&enabled), ActorClock { count: 1, shake: 1 });
+    assert_eq!(clock(&disabled), clock(&enabled));
     assert_ne!(enabled_video.video.batch.oam, unchanged);
     assert_eq!(disabled_video.video.batch.oam, unchanged);
     assert_eq!(usize::from(enabled_video.video.batch.sprites.0), 1);
     assert_eq!(usize::from(disabled_video.video.batch.sprites.0), 0);
     room.station.ran(&mut disabled);
-    assert_eq!(room.station.ridley_clock.shake, 1);
+    assert_eq!(room.station.ridley.unwrap().clock.shake, 1);
 }

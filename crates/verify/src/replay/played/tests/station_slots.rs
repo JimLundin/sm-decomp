@@ -55,9 +55,9 @@ fn room_transfer_does_not_offer_the_cleared_ceres_population() {
 fn mounted_vent_offers_distinguish_skipped_from_held() {
     carry(
         "chain-any-0010-DF8D",
-        1..=240,
-        |_, outputs, turn| match turn.cut {
-            239 => mounted_vent_offers(outputs, turn),
+        1..=241,
+        |run, outputs, turn| match turn.cut {
+            239 | 241 => mounted_vent_offers(run, outputs, turn),
             240 if outputs.station.actor_pass.is_some() => Err(Outcome::Difference {
                 cut: turn.cut,
                 field: "ceres.station.held-vent-offers".into(),
@@ -67,10 +67,16 @@ fn mounted_vent_offers_distinguish_skipped_from_held() {
     );
 }
 
-fn mounted_vent_offers(outputs: &Outputs, turn: rows::Turn<'_>) -> Result<(), Outcome> {
+fn mounted_vent_offers(
+    run: &Run<'_>,
+    outputs: &Outputs,
+    turn: rows::Turn<'_>,
+) -> Result<(), Outcome> {
     use crate::source::{ENEMY_DATA, ENEMY_FRAME_COUNTER};
     use actors::vent::MountedVentParticipation::Ran;
 
+    let station = &run.view()?.state.station;
+    let shaft = station.escape_shaft.as_ref().unwrap();
     let actual = outputs
         .station
         .actor_pass
@@ -80,9 +86,12 @@ fn mounted_vent_offers(outputs: &Outputs, turn: rows::Turn<'_>) -> Result<(), Ou
             let participation = turn.vent?.mounted()?;
             Some((turn.at.index(), matches!(participation, Ran { .. })))
         });
-    let expected = crate::replay::played::steam::slots(&turn.current.wram)?
+    let native = crate::replay::played::steam::slots(&turn.current.wram)?;
+    assert_eq!(native.len(), shaft.vents.len());
+    let expected = native
         .into_iter()
-        .map(|slot| {
+        .zip(&shaft.vents)
+        .map(|(slot, vent)| {
             let clock = ENEMY_DATA.word(ENEMY_FRAME_COUNTER, slot).map_err(|_| {
                 crate::replay::data_failure(Some(turn.cut), "mounted vent clock slot")
             })?;
@@ -91,10 +100,14 @@ fn mounted_vent_offers(outputs: &Outputs, turn: rows::Turn<'_>) -> Result<(), Ou
                     .read(&record.wram)
                     .map_err(|_| crate::replay::data_failure(Some(turn.cut), "mounted vent clock"))
             };
-            Ok((
-                usize::from(slot),
-                read(turn.previous)? != read(turn.current)?,
-            ))
+            let count = read(turn.current)?;
+            if vent.clock.count != count {
+                return Err(Outcome::Difference {
+                    cut: turn.cut,
+                    field: format!("shaft-actors.clock.{slot}"),
+                });
+            }
+            Ok((usize::from(slot), read(turn.previous)? != count))
         })
         .collect::<Result<Vec<_>, Outcome>>()?;
     if actual.eq(expected) {
@@ -123,7 +136,10 @@ fn carry(
 }
 
 fn roster_turn(run: &mut Run<'_>, turn: rows::Turn<'_>) -> Result<Outputs, Outcome> {
-    let restored = restore_roster(run, turn.cut);
+    let restored = match turn.cut {
+        239..=241 => Some(run.restore_room(turn.cut.saturating_sub(1))?),
+        _ => restore_roster(run, turn.cut),
+    };
     let direct = turn.advance(run)?;
     if let Some(mut restored) = restored {
         turn.check_continuation(&mut restored, run, &direct)?;

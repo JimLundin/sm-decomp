@@ -115,7 +115,6 @@ impl State {
                     pad_and_cover: crate::production::shaft::GONE,
                     escape_shaft: None,
                     ridley: None,
-                    ridley_clock: actors::clock::ActorClock::default(),
                     warning: None,
                     stage: actors::population::stage::Stage::Calm,
                 },

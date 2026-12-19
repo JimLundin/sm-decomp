@@ -2461,17 +2461,28 @@ name = "shaft-overlay-turn-clock-stalls"
 rule = "enemy-interactions/ActorShake"
 responsibility = "shaft-picture"
 file = "crates/game/src/production/played/shaft.rs"
-before = "self.actor_clocks.overlay.advance(Participation::Ran);"
-after = "self.actor_clocks.overlay.advance(Participation::Skipped);"
+before = """        Ok(turn_shaft_overlay(
+            &mut self.overlay,
+            inputs,
+            || drawn,
+            &rules.ceres,
+        ))"""
+after = """        let prior = self.overlay.clock;
+        let turn = turn_shaft_overlay(&mut self.overlay, inputs, || drawn, &rules.ceres);
+        self.overlay.clock = prior;
+        Ok(turn)"""
 case = "enemy-interactions/shaft-actor-picture"
 
 [[fault]]
 name = "shaft-mounted-vent-participation-skipped"
 rule = "boss-ceres-ridley/MountedVentParticipation"
 responsibility = "shaft-picture"
-file = "crates/game/src/production/played/shaft/actor_picture.rs"
-before = "MountedVentParticipation::Ran { .. } => Participation::Ran,"
-after = "MountedVentParticipation::Ran { .. } => Participation::Skipped,"
+file = "crates/game/src/production/played/shaft.rs"
+before = "Some(vent.run((camera, view), her, &rules.ceres))"
+after = """let prior = vent.clock;
+        let turn = vent.run((camera, view), her, &rules.ceres);
+        vent.clock = prior;
+        Some(turn)"""
 case = "enemy-interactions/shaft-actor-picture"
 
 [[fault]]

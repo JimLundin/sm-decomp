@@ -1711,6 +1711,7 @@ fn ridley(vector: &Vector) -> CeresRidley {
     let [fraction_x, fraction_y] = row.fraction.unwrap_or_default();
     let [speed_x, speed_y] = row.speed.unwrap_or_default();
     CeresRidley {
+        clock: actors::clock::ActorClock::PLACED,
         phase: ridley_phase(row),
         look: row.look.map(ridley_look),
         position: point(row.position),
@@ -2605,6 +2606,7 @@ fn retreat_hands_off_to_the_flyby_on_the_next_run() {
     assert_eq!(
         fake.ridley,
         CeresRidley {
+            clock: actors::clock::ActorClock { count: 1, shake: 0 },
             phase: RidleyPhase::FakeRetreat,
             ..saved
         }

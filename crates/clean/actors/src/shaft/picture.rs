@@ -10,6 +10,15 @@ pub struct RoomPoint {
     pub y: u16,
 }
 
+impl From<types::Pair<types::Px>> for RoomPoint {
+    fn from(point: types::Pair<types::Px>) -> Self {
+        Self {
+            x: point.x.0,
+            y: point.y.0,
+        }
+    }
+}
+
 impl RoomPoint {
     pub(crate) const fn relative_to(self, view: Self) -> ScreenPoint {
         ScreenPoint {
