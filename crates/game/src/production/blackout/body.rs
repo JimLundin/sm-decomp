@@ -1,15 +1,12 @@
-use data::spritemap::{SpriteAttributes, SpriteSize};
 use player::appearance::{
-    BodyRow, ElevatorDrawing, ElevatorPictureError, ElevatorProjection, ObjectSize, ShaftView,
-    Step, elevator_standing_picture,
+    ElevatorDrawing, ElevatorPictureError, ElevatorProjection, ShaftView, Step,
+    elevator_standing_picture,
 };
 use player::pose::Pose;
-use render::budget;
 use types::{Pair, Parts as _, Position};
 
-use crate::intent::{Placing, SpriteDraw, SpritePiece};
 use crate::samus_appearance_bridge::elevator::Art;
-use crate::state::video::{Mode7, NmiBatch, StandingStrips};
+use crate::state::video::{Mode7, NmiBatch};
 
 use super::Fault;
 
@@ -59,50 +56,5 @@ pub fn prepare(batch: &mut NmiBatch, frame: StandingFrame, art: &Art) -> Result<
         ElevatorPictureError::MissingArt(_) => Fault::StandingArt,
     })?
     .ok_or(Fault::StandingPicture)?;
-    let start = usize::from(batch.sprites.0);
-    let end = start.saturating_add(body.placements.len());
-    let draw = SpriteDraw {
-        pieces: body
-            .placements
-            .iter()
-            .map(|piece| {
-                let at = piece.position.0;
-                let style = piece.style;
-                let low = |pixels: i64| {
-                    let [a, b, c, d, ..] = pixels.to_le_bytes();
-                    i32::from_le_bytes([a, b, c, d])
-                };
-                SpritePiece {
-                    at: Pair {
-                        x: low(at.x),
-                        y: low(at.y),
-                    },
-                    look: SpriteAttributes {
-                        tile: style.tile,
-                        palette: style.palette,
-                        priority: style.priority,
-                        flip: types::Flip::from_axes(style.flips),
-                    },
-                    placing: Placing::Mapped(match style.size {
-                        ObjectSize::Small => SpriteSize::Small,
-                        ObjectSize::Large => SpriteSize::Large,
-                    }),
-                }
-            })
-            .collect(),
-    };
-    if batch.reaches_the_table_end(&draw) {
-        return Err(Fault::StandingPicture);
-    }
-    crate::exact::encode::sprites::clear_high_oam_slots(&mut batch.oam, start..end);
-    batch
-        .draw_sprites(budget::Placing::Wrapping, &draw)
-        .map_err(Fault::Sprites)?;
-    batch.standing_strips = StandingStrips {
-        upper_first: body.strips[BodyRow::UpperFirst].copied(),
-        upper_second: body.strips[BodyRow::UpperSecond].copied(),
-        lower_first: body.strips[BodyRow::LowerFirst].copied(),
-        lower_second: body.strips[BodyRow::LowerSecond].copied(),
-    };
-    Ok(())
+    crate::exact::encode::standing::queue(batch, &body, art)
 }
