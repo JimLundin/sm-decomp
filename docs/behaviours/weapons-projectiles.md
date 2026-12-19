@@ -218,11 +218,18 @@ mode update. Their helper observation operations do not prescribe public model f
 - summary: Held shoot repeats when the cannon is available.
 - params: five slots.
 - switch: Fixed
-- no shoot or signed `word(count - 5)` nonnegative or low cooldown nonzero after spacing : no spawn [W-no-shoot, W-full, W-count-high-full, W-cooling].
-- held shoot with availability → increment count wrapping, reserve cooldown 1, select the first zero-damage slot (Free has damage zero), or last slot when none [W-spawn-press, W-slot-zero, W-whole-spawn, W-whole-heading-right, W-whole-heading-left, W-slot-last, W-count-high-available, W-reserve-count-wrap].
-- selected muzzle forbidden or PreviousAim without an Aimed previous descriptor, with no pending aim → restore count by one wrapping, leave cooldown 1 and slots unchanged [W-forbidden, W-previous-forbidden, W-cancel-count-wrap].
+- no shoot or signed `word(count - 5)` nonnegative or low cooldown nonzero after spacing → no
+  spawn [W-no-shoot, W-full, W-count-high-full, W-cooling].
+- held shoot with availability → increment count wrapping, reserve cooldown 1, select the first
+  zero-damage slot (Free has damage zero), or last slot when none [W-spawn-press, W-slot-zero,
+  W-whole-spawn, W-whole-heading-right, W-whole-heading-left, W-slot-last,
+  W-count-high-available, W-reserve-count-wrap].
+- selected muzzle forbidden or PreviousAim without an Aimed previous descriptor, with no pending
+  aim → restore count by one wrapping, leave cooldown 1 and slots unchanged [W-forbidden,
+  W-previous-forbidden, W-cancel-count-wrap].
 - selected muzzle valid → replace selected body with its heading, origin, content damage, first-frame radius, clip selected by that heading at frame zero with hold 1; preserve previous picture/trail appearance until the clip change; set trail countdown 4, report fire sound and incoming-shot protection 10 [W-spawn-press, W-slot-zero, W-whole-spawn, W-whole-heading-right, W-whole-heading-left].
-- checked: oracle (W-no-shoot, W-full, W-cooling, W-spawn-press, W-slot-zero, W-whole-spawn, W-whole-heading-right, W-whole-heading-left, W-slot-last, W-forbidden, W-previous-forbidden,
+- checked: oracle (W-no-shoot, W-full, W-cooling, W-spawn-press, W-slot-zero, W-whole-spawn,
+  W-whole-heading-right, W-whole-heading-left, W-slot-last, W-forbidden, W-previous-forbidden,
   W-count-high-full, W-count-high-available, W-reserve-count-wrap, W-cancel-count-wrap)
 
 ### CannonOrigin
@@ -273,16 +280,20 @@ mode update. Their helper observation operations do not prescribe public model f
 - params: 16 px cells; maximum checked span 16 cells.
 - switch: Fixed
 - an axis moves → leading boundary is `word(integer_centre - radius)` for negative speed, otherwise `word(integer_centre + radius - 1)`; perpendicular start is `word(perpendicular_centre - perpendicular_radius)`, span minus one is `word(perpendicular_centre + perpendicular_radius - 1 - (start & 65520)) >> 4` [W-edge-negative, W-edge-positive, W-contact-partial].
-- span minus one at least 16 or signed `word(high(leading_boundary) - axis_room_screens)` nonnegative → make no world requests and do not block [W-contact-wide, W-contact-outside,
+- span minus one at least 16 or signed `word(high(leading_boundary) - axis_room_screens)`
+  nonnegative → make no world requests and do not block [W-contact-wide, W-contact-outside,
   W-contact-screen-equal, W-contact-screen-high-outside].
 - several live shots in a frame → complete their motion, contact and clip updates in descending stable ShotSlot order [W-whole-reverse-slots].
-- valid edge → visit every response of World's ordered span, even after a Passes, applying all reactions in order [W-world-visits-all, W-whole-contact-burst,
+- valid edge → visit every response of World's ordered span, even after a Passes, applying all
+  reactions in order [W-world-visits-all, W-whole-contact-burst,
   W-contact-screen-inside, W-contact-screen-high-inside].
 - every requested cell Blocks → burst [W-contact-all, W-contact-partial].
 - at least one Passes → keep Flying [W-contact-all, W-contact-partial].
 - diagonal shot → horizontal motion/contact comes first, and vertical motion/contact happens only while still Flying [W-diagonal-stop, W-diagonal-pass].
 - burst → shift each integer centre by radius along each aimed axis (wrapping), keep fractions and speeds, become Impact with damage 8, impact clip at frame zero and hold 1, keep current radius and picture until BeamPictures, report impact sound [W-burst, W-diagonal-stop].
-- checked: oracle (W-edge-negative, W-edge-positive, W-contact-partial, W-contact-wide, W-contact-outside, W-world-visits-all, W-whole-contact-burst, W-contact-all, W-diagonal-stop, W-diagonal-pass, W-burst, W-whole-reverse-slots,
+- checked: oracle (W-edge-negative, W-edge-positive, W-contact-partial, W-contact-wide,
+  W-contact-outside, W-world-visits-all, W-whole-contact-burst, W-contact-all, W-diagonal-stop,
+  W-diagonal-pass, W-burst, W-whole-reverse-slots,
   W-contact-screen-equal, W-contact-screen-inside, W-contact-screen-high-inside,
   W-contact-screen-high-outside)
 
@@ -310,10 +321,14 @@ mode update. Their helper observation operations do not prescribe public model f
 - params: none.
 - switch: Fixed
 - C1/B8 reports consumed for a Flying slot after weapons update → retain its body and mark consumed [W-consume-late, W-whole-trail-and-consume].
-- consumed Flying at next weapons update, view removal or clip Remove → free slot, clear body and decrement count wrapping then clamp negative signed result to zero; keep trail countdown [W-consumed, W-remove-empty-counter, W-whole-consumed-removal, W-clip-remove,
+- consumed Flying at next weapons update, view removal or clip Remove → free slot, clear body
+  and decrement count wrapping then clamp negative signed result to zero. Keep the trail
+  countdown [W-consumed, W-remove-empty-counter, W-whole-consumed-removal, W-clip-remove,
   W-remove-count-positive, W-remove-count-negative].
 - Free or Impact receives actor consumption : unchanged [W-consume-free, W-consume-impact].
-- checked: oracle (W-consume-late, W-whole-trail-and-consume, W-consumed, W-remove-empty-counter, W-whole-consumed-removal, W-clip-remove, W-consume-free, W-consume-impact,
+- checked: oracle (W-consume-late, W-whole-trail-and-consume, W-consumed,
+  W-remove-empty-counter, W-whole-consumed-removal, W-clip-remove, W-consume-free,
+  W-consume-impact,
   W-remove-count-positive, W-remove-count-negative)
 
 ### BeamPictures
@@ -322,11 +337,17 @@ mode update. Their helper observation operations do not prescribe public model f
 - params: imported clips.
 - switch: Fixed
 - live Flying or Impact after motion → decrement remaining hold wrapping; nonzero retains picture/radius/next frame [W-clip-wait, W-clip-zero, W-whole-flight-2].
-- hold becomes zero with a next frame available → show its picture and radius, copy its trail appearance when present, set its hold and advance next frame [W-clip-next, W-spawn-picture, W-whole-spawn, W-whole-heading-right, W-whole-heading-left, W-whole-flight-3, W-whole-contact-burst, W-clip-load-zero].
+- hold becomes zero with a next frame available → show its picture and radius, copy its trail
+  appearance when present, set its hold and advance next frame [W-clip-next, W-spawn-picture,
+  W-whole-spawn, W-whole-heading-right, W-whole-heading-left, W-whole-flight-3,
+  W-whole-contact-burst, W-clip-load-zero].
 - a displayed frame has Inactive trail appearance → preserve the earlier retained trail appearance [W-whole-impact-inactive, W-whole-reverse-slots].
 - hold becomes zero at ending RepeatFrom → show that named frame as above [W-clip-repeat].
 - hold becomes zero at ending Remove → EndingShot removes the slot [W-clip-remove].
-- checked: oracle (W-clip-wait, W-clip-zero, W-whole-flight-2, W-clip-next, W-spawn-picture, W-whole-spawn, W-whole-heading-right, W-whole-heading-left, W-whole-flight-3, W-whole-contact-burst, W-clip-repeat, W-clip-remove, W-whole-impact-inactive, W-clip-load-zero)
+- checked: oracle (W-clip-wait, W-clip-zero, W-whole-flight-2, W-clip-next, W-spawn-picture,
+  W-whole-spawn, W-whole-heading-right, W-whole-heading-left, W-whole-flight-3,
+  W-whole-contact-burst, W-clip-repeat, W-clip-remove, W-whole-impact-inactive,
+  W-clip-load-zero)
 
 
 ### BeamVisibility
@@ -416,11 +437,16 @@ Cells: x offset, y offset, hold, picture
 - params: launch base 256 in 1/256 px per update, flight acceleration 80 in 1/256 px per update squared.
 - switch: Fixed
 - first flying update → clear pending launch, set x speed to `word(low(left_whole) * 256 + high(camera_vertical_fraction) - 256)` and y speed to zero. Advance x by the signed speed with the same fixed-point addition as FlyingBeam. This is the first motion in the launch beat [W-missile-press, W-missile-drift].
-- later unconsumed flying update → subtract 80 from x speed with word wrapping and move by the new signed speed [W-missile-fly, W-missile-exhaust, W-missile-flight-wrap].
-- moved missile with signed `word(high(integer_x) - width_in_screens)` negative → ask World for one horizontal reaction at its integer centre and burst there if it Blocks [W-missile-fly, W-missile-block, W-missile-screen-high-inside].
-- A moved missile outside the width test skips the World request [W-missile-press, W-missile-no-grid-probe, W-missile-screen-high-outside].
+- later unconsumed flying update → subtract 80 from x speed with word wrapping and move by the
+  new signed speed [W-missile-fly, W-missile-exhaust, W-missile-flight-wrap].
+- moved missile with signed `word(high(integer_x) - width_in_screens)` negative → ask World for
+  one horizontal reaction at its integer centre and burst there if it Blocks [W-missile-fly,
+  W-missile-block, W-missile-screen-high-inside].
+- A moved missile outside the width test skips the World request [W-missile-press,
+  W-missile-no-grid-probe, W-missile-screen-high-outside].
 - several live shots → update in descending ShotSlot order and return surviving flying ordinary missile identities and whole X in that order after motion and clip changes [W-missile-candidate-order].
-- checked: oracle (W-missile-press, W-missile-drift, W-missile-fly, W-missile-exhaust, W-missile-block, W-missile-no-grid-probe, W-missile-candidate-order,
+- checked: oracle (W-missile-press, W-missile-drift, W-missile-fly, W-missile-exhaust,
+  W-missile-block, W-missile-no-grid-probe, W-missile-candidate-order,
   W-missile-screen-high-inside, W-missile-screen-high-outside, W-missile-flight-wrap)
 
 Use LeavingView after missile movement or a block burst. Use BeamPictures for the current
@@ -433,13 +459,18 @@ encounter's burst request.
 - summary: A stopped missile bursts at its own position.
 - params: damage 8 hit points, cooldown cap 20 updates.
 - switch: Fixed
-- flying missile receives a blocking contact or the encounter names its identity → turn that slot into an impact at the same position and keep its speeds, heading, displayed picture, radii and trail countdown. Set its damage to 8 and prime the start of the impact clip with hold 1. If signed `word(cooldown - 21)` is nonnegative, set cooldown to 20. Suppress impact sound in a cinematic [W-missile-block, W-missile-hit,
+- flying missile receives a blocking contact or the encounter names its identity → turn that
+  slot into an impact at the same position and keep its speeds, heading, displayed picture,
+  radii and trail countdown. Set its damage to 8 and prime the start of the impact clip with
+  hold 1. If signed `word(cooldown - 21)` is nonnegative, set cooldown to 20. Suppress impact
+  sound in a cinematic [W-missile-block, W-missile-hit,
   W-missile-burst-at-cap, W-missile-burst-above-cap, W-missile-burst-high-cap,
   W-missile-burst-high-retained].
 - burst from a block this update → show the first impact picture during this same update if the shot survives LeavingView [W-missile-block].
 - burst from the encounter after weapons update → retain the displayed flight picture through this cut, then show the first impact picture on the next weapons update [W-missile-hit, W-missile-locked].
 - A report naming a free, non-missile or already bursting slot leaves it unchanged [W-missile-stale-hit, W-missile-stale-impact, W-missile-stale-beam].
-- checked: oracle (W-missile-block, W-missile-hit, W-missile-locked, W-missile-stale-hit, W-missile-stale-impact, W-missile-stale-beam,
+- checked: oracle (W-missile-block, W-missile-hit, W-missile-locked, W-missile-stale-hit,
+  W-missile-stale-impact, W-missile-stale-beam,
   W-missile-burst-at-cap, W-missile-burst-above-cap, W-missile-burst-high-cap,
   W-missile-burst-high-retained)
 
@@ -448,10 +479,13 @@ encounter's burst request.
 - summary: A flying missile drops an exhaust puff every fourth update.
 - params: interval 4 updates and 18 puffs.
 - switch: Fixed
-- each unconsumed flying update → decrement the shot's trail countdown wrapping before it moves. At zero restore 4 and request a puff using the whole centre and previously displayed flight appearance [W-missile-exhaust, W-missile-press, W-missile-trail-wrap].
+- each unconsumed flying update → decrement the shot's trail countdown wrapping before it moves.
+  At zero restore 4 and request a puff using the whole centre and previously displayed flight
+  appearance [W-missile-exhaust, W-missile-press, W-missile-trail-wrap].
 - a puff request with space → choose the highest free exhaust position, place it at the reported centre plus the imported offset and prime its first picture for the next presentation visit [W-missile-exhaust, W-missile-draw-first].
 - all exhaust positions occupied → drop the puff request and keep the restored shot countdown [W-missile-exhaust-full].
-- checked: oracle (W-missile-exhaust, W-missile-press, W-missile-draw-first, W-missile-exhaust-full, W-missile-trail-wrap)
+- checked: oracle (W-missile-exhaust, W-missile-press, W-missile-draw-first,
+  W-missile-exhaust-full, W-missile-trail-wrap)
 
 ### CinematicMissilePictures
 - kind: Timing
