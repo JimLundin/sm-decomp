@@ -8,7 +8,6 @@ use serde::{Deserialize, Serialize};
 const BLOCK_PIXELS: u16 = 16;
 const BLOCKS_PER_SCREEN: u16 = 16;
 const MAX_GRID_DIMENSION: u16 = 255;
-const MAX_CONTACT_CELLS: u16 = 16;
 const MAX_SAFE_RADIUS: u8 = 120;
 const SPEED_UNITS_PER_PIXEL: u32 = 256;
 const MAX_SPEED_MAGNITUDE: u32 = 32768;
@@ -94,15 +93,13 @@ impl QuietBeamWorld {
         &self,
         centre: types::Pair<u16>,
     ) -> Result<beam::ContactResponse, ProductionFault> {
-        let row = centre.y / BLOCK_PIXELS;
-        let column = centre.x / BLOCK_PIXELS;
-        if row >= self.height || column >= self.width {
-            return Err(unsupported(Unsupported::BeamContinuation));
-        }
-        self.response(row, column)
+        self.response(centre.y / BLOCK_PIXELS, centre.x / BLOCK_PIXELS)
     }
 
     fn response(&self, row: u16, column: u16) -> Result<beam::ContactResponse, ProductionFault> {
+        if row >= self.height || column >= self.width {
+            return Err(unsupported(Unsupported::BeamContinuation));
+        }
         let cell = usize::from(row)
             .checked_mul(usize::from(self.width))
             .and_then(|start| start.checked_add(usize::from(column)))
@@ -203,33 +200,30 @@ fn largest_radius(content: &PowerContent) -> types::Pair<beam::Radius> {
         )
 }
 
-fn validate_geometry(
+fn validate_coverage(
     state: &beam::State,
-    input: &beam::UpdateInput,
     world: &QuietBeamWorld,
-    geometry: BeamGeometry,
+    coverage: BeamCoverage,
 ) -> Result<(), ProductionFault> {
-    world.validate_room(input.room)?;
-    let BeamGeometry {
+    let BeamCoverage {
         largest,
         acceleration,
-    } = geometry;
-    for shot in state.slots.values() {
-        if let Some(body) = shot.body() {
-            let radius = types::Pair {
-                x: beam::Radius(largest.x.0.max(body.radius.x.0)),
-                y: beam::Radius(largest.y.0.max(body.radius.y.0)),
-            };
-            world.envelope(
-                types::Pair {
-                    x: body.position.x.integer(),
-                    y: body.position.y.integer(),
-                },
-                radius,
-                travel(body.speed, acceleration),
-            )?;
-        }
+    } = coverage;
+    for body in state.slots.values().filter_map(beam::ShotState::body) {
+        let radius = types::Pair {
+            x: beam::Radius(largest.x.0.max(body.radius.x.0)),
+            y: beam::Radius(largest.y.0.max(body.radius.y.0)),
+        };
+        world.envelope(body.centre(), radius, travel(body.speed, acceleration))?;
     }
+    Ok(())
+}
+
+fn validate_muzzle(
+    input: &beam::UpdateInput,
+    world: &QuietBeamWorld,
+    coverage: BeamCoverage,
+) -> Result<(), ProductionFault> {
     if input.mode == types::weapons::UpdateMode::CannonAndShots
         && input.clock.running()
         && input.cannon.is_firing()
@@ -237,10 +231,10 @@ fn validate_geometry(
     {
         world.envelope(
             centre.0,
-            largest,
+            coverage.largest,
             travel(
                 beam::inherited_motion(heading, input.inheritance),
-                acceleration,
+                coverage.acceleration,
             ),
         )?;
     }
@@ -248,55 +242,37 @@ fn validate_geometry(
 }
 
 #[derive(Clone, Copy)]
-struct BeamGeometry {
+struct BeamCoverage {
     largest: types::Pair<beam::Radius>,
     acceleration: beam::BeamSpeed,
 }
 
-struct CandidateWorld<'a> {
-    geometry: &'a QuietBeamWorld,
-    fault: Option<ProductionFault>,
-}
+impl beam::World for &QuietBeamWorld {
+    type Refusal = ProductionFault;
 
-impl beam::World for CandidateWorld<'_> {
     fn contact_point(
         &mut self,
         _slot: beam::ShotSlot,
         _centre: types::Pair<u16>,
-    ) -> beam::ContactResponse {
-        self.fault
-            .get_or_insert_with(|| unsupported(Unsupported::BeamContinuation));
-        beam::ContactResponse::Passes
+    ) -> Result<beam::ContactResponse, ProductionFault> {
+        Err(unsupported(Unsupported::BeamContinuation))
     }
 
-    fn contact_cell(&mut self, contact: &beam::Contact, ordinal: u16) -> beam::ContactResponse {
-        let start = contact.perpendicular_start >> 4;
-        let perpendicular = start.checked_add(ordinal);
-        let along = contact.leading_boundary >> 4;
+    fn contact_cell(
+        &mut self,
+        contact: &beam::Contact,
+        ordinal: u16,
+    ) -> Result<beam::ContactResponse, ProductionFault> {
+        let perpendicular = (contact.perpendicular_start / BLOCK_PIXELS)
+            .checked_add(ordinal)
+            .filter(|_| ordinal < contact.cell_count)
+            .ok_or_else(|| unsupported(Unsupported::BeamContinuation))?;
+        let along = contact.leading_boundary / BLOCK_PIXELS;
         let (row, column) = match contact.axis {
-            beam::Axis::Horizontal => (perpendicular, Some(along)),
-            beam::Axis::Vertical => (Some(along), perpendicular),
+            beam::Axis::Horizontal => (perpendicular, along),
+            beam::Axis::Vertical => (along, perpendicular),
         };
-        if ordinal >= contact.cell_count || contact.cell_count > MAX_CONTACT_CELLS {
-            self.fault
-                .get_or_insert_with(|| unsupported(Unsupported::BeamContinuation));
-            return beam::ContactResponse::Passes;
-        }
-        let coordinates = row
-            .filter(|&row| row < self.geometry.height)
-            .zip(column.filter(|&column| column < self.geometry.width));
-        let Some((row, column)) = coordinates else {
-            self.fault
-                .get_or_insert_with(|| unsupported(Unsupported::BeamContinuation));
-            return beam::ContactResponse::Passes;
-        };
-        match self.geometry.response(row, column) {
-            Ok(response) => response,
-            Err(fault) => {
-                self.fault.get_or_insert(fault);
-                beam::ContactResponse::Passes
-            }
-        }
+        self.response(row, column)
     }
 }
 
@@ -365,28 +341,26 @@ fn update(
     content: &PowerContent,
     rules: beam::Rules,
 ) -> Result<Vec<beam::Event>, ProductionFault> {
-    let Opportunity { input, world, .. } = shot;
-    let geometry = BeamGeometry {
+    let Opportunity {
+        input, mut world, ..
+    } = shot;
+    let coverage = BeamCoverage {
         largest: largest_radius(content),
         acceleration: rules.acceleration,
     };
     content
         .validate_state(state)
         .map_err(ProductionFault::Weapons)?;
-    validate_geometry(state, input, world, geometry)?;
-    let mut candidate_world = CandidateWorld {
-        geometry: world,
-        fault: None,
-    };
-    let events =
-        beam::BeamTurn::new(input, content.model(), rules, &mut candidate_world).update(state);
-    if let Some(fault) = candidate_world.fault {
-        return Err(fault);
-    }
+    world.validate_room(input.room)?;
+    validate_coverage(state, world, coverage)?;
+    validate_muzzle(input, world, coverage)?;
+    let events = beam::BeamTurn::new(input, content.model(), rules, &mut world)
+        .update(state)
+        .map_err(beam::ContactRefusal::into_reason)?;
     content
         .validate_state(state)
         .map_err(ProductionFault::Weapons)?;
-    validate_geometry(state, input, world, geometry)?;
+    validate_coverage(state, world, coverage)?;
     Ok(events)
 }
 

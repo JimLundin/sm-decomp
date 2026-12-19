@@ -138,13 +138,12 @@ impl PreparedInput {
         stock: Stock,
         content: &missiles::Content,
     ) -> Result<missiles::Prepared, Fault> {
-        let mut world = Contacts::Quiet;
-        let prepared = missiles::prepare(
+        let mut world = NoTerrain;
+        missiles::prepare(
             content.turn(&self.update, w1::Rules::REFERENCE, &mut world),
             &actor.shots,
             self.supply(stock, actor),
-        );
-        world.accept(prepared)
+        )
     }
 
     pub(super) fn continue_release(
@@ -153,10 +152,9 @@ impl PreparedInput {
         (actor, stock): (&rooms::Actor, Stock),
         content: &missiles::Content,
     ) -> Result<missiles::Prepared, Fault> {
-        let mut world = Contacts::Quiet;
+        let mut world = NoTerrain;
         let turn = content.turn(&self.update, w1::Rules::REFERENCE, &mut world);
-        let prepared = spaced.prepare(turn, self.supply(stock, actor));
-        world.accept(prepared)
+        spaced.prepare(turn, self.supply(stock, actor))
     }
 
     const fn supply(&self, stock: Stock, actor: &rooms::Actor) -> w1::MissileSupply {
@@ -164,28 +162,20 @@ impl PreparedInput {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Contacts {
-    Quiet,
-    Requested,
-}
+#[derive(Clone, Copy)]
+struct NoTerrain;
 
-impl Contacts {
-    fn accept(self, prepared: missiles::Prepared) -> Result<missiles::Prepared, Fault> {
-        if self == Self::Requested {
-            return Err(Fault::IntroShotContact);
-        }
-        Ok(prepared)
-    }
-}
+impl w1::World for NoTerrain {
+    type Refusal = Fault;
 
-impl w1::World for Contacts {
-    fn contact_cell(&mut self, _: &w1::Contact, _: u16) -> w1::ContactResponse {
-        *self = Self::Requested;
-        w1::ContactResponse::Passes
+    fn contact_cell(&mut self, _: &w1::Contact, _: u16) -> Result<w1::ContactResponse, Fault> {
+        Err(Fault::IntroShotContact)
     }
-    fn contact_point(&mut self, _: w1::ShotSlot, _: types::Pair<u16>) -> w1::ContactResponse {
-        *self = Self::Requested;
-        w1::ContactResponse::Passes
+    fn contact_point(
+        &mut self,
+        _: w1::ShotSlot,
+        _: types::Pair<u16>,
+    ) -> Result<w1::ContactResponse, Fault> {
+        Err(Fault::IntroShotContact)
     }
 }

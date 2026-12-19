@@ -113,16 +113,19 @@ impl SpacedRelease {
         Self { state, turn }
     }
 
-    pub(super) fn prepare(
+    pub(super) fn prepare<W: w1::World>(
         mut self,
-        turn: w1::IntroFightTurn<'_, impl w1::World>,
+        turn: w1::IntroFightTurn<'_, W>,
         supply: w1::MissileSupply,
-    ) -> Prepared {
-        let output = self.turn.continue_release(turn, &mut self.state, supply);
-        Prepared {
+    ) -> Result<Prepared, W::Refusal> {
+        let output = self
+            .turn
+            .continue_release(turn, &mut self.state, supply)
+            .map_err(w1::ContactRefusal::into_reason)?;
+        Ok(Prepared {
             state: self.state,
             output,
-        }
+        })
     }
 }
 
@@ -150,15 +153,16 @@ impl Content {
     }
 }
 
-#[must_use]
-pub fn prepare(
-    turn: w1::IntroFightTurn<'_, impl w1::World>,
+pub fn prepare<W: w1::World>(
+    turn: w1::IntroFightTurn<'_, W>,
     state: &w1::State,
     supply: w1::MissileSupply,
-) -> Prepared {
+) -> Result<Prepared, W::Refusal> {
     let mut state = state.clone();
-    let output = turn.update(&mut state, supply);
-    Prepared { state, output }
+    let output = turn
+        .update(&mut state, supply)
+        .map_err(w1::ContactRefusal::into_reason)?;
+    Ok(Prepared { state, output })
 }
 
 impl Prepared {
