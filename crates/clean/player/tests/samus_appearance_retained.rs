@@ -224,10 +224,16 @@ fn the_appearance_state_saves_all_it_remembers() {
 
 #[test]
 fn restored_laps_cannot_bypass_the_positive_range() {
-    let text =
-        "stage = 'Stage0'\n[progress]\nstep = 0\ntime_left = 0\n[laps_left]\nWithBooster = 0\n";
+    let animation = on_contact(BoostStage::Stage0, LapsLeft::WithBooster(Laps::ONE));
+    let text = toml::to_string(&animation).expect("expected her animation to save");
+    assert_eq!(
+        toml::from_str::<Animation>(&text).expect("expected one lap to restore"),
+        animation,
+    );
+    let zero_laps = text.replacen("WithBooster = 1", "WithBooster = 0", 1);
+    assert_ne!(zero_laps, text, "expected one lap saved: {text}");
     assert!(
-        toml::from_str::<Animation>(text).is_err(),
+        toml::from_str::<Animation>(&zero_laps).is_err(),
         "expected a restored 0 laps with the booster refused"
     );
     assert_eq!(Laps::new(0), None, "expected 0 laps refused");
