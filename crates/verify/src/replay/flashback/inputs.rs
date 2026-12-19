@@ -130,10 +130,7 @@ impl Inputs {
         }
         Ok(Self {
             background_y: RoomBackgroundY(word(handoff, 0x1997).cast_signed()),
-            tape: CutTape {
-                first,
-                values: Vec::new(),
-            },
+            tape: CutTape::new(first, Vec::new()),
         })
     }
 
@@ -171,7 +168,7 @@ impl Inputs {
             }),
             CutEnd::Unfinished => None,
         };
-        self.tape.values.push(Input { work, camera });
+        self.tape.push(Input { work, camera });
         Ok(())
     }
 

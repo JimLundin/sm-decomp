@@ -119,14 +119,8 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     .map_err(|_| data_failure(None, "discovery production admission"))?;
     Ok(readers::AdmittedCase {
         production,
-        inputs: readers::InputReader::Discovery(CutTape {
-            first,
-            values: inputs,
-        }),
-        expected: readers::ExpectedReader::RecordedCuts(CutTape {
-            first,
-            values: expected,
-        }),
+        inputs: readers::InputReader::Discovery(CutTape::new(first, inputs)),
+        expected: readers::ExpectedReader::RecordedCuts(CutTape::new(first, expected)),
         actual: readers::ActualReader::Discovery,
         schedule: window.cuts.collect(),
     })

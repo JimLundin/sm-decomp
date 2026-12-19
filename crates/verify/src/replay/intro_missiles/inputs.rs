@@ -119,10 +119,7 @@ impl Inputs {
             demo,
             elapsed: 0,
             grid,
-            tape: CutTape {
-                first,
-                values: Vec::new(),
-            },
+            tape: CutTape::new(first, Vec::new()),
         }
     }
 
@@ -140,7 +137,7 @@ impl Inputs {
         } else {
             None
         };
-        self.tape.values.push(Cut { work, drawing });
+        self.tape.push(Cut { work, drawing });
         Ok(())
     }
 

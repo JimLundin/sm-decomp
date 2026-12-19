@@ -6,7 +6,7 @@ use super::readers::{
     ActualReader, AdmittedCase, CutTape, ExpectedCut, ExpectedReader, InputReader,
 };
 use super::result::Outcome;
-use super::{Sources, appearance, data_failure, health_tail, movement, production_failure};
+use super::{Sources, appearance, data_failure, health_tail, movement};
 use crate::source::{self, WramWord};
 use ::rooms::intro_rooms::state::{CollisionGrid, GridSize};
 use core::num::Wrapping;
@@ -18,8 +18,7 @@ use data::assets::samus::{
 use data::level::{Block, cell};
 use data::pose::PoseId;
 use game::production::{
-    Production, ProductionOutputs, Rules, SceneContent, SceneFrame, Selection as Systems, System,
-    played::intro_rooms as rooms,
+    Production, Rules, SceneContent, Selection as Systems, System, played::intro_rooms as rooms,
 };
 
 use hud::{Ammo, Selectable, Selection};
@@ -29,29 +28,6 @@ use projectiles as beam;
 use types::{Pair, Position};
 
 const ACTOR_FIELDS: usize = 18;
-
-pub(crate) struct Inputs {
-    first: u64,
-    setup: rooms::Opportunity,
-    completion: rooms::Opportunity,
-}
-
-impl Inputs {
-    pub(crate) fn advance(
-        &self,
-        production: &mut Production,
-        cut: u64,
-    ) -> Result<ProductionOutputs, Outcome> {
-        let input = if cut == self.first {
-            self.setup
-        } else {
-            self.completion
-        };
-        production
-            .advance(SceneFrame::IntroRooms(input).into())
-            .map_err(|fault| production_failure(cut, fault))
-    }
-}
 
 fn expected(record: &oracle_record::FrameRecord) -> Result<ExpectedCut, Outcome> {
     let wram = &record.wram;
@@ -153,15 +129,11 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         production,
         actual: ActualReader::IntroRooms { missiles },
         schedule: Vec::from([first, last]),
-        inputs: InputReader::IntroRooms(Inputs {
+        inputs: InputReader::IntroRooms(CutTape::new(first, vec![setup, completion])),
+        expected: ExpectedReader::RecordedCuts(CutTape::new(
             first,
-            setup,
-            completion,
-        }),
-        expected: ExpectedReader::RecordedCuts(CutTape {
-            first,
-            values: Vec::from([expected(&pending)?, expected(&done)?]),
-        }),
+            Vec::from([expected(&pending)?, expected(&done)?]),
+        )),
     })
 }
 

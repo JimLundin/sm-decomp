@@ -5,10 +5,10 @@ pub(crate) mod standing;
 use super::borrowed::escape::Origin;
 use super::index::{Case, Start};
 use super::readers::{
-    ActualReader, AdmittedCase, ExpectedCut, ExpectedReader, InputReader, Tape, record,
+    ActualReader, AdmittedCase, CutTape, ExpectedCut, ExpectedReader, InputReader, record,
 };
 use super::{Sources, data_failure, production_failure, result::Outcome};
-use game::production::{self, Production, ProductionOutputs, blackout};
+use game::production::{self, Production, blackout};
 #[cfg(test)]
 use import::rom::Rom;
 pub(crate) use observe::actual;
@@ -48,18 +48,6 @@ pub(crate) enum Elevator {
 
 fn standing_body(case: &Case) -> bool {
     case.rules.iter().any(|rule| rule == standing::RULE)
-}
-
-impl Tape<blackout::Cut> {
-    pub(crate) fn advance(
-        &self,
-        production: &mut Production,
-        cut: u64,
-    ) -> Result<ProductionOutputs, Outcome> {
-        production
-            .advance(game::production::SceneFrame::Blackout(*self.at(cut)?).into())
-            .map_err(|why| production_failure(cut, why))
-    }
 }
 
 fn origin(case: &Case, record: &oracle_record::FrameRecord) -> Result<Origin, Outcome> {
@@ -175,8 +163,8 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     Ok(AdmittedCase {
         production,
         schedule,
-        inputs: InputReader::Blackout(Tape::new(first, inputs)),
-        expected: ExpectedReader::Blackout(Tape::new(first, expected)),
+        inputs: InputReader::Blackout(CutTape::new(first, inputs)),
+        expected: ExpectedReader::RecordedCuts(CutTape::new(first, expected)),
         actual: if body {
             ActualReader::StandingBody
         } else {
