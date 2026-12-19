@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 
+use player::intro_turns::EntryLock;
 use scenes::playback::{
     CrossfadeCount, DemoPad, Handoff, PadAction, PadHold, PadSample, ScenePad, ScenePhase,
     SceneStart, TimelinePlace, TimelineProgress, TurnReadings, WholeX, play_turn,
@@ -395,6 +396,22 @@ fn every_vector_passes() {
     let vectors = vectors();
     let failures: Vec<String> = vectors.iter().flat_map(|v| run(v, &invented)).collect();
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn only_battle_locked_enters_with_locked_controls() {
+    let start = TimelinePlace::at_start();
+    let unlocked = [
+        ScenePhase::Off,
+        ScenePhase::Battle(start),
+        ScenePhase::Approach(start),
+        ScenePhase::Watch(start),
+        ScenePhase::Released,
+    ];
+    for phase in unlocked {
+        assert_eq!(phase.entry_lock(), EntryLock::Unlocked, "{phase:?}");
+    }
+    assert_eq!(ScenePhase::BattleLocked.entry_lock(), EntryLock::Locked);
 }
 
 #[test]
