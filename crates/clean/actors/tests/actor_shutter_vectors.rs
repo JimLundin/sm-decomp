@@ -343,12 +343,43 @@ fn a_shutter_leaves_the_ceres_entries_their_order_and_capacity() {
     let mut held_with = StationActors::empty();
     let ceres_without = answer_population(&without, CALM, &mut held_without, &colour_sets());
     let ceres_with = answer_population(&with, CALM, &mut held_with, &colour_sets());
-    assert_eq!(ceres_with, ceres_without);
+    assert_eq!(ceres_with.placed, ceres_without.placed);
+    assert_eq!(ceres_with.station, ceres_without.station);
+    assert_eq!(ceres_with.answer, ceres_without.answer);
     assert_eq!(held_with, held_without);
-    let shutters = admit_supplementary(&with).expect("one Shutter is admitted");
-    assert_eq!(seen(&shutters), Seen::Shutter(ShutterState::Closed));
-    let ceres_only = admit_supplementary(&without).expect("no Shutter is admitted");
-    assert_eq!(seen(&ceres_only), Seen::Unplaced(Unplaced::Empty));
+    assert_eq!(
+        seen(&ceres_with.supplementary),
+        Seen::Shutter(ShutterState::Closed)
+    );
+    assert_eq!(
+        seen(&ceres_without.supplementary),
+        Seen::Unplaced(Unplaced::Empty)
+    );
+}
+
+#[test]
+fn only_an_admitted_population_replaces_the_held_roster() {
+    use actors::FamiliesAnswer;
+
+    let door = ActorFamily::Ceres(CeresEntry::Door(DoorEntry::Door(Side::Left)));
+    let sets = colour_sets();
+    let mut held = StationActors::empty();
+    let live = answer_population(&mixed(&[door, SHUTTER]), CALM, &mut held, &sets);
+    let before = held.clone();
+    assert_eq!(before.occupied().count(), 1);
+    assert_eq!(
+        seen(&live.supplementary),
+        Seen::Shutter(ShutterState::Closed)
+    );
+
+    let refused = answer_population(&mixed(&[SHUTTER, SHUTTER]), CALM, &mut held, &sets);
+    assert_eq!(refused.answer, FamiliesAnswer::Unsupported);
+    assert_eq!(held, before);
+
+    let cleared = answer_population(&mixed(&[]), CALM, &mut held, &sets);
+    assert!(matches!(cleared.answer, FamiliesAnswer::Reply(_)));
+    assert_eq!(held, StationActors::empty());
+    assert_eq!(cleared.supplementary, SupplementaryActors::empty());
 }
 
 #[test]

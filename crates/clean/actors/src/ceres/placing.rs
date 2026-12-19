@@ -13,7 +13,7 @@ use crate::ceres::shaft_overlay::{OverlayPlacement, place_shaft_overlay};
 use crate::ceres::station::{ColourSet, DoorColours, DoorOwner, Stage};
 use crate::ceres::steam::{MountedVent, Vent};
 use crate::colour::ColourRun;
-use crate::population::exchange::{FamiliesAnswer, FamilyEntry, PopulationReply};
+use crate::population::exchange::{FamilyEntry, PopulationReply};
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct PopulationColourSets {
@@ -58,11 +58,11 @@ pub enum PlacedActor {
     Ridley(Box<RidleyPlacing>),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CeresPlacing {
+pub(crate) struct CeresPlacing {
+    pub actors: StationActors,
     pub placed: Vec<PlacedActor>,
     pub station: StationProgress,
-    pub answer: FamiliesAnswer,
+    pub reply: PopulationReply,
 }
 
 struct Placing<'s> {
@@ -75,12 +75,11 @@ struct Placing<'s> {
     colours: Vec<ColourRun>,
 }
 
-pub fn place_population(
+pub(crate) fn place_population(
     entries: &[FamilyEntry<CeresEntry>],
     (station, random): (StationProgress, RandomNumber),
-    held: &mut StationActors,
     sets: &PopulationColourSets,
-) -> CeresPlacing {
+) -> Option<CeresPlacing> {
     let overlay_entry = entries
         .iter()
         .find(|given| given.entry == CeresEntry::Door(DoorEntry::Overlay));
@@ -93,39 +92,31 @@ pub fn place_population(
         placed: Vec::new(),
         colours: Vec::new(),
     };
-    let unsupported = CeresPlacing {
-        placed: Vec::new(),
-        station,
-        answer: FamiliesAnswer::Unsupported,
-    };
     for &given in entries {
-        if placing.place(given).is_none() {
-            return unsupported;
-        }
+        placing.place(given)?;
     }
     let roster = placing
         .placed
         .iter()
         .map(PlacedActor::station_actor)
         .collect();
-    if held.replace(roster).is_err() {
-        return unsupported;
-    }
+    let actors = StationActors::new(roster).ok()?;
     let music = placing
         .placed
         .iter()
         .filter_map(PlacedActor::music)
         .cloned()
         .collect();
-    CeresPlacing {
+    Some(CeresPlacing {
+        actors,
         placed: placing.placed,
         station: placing.station,
-        answer: FamiliesAnswer::Reply(PopulationReply {
+        reply: PopulationReply {
             colours: placing.colours,
             draws: placing.draws,
             music,
-        }),
-    }
+        },
+    })
 }
 
 impl PlacedActor {

@@ -10,7 +10,10 @@ use actors::ceres::{
     WarningHandoff, WarningTurn,
 };
 use actors::slots::Slot;
-use actors::{ActorFamily, FamiliesAnswer, Population, PopulationEntry, answer_population};
+use actors::{
+    ActorFamily, FamiliesAnswer, Population, PopulationEntry, PopulationScope, SupplementaryEntry,
+    answer_population, take_population_turn,
+};
 use enum_map::enum_map;
 use render::{ActorOwner, SeenColours};
 use serde::{Deserialize, Serialize};
@@ -299,6 +302,111 @@ fn neither_wall_joins_when_one_slot_is_free() {
             .collect()
     };
     assert_eq!(kinds(&actors), kinds(&before));
+}
+
+#[test]
+fn wall_arrival_and_the_next_warning_turn_agree_through_restore() {
+    for (count, admitted) in [(30, Some(walls())), (31, None), (32, None)] {
+        let mut live = StationActors::new(roster(Some(RIDLEY), count - 1)).unwrap();
+        let restore = |actors: &StationActors| {
+            toml::from_str::<StationActors>(&toml::to_string(actors).unwrap()).unwrap()
+        };
+        let mut resumed = restore(&live);
+        let join = |actors: &mut StationActors| {
+            let mut own = Offers {
+                walls: Some(walls()),
+                ..Offers::default()
+            };
+            actors.take_turns(
+                &start(WarningHandoff::Waiting),
+                &mut own,
+                (|number| number, &Rules::default()),
+            )
+        };
+        let frame = join(&mut live);
+        assert_eq!(join(&mut resumed), frame);
+        assert_eq!(resumed, live);
+        assert_eq!(frame.turns.len(), count);
+        assert_eq!(frame.turns.first().and_then(|turn| turn.placed), admitted);
+        assert_eq!(frame.goal.is_some(), admitted.is_some());
+        let mut restored = restore(&live);
+        let mut next = Offers::default();
+        let expected = advance(&mut live, &mut next, WarningHandoff::Ready);
+        assert_eq!(next.heads, [HeadActor::Warning]);
+        assert_eq!(
+            expected,
+            ascending(if admitted.is_some() {
+                STATION_SLOTS
+            } else {
+                count
+            })
+        );
+        for actors in [&mut resumed, &mut restored] {
+            let mut own = Offers::default();
+            assert_eq!(advance(actors, &mut own, WarningHandoff::Ready), expected);
+            assert_eq!(own.heads, next.heads);
+            assert_eq!(*actors, live);
+        }
+    }
+}
+
+#[test]
+fn a_mixed_population_combines_starting_boxes_only_on_an_ordinary_room_turn() {
+    let mut entries = population([DOOR_ENTRY]);
+    let shutter = Pair {
+        x: Wrapping(0x80),
+        ..PLACE
+    };
+    entries.entries.insert(
+        0,
+        PopulationEntry {
+            family: ActorFamily::Supplementary(SupplementaryEntry::Shutter),
+            place: shutter,
+        },
+    );
+    let mut actors = StationActors::empty();
+    let placed = answer_population(&entries, CALM, &mut actors, &colour_sets());
+    let ordinary = FrameStart {
+        presence: HerPresence::InTheRoom,
+        ..start(WarningHandoff::Waiting)
+    };
+    let passage = start(WarningHandoff::Waiting);
+    let run = |start, scope| {
+        take_population_turn(
+            (&mut actors.clone(), &placed.supplementary),
+            (start, scope),
+            &mut Offers::default(),
+            (|number| number, &Rules::default()),
+        )
+    };
+
+    let room = run(&ordinary, PopulationScope::Room);
+    assert_eq!(room.station.turns.len(), 1);
+    assert_eq!(room.station.blocking.len(), 1);
+    assert_eq!(
+        room.blocking
+            .iter()
+            .map(|box_| box_.centre)
+            .collect::<Vec<_>>(),
+        [PLACE, shutter]
+    );
+    assert_eq!(room.sounds.len(), 1);
+    assert!(room.supplementary.unwrap().blocking().is_empty());
+    assert_eq!(placed.supplementary.blocking().len(), 1);
+
+    let during_passage = run(&passage, PopulationScope::Room);
+    assert_eq!(during_passage.blocking, during_passage.station.blocking);
+    assert!(during_passage.sounds.is_empty());
+    assert_eq!(
+        during_passage.supplementary.as_ref(),
+        Some(&placed.supplementary)
+    );
+
+    let flyby = run(&ordinary, PopulationScope::RidleyFlyby);
+    assert_eq!(flyby.station, room.station);
+    assert_eq!(flyby.blocking, flyby.station.blocking);
+    assert!(flyby.sounds.is_empty());
+    assert_eq!(flyby.supplementary, None);
 }
 
 #[test]

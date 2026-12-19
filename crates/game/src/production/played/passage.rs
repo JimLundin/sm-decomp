@@ -3,8 +3,8 @@ use crate::production::played::room_video::RoomVideo;
 use crate::production::played::station::ActorFault;
 use crate::production::room_loading::{self, LoadFault};
 use crate::production::shaft_entry;
-use actors::answer_population;
-use actors::ceres::{CeresPlacing, PlacedActor, Stage, StationActors};
+use actors::ceres::{PlacedActor, Stage, StationActors};
+use actors::{PopulationPlacement, answer_population};
 use player::PlayerReport;
 use render::Palettes;
 use rooms::doors::{
@@ -518,11 +518,8 @@ pub fn load(
             rooms::ceres_setup::haze_colour(station.ridley),
             |population| {
                 let placed = answer_population(population, station, &mut held, ceres_colours);
-                let Ok(supplementary) = actors::admit_supplementary(population) else {
-                    return actors::FamiliesAnswer::Unsupported;
-                };
                 let answer = placed.answer.clone();
-                placing = Some((placed, supplementary));
+                placing = Some(placed);
                 answer
             },
         )
@@ -555,8 +552,8 @@ pub fn load(
     if let Some(destination) = taken.version {
         set_up(room, destination)?;
     }
-    if let Some((placing, supplementary)) = placing {
-        taken.placing(placing, (held, supplementary), &room.entry.view)?;
+    if let Some(placing) = placing {
+        taken.placing(placing, held, &room.entry.view)?;
     }
     Ok(taken)
 }
@@ -593,13 +590,13 @@ pub(super) struct Placed {
 impl Taken {
     fn placing(
         &mut self,
-        placing: CeresPlacing,
-        (actors, supplementary): (StationActors, actors::SupplementaryActors),
+        placing: PopulationPlacement,
+        actors: StationActors,
         view: &shaft_entry::View,
     ) -> Result<(), Fault> {
         let mut placed = Placed {
             actors,
-            supplementary,
+            supplementary: placing.supplementary,
             station: placing.station,
             vents: Vec::new(),
             ridley: None,

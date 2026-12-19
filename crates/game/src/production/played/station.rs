@@ -6,10 +6,11 @@ use actors::ceres::ceres_warning::WarningState;
 use actors::ceres::{
     ActorsFrame, CeresDoor, CeresRidley, FlybyRequests, FrameStart, HeadActor, Her, HerPresence,
     Lights, OverlayTurn, OwnTurns, PadAndCover, PlacedWalls, RidleyPlacing, RidleyRun, RidleyTurn,
-    RoomActor, ShownColours, Stage, StationActor, StationActors, StationProgress, Vent,
-    VentOrdinal, VentTurn, WarningTurn,
+    ShownColours, Stage, StationActor, StationActors, StationProgress, Vent, VentOrdinal, VentTurn,
+    WarningTurn,
 };
 use actors::slots::Slot;
+use actors::{PopulationFrame, PopulationScope, take_population_turn};
 pub(super) use play::PopulationHit as Contact;
 use play::{
     ContactGeometry, FrameStartBlocking, OwnerCandidate, PlayerPresence, PopulationEncounter,
@@ -186,7 +187,6 @@ pub(super) struct Enemies {
     pub(super) ridley_clock: Option<ActorClock>,
     pub(super) warning: Option<warning::Output>,
     pub(super) vents: Option<Vec<Vent>>,
-    contact: Option<Contact>,
     pub(super) deferred: Deferred,
     pub(super) shaft: Option<shaft::EscapeShaft>,
     pub(super) shaft_actors: Option<OverlayTurn>,
@@ -234,30 +234,16 @@ impl PopulationTurn for Population<'_> {
             presence: offer.view.presence,
             contact: contact.as_ref(),
         };
-        let mut enemies = self.state.enemies(
-            ((running, self.timing, position), self.clock, self.progress),
+        self.state.enemies(
+            (
+                (running, self.timing, position),
+                self.clock,
+                self.progress,
+                PopulationScope::Room,
+            ),
             (self.content, self.rules),
             (&mut inputs.random, &mut inputs.palette),
-        )?;
-        let supplementary = self
-            .state
-            .station
-            .supplementary
-            .after_station(running.her_presence(), enemies.frame.as_ref());
-        enemies.supplementary = Some(supplementary.candidate);
-        enemies.deferred.population_sounds = supplementary.deferred;
-        let hit = enemies.contact.take();
-        let deferred = core::mem::take(&mut enemies.deferred);
-        Ok(PopulationReceipt {
-            owner: OwnerCandidate {
-                candidate: enemies,
-                deferred,
-            },
-            encounter: PopulationEncounter {
-                hit,
-                blocking: FrameStartBlocking(supplementary.blocking),
-            },
-        })
+        )
     }
 }
 
@@ -294,7 +280,6 @@ impl Enemies {
             ridley_clock: None,
             warning: None,
             vents: None,
-            contact: None,
             deferred: Deferred::default(),
             shaft: None,
             shaft_actors: None,
@@ -399,14 +384,15 @@ impl super::State {
 
     fn enemies(
         &self,
-        ((running, timing, position), clock, progress): (
+        ((running, timing, position), clock, progress, scope): (
             (Running<'_>, Timing, Position),
             super::frame::State,
             &session::progress::Progress,
+            PopulationScope,
         ),
         (content, rules): (&Content, &Rules),
         (random, palette): (&mut shared_random::RandomSequence, &mut Palettes),
-    ) -> Result<Enemies, Fault> {
+    ) -> Result<PopulationReceipt<Enemies, Deferred>, Fault> {
         let station = &self.station;
         let mut actors = station.actors.clone();
         let warning_ready = station.ridley_warning_ready();
@@ -439,7 +425,17 @@ impl super::State {
             vents: station.vents.clone(),
             fault: None,
         };
-        let frame = actors.take_turns(&start, &mut turns, (|_| drawn, &rules.ceres));
+        let PopulationFrame {
+            station: frame,
+            supplementary,
+            blocking,
+            sounds,
+        } = take_population_turn(
+            (&mut actors, &station.supplementary),
+            (&start, scope),
+            &mut turns,
+            (|_| drawn, &rules.ceres),
+        );
         if let Some(fault) = turns.fault {
             return Err(fault);
         }
@@ -472,71 +468,45 @@ impl super::State {
             clock.advance(Participation::Ran);
             clock
         });
-        Ok(Enemies {
-            ridley: turns.ridley,
-            ridley_clock,
-            warning: turns.warning,
-            vents: Some(turns.vents),
-            shaft: turns.shaft,
-            shaft_actors: turns.overlay.filter(|_| station.escape_shaft.is_some()),
-            ..answered(actors, frame, quake, turns.lights)?
+        let hit = frame
+            .hit
+            .map(|hit| {
+                types::WholeEnergy::new(hit.worth)
+                    .map(|worth| Contact {
+                        hit: hit.hit,
+                        worth,
+                    })
+                    .ok_or(Fault::Actor(ActorFault::STATION_STATE))
+            })
+            .transpose()?;
+        let deferred = Deferred {
+            doors: frame.door_runs(&actors),
+            population_sounds: sounds,
+            lights: turns.lights,
+            steam_hit: frame.steam_hit(&actors),
+        };
+        Ok(PopulationReceipt {
+            owner: OwnerCandidate {
+                candidate: Enemies {
+                    actors: Some(actors),
+                    supplementary,
+                    frame: Some(frame),
+                    ridley: turns.ridley,
+                    ridley_clock,
+                    warning: turns.warning,
+                    vents: Some(turns.vents),
+                    shaft: turns.shaft,
+                    shaft_actors: turns.overlay.filter(|_| station.escape_shaft.is_some()),
+                    ..Enemies::none(quake)
+                },
+                deferred,
+            },
+            encounter: PopulationEncounter {
+                hit,
+                blocking: FrameStartBlocking(blocking),
+            },
         })
     }
-}
-
-fn answered(
-    actors: StationActors,
-    frame: ActorsFrame,
-    quake: effects::quake::State,
-    lights: Option<Lights>,
-) -> Result<Enemies, Fault> {
-    let doors = frame
-        .turns
-        .iter()
-        .filter_map(|turn| {
-            let door = turn.door?;
-            let StationActor::Room(RoomActor::Door(after)) = actors.get(turn.at)? else {
-                return None;
-            };
-            Some(actors::ceres::Run {
-                door: *after,
-                sound: door.sound,
-                shake: turn.shake,
-            })
-        })
-        .collect();
-    let contact = frame
-        .hit
-        .map(|hit| {
-            types::WholeEnergy::new(hit.worth)
-                .map(|worth| Contact {
-                    hit: hit.hit,
-                    worth,
-                })
-                .ok_or(Fault::Actor(ActorFault::STATION_STATE))
-        })
-        .transpose()?;
-    let steam_hit = frame
-        .hit
-        .filter(|hit| {
-            matches!(
-                actors.get(hit.by),
-                Some(StationActor::Room(RoomActor::Vent))
-            )
-        })
-        .map(|hit| hit.hit);
-    Ok(Enemies {
-        actors: Some(actors),
-        contact,
-        deferred: Deferred {
-            doors,
-            population_sounds: Vec::new(),
-            lights,
-            steam_hit,
-        },
-        frame: Some(frame),
-        ..Enemies::none(quake)
-    })
 }
 
 fn next_random(number: u16) -> u16 {
@@ -767,22 +737,26 @@ impl super::State {
         }
         let mut random = clock.drawn(passing.timing, passing.admitted.random);
         let mut palette = self.palette.clone();
-        let mut enemies = self.enemies(
-            (
+        let mut enemies = self
+            .enemies(
                 (
-                    Running {
-                        presence: PlayerPresence::Ordinary(ContactGeometry::Withheld),
-                        contact: None,
-                    },
-                    passing.timing,
-                    self.samus.movement.position,
+                    (
+                        Running {
+                            presence: PlayerPresence::Ordinary(ContactGeometry::Withheld),
+                            contact: None,
+                        },
+                        passing.timing,
+                        self.samus.movement.position,
+                    ),
+                    *clock,
+                    progress,
+                    PopulationScope::RidleyFlyby,
                 ),
-                *clock,
-                progress,
-            ),
-            (content, rules),
-            (&mut random, &mut palette),
-        )?;
+                (content, rules),
+                (&mut random, &mut palette),
+            )?
+            .owner
+            .candidate;
         let run = enemies
             .ridley
             .as_ref()

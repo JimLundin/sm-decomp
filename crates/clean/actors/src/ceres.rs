@@ -95,9 +95,7 @@ pub use look::AlternatingLook;
 pub use pad::{Cover, Pad, PadAndCover, PadAndCoverFigures, PadAndCoverStep, PadFigure};
 pub use pad_wait::PadWait;
 pub use phase::{Phase, Quarter, Wait};
-pub use placing::{
-    CeresOwners, CeresPlacing, PlacedActor, PopulationColourSets, RidleyRoomColours,
-};
+pub use placing::{CeresOwners, PlacedActor, PopulationColourSets, RidleyRoomColours};
 pub use puff::{Puff, PuffFigure, VentFacing};
 pub use ridley::{
     Boss, CeresRidley, Drawn, RidleyDrawing, RidleyFrame, RidleyPlacing, RidleyRun, ShakeStop,
