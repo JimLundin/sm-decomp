@@ -98,12 +98,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         compare(&a?.1, b?.1, "common prefix")?;
     }
     let before = Frame(start.checked_sub(1).ok_or("no predecessor cut")?);
-    let entry = *base
-        .entries()
-        .iter()
-        .find(|entry| entry.frame == before)
-        .ok_or("missing predecessor cut")?;
-    let mut expected = base.record(&entry)?;
+    let mut expected = base.record(before)?;
     expected.hits.clear();
     let mut raw = lsnes::blank();
     lsnes::decode(&std::fs::read(predecessor)?, &mut raw).map_err(|error| error.to_string())?;

@@ -642,7 +642,7 @@ fn corpus(arguments: &[String]) -> Result<i32, requests::RequestError> {
         if let (Some(writer), Some(lsnes)) = (watch.cached, lsnes) {
             let bytes = or_exit(
                 writer
-                    .finish(id, &crate::cache::Pins::of(row, lsnes))
+                    .finish(row, lsnes)
                     .map_err(|error| format!("{id}: cache: {error}")),
             );
             println!("  {id} cache: {} frames, {bytes} bytes", run.frames);

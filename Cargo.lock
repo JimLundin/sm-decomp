@@ -275,6 +275,7 @@ dependencies = [
  "serde",
  "sha2",
  "toml",
+ "winnow",
 ]
 
 [[package]]
