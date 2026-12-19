@@ -482,7 +482,7 @@ fn shaft_comparison_hides_only_the_first_colour_of_each_sprite_row() {
         let palette = start..start + CGRAM_BYTES;
         assert!(raw[palette.clone()].iter().all(|&byte| byte == value));
         let (rows, rest) = expected[palette].as_chunks_mut::<SET_BYTES>();
-        assert!(rest.is_empty());
+        assert_eq!(rest, []);
         for row in rows.iter_mut().skip(8) {
             row[..COLOUR_BYTES].fill(0);
         }
