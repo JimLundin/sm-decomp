@@ -1,4 +1,4 @@
-use super::Running;
+use super::{PopulationScope, Running};
 use crate::production::played::State;
 use crate::production::played::tests::{content, passing, play, rules, state};
 use crate::production::tests::fixtures;
@@ -215,11 +215,14 @@ fn the_shaft_door_reads_the_overlay_bursts_draw() {
                 ),
                 clock,
                 &session::progress::Progress::default(),
+                PopulationScope::Room,
             ),
             (&content, &rules()),
             (&mut random, &mut palette),
         )
-        .unwrap();
+        .unwrap()
+        .owner
+        .candidate;
     assert!(actors.shaft_actors.and_then(|turn| turn.burst).is_some());
     let shake = actors.quake.shake.unwrap();
     assert_eq!(shake.kind.reach, QuakeReach::Whole);

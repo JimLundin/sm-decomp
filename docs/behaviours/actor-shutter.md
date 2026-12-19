@@ -61,3 +61,9 @@ owner combines this family's geometry and offers through common channels.
   - A successful retry opens and queues one click. Restoring the post-turn
     checkpoint retains open state. The following ordinary turn is unblocked and
     requests no second click. [C-shutter-refusal-and-restore]
+
+## Source references
+
+- [src/population.rs](../../crates/clean/actors/src/population.rs)
+  - `ShutterPlacement` (`answer_population`)
+  - `ShutterOpens` (`take_population_turn`)

@@ -109,3 +109,6 @@ sequence. The Ceres family supplies eligibility and each turn's effects, includi
 - [src/effect.rs](../../crates/clean/actors/src/effect.rs)
   - `PlaceInASlot` (`EffectSlots::accept`)
   - `SlotsTakeTurns` (`EffectSlots::advance`)
+- [src/population.rs](../../crates/clean/actors/src/population.rs)
+  - `ReplaceRoomOccupants` (`answer_population`)
+  - `SlotsTakeTurns` (`take_population_turn`)

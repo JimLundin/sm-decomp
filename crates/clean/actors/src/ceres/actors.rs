@@ -279,6 +279,36 @@ impl ActorsFrame {
     pub fn colours(&self) -> impl Iterator<Item = &ShownColours> + '_ {
         self.turns.iter().flat_map(|turn| turn.colours.iter())
     }
+
+    #[must_use]
+    pub fn door_runs(&self, actors: &StationActors) -> Vec<Run> {
+        self.turns
+            .iter()
+            .filter_map(|turn| {
+                let door = turn.door?;
+                let StationActor::Room(RoomActor::Door(after)) = actors.get(turn.at)? else {
+                    return None;
+                };
+                Some(Run {
+                    door: *after,
+                    sound: door.sound,
+                    shake: turn.shake,
+                })
+            })
+            .collect()
+    }
+
+    #[must_use]
+    pub fn steam_hit(&self, actors: &StationActors) -> Option<Hit> {
+        self.hit
+            .filter(|hit| {
+                matches!(
+                    actors.get(hit.by),
+                    Some(StationActor::Room(RoomActor::Vent))
+                )
+            })
+            .map(|hit| hit.hit)
+    }
 }
 
 type Taken = Turned<StationActor, Vec<StationActor>>;

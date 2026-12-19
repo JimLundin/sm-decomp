@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use sound::Offer;
 use types::Hitbox;
 
-use crate::ceres::{ActorsFrame, HerPresence};
+use crate::ceres::HerPresence;
 use crate::population::exchange::{FamilyEntry, SupplementaryEntry, SupplementaryRefused};
 use crate::shutter::{Shutter, ShutterSlots};
 
@@ -48,21 +48,6 @@ impl SupplementaryActors {
         if let Some(candidate) = candidate {
             *self = candidate;
         }
-    }
-
-    #[must_use]
-    pub fn after_station(
-        &self,
-        presence: HerPresence,
-        station: Option<&ActorsFrame>,
-    ) -> SupplementaryTurn {
-        let mut turn = self.turn(presence);
-        let mut blocking = station
-            .map(|frame| frame.blocking.clone())
-            .unwrap_or_default();
-        blocking.append(&mut turn.blocking);
-        turn.blocking = blocking;
-        turn
     }
 
     pub fn occupants(&self) -> impl Iterator<Item = SupplementaryActor> + '_ {
