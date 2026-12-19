@@ -4,8 +4,8 @@ use crate::rom::{Lorom, RomAddress};
 use data::assets::art::{BlockLook, Cell, PaletteSet, ROW_COLOURS};
 use data::assets::tilesets::{BlockSource, SharedElements, TILESETS, Tileset, Tilesets};
 use data::assets::world::World;
-use data::id::TilesetId;
 use data::room::Area;
+use rooms::loader::TilesetId;
 
 use crate::world::tileset_index;
 

@@ -1,7 +1,7 @@
 use crate::content::loader;
 use data::assets::world::{self, ItemLighting, World};
 use rooms::doors::{DoorCell, ItemVisibility, Unlisted};
-use rooms::loader::{DoorwayPlan, LoaderContent, RoomVersion};
+use rooms::loader::{DoorwayPlan, LoaderContent, RoomId, RoomVersion};
 use session::progress::Version;
 use types::DoorwayId;
 
@@ -12,8 +12,8 @@ pub enum LoadFault {
     Content(loader::ContentFault),
     CameraRoom(camera::RoomError),
     Room(DoorwayId),
-    NotInWorld(data::id::RoomId),
-    DoorNotListed(data::id::RoomId),
+    NotInWorld(RoomId),
+    DoorNotListed(RoomId),
     Tileset,
     Refused(rooms::RoomLoadRefusal),
     Start,
@@ -24,7 +24,7 @@ pub enum LoadFault {
 
 pub fn door_cells(
     loader: &LoaderContent,
-    here: data::id::RoomId,
+    here: RoomId,
     cells: &tilemap::RoomCells,
     content: &tilemap::RoomContent,
 ) -> Result<Vec<DoorCell>, LoadFault> {
@@ -36,7 +36,7 @@ pub fn door_cells(
     )
 }
 
-pub fn items_dark(world: &World, here: data::id::RoomId) -> Result<ItemVisibility, LoadFault> {
+pub fn items_dark(world: &World, here: RoomId) -> Result<ItemVisibility, LoadFault> {
     let room = world.room(here).ok_or(LoadFault::NotInWorld(here))?;
     Ok((room.item_lighting == ItemLighting::Dark).into())
 }
@@ -69,7 +69,7 @@ pub fn arrival(world: &World, through: DoorwayId) -> Result<rooms::doors::Arriva
 
 #[must_use]
 pub fn version(world: &World, destination: RoomVersion) -> Option<&world::Version> {
-    let room = world.room(data::id::RoomId(destination.room.0))?;
+    let room = world.room(destination.room)?;
     let place = match destination.version {
         Version::Conditional(place) => place,
         Version::Default => room.conditional.len(),

@@ -1,6 +1,6 @@
 use crate::rom::RomAddress;
 use crate::room::StateIndex;
-use data::id::RoomId;
+use rooms::loader::RoomId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum StatePart {

@@ -108,7 +108,7 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
     let carry = Carry {
         room: Room {
             placement: landing_site::Placement {
-                room: data::id::RoomId(0),
+                room: rooms::loader::RoomId(0),
                 camera: [0; 2],
                 samus: [0; 2],
             },

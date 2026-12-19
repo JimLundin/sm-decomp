@@ -40,7 +40,7 @@ pub enum ContentFault {
     FlashbackRoom,
 }
 
-pub type RoomOf = fn(RoomKey) -> Option<data::id::RoomId>;
+pub type RoomOf = fn(RoomKey) -> Option<RoomId>;
 
 pub fn loader_content(
     rooms: &Rooms,
@@ -51,12 +51,12 @@ pub fn loader_content(
     let mut plans = rooms
         .world
         .rooms()
-        .map(|room| Ok((RoomId(room.id.0), room_plan(room, rooms, &slope_shapes)?)))
+        .map(|room| Ok((room.id, room_plan(room, rooms, &slope_shapes)?)))
         .collect::<Result<BTreeMap<_, _>, ContentFault>>()?;
     let mut named_starts = EnumMap::default();
     for place in &rooms.starts.places {
-        let Some((room, plan)) = room_of(place.room)
-            .and_then(|room| plans.get_mut(&RoomId(room.0)).map(|plan| (room, plan)))
+        let Some((room, plan)) =
+            room_of(place.room).and_then(|room| plans.get_mut(&room).map(|plan| (room, plan)))
         else {
             continue;
         };
@@ -64,7 +64,7 @@ pub fn loader_content(
             u16::try_from(plan.start_places.len()).map_err(|_| ContentFault::StartPlace)?;
         plan.start_places.push(start_place(place));
         let named = NamedPlace {
-            room: RoomId(room.0),
+            room,
             place: StartPlace(number),
         };
         for (name, _) in rooms
@@ -189,7 +189,7 @@ fn doorways(world: &world::World) -> BTreeMap<types::DoorwayId, DoorwayPlan> {
         .map(|doorway| {
             let lighting = world.room(doorway.room).map(|room| room.item_lighting);
             let plan = DoorwayPlan {
-                room: RoomId(doorway.room.0),
+                room: doorway.room,
                 rule: doorway.rule,
                 items_dark: (lighting == Some(world::ItemLighting::Dark)).into(),
             };
@@ -206,7 +206,7 @@ fn tilesets(rooms: &Rooms) -> BTreeMap<TilesetId, Tileset> {
         .filter_map(|tileset| {
             let rows: Vec<_> = tileset.palettes.rows().copied().collect();
             Some((
-                TilesetId(tileset.id.0),
+                tileset.id,
                 Tileset {
                     colours: TileColours(rows.try_into().ok()?),
                 },
@@ -291,7 +291,7 @@ fn version_plan(
         blocks: blocks.clone(),
         screens: screens(&version.scrolls)?,
         placements: placements(&version.plms, across)?,
-        tileset: TilesetId(version.tileset.0),
+        tileset: version.tileset,
         patches: (0..version.starting_enemy_tiles.len())
             .map(|patch| u16::try_from(patch).map(TilePatchId))
             .collect::<Result<_, _>>()

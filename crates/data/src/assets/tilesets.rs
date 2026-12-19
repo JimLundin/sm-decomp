@@ -1,6 +1,6 @@
 use crate::assets::art::{BlockLook, PaletteSet, TileSheet};
 use crate::assets::registry::define_registry;
-use crate::id::TilesetId;
+use rooms::loader::TilesetId;
 use serde::{Deserialize, Serialize};
 
 pub const SHARED_BLOCKS: u16 = 0x100;

@@ -423,7 +423,7 @@ pub struct Run {
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Placement {
-    pub room: data::id::RoomId,
+    pub room: rooms::loader::RoomId,
     pub camera: [u16; 2],
     pub samus: [u16; 2],
 }

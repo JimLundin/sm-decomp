@@ -9,8 +9,8 @@ use data::assets::audio::{Content, ResidentAudio, ResidentMusicReply};
 use data::assets::world::rooms::{
     CERES_ELEVATOR_ROOM, DEAD_SCIENTIST_ROOM, FALLING_TILE_ROOM, MAGNET_STAIRS_ROOM,
 };
-use data::id::RoomId;
 use data::room::Area;
+use rooms::loader::RoomId;
 
 use source::{Resources, Upload};
 

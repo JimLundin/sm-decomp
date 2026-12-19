@@ -255,7 +255,7 @@ pub(super) fn world() -> data::assets::world::World {
         music: data::assets::music::room_music(0, 0),
         level: Vec::new(),
         scrolls: Vec::new(),
-        tileset: data::id::TilesetId(0),
+        tileset: rooms::loader::TilesetId(0),
         back: Back::Level,
         plms: data::plm::PlmPopulation {
             entries: Vec::new(),
@@ -1087,7 +1087,7 @@ fn ordinary_loading_distinguishes_empty_and_unknown_populations() {
 #[test]
 fn room_loading_uses_ceres_defeat_before_placing_actors_or_haze() {
     use crate::production::shaft_entry::Haze;
-    use rooms::loader::{HazePlacement, RoomId};
+    use rooms::loader::HazePlacement;
     use types::{Area, BossKind};
 
     let mut progress = Progress::default();
@@ -1104,10 +1104,7 @@ fn room_loading_uses_ceres_defeat_before_placing_actors_or_haze() {
         let (mut state, mut video, mut content) = supplementary_fixture(actor);
         state.station.stage = Stage::Escape;
         let mut plans = content.loader.into_plans();
-        let plan = plans
-            .rooms
-            .get_mut(&RoomId(state.passage.room.id.0))
-            .unwrap();
+        let plan = plans.rooms.get_mut(&state.passage.room.id).unwrap();
         plan.area = area;
         plan.usual.haze = haze;
         content.loader = plans.prepare();
@@ -1172,7 +1169,7 @@ fn supplementary_fixture(
     );
     plans
         .rooms
-        .get_mut(&rooms::loader::RoomId(room.passage.room.id.0))
+        .get_mut(&room.passage.room.id)
         .unwrap()
         .usual
         .population
