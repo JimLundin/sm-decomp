@@ -144,7 +144,7 @@ fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
     first.deferred_motion.discard_pose(&mut other);
     assert!(blast.is_some() && leap.is_none() && other.is_some());
     let floor_y = her.movement.position.y;
-    let saved = canonical::to_bytes(&her);
+    let saved = canonical::try_to_bytes(&her).unwrap();
     let mut resumed = canonical::from_bytes(&saved).unwrap();
 
     let mut adjusted = her.clone();

@@ -30,6 +30,7 @@ pub enum ImportFault {
     Ridley,
     Start,
     Warning,
+    ShaftBurstEncoding,
     Loader(loader::ContentFault),
 }
 
@@ -58,7 +59,10 @@ impl Content {
             shaft_track: Some(shaft::track(shaft)),
             wall_jump_dust_art: Some(ceres.wall_jump_dust),
             shaft_vent_art: Some(looks.shaft_vents.clone()),
-            shaft_burst_art: Some(shaft::BurstArt::new(ceres.shaft_burst.clone())),
+            shaft_burst_art: Some(
+                shaft::BurstArt::new(ceres.shaft_burst.clone())
+                    .map_err(|_| ImportFault::ShaftBurstEncoding)?,
+            ),
             movement: intake.movement,
             appearance: intake.appearance,
             samus_body_art: Some(BodyArt::new(assets.samus_body.clone())),

@@ -683,7 +683,7 @@ fn expected_field(
         "movement.landing.pose" | "movement.pose" => {
             let raw = PoseId(word(wram, source::SAMUS_POSE)?);
             let pose = map::key_of(raw).ok_or_else(|| unsupported("movement pose observation"))?;
-            Ok(pose_observation(field, pose))
+            pose_observation(field, pose)
         }
         "movement.drawn-jump-held" => Ok(jump_part(jump_held(wram)?)),
         LANDING_FLOOR => {
@@ -697,7 +697,7 @@ fn expected_field(
     }
 }
 
-pub(crate) fn landing_pose(pose: Pose) -> Observation {
+pub(crate) fn landing_pose(pose: Pose) -> Result<Observation, Outcome> {
     pose_observation("movement.landing.pose", pose)
 }
 
@@ -710,11 +710,11 @@ pub(crate) fn jump_part(held: JumpHeld) -> Observation {
     }
 }
 
-pub(crate) fn movement_pose(pose: Pose) -> Observation {
+pub(crate) fn movement_pose(pose: Pose) -> Result<Observation, Outcome> {
     pose_observation("movement.pose", pose)
 }
 
-pub(crate) fn pose_observation(field: &str, pose: Pose) -> Observation {
+pub(crate) fn pose_observation(field: &str, pose: Pose) -> Result<Observation, Outcome> {
     Observation::encoded(field, &pose)
 }
 

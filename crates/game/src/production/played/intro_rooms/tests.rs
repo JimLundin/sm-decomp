@@ -86,7 +86,7 @@ fn movement_uses_the_fight_rooms_opened_marks() {
     let mut live = super::State::new(actor, None);
     live.room.phase = Some(super::Phase::Played(super::Start::Fight));
     live.room.movement_world_cache = Some(opened);
-    let saved = canonical::to_bytes(&live);
+    let saved = canonical::try_to_bytes(&live).unwrap();
     let mut restored: super::State = canonical::from_bytes(&saved).unwrap();
     assert!(restored.room.movement_world_cache.is_none());
     restored.restore_movement(&content).unwrap();
@@ -102,7 +102,7 @@ fn movement_uses_the_fight_rooms_opened_marks() {
     scoped.room.phase = Some(super::Phase::Pending(super::Start::Fight));
     scoped.room.movement_world_cache = live.room.movement_world_cache;
     let selection = Selection::from_fn(|system| system == System::Scene);
-    let saved = canonical::to_bytes(&world);
+    let saved = canonical::try_to_bytes(&world).unwrap();
     let actual = crate::exact::checkpoint::restore_seed(
         &Content {
             scene: Some(SceneContent::IntroRooms(Box::new(content))),

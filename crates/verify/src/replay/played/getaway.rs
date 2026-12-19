@@ -90,7 +90,7 @@ fn recorded_pose(wram: &[u8], field: WramWord, label: &str) -> Result<Observatio
     let id = word(wram, field)?;
     let pose = data::assets::samus::map::key_of(data::pose::PoseId(id))
         .ok_or_else(|| data_failure(None, "getaway recorded pose"))?;
-    Ok(movement::pose_observation(label, pose))
+    movement::pose_observation(label, pose)
 }
 
 const BODY_X: &str = "movement.getaway-body-x";
@@ -146,12 +146,12 @@ fn expected(wram: &[u8], content: &appearance::Content) -> Result<ExpectedCut, O
     })
 }
 
-fn older_pose(pose: Option<player::pose::Pose>) -> Observation {
+fn older_pose(pose: Option<player::pose::Pose>) -> Result<Observation, Outcome> {
     let Some(pose) = pose else {
-        return Observation {
+        return Ok(Observation {
             field: OLDER.to_owned(),
             bytes: Vec::new(),
-        };
+        });
     };
     movement::pose_observation(OLDER, pose)
 }
@@ -160,20 +160,20 @@ fn actual(
     state: &player::State,
     content: &appearance::Content,
     radius: types::Radius,
-) -> Vec<Observation> {
+) -> Result<Vec<Observation>, Outcome> {
     let her = &state.movement;
     let falling = her.vertical.speed.size();
     let speed = her.getaway.downward_speed().unwrap_or(falling);
     let mut fields = Vec::from([
         phase(her.getaway),
-        movement::movement_pose(her.pose),
+        movement::movement_pose(her.pose)?,
         Observation::quantity("movement.position.x", i64::from(her.position.x.0)),
         Observation::quantity("movement.position.y", i64::from(her.position.y.0)),
         Observation::quantity("movement.base-speed", i64::from(her.run.speed.0)),
         Observation::quantity("movement.vertical_speed", i64::from(speed.0)),
     ]);
-    fields.push(movement::pose_observation(LATEST, her.choices.latest));
-    fields.push(older_pose(her.choices.before));
+    fields.push(movement::pose_observation(LATEST, her.choices.latest)?);
+    fields.push(older_pose(her.choices.before)?);
     fields.extend(body_fields(radius.x.0, radius.y.0));
     fields.extend(appearance_fields(appearance::actual(
         &state.appearance,
@@ -182,7 +182,7 @@ fn actual(
     fields.extend(state.travelled.travels.iter().map(|(direction, distance)| {
         Observation::quantity(movement::travel_field(direction), i64::from(distance.0.0))
     }));
-    fields
+    Ok(fields)
 }
 
 fn advance(
@@ -253,14 +253,16 @@ pub(crate) fn run(
         |(), turn, _| {
             let cut = turn.cut;
             let prior = cut.saturating_sub(1);
-            let saved = canonical::from_bytes(&canonical::to_bytes(&state))
+            let bytes = canonical::try_to_bytes(&state)
+                .map_err(|_| Outcome::CheckpointFailure { cut: prior })?;
+            let saved = canonical::from_bytes(&bytes)
                 .map_err(|_| Outcome::CheckpointFailure { cut: prior })?;
             let input = input(&turn.previous.wram, &movement)?;
             let body = radius(&state)?;
-            let null = actual(&state, &appearance, body);
+            let null = actual(&state, &appearance, body)?;
             let publication = advance(&mut state, &input, content, cut)?;
             let expected = expected(&records.record(cut)?.wram, &appearance)?;
-            compared(cut, &expected.fields, &actual(&state, &appearance, body))?;
+            compared(cut, &expected.fields, &actual(&state, &appearance, body)?)?;
             result.record(&expected, &null, cut)?;
             restored.check(prior, saved, |_, continuation| {
                 let output = advance(continuation, &input, content, cut)?;

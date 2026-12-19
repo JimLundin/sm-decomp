@@ -23,7 +23,8 @@ fn rejects_an_invalid_restored_transfer_cursor_without_queueing() {
         source: vec![0; ENEMY_SHEET_BYTES].into_boxed_slice(),
         queued: 1,
     };
-    let mut restored: EnemyUploads = canonical::from_bytes(&canonical::to_bytes(&uploads)).unwrap();
+    let mut restored: EnemyUploads =
+        canonical::from_bytes(&canonical::try_to_bytes(&uploads).unwrap()).unwrap();
     let mut batch = NmiBatch::default();
     assert_eq!(restored.queue(&mut batch), None);
     assert_eq!(batch.vram, Vec::<VramTransfer>::new());

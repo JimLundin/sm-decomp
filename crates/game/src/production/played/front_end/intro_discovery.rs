@@ -300,10 +300,10 @@ mod tests {
                 groups: Some(vec![PriorDrawGroup::Encounter(draw), PriorDrawGroup::Room]),
             }),
         };
-        let saved = canonical::to_bytes(&prior);
+        let saved = canonical::try_to_bytes(&prior).unwrap();
         let mut restored: DiscoveryRoom = canonical::from_bytes(&saved).unwrap();
         assert!(restored.take_publication().is_none());
-        let written = canonical::to_bytes(&restored);
+        let written = canonical::try_to_bytes(&restored).unwrap();
         let decoded: SavedDiscoveryRoom = canonical::from_bytes(&written).unwrap();
         assert_eq!(decoded.playback, prior.playback);
         assert_eq!(decoded.encounter, prior.encounter);

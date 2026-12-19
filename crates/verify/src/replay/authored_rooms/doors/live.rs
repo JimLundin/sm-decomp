@@ -85,7 +85,9 @@ impl Scenario {
         fresh.samus = self.source.samus.clone();
         fresh.camera = self.source.camera;
         fresh.palette.clone_from(&self.source.palette);
-        fresh.restore_passage(&state.passage_checkpoint()).unwrap();
+        fresh
+            .restore_passage(&state.passage_checkpoint().unwrap())
+            .unwrap();
         assert!(
             fresh.passage.room.blocks.cells == state.passage.room.blocks.cells,
             "checkpoint restores live room geometry"
@@ -329,7 +331,7 @@ pub(crate) fn run(case: &DoorCase) {
             );
         }
         if stage.save == CheckpointStep::Requested {
-            saved = Some(origin.passage_checkpoint());
+            saved = Some(origin.passage_checkpoint().unwrap());
         }
         if stage.restore == CheckpointStep::Requested {
             let mut fresh = scenario.fresh();

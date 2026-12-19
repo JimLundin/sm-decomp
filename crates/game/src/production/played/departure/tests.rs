@@ -124,7 +124,7 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
         ),
     };
     let live = Run::from_station(station, departure, carry);
-    let checkpoint = canonical::to_bytes(&live);
+    let checkpoint = canonical::try_to_bytes(&live).unwrap();
     let restored = canonical::from_bytes::<Run>(&checkpoint).unwrap();
     assert_eq!(restored, live);
 
@@ -143,7 +143,7 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
         flying.scene.stage = scenes::zebes::ZebesStage::Leaving;
         (run.carry, flying)
     });
-    let checkpoint = canonical::to_bytes(&flights[1]);
+    let checkpoint = canonical::try_to_bytes(&flights[1]).unwrap();
     flights[1] = canonical::from_bytes(&checkpoint).unwrap();
     let content = zebes::tests::bare_content();
     for (_, mut flying) in flights {

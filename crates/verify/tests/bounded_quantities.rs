@@ -2,7 +2,7 @@ use std::fmt::Debug;
 use std::mem::size_of;
 
 use actors::ceres::{BurstWait, RumbleTurns, Wait};
-use canonical::{DecodeError, from_bytes, to_bytes};
+use canonical::{DecodeError, from_bytes, try_to_bytes};
 use player::health::ProtectionFrames;
 use render::light::{FadeCount, Level};
 use scenes::options::BlockSize;
@@ -12,7 +12,12 @@ use types::program::{Frames, Times};
 use types::room_cell::{DoorPlace, ShapeNumber};
 
 fn assert_bytes<T: Debug + PartialEq + Serialize + DeserializeOwned>(value: T, bytes: &[u8]) {
-    assert_eq!(to_bytes(&value), bytes, "{value:?}");
+    let encoded = try_to_bytes(&value);
+    assert_eq!(
+        encoded.as_deref().map_err(ToString::to_string),
+        Ok(bytes),
+        "{value:?}"
+    );
     assert_eq!(from_bytes::<T>(bytes), Ok(value));
 }
 

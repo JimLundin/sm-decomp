@@ -100,11 +100,11 @@ pub(crate) fn pad_cover_with_elevator(
     Ok(PadAndCover { pad, cover })
 }
 
-pub(crate) fn observations(pad_and_cover: &PadAndCover) -> [Observation; 2] {
-    [
-        Observation::encoded("shaft.pad", &pad_and_cover.pad),
-        Observation::encoded("shaft.cover", &pad_and_cover.cover),
-    ]
+pub(crate) fn observations(pad_and_cover: &PadAndCover) -> Result<[Observation; 2], Outcome> {
+    Ok([
+        Observation::encoded("shaft.pad", &pad_and_cover.pad)?,
+        Observation::encoded("shaft.cover", &pad_and_cover.cover)?,
+    ])
 }
 
 #[cfg(test)]

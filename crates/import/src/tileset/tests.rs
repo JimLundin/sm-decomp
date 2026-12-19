@@ -112,7 +112,7 @@ fn tilesets_come_back_from_the_content_codec_as_they_went_in() {
             },
         ]),
     };
-    let encoding = canonical::to_bytes(&tilesets);
+    let encoding = canonical::try_to_bytes(&tilesets).unwrap();
     assert_eq!(canonical::from_bytes(&encoding), Ok(tilesets));
 }
 
@@ -127,8 +127,8 @@ fn a_tileset_palette_keeps_the_ignored_bits_in_its_exact_words_and_codec() {
     expected[2] = Colour::new(0x5a93).unwrap();
     assert_eq!(palette.rows().next().unwrap().0, expected);
     assert_eq!(palette.words().collect::<Vec<_>>(), [words]);
-    let legacy_encoding = canonical::to_bytes(&Vec::from([words]));
-    assert_eq!(canonical::to_bytes(&palette), legacy_encoding);
+    let legacy_encoding = canonical::try_to_bytes(&Vec::from([words])).unwrap();
+    assert_eq!(canonical::try_to_bytes(&palette).unwrap(), legacy_encoding);
     let restored: PaletteSet = canonical::from_bytes(&legacy_encoding).unwrap();
     assert_eq!(restored.words().collect::<Vec<_>>(), [words]);
 }

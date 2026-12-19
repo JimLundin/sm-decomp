@@ -186,7 +186,7 @@ fn check_reveal_receipt(cut: u64, video: &mut Video, native: &[Receipt]) {
 }
 
 fn restored_receipts(video: &mut Video) -> Vec<Receipt> {
-    *video = canonical::from_bytes(&canonical::to_bytes(video)).unwrap();
+    *video = canonical::from_bytes(&canonical::try_to_bytes(video).unwrap()).unwrap();
     let serviced = video.process_vram_writes(&Graphics::default());
     assert_eq!(video.batch.vram.len(), 0);
     production_receipts(&serviced)

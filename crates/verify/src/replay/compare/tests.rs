@@ -54,7 +54,7 @@ fn observation_rows_can_compare_encoded_facts() {
     let rows = [Row::new("picture", 0, |state: &[&'static str; 1]| {
         state.first().copied()
     })];
-    let encode = |name: &str, picture: Option<&str>| Observation::encoded(name, &picture);
+    let encode = |name: &str, picture: Option<&str>| Observation::encoded(name, &picture).unwrap();
     let record = ["visible"];
     let recorded = recorded_rows(
         &rows,
@@ -65,12 +65,38 @@ fn observation_rows_can_compare_encoded_facts() {
     let played = played_rows(&rows, &["visible"], encode);
     assert_eq!(
         recorded,
-        [Observation::encoded("picture", &Some("visible"))]
+        [Observation::encoded("picture", &Some("visible")).unwrap()]
     );
     assert_eq!(compare(&recorded, &played), Ok(()));
     let hidden = played_rows(&rows, &["hidden"], encode);
     assert_eq!(
         compare(&recorded, &hidden),
         Err(CompareFault::Difference("picture".to_owned()))
+    );
+}
+
+#[test]
+fn a_rejected_encoding_cannot_match_a_valid_empty_observation() {
+    use crate::replay::result::Outcome;
+
+    #[derive(serde::Serialize)]
+    struct Projection {
+        written: u8,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        skipped: Option<u8>,
+    }
+
+    let empty = Observation::encoded("picture", &()).unwrap();
+    assert_eq!(empty.bytes, 0_u32.to_le_bytes());
+    let refused = Projection {
+        written: 1,
+        skipped: None,
+    };
+    assert_eq!(
+        Observation::encoded("picture", &refused),
+        Err(Outcome::DataFailure {
+            cut: None,
+            source: "canonical encoding of picture".to_owned(),
+        })
     );
 }

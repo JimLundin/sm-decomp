@@ -1,5 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::{data_failure, result::Outcome};
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Observation {
     pub field: String,
@@ -14,11 +16,18 @@ impl Observation {
         }
     }
 
-    pub fn encoded<T: serde::Serialize>(field: impl Into<String>, value: &T) -> Self {
-        Self {
-            field: field.into(),
-            bytes: framed(value),
-        }
+    pub fn encoded<T: serde::Serialize + ?Sized>(field: &str, value: &T) -> Result<Self, Outcome> {
+        Ok(Self {
+            field: field.to_owned(),
+            bytes: framed(field, value)?,
+        })
+    }
+
+    pub fn unframed<T: serde::Serialize + ?Sized>(field: &str, value: &T) -> Result<Self, Outcome> {
+        Ok(Self {
+            field: field.to_owned(),
+            bytes: encode(field, value)?,
+        })
     }
 }
 
@@ -58,10 +67,22 @@ pub(super) fn played_rows<S, R, V>(
         .collect()
 }
 
-pub fn framed<T: serde::Serialize>(state: &T) -> Vec<u8> {
-    let bytes = canonical::to_bytes(state);
-    let length = u32::try_from(bytes.len()).unwrap_or(u32::MAX);
-    [length.to_le_bytes().as_slice(), &bytes].concat()
+pub(super) fn encode<T: serde::Serialize + ?Sized>(
+    field: &str,
+    state: &T,
+) -> Result<Vec<u8>, Outcome> {
+    canonical::try_to_bytes(state)
+        .map_err(|_| data_failure(None, &format!("canonical encoding of {field}")))
+}
+
+pub(super) fn framed<T: serde::Serialize + ?Sized>(
+    field: &str,
+    state: &T,
+) -> Result<Vec<u8>, Outcome> {
+    let bytes = encode(field, state)?;
+    let length = u32::try_from(bytes.len())
+        .map_err(|_| data_failure(None, &format!("observation length of {field}")))?;
+    Ok([length.to_le_bytes().as_slice(), &bytes].concat())
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

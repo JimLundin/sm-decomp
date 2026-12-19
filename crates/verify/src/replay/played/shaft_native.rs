@@ -167,7 +167,7 @@ fn fields(
     rotation: Rotation,
     mount_offsets: impl IntoIterator<Item = (u16, i32, i32)>,
     events: Events,
-) -> Vec<Observation> {
+) -> Result<Vec<Observation>, Outcome> {
     let part = |name: &str, bytes: Vec<u8>| Observation {
         field: format!("shaft-actors.{name}"),
         bytes,
@@ -196,17 +196,20 @@ fn fields(
             .flatten()
             .flat_map(u16::to_le_bytes),
     );
-    Vec::from([
+    Ok(Vec::from([
         part(
             PLACED_PART,
             Vec::from([u8::from(events.placement == Placement::New)]),
         ),
-        part("overlay", crate::replay::compare::framed(&overlay)),
+        part(
+            "overlay",
+            crate::replay::compare::framed("shaft-actors.overlay", &overlay)?,
+        ),
         part("mounted-offsets", offsets),
         part("rotation", rotation_bytes),
         part("reach", reach_bytes),
         part("locked", Vec::from([u8::from(bool::from(events.locked))])),
-    ])
+    ]))
 }
 
 pub(crate) fn expected(frame: &Frame<'_>) -> Result<Vec<Observation>, Outcome> {
@@ -236,7 +239,7 @@ pub(crate) fn expected(frame: &Frame<'_>) -> Result<Vec<Observation>, Outcome> {
             reach: reach(frame.previous, current)?,
             locked: in_elevator(frame)?.into(),
         },
-    );
+    )?;
     observations.extend(effects::expected(frame, placed, after)?);
     observations.extend(effect_pool::expected(current)?);
     let slots = core::iter::once(0).chain(super::steam::slots(&current.wram)?);
@@ -264,9 +267,12 @@ fn vent_slots(
         })
 }
 
-pub(crate) fn actual(state: &State, outputs: Option<&Outputs>) -> Vec<Observation> {
+pub(crate) fn actual(
+    state: &State,
+    outputs: Option<&Outputs>,
+) -> Result<Vec<Observation>, Outcome> {
     let Some(shaft) = &state.station.escape_shaft else {
-        return Vec::new();
+        return Ok(Vec::new());
     };
     let overlay = match shaft.overlay.phase {
         ShaftOverlayPhase::Opening => Overlay::Opening,
@@ -325,10 +331,10 @@ pub(crate) fn actual(state: &State, outputs: Option<&Outputs>) -> Vec<Observatio
                 }),
             locked: shaft.locked,
         },
-    );
+    )?;
     observations.extend(effects::actual(
         outputs.and_then(|out| out.station.shaft_actors),
-    ));
+    )?);
     observations.extend(effect_pool::actual(shaft.effects.slots()));
     let clocks = &shaft.actor_clocks;
     let overlay = clocks.overlay();
@@ -341,7 +347,7 @@ pub(crate) fn actual(state: &State, outputs: Option<&Outputs>) -> Vec<Observatio
                 clock(slot, state.count, state.shake)
             }),
     );
-    observations
+    Ok(observations)
 }
 
 fn clock(slot: usize, count: u16, shake: u16) -> Observation {

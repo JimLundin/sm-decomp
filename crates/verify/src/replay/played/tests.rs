@@ -2,6 +2,25 @@ mod station_slots;
 
 use crate::replay::played::rows::Playback;
 
+#[test]
+fn a_refused_write_cannot_restore_as_a_valid_empty_checkpoint() {
+    use crate::replay::result::Outcome;
+
+    #[derive(Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+    struct Saved {
+        #[serde(skip_serializing_if = "Option::is_none", skip_deserializing)]
+        skipped: Option<u8>,
+    }
+
+    let empty = canonical::try_to_bytes(&()).unwrap();
+    let refused = Saved { skipped: None };
+    assert_eq!(canonical::from_bytes::<Saved>(&empty).unwrap(), refused);
+    assert_eq!(
+        super::flight::restored(&refused, 17, "test checkpoint"),
+        Err(Outcome::CheckpointFailure { cut: 17 })
+    );
+}
+
 pub(crate) fn diagnostic(args: std::fmt::Arguments<'_>) {
     use std::io::Write as _;
     writeln!(std::io::stdout().lock(), "{args}").unwrap();

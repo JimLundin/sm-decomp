@@ -298,7 +298,7 @@ fn systems_checkpoint_keeps_owner_bytes_and_selection() {
     let selection = production.selection;
     let saved = production.save().unwrap();
 
-    assert_eq!(saved.state, canonical::to_bytes(world));
+    assert_eq!(saved.state, canonical::try_to_bytes(world).unwrap());
     assert_eq!(saved.selection, selection);
 }
 

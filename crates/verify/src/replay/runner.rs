@@ -39,14 +39,16 @@ impl CutReader<'_> {
             .inputs
             .advance(production, cut)
             .map_err(|outcome| at(cut, outcome))?;
-        let observed = actual.accept(
-            self.inputs,
-            Projection {
-                production,
-                outputs: output,
-                cut,
-            },
-        )?;
+        let observed = actual
+            .accept(
+                self.inputs,
+                Projection {
+                    production,
+                    outputs: output,
+                    cut,
+                },
+            )
+            .map_err(|outcome| at(cut, outcome))?;
         let expected = self
             .expected
             .read(self.case, cut)
@@ -169,7 +171,9 @@ pub(crate) fn run(
     }
     let mut stop = None;
     for cut in &schedule {
-        let null = actual.held(&production)?;
+        let null = actual
+            .held(&production)
+            .map_err(|outcome| at(*cut, outcome))?;
         let expected = match reader.execute(&mut production, &mut actual, *cut) {
             Ok(compared) => compared,
             Err(outcome @ Outcome::Unsupported { .. }) if !checkpoints.saved.is_empty() => {

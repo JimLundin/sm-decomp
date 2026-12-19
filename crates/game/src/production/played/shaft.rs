@@ -19,7 +19,7 @@ mod burst;
 pub(super) mod composition;
 pub(crate) mod dust;
 
-pub use burst::{BurstArt, ShaftEffects, burst_picture};
+pub use burst::{BurstArt, BurstArtEncoding, ShaftEffects, burst_picture};
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EscapeShaft {

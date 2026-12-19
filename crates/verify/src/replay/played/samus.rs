@@ -71,7 +71,7 @@ pub(crate) fn expected(
         };
         seeded.vertical.phase = phase_after_push(&before, &seeded, run);
     }
-    let mut fields = parts(&seeded);
+    let mut fields = parts(&seeded)?;
     fields.push(last_draw_observation(last_draw(wram)?));
     fields.extend(movement::expected(wram, &movement::POSITION)?);
     let (state, playing) = appearance::animation_owner(wram, content)?;
@@ -80,13 +80,16 @@ pub(crate) fn expected(
     fields.push(appearance::drawn_energy_observation(
         appearance::drawn_energy(wram)?,
     ));
-    fields.push(ordinary::playing_observation(playing));
+    fields.push(ordinary::playing_observation(playing)?);
     Ok(fields)
 }
 
-pub(crate) fn actual(state: &player::State, content: &appearance::Content) -> Vec<Observation> {
+pub(crate) fn actual(
+    state: &player::State,
+    content: &appearance::Content,
+) -> Result<Vec<Observation>, Outcome> {
     let samus = &state.movement;
-    let mut fields = parts(samus);
+    let mut fields = parts(samus)?;
     fields.push(last_draw_observation(state.last_draw_jump));
     fields.extend([
         Observation::quantity("movement.position.x", i64::from(samus.position.x.0)),
@@ -97,11 +100,11 @@ pub(crate) fn actual(state: &player::State, content: &appearance::Content) -> Ve
     fields.push(appearance::drawn_energy_observation(
         state.appearance.drawn_energy,
     ));
-    fields.push(ordinary::playing_observation(state.figure));
-    fields
+    fields.push(ordinary::playing_observation(state.figure)?);
+    Ok(fields)
 }
 
-fn parts(samus: &player::movement::Samus) -> Vec<Observation> {
+fn parts(samus: &player::movement::Samus) -> Result<Vec<Observation>, Outcome> {
     let mut vertical = samus.vertical;
     if let Some(speed) = samus.getaway.downward_speed() {
         vertical = player::movement::Vertical {
@@ -110,16 +113,16 @@ fn parts(samus: &player::movement::Samus) -> Vec<Observation> {
             bounces: vertical.bounces,
         };
     }
-    Vec::from([
-        Observation::encoded("movement.pose", &samus.pose),
-        run(&samus.run),
-        Observation::encoded("movement.vertical", &vertical),
-        Observation::encoded("movement.seat", &samus.seat),
-        Observation::encoded("movement.choices", &ordinary::Choices::from(samus.choices)),
-        Observation::encoded("movement.jump-held", &samus.jump_held),
-        knockback(samus.knockback),
-        Observation::encoded("movement.position", &samus.position),
-    ])
+    Ok(Vec::from([
+        Observation::encoded("movement.pose", &samus.pose)?,
+        run(&samus.run)?,
+        Observation::encoded("movement.vertical", &vertical)?,
+        Observation::encoded("movement.seat", &samus.seat)?,
+        Observation::encoded("movement.choices", &ordinary::Choices::from(samus.choices))?,
+        Observation::encoded("movement.jump-held", &samus.jump_held)?,
+        knockback(samus.knockback)?,
+        Observation::encoded("movement.position", &samus.position)?,
+    ]))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -155,7 +158,7 @@ fn phase_after_push(before: &Samus, after: &Samus, run: RunAfterPush) -> Phase {
     }
 }
 
-fn knockback(knockback: player::movement::Knockback) -> Observation {
+fn knockback(knockback: player::movement::Knockback) -> Result<Observation, Outcome> {
     let player::movement::Knockback {
         time_left,
         side,
@@ -165,7 +168,7 @@ fn knockback(knockback: player::movement::Knockback) -> Observation {
     Observation::encoded("movement.knockback", &(time_left, side, push))
 }
 
-fn run(run: &player::movement::Run) -> Observation {
+fn run(run: &player::movement::Run) -> Result<Observation, Outcome> {
     let player::movement::Run {
         speed,
         way,

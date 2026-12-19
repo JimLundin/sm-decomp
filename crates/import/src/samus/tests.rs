@@ -95,7 +95,10 @@ fn sheet_uploads_preserve_the_queued_ids_and_tile_bytes() {
 }
 
 fn check_upload(tables: &Tables, body: &SamusAssets, id: TileDefinitionId, tiles: TilesId) {
-    assert_eq!(canonical::to_bytes(&id), canonical::to_bytes(&tiles));
+    assert_eq!(
+        canonical::try_to_bytes(&id).unwrap(),
+        canonical::try_to_bytes(&tiles).unwrap()
+    );
     let definition = tables.tiles.definition(id).unwrap();
     let upload = body.sheet.upload(tiles).unwrap();
     assert_eq!(

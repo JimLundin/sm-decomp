@@ -16,7 +16,8 @@ fn restored_ribs_queue_publishes_two_complete_rows() {
     });
     let mut video = Video::default();
     queue_ribs(&mut video.batch, &strips);
-    let mut restored: Video = canonical::from_bytes(&canonical::to_bytes(&video)).unwrap();
+    let mut restored: Video =
+        canonical::from_bytes(&canonical::try_to_bytes(&video).unwrap()).unwrap();
     for start in [0x7220, 0x7320] {
         assert_eq!(
             &restored.memory.vram[start..start + STRIP_WORDS],

@@ -1098,7 +1098,7 @@ impl<'a> Run<'a> {
                 &self.state,
                 &self.content.appearance,
                 outputs.movement.as_ref(),
-            );
+            )?;
             compare(&expected, &actual).map_err(|fault| comparison_failure(frame.cut, fault))?;
         }
         if let Some(map) = &self.early_map
@@ -1297,7 +1297,7 @@ impl<'a> Run<'a> {
         let state = &self.state;
         let current = frame.current;
         let load = platform::room_load_left(current)?;
-        let mut fields = samus::actual(&state.samus, &self.content.appearance);
+        let mut fields = samus::actual(&state.samus, &self.content.appearance)?;
         fields.extend(camera::initial(&state.camera));
         fields.push(passage::observation(
             matches!(state.passage.doors, Doors::Passing(_)).into(),
@@ -1313,7 +1313,7 @@ impl<'a> Run<'a> {
         if finished(current) && load.is_none() {
             self.actual_station(&mut fields);
         }
-        fields.extend(shaft::actual(&state.station));
+        fields.extend(shaft::actual(&state.station)?);
         fields.extend(health::parts(&state.health));
         if frame.hud_settled() {
             fields.extend(hud::settled(
@@ -1373,7 +1373,7 @@ impl<'a> Run<'a> {
                 |observed: &Observation| !loading || observed.field != shaft_native::PLACED;
             expected.extend(shaft_native::expected(frame)?.into_iter().filter(outside));
             actual.extend(
-                shaft_native::actual(&self.state, Some(outputs))
+                shaft_native::actual(&self.state, Some(outputs))?
                     .into_iter()
                     .filter(outside),
             );
@@ -1465,7 +1465,7 @@ impl<'a> Run<'a> {
             expected.push(super::shaft_entry::expected_haze(current)?);
             actual.push(super::shaft_entry::haze_field(
                 self.state.passage.room.entry.haze,
-            ));
+            )?);
         }
         let load = platform::room_load_left(current)?;
         let retiring_return = self.retiring_return() && load.is_none();

@@ -1,4 +1,4 @@
-use super::compare::Observation;
+use super::compare::{Observation, encode};
 use super::index::Case;
 use super::played::{explosion, open_rows, platform::finished, rows::Rows};
 use super::readers::{
@@ -523,7 +523,7 @@ pub(crate) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
     let target = super::zebes::destination_word(run.flow.destination())?;
     let phase = match loader.phase() {
         Phase::Pending => Vec::new(),
-        Phase::Sprites(t) => canonical::to_bytes(&t),
+        Phase::Sprites(t) => encode("landing.pipeline", &t)?,
         Phase::Ready => Vec::from([1]),
     };
     let physical = &video.memory.oam;
@@ -559,14 +559,8 @@ pub(crate) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
             video.memory.cgram.iter().map(|colour| colour.0),
         ),
         values("landing.oam", oam),
-        values(
-            "landing.display.live",
-            canonical::to_bytes(&video.committed),
-        ),
-        values(
-            "landing.display.published",
-            canonical::to_bytes(&video.published),
-        ),
+        Observation::unframed("landing.display.live", &video.committed)?,
+        Observation::unframed("landing.display.published", &video.published)?,
         values(
             "landing.display.mirrors",
             display_mirrors(&video.batch, loader.control()),
@@ -742,7 +736,7 @@ fn expected(
                 .chain([byte(arrival, 0xd908)?])
                 .collect(),
         ),
-        values("landing.pipeline", canonical::to_bytes(&transfer)),
+        Observation::unframed("landing.pipeline", &transfer)?,
     ]);
     Ok(payload(
         state,
@@ -750,11 +744,8 @@ fn expected(
             packed("landing.vram", vram.iter().copied()),
             packed("landing.cgram", arrival.cgram.iter().copied()),
             values("landing.oam", arrival.oam.to_vec()),
-            values(
-                "landing.display.live",
-                canonical::to_bytes(&crate::ppu::registers(&arrival.ppu)),
-            ),
-            values("landing.display.published", canonical::to_bytes(published)),
+            Observation::unframed("landing.display.live", &crate::ppu::registers(&arrival.ppu))?,
+            Observation::unframed("landing.display.published", published)?,
             values("landing.display.mirrors", observed_mirrors(arrival)?),
             values("landing.dma", dma.into_iter().flatten().collect()),
             packed(

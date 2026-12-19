@@ -8,7 +8,8 @@ fn complete_origin_restore_and_actual_tilemap_preserve_observations() {
     };
     let wram = std::fs::read(path).unwrap();
     let state = decode_state(&wram).unwrap();
-    let restored: hud::HudState = canonical::from_bytes(&canonical::to_bytes(&state)).unwrap();
+    let restored: hud::HudState =
+        canonical::from_bytes(&canonical::try_to_bytes(&state).unwrap()).unwrap();
     assert_eq!(restored, state);
     let actual = super::tilemap(&restored).unwrap();
     assert_eq!(actual.len(), 192);

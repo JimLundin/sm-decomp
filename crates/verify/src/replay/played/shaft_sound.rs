@@ -165,10 +165,11 @@ struct SavedSender {
 
 fn restore<'a>(run: &Run<'a>, cut: u64) -> Result<Run<'a>, Outcome> {
     let state = &run.state.shaft_sound;
-    let bytes = canonical::to_bytes(&SavedSender {
+    let bytes = canonical::try_to_bytes(&SavedSender {
         permission: state.permission,
         transport: (state.sender.clone(), state.request),
-    });
+    })
+    .map_err(|_| Outcome::CheckpointFailure { cut })?;
     let SavedSender {
         permission,
         transport: (sender, request),

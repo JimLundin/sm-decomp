@@ -73,9 +73,8 @@ impl Room {
         })
     }
 
-    #[must_use]
-    pub fn checkpoint(&self) -> RoomCheckpoint {
-        RoomCheckpoint(canonical::to_bytes(self))
+    pub fn checkpoint(&self) -> Result<RoomCheckpoint, canonical::EncodeError> {
+        canonical::try_to_bytes(self).map(RoomCheckpoint)
     }
 
     pub fn restore(&mut self, checkpoint: &RoomCheckpoint) -> Result<(), canonical::DecodeError> {
@@ -213,11 +212,10 @@ pub struct PassageCheckpoint {
 }
 
 impl super::State {
-    #[must_use]
-    pub fn passage_checkpoint(&self) -> PassageCheckpoint {
+    pub fn passage_checkpoint(&self) -> Result<PassageCheckpoint, canonical::EncodeError> {
         let passage = &self.passage;
-        PassageCheckpoint {
-            room: passage.room.checkpoint(),
+        Ok(PassageCheckpoint {
+            room: passage.room.checkpoint()?,
             doors: passage.doors.clone(),
             station: passage.station,
             map_room: passage.map_room,
@@ -225,7 +223,7 @@ impl super::State {
             camera: self.camera,
             exposure: self.exposure,
             palette: self.palette.clone(),
-        }
+        })
     }
 
     pub fn restore_passage(

@@ -452,7 +452,7 @@ fn check_jump(
             .into_iter()
             .filter(keep)
             .collect();
-    let actual: Vec<_> = samus::actual(&run.state.samus, &content.appearance)
+    let actual: Vec<_> = samus::actual(&run.state.samus, &content.appearance)?
         .into_iter()
         .filter(keep)
         .collect();
