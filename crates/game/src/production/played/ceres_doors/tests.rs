@@ -3,7 +3,9 @@ use crate::production::played::tests::{
     clock, content, hud_frame, inputs, passing, play, rules, state,
 };
 use crate::production::tests::fixtures;
-use actors::ceres::{CeresDoor, DoorKind, Phase, Quarter, Stage, Wait};
+use actors::door::phase::{Phase, Quarter, Wait};
+use actors::door::{CeresDoor, DoorKind};
+use actors::population::stage::Stage;
 use core::num::Wrapping;
 use types::{Pair, Parts, Side};
 
@@ -63,7 +65,7 @@ fn in_the_escape_the_first_door_starts_a_shake_and_the_next_finds_it_under_way()
 
 #[test]
 fn a_doors_shake_moves_what_its_kind_moves_by_its_strength_diagonally_for_its_length() {
-    use actors::ceres::{Shake, ShakeLayers, ShakeMotion, ShakeStart};
+    use actors::population::stage::{Shake, ShakeLayers, ShakeMotion, ShakeStart};
     use effects::quake::{QuakeDirection, QuakeDuration, QuakeReach, ShakeOrder};
     let start = |strength, layers| ShakeStart {
         shake: Shake {
@@ -94,7 +96,7 @@ fn the_escape_refuses_the_shafts_overlay_and_leaves_state_as_it_was() {
     escaping.station.stage = Stage::Escape;
     crate::production::played::tests::set_station_head(
         &mut escaping.station.actors,
-        actors::ceres::HeadActor::Overlay,
+        actors::population::roster::HeadActor::Overlay,
     );
     let before = escaping.clone();
     assert_eq!(

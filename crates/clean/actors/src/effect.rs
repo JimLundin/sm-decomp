@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use types::program::clip::{self, Clip};
 use types::program::{At, Cursor, Frames, Program, Step};
 
-use crate::ceres::picture::{
+use crate::shaft::picture::{
     Displacement, DrawView, EFFECT_SLOT_COUNT, EffectSlot, FigureId, FigureRequest, PreScrollView,
     RoomPoint, ShaftPictureOrder,
 };

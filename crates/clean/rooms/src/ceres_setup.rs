@@ -1,4 +1,4 @@
-use actors::ceres::ceres_progress::RidleyOutcome;
+use actors::bosses::ridley::outcome::RidleyOutcome;
 use effects::haze::HazeColour;
 
 #[must_use]

@@ -241,7 +241,7 @@ missed or duplicated phase advance.
   - `ShakeStarts` (`QuakeKind`)
   - `ShakenActors` (`QuakeReach`)
   - `ShakenLayers` (`QuakeDirection`, `QuakeReach`, `QuakeSize`)
-- [clean/actors/src/ceres/flyby.rs](../../crates/clean/actors/src/ceres/flyby.rs)
+- [clean/actors/src/bosses/ridley/flyby.rs](../../crates/clean/actors/src/bosses/ridley/flyby.rs)
   - `ShakeStarts` (`QuakeRequest`)
 - [src/quake.rs](../../crates/clean/effects/src/quake.rs)
   - `QuietQuakePhase` (`QuakePhase`, `step`)

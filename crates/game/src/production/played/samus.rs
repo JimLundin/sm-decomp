@@ -158,10 +158,10 @@ impl super::State {
 pub fn step_getaway(
     state: &mut player::State,
     (inputs, getaway): (&Inputs, GetawayInputs),
-    doors: &[actors::ceres::CeresDoor],
+    doors: &[actors::door::CeresDoor],
     content: TurnContent<'_>,
 ) -> Result<Outcome, Fault> {
-    let blocking = actors::ceres::blocking(doors);
+    let blocking = actors::population::roster::blocking(doors);
     let geometry = &inputs.geometry;
     let world = super::ceres_doors::WithDoors::new(geometry.room(), &blocking);
     let her = state

@@ -1,5 +1,5 @@
 use super::{DiscoveryOrder, DiscoveryState, ExpectedCut, FrameRecord, Observation, Pair, word};
-use actors::actor::Participation;
+use actors::clock::Participation;
 use game::state::video::NmiBatch;
 use render::budget::Placing;
 use render::piece::PieceOffset;

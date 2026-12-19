@@ -2,7 +2,8 @@ use super::Figures;
 use crate::production::played::room_video::RoomVideo;
 use crate::production::played::station::Enemies;
 use crate::production::played::tests::{content, state};
-use actors::ceres::{BabyLook, HisPicture, RoomAsDrawn};
+use actors::bosses::ridley::baby::BabyLook;
+use actors::bosses::ridley::picture::{HisPicture, RoomAsDrawn};
 use core::num::Wrapping;
 use data::assets::ridley_picture::{Art, BodyLooks};
 use data::spritemap::{ExtendedMap, ExtendedPiece, SpriteAttributes, Spritemap, SpritemapEntry};
@@ -97,9 +98,9 @@ fn without_ridley_only_her_picture_is_written() {
     };
     let picture = HisPicture {
         parts: None,
-        order: actors::ceres::FightPictureStage::Fighting.order(),
+        order: actors::bosses::ridley::fight::picture::FightPictureStage::Fighting.order(),
         body: None,
-        baby: Some(actors::ceres::Drawn {
+        baby: Some(actors::bosses::ridley::Drawn {
             look: BabyLook::First,
             position: Pair {
                 x: Wrapping(0),
@@ -113,9 +114,11 @@ fn without_ridley_only_her_picture_is_written() {
 
 #[test]
 fn discarding_the_body_writer_still_spends_ridleys_retained_shake() {
-    use actors::actor::ActorClock;
-    use actors::ceres::ceres_progress::RidleyOutcome;
-    use actors::ceres::{CeresRidley, FlightPhase, RidleyLook, RidleyPhase, RidleyRun};
+    use actors::bosses::ridley::outcome::RidleyOutcome;
+    use actors::bosses::ridley::phase::{FlightPhase, RidleyPhase};
+    use actors::bosses::ridley::roar::RidleyLook;
+    use actors::bosses::ridley::{CeresRidley, RidleyRun};
+    use actors::clock::ActorClock;
 
     let mut room = state(Vec::new());
     let mut content = content();

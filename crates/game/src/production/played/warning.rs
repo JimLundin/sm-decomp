@@ -1,11 +1,15 @@
 use super::{Fault, frame};
 use crate::production::played::station::ActorFault;
-use actors::ceres::GameFrames;
-use actors::ceres::ceres_warning::WarningState;
-use actors::ceres::{
-    EscapeActivation, FadeSteps, PositionedGlyph, WarningArtUpdate, WarningColourPair,
-    WarningContent, WarningEnglishCell, WarningForeground, WarningInputs, WarningSheet,
-    WarningStroke, WarningTurnMode, step_warning, warning_schedule,
+use actors::passage_fade::FadeSteps;
+use actors::population::inputs::GameFrames;
+use actors::warning::picture::{
+    PositionedGlyph, WarningArtUpdate, WarningColourPair, WarningContent, WarningEnglishCell,
+    WarningForeground, WarningSheet,
+};
+use actors::warning::schedule::warning_schedule;
+use actors::warning::state::WarningState;
+use actors::warning::{
+    EscapeActivation, WarningInputs, WarningStroke, WarningTurnMode, step_warning,
 };
 use data::assets::art::{BackgroundPriority, Cell, PaletteRow, Tile, TileRef, TileSheet};
 use data::assets::ridley_warning::{Art, Letter, Line, Place, SheetPatch};

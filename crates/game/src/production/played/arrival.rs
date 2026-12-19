@@ -2,7 +2,7 @@ use super::passage::{Passing, Timing};
 use super::{Content, Fault, Outputs, Rules, frame};
 use crate::production::played::room_video::RoomVideo;
 use crate::production::scene_mode;
-use actors::ceres::PadAndCover;
+use actors::shaft::pad::PadAndCover;
 use flow::modes::Mode;
 use rooms::doors::Finishing;
 use scenes::arrival::state::{ArrivalStage, ArrivalState, StatusBarWait};

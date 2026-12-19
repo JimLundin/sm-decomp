@@ -1,6 +1,8 @@
 use super::{compare::Observation, data_failure, result::Outcome};
 use crate::source::{self, SlotField};
-use actors::ceres::{CeresDoor, DoorKind, Figure, FigureLook, Phase, Quarter, Wait};
+use actors::door::figure::{Figure, FigureLook};
+use actors::door::phase::{Phase, Quarter, Wait};
+use actors::door::{CeresDoor, DoorKind};
 use core::num::Wrapping;
 use types::{Pair, Side};
 

@@ -3,7 +3,7 @@ use crate::production::played::station::ActorFault;
 
 #[test]
 fn the_pool_codec_retains_waiting_and_showing_slots_and_rejects_stale_frames() {
-    use actors::{ceres::picture::RoomPoint, effect::ActiveEffect};
+    use actors::{effect::ActiveEffect, shaft::picture::RoomPoint};
     use core::num::NonZeroU16;
     use types::program::{At, Cursor, StepIndex, Times, clip};
 

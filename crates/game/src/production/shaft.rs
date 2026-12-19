@@ -1,5 +1,8 @@
-use actors::ceres::passage_fade::PassageFade;
-use actors::ceres::{FadeSteps, Lights, LightsInputs, PadAndCover, Stage};
+use actors::passage_fade::FadeSteps;
+use actors::passage_fade::PassageFade;
+use actors::population::stage::Stage;
+use actors::shaft::lights::{Lights, LightsInputs};
+use actors::shaft::pad::PadAndCover;
 use data::assets::actors::BeaconColours;
 use player::movement::Samus;
 use render::Palettes;
@@ -19,7 +22,7 @@ pub enum LightsFault {
 pub fn run_pad(
     pad_and_cover: PadAndCover,
     samus: &mut Samus,
-    rules: &actors::ceres::Rules,
+    rules: &actors::population::rules::Rules,
 ) -> PadAndCover {
     let step = pad_and_cover.run(samus.position.y, rules);
     samus.position.y = step.her_y;
@@ -30,7 +33,7 @@ pub fn lights(
     finished_frames: u16,
     doors: &Doors,
     stage: Stage,
-    rules: &actors::ceres::Rules,
+    rules: &actors::population::rules::Rules,
 ) -> Result<Lights, LightsFault> {
     Ok(Lights::step(
         light_inputs(finished_frames, doors, stage)?,

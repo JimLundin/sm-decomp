@@ -84,7 +84,8 @@ targets = [
 [[rule]]
 id = "enemy-interactions/ActorShake"
 targets = [
-  { role = "model", path = "crates/clean/actors/src/actor.rs" },
+  { role = "model", path = "crates/clean/actors/src/clock.rs" },
+  { role = "model", path = "crates/clean/actors/src/shaft.rs" },
   { role = "adapter", path = "crates/game/src/production/played/shaft.rs" },
   { role = "adapter", path = "crates/game/src/production/played/shaft/actor_picture.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/shaft_native.rs" },
@@ -136,9 +137,9 @@ targets = [
 [[rule]]
 id = "enemy-interactions/PictureWindow"
 targets = [
-  { role = "model", path = "crates/clean/actors/src/actor.rs" },
+  { role = "model", path = "crates/clean/actors/src/shaft.rs" },
   { role = "model", path = "crates/clean/actors/src/effect.rs" },
-  { role = "model", path = "crates/clean/actors/src/ceres/picture.rs" },
+  { role = "model", path = "crates/clean/actors/src/shaft/picture.rs" },
   { role = "adapter", path = "crates/game/src/production/played/shaft/actor_picture.rs" },
   { role = "adapter", path = "crates/game/src/production/played/shaft/burst.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/shaft_native/indexed.rs" },
@@ -147,7 +148,7 @@ targets = [
 [[rule]]
 id = "enemy-interactions/ShaftActorDraw"
 targets = [
-  { role = "model", path = "crates/clean/actors/src/actor.rs" },
+  { role = "model", path = "crates/clean/actors/src/shaft.rs" },
   { role = "adapter", path = "crates/game/src/production/played/shaft.rs" },
   { role = "adapter", path = "crates/game/src/production/played/shaft/actor_picture.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/shaft_native/indexed.rs" },
@@ -156,7 +157,7 @@ targets = [
 [[rule]]
 id = "boss-ceres-ridley/MountedVentParticipation"
 targets = [
-  { role = "model", path = "crates/clean/actors/src/ceres/steam.rs" },
+  { role = "model", path = "crates/clean/actors/src/vent.rs" },
   { role = "adapter", path = "crates/game/src/production/played/shaft.rs" },
   { role = "adapter", path = "crates/game/src/production/played/shaft/actor_picture.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/shaft_native/indexed.rs" },
@@ -166,7 +167,7 @@ targets = [
 id = "enemy-interactions/ShaftPictureOrder"
 targets = [
   { role = "model", path = "crates/clean/actors/src/effect.rs" },
-  { role = "model", path = "crates/clean/actors/src/ceres/picture.rs" },
+  { role = "model", path = "crates/clean/actors/src/shaft/picture.rs" },
   { role = "adapter", path = "crates/game/src/production/played/shaft/composition.rs" },
   { role = "adapter", path = "crates/game/src/frame/shaft_picture.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/shaft_native/indexed.rs" },
@@ -175,7 +176,7 @@ targets = [
 [[rule]]
 id = "enemy-interactions/ShaftPictureOpportunity"
 targets = [
-  { role = "model", path = "crates/clean/actors/src/ceres/picture.rs" },
+  { role = "model", path = "crates/clean/actors/src/shaft/picture.rs" },
   { role = "adapter", path = "crates/game/src/production/played/shaft/composition.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/shaft_native/indexed.rs" },
 ]
@@ -635,8 +636,8 @@ targets = [
 [[rule]]
 id = "boss-ceres-ridley/TailBends"
 targets = [
-  { role = "model", path = "crates/clean/actors/src/ceres/flight_tail.rs" },
-  { role = "model", path = "crates/clean/actors/src/ceres/ridley.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley/tail/flight.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley.rs" },
   { role = "adapter", path = "crates/game/src/production/played/ridley.rs" },
   { role = "navigation", path = "crates/verify/src/replay/ridley.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/indexed.rs" },
@@ -645,8 +646,8 @@ targets = [
 [[rule]]
 id = "boss-ceres-ridley/FliesOutOfReach"
 targets = [
-  { role = "model", path = "crates/clean/actors/src/ceres/flight.rs" },
-  { role = "model", path = "crates/clean/actors/src/ceres/ridley.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley/flight.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley.rs" },
   { role = "adapter", path = "crates/game/src/production/played/ridley.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/ridley/retreat.rs" },
 ]
@@ -654,7 +655,7 @@ targets = [
 [[rule]]
 id = "boss-ceres-ridley/GetawayBackdrop"
 targets = [
-  { role = "model", path = "crates/clean/actors/src/ceres/getaway.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley/getaway.rs" },
   { role = "adapter", path = "crates/game/src/production/played/station.rs" },
   { role = "adapter", path = "crates/game/src/production/ridley.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/ridley/retreat.rs" },
@@ -663,8 +664,8 @@ targets = [
 [[rule]]
 id = "boss-ceres-ridley/TailComesLoose"
 targets = [
-  { role = "model", path = "crates/clean/actors/src/ceres/flight_tail.rs" },
-  { role = "model", path = "crates/clean/actors/src/ceres/ridley.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley/tail/flight.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley.rs" },
   { role = "adapter", path = "crates/game/src/production/played/ridley.rs" },
   { role = "navigation", path = "crates/verify/src/replay/ridley.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/indexed.rs" },
@@ -673,8 +674,8 @@ targets = [
 [[rule]]
 id = "boss-ceres-ridley/TailFollows"
 targets = [
-  { role = "model", path = "crates/clean/actors/src/ceres/flight_tail.rs" },
-  { role = "model", path = "crates/clean/actors/src/ceres/ridley.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley/tail/flight.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley.rs" },
   { role = "adapter", path = "crates/game/src/production/played/ridley.rs" },
   { role = "navigation", path = "crates/verify/src/replay/ridley.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/indexed.rs" },
@@ -683,8 +684,8 @@ targets = [
 [[rule]]
 id = "boss-ceres-ridley/TailHits"
 targets = [
-  { role = "model", path = "crates/clean/actors/src/ceres/tail.rs" },
-  { role = "model", path = "crates/clean/actors/src/ceres/ridley.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley/tail.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley.rs" },
   { role = "adapter", path = "crates/game/src/production/played/ridley.rs" },
   { role = "navigation", path = "crates/verify/src/replay/ridley.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/indexed.rs" },
@@ -693,8 +694,8 @@ targets = [
 [[rule]]
 id = "boss-ceres-ridley/TailStretches"
 targets = [
-  { role = "model", path = "crates/clean/actors/src/ceres/flight_tail.rs" },
-  { role = "model", path = "crates/clean/actors/src/ceres/ridley.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley/tail/flight.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley.rs" },
   { role = "adapter", path = "crates/game/src/production/played/ridley.rs" },
   { role = "navigation", path = "crates/verify/src/replay/ridley.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/indexed.rs" },
@@ -703,8 +704,8 @@ targets = [
 [[rule]]
 id = "boss-ceres-ridley/TailSwings"
 targets = [
-  { role = "model", path = "crates/clean/actors/src/ceres/flight_tail.rs" },
-  { role = "model", path = "crates/clean/actors/src/ceres/ridley.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley/tail/flight.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley.rs" },
   { role = "adapter", path = "crates/game/src/production/played/ridley.rs" },
   { role = "navigation", path = "crates/verify/src/replay/ridley.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/indexed.rs" },
@@ -713,8 +714,8 @@ targets = [
 [[rule]]
 id = "boss-ceres-ridley/TailSwishes"
 targets = [
-  { role = "model", path = "crates/clean/actors/src/ceres/flight_tail.rs" },
-  { role = "model", path = "crates/clean/actors/src/ceres/ridley.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley/tail/flight.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley.rs" },
   { role = "adapter", path = "crates/game/src/production/played/ridley.rs" },
   { role = "navigation", path = "crates/verify/src/replay/ridley.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/indexed.rs" },
@@ -883,7 +884,7 @@ targets = [
 [[rule]]
 id = "boss-ceres-ridley/GetawayPass"
 targets = [
-  { role = "model", path = "crates/clean/actors/src/ceres/flyby.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley/flyby.rs" },
   { role = "adapter", path = "crates/game/src/production/played/ridley.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/ridley/flyby.rs" },
 ]
@@ -891,7 +892,7 @@ targets = [
 [[rule]]
 id = "boss-ceres-ridley/GetawayPicture"
 targets = [
-  { role = "model", path = "crates/clean/actors/src/ceres/flyby.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley/flyby.rs" },
   { role = "adapter", path = "crates/game/src/production/played/ridley.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/ridley/flyby.rs" },
 ]
@@ -936,7 +937,7 @@ targets = [
 [[rule]]
 id = "boss-ceres-ridley/WarningArt"
 targets = [
-  { role = "model", path = "crates/clean/actors/src/ceres/warning.rs" },
+  { role = "model", path = "crates/clean/actors/src/warning.rs" },
   { role = "adapter", path = "crates/game/src/production/played/warning.rs" },
   { role = "adapter", path = "crates/game/src/production/played/warning_drawing.rs" },
   { role = "navigation", path = "crates/import/src/ridley_warning.rs" },
@@ -946,7 +947,7 @@ targets = [
 [[rule]]
 id = "boss-ceres-ridley/WarningHeading"
 targets = [
-  { role = "model", path = "crates/clean/actors/src/ceres/warning.rs" },
+  { role = "model", path = "crates/clean/actors/src/warning.rs" },
   { role = "adapter", path = "crates/game/src/production/played/warning.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/warning.rs" },
 ]
@@ -954,7 +955,7 @@ targets = [
 [[rule]]
 id = "boss-ceres-ridley/WarningTyping"
 targets = [
-  { role = "model", path = "crates/clean/actors/src/ceres/warning.rs" },
+  { role = "model", path = "crates/clean/actors/src/warning.rs" },
   { role = "adapter", path = "crates/game/src/production/played/warning_drawing.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/warning.rs" },
 ]
@@ -962,7 +963,7 @@ targets = [
 [[rule]]
 id = "boss-ceres-ridley/WarningGlow"
 targets = [
-  { role = "model", path = "crates/clean/actors/src/ceres/warning.rs" },
+  { role = "model", path = "crates/clean/actors/src/warning.rs" },
   { role = "adapter", path = "crates/game/src/production/played/warning_drawing.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/warning.rs" },
 ]
@@ -970,7 +971,7 @@ targets = [
 [[rule]]
 id = "boss-ceres-ridley/WarningEnds"
 targets = [
-  { role = "model", path = "crates/clean/actors/src/ceres/warning.rs" },
+  { role = "model", path = "crates/clean/actors/src/warning.rs" },
   { role = "adapter", path = "crates/game/src/production/played/station.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/warning.rs" },
 ]
@@ -989,7 +990,7 @@ targets = [
 [[rule]]
 id = "boss-ceres-ridley/OverlayRumbles"
 targets = [
-  { role = "model", path = "crates/clean/actors/src/ceres/shaft_overlay.rs" },
+  { role = "model", path = "crates/clean/actors/src/shaft/overlay.rs" },
   { role = "adapter", path = "crates/game/src/production/played/shaft.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/shaft_native/effects.rs" },
 ]
@@ -997,8 +998,8 @@ targets = [
 [[rule]]
 id = "boss-ceres-ridley/FightParts"
 targets = [
-  { role = "model", path = "crates/clean/actors/src/ceres/fight_picture.rs" },
-  { role = "model", path = "crates/clean/actors/src/ceres/ridley.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley/fight/picture.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley.rs" },
   { role = "adapter", path = "crates/game/src/production/played/ridley_picture.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/fight_picture.rs" },
 ]
@@ -1007,8 +1008,8 @@ targets = [
 [[rule]]
 id = "boss-ceres-ridley/FightPictureOrder"
 targets = [
-  { role = "model", path = "crates/clean/actors/src/ceres/fight_picture.rs" },
-  { role = "model", path = "crates/clean/actors/src/ceres/ridley.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley/fight/picture.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley.rs" },
   { role = "adapter", path = "crates/game/src/production/played/ridley_picture.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/fight_picture.rs" },
 ]
@@ -1016,8 +1017,8 @@ targets = [
 [[rule]]
 id = "boss-ceres-ridley/PictureOrder"
 targets = [
-  { role = "model", path = "crates/clean/actors/src/ceres/ridley_picture.rs" },
-  { role = "model", path = "crates/clean/actors/src/ceres/ridley_art.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley/picture.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley/art.rs" },
   { role = "adapter", path = "crates/game/src/production/played/ridley_picture.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/fight_picture.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/ridley_picture_slots.rs" },
@@ -1026,8 +1027,8 @@ targets = [
 [[rule]]
 id = "boss-ceres-ridley/TailFigures"
 targets = [
-  { role = "model", path = "crates/clean/actors/src/ceres/ridley_picture.rs" },
-  { role = "model", path = "crates/clean/actors/src/ceres/ridley_art.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley/picture.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley/art.rs" },
   { role = "adapter", path = "crates/game/src/production/played/ridley_picture.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/fight_picture.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/ridley_picture_slots.rs" },
@@ -1036,8 +1037,8 @@ targets = [
 [[rule]]
 id = "boss-ceres-ridley/TopEdgeClip"
 targets = [
-  { role = "model", path = "crates/clean/actors/src/ceres/ridley_picture.rs" },
-  { role = "model", path = "crates/clean/actors/src/ceres/ridley_art.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley/picture.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley/art.rs" },
   { role = "adapter", path = "crates/game/src/production/played/ridley_picture.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/fight_picture.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/ridley_picture_slots.rs" },
@@ -1046,8 +1047,8 @@ targets = [
 [[rule]]
 id = "boss-ceres-ridley/BodyParts"
 targets = [
-  { role = "model", path = "crates/clean/actors/src/ceres/ridley_picture.rs" },
-  { role = "model", path = "crates/clean/actors/src/ceres/ridley_art.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley/picture.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley/art.rs" },
   { role = "adapter", path = "crates/game/src/production/played/ridley_picture.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/fight_picture.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/ridley_picture_slots.rs" },
@@ -1056,8 +1057,8 @@ targets = [
 [[rule]]
 id = "boss-ceres-ridley/PartPalettes"
 targets = [
-  { role = "model", path = "crates/clean/actors/src/ceres/ridley_picture.rs" },
-  { role = "model", path = "crates/clean/actors/src/ceres/ridley_art.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley/picture.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley/art.rs" },
   { role = "adapter", path = "crates/game/src/production/played/ridley_picture.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/fight_picture.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/ridley_picture_slots.rs" },
@@ -1066,8 +1067,8 @@ targets = [
 [[rule]]
 id = "boss-ceres-ridley/DoorWithHim"
 targets = [
-  { role = "model", path = "crates/clean/actors/src/ceres/ridley_picture.rs" },
-  { role = "model", path = "crates/clean/actors/src/ceres/ridley_art.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley/picture.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley/art.rs" },
   { role = "adapter", path = "crates/game/src/production/played/ridley_picture.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/fight_picture.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/ridley_picture_slots.rs" },
@@ -1076,7 +1077,7 @@ targets = [
 [[rule]]
 id = "boss-ceres-ridley/ColoursWhere"
 targets = [
-  { role = "model", path = "crates/clean/actors/src/ceres/colours_where.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley/colours.rs" },
   { role = "adapter", path = "crates/game/src/production/played/ridley.rs" },
   { role = "adapter", path = "crates/game/src/content/loader.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/flyby_scope.rs" },
@@ -1085,7 +1086,7 @@ targets = [
 [[rule]]
 id = "boss-ceres-ridley/FadeStepsTaken"
 targets = [
-  { role = "model", path = "crates/clean/actors/src/ceres/fade_steps.rs" },
+  { role = "model", path = "crates/clean/actors/src/passage_fade.rs" },
   { role = "adapter", path = "crates/game/src/production/shaft.rs" },
   { role = "adapter", path = "crates/game/src/production/played/warning.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/warning.rs" },
@@ -1094,7 +1095,7 @@ targets = [
 [[rule]]
 id = "boss-ceres-ridley/WarningSchedule"
 targets = [
-  { role = "model", path = "crates/clean/actors/src/ceres/warning_schedule.rs" },
+  { role = "model", path = "crates/clean/actors/src/warning/schedule.rs" },
   { role = "adapter", path = "crates/game/src/production/played/warning.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/warning.rs" },
 ]
@@ -1240,8 +1241,8 @@ targets = [
 [[rule]]
 id = "boss-ceres-ridley/RidleyPlaced"
 targets = [
-  { role = "model", path = "crates/clean/actors/src/ceres/ridley.rs" },
-  { role = "model", path = "crates/clean/actors/src/ceres/placing.rs" },
+  { role = "model", path = "crates/clean/actors/src/bosses/ridley.rs" },
+  { role = "model", path = "crates/clean/actors/src/population/placing.rs" },
   { role = "adapter", path = "crates/game/src/production/played/passage.rs" },
   { role = "navigation", path = "docs/behaviours/boss-ceres-ridley.md" },
 ]

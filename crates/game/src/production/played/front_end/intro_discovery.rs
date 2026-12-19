@@ -250,7 +250,7 @@ fn release(
 mod tests {
     use super::*;
     use crate::intent::SpriteDraw;
-    use actors::actor::Participation;
+    use actors::clock::Participation;
     use scenes::discovery::scene::{SoundOffer, SoundRef};
     use types::QueueAllowance;
 

@@ -1,0 +1,43 @@
+use serde::{Deserialize, Serialize};
+
+const SHAKE_REFRESH: u16 = 2;
+const SHAKE_PERIOD: u16 = 4;
+const SHAKE_LEFT_PHASE: u16 = 2;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Participation {
+    Ran,
+    Skipped,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ActorClock {
+    pub count: u16,
+    pub shake: u16,
+}
+
+impl ActorClock {
+    pub fn advance(&mut self, participation: Participation) {
+        if participation == Participation::Ran {
+            self.count = self.count.wrapping_add(1);
+        }
+    }
+
+    pub fn refresh(&mut self, participation: Participation) {
+        if participation == Participation::Ran {
+            self.shake = SHAKE_REFRESH;
+        }
+    }
+
+    pub(crate) const fn spend_shake(&mut self) -> i16 {
+        if self.shake == 0 {
+            return 0;
+        }
+        self.shake = self.shake.saturating_sub(1);
+        if self.count % SHAKE_PERIOD < SHAKE_LEFT_PHASE {
+            1
+        } else {
+            -1
+        }
+    }
+}

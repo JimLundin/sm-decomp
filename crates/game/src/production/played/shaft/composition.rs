@@ -11,8 +11,8 @@ use crate::production::played::{
 use crate::production::systems::shaft_picture::{
     ShaftDraw, ShaftSprite, countdown_draw, dust_draw,
 };
-use actors::ceres::AlternatingLook;
-use actors::ceres::picture::{
+use actors::shaft::look::AlternatingLook;
+use actors::shaft::picture::{
     BodyChoice, DrawView, PreScrollView, ShaftContribution, ShaftPictureOpportunity,
     ShaftPictureOrder, ShaftPreparation, ShaftRoute,
 };
@@ -158,7 +158,7 @@ impl State {
             .flat_map(|frame| &frame.turns)
             .filter_map(|turn| {
                 turn.vent
-                    .and_then(actors::ceres::VentTurn::mounted)
+                    .and_then(actors::vent::VentTurn::mounted)
                     .map(|result| (turn.at, participation(result)))
             });
         let actors = ActorPictures::resolve(

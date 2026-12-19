@@ -32,38 +32,68 @@ const BODY_FADES_IN_MUSIC: MusicRequest = MusicRequest {
     delay: MusicDelay::Usual,
 };
 
-use actors::ceres::{
-    ActorsFrame, FlybyRequests, FrameHit, FrameStart, HeadActor, HerPresence, OverlayTurn,
-    OwnTurns, PlacedWalls, RidleyColours, RidleyTurn, RoomActor, RumbleBurst, RumbleParticle,
-    ShakeUnderWay, ShownColours, StationActor, StationActors, StationProgress, TurnResult,
-    VentOrdinal, VentTurn, WarningTurn,
+use actors::bosses::Boss;
+use actors::bosses::ridley::baby::{
+    Baby, BabyColours, BabyFigure, BabyLook, BabyRoutine, FidgetFigure, GlowFigure,
 };
-use actors::ceres::{
-    AlternatingLook, Attack, Baby, BabyColours, BabyFigure, BabyLook, BabyRoutine, BeaconStep,
-    BodyColours, Boss, Bound, CeresDoor, CeresRidley, CoastRuns, ColourSet, Cover, DoorColours,
-    DoorKind, DoorOwner, EyeColours, FadeSets, FadeSteps, FidgetFigure, Fight, Figure,
-    FigureLength, FigureLook, FigureSequence, FirstPuffWait, FlightPhase, GetawayContent,
-    GlowFigure, Her, HoverRuns, Inputs, Lights, LightsInputs, Pad, PadAndCover, PadAndCoverStep,
-    PadFigure, PadWait, Phase, Puff, PuffFigure, Quarter, ReadyWait, RidleyContent, RidleyLook,
-    RidleyPhase, RidleyRun, RidleyWait, RoarWait, Rules, Shake, ShakeLayers, ShakeMotion,
-    ShakeStart, ShownFigure, Stage, TailCurl, TimedRoarFigure, TimedTakeOffFigure, Vent,
-    VentFacing, VentPhase, Wait, WakeWait, run_vents,
+use actors::bosses::ridley::fight::RibLook;
+use actors::bosses::ridley::fight::WingBeat;
+use actors::bosses::ridley::fight::picture::{
+    FightColours, FightFacing, FightFlash, FightParts, FightPictureInputs, FlashHalf,
+    RoomLayerOrder, TailIntent,
 };
-use actors::ceres::{
-    FightColours, FightFacing, FightFlash, FightParts, FightPictureInputs, FightWings, FlashHalf,
-    RoomLayerOrder, Speed, TailIntent, WingBeat, WingCount,
+use actors::bosses::ridley::fight::ribs::{FightRibs, RibBeat, RibWait};
+use actors::bosses::ridley::fight::wings::{FightWings, WingCount};
+use actors::bosses::ridley::flight::Speed;
+use actors::bosses::ridley::flight::{Bound, Fight, HoverRuns};
+use actors::bosses::ridley::flyby::QuakeRequest;
+use actors::bosses::ridley::flyby::{
+    FlybyBabyLook, FlybyContent, FlybyFrame, FlybyPath, FlybyZoom, GetawaySound, GetawayView,
 };
-use actors::ceres::{FightRibs, RibBeat, RibLook, RibWait};
-use actors::ceres::{
+use actors::bosses::ridley::getaway::GetawayContent;
+use actors::bosses::ridley::getaway::progress::{
+    FlybyBabyBeat, FlybyBeats, FlybyProgress, FlybyTurn, FlybyWingBeat, GetawayState, OutOfTheWay,
+};
+use actors::bosses::ridley::phase::{Attack, CoastRuns, FlightPhase, RidleyPhase};
+use actors::bosses::ridley::roar::{RidleyLook, TimedRoarFigure};
+use actors::bosses::ridley::sequence::{FigureLength, FigureSequence, ShownFigure};
+use actors::bosses::ridley::tail::TailCurl;
+use actors::bosses::ridley::tail::flight::{
     FlightTail, LagCount, SwingLag, SwingPace, SwingWay, SwishRuns, TAIL_SEGMENTS, TailAngle,
     TailLength, TailMark, TailSegment,
 };
-use actors::ceres::{
-    FlybyBabyBeat, FlybyBabyLook, FlybyBeats, FlybyContent, FlybyFrame, FlybyPath, FlybyProgress,
-    FlybyTurn, FlybyWingBeat, FlybyZoom, GetawaySound, GetawayState, GetawayView, OutOfTheWay,
+use actors::bosses::ridley::takeoff::TimedTakeOffFigure;
+use actors::bosses::ridley::wait::{RidleyWait, WakeWait};
+use actors::bosses::ridley::waking::{
+    BodyColours, EyeColours, FadeSets, ReadyWait, RidleyContent, RoarWait,
 };
-use actors::ceres::{GameFrames, QuakeRequest, WarningGlow};
+use actors::bosses::ridley::{CeresRidley, RidleyRun};
+use actors::door::figure::{Figure, FigureLook};
+use actors::door::phase::{Phase, Quarter, Wait};
+use actors::door::{CeresDoor, DoorKind};
+use actors::passage_fade::FadeSteps;
+use actors::population::contact::Her;
+use actors::population::inputs::GameFrames;
+use actors::population::inputs::Inputs;
+use actors::population::roster::{
+    ActorsFrame, FlybyRequests, FrameHit, FrameStart, HeadActor, HerPresence, OwnTurns,
+    PlacedWalls, RidleyColours, RidleyTurn, RoomActor, ShakeUnderWay, ShownColours, StationActor,
+    StationActors, StationProgress, TurnResult, VentOrdinal, WarningTurn,
+};
+use actors::population::rules::Rules;
+use actors::population::stage::{
+    ColourSet, DoorColours, DoorOwner, Shake, ShakeLayers, ShakeMotion, ShakeStart, Stage,
+};
+use actors::shaft::lights::{BeaconStep, Lights, LightsInputs};
+use actors::shaft::look::AlternatingLook;
+use actors::shaft::overlay::{OverlayTurn, RumbleBurst, RumbleParticle};
+use actors::shaft::pad::wait::PadWait;
+use actors::shaft::pad::{Cover, Pad, PadAndCover, PadAndCoverStep, PadFigure};
 use actors::slots::Slot;
+use actors::vent::VentTurn;
+use actors::vent::puff::{Puff, PuffFigure, VentFacing};
+use actors::vent::{FirstPuffWait, Vent, VentPhase, run_vents};
+use actors::warning::state::WarningGlow;
 use enum_map::{Enum, enum_map};
 use render::{Colour, SeenColours};
 use serde::Deserialize;
@@ -819,7 +849,7 @@ fn door(row: &DoorRow, phase: Phase) -> CeresDoor {
 
 fn after(
     door: CeresDoor,
-    sound: Option<actors::ceres::OpeningSound>,
+    sound: Option<actors::door::OpeningSound>,
     shake: Option<ShakeStart>,
 ) -> After {
     let (phase, step, wait) = phase_row(door.phase);
@@ -1755,7 +1785,7 @@ fn flight_after(run: &RidleyRun, vector: &Vector) -> RidleyAfter {
             .map(|_| run.swish.is_some()),
         hit: run.hit.map(|hit| HitRow {
             worth: if retreat {
-                Some(actors::ceres::TAIL_DAMAGE)
+                Some(actors::bosses::ridley::tail::TAIL_DAMAGE)
             } else {
                 None
             },
@@ -1779,7 +1809,10 @@ fn flight_after(run: &RidleyRun, vector: &Vector) -> RidleyAfter {
     }
 }
 
-fn check_backdrop(backdrop: actors::ceres::GetawayBackdrop, content: &GetawayContent) {
+fn check_backdrop(
+    backdrop: actors::bosses::ridley::getaway::GetawayBackdrop,
+    content: &GetawayContent,
+) {
     for (placement, position) in [
         (backdrop.left_wall, content.left_wall),
         (backdrop.right_wall, content.right_wall),
@@ -1800,7 +1833,7 @@ fn ridley_run(vector: &Vector) -> RidleyAfter {
     let stand_in = stand_in_content();
     let content = ridley_content(vector.content.as_ref().unwrap_or(&stand_in));
     let run = ridley(vector).run(
-        actors::ceres::RidleyFrame {
+        actors::bosses::ridley::RidleyFrame {
             passage: vector.passing.unwrap_or(false).into(),
             finished: GameFrames(0),
             picture: FightPictureInputs::LEFT_UNHURT,
@@ -2247,9 +2280,9 @@ const BABY_BEATS: [FlybyBabyBeat; 4] = [
     FlybyBabyBeat::ToFirst,
 ];
 
-const fn frame(finished: u16) -> actors::ceres::RidleyFrame {
-    actors::ceres::RidleyFrame {
-        passage: actors::ceres::RidleyPassage::Clear,
+const fn frame(finished: u16) -> actors::bosses::ridley::RidleyFrame {
+    actors::bosses::ridley::RidleyFrame {
+        passage: actors::bosses::ridley::phase::RidleyPassage::Clear,
         finished: GameFrames(finished),
         picture: FightPictureInputs::LEFT_UNHURT,
     }
@@ -2326,7 +2359,7 @@ fn flyby_content(length: usize) -> FlybyContent {
 }
 
 fn effects_row(
-    effects: actors::ceres::GetawayEffects,
+    effects: actors::bosses::ridley::flyby::GetawayEffects,
     content: &FlybyContent,
 ) -> GetawayEffectsRow {
     let transform = effects.view.transform();
@@ -2434,7 +2467,7 @@ fn check_getaway(vector: &Vector, expected: &GetawayRow) -> Option<String> {
             content.flyby.path.rest[shown.saturating_sub(1)] = frame;
         }
     }
-    let mut ridley = CeresRidley::place(actors::ceres::ceres_progress::RidleyOutcome::Undefeated)
+    let mut ridley = CeresRidley::place(actors::bosses::ridley::outcome::RidleyOutcome::Undefeated)
         .unwrap()
         .ridley;
     ridley.phase = RidleyPhase::Getaway(restored);
@@ -2466,13 +2499,13 @@ fn check_getaway(vector: &Vector, expected: &GetawayRow) -> Option<String> {
 }
 
 fn check_warning(vector: &Vector, expected: &WarningRow) -> Option<String> {
-    let inputs = actors::ceres::WarningInputs {
+    let inputs = actors::warning::WarningInputs {
         mode: if !vector.ordinary.unwrap_or(true) {
-            actors::ceres::WarningTurnMode::Held
+            actors::warning::WarningTurnMode::Held
         } else if vector.passage.unwrap_or(false) {
-            actors::ceres::WarningTurnMode::PlayingThroughPassage
+            actors::warning::WarningTurnMode::PlayingThroughPassage
         } else {
-            actors::ceres::WarningTurnMode::Playing
+            actors::warning::WarningTurnMode::Playing
         },
         finished: GameFrames(vector.finished.unwrap_or(1)),
         fade_steps: FadeSteps::new(vector.fade_steps.unwrap_or(0))
@@ -2519,7 +2552,7 @@ fn check(vector: &Vector) -> Option<String> {
 
 #[test]
 fn takeoff_hit_reads_the_new_tip() {
-    let mut ridley = CeresRidley::place(actors::ceres::ceres_progress::RidleyOutcome::Undefeated)
+    let mut ridley = CeresRidley::place(actors::bosses::ridley::outcome::RidleyOutcome::Undefeated)
         .expect("unbeaten Ridley is placed")
         .ridley;
     ridley.phase = RidleyPhase::Roaring {
@@ -2607,11 +2640,11 @@ fn retreat_hands_off_to_the_flyby_on_the_next_run() {
     assert_eq!(run.parts, None);
     assert_eq!(
         ready.picture_order().baby,
-        actors::ceres::BabyPicture::WithRidley
+        actors::bosses::ridley::fight::picture::BabyPicture::WithRidley
     );
     assert_eq!(
         run.ridley.picture_order().baby,
-        actors::ceres::BabyPicture::Separate
+        actors::bosses::ridley::fight::picture::BabyPicture::Separate
     );
     assert_eq!(
         (run.hit, run.swish, run.tail_places, run.backdrop),
@@ -2808,7 +2841,7 @@ impl FightPictureVector {
 
     fn check(&self, vectors: &[Vector]) {
         let mut restored =
-            CeresRidley::place(actors::ceres::ceres_progress::RidleyOutcome::Undefeated)
+            CeresRidley::place(actors::bosses::ridley::outcome::RidleyOutcome::Undefeated)
                 .unwrap()
                 .ridley;
         if let Some(before) = self.before {
@@ -2914,7 +2947,7 @@ impl FightPictureVector {
             restored.curl = curl(seed, seed.ridley.as_ref().unwrap());
             let her = seed.hitter_her();
             return restored.run(
-                actors::ceres::RidleyFrame {
+                actors::bosses::ridley::RidleyFrame {
                     picture: self.inputs(),
                     ..frame(0)
                 },
@@ -3001,7 +3034,8 @@ impl FightPictureVector {
                 RoomLayerOrder::Before => OrderOpportunity::Before,
                 RoomLayerOrder::After => OrderOpportunity::After,
             },
-            baby: (order.baby == actors::ceres::BabyPicture::WithRidley).into(),
+            baby: (order.baby == actors::bosses::ridley::fight::picture::BabyPicture::WithRidley)
+                .into(),
             door: door.position_beside_ridley().is_some().into(),
         };
         assert_eq!(Some(actual), self.order, "{}: draw order", self.id);
@@ -3010,7 +3044,7 @@ impl FightPictureVector {
 
 fn picture_turn(ridley: CeresRidley, picture: FightPictureInputs) -> RidleyRun {
     ridley.run(
-        actors::ceres::RidleyFrame {
+        actors::bosses::ridley::RidleyFrame {
             picture,
             ..frame(0)
         },
@@ -3060,7 +3094,7 @@ impl FightRibsVector {
         assert_eq!(self.row.is_some(), oracle, "{}: source row", self.id);
         assert_eq!(self.frame.is_some(), oracle, "{}: source frame", self.id);
         let mut ridley =
-            CeresRidley::place(actors::ceres::ceres_progress::RidleyOutcome::Undefeated)
+            CeresRidley::place(actors::bosses::ridley::outcome::RidleyOutcome::Undefeated)
                 .unwrap()
                 .ridley;
         if matches!(self.turn, RibTurn::Animate) {
@@ -3103,7 +3137,7 @@ fn ribs_clock_round_trips_and_checks_its_wait() {
 
 #[test]
 fn first_ordinary_picture_starts_with_body_fade() {
-    let mut ridley = CeresRidley::place(actors::ceres::ceres_progress::RidleyOutcome::Undefeated)
+    let mut ridley = CeresRidley::place(actors::bosses::ridley::outcome::RidleyOutcome::Undefeated)
         .unwrap()
         .ridley;
     ridley.phase = RidleyPhase::Awake;
@@ -3131,7 +3165,7 @@ fn first_ordinary_picture_starts_with_body_fade() {
 
 #[test]
 fn restored_wings_use_bounded_speed_and_shots_refresh_before_colours() {
-    let mut ridley = CeresRidley::place(actors::ceres::ceres_progress::RidleyOutcome::Undefeated)
+    let mut ridley = CeresRidley::place(actors::bosses::ridley::outcome::RidleyOutcome::Undefeated)
         .unwrap()
         .ridley;
     let saved = saved_wings([7, 3]);
@@ -3184,7 +3218,7 @@ fn warning_tail_and_puff_load_and_save_their_checked_numbers() {
     assert_eq!(stored.glow.advance(), WarningGlow::FIRST);
     assert_eq!(
         usize::from(stored.glow.get()) + 1,
-        actors::ceres::WARNING_GLOW_LOOKS
+        actors::warning::state::WARNING_GLOW_LOOKS
     );
     assert_eq!(TailLength::new(0).unwrap().subpixels(), 0);
     assert_eq!(stored.length.subpixels(), 6144);
@@ -3202,7 +3236,7 @@ fn warning_tail_and_puff_load_and_save_their_checked_numbers() {
 
 #[test]
 fn restored_fight_advances_the_saved_beat() {
-    let mut ridley = CeresRidley::place(actors::ceres::ceres_progress::RidleyOutcome::Undefeated)
+    let mut ridley = CeresRidley::place(actors::bosses::ridley::outcome::RidleyOutcome::Undefeated)
         .unwrap()
         .ridley;
     ridley.phase = RidleyPhase::InFlight(FlightPhase::Rising);
@@ -3621,7 +3655,7 @@ fn warning_turn(row: &OwnTurnRow) -> WarningTurn {
     );
     WarningTurn {
         defeat: if row.escape == Some(true) {
-            Some(actors::ceres::ceres_progress::CeresDefeat::MainBoss)
+            Some(actors::bosses::ridley::outcome::CeresDefeat::MainBoss)
         } else {
             None
         },

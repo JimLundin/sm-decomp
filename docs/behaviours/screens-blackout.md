@@ -32,7 +32,7 @@ picture.
 Screens Blackout owns the scene state and the inputs and reports specific to its work.
 `scenes::blackout::ElevatorEntry` (add) receives the completed ordinary room pass
 at the elevator. The lock comes from
-[ElevatorReached](boss-ceres-ridley.md#elevatorreached) as `actors::ceres::ElevatorLock`.
+[ElevatorReached](boss-ceres-ridley.md#elevatorreached) as `actors::shaft::rotation::ElevatorLock`.
 The receiver checks the full hold specified there. The actor and appearance owners keep
 the rest of the lock. The scoped
 reach borrows the same full hold from that producer contract.

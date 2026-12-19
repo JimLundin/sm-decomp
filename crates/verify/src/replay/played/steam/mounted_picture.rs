@@ -6,7 +6,7 @@ use crate::replay::blackout::word;
 use crate::replay::blackout::{observe::oam_bytes, seed, standing::packed_oam};
 use crate::replay::{Outcome, data_failure};
 use crate::source::{ENEMY_DATA, ENEMY_FRAME_COUNTER, ENEMY_SHAKE_TIMER, SlotField};
-use actors::ceres::{PuffFigure, VentFacing};
+use actors::vent::puff::{PuffFigure, VentFacing};
 #[cfg(test)]
 use game::production::played::shaft::vent;
 #[cfg(test)]

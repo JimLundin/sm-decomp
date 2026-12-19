@@ -1,4 +1,4 @@
-use actors::ceres::ShaftRotationMode;
+use actors::shaft::rotation::ShaftRotationMode;
 mod effect_pool;
 mod effects;
 pub(crate) mod indexed;
@@ -7,7 +7,8 @@ use super::Frame;
 #[cfg(test)]
 use super::{Sources, open_rows, read_lock};
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
-use actors::ceres::{BurstPoint, ShaftOverlayPhase, TiltDirection};
+use actors::shaft::overlay::{BurstPoint, ShaftOverlayPhase};
+use actors::shaft::rotation::TiltDirection;
 use game::production::played::{Outputs, State};
 use oracle_record::FrameRecord;
 
@@ -49,7 +50,7 @@ fn overlay(record: &FrameRecord) -> Result<Overlay, Outcome> {
     }
 }
 
-pub(super) use actors::ceres::picture::ElevatorAtStart as ElevatorLock;
+pub(super) use actors::shaft::picture::ElevatorAtStart as ElevatorLock;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Rotation {
@@ -257,7 +258,7 @@ pub(crate) fn expected(frame: &Frame<'_>) -> Result<Vec<Observation>, Outcome> {
 fn vent_slots(
     station: &game::production::played::station::State,
 ) -> impl Iterator<Item = usize> + '_ {
-    use actors::ceres::{RoomActor, StationActor};
+    use actors::population::roster::{RoomActor, StationActor};
     station
         .actors
         .occupied()
@@ -367,7 +368,7 @@ fn check_placement(
     before: &FrameRecord,
     installed: &FrameRecord,
 ) -> Result<(), Outcome> {
-    use actors::ceres::Stage;
+    use actors::population::stage::Stage;
     use core::num::Wrapping;
     use data::assets::world::doorways::FALLING_TILE_TO_ELEVATOR;
     use import::rom::Rom;
@@ -402,9 +403,9 @@ fn check_placement(
     let colours = game::content::loader::ceres_colours(&rooms.actors);
     let Some((placing, reply)) = actors::answer_population(
         &population,
-        actors::ceres::StationProgress {
+        actors::population::roster::StationProgress {
             stage: Stage::Escape,
-            ridley: actors::ceres::ceres_progress::CeresDefeat::MainBoss
+            ridley: actors::bosses::ridley::outcome::CeresDefeat::MainBoss
                 .outcome(&progress.defeated),
         },
         &colours,
@@ -418,13 +419,13 @@ fn check_placement(
     let mut anchor = None;
     for placed in &placing.placed {
         match placed {
-            actors::ceres::PlacedActor::MountedVent(vent) => mounted.push(vent.vent),
-            actors::ceres::PlacedActor::Overlay(placement) => {
+            actors::population::placing::PlacedActor::MountedVent(vent) => mounted.push(vent.vent),
+            actors::population::placing::PlacedActor::Overlay(placement) => {
                 anchor = Some(placement.overlay.anchor);
             }
-            actors::ceres::PlacedActor::Door(_)
-            | actors::ceres::PlacedActor::Vent(_)
-            | actors::ceres::PlacedActor::Ridley(_) => {}
+            actors::population::placing::PlacedActor::Door(_)
+            | actors::population::placing::PlacedActor::Vent(_)
+            | actors::population::placing::PlacedActor::Ridley(_) => {}
         }
     }
     assert_eq!(mounted, vents);
@@ -435,9 +436,9 @@ fn check_placement(
             .and_then(|field| field.read(&installed.wram))
             .map_err(|_| data_failure(Some(installed.index), "shaft mount tag"))?;
         let expected = match vent.facing {
-            actors::ceres::VentFacing::Left => 4,
-            actors::ceres::VentFacing::Right => 5,
-            actors::ceres::VentFacing::Up | actors::ceres::VentFacing::Down => {
+            actors::vent::puff::VentFacing::Left => 4,
+            actors::vent::puff::VentFacing::Right => 5,
+            actors::vent::puff::VentFacing::Up | actors::vent::puff::VentFacing::Down => {
                 panic!("shaft vent slot {slot} has nonhorizontal facing")
             }
         };
@@ -452,7 +453,7 @@ fn check_placement(
     );
     for (slot, vent) in (2..).zip(vents) {
         shared_random::advance_random(&mut random);
-        let actors::ceres::VentPhase::Placed(wait) = vent.phase else {
+        let actors::vent::VentPhase::Placed(wait) = vent.phase else {
             panic!("shaft vent slot {slot} has already run");
         };
         assert_eq!(

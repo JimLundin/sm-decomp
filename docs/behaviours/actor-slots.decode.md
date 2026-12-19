@@ -64,8 +64,9 @@ it by 0x40 at $A0:8F54 through $A0:8F63. This yields 32 stable slots. The record
 establish a dense prefix and the wall pair below that capacity. Sparse occupancy and
 exhaustion of the native store do not occur in the Ceres records.
 
-`actors::ceres::StationActors` owns the ordered turn pass, room clear/placement, warning
-replacement and wall append in `crates/clean/actors/src/ceres/actors.rs`. Use a bounded
+`actors::population::roster::StationActors` owns ordered turns, room replacement,
+warning replacement and paired wall arrivals in `crates/clean/actors/src/population/roster.rs`.
+Use a bounded
 pre-pass mutation of the occupied slot 0 for the warning. Change only that occupant, then
 take the offer snapshot. This extends the store with a same-place update and preserves every
 other occupant and ordinal.

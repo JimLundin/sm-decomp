@@ -1,4 +1,4 @@
-use actors::ceres::ElevatorLock;
+use actors::shaft::rotation::ElevatorLock;
 use flow::modes::{HandOn, Mode, ModeEnd, file_start_end, hand_on};
 use render::light::ScreenLight;
 use scenes::arrival::state::ArrivalStage;

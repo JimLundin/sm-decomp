@@ -4,7 +4,7 @@ use super::{
 };
 use crate::production::played::room_video::RoomVideo;
 use crate::production::played::{self, front_end};
-use actors::ceres::ElevatorLock;
+use actors::shaft::rotation::ElevatorLock;
 use flow::modes::HandOn;
 use render::light::{Level, ScreenLight};
 use scenes::blackout::{

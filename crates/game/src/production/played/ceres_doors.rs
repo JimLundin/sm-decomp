@@ -1,6 +1,6 @@
 use super::Fault;
 use crate::production::world::Room;
-use actors::ceres::{ShakeLayers, ShakeMotion, ShakeStart};
+use actors::population::stage::{ShakeLayers, ShakeMotion, ShakeStart};
 use effects::quake::{QuakeDirection, QuakeDuration, QuakeKind, QuakeReach, QuakeSize, ShakeOrder};
 use types::Hitbox;
 

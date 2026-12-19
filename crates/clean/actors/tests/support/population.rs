@@ -1,9 +1,12 @@
 use crate::support::source::Source;
 use crate::{ActorName, actor_names};
-use actors::ceres::{
-    CeresEntry, CeresOwners, ColourSet, DoorEntry, PlacedActor, PopulationColourSets,
-    RidleyRoomColours, Stage, StationProgress, VentFacing, VentMount,
+use actors::population::entry::{CeresEntry, DoorEntry, VentMount};
+use actors::population::placing::{
+    CeresOwners, PlacedActor, PopulationColourSets, RidleyRoomColours,
 };
+use actors::population::roster::StationProgress;
+use actors::population::stage::{ColourSet, Stage};
+use actors::vent::puff::VentFacing;
 use actors::{ActorFamily, ColourRun, Population, PopulationEntry, answer_population};
 use core::num::Wrapping;
 use enum_map::enum_map;
@@ -215,7 +218,7 @@ fn name_of(debug: &str) -> String {
 fn placed_row(actor: &PlacedActor) -> PlacedRow {
     match actor {
         PlacedActor::Door(door) => {
-            let wait = if let actors::ceres::Phase::Placed { wait } = door.phase {
+            let wait = if let actors::door::phase::Phase::Placed { wait } = door.phase {
                 Some(wait.get())
             } else {
                 None
@@ -250,8 +253,8 @@ fn placed_row(actor: &PlacedActor) -> PlacedRow {
     }
 }
 
-fn vent_row(vent: actors::ceres::Vent, mounted: RecordedFlag) -> PlacedRow {
-    let wait = if let actors::ceres::VentPhase::Placed(wait) = vent.phase {
+fn vent_row(vent: actors::vent::Vent, mounted: RecordedFlag) -> PlacedRow {
+    let wait = if let actors::vent::VentPhase::Placed(wait) = vent.phase {
         Some(u16::from(wait.get()))
     } else {
         None

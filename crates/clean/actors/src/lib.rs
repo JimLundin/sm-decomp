@@ -1,12 +1,17 @@
 #![cfg(not(doctest))]
 
-pub mod actor;
-pub mod ceres;
+pub mod bosses;
+pub mod clock;
 mod colour;
+pub mod door;
 pub mod effect;
-mod population;
+pub mod passage_fade;
+pub mod population;
+pub mod shaft;
 pub mod shutter;
 pub mod slots;
+pub mod vent;
+pub mod warning;
 
 pub use colour::ColourRun;
 

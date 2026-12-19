@@ -1,11 +1,12 @@
-use actors::actor::{ActorClock, ActorDrawVisit, Participation, ShaftActor};
-use actors::ceres::StationActors;
-use actors::ceres::picture::{
+use actors::clock::{ActorClock, Participation};
+use actors::effect::{ActiveEffect, Burst, BurstKind, EffectClip, EffectClips, EffectSlots};
+use actors::population::roster::StationActors;
+use actors::shaft::picture::{
     BodyChoice, Displacement, DrawView, ElevatorAtStart, FigureId, FigureRequest, PreScrollView,
     RoomPoint, ScreenPoint, ShaftContribution, ShaftPicture, ShaftPictureOpportunity,
     ShaftPictureOrder, ShaftRoute,
 };
-use actors::effect::{ActiveEffect, Burst, BurstKind, EffectClip, EffectClips, EffectSlots};
+use actors::shaft::{ActorDrawVisit, ShaftActor};
 use enum_map::enum_map;
 use serde::Deserialize;
 use types::program::{At, Cursor, Frames, StepIndex, clip};

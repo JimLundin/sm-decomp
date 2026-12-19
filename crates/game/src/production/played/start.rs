@@ -120,9 +120,9 @@ impl State {
                     pad_and_cover: crate::production::shaft::GONE,
                     escape_shaft: None,
                     ridley: None,
-                    ridley_clock: actors::actor::ActorClock::default(),
+                    ridley_clock: actors::clock::ActorClock::default(),
                     warning: None,
-                    stage: actors::ceres::Stage::Calm,
+                    stage: actors::population::stage::Stage::Calm,
                 },
                 quake,
                 arrival: arrival::State::after_flight(arrival),
@@ -180,7 +180,7 @@ pub(super) fn new_file_health(energy: u16) -> Result<player::health::State, Faul
 pub struct StartContent<'a> {
     pub content: &'a rooms::loader::LoaderContent,
     pub owner_sets: &'a render::OwnerSets,
-    pub ceres_colours: &'a actors::ceres::PopulationColourSets,
+    pub ceres_colours: &'a actors::population::placing::PopulationColourSets,
     pub rooms: &'a crate::production::room_loading::Rooms,
 }
 
@@ -188,9 +188,9 @@ struct Started {
     room: Room,
     map: hud::Room,
     uploads: Option<rooms::loader::RoomVersion>,
-    actors: actors::ceres::StationActors,
+    actors: actors::population::roster::StationActors,
     supplementary: actors::SupplementaryActors,
-    vents: Vec<actors::ceres::Vent>,
+    vents: Vec<actors::vent::Vent>,
 }
 
 impl Started {
@@ -216,7 +216,10 @@ impl Started {
         let taken = super::passage::load(
             &turn,
             ((&mut room, &mut map), (palette, random)),
-            (content.ceres_colours, actors::ceres::Stage::Calm),
+            (
+                content.ceres_colours,
+                actors::population::stage::Stage::Calm,
+            ),
             |_, _| Ok(()),
         )?;
         room.tileset = taken.uploads;

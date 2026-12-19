@@ -7,7 +7,8 @@ use crate::production::tests::{empty_world, fixtures};
 use crate::production::{FigureClip, PoseContent};
 use ::camera::{RememberedPosition, ViewPosition};
 use ::hud;
-use actors::ceres::{CeresDoor, Stage};
+use actors::door::CeresDoor;
+use actors::population::stage::Stage;
 use core::num::Wrapping;
 use data::assets::ridley_ribs::{Art as RibsArt, STRIP_WORDS, Strip};
 use data::dma::BusAddress;
@@ -174,11 +175,11 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
         },
         station: station::State {
             supplementary: actors::SupplementaryActors::empty(),
-            actors: actors::ceres::StationActors::new(
+            actors: actors::population::roster::StationActors::new(
                 doors
                     .into_iter()
-                    .map(actors::ceres::RoomActor::Door)
-                    .map(actors::ceres::StationActor::Room)
+                    .map(actors::population::roster::RoomActor::Door)
+                    .map(actors::population::roster::StationActor::Room)
                     .collect(),
             )
             .unwrap(),
@@ -186,7 +187,7 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
             pad_and_cover: crate::production::shaft::GONE,
             escape_shaft: None,
             ridley: None,
-            ridley_clock: actors::actor::ActorClock::default(),
+            ridley_clock: actors::clock::ActorClock::default(),
             warning: None,
             stage: Stage::Calm,
         },
@@ -420,14 +421,14 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
     }
 }
 
-fn ridley_content() -> actors::ceres::RidleyContent {
-    actors::ceres::RidleyContent {
+fn ridley_content() -> actors::bosses::ridley::waking::RidleyContent {
+    actors::bosses::ridley::waking::RidleyContent {
         baby_sets: enum_map::EnumMap::from_fn(|_| render::SeenColours::BLACK),
-        flyby: actors::ceres::FlybyContent {
-            path: actors::ceres::FlybyPath {
-                first: actors::ceres::FlybyFrame {
+        flyby: actors::bosses::ridley::flyby::FlybyContent {
+            path: actors::bosses::ridley::flyby::FlybyPath {
+                first: actors::bosses::ridley::flyby::FlybyFrame {
                     shift: types::Pair { x: 0, y: 0 },
-                    zoom: actors::ceres::FlybyZoom::new(0).unwrap(),
+                    zoom: actors::bosses::ridley::flyby::FlybyZoom::new(0).unwrap(),
                 },
                 rest: Vec::new(),
             },
@@ -435,7 +436,7 @@ fn ridley_content() -> actors::ceres::RidleyContent {
             baby_looks: enum_map::EnumMap::default(),
             wing_looks: enum_map::EnumMap::default(),
         },
-        getaway: actors::ceres::GetawayContent {
+        getaway: actors::bosses::ridley::getaway::GetawayContent {
             left_wall: types::Pair {
                 x: Wrapping(8),
                 y: Wrapping(127),
@@ -447,13 +448,13 @@ fn ridley_content() -> actors::ceres::RidleyContent {
             body_colours: [render::Colour::BLACK; 15],
             wall_colours: [render::Colour::BLACK; 8],
         },
-        eye_steps: actors::ceres::FadeSets::new(vec![actors::ceres::EyeColours(
-            [render::Colour::BLACK; 3],
-        )])
+        eye_steps: actors::bosses::ridley::waking::FadeSets::new(vec![
+            actors::bosses::ridley::waking::EyeColours([render::Colour::BLACK; 3]),
+        ])
         .unwrap(),
-        body_sets: actors::ceres::FadeSets::new(vec![actors::ceres::BodyColours(
-            [render::Colour::BLACK; 11],
-        )])
+        body_sets: actors::bosses::ridley::waking::FadeSets::new(vec![
+            actors::bosses::ridley::waking::BodyColours([render::Colour::BLACK; 11]),
+        ])
         .unwrap(),
     }
 }
@@ -497,7 +498,7 @@ pub(super) fn rules() -> Rules {
         doors: rooms::doors::Rules::default(),
         health: player::health::HealthRules::REFERENCE,
         hud: hud::Rules::reference(),
-        ceres: actors::ceres::Rules::default(),
+        ceres: actors::population::rules::Rules::default(),
         arrival: scenes::arrival::Rules::REFERENCE,
     }
 }
@@ -847,10 +848,10 @@ fn production_restores_a_room_and_advances_without_the_original_owner() {
 }
 
 pub(super) fn set_station_head(
-    actors: &mut actors::ceres::StationActors,
-    head: actors::ceres::HeadActor,
+    actors: &mut actors::population::roster::StationActors,
+    head: actors::population::roster::HeadActor,
 ) {
-    use actors::ceres::StationActor;
+    use actors::population::roster::StationActor;
     let rest = actors.occupied().filter_map(|(_, actor)| match actor {
         StationActor::Head(_) => None,
         StationActor::Room(_) => Some(*actor),
@@ -1094,7 +1095,7 @@ fn room_loading_uses_ceres_defeat_before_placing_actors_or_haze() {
     progress.defeated[Area::Brinstar][BossKind::MainBoss] = true;
     progress.defeated[Area::Ceres][BossKind::MiniBoss] = true;
     let ridley = actors::PopulationEntry {
-        family: actors::ActorFamily::Ceres(actors::ceres::CeresEntry::Ridley),
+        family: actors::ActorFamily::Ceres(actors::population::entry::CeresEntry::Ridley),
         place: Pair {
             x: Wrapping(80),
             y: Wrapping(108),

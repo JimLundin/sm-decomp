@@ -1,7 +1,8 @@
 use std::fmt::Debug;
 use std::mem::size_of;
 
-use actors::ceres::{BurstWait, RumbleTurns, Wait};
+use actors::door::phase::Wait;
+use actors::shaft::overlay::{BurstWait, RumbleTurns};
 use canonical::{DecodeError, from_bytes, try_to_bytes};
 use player::health::ProtectionFrames;
 use render::light::{FadeCount, Level};

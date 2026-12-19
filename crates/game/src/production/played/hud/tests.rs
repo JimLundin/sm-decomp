@@ -102,8 +102,9 @@ fn the_switch_reads_her_facing_as_the_frame_begins() {
 
 #[test]
 fn the_shafts_lock_passes_the_elevator_as_who_moves_her() {
-    use actors::ceres::{BurstPoint, BurstWait, RumbleTurns, ShaftOverlayPhase};
-    use actors::ceres::{ShaftOverlay, ShaftRotation, ShaftRotationMode, TiltDirection};
+    use actors::shaft::overlay::ShaftOverlay;
+    use actors::shaft::overlay::{BurstPoint, BurstWait, RumbleTurns, ShaftOverlayPhase};
+    use actors::shaft::rotation::{ShaftRotation, ShaftRotationMode, TiltDirection};
     use types::ceres_shaft::ShaftView;
 
     let mut played = state(Vec::new());
@@ -135,9 +136,9 @@ fn the_shafts_lock_passes_the_elevator_as_who_moves_her() {
         actor_clocks: crate::production::played::shaft::actor_picture::Clocks::placed(0),
         effects: crate::production::played::shaft::ShaftEffects::default(),
         locked: if locked {
-            actors::ceres::picture::ElevatorAtStart::Locked
+            actors::shaft::picture::ElevatorAtStart::Locked
         } else {
-            actors::ceres::picture::ElevatorAtStart::Unlocked
+            actors::shaft::picture::ElevatorAtStart::Unlocked
         },
     };
     for (locked, moved_by) in [

@@ -14,7 +14,7 @@ use types::{Cell, Pair, Parts, Position};
 
 impl super::State {
     pub(super) fn escape_picture_context(&self) -> EscapeContext {
-        if self.station.stage == actors::ceres::Stage::Escape {
+        if self.station.stage == actors::population::stage::Stage::Escape {
             EscapeContext::Escaping
         } else {
             EscapeContext::NoEscape

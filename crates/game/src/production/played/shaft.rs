@@ -5,14 +5,17 @@ pub mod vent;
 
 use super::{Fault, Rules, station};
 use crate::production::shaft;
-use actors::actor::Participation;
-use actors::ceres::picture::ElevatorAtStart;
-use actors::ceres::{
-    EarlierShaftPose, ElevatorLock, MountedVent, MountedVentParticipation, OverlayTurn,
-    PadAndCover, ShaftOverlay, ShaftPlacement, ShaftRotation, ShaftRotationMode, ShaftView,
-    StartShaftRotation, TiltSample, TiltTrack, turn_shaft, turn_shaft_overlay,
+use actors::clock::Participation;
+use actors::shaft::overlay::{OverlayTurn, ShaftOverlay, StartShaftRotation, turn_shaft_overlay};
+use actors::shaft::pad::PadAndCover;
+use actors::shaft::picture::ElevatorAtStart;
+use actors::shaft::rotation::{
+    EarlierShaftPose, ElevatorLock, ShaftPlacement, ShaftRotation, ShaftRotationMode, TiltSample,
+    TiltTrack, turn_shaft,
 };
+use actors::vent::{MountedVent, MountedVentParticipation};
 use core::num::Wrapping;
+use types::ceres_shaft::ShaftView;
 use types::{Pair, Parts as _, Side, VerticalSpeed};
 
 mod burst;
@@ -98,7 +101,7 @@ impl EscapeShaft {
     pub(super) fn run_vent(
         &mut self,
         index: usize,
-        (camera, her): (Pair<types::Px>, Option<&actors::ceres::Her>),
+        (camera, her): (Pair<types::Px>, Option<&actors::population::contact::Her>),
         rules: &Rules,
     ) -> Option<MountedVentParticipation> {
         let view = self.rotation.view;
@@ -175,7 +178,7 @@ impl super::State {
         clock: super::frame::State,
         rules: &Rules,
     ) -> Result<OverlayTurn, Fault> {
-        if self.station.stage == actors::ceres::Stage::Escape {
+        if self.station.stage == actors::population::stage::Stage::Escape {
             return Err(Fault::Escape);
         }
         let lights = shaft::lights(

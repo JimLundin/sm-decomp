@@ -183,7 +183,7 @@ fn load_through(rooms: &Rooms, through: DoorwayId) -> Result<passage::Room, play
     let taken = passage::load(
         &turn,
         ((&mut room, &mut map), (&mut palettes, &mut random)),
-        (&ceres_colours, actors::ceres::Stage::Calm),
+        (&ceres_colours, actors::population::stage::Stage::Calm),
         |_, _| Ok(()),
     )?;
     room.tileset = taken.uploads;

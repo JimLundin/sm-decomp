@@ -1,4 +1,5 @@
-use actors::ceres::{FirstPuffWait, Puff, PuffFigure, Vent, VentFacing, VentPhase};
+use actors::vent::puff::{Puff, PuffFigure, VentFacing};
+use actors::vent::{FirstPuffWait, Vent, VentPhase};
 use core::num::{NonZeroU8, Wrapping};
 use types::{Hit, Pair};
 

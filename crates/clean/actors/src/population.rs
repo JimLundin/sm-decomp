@@ -1,4 +1,11 @@
+pub mod contact;
+pub mod entry;
 pub mod exchange;
+pub mod inputs;
+pub mod placing;
+pub mod roster;
+pub mod rules;
+pub mod stage;
 mod supplementary;
 
 pub use exchange::{
@@ -10,11 +17,12 @@ pub use supplementary::{SupplementaryActor, SupplementaryActors, SupplementaryTu
 use sound::Offer;
 use types::Hitbox;
 
-use crate::ceres::placing::place_population;
-use crate::ceres::{
-    ActorsFrame, FrameStart, OwnTurns, PlacedActor, PopulationColourSets, Rules, StationActors,
-    StationProgress,
+use crate::population::placing::place_population;
+use crate::population::placing::{PlacedActor, PopulationColourSets};
+use crate::population::roster::{
+    ActorsFrame, FrameStart, OwnTurns, StationActors, StationProgress,
 };
+use crate::population::rules::Rules;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PopulationPlacement {

@@ -1,7 +1,8 @@
 use super::Fault;
 use crate::production::played::station::ActorFault;
 use crate::{exact::encode::tiles, state::video::NmiBatch};
-use actors::ceres::{RibLook, RidleyRun};
+use actors::bosses::ridley::RidleyRun;
+use actors::bosses::ridley::fight::RibLook;
 use data::assets::ridley_ribs::Art;
 
 pub(super) fn queue(

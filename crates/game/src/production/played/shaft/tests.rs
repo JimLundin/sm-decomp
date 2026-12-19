@@ -1,7 +1,8 @@
 use crate::production::played::Fault;
 use crate::production::played::tests::{content, play, play_with, state};
 use crate::production::tests::fixtures;
-use actors::ceres::{PadAndCover, Stage};
+use actors::population::stage::Stage;
+use actors::shaft::pad::PadAndCover;
 use core::num::Wrapping;
 use rooms::doors::{Doors, FadeTime, Passage};
 use types::{Pair, Parts};
@@ -13,11 +14,11 @@ fn on_the_pad(wait: u16) -> PadAndCover {
             x: her.x.pixel(),
             y: her.y.pixel(),
         },
-        &actors::ceres::Rules::default(),
+        &actors::population::rules::Rules::default(),
     )
     .pad_and_cover;
     if let Some(pad) = placed.pad.as_mut() {
-        pad.wait = actors::ceres::PadWait::new(wait).unwrap();
+        pad.wait = actors::shaft::pad::wait::PadWait::new(wait).unwrap();
     }
     placed
 }
@@ -64,7 +65,7 @@ fn with_the_shafts_overlay_the_beacon_sets_its_colours_from_the_count_of_finishe
     let mut shaft = state(Vec::new());
     crate::production::played::tests::set_station_head(
         &mut shaft.station.actors,
-        actors::ceres::HeadActor::Overlay,
+        actors::population::roster::HeadActor::Overlay,
     );
     let mut clock = crate::production::played::tests::clock();
     clock.finished_frames = 24;
@@ -80,7 +81,7 @@ fn with_the_shafts_overlay_the_beacon_sets_its_colours_from_the_count_of_finishe
             .station
             .lights
             .and_then(|lights| lights.beacon)
-            .map(actors::ceres::BeaconStep::place),
+            .map(actors::shaft::lights::BeaconStep::place),
         Some(3)
     );
     let first = data::assets::actors::BeaconColours::FIRST;
@@ -113,7 +114,7 @@ fn the_beacon_shows_before_the_fade_in_takes_its_step_and_not_once_the_fade_out_
         let mut shaft = state(Vec::new());
         crate::production::played::tests::set_station_head(
             &mut shaft.station.actors,
-            actors::ceres::HeadActor::Overlay,
+            actors::population::roster::HeadActor::Overlay,
         );
         shaft.passage.doors = Doors::Passing(Passage {
             phase,

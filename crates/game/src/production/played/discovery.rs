@@ -1,4 +1,4 @@
-use actors::actor::Participation;
+use actors::clock::Participation;
 use core::convert::Infallible;
 use data::assets::{discovery as assets, intro::CARET_COLOUR_ROW};
 use data::spritemap::Spritemap;

@@ -83,7 +83,7 @@ pub(crate) fn admit(
 > {
     let bad = || data_failure(None, "played new game's start");
     let progress = session::progress::Progress::default();
-    let ceres = actors::ceres::Stage::Calm;
+    let ceres = actors::population::stage::Stage::Calm;
     let rooms = &assets.rooms;
     let loader = game::content::loader::loader_content(
         rooms,

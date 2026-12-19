@@ -40,12 +40,12 @@ AREA_LIST: Final = """
 
 | Module | Holds |
 | --- | --- |
-| `actors::ceres` | the station's actors |
+| `actors::population` | the station's actors |
 | `types::random` | a number |
 """
 TYPES_LIB: Final = "mod random;\npub mod title {}\n"
 SPEC_PATH: Final = "docs/behaviours/screens-flight.md"
-CERES: Final = "pub mod ceres;\n"
+POPULATION: Final = "pub mod population;\n"
 
 
 def qualified(crate: str, lib: str) -> Iterator[str]:
@@ -92,16 +92,16 @@ def test_the_list_names_each_section_s_modules_by_their_first_cell() -> None:
 
 def test_an_area_crate_s_own_module_is_listed_under_its_section() -> None:
     area_list = LIST + AREA_LIST
-    assert FrozenList(listed(area_list).area) == ("actors::ceres",)
-    declared = both(TYPES_LIB, CERES)
+    assert FrozenList(listed(area_list).area) == ("actors::population",)
+    declared = both(TYPES_LIB, POPULATION)
     assert check(declared, area_list) == FrozenList()
     (found,) = check(declared)
-    assert "`actors::ceres`" in found
+    assert "`actors::population`" in found
 
 
 def test_an_area_crate_s_own_module_is_no_shared_mechanism() -> None:
-    spec = "# Flight\n\nMechanisms: actors::ceres\n"
-    (found,) = check(both(TYPES_LIB, CERES), LIST + AREA_LIST, spec)
+    spec = "# Flight\n\nMechanisms: actors::population\n"
+    (found,) = check(both(TYPES_LIB, POPULATION), LIST + AREA_LIST, spec)
     assert "must name a shared mechanism" in found
 
 

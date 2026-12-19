@@ -2,11 +2,12 @@
 
 use core::num::Wrapping;
 
-use actors::ceres::{
-    CeresEntry, CeresOwners, ColourSet, DoorEntry, HerPresence, PopulationColourSets,
-    RidleyRoomColours, Stage, StationActors, StationProgress, VentFacing, VentMount,
-};
+use actors::population::entry::{CeresEntry, DoorEntry, VentMount};
+use actors::population::placing::{CeresOwners, PopulationColourSets, RidleyRoomColours};
+use actors::population::roster::{HerPresence, StationActors, StationProgress};
+use actors::population::stage::{ColourSet, Stage};
 use actors::shutter::ShutterState;
+use actors::vent::puff::VentFacing;
 use actors::{
     ActorFamily, Population, PopulationEntry, Species, SupplementaryActor, SupplementaryActors,
     SupplementaryEntry, SupplementaryTurn, answer_population,
@@ -30,7 +31,7 @@ const SHUTTER: ActorFamily = ActorFamily::Supplementary(SupplementaryEntry::Shut
 const STATION_SLOTS: usize = 32;
 const CALM: StationProgress = StationProgress {
     stage: Stage::Calm,
-    ridley: actors::ceres::ceres_progress::RidleyOutcome::Undefeated,
+    ridley: actors::bosses::ridley::outcome::RidleyOutcome::Undefeated,
 };
 
 #[derive(Deserialize)]

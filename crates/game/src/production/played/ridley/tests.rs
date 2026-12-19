@@ -2,10 +2,10 @@ use super::run;
 use crate::production::played::Fault;
 use crate::production::played::station::ActorFault;
 use crate::production::played::tests::{content, rules};
-use actors::ceres::{
-    Attack, BodyColours, CeresRidley, EyeColours, FadeSets, FlightPhase, Her, RidleyContent,
-    RidleyPhase,
-};
+use actors::bosses::ridley::CeresRidley;
+use actors::bosses::ridley::phase::{Attack, FlightPhase, RidleyPhase};
+use actors::bosses::ridley::waking::{BodyColours, EyeColours, FadeSets, RidleyContent};
+use actors::population::contact::Her;
 use core::num::{NonZeroU16, Wrapping};
 use render::Colour;
 use render::{PALETTE_SLOTS, Palettes};
@@ -42,7 +42,7 @@ fn body(high: u16) -> BodyColours {
 fn ridley(phase: RidleyPhase) -> CeresRidley {
     CeresRidley {
         phase,
-        ..CeresRidley::place(actors::ceres::ceres_progress::RidleyOutcome::Undefeated)
+        ..CeresRidley::place(actors::bosses::ridley::outcome::RidleyOutcome::Undefeated)
             .unwrap()
             .ridley
     }
@@ -78,15 +78,15 @@ fn ran_by(
     };
     run(
         ridley(phase),
-        actors::ceres::RidleyFrame {
-            passage: actors::ceres::RidleyPassage::Clear,
-            finished: actors::ceres::GameFrames(0),
-            picture: actors::ceres::FightPictureInputs::LEFT_UNHURT,
+        actors::bosses::ridley::RidleyFrame {
+            passage: actors::bosses::ridley::phase::RidleyPassage::Clear,
+            finished: actors::population::inputs::GameFrames(0),
+            picture: actors::bosses::ridley::fight::picture::FightPictureInputs::LEFT_UNHURT,
         },
         (
             random,
             Some(her),
-            actors::ceres::Fight {
+            actors::bosses::ridley::flight::Fight {
                 her_energy: 99,
                 hits_taken: 0,
             },
@@ -181,7 +181,9 @@ fn a_run_in_an_attack_or_giving_up_is_refused_leaving_the_screen() {
     );
     assert_eq!(
         ran(
-            RidleyPhase::Getaway(actors::ceres::ceres_getaway::GetawayState::WarningReady),
+            RidleyPhase::Getaway(
+                actors::bosses::ridley::getaway::progress::GetawayState::WarningReady
+            ),
             &mut palette
         ),
         Err(Fault::Actor(ActorFault::WARNING_STATE))

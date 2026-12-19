@@ -3,8 +3,9 @@ mod plane;
 use self::plane::{Plane, publish_tiles};
 use super::super::played;
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
-use actors::ceres::ceres_getaway::{FlybyBabyBeat, FlybyWingBeat, GetawayState};
-use actors::ceres::{GetawayEffects, GetawayView, RidleyPhase};
+use actors::bosses::ridley::flyby::{GetawayEffects, GetawayView};
+use actors::bosses::ridley::getaway::progress::{FlybyBabyBeat, FlybyWingBeat, GetawayState};
+use actors::bosses::ridley::phase::RidleyPhase;
 use data::assets::ridley_flyby::Flyby;
 use oracle_record::FrameRecord;
 
@@ -169,7 +170,7 @@ const fn packed([aa, bb, cc, dd]: [i16; 4], [pivot_x, pivot_y]: [i16; 2]) -> [i1
 }
 
 fn owned(state: GetawayState) -> native::State {
-    let beats = |beats: actors::ceres::ceres_getaway::FlybyBeats| {
+    let beats = |beats: actors::bosses::ridley::getaway::progress::FlybyBeats| {
         let baby = match beats.baby {
             FlybyBabyBeat::First => 0,
             FlybyBabyBeat::ToThird => 1,

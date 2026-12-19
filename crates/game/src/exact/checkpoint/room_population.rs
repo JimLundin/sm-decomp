@@ -1,7 +1,11 @@
 use actors::SupplementaryActors;
-use actors::actor::ActorClock;
-use actors::ceres::ceres_warning::WarningState;
-use actors::ceres::{CeresRidley, PadAndCover, Stage, StationActors, Vent};
+use actors::bosses::ridley::CeresRidley;
+use actors::clock::ActorClock;
+use actors::population::roster::StationActors;
+use actors::population::stage::Stage;
+use actors::shaft::pad::PadAndCover;
+use actors::vent::Vent;
+use actors::warning::state::WarningState;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::production::played::{shaft::EscapeShaft, station::State};

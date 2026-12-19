@@ -2,14 +2,20 @@
 
 use core::num::Wrapping;
 
-use actors::ceres::{
-    CeresDoor, CeresEntry, CeresOwners, ColourSet, DoorEntry, DoorKind, FrameStart, HeadActor,
-    HerPresence, OverlayTurn, OwnTurns, PlacedWalls, PopulationColourSets, RidleyRoomColours,
-    RidleyTurn, RoomActor, RosterRefused, Rules, Stage, StationActor, StationActors,
-    StationProgress, VentFacing, VentMount, VentOrdinal, VentTurn, WarningGlowUpdate,
+use actors::door::{CeresDoor, DoorKind};
+use actors::population::entry::{CeresEntry, DoorEntry, VentMount};
+use actors::population::placing::{CeresOwners, PopulationColourSets, RidleyRoomColours};
+use actors::population::roster::{
+    FrameStart, HeadActor, HerPresence, OwnTurns, PlacedWalls, RidleyTurn, RoomActor,
+    RosterRefused, StationActor, StationActors, StationProgress, VentOrdinal, WarningGlowUpdate,
     WarningHandoff, WarningTurn,
 };
+use actors::population::rules::Rules;
+use actors::population::stage::{ColourSet, Stage};
+use actors::shaft::overlay::OverlayTurn;
 use actors::slots::Slot;
+use actors::vent::VentTurn;
+use actors::vent::puff::VentFacing;
 use actors::{
     ActorFamily, Population, PopulationEntry, PopulationScope, SupplementaryEntry,
     answer_population, take_population_turn,
@@ -27,7 +33,7 @@ const PLACE: Pair<Px> = Pair {
 };
 const CALM: StationProgress = StationProgress {
     stage: Stage::Calm,
-    ridley: actors::ceres::ceres_progress::RidleyOutcome::Undefeated,
+    ridley: actors::bosses::ridley::outcome::RidleyOutcome::Undefeated,
 };
 const RIDLEY: StationActor = StationActor::Head(HeadActor::Ridley);
 const OVERLAY: StationActor = StationActor::Head(HeadActor::Overlay);

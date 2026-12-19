@@ -1,7 +1,7 @@
 use super::sources;
 use crate::replay::played::{Run, appearance, movement, open_rows, ordinary, read_lock, rows};
 use crate::replay::{ceres, result::Outcome, ridley_warning_native};
-use actors::ceres::{HeadActor, RoomActor, StationActor, StationActors};
+use actors::population::roster::{HeadActor, RoomActor, StationActor, StationActors};
 use actors::slots::Slot;
 use game::production::played::Outputs;
 
@@ -69,7 +69,7 @@ fn mounted_vent_offers_distinguish_skipped_from_held() {
 
 fn mounted_vent_offers(outputs: &Outputs, turn: rows::Turn<'_>) -> Result<(), Outcome> {
     use crate::source::{ENEMY_DATA, ENEMY_FRAME_COUNTER};
-    use actors::ceres::MountedVentParticipation::Ran;
+    use actors::vent::MountedVentParticipation::Ran;
 
     let actual = outputs
         .station

@@ -1,4 +1,4 @@
-use actors::ceres::{Phase, Wait};
+use actors::door::phase::{Phase, Wait};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]

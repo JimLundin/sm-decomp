@@ -4,8 +4,8 @@ use serde::{Deserialize, Serialize};
 use sound::{CueAllowance, CueId, Offer, OfferPermission};
 use types::{Hitbox, Pair, Px, Radius};
 
-use crate::ceres::HerPresence;
 use crate::population::exchange::{SupplementaryEntry, SupplementaryRefused};
+use crate::population::roster::HerPresence;
 use crate::slots::{self, Placement, Slots, TurnOrder, Turned};
 
 const SHUTTER_SLOTS: usize = 1;

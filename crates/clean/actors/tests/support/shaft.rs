@@ -1,15 +1,25 @@
 use core::num::Wrapping;
 
-use actors::ceres::{
-    AlternatingLook, BurstPoint, BurstWait, ColourSet, DoorOwner, EarlierShaftPose,
-    ElevatorAnimation, ElevatorLock, FadeSteps, FirstPuffWait, Her, LightsInputs, MountedVent,
-    MountedVentParticipation, Puff, PuffFigure, Rules, RumbleParticle, RumbleTurns, ShaftOverlay,
-    ShaftOverlayPhase, ShaftPlacement, ShaftRotation, ShaftRotationMode, ShaftView, Stage,
-    StartShaftRotation, TiltDirection, TiltSample, TiltTrack, Vent, VentDrawOffset, VentFacing,
-    VentPhase, VentTurn, elevator_reached, place_shaft_overlay, turn_shaft_overlay,
-    turn_shaft_rotation,
+use actors::passage_fade::FadeSteps;
+use actors::population::contact::Her;
+use actors::population::rules::Rules;
+use actors::population::stage::{ColourSet, DoorOwner, Stage};
+use actors::shaft::lights::LightsInputs;
+use actors::shaft::look::AlternatingLook;
+use actors::shaft::overlay::{
+    BurstPoint, BurstWait, RumbleParticle, RumbleTurns, ShaftOverlay, ShaftOverlayPhase,
+    StartShaftRotation, place_shaft_overlay, turn_shaft_overlay,
+};
+use actors::shaft::rotation::{
+    EarlierShaftPose, ElevatorAnimation, ElevatorLock, ShaftPlacement, ShaftRotation,
+    ShaftRotationMode, TiltDirection, TiltSample, TiltTrack, elevator_reached, turn_shaft_rotation,
+};
+use actors::vent::puff::{Puff, PuffFigure, VentFacing};
+use actors::vent::{
+    FirstPuffWait, MountedVent, MountedVentParticipation, Vent, VentDrawOffset, VentPhase, VentTurn,
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use types::ceres_shaft::ShaftView;
 use types::{Facing, Hit, Pair, PushFrames, Px, Side, VerticalSpeed};
 
 use super::source::Source;
@@ -51,7 +61,12 @@ fn shaft_turn_publishes_after_vent_and_locks_only_in_play() {
         earlier_pose: EarlierShaftPose::Other,
     };
     vent.run((anchor, rotation.view), None, &rules);
-    let turn = actors::ceres::turn_shaft(&mut rotation, Some(StartShaftRotation), track, Some(her));
+    let turn = actors::shaft::rotation::turn_shaft(
+        &mut rotation,
+        Some(StartShaftRotation),
+        track,
+        Some(her),
+    );
     assert_eq!(vent.offset, VentDrawOffset::ZERO);
     assert_eq!(turn.view.matrix, [250, 13, -13, 250]);
     assert_eq!(
@@ -60,7 +75,7 @@ fn shaft_turn_publishes_after_vent_and_locks_only_in_play() {
     );
 
     vent.run((anchor, turn.view), None, &rules);
-    let during_scene = actors::ceres::turn_shaft(&mut rotation, None, track, None);
+    let during_scene = actors::shaft::rotation::turn_shaft(&mut rotation, None, track, None);
     assert_eq!(vent.offset, VentDrawOffset(Pair { x: 0, y: 1 }));
     assert_eq!(during_scene.view.matrix, [256, 0, 0, 256]);
     assert_eq!(during_scene.elevator, None);
@@ -203,7 +218,7 @@ impl OverlayVector {
         assert!(self.before.is_none());
         let placed = place_shaft_overlay(self.stage(), anchor);
         assert_eq!(placed.door_colours.over, DoorOwner::Doors);
-        let actors::ceres::OverlaySpriteUpload = placed.upload;
+        let actors::shaft::overlay::OverlaySpriteUpload = placed.upload;
         (
             placed.overlay,
             OverlayOutput {
@@ -246,7 +261,7 @@ impl OverlayVector {
                 beacon: turn
                     .lights
                     .and_then(|lights| lights.beacon)
-                    .map(actors::ceres::BeaconStep::place),
+                    .map(actors::shaft::lights::BeaconStep::place),
                 platform: turn
                     .lights
                     .and_then(|lights| lights.platform)
@@ -494,7 +509,7 @@ impl ProjectionVector {
         assert_eq!(
             matches!(
                 vent.vent.phase,
-                actors::ceres::VentPhase::AwaitingFirstPuff(_)
+                actors::vent::VentPhase::AwaitingFirstPuff(_)
             ),
             ran.is_set()
         );

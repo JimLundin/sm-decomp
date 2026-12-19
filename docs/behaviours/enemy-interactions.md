@@ -201,9 +201,11 @@ that only publishes a pending picture takes no actor, effect, drawing or refresh
 
 ## Source references
 
-- [src/actor.rs](../../crates/clean/actors/src/actor.rs)
+- [src/clock.rs](../../crates/clean/actors/src/clock.rs)
   - `ActorShake` (`ActorClock`, `ActorClock::advance`, `ActorClock::refresh`,
-    `ActorDrawVisit::draw`)
+    `ActorClock::spend_shake`)
+- [src/shaft.rs](../../crates/clean/actors/src/shaft.rs)
+  - `ActorShake` (`ActorDrawVisit::draw`)
   - `PictureWindow` (`ActorDrawVisit::draw`)
   - `ShaftActorDraw` (`ActorDrawVisit`, `ActorDrawVisit::schedule`)
 - [src/effect.rs](../../crates/clean/actors/src/effect.rs)
@@ -212,7 +214,7 @@ that only publishes a pending picture takes no actor, effect, drawing or refresh
   - `EffectSlots` (`Burst`, `BurstKind`, `EffectSlots`, `EffectSlots::accept`)
   - `PictureWindow` (`EffectSlots::pictures`)
   - `ShaftPictureOrder` (`EffectSlots::pictures`)
-- [src/ceres/picture.rs](../../crates/clean/actors/src/ceres/picture.rs)
+- [src/shaft/picture.rs](../../crates/clean/actors/src/shaft/picture.rs)
   - `EffectSlots` (`EffectSlot`)
   - `PictureWindow` (`FigureRequest`, `ScreenPoint::in_picture_window`)
   - `ShaftPictureOrder` (`FigureRequest`, `PlacementSlot`, `ShaftPictureOrder`)

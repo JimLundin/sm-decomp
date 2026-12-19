@@ -42,7 +42,7 @@ DOMAINS: Final = Path("docs/architecture/domains.toml")
 ENTRY: Final = re.compile(r"^### ([A-Za-z0-9]+)\s*$", MULTILINE)
 MARKER: Final = re.compile(r"// Spec: ([A-Za-z0-9]+)\.")
 MARKER_FILES: Final = FrozenOrderedSet((
-    "crates/clean/actors/src/ceres/flight_tail.rs",
+    "crates/clean/actors/src/bosses/ridley/tail/flight.rs",
     "crates/clean/hud/src/status_bar.rs",
     "crates/clean/session/src/progress/inventory.rs",
     "crates/clean/player/src/movement/change.rs",

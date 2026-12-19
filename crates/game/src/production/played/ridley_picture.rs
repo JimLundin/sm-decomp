@@ -2,11 +2,16 @@ use crate::production::played::room_video::RoomVideo;
 use crate::production::played::station::ActorFault;
 use core::ops::Range;
 
-use actors::ceres::{
-    ArtPiece, BabyLook, BodyPart, BodyShake, BodyShakeFrames, HisPicture, LinkFigure, PictureDraw,
-    PictureFigure, PiecePalette, PieceSize, PieceX, RidleyArt, RidleyLook, RoomActor, RoomAsDrawn,
-    StationActors, TIP_LOOKS, WING_BEATS, WingFigures,
+use actors::bosses::ridley::art::{
+    ArtPiece, BodyPart, LinkFigure, PictureFigure, PiecePalette, PieceSize, PieceX, RidleyArt,
+    TIP_LOOKS, WING_BEATS, WingFigures,
 };
+use actors::bosses::ridley::baby::BabyLook;
+use actors::bosses::ridley::picture::{
+    BodyShake, BodyShakeFrames, HisPicture, PictureDraw, RoomAsDrawn,
+};
+use actors::bosses::ridley::roar::RidleyLook;
+use actors::population::roster::{RoomActor, StationActors};
 use data::assets::ridley_picture::Art;
 use data::spritemap::{ExtendedMap, SpriteAttributes, SpriteSize, Spritemap, SpritemapEntry};
 use enum_map::EnumMap;

@@ -7,7 +7,9 @@ use super::{
     samus_picture, station, warning,
 };
 use ::hud::{FinishedFrames, FrameCount, FrameOutputs, HudState, OutOfPlayInputs};
-use actors::ceres::{ElevatorLock, PadAndCover, picture::ShaftPictureOpportunity};
+use actors::shaft::pad::PadAndCover;
+use actors::shaft::picture::ShaftPictureOpportunity;
+use actors::shaft::rotation::ElevatorLock;
 use effects::quake::{Effects, Offset, Time};
 use play::{RoomCounts, RoomSequences};
 use player::health::PlayedFrame;

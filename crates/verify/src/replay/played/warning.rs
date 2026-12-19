@@ -2,7 +2,7 @@ use super::{Frame, played};
 use crate::replay::compare::Observation;
 use crate::replay::ridley_warning_native as native;
 use crate::replay::{data_failure, result::Outcome};
-use actors::ceres::ceres_warning::{StrokeBeat, TypingWait, WarningPhase};
+use actors::warning::state::{StrokeBeat, TypingWait, WarningPhase};
 use data::assets::ridley_warning::{Art, Place};
 use game::production::played::warning_drawing::TextColours;
 use session::progress::Progress;
@@ -90,7 +90,7 @@ impl Picture {
     fn produced(
         &self,
         (room, video, progress): (&played::State, &game::state::video::Video, &Progress),
-        state: actors::ceres::ceres_warning::WarningState,
+        state: actors::warning::state::WarningState,
         warning: Option<&played::warning::Output>,
     ) -> Result<Vec<Observation>, Outcome> {
         let mut fields = warning_activity(room, progress, state, warning)?;
@@ -216,12 +216,12 @@ fn held_clock(
 
 const fn admitted_state(
     station: &played::station::State,
-) -> Option<actors::ceres::ceres_warning::WarningState> {
+) -> Option<actors::warning::state::WarningState> {
     if let Some(state) = station.warning {
         return Some(state);
     }
     if station.ridley_warning_ready() {
-        return Some(actors::ceres::ceres_warning::WarningState::ready());
+        return Some(actors::warning::state::WarningState::ready());
     }
     None
 }
@@ -243,7 +243,7 @@ fn optional_music(warning: Option<&played::warning::Output>) -> i64 {
 fn warning_activity(
     room: &played::State,
     progress: &Progress,
-    state: actors::ceres::ceres_warning::WarningState,
+    state: actors::warning::state::WarningState,
     warning: Option<&played::warning::Output>,
 ) -> Result<Vec<Observation>, Outcome> {
     Ok(Vec::from([
@@ -252,9 +252,9 @@ fn warning_activity(
         named(
             "stage",
             match room.station.stage {
-                actors::ceres::Stage::Calm => 0,
-                actors::ceres::Stage::Getaway => 1,
-                actors::ceres::Stage::Escape => 2,
+                actors::population::stage::Stage::Calm => 0,
+                actors::population::stage::Stage::Getaway => 1,
+                actors::population::stage::Stage::Escape => 2,
             },
         ),
         named(

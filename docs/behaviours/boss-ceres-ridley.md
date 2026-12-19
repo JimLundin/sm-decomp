@@ -2937,7 +2937,7 @@ the tail, wings, baby, door and body around Samus's picture; the seven links' fi
 top-edge clip; the door's shake, park and colours; and the colour rows his colour sets fill.
 Game lays those sets by place, in `crates/game/src/production/ridley.rs` (`show` and the
 `show_*` functions) and in `crates/game/src/production/played/ridley.rs` (`show`), from the
-places `actors::ceres`'s `colours_where` names. `ColoursWhere` gives each set by owner instead.
+places `actors::bosses::ridley`'s `colours` names. `ColoursWhere` gives each set by owner instead.
 
 ### 23.1 What it hands the sprite budget
 
@@ -3173,29 +3173,29 @@ order here is in the vectors' `after` tables.
 
 ## Source references
 
-- [src/ceres/ceres_progress.rs](../../crates/clean/actors/src/ceres/ceres_progress.rs)
+- [src/bosses/ridley/outcome.rs](../../crates/clean/actors/src/bosses/ridley/outcome.rs)
   - `PopulationStage` and `WarningEnds` share `CeresDefeat` for the run's boss identity.
-- [src/ceres/colours_where.rs](../../crates/clean/actors/src/ceres/colours_where.rs)
+- [src/bosses/ridley/colours.rs](../../crates/clean/actors/src/bosses/ridley/colours.rs)
   - `ColoursWhere` (module, `RidleyRun::colour_runs`, `RidleyRun::flyby_colours`)
-- [src/ceres/fade_steps.rs](../../crates/clean/actors/src/ceres/fade_steps.rs)
+- [src/passage_fade.rs](../../crates/clean/actors/src/passage_fade.rs)
   - `FadeStepsTaken` (`FadeSteps`, `FadeSteps::taken`)
-- [src/ceres/fight_picture.rs](../../crates/clean/actors/src/ceres/fight_picture.rs)
+- [src/bosses/ridley/fight/picture.rs](../../crates/clean/actors/src/bosses/ridley/fight/picture.rs)
   - `FightParts` (`FightColours`, `FightFacing`, `FightFlash`, `FightParts`, `FlashHalf`,
     `TailIntent`, `TailTipLook`, `WingIntent`)
   - `FightPictureOrder` (`FightPictureOrder`, `FightPictureStage`)
-- [src/ceres/fight_ribs.rs](../../crates/clean/actors/src/ceres/fight_ribs.rs)
+- [src/bosses/ridley/fight/ribs.rs](../../crates/clean/actors/src/bosses/ridley/fight/ribs.rs)
   - `RibsBeat` (`FightRibs`, `RibBeat`, `RibWait`)
-- [src/ceres/fight_wings.rs](../../crates/clean/actors/src/ceres/fight_wings.rs)
+- [src/bosses/ridley/fight/wings.rs](../../crates/clean/actors/src/bosses/ridley/fight/wings.rs)
   - `WingsBeat` (`FightWings`, `WingCount`)
-- [src/ceres/flight_tail.rs](../../crates/clean/actors/src/ceres/flight_tail.rs)
+- [src/bosses/ridley/tail/flight.rs](../../crates/clean/actors/src/bosses/ridley/tail/flight.rs)
   - `GetawayBackdrop` (`FlightTail::run`)
-- [src/ceres/lights.rs](../../crates/clean/actors/src/ceres/lights.rs)
+- [src/shaft/lights.rs](../../crates/clean/actors/src/shaft/lights.rs)
   - `BeaconCycles` (`Lights::step`)
   - `PlatformTurns` (`Lights::step`)
-- [src/ceres/ridley_art.rs](../../crates/clean/actors/src/ceres/ridley_art.rs)
+- [src/bosses/ridley/art.rs](../../crates/clean/actors/src/bosses/ridley/art.rs)
   - `BodyParts` (`RidleyArt`)
   - `TailFigures` (`LinkFigure`, `RidleyArt`)
-- [src/ceres/ridley_picture.rs](../../crates/clean/actors/src/ceres/ridley_picture.rs)
+- [src/bosses/ridley/picture.rs](../../crates/clean/actors/src/bosses/ridley/picture.rs)
   - `BodyParts` (`HisPicture::body_draw`, `body_piece`, `body_pieces`, `shaken`)
   - `DoorWithHim` (`door_draw`, `door_shift`)
   - `PartPalettes` (`HisPicture::parts_palette`)
@@ -3203,23 +3203,23 @@ order here is in the vectors' `after` tables.
     `HisPicture::late_draws`, `HisPicture::tail_and_wings`)
   - `TailFigures` (`HisPicture::tail_and_wings`)
   - `TopEdgeClip` (`clipped`)
-- [src/ceres/shaft_overlay.rs](../../crates/clean/actors/src/ceres/shaft_overlay.rs)
+- [src/shaft/overlay.rs](../../crates/clean/actors/src/shaft/overlay.rs)
   - `OverlayAppears` (`OverlayPlacement`, `OverlaySpriteUpload`, `ShaftOverlay`,
     `ShaftOverlayPhase`, `place_shaft_overlay`)
   - `OverlayRumbles` (`BurstPoint`, `BurstWait`, `OverlayTurn`, `RumbleBurst`, `RumbleParticle`,
     `RumbleTurns`, `ShaftOverlayPhase`, `StartShaftRotation`, `overlay_figure`,
     `turn_shaft_overlay`)
   - `ShaftTilts` (`StartShaftRotation`)
-- [src/ceres/shaft_rotation.rs](../../crates/clean/actors/src/ceres/shaft_rotation.rs)
+- [src/shaft/rotation.rs](../../crates/clean/actors/src/shaft/rotation.rs)
   - `ElevatorReached` (`EarlierShaftPose`, `ElevatorAnimation`, `ElevatorLock`, `ShaftPlacement`,
     `elevator_reached`, `turn_shaft`)
   - `ShaftTilts` (`ShaftRotation`, `TiltDirection`, `TiltSample`, `TiltTrack`, `turn_shaft`,
     `turn_shaft_rotation`)
-- [src/ceres/steam.rs](../../crates/clean/actors/src/ceres/steam.rs)
+- [src/vent.rs](../../crates/clean/actors/src/vent.rs)
   - `VentDrawFollowsShaft` (`MountedVent`, `MountedVent::run`, `VentDrawOffset`,
     `projected_vent_offset`)
   - `VentInView` (`MountedVent::run`)
-- [src/ceres/warning.rs](../../crates/clean/actors/src/ceres/warning.rs)
+- [src/warning.rs](../../crates/clean/actors/src/warning.rs)
   - `WarningArt` (`EscapeTrack`, replaced by `sound::MusicRequest`; `WarningEffects`,
     `WarningEffects<'a, T>::load_art`,
     `WarningInputs`)
@@ -3228,7 +3228,7 @@ order here is in the vectors' `after` tables.
   - `WarningHeading` (`WarningEffects`, `WarningEffects<'a, T>::subtitle_and_type`, `WarningInputs`,
     `hold_heading`)
   - `WarningTyping` (`WarningEffects`, `WarningEffects<'a, T>::type_next`, `WarningStroke`)
-- [src/ceres/warning_picture.rs](../../crates/clean/actors/src/ceres/warning_picture.rs)
+- [src/warning/picture.rs](../../crates/clean/actors/src/warning/picture.rs)
   - `WarningArt` (`WarningArtUpdate`, `WarningColourPair`, `WarningColourWrite`, `WarningContent`,
     `WarningForeground`, `WarningPalette`, `WarningPictureUpdates`, `WarningPictureUpdates<'_,
     T>::copy_colours`, `WarningSheet`)
@@ -3238,19 +3238,19 @@ order here is in the vectors' `after` tables.
     `WarningPictureUpdates`, `WarningTextWrite`)
   - `WarningTyping` (`PositionedGlyph`, `WarningContent`, `WarningEnglishCell`, `WarningPalette`,
     `WarningPictureUpdates`, `WarningTextWrite`)
-- [src/ceres/warning_schedule.rs](../../crates/clean/actors/src/ceres/warning_schedule.rs)
+- [src/warning/schedule.rs](../../crates/clean/actors/src/warning/schedule.rs)
   - `WarningSchedule` (`warning_schedule`)
-- [clean/actors/src/ceres/ceres_fight.rs](../../crates/clean/actors/src/ceres/ceres_fight.rs)
+- [clean/actors/src/bosses/ridley/fight.rs](../../crates/clean/actors/src/bosses/ridley/fight.rs)
   - `RibsBeat` (`RibLook`)
   - `WingsBeat` (`WingBeat`)
-- [clean/actors/src/ceres/ceres_getaway.rs](../../crates/clean/actors/src/ceres/ceres_getaway.rs)
+- [clean/actors/src/bosses/ridley/getaway/progress.rs](../../crates/clean/actors/src/bosses/ridley/getaway/progress.rs)
   - `GetawayPass` (`FlybyProgress`, `FlybyTurn`, `GetawayState`, `OutOfTheWay`)
   - `GetawayPicture` (`FlybyBabyBeat`, `FlybyBeats`, `FlybyWingBeat`)
-- [clean/actors/src/ceres/ceres_progress.rs](../../crates/clean/actors/src/ceres/ceres_progress.rs)
+- [clean/actors/src/bosses/ridley/outcome.rs](../../crates/clean/actors/src/bosses/ridley/outcome.rs)
   - `WarningEnds` (`CeresDefeat`)
 - [clean/types/src/ceres_shaft.rs](../../crates/clean/types/src/ceres_shaft.rs)
   - `ShaftTilts` (`ShaftView`)
-- [clean/actors/src/ceres/ceres_warning.rs](../../crates/clean/actors/src/ceres/ceres_warning.rs)
+- [clean/actors/src/warning/state.rs](../../crates/clean/actors/src/warning/state.rs)
   - `WarningArt` (`WarningArtProgress`, `WarningPhase`, `WarningState`, `WarningState::ready`)
   - `WarningEnds` (`WarningPhase`, `WarningState`)
   - `WarningGlow` (`WARNING_GLOW_LOOKS`, `WarningGlow`, `WarningState`)
