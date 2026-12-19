@@ -81,11 +81,11 @@ the intro rooms and the landing load, whose load sequences become its rows (§5)
   `Beam`, `Suit`, `Flashing`, `Common`, or `Actor(n)` (`render::palette::ActorOwner`), an owner
   the content names for a species or a family's own colours, `n` the content's owner id, from 0
   to the content's actor owners less one and independent of the set the owner takes. `render`'s
-  content holds which set each owner takes (`render::palette::OwnerSets`), each a
-  `render::palette::SpriteSet`, one of the eight sets of colours the sprites on the screen
-  share, 0 to 7, with the room's tiles in the background's sets; an `Actor` owner can take a
-  `render::palette::TileSet` instead, one of those eight (to add, boss-ceres-ridley's
-  `ColoursWhere`). `render` owns two rules: owners
+  content holds which set each owner takes (`render::palette::OwnerSets`). `Beam`, `Suit`,
+  `Flashing` and `Common` each take one of eight `render::palette::SpriteSet`s, numbered 0 to 7.
+  `Tiles` takes all eight sets of the room's tiles. Each `Actor` takes a
+  `render::palette::ActorSet`, either one `SpriteSet` or one of the eight
+  `render::palette::TileSet`s. `render` owns two rules: owners
   that share a set show the colours laid last, and an owner's colours are the colours its set
   shows, which `render` lays where the set shows them (MECHANISMS' `render::palette` row);
 - the haze: the colour in which the room places a haze, `effects::haze::HazeColour`;
@@ -331,7 +331,7 @@ Listed alphabetically: the order is §3's and §6's.
   in one set, both show the colours laid later (`render`'s rule).
 - params: none.
 - switch: none.
-- The room's tile colours come with its tiles (`RoomLoadFetchesTiles`), apart from the sprites'.
+- The tileset gives the room's initial goal colours for its tiles (`RoomLoadFetchesTiles`).
 - Each owner's colours, a species' and a family's included, are the colours its set shows;
   `render` lays them where the set shows them [RL-colours-layered].
 - A passage's load, or a start load → the colours the screen heads for take her beam's
@@ -347,6 +347,12 @@ Listed alphabetically: the order is §3's and §6's.
 - The same, last → her suit's colours: the gravity suit's when switched on, else the varia
   suit's when switched on, else the power suit's [RL-colours-overlap, RL-colours-suit,
   RL-passage-whole].
+- A family replies with colours for an `Actor` whose set is a tile set → lay those colours
+  over the tileset's goal colours for that set, starting at colour 1. Keep colour 0 and any
+  colours beyond the reply. The sprite set with the same number keeps its own goal colours,
+  and the reply leaves the colours the screen shows for both sets as they stand after her
+  beam colours are laid. A reply over a sprite set applies the same rule to its goal colours
+  [RL-family-tile-set, RL-family-sprite-set-control].
 - So the screen comes up on the colours laid last in each set: by `render`'s rule, a species
   that `render` puts in her suit's set shows her suit's colours, and two species in one set show
   the later one's, with the family's own colours over them [RL-colours-overlap].
@@ -357,9 +363,9 @@ Listed alphabetically: the order is §3's and §6's.
 - summary: the version's tileset gives the room's look and its tile colours.
 - params: none.
 - switch: none.
-- A passage's load, or a start load → the colours the screen heads for take the room's tile
-  colours, the tileset's; the screen's own colours keep theirs [RL-passage-whole,
-  RL-start-whole].
+- A passage's load, or a start load → the colours the screen heads for first take the
+  tileset's colours, before any actor-owner colours on those tiles (`RoomLoadColours`).
+  The screen's own tile colours keep theirs [RL-passage-whole, RL-start-whole].
 - The same turn → the loader names to the platform the tileset (its tile sheet and door tiles)
   and the version's starting tile patches; the platform uploads them (E2). No vector: the
   bytes are the platform's, outside the state this spec observes.

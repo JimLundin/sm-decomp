@@ -85,9 +85,39 @@ The room's tile colours are background rows 0 to 7 (`$7E:C200..C2FF` in the targ
 Of the sprite rows (`$7E:C300..C3FF`, sprite row `n` at palette row `8 + n`): the flashing
 sprites' set is sprite row 0, her suit's 4, the common sprites' 5, her beam's 6; a species' set
 is the sprite row 0 to 7 the content gives the species, which the importer writes as the
-species' set. A family's own colours are its init AI's writes
-into its species' row (boss-ceres-ridley's decode). The vectors' sets map so: "Flashing" row 0,
-"D" 1, "L" 2, "V" 3, "Suit" 4, "Common" 5, "Beam" 6.
+species' set. The native Ceres placement colours go to sprite sets. The later getaway also
+writes tile sets. The existing loader vectors use these sprite sets: "Flashing" row 0, "D" 1,
+"L" 2, "V" 3, "Suit" 4, "Common" 5, "Beam" 6.
+[Ridley's placing and the doors' colours](boss-ceres-ridley.decode.md#part-3-ridleys-room-as-she-enters)
+
+### Actor-owned tile set on load
+
+`RoomLoadColours` has a constructed pair for a ready room start. The species owns sprite
+set 1. Only the family reply owner's kind changes between the two rows, keeping set number 1.
+The colours below are invented. A range is inclusive and lists the colours in order.
+
+| Constructed vector | Tile set 1 in the goal, positions 0 through 15 | Sprite set 1 in the goal, positions 0 through 15 |
+| --- | --- | --- |
+| `RL-family-tile-set` | 14000, 16001 to 16003, 14004 to 14015 | 13100, 15000 to 15014 |
+| `RL-family-sprite-set-control` | 14000 to 14015 | 13100, 16001 to 16003, 15003 to 15014 |
+
+The tileset supplies 14000 to 14015, the species supplies 15000 to 15014, and the family's
+placement reply supplies 16001 to 16003. The incoming goal rows hold 13000 to 13015 and
+13100 to 13115. Check that the shown tile row 11000 to 11015 and sprite row 12000 to 12015 stay
+unchanged in both cases. Check both complete goal rows by position so a change to the first
+colour or spill past the reply fails. The existing loader fixture maps actor owners to
+sprite sets. The constructed pair uses a per-case owner assignment and independent expected
+rows. Both cases match the loader's 128 compared colour positions. Routing the tile reply
+to the sprite set first fails at tile goal colour 1.
+
+The common destination rule follows the original's distinct tile and sprite destinations.
+Native room loading installs the tileset first, then species and family goal colours.
+In the recorded Ceres load the family replies use sprite sets. The native getaway's
+`WallTiles` write is a current-colour effect after room entry, and the tile set already
+holds its eight wall colours. The pair supplies the loader case with distinct values.
+[Bank 82, fetching tiles](https://patrickjohnston.org/bank/82#E3C0) ·
+[Bank A0, placing enemies](https://patrickjohnston.org/bank/A0#8A1E) ·
+[Ridley's getaway backdrop](boss-ceres-ridley.decode.md#part-4c-2-ridley-leaves-the-room)
 
 ## Reference model
 

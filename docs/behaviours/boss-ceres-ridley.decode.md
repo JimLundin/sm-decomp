@@ -407,7 +407,7 @@ left). It compares phase, wait, figure, shown, solid and drawn-with-Ridley (`0FA
 
 | Spec | RAM / code | Notes |
 | --- | --- | --- |
-| a passage under way | `0797` (door transition flag) as Ridley runs | set through the passage's last frame of work (`chain-any-0005-E06B`:320, game state 8, still set) |
+| a passage under way | `0797` (door transition flag) as Ridley runs | set when he runs on the passage's last frame of work. The flag is set at cut 319 and clear at cut 320, when the game is back in play, in `chain-any-0005-E06B`. |
 | the random number | `05E5` as the baby reads it (`$A6:BFCF`, bit 0, not stepped) | N's stepped once, as part 1's doors |
 | order | slot 0 Ridley, slot 1 the door, slots 2 and 3 the walls | the main AI `$A6:A288` runs his function, then (`093F` = 0, `7E7804` = 0) `$A2DC`: the baby's function, then falls into `$A2F2`, which draws the baby (`$BF1A`) and, with `0FEA` set, the door (`$A329`) |
 
@@ -590,6 +590,45 @@ Sprite palette 1 is drawn by none of his sprites in 0006 (OAM at 620 and 700 use
   H1 `TailHit`; her knockback, samus-movement; her hurt colours, sprite palette 4, samus-appearance);
   his nine hurt flashes from her beam, 651-857 (drawing only, no palette write: C1 and a later part);
   his flight from 867 (part 4c).
+
+### Room fade before the first eye step
+
+`F-room-fade` spans the end of the entry passage and the first eye step.
+
+| Cache row and cut | Emulator video frame | Room and Ridley |
+| --- | ---: | --- |
+| `chain-any-0005-E06B` 317 | 10,159 | Last interrupted fade cut. Prepared colours are still changing and physical CGRAM differs from the goal. |
+| `chain-any-0005-E06B` 318 | 10,160 | All 256 prepared and published colours match the goal. The passage is still brightening. |
+| `chain-any-0005-E06B` 319 | 10,161 | Published colours still match the goal. The passage has one turn left. |
+| `chain-any-0005-E06B` 320 | 10,162 | The passage returns to play with the goal colours already shown. Ridley is still holding. |
+| `chain-any-0006-E0B5` and `samus-ceres-push` 0 | 10,163 | The next requested cut. Ridley starts his ordinary-room wait. |
+| Both fight rows, 512 | 10,675 | Awake. Zero eye steps shown. |
+| Both fight rows, 513 | 10,676 | First eye step, still black. His eleven body colours are already black. |
+| Both fight rows, 514 | 10,677 | Second eye step, the first visible eye colour change. |
+
+The first eye step comes 516 requested cuts after the room palette first matches its goal and
+514 after the passage returns to play. In the installed caches the end of the passage is the
+prior row's cut 320. The fight rows' cut 0 captures the following room turn.
+
+Compare the room's goal at `$7E:C200..C3FF` with prepared colours `$7E:C000..C1FF` and
+physical CGRAM. Use `0998`, `099C` and `7EC400` to distinguish the still-brightening cut
+from the handoff. Check actor slot 0's `0FA8` and `0FB0` to tell the first eye step from the
+first visible eye change. Placing sets the black target. On the eye's runs the native write
+covers only sprite set 7 colours 12 to 14. The eleven body colours already match the black goal
+throughout both fight rows' first 513 cuts. At 317, 184 of the 248 compared colours still
+differ from the goal in CGRAM when the eight unseen sprite entries are omitted. At 318 the
+count drops to zero, while the eye is still black. Both the body and eye are black at 317.
+
+A per-turn forecast seeded once from cut 280 matched all 15 prepared and published palette
+turns through cut 320. Holding the previous published palette matched 3 of 15. The eye
+sequence matched its 64 published steps in each fight row, against 49 of 64 for the held
+palette.
+
+The bank logs confirm that the door runs actors before advancing the palette, that the
+finishing turn returns to play, and that Ridley waits until the passage is over before
+stepping his eye. [Bank 82, brightening](https://patrickjohnston.org/bank/82#E737) ·
+[Bank A6, Ridley's wait](https://patrickjohnston.org/bank/A6#A35B) ·
+[Bank A6, the first eye step](https://patrickjohnston.org/bank/A6#A389)
 
 ### The harness (for the integrator)
 
@@ -1116,6 +1155,26 @@ main AI, `093F` is still clear when the walls are placed. The tail function's sw
 | held baby, tail, eligibility | 7E8804/8808; all §17 segment, mark, pace, swish and curl observations; `7E2000` switches from 1 to 0 on the wall placement. `0F86`'s intangible bit stays clear and `7E7804` remains set. |
 | walls | Cut 1157 places species `E23F` as slots 2/3 with parameter 5/6 and content positions (8,127)/(248,127). Their own frame counters still read 0. Part 3's N12 covers `Placed`, N13 their first run in the getaway. |
 | active colours | The 15 words at A6:`A9E3` go to current BG palette 5, entries 1–15. The eight words at A6:`AA01` go to current BG palette 2 and sprite palette 7, entries 1–8. Compare the three spans at `7EC0A2`, `7EC042`, `7EC1E2` and their CGRAM counterparts, offsets `A2`, `42`, `1E2`. The middle span already has the selected colours before 1157. Placing a wall separately writes the doors' **target** colours (§11). |
+
+Both `chain-any-0006-E0B5` and `samus-ceres-push` distinguish the following outputs when
+the walls join at cut 1157. The counts compare with cut 1156 and agree in prepared colours
+and CGRAM.
+
+| Retreat vector label | Colour-run vector label | Visible use | Owner and changes at 1157 |
+| --- | --- | --- | --- |
+| `BackgroundBody` | `GetawayBody` | Ridley's body in the flyby picture | `Flyby`, all 15 colours change. The first flyby picture at 1158 changes all 15 again. |
+| `BackgroundWalls` | `GetawayWalls` | Tiles of the room's walls | `WallTiles`, all eight already hold the selected wall colours. |
+| `SpriteWalls` | `GetawaySpriteWalls` | The two getaway wall figures at the sides | `Doors`, all eight change. They newly match the eight wall-tile colours. The wall figures start drawing in the getaway at 1158. |
+
+There is one eight-colour wall set in the content and there are two destinations for it. The
+cached comparison at 1157 accepts an omitted `WallTiles` write because the tile colours
+already match. The two destinations are explicit in the source, and `RP-colours-getaway`
+checks both owner names with invented colours. The separate loader control exercises an
+actor-owned tile set on load. Both prepared and published colours match the source content
+in all three spans in each record. Holding cut 1156's palette matches only the wall tiles.
+[Bank A6, getaway preparation](https://patrickjohnston.org/bank/A6#A9A0) ·
+[Bank A9, current palette copy](https://patrickjohnston.org/bank/A9#D2E4) ·
+[Loader colour evidence](world-room-loader.decode.md#actor-owned-tile-set-on-load)
 
 ### Reference and integration
 
@@ -2085,7 +2144,7 @@ turn counts are the record's.
 | PartPalettes | The part colours word at `$7E:7818`: `0E00h` (palette 7) normally, `0000h` (palette 0) on the hurt half of the flash cycle (`$A6:D4DA..D4F8`). The baby passes palette 0 at `$A6:BF2C`, so its maps' own palette bits stand. The door passes `0400h` (palette 2) at `$A6:A314`. The game's writer ORs the palette into each piece's attribute word. Every imported piece of the tail, wing, body and door maps has palette bits 0, so the OR is the selected palette. The importer must check this (finding for the integrator). |
 | DoorWithHim | `$A6:A2FA..A320`. `$0FEA` (enemy 1 drawn by Ridley) gates the draw. X origin is `$0FBA` plus the word at `$A6:A321 + ($1840 & 3)`. Y origin is `$0FBE`'s low byte. Neither subtracts the camera. The map is `$A6:A329`. `$81:879F` writes the pieces. With an 8-bit Y and its carry, a piece outside `[-32,224)` is parked at X `180h`, Y `E0h`. The writer stops at the table's end. |
 | DoorWithHim, the shifts | The table `dw 0000, FFFC, FFFF, 0003` is read with a byte index, so the words read are `0000`, `FC00`, `FFFC` and `FFFF` for `$1840 & 3` = 0 to 3. `FC00h` is −1,024. The OAM X is nine bits, so it matches 0 on the screen, and the spec states 0. If the sprite rule ever reads X beyond nine bits, this is the place to look. |
-| ColoursWhere | The owners' sets in his room, from game's content (`data::assets::actors::SpriteRow`): `Baby` sprite palette 3 (`BABY`), `Doors` and `Ridley` sprite palette 7 (`CERES_DOORS`), `RidleySpecies` sprite palette 1 (`RIDLEY_SECOND`, his species' set in the room's enemy set, the loader's species owner 1), `Flyby` BG palette 5 and `WallTiles` BG palette 2 (whose colours 9 to Eh the beacon uses in the shaft). CGRAM `21h..28h` never change in the record: the room's tiles already hold the walls' eight. Each lay starts at the set's colour 1. The baby's instruction `$A6:BFE1` writes sprite palette 3, colours 1 to 15 (CGRAM index `$0162`). The eye's fade writes CGRAM `FCh..FEh` only, the body's fade `F1h..FBh` and `91h..9Bh` only; the spec's fourteen-colour lay over `Ridley` agrees because `F1h..FBh` are 0 on every eye frame (the placing's black goal, faded in by 184 of `chain-any-0005-E06B`) and `FCh..FEh` hold the last eye step on every body frame (`chain-any-0006-E0B5` 514-528 eye, 579-610 body). The getaway (1157) writes `51h..5Fh`, `21h..28h` and `F1h..F8h`; the flyby `51h..5Fh` (1158-1254). |
+| ColoursWhere | The owners' sets in his room, from game's content (`data::assets::actors::SpriteRow`): `Baby` sprite palette 3 (`BABY`), `Doors` and `Ridley` sprite palette 7 (`CERES_DOORS`), `RidleySpecies` sprite palette 1 (`RIDLEY_SECOND`, his species' set in the room's enemy set, the loader's species owner 1), `Flyby` BG palette 5 and `WallTiles` BG palette 2 (whose colours 9 to Eh the beacon uses in the shaft). CGRAM `21h..28h` stay the same at 1157 because the room's tiles already hold the walls' eight. Each lay starts at the set's colour 1. The baby's instruction `$A6:BFE1` writes sprite palette 3, colours 1 to 15 (CGRAM index `$0162`). The eye's fade writes CGRAM `FCh..FEh` only, the body's fade `F1h..FBh` and `91h..9Bh` only; the spec's fourteen-colour lay over `Ridley` agrees because `F1h..FBh` are 0 on every eye frame (the placing's black goal set at 184 and fully shown at 318 of `chain-any-0005-E06B`) and `FCh..FEh` hold the last eye step on every body frame (`chain-any-0006-E0B5` 514-528 eye, 579-610 body). The getaway (1157) writes `51h..5Fh`, `21h..28h` and `F1h..F8h`; the flyby `51h..5Fh` (1158-1254). |
 
 ### State (the RAM mapping)
 
