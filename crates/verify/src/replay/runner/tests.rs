@@ -1,5 +1,9 @@
 use super::CutReader;
-use crate::replay::{Sources, admission, index::Index, readers::ExpectedReader, result::Outcome};
+use crate::replay::{
+    Sources, admission, data_failure, discovery, index::Index, readers::ExpectedReader,
+    result::Outcome,
+};
+use game::production::played::discovery::{Discovery, Frame};
 
 #[test]
 #[ignore = "uses the pinned landing row and ROM"]
@@ -200,13 +204,9 @@ struct Hatches {
 }
 
 impl Hatches {
-    fn scene(
-        &self,
-        hatch: scenes::discovery::scene::PictureShow,
-    ) -> game::production::played::discovery::Discovery {
+    fn scene(&self, hatch: scenes::discovery::scene::PictureShow) -> Discovery {
         use data::assets::discovery::Scene;
         use data::spritemap::{Spritemap, SpritemapEntry};
-        use game::production::played::discovery::Discovery;
         use scenes::discovery::scene::{DiscoveryScene, ShellPictures};
         use scenes::discovery::state::Coord;
         use types::Pair;
@@ -261,10 +261,31 @@ fn hatch_observations(egg: &[u8], page_three: bool) -> super::ExpectedCut {
     )
 }
 
+fn replay_authored_hatch(
+    case: &super::Case,
+    scene: Discovery,
+    inputs: Vec<Frame>,
+    expected: Vec<super::ExpectedCut>,
+) -> Result<super::Receipt, Outcome> {
+    let input_count = inputs.len();
+    let expected_count = expected.len();
+    let admitted = discovery::admit_cuts(scene, case.cache_window()?.cuts, inputs, expected)?;
+    let mut receipt = super::Receipt::default();
+    super::run(case, admitted, &mut receipt)?;
+    for (count, source) in [
+        (input_count, "surplus authored hatch input"),
+        (expected_count, "surplus authored hatch observation"),
+    ] {
+        if count > receipt.counts.cuts {
+            return Err(data_failure(case.end.cut_inclusive.checked_add(1), source));
+        }
+    }
+    Ok(receipt)
+}
+
 #[test]
 fn authored_hatches_share_production_admission_and_replay() {
-    use crate::replay::discovery;
-    use game::production::played::discovery::{CutEnd, DiscoveryRequest, Frame, RoomView};
+    use game::production::played::discovery::{CutEnd, DiscoveryRequest, RoomView};
     use types::Pair;
 
     let scenes: Hatches = toml::from_str(include_str!(
@@ -311,14 +332,53 @@ fn authored_hatches_share_production_admission_and_replay() {
     ] {
         case.end.cut_inclusive = last;
         let cuts = case.cache_window().unwrap().cuts;
-        let inputs = cuts.clone().map(frame).collect();
-        let admitted = discovery::admit_cuts(scenes.scene(clip), cuts, inputs, expected).unwrap();
-        let mut receipt = super::Receipt::default();
-        assert_eq!(super::run(&case, admitted, &mut receipt), Ok(()), "{name}");
+        let inputs: Vec<_> = cuts.map(frame).collect();
+        let run = |inputs, expected| {
+            replay_authored_hatch(&case, scenes.scene(clip.clone()), inputs, expected)
+        };
+        let receipt = run(inputs.clone(), expected.clone())
+            .unwrap_or_else(|outcome| panic!("{name} hatch failed: {outcome:?}"));
         let count = usize::try_from(last).unwrap();
         assert_eq!(receipt.counts.cuts, count);
         assert_eq!(receipt.counts.fields, count);
         assert_eq!(receipt.counts.outputs, count);
         assert_eq!(receipt.counts.restorations, count);
+
+        let check_error = |inputs, expected, cut, source| {
+            assert_eq!(
+                run(inputs, expected).err(),
+                Some(data_failure(Some(cut), source)),
+                "{name} hatch at cut {cut}"
+            );
+        };
+        let surplus = last + 1;
+        let mut surplus_inputs = inputs.clone();
+        surplus_inputs.push(frame(surplus));
+        let mut surplus_expected = expected.clone();
+        surplus_expected.push(hatch_observations(&[3], false));
+        check_error(
+            surplus_inputs.clone(),
+            expected.clone(),
+            surplus,
+            "surplus authored hatch input",
+        );
+        check_error(
+            inputs.clone(),
+            surplus_expected.clone(),
+            surplus,
+            "surplus authored hatch observation",
+        );
+        check_error(
+            inputs[..count - 1].to_vec(),
+            surplus_expected,
+            last,
+            "cut outside recorded tape",
+        );
+        check_error(
+            surplus_inputs,
+            expected[..count - 1].to_vec(),
+            last,
+            "cut outside recorded tape",
+        );
     }
 }
