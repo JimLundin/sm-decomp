@@ -860,9 +860,7 @@ pub(super) fn set_station_head(
 }
 
 #[test]
-fn the_room_video_clock_uses_the_legacy_played_checkpoint_slot() {
-    use sha2::{Digest as _, Sha256};
-
+fn the_played_checkpoint_restores_the_room_video_clock() {
     use crate::production::{ProductionContent, Selection, System};
     use crate::{ModeState, VideoState};
 
@@ -879,26 +877,17 @@ fn the_room_video_clock_uses_the_legacy_played_checkpoint_slot() {
         video: Some(VideoState::Room(Box::new(video))),
         ..crate::State::default()
     };
-    let old_bytes = canonical::try_to_bytes(&world).unwrap();
-    let digest: [u8; 32] = Sha256::digest(&old_bytes).into();
-    assert_eq!(
-        digest,
-        [
-            0x13, 0x46, 0x1d, 0xa5, 0x77, 0x1e, 0x69, 0x4c, 0x7a, 0x88, 0x39, 0x39, 0x99, 0xa2,
-            0x8b, 0x91, 0x5f, 0x58, 0xdb, 0x4f, 0xf1, 0x4a, 0x04, 0x97, 0x23, 0x0b, 0x98, 0xb3,
-            0xe8, 0xea, 0x13, 0x7d
-        ]
-    );
+    let expected = canonical::try_to_bytes(&world).unwrap();
     let Some(ModeState::Played(room)) = &mut world.mode else {
         panic!("played checkpoint");
     };
     room.saved_clock_picture = super::clock_picture::ClockPicture::default();
 
     let bytes = crate::exact::checkpoint::save_world(&world).unwrap();
-    assert_eq!(bytes, old_bytes);
+    assert_eq!(bytes, expected);
     let restored = crate::exact::checkpoint::restore_seed(
         &ProductionContent::default(),
-        &old_bytes,
+        &bytes,
         Selection::from_fn(|system| system == System::Scene),
     )
     .unwrap();

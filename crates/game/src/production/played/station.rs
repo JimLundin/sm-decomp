@@ -147,7 +147,7 @@ impl Report {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct State {
     pub actors: StationActors,
     pub supplementary: actors::SupplementaryActors,
