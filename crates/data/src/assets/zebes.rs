@@ -1,8 +1,6 @@
 use crate::spritemap::Spritemap;
 pub use render::Colour;
-pub use render::colour_effects::{
-    BrokenContent, ColourEffect, ColourEffectRef, ColourSample, EffectContent, EffectEnd,
-};
+pub use render::colour_effects::{ColourEffect, ColourEffectRef, EffectContent};
 pub use scenes::zebes::content::{
     CaptionContent, CaptionHolds, DrawingPages, PageRefs, PaletteRef, PixelPoint, PlacedPicture,
     PlanetPictures, SpriteGraphicsRef, SpritePictureRef, StarField, TileGraphicsRef, TileMapRef,

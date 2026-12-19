@@ -217,8 +217,7 @@ fn places(name: Option<PlacesName>) -> ColourEffectsState {
                 Place::Free,
                 Place::Running(RunningEffect {
                     effect: NAVIGATION_LIGHT,
-                    samples_shown: 0,
-                    frames_left: 0,
+                    cursor: types::program::clip::START,
                 }),
             ]),
         },

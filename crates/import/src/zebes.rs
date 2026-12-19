@@ -4,12 +4,12 @@ use crate::frames::SheetBuilder;
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
 use data::assets::zebes::{
-    CaptionContent, CaptionHolds, Colour, ColourEffect, ColourEffectRef, ColourSample,
-    DrawingPages, EffectContent, EffectEnd, PageRefs, PaletteRef, PixelPoint, PlacedPicture,
-    PlanetPictures, SpriteGraphicsRef, SpritePictureRef, StarField, TileGraphicsRef, TileMapRef,
-    Zebes, ZebesScene,
+    CaptionContent, CaptionHolds, Colour, ColourEffect, ColourEffectRef, DrawingPages,
+    EffectContent, PageRefs, PaletteRef, PixelPoint, PlacedPicture, PlanetPictures,
+    SpriteGraphicsRef, SpritePictureRef, StarField, TileGraphicsRef, TileMapRef, Zebes, ZebesScene,
 };
 use data::spritemap::Spritemap;
+use types::program::{Frames, Program, Step, StepIndex, clip};
 
 const SCENE: u8 = 0x8b;
 const PALETTES: u8 = 0x8d;
@@ -44,15 +44,15 @@ pub fn import(rom: Lorom<'_>) -> Result<Zebes, Refused> {
     let effects = EffectContent::from([
         (
             engine,
-            read_effect("Zebes engine accent", 0xe1a8, 2, 1, EffectEnd::StartsOver)?,
+            read_effect("Zebes engine accent", 0xe1a8, 2, 1, Ending::StartsOver)?,
         ),
         (
             bright,
-            read_effect("Zebes caption brightening", 0xe1b0, 8, 3, EffectEnd::Ends)?,
+            read_effect("Zebes caption brightening", 0xe1b0, 8, 3, Ending::Ends)?,
         ),
         (
             dim,
-            read_effect("Zebes caption dimming", 0xe1b4, 8, 3, EffectEnd::Ends)?,
+            read_effect("Zebes caption dimming", 0xe1b4, 8, 3, Ending::Ends)?,
         ),
         (light, navigation),
     ]);
@@ -126,7 +126,7 @@ pub fn navigation_light(rom: Lorom<'_>) -> Result<(ColourEffectRef, ColourEffect
             Reader::new(rom, "station navigation light"),
             0xe1b8,
             (14, 2),
-            EffectEnd::StartsOver,
+            Ending::StartsOver,
         )?,
     ))
 }
@@ -166,11 +166,17 @@ fn picture(
     ))
 }
 
+#[derive(Clone, Copy)]
+enum Ending {
+    StartsOver,
+    Ends,
+}
+
 fn effect(
     read: Reader<'_>,
     definition: u16,
     (count, width): (usize, usize),
-    end: EffectEnd,
+    end: Ending,
 ) -> Result<ColourEffect, Refused> {
     let list = read.word(Place::new(PALETTES, definition.wrapping_add(2)))?;
     let at = Place::new(PALETTES, list);
@@ -185,9 +191,12 @@ fn effect(
         start = read.word(read.advance(cursor, 2)?)?;
         cursor = Place::new(PALETTES, start);
     }
-    let mut samples = Vec::with_capacity(count);
+    let mut rows = Vec::with_capacity(count.saturating_add(1));
     for _ in 0..count {
-        let duration = hold(read, cursor)?;
+        // The high bit distinguishes an instruction from a hold in these lists.
+        let duration = Frames::new(read.word(cursor)?)
+            .filter(|frames| frames.get() < 0x8000)
+            .ok_or_else(|| read.refused(Why::Range))?;
         let bytes = read.bytes(read.advance(cursor, 2)?, width.saturating_mul(2))?;
         let colours = words(bytes)
             .into_iter()
@@ -197,19 +206,20 @@ fn effect(
         if read.word(cursor)? != 0xc595 {
             return Err(read.refused(Why::Layout));
         }
-        samples.push(ColourSample::new(duration, colours).map_err(|_| read.refused(Why::Range))?);
+        rows.push(clip::show(colours, duration));
         cursor = read.advance(cursor, 2)?;
     }
-    let ending = match end {
-        EffectEnd::StartsOver => {
-            read.word(cursor)? == 0xc61e && read.word(read.advance(cursor, 2)?)? == start
+    let terminal = match end {
+        Ending::StartsOver
+            if read.word(cursor)? == 0xc61e && read.word(read.advance(cursor, 2)?)? == start =>
+        {
+            Step::Goto(StepIndex(0))
         }
-        EffectEnd::Ends => read.word(cursor)? == 0xc5cf,
+        Ending::Ends if read.word(cursor)? == 0xc5cf => Step::End,
+        Ending::StartsOver | Ending::Ends => return Err(read.refused(Why::Layout)),
     };
-    if !ending {
-        return Err(read.refused(Why::Layout));
-    }
-    ColourEffect::new(first_colour, samples, end).map_err(|_| read.refused(Why::Range))
+    rows.push(terminal);
+    ColourEffect::new(first_colour, Program(rows)).map_err(|_| read.refused(Why::Range))
 }
 
 fn graphics(read: Reader<'_>, bank: u8, offset: u16, size: usize) -> Result<Vec<u8>, Refused> {
@@ -233,3 +243,6 @@ fn words(bytes: &[u8]) -> Vec<u16> {
 fn hold(read: Reader<'_>, at: Place) -> Result<NonZeroU16, Refused> {
     NonZeroU16::new(read.word(at)?).ok_or_else(|| read.refused(Why::Range))
 }
+
+#[cfg(test)]
+mod tests;

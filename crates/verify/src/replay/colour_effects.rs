@@ -2,6 +2,7 @@ use data::assets::zebes::Zebes;
 use oracle_record::FrameRecord;
 use render::colour_effects::{ColourEffectRef, ColourEffectsState, Place, RunningEffect};
 use render::{Colour, Palette};
+use types::program::{At, Cursor, Frames, StepIndex, clip};
 
 use super::compare::Observation;
 use super::data_failure;
@@ -18,6 +19,8 @@ struct Definition {
     list: u16,
     first_sample: u16,
     sample_size: u16,
+    samples: u16,
+    hold: u16,
 }
 
 const ENGINE_ACCENT: Definition = Definition {
@@ -25,24 +28,32 @@ const ENGINE_ACCENT: Definition = Definition {
     list: 0xc87a,
     first_sample: 0xc87e,
     sample_size: 6,
+    samples: 2,
+    hold: 1,
 };
 const CAPTION_BRIGHTENING: Definition = Definition {
     id: 0xe1b0,
     list: 0xc90e,
     first_sample: 0xc912,
     sample_size: 10,
+    samples: 8,
+    hold: 3,
 };
 const CAPTION_DIMMING: Definition = Definition {
     id: 0xe1b4,
     list: 0xc964,
     first_sample: 0xc968,
     sample_size: 10,
+    samples: 8,
+    hold: 3,
 };
 const NAVIGATION_LIGHT: Definition = Definition {
     id: 0xe1b8,
     list: 0xc906,
     first_sample: 0xc892,
     sample_size: 8,
+    samples: 14,
+    hold: 4,
 };
 
 fn word(wram: &[u8], at: usize) -> Result<u16, Outcome> {
@@ -76,12 +87,69 @@ fn places_of(
     wram: &[u8],
     definitions: &[(&'static Definition, ColourEffectRef)],
 ) -> Result<ColourEffectsState, Outcome> {
+    let places = recorded(wram, definitions)?
+        .into_iter()
+        .map(Recorded::seed)
+        .collect();
+    Ok(ColourEffectsState { places })
+}
+
+/// Read the observed sample count independently of the engine's cursor.
+enum Recorded {
+    Free,
+    Running {
+        effect: ColourEffectRef,
+        shown: u16,
+        hold: Frames,
+    },
+}
+
+impl Recorded {
+    fn seed(self) -> Place {
+        let Self::Running {
+            effect,
+            shown,
+            hold,
+        } = self
+        else {
+            return Place::Free;
+        };
+        let at = match shown {
+            0 => clip::START.at,
+            count => At::On(StepIndex(usize::from(count.saturating_sub(1)))),
+        };
+        Place::Running(RunningEffect {
+            effect,
+            cursor: Cursor {
+                at,
+                hold,
+                counter: None,
+            },
+        })
+    }
+
+    const fn words(self) -> [u16; 3] {
+        match self {
+            Self::Free => [0; 3],
+            Self::Running {
+                effect,
+                shown,
+                hold,
+            } => [effect.0, shown, hold.get().saturating_sub(1)],
+        }
+    }
+}
+
+fn recorded(
+    wram: &[u8],
+    definitions: &[(&Definition, ColourEffectRef)],
+) -> Result<Vec<Recorded>, Outcome> {
     let mut places = Vec::new();
-    for place in 1..=PLACES {
-        let slot = usize::from(0x10u16.saturating_sub(place.saturating_mul(2)));
+    for index in (0..PLACES).rev() {
+        let slot = usize::from(index).saturating_mul(2);
         let id = word(wram, IDS.saturating_add(slot))?;
         if id == 0 {
-            places.push(Place::Free);
+            places.push(Recorded::Free);
             continue;
         }
         let &(definition, effect) = definitions
@@ -89,39 +157,47 @@ fn places_of(
             .find(|(definition, _)| definition.id == id)
             .ok_or_else(|| data_failure(None, "recorded colour effect definition"))?;
         let pointer = word(wram, POINTERS.saturating_add(slot))?;
-        let samples_shown = if pointer == definition.list {
-            0
-        } else {
-            pointer
-                .checked_sub(definition.first_sample)
-                .filter(|offset| offset.checked_rem(definition.sample_size) == Some(0))
-                .and_then(|offset| offset.checked_div(definition.sample_size))
-                .ok_or_else(|| data_failure(None, "recorded colour effect pointer"))?
-        };
-        let frames_left = word(wram, TIMERS.saturating_add(slot))?
-            .checked_sub(1)
+        let hold = Frames::new(word(wram, TIMERS.saturating_add(slot))?)
             .ok_or_else(|| data_failure(None, "recorded colour effect timer"))?;
-        places.push(Place::Running(RunningEffect {
+        let shown = definition.shown(pointer, hold)?;
+        places.push(Recorded::Running {
             effect,
-            samples_shown,
-            frames_left,
-        }));
+            shown,
+            hold,
+        });
     }
-    Ok(ColourEffectsState { places })
+    Ok(places)
 }
 
-fn place_words(state: &ColourEffectsState) -> Vec<u8> {
-    state
-        .places
-        .iter()
-        .flat_map(|place| match place {
-            Place::Running(running) => {
-                [running.effect.0, running.samples_shown, running.frames_left]
-            }
-            Place::Free => [0; 3],
-        })
-        .flat_map(u16::to_le_bytes)
-        .collect()
+impl Definition {
+    fn shown(&self, pointer: u16, hold: Frames) -> Result<u16, Outcome> {
+        if pointer == self.list && hold == Frames::ONE {
+            return Ok(0);
+        }
+        if hold.get() > self.hold {
+            return Err(data_failure(None, "recorded colour effect timer"));
+        }
+        pointer
+            .checked_sub(self.first_sample)
+            .filter(|offset| offset.checked_rem(self.sample_size) == Some(0))
+            .and_then(|offset| offset.checked_div(self.sample_size))
+            .filter(|shown| (1..=self.samples).contains(shown))
+            .ok_or_else(|| data_failure(None, "recorded colour effect pointer"))
+    }
+}
+
+fn actual_words(place: &Place) -> Result<[u16; 3], Outcome> {
+    let Place::Running(running) = place else {
+        return Ok([0; 3]);
+    };
+    let cursor = running.cursor;
+    let shown = match cursor.at {
+        At::Before(_) if cursor == clip::START => Some(0),
+        At::On(index) if cursor.counter.is_none() => u16::try_from(index.next().0).ok(),
+        At::Before(_) | At::On(_) => None,
+    }
+    .ok_or_else(|| data_failure(None, "played colour effect cursor"))?;
+    Ok([running.effect.0, shown, cursor.hold.get().saturating_sub(1)])
 }
 
 pub(crate) fn seed_palette(seed: &FrameRecord, source: &str) -> Result<Palette, Outcome> {
@@ -136,11 +212,11 @@ pub(crate) fn seed_palette(seed: &FrameRecord, source: &str) -> Result<Palette, 
     Ok(palette)
 }
 
-fn observations(state: &ColourEffectsState, palette: Vec<u8>) -> Vec<Observation> {
+fn observations(places: Vec<u8>, palette: Vec<u8>) -> Vec<Observation> {
     Vec::from([
         Observation {
             field: "colour-effects.places".to_owned(),
-            bytes: place_words(state),
+            bytes: places,
         },
         Observation {
             field: "colour-effects.palette".to_owned(),
@@ -153,18 +229,32 @@ pub(crate) fn expected(wram: &[u8], content: &Zebes) -> Result<Vec<Observation>,
     let palette = wram
         .get(PALETTE_BUFFER..PALETTE_BUFFER.saturating_add(512))
         .ok_or_else(|| data_failure(None, "recorded palette buffer"))?;
-    Ok(observations(&places(wram, content)?, palette.to_vec()))
+    let places = recorded(wram, &definitions(content))?
+        .into_iter()
+        .flat_map(Recorded::words)
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    Ok(observations(places, palette.to_vec()))
 }
 
-pub(crate) fn actual(state: &game::production::played::zebes::State) -> Vec<Observation> {
+pub(crate) fn actual(
+    state: &game::production::played::zebes::State,
+) -> Result<Vec<Observation>, Outcome> {
     let colours = &state.colours;
-    observations(
-        &colours.effects,
+    let mut places = Vec::new();
+    for place in &colours.effects.places {
+        places.extend(actual_words(place)?.into_iter().flat_map(u16::to_le_bytes));
+    }
+    Ok(observations(
+        places,
         colours
             .palette
             .0
             .iter()
             .flat_map(|colour| colour.bits().to_le_bytes())
             .collect(),
-    )
+    ))
 }
+
+#[cfg(test)]
+mod tests;
