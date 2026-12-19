@@ -21,7 +21,7 @@ from sm_tools.oracle.shell.recording import (
     private_run,
     selected,
 )
-from sm_tools.shell.io import temporary_directory
+from sm_tools.shell.io import resolved, temporary_directory
 from sm_tools.shell.repository_data import read
 
 
@@ -40,9 +40,9 @@ def print_invocation(
     camera: Path | None,
     pads: Path | None,
 ) -> None:
-    extra = ("--bundle", str(bundle.resolve())) if bundle else ()
-    camera_args = ("--camera", str(camera.resolve())) if camera else ()
-    pads_args = ("--pads", str(pads.resolve())) if pads else ()
+    extra = ("--bundle", str(resolved(bundle))) if bundle else ()
+    camera_args = ("--camera", str(resolved(camera))) if camera else ()
+    pads_args = ("--pads", str(resolved(pads))) if pads else ()
     invocation = join((
         "uv",
         "run",
@@ -79,7 +79,7 @@ def record_selected(
     print_invocation(cases, bundle=bundle, camera=camera, pads=pads)
     with temporary_directory(parent=folder) as temp:
         source = (
-            bundle.resolve() if bundle else inputs(lock, folder=temp, rom=rom)
+            resolved(bundle) if bundle else inputs(lock, folder=temp, rom=rom)
         )
         if camera is not None:
             recipe = read(camera, schema=record_camera.Recipe)

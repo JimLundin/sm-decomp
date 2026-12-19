@@ -20,9 +20,11 @@ from std.collections import (
     OrderedMapping,
     ReadableSequence,
 )
+from std.files import read_toml
 from std.record import error, record
 from std.result import Err, Ok, catching
-from std.schema import TomlValue
+from std.runtime import run
+from std.schema import Malformed, TomlValue
 
 from sm_tools.core.collections import first_duplicate
 from sm_tools.repository.core.data import (
@@ -36,7 +38,7 @@ from sm_tools.repository.core.data import (
     Stretch,
 )
 from sm_tools.shell import decoding
-from sm_tools.shell.io import perform_io
+from sm_tools.shell.io import is_file, read_bytes
 lazy from sm_tools.repository.core.data import (
     Claim,
     Responsibility,
@@ -241,7 +243,12 @@ def decoded[Document](
 
 
 def read[Document](path: Path, *, schema: type[Document]) -> Document:
-    return decoded(path, data=perform_io(path.read_bytes), schema=schema)
+    found = run(read_toml(path, schema), core_limit=1)
+    if isinstance(found, Ok):
+        return found.value
+    if isinstance(found.error, Malformed):
+        raise refusal(found.error.message)
+    raise found.error
 
 
 def unique_ids(path: Path, *, ids: ReadableSequence[str]) -> None:
@@ -330,9 +337,9 @@ def model_crate(model: Model) -> str:
 
 
 def model_crates(path: Path) -> OrderedMapping[str, str]:
-    if not perform_io(path.is_file):
+    if not is_file(path):
         return FrozenOrderedDict()
-    return plan_crates(path, data=perform_io(path.read_bytes))
+    return plan_crates(path, data=read_bytes(path))
 
 
 def plan_crates(name: object, *, data: bytes) -> OrderedMapping[str, str]:

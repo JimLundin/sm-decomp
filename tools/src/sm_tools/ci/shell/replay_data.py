@@ -57,7 +57,13 @@ from sm_tools.ci.core.replay_data import (
 from sm_tools.lane.shell.scratch import scratch
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.engine_runner import publish
-from sm_tools.shell.io import perform_io, temporary_directory
+from sm_tools.shell.io import (
+    ensure_directory,
+    file_task,
+    is_file,
+    read_bytes,
+    temporary_directory,
+)
 from sm_tools.shell.process import streamed
 
 FILE_DIGESTS: Final = "files.sha256"
@@ -76,7 +82,11 @@ class Arguments:
 
 
 def sha256(path: Path) -> str:
-    with perform_io(path.open, "rb") as file:
+    return file_task(file_hash, path)
+
+
+def file_hash(path: Path) -> str:
+    with path.open("rb") as file:
         return hashlib.file_digest(file, "sha256").hexdigest()
 
 
@@ -93,11 +103,11 @@ def file_digests(destination: Path) -> str:
 def installed_hashes(
     root: Path, part: Path
 ) -> Iterator[tuple[PurePosixPath, str]]:
-    for path in (part, *perform_io(part.rglob, "*")):
+    for path in (part, *part.rglob("*")):
         if path.is_symlink():
             raise OSError(path)
         if path.is_file():
-            yield PurePosixPath(path.relative_to(root)), sha256(path)
+            yield PurePosixPath(path.relative_to(root)), file_hash(path)
         elif not path.is_dir():
             raise OSError(path)
 
@@ -115,7 +125,7 @@ def verified_inputs(
     if refusal := stale(location, stamped(destination), pins=pins):
         return refusal
     rom = destination / ROM_LINK
-    if rom.is_symlink():
+    if file_task(rom.is_symlink):
         return f"replay data at {location} uses a linked ROM; reinstall it with replay-data fetch"
     digest = catching(OSError)(sha256)(rom)
     if isinstance(digest, Err):
@@ -143,7 +153,7 @@ def compare_manifest(destination: Path, pins: Pins) -> bool:
 
 
 def manifest_matches(destination: Path, pins: Pins) -> bool:
-    matched = compare_manifest(destination, pins)
+    matched = file_task(compare_manifest, destination, pins)
     if isinstance(matched, Err):
         return False
     return matched.value
@@ -158,7 +168,7 @@ def required(name: str) -> str:
 
 
 def cipher_env(rom: Path, pin: str = ROM_SHA256) -> FrozenOrderedDict[str, str]:
-    return cipher_image(perform_io(rom.read_bytes), rom=rom, pin=pin)
+    return cipher_image(read_bytes(rom), rom=rom, pin=pin)
 
 
 def cipher_image(
@@ -189,12 +199,12 @@ def locked_installation_folder(
 
 @contextmanager
 def held_installation(destination: Path) -> Generator[Path | None]:
-    parent = destination.parent.resolve()
+    parent = file_task(destination.parent.resolve)
     with locked_installation_folder(parent, exclusive=False) as held:
         if not held:
             yield None
             return
-        resolved = perform_io(destination.resolve)
+        resolved = file_task(destination.resolve)
         if resolved.parent == parent:
             yield resolved
             return
@@ -243,24 +253,28 @@ def member_digest(archive: TarFile, member: TarInfo) -> str:
     return digest.hexdigest()
 
 
+def compress(source: Path, *, plain: Path) -> None:
+    with (
+        lzma.open(plain, "wb", preset=9 | PRESET_EXTREME) as xz,
+        tarfile.open(fileobj=xz, mode="w") as archive,
+    ):
+        for part in PARTS:
+            archive.add(source / part, part, filter=normalized)
+
+
 def pack(source: Path, rom: Path, *, out: Path, pins: Pins = PINS) -> None:
     env = cipher_env(rom, pins.rom)
-    perform_io(out.mkdir, parents=True, exist_ok=True)
+    ensure_directory(out)
     with temporary_directory(parent=out) as scratch:
         plain = Path(scratch) / PLAIN
-        with (
-            lzma.open(plain, "wb", preset=9 | PRESET_EXTREME) as xz,
-            tarfile.open(fileobj=xz, mode="w") as archive,
-        ):
-            for part in PARTS:
-                archive.add(source / part, part, filter=normalized)
+        file_task(compress, source, plain=plain)
         asset = out / asset_name(sha256(plain))
-        file_digest = manifest_digest(archive_manifest(plain))
+        file_digest = manifest_digest(file_task(archive_manifest, plain))
         _ = streamed(*encrypting(str(plain), str(asset)), env=env, check=True)
     lines = packed(
         asset.name,
         sha256(asset),
-        size=asset.stat().st_size,
+        size=file_task(asset.stat).st_size,
         path=str(asset),
         file_digest=file_digest,
     )
@@ -276,7 +290,7 @@ def checked(archive: TarFile) -> TarFile:
 
 
 def unseal(sealed: Path, rom: Path) -> None:
-    rom.parent.mkdir(parents=True, exist_ok=True)
+    ensure_directory(rom.parent)
     key = FrozenOrderedDict.of({
         "PATH": required("PATH"),
         "SM_ROM_KEY": required("SM_ROM_KEY"),
@@ -296,7 +310,7 @@ def sweep(destination: Path, replaced: Path) -> None:
             and path.is_dir()
             and path.resolve() not in kept
         ):
-            perform_io(rmtree, path)
+            rmtree(path)
 
 
 def write_installed_manifest(install: Path, pins: Pins) -> None:
@@ -312,7 +326,7 @@ def extracted(plain: Path, *, install: Path, pins: Pins) -> None:
         checked(archive).extractall(install, filter="data")
     heads = FrozenList(
         first_line(index.read_text(encoding="utf-8"))
-        for index in perform_io(install.glob, f"cache/*/{ROW_INDEX}")
+        for index in install.glob(f"cache/*/{ROW_INDEX}")
     )
     if refusal := other_format(heads, pins.cache):
         raise SystemExit(refusal)
@@ -346,12 +360,10 @@ def installed_asset(
     export: Path | None,
     pins: Pins,
 ) -> None:
-    replaced = perform_io(destination.resolve)
+    replaced = destination.resolve()
     try:
         install = Path(
-            perform_io(
-                mkdtemp, prefix=f".{destination.name}.", dir=destination.parent
-            )
+            mkdtemp(prefix=f".{destination.name}.", dir=destination.parent)
         )
         extracted(plain, install=install, pins=pins)
         _ = (install / ROM_LINK).write_bytes(image)
@@ -373,7 +385,7 @@ def fetch(
     sealed: Path | None,
     pins: Pins = PINS,
 ) -> None:
-    destination.parent.mkdir(parents=True, exist_ok=True)
+    ensure_directory(destination.parent)
     with locked_installation_folder(destination.parent, exclusive=True) as held:
         if not held:
             raise FileNotFoundError(destination.parent)
@@ -382,11 +394,12 @@ def fetch(
             source = scratch / ROM_LINK if sealed is not None else rom
             if sealed is not None:
                 unseal(sealed, source)
-            image = source.read_bytes()
+            image = read_bytes(source)
             plain = accept_asset(
                 scratch, local=local, image=image, rom=rom, pins=pins
             )
-            installed_asset(
+            file_task(
+                installed_asset,
                 plain,
                 destination=destination,
                 image=image,
@@ -396,9 +409,9 @@ def fetch(
 
 
 def stamped(destination: Path) -> str | None:
-    stamp = catching(OSError, UnicodeError)(
-        (destination / INSTALLED).read_text
-    )(encoding="utf-8")
+    stamp = catching(OSError, UnicodeError)(file_task)(
+        (destination / INSTALLED).read_text, encoding="utf-8"
+    )
     return stamp.value if isinstance(stamp, Ok) else None
 
 
@@ -433,10 +446,10 @@ def witnessed(
     leased: Path | None = None,
 ) -> Result[FrozenOrderedDict[str, str], str]:
     chosen = destination or installed()
-    resolved = leased or chosen.resolve()
+    resolved = leased or file_task(chosen.resolve)
     if refusal := stale(str(chosen), stamped(resolved), pins=pins):
         return Err(refusal)
-    if not (resolved / ROM_LINK).is_file():
+    if not is_file(resolved / ROM_LINK):
         return Err(no_rom(str(chosen)))
     return Ok(witness(resolved, ROOT, receipts=receipts))
 

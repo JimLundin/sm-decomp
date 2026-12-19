@@ -482,6 +482,7 @@ def test_workspace_package_id_comes_from_cargo_metadata(tmp_path: Path) -> None:
     metadata = FrozenOrderedDict.of({
         "packages": FrozenList((
             FrozenOrderedDict.of({
+                "name": "different_name",
                 "manifest_path": str(package / "Cargo.toml"),
                 "id": identity,
             }),

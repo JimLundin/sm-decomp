@@ -1,17 +1,56 @@
-from typing import Final
+import re
+from typing import Final, final
 lazy from pathlib import PurePath
 
 from std.collections import FrozenList
+from std.record import record
 from std.result import Ok, catching
 lazy from std.collections import ReadableMapping, ReadableSequence
 
-from sm_tools.ci.core.replay_data import DEFAULT_ROM
+from sm_tools.ci.core.replay_data import DEFAULT_ROM, ROW
 
 INDEX: Final = "scenarios/replay/index.toml"
 BASELINE: Final = "scenarios/replay/baseline.toml"
 PLAYED_TEST: Final = "replay::played::tests::reviewed_runs_hold"
 SHARDS: Final = 3
 REQUIRED: Final = FrozenList(("SM_CACHE", "SM_ROM", "SM_AUDIO_NATIVE"))
+
+
+WINDOW: Final = re.compile(rf"({ROW.pattern})/([0-9]{{1,20}})-([0-9]{{1,20}})")
+LAST_CUT: Final = (1 << 64) - 1
+
+
+@final
+@record
+class PlayedWindow:
+    row: str
+    start: int
+    end: int
+
+    def arguments(
+        self, environment: ReadableMapping[str, str], *, lock: str
+    ) -> FrozenList[str]:
+        return FrozenList((
+            "played",
+            self.row,
+            str(self.start),
+            str(self.end),
+            "--cache",
+            environment.get("SM_CACHE", ""),
+            "--rom",
+            environment.get("SM_ROM", ""),
+            "--lock",
+            lock,
+        ))
+
+
+def played_window(selector: str) -> PlayedWindow | None:
+    if found := WINDOW.fullmatch(selector):
+        row, start, end = found.groups()
+        window = PlayedWindow(row=row, start=int(start), end=int(end))
+        if window.start <= window.end <= LAST_CUT:
+            return window
+    return None
 
 
 def compare(

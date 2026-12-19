@@ -5,7 +5,7 @@ from typing import NotRequired, ReadOnly, TypedDict
 from std.collections import FrozenList, FrozenOrderedDict
 from std.schema import TomlValue
 
-from sm_tools.oracle.core.record_caches import ROW
+from sm_tools.ci.core.replay_data import ROW
 from sm_tools.oracle.shell.recording import LockRow, Segment, write_lock
 from sm_tools.shell.repository_data import read, seed_start
 

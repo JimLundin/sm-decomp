@@ -22,7 +22,7 @@ from sm_tools.repository.shell.inventory import (
 )
 from sm_tools.shell.decoding import command_text
 from sm_tools.shell.git import git
-from sm_tools.shell.io import perform_io, temporary_directory
+from sm_tools.shell.io import resolved, temporary_directory
 from sm_tools.shell.process import output
 lazy from sm_tools.repository.core.cargo_graph import Graph
 
@@ -42,7 +42,7 @@ def binary(graph: Graph) -> FrozenList[str]:
 
 
 def counts(checkout: Path, scc: str, *, revision: str | None = None) -> Counts:
-    root = perform_io(checkout.resolve)
+    root = resolved(checkout)
     found = binary(graph(root))
     if refused := no_app(found, root=str(root)):
         raise SystemExit(refused)

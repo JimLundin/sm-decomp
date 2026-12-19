@@ -1,6 +1,7 @@
 import sys
 from functools import reduce
 from pathlib import Path, PurePosixPath
+from subprocess import PIPE, STDOUT
 from typing import NotRequired, TypedDict, final
 lazy from collections.abc import Callable, Iterator
 
@@ -133,7 +134,9 @@ def stream_checks(
             return report.emit(line.rstrip())
         return reduce(Report.emit, diagnostics(found), report.measured(found))
 
-    with running(command, cwd=cwd, env=env, capture=True) as child:
+    with running(
+        command, cwd=cwd, env=env, stdout=PIPE, stderr=STDOUT, errors="replace"
+    ) as child:
         report = reduce(consume, child.stdout or (), Report())
         status = child.wait()
     for key in sorted(report.totals, key=counts):

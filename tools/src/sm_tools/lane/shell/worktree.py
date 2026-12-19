@@ -5,12 +5,11 @@ import time
 from contextlib import suppress
 from fcntl import LOCK_EX, flock
 from functools import partial
-from itertools import groupby, islice
+from itertools import chain, groupby, islice
 from os import link, stat_result, utime, walk
 from pathlib import Path
 from shutil import copy2, copytree, disk_usage, rmtree
 from subprocess import CalledProcessError, CompletedProcess, TimeoutExpired
-from tempfile import mkdtemp
 from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
@@ -20,6 +19,7 @@ from std.record import record
 from std.result import Err, Ok, catching, each, partitioned
 lazy from std.collections import (
     OrderedMapping,
+    OrderedSequence,
     ReadableMapping,
     ReadableSequence,
 )
@@ -65,7 +65,13 @@ from sm_tools.lane.core.worktree import (
 from sm_tools.lane.shell.pyproject import standards_revision
 from sm_tools.lane.shell.scratch import scratch
 from sm_tools.shell.git import git
-from sm_tools.shell.io import perform_io
+from sm_tools.shell.io import (
+    ensure_directory,
+    file_task,
+    is_directory,
+    is_file,
+    temporary_directory,
+)
 from sm_tools.shell.process import streamed, timed
 from sm_tools.shell.repository_data import RepositoryDataError
 from sm_tools.shell.worktree_lock import build_lock, gate_available
@@ -86,44 +92,64 @@ def complain(text: str) -> None:
     _ = sys.stderr.write(f"{text}\n")
 
 
-def link_debug(seed: Path, *, target: Path) -> bool:
-    built = seed / "target/debug"
+def copy_seed_file(source: str, destination: str) -> None:
+    path = Path(source)
+    if rewritten_in_place(path.parts, suffix=path.suffix) and path.is_file(
+        follow_symlinks=False
+    ):
+        _ = copy2(path, destination, follow_symlinks=False)
+    else:
+        link(path, destination, follow_symlinks=False)
+
+
+def cargo_lockfiles(
+    directory: str, names: Iterable[str]
+) -> OrderedSequence[str]:
+    folder = Path(directory)
+    return FrozenList(
+        name
+        for name in names
+        if name in LOCKS and (folder / name).is_file(follow_symlinks=False)
+    )
+
+
+def link_debug(built: Path, *, debug: Path) -> bool:
     copied = catching(OSError)(copytree)(
-        built, target / "debug", symlinks=True, copy_function=link
+        built,
+        debug,
+        symlinks=True,
+        ignore=cargo_lockfiles,
+        copy_function=copy_seed_file,
     )
     if isinstance(copied, Err):
-        perform_io(rmtree, target / "debug", ignore_errors=True)
+        rmtree(debug, ignore_errors=True)
         return False
-    for source in built.rglob("*"):
-        if (
-            not source.is_file()
-            or source.is_symlink()
-            or not rewritten_in_place(source.parts, suffix=source.suffix)
-        ):
-            continue
-        copy = target / "debug" / source.relative_to(built)
-        copy.unlink()
-        _ = perform_io(copy2, source, copy)
     return True
 
 
-def take_build(seed: Path, *, target: Path) -> str:
-    perform_io(target.mkdir)
-    copied = (seed / "target/debug").is_dir() and bool(
-        os.environ.get("SM_SEED_COPY") or not link_debug(seed, target=target)
-    )
+def seed_target(built: Path, *, target: Path, copy: bool) -> str:
+    target.mkdir()
+    debug = target / "debug"
+    copied = built.is_dir() and (copy or not link_debug(built, debug=debug))
     if copied:
-        _ = perform_io(
-            copytree, seed / "target/debug", target / "debug", symlinks=True
-        )
-    for lock in perform_io(target.rglob, "*"):
-        if lock.name in LOCKS and lock.is_file():
+        _ = copytree(built, debug, symlinks=True, ignore=cargo_lockfiles)
+    for lock in target.rglob("*"):
+        if lock.name in LOCKS and lock.is_symlink() and lock.is_file():
             lock.unlink()
     return "copied" if copied else "linked"
 
 
+def take_build(seed: Path, *, target: Path) -> str:
+    return file_task(
+        seed_target,
+        seed / "target/debug",
+        target=target,
+        copy=bool(os.environ.get("SM_SEED_COPY")),
+    )
+
+
 def file_stats(target: Path) -> Iterator[stat_result]:
-    for folder, _, names in perform_io(walk, target):
+    for folder, _, names in walk(target):
         for name in names:
             with suppress(FileNotFoundError):
                 yield (Path(folder) / name).lstat()
@@ -136,7 +162,7 @@ def counted[T](keys: Iterable[T]) -> OrderedMapping[T, int]:
 
 
 def target_sizes(target: Path) -> tuple[int, int]:
-    stats = FrozenList(file_stats(target))
+    stats = file_task(FrozenList[stat_result], file_stats(target))
     single = sum(
         found.st_blocks * 512 for found in stats if found.st_nlink == 1
     )
@@ -190,24 +216,25 @@ def unpushed(path: Path, *, checkout: Checkout) -> int:
     return int(text) if not count.returncode and text.isdigit() else 0
 
 
-def modified(path: Path) -> float | None:
-    found = catching(OSError)(path.lstat)()
-    return found.value.st_mtime if isinstance(found, Ok) else None
+def modified_times(
+    path: Path, *, changed: ReadableSequence[str]
+) -> Iterator[float]:
+    for name in changed:
+        found = catching(OSError)((path / name).lstat)()
+        if isinstance(found, Ok):
+            yield found.value.st_mtime
 
 
 def last_activity(
     path: Path, *, changed: ReadableSequence[str]
 ) -> float | None:
     committed = git(str(path), "log", "-1", "--format=%ct").stdout.strip()
-    times = FrozenList((
-        *((float(committed),) if committed.isdigit() else ()),
-        *(
-            found
-            for found in (modified(path / name) for name in changed)
-            if found is not None
-        ),
-    ))
-    return max(times) if times else None
+    times = modified_times(path, changed=changed)
+    latest = file_task(max, times, default=None) if changed else None
+    if committed.isdigit():
+        when = float(committed)
+        return max(when, latest) if latest is not None else when
+    return latest
 
 
 def identity(repo: Path, *, revisions: str) -> FrozenOrderedSet[str]:
@@ -257,7 +284,8 @@ def issues_path(path: Path) -> Path:
 
 @catching(OSError)
 def read_issues(path: Path) -> FrozenList[int]:
-    return FrozenList(recorded(issues_path(path).read_text("utf-8")))
+    place = issues_path(path)
+    return FrozenList(recorded(file_task(place.read_text, "utf-8")))
 
 
 def lane_issues(path: Path) -> FrozenList[int]:
@@ -287,19 +315,24 @@ def worktrees(repo: Path) -> Iterator[Checkout]:
 def is_lane(checkout: Checkout, *, seed: Path) -> bool:
     path = Path(checkout.path)
     return (
-        perform_io(path.is_dir)
-        and perform_io(path.resolve) != seed
+        path.is_dir()
+        and path.resolve() != seed
         and not (path / SEEDED).exists()
     )
 
 
-def lane_checkouts(repo: Path, *, seed: Path) -> Iterator[Checkout]:
-    resolved = perform_io(seed.resolve)
-    return (
-        checkout
-        for checkout in islice(worktrees(repo), 1, None)
-        if is_lane(checkout, seed=resolved)
-    )
+def matching_lanes(
+    checkouts: Iterable[Checkout], *, seed: Path
+) -> Iterator[Checkout]:
+    resolved_seed = seed.resolve()
+    for checkout in checkouts:
+        if is_lane(checkout, seed=resolved_seed):
+            yield checkout
+
+
+def lane_checkouts(repo: Path, *, seed: Path) -> FrozenList[Checkout]:
+    listed = islice(worktrees(repo), 1, None)
+    return file_task(FrozenList[Checkout], matching_lanes(listed, seed=seed))
 
 
 def lanes(repo: Path, *, seed: Path) -> Iterator[Lane]:
@@ -335,7 +368,7 @@ def git_lock_blocker(path: Path) -> str | None:
         str(path), "rev-parse", "--path-format=absolute", "--git-path", "locked"
     )
     lock.check_returncode()
-    if perform_io(Path(lock.stdout.strip()).exists):
+    if file_task(Path(lock.stdout.strip()).exists):
         return "Git has locked the worktree"
     return None
 
@@ -372,15 +405,30 @@ def target_of(checkout: Checkout) -> Path | None:
     return target if not target.is_symlink() and target.is_dir() else None
 
 
+def lane_targets(
+    checkouts: Iterable[Checkout], *, seed: Path
+) -> Iterator[tuple[Checkout, Path]]:
+    for checkout in matching_lanes(checkouts, seed=seed):
+        if target := target_of(checkout):
+            yield checkout, target
+
+
+def listed_lane_targets(
+    repo: Path, *, seed: Path
+) -> FrozenList[tuple[Checkout, Path]]:
+    listed = islice(worktrees(repo), 1, None)
+    return file_task(
+        FrozenList[tuple[Checkout, Path]], lane_targets(listed, seed=seed)
+    )
+
+
 def refuse_unreadable(error: OSError) -> None:
     raise error
 
 
 @catching(OSError)
 def nested_checkout(path: Path, *, own: Path | None) -> Path | None:
-    for folder, directories, files in perform_io(
-        path.walk, on_error=refuse_unreadable
-    ):
+    for folder, directories, files in path.walk(on_error=refuse_unreadable):
         if folder == own:
             if ".git" in directories:
                 directories.remove(".git")
@@ -392,7 +440,7 @@ def nested_checkout(path: Path, *, own: Path | None) -> Path | None:
 def nested_checkout_blocker(
     path: Path, *, own: Path | None = None
 ) -> str | None:
-    found = nested_checkout(path, own=own)
+    found = file_task(nested_checkout, path, own=own)
     if isinstance(found, Err):
         return f"could not inspect it for Git checkouts: {found.error}"
     if found.value is not None:
@@ -406,7 +454,7 @@ def build_usage(checkout: Checkout, *, repo: Path, lane: bool) -> BuildUsage:
         if lane
         else head_on_main(checkout, repo=repo)
     )
-    target = target_of(checkout)
+    target = file_task(target_of, checkout)
     if target is None:
         return BuildUsage(
             checkout=checkout, landed=on_main, size=0, reclaimable=None
@@ -427,16 +475,15 @@ def build_usage(checkout: Checkout, *, repo: Path, lane: bool) -> BuildUsage:
 
 
 def usage(repo: Path, *, seed: Path) -> int:
-    resolved = perform_io(seed.resolve)
+    listed = FrozenList(worktrees(repo))
+    known_lanes = file_task(
+        FrozenOrderedSet[Checkout], matching_lanes(listed[1:], seed=seed)
+    )
     say(
         f"{'TARGET':>12}  {'ON MAIN':>7}  {'RECLAIMABLE':>12}  BRANCH  WORKTREE"
     )
-    for index, checkout in enumerate(worktrees(repo)):
-        build = build_usage(
-            checkout,
-            repo=repo,
-            lane=index > 0 and is_lane(checkout, seed=resolved),
-        )
+    for checkout in listed:
+        build = build_usage(checkout, repo=repo, lane=checkout in known_lanes)
         say(usage_row(build))
     return 0
 
@@ -447,16 +494,18 @@ def limit(name: str, *, default: int) -> int:
 
 
 def free_bytes(path: Path) -> int:
+    resolved_path = path.resolve()
     place = next(
-        parent for parent in perform_io(path.resolve).parents if parent.is_dir()
+        (parent for parent in resolved_path.parents if parent.is_dir()),
+        resolved_path,
     )
-    return perform_io(disk_usage, place).free
+    return disk_usage(place).free
 
 
 def inspected(
-    targets: ReadableSequence[Checkout], *, repo: Path
+    targets: Iterable[tuple[Checkout, Path]], *, repo: Path
 ) -> Iterator[BuildUsage]:
-    for checkout in targets:
+    for checkout, _ in targets:
         with suppress(OSError, CalledProcessError, LandingError):
             yield build_usage(checkout, repo=repo, lane=True)
 
@@ -480,12 +529,9 @@ def build_resources(seed: Path | None = None) -> BuildResources:
 
 
 def capped(path: Path, *, repo: Path, resources: BuildResources) -> str | None:
-    checkouts = lane_checkouts(repo, seed=resources.seed)
-    targets = FrozenList(
-        checkout for checkout in checkouts if target_of(checkout)
-    )
+    targets = listed_lane_targets(repo, seed=resources.seed)
     reason = short_of(
-        free_bytes(path),
+        file_task(free_bytes, path),
         builds=len(targets),
         limits=resources.limits,
     )
@@ -497,12 +543,7 @@ def capped(path: Path, *, repo: Path, resources: BuildResources) -> str | None:
 
 
 def prune(repo: Path, *, seed: Path, dry_run: bool) -> int:
-    checkouts = FrozenList(lane_checkouts(repo, seed=seed))
-    for checkout, target in (
-        (checkout, target)
-        for checkout in checkouts
-        if (target := target_of(checkout)) is not None
-    ):
+    for checkout, target in listed_lane_targets(repo, seed=seed):
         prune_target(
             checkout, target=target, repo=repo, seed=seed, dry_run=dry_run
         )
@@ -520,9 +561,7 @@ def prune_target(
         if not available:
             say(f"kept {target}: a gate holds its lock")
             return
-        if target_of(checkout) is None or not is_lane(
-            checkout, seed=perform_io(seed.resolve)
-        ):
+        if file_task(next, lane_targets((checkout,), seed=seed), None) is None:
             return
         _, size = target_sizes(target)
         if reason := nested_checkout_blocker(target) or rechecked_blocker(
@@ -531,7 +570,7 @@ def prune_target(
             say(f"kept {target}: {reason}")
             return
         if not dry_run:
-            perform_io(rmtree, target)
+            file_task(rmtree, target)
         say(pruned_line(checkout, size=size, dry_run=dry_run))
 
 
@@ -561,7 +600,7 @@ def add(
     )
     found.check_returncode()
     common = Path(found.stdout.strip())
-    with (common / ADD_LOCK).open("a+b") as lock:
+    with file_task((common / ADD_LOCK).open, "a+b") as lock:
         flock(lock, LOCK_EX)
         return add_and_seed(
             branch, path=path, base=base, resources=resources, repo=repo
@@ -574,15 +613,25 @@ def tracked(root: Path, *arguments: str) -> Iterator[str]:
     return (name for name in done.stdout.split("\0") if name)
 
 
+def apply_source_dates(
+    root: Path, dates: Iterable[tuple[str, tuple[int, int] | None]]
+) -> None:
+    for name, date in dates:
+        with suppress(FileNotFoundError):
+            utime(root / name, date, follow_symlinks=False)
+
+
 def date_sources(
     root: Path,
     names: Iterable[str],
     *,
     date: tuple[int, int] | None = None,
+    changed: Iterable[str] = (),
 ) -> None:
-    for name in names:
-        with suppress(FileNotFoundError):
-            utime(root / name, date, follow_symlinks=False)
+    dates = chain(
+        ((name, date) for name in names), ((name, None) for name in changed)
+    )
+    file_task(apply_source_dates, root, dates)
 
 
 def date_since(root: Path, seed: str) -> str:
@@ -594,8 +643,12 @@ def date_since(root: Path, seed: str) -> str:
     if config is not None:
         date_sources(root, sources)
         return f"{config} changed since the seed; touched every tracked file"
-    date_sources(root, sources, date=(SEED_SOURCE_DATE, SEED_SOURCE_DATE))
-    date_sources(root, changed)
+    date_sources(
+        root,
+        sources,
+        date=(SEED_SOURCE_DATE, SEED_SOURCE_DATE),
+        changed=changed,
+    )
     return f"touched the {len(changed)} files changed since the seed"
 
 
@@ -619,14 +672,10 @@ def add_and_seed(
         return added.returncode
     commit = (
         git(str(seed), "rev-parse", "-q", "--verify", "HEAD")
-        if seed.is_dir()
+        if is_directory(seed)
         else None
     )
-    if (
-        commit is None
-        or commit.returncode != 0
-        or not (seed / SEEDED).is_file()
-    ):
+    if commit is None or commit.returncode != 0 or not is_file(seed / SEEDED):
         say(cold(str(seed)))
         return 0
     how = take_build(seed, target=path / "target")
@@ -639,13 +688,14 @@ def add_and_seed(
 
 def build_seed(seed: Path) -> int:
     git(".", "fetch", "-q", "origin").check_returncode()
-    if perform_io(seed.is_dir):
+    if is_directory(seed):
         checkout = ("checkout", "-q", "--detach", "origin/main")
         git(str(seed), *checkout).check_returncode()
     else:
         added = ("worktree", "add", "-q", "--detach", str(seed), "origin/main")
         git(".", *added).check_returncode()
-    (seed / SEEDED).unlink(missing_ok=True)
+    marker = seed / SEEDED
+    file_task(marker.unlink, missing_ok=True)
     place = standards(seed)
     if place is None:
         return 1
@@ -661,7 +711,7 @@ def build_seed(seed: Path) -> int:
                 "CARGO_PROFILE_TEST_OPT_LEVEL": "3",
             }),
         )
-        (seed / SEEDED).touch()
+        file_task(marker.touch)
     size = process.run("du", "-sh", str(seed / "target"))
     size.check_returncode()
     short = git(str(seed), "rev-parse", "--short", "HEAD").stdout.strip()
@@ -670,19 +720,16 @@ def build_seed(seed: Path) -> int:
 
 
 def fetch_standards(rev: str, *, place: Path) -> None:
-    place.parent.mkdir(parents=True, exist_ok=True)
-    building = Path(perform_io(mkdtemp, prefix=f"{rev}.", dir=place.parent))
-    for arguments in (
-        ("init", "-q"),
-        ("fetch", "-q", "--depth", "1", STANDARDS_URL, rev),
-        ("checkout", "-q", "FETCH_HEAD"),
-    ):
-        if git(str(building), *arguments).returncode != 0:
-            perform_io(rmtree, building)
-            return
-    moved = catching(OSError)(building.rename)(place)
-    if isinstance(moved, Err):
-        perform_io(rmtree, building)
+    ensure_directory(place.parent)
+    with temporary_directory(prefix=f"{rev}.", parent=place.parent) as building:
+        for arguments in (
+            ("init", "-q"),
+            ("fetch", "-q", "--depth", "1", STANDARDS_URL, rev),
+            ("checkout", "-q", "FETCH_HEAD"),
+        ):
+            if git(str(building), *arguments).returncode != 0:
+                return
+        _ = catching(OSError)(file_task)(building.rename, place)
 
 
 def standards(top: Path) -> Path | None:
@@ -694,9 +741,9 @@ def standards(top: Path) -> Path | None:
     revision = pinned.value
     chosen = os.environ.get(STANDARDS)
     place = Path(chosen) if chosen else scratch() / "sm-standards" / revision
-    if not chosen and not place.exists():
+    if not chosen and not file_task(place.exists):
         fetch_standards(revision, place=place)
-    if (place / GATE_PROJECT).is_file():
+    if is_file(place / GATE_PROJECT):
         head = git(str(place), "rev-parse", "HEAD")
         if head.returncode == 0 and head.stdout.strip() == revision:
             return place
@@ -805,8 +852,11 @@ def add_lane(
     ):
         return added
     if issues:
-        _ = issues_path(path).write_text(
-            "".join(f"{number}\n" for number in issues), "utf-8"
+        place = issues_path(path)
+        _ = file_task(
+            place.write_text,
+            "".join(f"{number}\n" for number in issues),
+            "utf-8",
         )
     _ = show_standards(path)
     return 0

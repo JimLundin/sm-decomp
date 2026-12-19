@@ -12,6 +12,7 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     Membership,
+    OrderedMapping,
     OrderedSet,
     ReadableMapping,
     ReadableSequence,
@@ -21,10 +22,9 @@ from std.record import record
 from std.result import Err, Ok, Result, collected
 
 from sm_tools.ci.core.replay_data import LOCK
-from sm_tools.ci.core.replay_selection import compare, sources
+from sm_tools.ci.core.replay_selection import compare, played_window, sources
 lazy from sm_tools.repository.core.data import BaselineCase, IndexCase
 
-PLAYED: Final = "played "
 PLAYED_RUNNER: Final = "crates/verify/src/replay/played.rs"
 PLAYED_RUNNER_OWNERS: Final = PurePosixPath(PLAYED_RUNNER).with_suffix("")
 PRODUCTION: Final = PurePosixPath("crates/game/src/production")
@@ -93,7 +93,7 @@ class Manifest:
 
     def select(
         self, *, case: str | None = None, name: str | None = None
-    ) -> FrozenOrderedDict[int, Fault]:
+    ) -> OrderedMapping[int, Fault]:
         return FrozenOrderedDict(
             (number, fault)
             for number, fault in enumerate(self.faults, 1)
@@ -113,27 +113,20 @@ def scenarios(
     indexed = FrozenOrderedDict[str, FrozenList[str]](
         (case.id, case.rules) for case in cases
     )
-    played = (case for case in by_case if case.startswith(PLAYED))
-    for case in (*indexed, *played):
-        whole = query in case or any(
-            query in rule for rule in indexed.get(case, ())
+    windows = (case for case in by_case if played_window(case))
+    for case in (*indexed, *windows):
+        assigned = by_case.get(case, ())
+        terms = (
+            case,
+            *indexed.get(case, ()),
+            *(fault.name for fault in assigned),
+            *(fault.rule for fault in assigned if fault.rule),
         )
-        names = ", ".join(
-            fault.name
-            for fault in by_case.get(case, ())
-            if whole or query in fault.name or query in (fault.rule or "")
-        )
-        if not (whole or names):
+        if not any(query in term for term in terms):
             continue
-        yield f"{listed_case(case)}\t{names or 'no assigned faults'}"
-
-
-def listed_case(case: str) -> str:
-    match case.split():
-        case ["played", row, start, end]:
-            return f"run played --diagnostic {row}/{start}-{end}"
-        case _:
-            return case
+        names = ", ".join(fault.name for fault in assigned)
+        command = case if case in indexed else f"run played --diagnostic {case}"
+        yield f"{command}\t{names or 'no assigned faults'}"
 
 
 @final
@@ -359,17 +352,27 @@ def required_owners(
             return Err(failure.error)
 
 
-def validate_witness(
+def validate_window(
     known: Coverage, *, entry: Fault
 ) -> Result[PurePosixPath, ValueError]:
-    if entry.case.startswith(PLAYED):
-        if entry.responsibility != "played":
+    match entry.responsibility:
+        case "played" if entry.case in known.cases:
+            return Err(ValueError(f"ambiguous replay ID: {entry.case}"))
+        case "played":
+            return source_path(entry.file)
+        case _:
             return Err(
                 ValueError(
                     "a played fault must belong to the played responsibility"
                 )
             )
-        return source_path(entry.file)
+
+
+def validate_witness(
+    known: Coverage, *, entry: Fault
+) -> Result[PurePosixPath, ValueError]:
+    if played_window(entry.case):
+        return validate_window(known, entry=entry)
     if entry.case not in known.supported:
         return Err(ValueError(UNWITNESSED))
     match failure := case_of(known, case_id=entry.case):
@@ -508,16 +511,10 @@ def replay_command(
     environment: ReadableMapping[str, str],
     injected: bool,
 ) -> FrozenList[str]:
-    if case.startswith(PLAYED):
+    if window := played_window(case):
         return FrozenList((
             executable,
-            *case.split(),
-            "--lock",
-            LOCK,
-            "--cache",
-            environment.get("SM_CACHE", ""),
-            "--rom",
-            environment.get("SM_ROM", ""),
+            *window.arguments(environment, lock=LOCK),
         ))
     return compare(
         environment,

@@ -476,6 +476,8 @@ def cargo_for(
     metadata = (
         '{"packages":[{"id":'
         + dumps(package)
+        + ',"name":'
+        + dumps(crate)
         + ',"manifest_path":'
         + dumps(str(crate_path / "Cargo.toml"))
         + "}]}"
