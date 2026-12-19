@@ -169,6 +169,44 @@ the contract
 implemented by delegating it. The constructed W1 vectors use invented ordered World responses,
 never a ROM room or an address-shaped content layout.
 
+## Constructed arithmetic boundaries
+
+The beam cases W-contact-screen-equal through W-contact-screen-high-outside use a zero-radius
+edge at pixel 0. $94:A282–A286 adds the radius and decrements, so the leading pixel wraps to
+65535. The perpendicular span is one cell. $94:A2A0–A2A8 compares the leading high byte 255
+against the room width and skips on a nonnegative difference. Widths 255, 256, 33023 and
+33024 give signed differences 0, -1, -32768 and 32767. The invented cell blocks whenever
+visited. The missile cases W-missile-screen-high-inside and W-missile-screen-high-outside
+land at whole X 65535 from X 1 after subtracting 80 from speed -256. $94:A4BE–A4C6 applies
+the same comparison to the moved centre. The point contact and the flying candidate
+distinguish the pair at widths 33023 and 33024.
+
+W-missile-burst-at-cap through W-missile-burst-high-retained use the encounter report after
+a ShotsOnly update. This leaves the supplied cooldown for $93:8131–813C to compare against
+21. Cooldowns 20, 21, 32788 and 32789 give signed differences -1, 0, 32767 and -32768.
+The burst writes 20 in the middle two cases. All four must enter impact.
+
+For W-missile-flight-wrap the two additions at $90:AF92–AF96 and $90:B34E–B355 subtract
+16 and 64 from the leftward speed. Starting at -32760, they yield the positive word 32696.
+The signed fixed-position addition at $94:A49D–A4AD wraps 4294963200 by adding
+32696 × 256 to reach 8366080, whole X 127.
+
+W-clip-load-zero advances from a hold of one and loads the authored hold of zero and its picture.
+$93:81F2–81F5 advances only when the decremented hold equals zero, and $93:8209–8229
+installs the authored hold, picture and radius. The existing W-clip-zero starts at hold
+zero and wraps on the visit. The missile trail likewise decrements before testing zero
+at $90:AF75–AF80. W-missile-trail-wrap observes the resulting 65535 without a puff request.
+
+At $90:AC39–AC56 the signed difference from five changes from 32767 to -32768
+between restored counts 32772 and 32773. With the same five empty slots and no
+cooldown, W-count-high-full keeps 32772 and W-count-high-available fires and reaches
+32774. The same rule admits the restored count 65535 and increments it to zero.
+W-reserve-count-wrap keeps that count on firing, and W-cancel-count-wrap restores 65535
+via $90:BAF7 when the muzzle is unavailable. The clear at $90:ADF2–ADF7 tests the sign of
+the decremented count. W-remove-count-positive and W-remove-count-negative compare
+32768 → 32767 and 32769 → 0. The existing W-remove-empty-counter compares 0 → 0 after
+the same wrapping decrement and clamp.
+
 ## Harness and reference evidence
 
 Private scripts live in $TEMP/collab/night-20261113/w1-observer/: reference.py,
@@ -422,6 +460,13 @@ puff is live. Mask the idle picture, pointer and coordinates of free exhaust slo
 they have no reader before reuse. Mask the free-shot hold and pre-instruction using the
 existing W1 rule. These masks leave the five shot trail countdowns visible after individual
 shot retirement.
+
+$90:B6BA–B6C3 and $90:B720–B729 skip an exhaust position whose timer is already zero
+before the decrement. The clean Free variant represents that absence. An allocated puff
+starts at hold one with its displayed picture absent until its first visit. Each visit
+that reaches zero loads a positive frame hold or frees the position within that visit.
+See the [restored-state gap](weapons-projectiles.gaps.md#a-restored-zero-exhaust-hold)
+for the clean serde state that can explicitly combine an occupied position with zero hold.
 
 ### Caller and replay joins
 

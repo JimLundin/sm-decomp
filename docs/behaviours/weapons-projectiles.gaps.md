@@ -53,6 +53,21 @@ record checks a puff across any of them: the three recorded creations have none
 (W-created-intro, W-created-ceres, W-created-landing), and no vector puts one across a
 reset. See the [decode notes](weapons-projectiles.decode.md#a-newly-created-samus).
 
+## A restored zero exhaust hold
+
+The original treats a zero exhaust hold as a free position and skips its presentation.
+The clean `ExhaustSlot::Free` represents that absence. A caller can explicitly restore an
+occupied `ExhaustSlot::Puff` with hold zero through serde. On the next presentation visit
+its hold wraps to 65535 and its retained picture draws if in view. The existing
+`restored_zero_exhaust_hold_wraps` test constructs this state directly.
+
+Normal updates cannot create that occupied zero-hold state. Creation and reset make free
+positions. A new puff has hold one and no displayed picture. When a hold ticks to zero,
+the visit either loads a positive frame hold or frees the position before publishing it.
+Skipped visits preserve the prior state. The difference is confined to an explicitly
+constructed or restored occupied zero-hold state. See the
+[decode notes](weapons-projectiles.decode.md#intro-fight-ordinary-missiles).
+
 ## Pending aim comparison
 
 The comparison retains presence and firing direction. It omits the high publication marker
