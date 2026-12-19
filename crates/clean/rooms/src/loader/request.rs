@@ -6,7 +6,7 @@ use tilemap::{DoorRefusal, Refused, SlopeRefusal};
 use types::{DoorwayId, bounded_quantity};
 
 use crate::landing_load::LoadPhase;
-use crate::named_start::NamedStart;
+use types::NamedStart;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct RoomId(pub u16);

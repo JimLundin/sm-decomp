@@ -2,7 +2,7 @@ use crate::blackout::FinishedPasses;
 use crate::zebes::content::SubtitleChoice;
 use render::Palette;
 use render::colour_effects::ColourEffectsState;
-use rooms::NamedStart;
+use types::NamedStart;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HandOn<Health, Sprites> {

@@ -1,9 +1,9 @@
 use hud::Countdown;
 use render::Palette;
 use render::light::ScreenLight;
-use rooms::{NamedStart, RoomLoadRequest};
 use save_files::{SavedStart, file_begins};
 use serde::{Deserialize, Serialize};
+use types::NamedStart;
 use types::options::FileBegins;
 use types::{Area, StationId};
 
@@ -17,7 +17,7 @@ const SAVED_ARRIVAL_ROUTE: FileBegins = FileBegins::CeresArrival;
 const SAVED_ARRIVAL_STATION: SavedArrivalStation = SavedArrivalStation {
     area: Area::Ceres,
     station: StationId(0),
-    load: RoomLoadRequest::Named(NamedStart::StationStart),
+    destination: NamedStart::StationStart,
 };
 
 const COUNTDOWN_AT_THE_SAVED_ARRIVAL: Countdown = Countdown::Dormant;
@@ -26,7 +26,7 @@ const COUNTDOWN_AT_THE_SAVED_ARRIVAL: Countdown = Countdown::Dormant;
 pub struct SavedArrivalStation {
     pub area: Area,
     pub station: StationId,
-    pub load: RoomLoadRequest,
+    pub destination: NamedStart,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

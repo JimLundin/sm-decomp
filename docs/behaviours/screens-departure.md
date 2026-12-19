@@ -49,7 +49,7 @@ gaps left to the engine in
 The departure model owns these quantities in `DepartureState`. A caller can set any value
 above and read it back. The station's hand-on
 values are an input on one cut, not State here. The subtitle choice is EnglishOnly or
-WithJapanese. A destination is a `rooms::NamedStart`; only LandingSite is carried. The
+WithJapanese. A destination is a `types::NamedStart`; only LandingSite is carried. The
 random number is the random sequence's; this domain says on which cuts it advances.
 
 The flight asks for the Landing Site load only on a cut that finishes
@@ -67,7 +67,7 @@ as scheduling moves into `flow::modes`.
 | Blackout dispatch | `flow::modes::ModeEnd::StationDispatched` (moved). Its producer supplies `scenes::blackout::DepartureHandoff` data. `scenes::explosion::HandOn` receives the route, completed count, subtitles, last published colours and sprites, and carried Health. |
 | Station display | `render::CinematicView` receives the opening selection, moved from `scenes::zebes::ZebesView`. Keep its variants and serialized names. Zebes can re-export the same type. The scene supplies its finished picture. |
 | Station end | `flow::modes::ModeEnd::ZebesFlightReady` (moved), from the existing station exit report. `scenes::zebes::HandOn` receives the inherited run and destination. |
-| Flight end | `flow::modes::ModeEnd::LandingLoadReady` (moved), from `scenes::zebes::LandingHandoff`. `rooms::LandingLoadEntry` (add) receives `rooms::NamedStart` and `Option<types::DoorwayId>`. |
+| Flight end | `flow::modes::ModeEnd::LandingLoadReady` (moved), from `scenes::zebes::LandingHandoff`. `rooms::LandingLoadEntry` (add) receives `types::NamedStart` and `Option<types::DoorwayId>`. |
 | Clock | `scenes::cut::CutEnd` describes whether a cut finished. The scene reports the count in `scenes::blackout::FinishedPasses`; T1 supplies finished work, including the two frames in station setup. |
 | Random beats | `shared_random::RandomSequence` advances once when flow issues a draw, using the existing sequence rule. |
 | Capacity and refill | `session::progress` carries energy capacity. `player::health::State` receives capacity through its refill operation and owns play start. |

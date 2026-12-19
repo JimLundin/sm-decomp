@@ -13,12 +13,13 @@ use render::CinematicView;
 use render::colour_effects::ColourEffectRef;
 use render::colour_effects::{ColourEffectsState, Place, RunningEffect};
 use render::{Colour, PALETTE_SLOTS, Palette};
-use rooms::{LandingLoadEntry, NamedStart};
+use rooms::LandingLoadEntry;
 use scenes::blackout::FinishedPasses;
 use scenes::zebes::HandOn;
 use scenes::zebes::content::SubtitleChoice;
 use serde::{Deserialize, Deserializer};
 use shared_random::{RandomSequence, advance_random};
+use types::NamedStart;
 use types::{DoorwayId, WholeEnergy};
 
 type Health = WholeEnergy;

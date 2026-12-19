@@ -3,7 +3,6 @@
 use enum_map::{EnumMap, enum_map};
 use render::Colour;
 use render::light::{Level, ScreenLight};
-use rooms::NamedStart;
 use rooms::landing_load::{
     BackgroundMode, Bg3Placement, Bytes, CellPriority, ColourBlending, ColourRow, Colours, Display,
     DisplaySettings, ExploredMap, FillTile, LandingContent, LandingLoadState, LandingView, Layer,
@@ -12,6 +11,7 @@ use rooms::landing_load::{
     UploadContent, WindowMask, accept, drain, open,
 };
 use serde::Deserialize;
+use types::NamedStart;
 use types::{Area, Picture};
 
 #[derive(Deserialize)]

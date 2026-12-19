@@ -4,7 +4,6 @@ use core::num::Wrapping;
 
 use enum_map::EnumMap;
 use render::light::{Level, ScreenLight};
-use rooms::NamedStart;
 use scenes::blackout::{
     AdmissionFault, BlackoutCut, BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer,
     CarriedOwners, CountdownRuns, Counts, DepartureHandoff, ElevatorEntry, ElevatorReach,
@@ -15,6 +14,7 @@ use scenes::blackout::{
 };
 use scenes::zebes::content::SubtitleChoice;
 use sound::{MusicChange, MusicDelay, MusicRequest};
+use types::NamedStart;
 use types::options::Language;
 use types::save_files::ExploredCells;
 use types::supplies::{Reserve, ReserveMode, Stock, Supplies};

@@ -1,6 +1,7 @@
 use crate::rom::{Lorom, Rom};
-use data::assets::start::{NamedStart, StartKey};
+use data::assets::start::StartKey;
 use data::room::{Area, DoorKey, RoomKey};
+use types::NamedStart;
 
 fn rom() -> Option<Rom> {
     let path = crate::rom::test_rom_path();

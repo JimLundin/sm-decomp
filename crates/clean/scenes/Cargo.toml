@@ -10,7 +10,6 @@ description = "The screens-boot, screens-title, screens-file-select, screens-opt
 hud = { path = "../hud" }
 player = { path = "../player" }
 render = { path = "../render" }
-rooms = { path = "../rooms" }
 save_files = { path = "../save_files" }
 shared_random = { path = "../shared_random" }
 sound = { path = "../sound" }

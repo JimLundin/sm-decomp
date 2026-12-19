@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use types::bounded::Bounded;
 use types::{Area, Picture, Set};
 
-use crate::named_start::NamedStart;
+use types::NamedStart;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RoomEntrance {

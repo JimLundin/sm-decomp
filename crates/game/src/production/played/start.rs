@@ -29,7 +29,7 @@ impl State {
                 energy: arrival.health.energy.whole,
                 arrival: arrival_state,
                 start: handed_on,
-                load: rooms::RoomLoadRequest::Named(rooms::NamedStart::StationStart),
+                destination: types::NamedStart::StationStart,
                 progress: &session::progress::Progress::default(),
                 play_time: arrival.play_time,
             },
@@ -53,7 +53,7 @@ impl State {
             energy,
             arrival,
             start,
-            load,
+            destination,
             progress,
             play_time,
         } = initial;
@@ -63,7 +63,7 @@ impl State {
             content,
             Room::before_start(screens).ok_or(Fault::NewGame)?,
             (&mut palettes, &mut random),
-            (load, progress),
+            (rooms::RoomLoadRequest::Named(destination), progress),
         )?;
         let samus = fresh(whole(start.place), start.facing, energy);
         started.room.entry.view.hud = crate::state::video::BgMode::TILED;
@@ -127,7 +127,7 @@ struct StartRoom<'a> {
     energy: types::WholeEnergy,
     arrival: scenes::arrival::state::ArrivalState,
     start: scenes::arrival::NewGameStart,
-    load: rooms::RoomLoadRequest,
+    destination: types::NamedStart,
     progress: &'a session::progress::Progress,
     play_time: types::PlayTime,
 }
@@ -222,7 +222,7 @@ impl State {
                 energy,
                 arrival: entry.state,
                 start: entry.start,
-                load: entry.station.load,
+                destination: entry.station.destination,
                 progress,
                 play_time: entry.run.run.profile.play_time,
             },

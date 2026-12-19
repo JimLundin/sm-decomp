@@ -1,12 +1,12 @@
 use data::assets::zebes::Zebes;
 use effects::palette::Request;
 use render::colour_effects::ColourEffectsState;
-use rooms::NamedStart;
 use scenes::zebes::content::SubtitleChoice;
 use scenes::zebes::{
     ColourEffectRequest, LandingHandoff, RestoreFullEnergy, ZebesReport, ZebesStage,
 };
 use serde::{Deserialize, Serialize};
+use types::NamedStart;
 
 use crate::exact::checkpoint::StoredSubtitles;
 use crate::exact::encode::colours;

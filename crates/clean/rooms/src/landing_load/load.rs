@@ -7,7 +7,7 @@ use crate::landing_load::state::{
     Bytes, ExploredMap, LandingLoadState, LoadPhase, MapCell, PreparedMap, Upload, UploadContent,
     UploadDestination,
 };
-use crate::named_start::NamedStart;
+use types::NamedStart;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LandingView {

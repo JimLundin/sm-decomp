@@ -1,6 +1,6 @@
-use rooms::NamedStart;
 use scenes::cut::CutEnd;
 pub use scenes::explosion::{StationObservation, StationStage};
+use types::NamedStart;
 
 const CARRIED_DESTINATION: NamedStart = NamedStart::LandingSite;
 

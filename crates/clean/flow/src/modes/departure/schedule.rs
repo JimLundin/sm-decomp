@@ -3,8 +3,8 @@ use crate::modes::departure::cut::{
 };
 use crate::modes::departure::display::StationDisplay;
 use crate::modes::departure::state::{DepartureScene, DepartureState, StationCuts};
-use rooms::NamedStart;
 use scenes::zebes::HandOn;
+use types::NamedStart;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CutOwner {

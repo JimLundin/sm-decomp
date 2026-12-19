@@ -1,6 +1,6 @@
 use crate::assets::art::{Cell, RowColours};
 use crate::room::{Area, DoorKey, RoomKey};
-pub use rooms::NamedStart;
+use types::NamedStart;
 pub use types::{Flip, Look, Picture};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

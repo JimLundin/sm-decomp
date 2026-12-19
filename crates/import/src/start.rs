@@ -1,8 +1,9 @@
 use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, RomAddress};
 use data::assets::art::Cell;
-use data::assets::start::{NamedStart, NewGame, StartKey, StartPlace, Starts};
+use data::assets::start::{NewGame, StartKey, StartPlace, Starts};
 use data::room::{Area, DoorKey, RoomKey};
+use types::NamedStart;
 
 const AREAS: RomAddress = RomAddress::new(0x80, 0xc4b5);
 const LIST_BANK: u8 = 0x80;

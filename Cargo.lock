@@ -448,7 +448,6 @@ dependencies = [
  "hud",
  "player",
  "render",
- "rooms",
  "save_files",
  "serde",
  "shared_random",

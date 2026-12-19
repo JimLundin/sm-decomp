@@ -183,7 +183,7 @@ saved forms. The rhythm uses the same checked quantity as the fade count and is 
   [C-saved-dispatch, C-saved-mismatch].
 - Pending saved Arrival on the following cut → consume the entry once, begin `Preparing` at
   blank level 0 with fade count 0 and status bar `NotBegun`. Request
-  `rooms::NamedStart::StationStart`, Ceres station zero. Use that station's content for the
+  `types::NamedStart::StationStart`, Ceres station zero. Use that station's content for the
   position, facing and camera outputs of `ANewGameBegins`. The selected restart point stays
   in the snapshot carried by save memory. The station's start does not use the stored area or
   station number as a second location selector [C-saved-first-work].

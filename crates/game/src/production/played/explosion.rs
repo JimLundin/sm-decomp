@@ -3,7 +3,6 @@ use effects::palette::Request;
 use flow::modes::StationOpening;
 use render::plane::PlaneTransform;
 use render::sprite::SpriteFrame;
-use rooms::NamedStart;
 use scenes::blackout::{CompletedFrames, FinishedPasses};
 use scenes::explosion::state::ExplosionStage;
 use scenes::explosion::{
@@ -11,6 +10,7 @@ use scenes::explosion::{
 };
 use serde::{Deserialize, Serialize};
 use sound::MusicReply;
+use types::NamedStart;
 use types::Pair;
 
 use crate::exact::checkpoint::StoredSubtitles;

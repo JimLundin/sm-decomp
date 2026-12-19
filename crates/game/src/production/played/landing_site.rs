@@ -5,13 +5,13 @@ use data::assets::landing_site::Graphics;
 use data::map::MapCells;
 pub use data::room::Area;
 use enum_map::EnumMap;
-use rooms::NamedStart;
 use rooms::landing_load::{
     Bytes, Colours, Display, ExploredMap as ModelMap, LandingContent, LandingLoadState, LoadPhase,
     MAP_CELLS, MapAvailability, Opening, PreparedMap, Progress, RoomEntrance, Rules, Selection,
     UploadContent,
 };
 use shared_random::RandomSequence;
+use types::NamedStart;
 
 use super::zebes::Flow;
 use crate::exact::direct_dma::{self, Transfer, TransferPosition};

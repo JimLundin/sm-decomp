@@ -113,7 +113,7 @@ pub(crate) fn actual(
             "context",
             [
                 clock.finished_frames,
-                u16::from(state.model.carried.destination == rooms::NamedStart::LandingSite),
+                u16::from(state.model.carried.destination == types::NamedStart::LandingSite),
                 progress.inventory.supplies.energy_capacity.get(),
                 u16::from(state.subtitles_enabled()),
                 u16::from(scene.stage == ExplosionStage::Complete),

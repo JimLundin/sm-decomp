@@ -2,10 +2,10 @@ use super::StoredSubtitles;
 use crate::state::video::Oam;
 use render::Palette;
 use render::colour_effects::ColourEffectsState;
-use rooms::NamedStart;
 use scenes::explosion::state::ExplosionState;
 use scenes::explosion::{HandOn, StationState};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use types::NamedStart;
 
 type Health = player::health::State;
 

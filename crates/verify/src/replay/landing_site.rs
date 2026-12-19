@@ -24,8 +24,8 @@ use game::state::video::{
 };
 use oracle_record::{Cut, FrameRecord};
 use render::budget::SlotsUsed;
-use rooms::NamedStart;
 use shared_random::{RandomNumber, RandomSequence};
+use types::NamedStart;
 
 pub(crate) fn placement(
     record: &FrameRecord,

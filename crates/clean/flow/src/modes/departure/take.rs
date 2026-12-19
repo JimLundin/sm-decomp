@@ -4,11 +4,12 @@ use crate::modes::departure::schedule::{ScheduledCut, Taker};
 use crate::modes::departure::state::{
     DepartureScene, DepartureState, LoadStage, NextCut, StationCuts,
 };
-use rooms::{LandingLoadEntry, NamedStart};
+use rooms::LandingLoadEntry;
 use scenes::cut::CutEnd;
 use scenes::zebes::HandOn;
 use shared_random::{RandomSequence, advance_random};
 use types::DoorwayId;
+use types::NamedStart;
 
 pub fn finish_scene_cut<Health, Sprites>(
     state: &mut DepartureState,
