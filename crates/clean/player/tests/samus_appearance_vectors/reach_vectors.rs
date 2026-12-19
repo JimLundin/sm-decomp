@@ -1,9 +1,11 @@
 use super::Presence;
 use player::appearance::{
-    AppearanceRules, AppearanceState, Clip, Control, Dash, DashReport, ElevatorReach, FramePart,
-    Frames, Instruction, MoveEvent, Playhead, Sound, StandingClip, StandingPlacement, Step,
+    Appearance, AppearanceProgram, AppearanceRules, Clip, ClipMarks, ClipProgress, Control, Dash,
+    DashReport, ElevatorReach, FramePart, Frames, MoveEvent, Sound, StandingClip,
+    StandingPlacement, Step,
 };
 use serde::Deserialize;
+use types::program::{self, Program};
 use types::{Side, set_of};
 
 use super::{
@@ -12,16 +14,13 @@ use super::{
 };
 
 fn held_clip(frames: u8) -> Clip {
-    Clip {
-        instructions: Vec::from([
-            Instruction::Show(hold(frames)),
-            Instruction::Control(Control::Again(Step::FIRST)),
-        ]),
-        kick: None,
-        fast_fall: None,
-        rising: None,
-        contacts: std::collections::BTreeSet::new(),
-    }
+    Clip::new(
+        Program(Vec::from([
+            AppearanceProgram::show(hold(frames), None),
+            program::Step::Family(Control::Again(Step::FIRST)),
+        ])),
+        ClipMarks::default(),
+    )
 }
 
 #[derive(Deserialize)]
@@ -67,12 +66,9 @@ impl RecoilVector {
             ]),
             library,
         };
-        let state = |given: &RecoilState| AppearanceState {
+        let state = |given: &RecoilState| Appearance {
             kept_action: action(&given.kept),
-            ..untouched().with_playhead(Playhead {
-                step: Step(given.step),
-                time_left: Frames(given.left),
-            })
+            ..untouched().with_progress(ClipProgress::new(Step(given.step), Frames(given.left)))
         };
         let (after, outputs) = play(
             state(&self.before),
@@ -91,14 +87,14 @@ impl RecoilVector {
     }
 }
 
-trait WithPlayhead {
-    fn with_playhead(self, playhead: Playhead) -> Self;
+trait WithProgress {
+    fn with_progress(self, progress: ClipProgress) -> Self;
 }
 
-impl WithPlayhead for AppearanceState {
-    fn with_playhead(self, playhead: Playhead) -> Self {
+impl WithProgress for Appearance {
+    fn with_progress(self, progress: ClipProgress) -> Self {
         Self {
-            animation: self.animation.with_playhead(playhead),
+            animation: self.animation.with_progress(progress),
             ..self
         }
     }
@@ -124,11 +120,8 @@ struct Playing {
 }
 
 impl Playing {
-    const fn playhead(&self) -> Playhead {
-        Playhead {
-            step: Step(self.step),
-            time_left: Frames(self.left),
-        }
+    fn progress(&self) -> ClipProgress {
+        ClipProgress::new(Step(self.step), Frames(self.left))
     }
 }
 
@@ -184,7 +177,7 @@ fn elevator_reach_vectors() {
             clips,
             library: &library,
         };
-        let before = untouched().with_playhead(vector.before.playhead());
+        let before = untouched().with_progress(vector.before.progress());
         let mut state = before;
         let drawn = state
             .reach_elevator(reach, figure(&vector.figure), &content)
@@ -197,7 +190,7 @@ fn elevator_reach_vectors() {
         );
         assert_eq!(
             state,
-            before.with_playhead(vector.after.playhead()),
+            before.with_progress(vector.after.progress()),
             "{id} ({source}): her State"
         );
     }
@@ -259,7 +252,7 @@ impl PlacementVector {
             .into_iter()
             .collect();
         let content = VectorContent { clips, library };
-        let before = untouched().with_playhead(self.before.playhead());
+        let before = untouched().with_progress(self.before.progress());
         let mut state = before;
         let was = figure(&self.figure);
         let drawn = state
@@ -276,7 +269,7 @@ impl PlacementVector {
         );
         assert_eq!(
             state,
-            before.with_playhead(self.after.playhead()),
+            before.with_progress(self.after.progress()),
             "{id} ({source}): her State"
         );
     }

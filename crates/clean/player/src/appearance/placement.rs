@@ -3,7 +3,7 @@ use crate::pose::Pose;
 use crate::appearance::clip::ClipSlowdown;
 use crate::appearance::inputs::{AppearanceContent, Figure, MissingClip};
 use crate::appearance::reach::StandingClip;
-use crate::appearance::state::AppearanceState;
+use crate::appearance::state::Appearance;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StandingPlacement {
@@ -24,7 +24,7 @@ impl StandingPlacement {
     }
 }
 
-impl AppearanceState {
+impl Appearance {
     pub fn place_standing(
         &mut self,
         placement: Option<StandingPlacement>,

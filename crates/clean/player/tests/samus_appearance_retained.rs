@@ -3,17 +3,19 @@
 use core::num::Wrapping;
 use enum_map::EnumMap;
 use player::appearance::{
-    Activity, Animation, AppearanceContent, AppearanceFrame, AppearanceRules, AppearanceState,
-    BoostStage, CannonDelay, Charge, ChargeGlowPosition, Clip, ColourSequences, Control, Dash,
-    Figure, FrameOutputs, FramePart, Frames, GrappleActivity, Hold, HurtCount, Inputs, Instruction,
-    Laps, LapsLeft, Liquid, MoveEvent, Pace, Paces, PaletteObservations, PaletteOpportunity,
-    Playhead, PulseColours, PulseObservations, Reading, RoomColours, ShownFrames, Sound,
-    SoundQueue, SoundsWaiting, Step, Unrecognized, VisorDelay, VisorStep, update,
+    Activity, Animation, Appearance, AppearanceContent, AppearanceFrame, AppearanceProgram,
+    AppearanceRules, BoostStage, CannonDelay, Charge, ChargeGlowPosition, Clip, ClipMarks,
+    ClipProgress, ColourSequences, Control, Dash, Figure, FrameOutputs, FramePart, Frames,
+    GrappleActivity, Hold, HurtCount, Inputs, Laps, LapsLeft, Liquid, MoveEvent, Pace, Paces,
+    PaletteObservations, PaletteOpportunity, PulseColours, PulseObservations, Reading, RoomColours,
+    ShownFrames, Sound, SoundQueue, SoundsWaiting, Step, Unrecognized, VisorDelay, VisorStep,
+    update,
 };
 use player::equipment::{Equipment, Spin};
 use player::pose::{Action, Aim, Body, Gun, Legs, Pose, Sprite};
 use render::{Colour, RowColours};
 use types::item_controls::{ItemControlAnswer, ItemControlOutcome, ItemSwitchEligibility};
+use types::program::{self, Program};
 use types::suit::Suit;
 use types::{Facing, Item, QueueAllowance, Set, WholeEnergy, ZERO, set_of};
 
@@ -36,16 +38,16 @@ fn hold(frames: u8) -> Hold {
 }
 
 fn stride_clip() -> Clip {
-    Clip {
-        instructions: Vec::from([
-            Instruction::Show(hold(3)),
-            Instruction::Control(Control::Again(Step::FIRST)),
-        ]),
-        kick: None,
-        fast_fall: None,
-        rising: None,
-        contacts: std::iter::once(Step::FIRST).collect(),
-    }
+    Clip::new(
+        Program(Vec::from([
+            AppearanceProgram::show(hold(3), None),
+            program::Step::Family(Control::Again(Step::FIRST)),
+        ])),
+        ClipMarks {
+            contacts: std::iter::once(Step::FIRST).collect(),
+            ..ClipMarks::default()
+        },
+    )
 }
 
 struct OneClip {
@@ -97,8 +99,8 @@ fn energy() -> WholeEnergy {
     WholeEnergy::new(99).expect("expected an energy of 99 in range")
 }
 
-fn appearance(animation: Animation) -> AppearanceState {
-    AppearanceState {
+fn appearance(animation: Animation) -> Appearance {
+    Appearance {
         animation,
         kept_action: Action::Spinning,
         cannon: CannonDelay::new(1).expect("expected a delay of 1 in range"),
@@ -139,16 +141,13 @@ fn frame<const N: usize>(inputs: Inputs, parts: [FramePart; N]) -> AppearanceFra
 
 fn on_contact(stage: BoostStage, laps_left: LapsLeft) -> Animation {
     Animation {
-        playhead: Playhead {
-            step: Step::FIRST,
-            time_left: Frames::LAST,
-        },
+        progress: ClipProgress::new(Step::FIRST, Frames::LAST),
         stage,
         laps_left,
     }
 }
 
-fn play(state: AppearanceState, frame: &AppearanceFrame) -> (AppearanceState, FrameOutputs) {
+fn play(state: Appearance, frame: &AppearanceFrame) -> (Appearance, FrameOutputs) {
     update(
         state,
         frame,
@@ -163,7 +162,13 @@ fn asked(outputs: &FrameOutputs) -> Vec<Sound> {
 }
 
 fn assert_saved_animation(text: &str) {
-    for part in ["step = 255", "time_left = 255", "stage =", "laps_left"] {
+    for part in [
+        "[progress]",
+        "On = 255",
+        "hold = 255",
+        "stage =",
+        "laps_left",
+    ] {
         assert!(text.contains(part), "expected {part} in {text}");
     }
 }
@@ -176,10 +181,7 @@ fn her_animation_saves_every_quantity_and_restores_it() {
             LapsLeft::WithBooster(Laps::new(u8::MAX).expect("expected 255 laps in range")),
         ] {
             let animation = Animation {
-                playhead: Playhead {
-                    step: Step(u8::MAX),
-                    time_left: Frames(u8::MAX),
-                },
+                progress: ClipProgress::new(Step(u8::MAX), Frames(u8::MAX)),
                 stage,
                 laps_left,
             };
@@ -196,7 +198,7 @@ fn her_animation_saves_every_quantity_and_restores_it() {
 
 #[test]
 fn the_appearance_state_saves_all_it_remembers() {
-    let state = AppearanceState {
+    let state = Appearance {
         kept_action: Action::WallJumping,
         ..appearance(on_contact(BoostStage::Stage3, LapsLeft::WithoutBooster))
     };
@@ -214,7 +216,7 @@ fn the_appearance_state_saves_all_it_remembers() {
         assert!(text.contains(part), "expected {part} in {text}");
     }
     assert_eq!(
-        toml::from_str::<AppearanceState>(&text).expect("expected the State to restore"),
+        toml::from_str::<Appearance>(&text).expect("expected the State to restore"),
         state,
         "expected the State restored as saved"
     );
@@ -223,7 +225,7 @@ fn the_appearance_state_saves_all_it_remembers() {
 #[test]
 fn restored_laps_cannot_bypass_the_positive_range() {
     let text =
-        "stage = 'Stage0'\n[playhead]\nstep = 0\ntime_left = 0\n[laps_left]\nWithBooster = 0\n";
+        "stage = 'Stage0'\n[progress]\nstep = 0\ntime_left = 0\n[laps_left]\nWithBooster = 0\n";
     assert!(
         toml::from_str::<Animation>(text).is_err(),
         "expected a restored 0 laps with the booster refused"
@@ -368,7 +370,7 @@ fn played_frame_reports_the_graphical_contact_from_its_start() {
     };
     let expected = player::appearance::GraphicalContact {
         figure: state.figure,
-        playhead: state.appearance.animation.playhead,
+        progress: state.appearance.animation.progress,
     };
     let played = state.frame(&frame, &floor, content).unwrap();
 
@@ -450,9 +452,9 @@ fn ordinary_play_uses_the_pulse_suit_with_no_completed_selection() {
     let mut content = OneClip::of(stride_clip());
     let varia = RowColours([Colour::from_channels([0, 1, 0]); render::ROW_COLOURS]);
     content.pulse_colours.suits[Suit::Varia] = varia;
-    let before = AppearanceState {
+    let before = Appearance {
         hurt_count: HurtCount::new(2).unwrap(),
-        ..AppearanceState::initialized(given.energy)
+        ..Appearance::initialized(given.energy)
     };
     let (after, shown) = update(before, &frame, &content, &AppearanceRules::VANILLA).unwrap();
     assert_eq!(shown.dry_colours, Some(Err(Unrecognized)));
@@ -532,8 +534,8 @@ fn contact_suppressor_combinations_keep_graphics() {
         let (_, outputs) = play(before, &frame(given, [FramePart::Movement]));
         let contact = outputs.contact.expect("expected a graphical contact");
         assert_eq!(
-            contact.playhead, before.animation.playhead,
-            "expected the contact's playhead as she starts the frame"
+            contact.progress, before.animation.progress,
+            "expected the contact's progress as she starts the frame"
         );
         let quiet = cinematic || boss || colours;
         let footstep = if quiet { None } else { Some(Sound::Footstep) };
@@ -548,12 +550,9 @@ fn contact_suppressor_combinations_keep_graphics() {
 #[test]
 fn a_contact_on_a_control_is_none() {
     let mut clip = stride_clip();
-    clip.contacts = std::iter::once(Step::SECOND).collect();
+    clip.marks.contacts = std::iter::once(Step::SECOND).collect();
     let animation = Animation {
-        playhead: Playhead {
-            step: Step::SECOND,
-            time_left: Frames::LAST,
-        },
+        progress: ClipProgress::new(Step::SECOND, Frames::LAST),
         ..on_contact(BoostStage::Stage0, LapsLeft::WithoutBooster)
     };
     let running = upright(Action::Running);
@@ -642,7 +641,7 @@ fn a_frame_plays_on_from_her_initialization() {
     let (after, outputs) = play(before, &frame);
     assert_eq!(
         after,
-        AppearanceState::initialized(energy()),
+        Appearance::initialized(energy()),
         "expected her whole State at initialization, keeping her energy"
     );
     assert_eq!(asked(&outputs), [], "expected no spin's end");
@@ -663,7 +662,7 @@ fn item_controls_play_on_from_her_initialization() {
         }),
         ..frame(inputs(standing, standing), [FramePart::Initialization])
     };
-    let before = AppearanceState {
+    let before = Appearance {
         cannon: CannonDelay::new(0).expect("expected a delay of 0 in range"),
         ..appearance(on_contact(BoostStage::Stage0, LapsLeft::WithoutBooster))
     };
@@ -741,7 +740,7 @@ fn the_frames_sounds_come_in_the_frames_order() {
         "expected her boosting"
     );
     assert_eq!(
-        after.animation.playhead.step,
+        after.animation.progress.step(),
         Step::FIRST,
         "expected her spin's clip from step 0"
     );
@@ -772,7 +771,7 @@ fn the_pushs_poses_start_their_clips_as_any_pose_does() {
     );
     let mut pushed = inputs(running, recoiling);
     pushed.moves[MoveEvent::PushStarted] = true;
-    let before = AppearanceState {
+    let before = Appearance {
         hurt_count: HurtCount::NONE,
         ..appearance(on_contact(BoostStage::Stage0, LapsLeft::WithoutBooster))
     };
@@ -781,12 +780,9 @@ fn the_pushs_poses_start_their_clips_as_any_pose_does() {
         ..frame(pushed, [FramePart::Movement])
     };
     let (after, outputs) = play(before, &first);
-    let started = Playhead {
-        step: Step::FIRST,
-        time_left: Frames(3),
-    };
+    let started = ClipProgress::new(Step::FIRST, Frames(3));
     assert_eq!(
-        after.animation.playhead, started,
+        after.animation.progress, started,
         "expected the recoil's clip from its first step"
     );
     assert_eq!(after.hurt_count.frames(), 2, "expected the pulse begun");
@@ -802,7 +798,7 @@ fn the_pushs_poses_start_their_clips_as_any_pose_does() {
     };
     let (after, outputs) = play(after, &second);
     assert_eq!(
-        after.animation.playhead, started,
+        after.animation.progress, started,
         "expected the leap's clip from its first step"
     );
     assert_eq!(after.hurt_count.frames(), 3, "expected the pulse going on");

@@ -1,4 +1,5 @@
-use crate::appearance::clip::{BoostStage, Clip, ClipSlowdown, Frames, Hold, Instruction, Step};
+use crate::appearance::clip::BoostStage;
+use crate::appearance::progress::ClipProgress;
 use crate::pose::Action;
 use serde::{Deserialize, Serialize};
 use types::bounded::Bounded;
@@ -8,52 +9,6 @@ use types::{WholeEnergy, bounded_quantity};
 use crate::appearance::cannon::CannonDelay;
 use crate::appearance::colours::{ColourSequences, HurtCount, ORDINARY_READY};
 use crate::appearance::dust::{Dust, DustDrawing, DustPlacement};
-
-fn less_one(count: u8) -> Option<u8> {
-    count.checked_sub(1).filter(|&left| left > 0)
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub struct Playhead {
-    pub step: Step,
-    pub time_left: Frames,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum RunDown {
-    Stays(Playhead),
-    MovesOn(Step, Instruction),
-}
-
-impl Playhead {
-    pub(crate) fn on(step: Step, hold: Option<Hold>, slowdowns: &[ClipSlowdown]) -> Self {
-        let Some(hold) = hold else {
-            return Self {
-                step,
-                time_left: Frames::NONE,
-            };
-        };
-        let time_left = slowdowns
-            .iter()
-            .fold(hold.frames(), |left, &slowdown| left.slowed(slowdown));
-        Self { step, time_left }
-    }
-
-    pub(crate) fn run_down(self, clip: &Clip) -> RunDown {
-        if let Some(left) = less_one(self.time_left.0) {
-            return RunDown::Stays(Self {
-                time_left: Frames(left),
-                ..self
-            });
-        }
-        if let Some(to) = self.step.next()
-            && let Some(instruction) = clip.at(to)
-        {
-            return RunDown::MovesOn(to, instruction);
-        }
-        RunDown::Stays(self)
-    }
-}
 
 const MOST_LAPS: u16 = 255;
 
@@ -88,20 +43,20 @@ impl LapsLeft {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub struct Animation {
-    pub playhead: Playhead,
+    pub progress: ClipProgress,
     pub stage: BoostStage,
     pub laps_left: LapsLeft,
 }
 
 impl Animation {
     #[must_use]
-    pub const fn with_playhead(self, playhead: Playhead) -> Self {
-        Self { playhead, ..self }
+    pub const fn with_progress(self, progress: ClipProgress) -> Self {
+        Self { progress, ..self }
     }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
-pub struct AppearanceState {
+pub struct Appearance {
     pub animation: Animation,
     pub kept_action: Action,
     pub cannon: CannonDelay,
@@ -111,15 +66,12 @@ pub struct AppearanceState {
     pub dust: Option<Dust>,
 }
 
-impl AppearanceState {
+impl Appearance {
     #[must_use]
     pub const fn initialized(energy: WholeEnergy) -> Self {
         Self {
             animation: Animation {
-                playhead: Playhead {
-                    step: Step::FIRST,
-                    time_left: Frames::NONE,
-                },
+                progress: ClipProgress::INITIAL,
                 stage: BoostStage::Stage0,
                 laps_left: LapsLeft::WithoutBooster,
             },

@@ -1,13 +1,12 @@
-use crate::appearance::clip::{
-    BoostStage, Branch, Clip, Control, Hold, Instruction, Pace, Paces, Step,
-};
-use types::Item;
+use types::program::{self, Event, Flow, Frames};
 
+use crate::appearance::clip::{AppearanceProgram, Branch, Clip, Control, Hold, Pace, Paces, Step};
 use crate::appearance::inputs::{ButtonHold, Inputs, Submersion};
+use crate::appearance::progress::ClipProgress;
 use crate::appearance::rules::AppearanceRules;
-use crate::appearance::run::{boosting_lap_stage, hold_on, next_stage, stride};
+use crate::appearance::run::{LapEnd, lap_end, stride};
 use crate::appearance::sounds::{Sound, spin_sound};
-use crate::appearance::state::{Animation, LapsLeft, Playhead, RunDown};
+use crate::appearance::state::Animation;
 use crate::equipment::Spin;
 
 pub struct ClipPlay<'a> {
@@ -19,109 +18,105 @@ pub struct ClipPlay<'a> {
 
 impl ClipPlay<'_> {
     pub fn play(&self, animation: Animation) -> (Animation, Option<Sound>) {
-        let (step, instruction) = match animation.playhead.run_down(self.clip) {
-            RunDown::Stays(playhead) => return (animation.with_playhead(playhead), None),
-            RunDown::MovesOn(step, instruction) => (step, instruction),
+        let mut turn = ClipTurn {
+            playing: self,
+            animation,
+            pace: stride(self.inputs, self.paces, animation.stage),
+            sound: None,
         };
-        let pace = stride(self.inputs, self.paces, animation.stage);
-        match instruction {
-            Instruction::Show(_) => {
-                let playhead = self.slowed(step, hold_on(step, pace, self.clip));
-                (animation.with_playhead(playhead), None)
+        let ran = program::run(
+            animation.progress.for_playback(),
+            self.clip.program(),
+            &mut turn,
+        );
+        let left = ran
+            .after
+            .and_then(|cursor| ClipProgress::try_from(cursor).ok());
+        let progress = match (left, ran.handed.first()) {
+            (Some(left), Some(Event::Show { .. })) => turn.slowed_show(left),
+            (Some(left), _) => left,
+            (None, _) => animation.progress,
+        };
+        (turn.animation.with_progress(progress), turn.sound)
+    }
+}
+
+struct ClipTurn<'a> {
+    playing: &'a ClipPlay<'a>,
+    animation: Animation,
+    pace: Option<&'a Pace>,
+    sound: Option<Sound>,
+}
+
+impl<'a> ClipTurn<'a> {
+    fn slowed_show(&self, shown: ClipProgress) -> ClipProgress {
+        let step = shown.step();
+        let hold = self.pace.and_then(|pace| pace.hold(step));
+        let slowdown = self.playing.inputs.liquid.step_slowdown;
+        let Some(hold) = hold else {
+            return ClipProgress::new(step, shown.time_left().slowed(slowdown));
+        };
+        ClipProgress::new(step, hold.frames().slowed(slowdown))
+    }
+
+    fn restart_lap(&mut self) -> Option<&'a Pace> {
+        match lap_end(self.playing.inputs, &mut self.animation, self.playing.rules) {
+            LapEnd::ContinueClip => None,
+            LapEnd::RestartPlain => Some(&self.playing.paces.plain),
+            LapEnd::RestartBoosted { pace, sound } => {
+                self.sound = sound;
+                Some(&self.playing.paces.boosted[pace])
             }
-            Instruction::Control(control)
-                if pace.is_some() && self.inputs.run_held == ButtonHold::Held =>
-            {
-                self.lap_end(animation, step, control)
-            }
-            Instruction::Control(control) => self.follow(animation, step, control),
         }
     }
 
-    fn slowed(&self, step: Step, hold: Option<Hold>) -> Playhead {
-        Playhead::on(step, hold, &[self.inputs.liquid.step_slowdown])
+    fn follow(&mut self, control: Control) -> Flow {
+        match control {
+            Control::Rest | Control::End | Control::EndUnlessJump => Flow::Stay,
+            Control::Again(step) => Flow::Goto(step.into()),
+            Control::Breathe => self.breathe(),
+            Control::Branch(branch) => self.wall_jump(branch),
+        }
     }
 
-    fn lap_end(
-        &self,
-        animation: Animation,
-        at: Step,
-        control: Control,
-    ) -> (Animation, Option<Sound>) {
-        if !self.inputs.items.switched_on()[Item::SpeedBooster] {
-            let playhead = self.lap_start(&self.paces.plain);
-            return (animation.with_playhead(playhead), None);
-        }
-        if let Some(laps) = animation.laps_left.after_lap() {
-            let counted = Animation {
-                laps_left: LapsLeft::WithBooster(laps),
-                ..animation
-            };
-            return self.follow(counted, at, control);
-        }
-        let new_stage = next_stage(animation.stage);
-        let starts_boosting =
-            new_stage == BoostStage::Boosting && animation.stage != BoostStage::Boosting;
-        let lap_stage = if starts_boosting {
-            boosting_lap_stage(self.inputs.sounds_waiting)
+    fn breathe(&self) -> Flow {
+        if self.playing.inputs.energy.get() >= self.playing.rules.breathing_threshold {
+            Flow::Goto(Step::FIRST.into())
         } else {
-            new_stage
-        };
-        let next_lap = Animation {
-            playhead: self.lap_start(&self.paces.boosted[lap_stage]),
-            stage: new_stage,
-            laps_left: LapsLeft::WithBooster(self.rules.laps_per_stage[lap_stage]),
-        };
-        let sound = if starts_boosting {
-            Some(Sound::Boosting)
-        } else {
-            None
-        };
-        (next_lap, sound)
-    }
-
-    fn lap_start(&self, pace: &Pace) -> Playhead {
-        self.slowed(Step::FIRST, hold_on(Step::FIRST, Some(pace), self.clip))
-    }
-
-    fn follow(
-        &self,
-        animation: Animation,
-        at: Step,
-        control: Control,
-    ) -> (Animation, Option<Sound>) {
-        let (to, sound) = match control {
-            Control::Rest | Control::End | Control::EndUnlessJump => (at, None),
-            Control::Again(to) => (to, None),
-            Control::Breathe => (self.breath(at), None),
-            Control::Branch(branch) => {
-                let (to, sound) = self.wall_jump(branch);
-                (to, Some(sound))
-            }
-        };
-        let playhead = self.slowed(to, self.clip.hold(to));
-        (animation.with_playhead(playhead), sound)
-    }
-
-    fn breath(&self, at: Step) -> Step {
-        if self.inputs.energy.get() >= self.rules.breathing_threshold {
-            Step::FIRST
-        } else {
-            at.next().unwrap_or(at)
+            Flow::Next
         }
     }
 
-    fn wall_jump(&self, branch: Branch) -> (Step, Sound) {
-        let spin = if self.inputs.liquid.submerged == Submersion::Submerged {
+    fn wall_jump(&mut self, branch: Branch) -> Flow {
+        let inputs = self.playing.inputs;
+        let spin = if inputs.liquid.submerged == Submersion::Submerged {
             Spin::Plain
         } else {
-            self.inputs.items.spin()
+            inputs.items.spin()
         };
-        let to = match spin {
+        let step = match spin {
             Spin::Plain => branch.spin,
             Spin::SpaceJump => branch.space_jump,
             Spin::ScrewAttack => branch.screw_attack,
         };
-        (to, spin_sound(spin))
+        self.sound = Some(spin_sound(spin));
+        Flow::Goto(step.into())
+    }
+}
+
+impl program::Owner<AppearanceProgram> for ClipTurn<'_> {
+    fn frames(&self, hold: &Hold) -> Frames {
+        Frames::new(u16::from(hold.get())).unwrap_or(Frames::ONE)
+    }
+
+    fn carry_out(&mut self, control: &Control) -> Flow {
+        let running = self.pace.take().is_some();
+        if running && self.playing.inputs.run_held == ButtonHold::Held {
+            self.pace = self.restart_lap();
+        }
+        if self.pace.is_some() {
+            return Flow::Goto(Step::FIRST.into());
+        }
+        self.follow(*control)
     }
 }

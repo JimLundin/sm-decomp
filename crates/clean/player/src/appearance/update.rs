@@ -19,7 +19,7 @@ use crate::appearance::sounds::{
     GraphicalContact, Sound, SoundOffer, at_the_door, foot_contact, spin_end, spin_start,
 };
 use crate::appearance::starting::start;
-use crate::appearance::state::{Animation, AppearanceState};
+use crate::appearance::state::{Animation, Appearance};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Enum)]
 pub enum FramePart {
@@ -83,14 +83,14 @@ pub struct FrameOutputs {
 }
 
 pub fn update(
-    state: AppearanceState,
+    state: Appearance,
     frame: &AppearanceFrame,
     content: &impl AppearanceContent,
     rules: &AppearanceRules,
-) -> Result<(AppearanceState, FrameOutputs), MissingClip> {
+) -> Result<(Appearance, FrameOutputs), MissingClip> {
     let (inputs, parts) = (&frame.inputs, &frame.parts);
     let state = if parts[FramePart::Initialization] {
-        AppearanceState::initialized(inputs.energy)
+        Appearance::initialized(inputs.energy)
     } else {
         state
     }
@@ -127,7 +127,7 @@ pub fn update(
     } else {
         (hurt_count, state.drawn_energy)
     };
-    let after = AppearanceState {
+    let after = Appearance {
         animation,
         kept_action,
         cannon,
@@ -178,7 +178,7 @@ fn move_her(
     let clip_after = clip_of(content, inputs.figure_after)?;
     let (contact, footstep) = foot_contact(at_start, inputs, clip_at_start);
     let (from, clip, at_start) = if inputs.moves[MoveEvent::ForcedRecoil] {
-        let restarted = at_start.with_playhead(recoil_restart(inputs, clip_after));
+        let restarted = at_start.with_progress(recoil_restart(inputs, clip_after));
         (inputs.figure_after, clip_after, restarted)
     } else {
         (inputs.figure, clip_at_start, at_start)
@@ -191,7 +191,7 @@ fn move_her(
     };
     let (played, sound) = play_her_clip(at_start, &playing);
     let spin = spin_start(inputs);
-    let started = played.with_playhead(start(played.playhead, from, inputs, clip_after));
+    let started = played.with_progress(start(played.progress, from, inputs, clip_after));
     Ok(MovedAppearance {
         animation: dash_lost(started, inputs),
         contact,
@@ -202,9 +202,9 @@ fn move_her(
 fn play_her_clip(animation: Animation, playing: &ClipPlay<'_>) -> (Animation, Option<Sound>) {
     let (inputs, clip, rules) = (playing.inputs, playing.clip, playing.rules);
     let begun = dash_began(animation, inputs, rules);
-    let playhead = standing_restart(begun.playhead, inputs, rules);
-    let playhead = wall_jump_ready(playhead, inputs, clip);
-    let playhead = fast_fall(playhead, inputs, clip, rules);
-    let playhead = rising_hold(playhead, inputs, clip, rules);
-    playing.play(begun.with_playhead(playhead))
+    let progress = standing_restart(begun.progress, inputs, rules);
+    let progress = wall_jump_ready(progress, inputs, clip);
+    let progress = fast_fall(progress, inputs, clip, rules);
+    let progress = rising_hold(progress, inputs, clip, rules);
+    playing.play(begun.with_progress(progress))
 }

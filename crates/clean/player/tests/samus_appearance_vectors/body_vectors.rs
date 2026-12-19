@@ -3,8 +3,8 @@ use core::num;
 
 use player::appearance::{
     ArtDisplacement, BodyContent, BodyDraw, BodyDrawing, BodyLook, BodyObject, BodyPiece,
-    ChestPiece, Figure, MissingLook, ObjectSize, ObjectStyle, OrdinaryBodyDraw, PassageDrawing,
-    RotatingView, ScreenPiece, ShaftView, Step, StepPicture, push_at_the_draw,
+    ChestPiece, Figure, MissingLook, MountedFrame, ObjectSize, ObjectStyle, OrdinaryBodyDraw,
+    PassageDrawing, RotatingView, ScreenPiece, ShaftView, Step, StepPicture, push_at_the_draw,
 };
 use player::health::ProtectionFrames;
 use render::budget::Placing;
@@ -125,16 +125,23 @@ impl Art {
 
 #[derive(Default)]
 pub struct ArtContent {
-    pub(super) pictures: Vec<(BodyLook, StepPicture)>,
+    pub(super) frames: Vec<(BodyLook, MountedFrame)>,
     pub(super) half_heights: Vec<(Figure, u16)>,
 }
 
+fn body_only(picture: StepPicture) -> MountedFrame {
+    MountedFrame {
+        picture: Some(picture),
+        tiles: None,
+    }
+}
+
 impl BodyContent for ArtContent {
-    fn step_picture(&self, look: &BodyLook) -> Option<&StepPicture> {
-        self.pictures
+    fn mounted_frame(&self, look: &BodyLook) -> Option<&MountedFrame> {
+        self.frames
             .iter()
             .find(|(given, _)| given == look)
-            .map(|(_, picture)| picture)
+            .map(|(_, frame)| frame)
     }
 
     fn half_height(&self, figure: &Figure) -> Option<u16> {
@@ -186,10 +193,10 @@ pub const fn point([x, y]: [u16; 2]) -> Pair<num::Wrapping<u16>> {
 impl BodyPictureVector {
     fn run(&self) {
         let content = ArtContent {
-            pictures: self
+            frames: self
                 .art
                 .iter()
-                .map(|art| (art.look.look(), art.picture()))
+                .map(|art| (art.look.look(), body_only(art.picture())))
                 .collect(),
             half_heights: Vec::new(),
         };
@@ -305,14 +312,14 @@ fn passage_body_vectors() {
         SpriteFlip::Normal,
     );
     let content = ArtContent {
-        pictures: Vec::from([(
+        frames: Vec::from([(
             look,
-            StepPicture {
+            body_only(StepPicture {
                 displacement: ArtDisplacement(0),
                 upper: Some(Vec::from([piece.art()])),
                 chest: None,
                 lower: None,
-            },
+            }),
         )]),
         half_heights: Vec::new(),
     };

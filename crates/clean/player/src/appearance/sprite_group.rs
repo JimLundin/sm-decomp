@@ -6,8 +6,8 @@ use render::sprite::{
 };
 use types::{Flip, Pair};
 
+use crate::appearance::art::ObjectSize;
 use crate::appearance::body::{BodyDraw, ScreenPiece};
-use crate::appearance::elevator::ObjectSize;
 
 const SPRITE_PICTURES: u16 = 512;
 const SPRITE_COLOUR_ROWS: u8 = 8;

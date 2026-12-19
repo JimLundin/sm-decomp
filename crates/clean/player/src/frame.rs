@@ -1,7 +1,7 @@
 use crate::appearance::{
-    Activity, AppearanceContent, AppearanceFrame, AppearanceMoves, AppearanceRules,
-    AppearanceState, Charge, DustDrawing, DustPlacement, ElevatorReach, Figure, GraphicalContact,
-    Inputs, Liquid, MissingClip, PulseObservations, RotatingView, SoundOffer, SoundsWaiting,
+    Activity, Appearance, AppearanceContent, AppearanceFrame, AppearanceMoves, AppearanceRules,
+    Charge, DustDrawing, DustPlacement, ElevatorReach, Figure, GraphicalContact, Inputs, Liquid,
+    MissingClip, PulseObservations, RotatingView, SoundOffer, SoundsWaiting,
 };
 use crate::equipment::Equipment;
 use crate::movement::{
@@ -22,7 +22,7 @@ use types::{
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
     pub movement: Samus,
-    pub appearance: AppearanceState,
+    pub appearance: Appearance,
     pub figure: Figure,
     pub last_draw_jump: JumpButton,
     pub travelled: TravelledDistances,
@@ -72,7 +72,7 @@ pub struct PlayerReport {
     pub samus: Samus,
     pub outcome: Option<Outcome>,
     pub push_at_draw: PushFrames,
-    pub appearance: AppearanceState,
+    pub appearance: Appearance,
     pub figure: Figure,
     pub colours: Option<RowColours>,
     pub contact: Option<GraphicalContact>,
@@ -105,7 +105,7 @@ impl State {
         let made = Samus::appears(place, facing);
         Self {
             movement: made.samus,
-            appearance: AppearanceState::initialized(energy),
+            appearance: Appearance::initialized(energy),
             figure: Figure {
                 pose: made.samus.pose,
                 sprite: Sprite::Plain,
@@ -307,7 +307,7 @@ impl PlayerReport {
         crate::appearance::BodyDrawing {
             look: crate::appearance::BodyLook {
                 figure: self.figure,
-                step: self.appearance.animation.playhead.step,
+                step: self.appearance.animation.progress.step(),
             },
             centre: pixels(self.samus.position),
             layer_origin: pixels(camera),

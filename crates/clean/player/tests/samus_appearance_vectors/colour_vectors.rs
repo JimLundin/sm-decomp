@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 
 use player::appearance::{
-    AppearanceFrame, AppearanceRules, AppearanceState, CannonDelay, ChargeGlowPosition,
-    ColourEffect, ColourSequences, DryColourOutcome, DryColourReset, FrameOutputs, HurtCount,
-    LiquidLevel, PaletteObservations, PaletteOpportunity, PulseObservations, Reading, Unrecognized,
-    VisorDelay, VisorStep, update,
+    Appearance, AppearanceFrame, AppearanceRules, CannonDelay, ChargeGlowPosition, ColourEffect,
+    ColourSequences, DryColourOutcome, DryColourReset, FrameOutputs, HurtCount, LiquidLevel,
+    PaletteObservations, PaletteOpportunity, PulseObservations, Reading, Unrecognized, VisorDelay,
+    VisorStep, update,
 };
 use player::pose::Action;
 use render::{Colour, PALETTE_SLOTS, Palette, Palettes};
@@ -261,7 +261,7 @@ impl Observations {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct Kept {
-    appearance: AppearanceState,
+    appearance: Appearance,
     palettes: Palettes,
 }
 
@@ -279,7 +279,7 @@ fn restored(kept: &Kept) -> Kept {
 fn start(vectors: &ColourVectors, history: &History, hurt: HurtCount) -> Kept {
     let [current, target] = &history.palettes;
     restored(&Kept {
-        appearance: AppearanceState {
+        appearance: Appearance {
             animation: animation(2, 3, 1, 1),
             kept_action: Action::WallJumping,
             cannon: CannonDelay::INITIAL,

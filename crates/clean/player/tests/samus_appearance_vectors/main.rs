@@ -7,6 +7,7 @@ mod dust_vectors;
 mod elevator_vectors;
 mod flicker_vectors;
 mod hurt_vectors;
+mod program_look_vectors;
 mod reach_vectors;
 mod touchdown_vectors;
 
@@ -15,17 +16,18 @@ use std::collections::BTreeMap;
 
 use enum_map::EnumMap;
 use player::appearance::{
-    Activity, Ahead, Animation, AppearanceContent, AppearanceFrame, AppearanceRules,
-    AppearanceState, BoostStage, Branch, CannonDelay, Charge, ChargeGlowPosition, Clip,
-    ClipSlowdown, ColourSequences, Control, Dash, Figure, FrameOutputs, FramePart, Frames, Hold,
-    HurtCount, Inputs, Instruction, Laps, LapsLeft, Liquid, MissingClip, MoveEvent, Pace, Paces,
-    PaletteOpportunity, Playhead, PulseColours, Reading, ShownFrames, Sound, SoundsWaiting, Step,
-    VisorDelay, VisorStep, update,
+    Activity, Ahead, Animation, Appearance, AppearanceContent, AppearanceFrame, AppearanceProgram,
+    AppearanceRules, BoostStage, Branch, CannonDelay, Charge, ChargeGlowPosition, Clip, ClipMarks,
+    ClipProgress, ClipSlowdown, ColourSequences, Control, Dash, Figure, FrameOutputs, FramePart,
+    Frames, Hold, HurtCount, Inputs, Laps, LapsLeft, Liquid, MissingClip, MountedFrame, MoveEvent,
+    Pace, Paces, PaletteOpportunity, PulseColours, Reading, ShownFrames, Sound, SoundsWaiting,
+    Step, VisorDelay, VisorStep, update,
 };
 use player::pose::{Action, ClipEnd, Gun, Legs, Sprite};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde::de::value::{Error, StrDeserializer};
+use types::program::{self, Program};
 use types::suit::Suit;
 use types::{Fixed, Item, Set, WholeEnergy};
 use types::{fixed, set_of};
@@ -180,6 +182,7 @@ struct VectorFile {
     dust_arrival: Vec<touchdown_vectors::ArrivalVector>,
     touchdown_atmosphere: Vec<touchdown_vectors::AtmosphereVector>,
     intro_placement: Vec<reach_vectors::PlacementVector>,
+    program_look: Vec<program_look_vectors::ProgramLookVector>,
 }
 
 #[derive(Deserialize)]
@@ -320,7 +323,7 @@ struct NamedMemory {
 }
 
 impl NamedMemory {
-    fn over(self, base: AppearanceState) -> AppearanceState {
+    fn over(self, base: Appearance) -> Appearance {
         let mut state = base;
         if let Some(frames) = self.cannon_delay {
             state.cannon = cannon_delay(frames);
@@ -529,16 +532,16 @@ fn step_number(text: &str) -> Step {
     Step(step)
 }
 
-fn instruction(cell: &str) -> Instruction {
+fn instruction(cell: &str) -> program::Step<AppearanceProgram> {
     let words: Vec<&str> = cell.split_whitespace().collect();
     match words.as_slice() {
-        ["rest"] => Instruction::Control(Control::Rest),
-        ["breathe"] => Instruction::Control(Control::Breathe),
-        ["end"] => Instruction::Control(Control::End),
-        ["end-unless-jump"] => Instruction::Control(Control::EndUnlessJump),
-        ["again", to] => Instruction::Control(Control::Again(step_number(to))),
+        ["rest"] => program::Step::Family(Control::Rest),
+        ["breathe"] => program::Step::Family(Control::Breathe),
+        ["end"] => program::Step::Family(Control::End),
+        ["end-unless-jump"] => program::Step::Family(Control::EndUnlessJump),
+        ["again", to] => program::Step::Family(Control::Again(step_number(to))),
         ["branch", spin, space_jump, screw_attack] => {
-            Instruction::Control(Control::Branch(Branch {
+            program::Step::Family(Control::Branch(Branch {
                 spin: step_number(spin),
                 space_jump: step_number(space_jump),
                 screw_attack: step_number(screw_attack),
@@ -548,7 +551,7 @@ fn instruction(cell: &str) -> Instruction {
             let Ok(frames) = frames.parse() else {
                 panic!("expected a step's cell, found {cell:?}");
             };
-            Instruction::Show(hold(frames))
+            AppearanceProgram::show(hold(frames), None)
         }
         _ => panic!("expected a step's cell, found {cell:?}"),
     }
@@ -639,14 +642,23 @@ fn stage_laps(count: u8) -> Laps {
     laps
 }
 
-fn clip(table: &ClipTable) -> Clip {
-    Clip {
-        instructions: table.steps.iter().map(|cell| instruction(cell)).collect(),
+fn clip(table: &ClipTable, frames: impl IntoIterator<Item = (Step, MountedFrame)>) -> Clip {
+    let program = Program(table.steps.iter().map(|cell| instruction(cell)).collect());
+    let marks = ClipMarks {
         kick: table.kick.map(Step),
         fast_fall: table.fast_fall.map(Step),
         rising: table.rising.map(Step),
         contacts: table.contacts.iter().copied().map(Step).collect(),
+    };
+    let mut clip = Clip::new(program, marks);
+    for (step, frame) in frames {
+        assert_eq!(
+            clip.mount_frame(step, frame),
+            Ok(()),
+            "expected a clip row at {step:?}"
+        );
     }
+    clip
 }
 
 fn pace(holds: &[u8]) -> Pace {
@@ -655,10 +667,7 @@ fn pace(holds: &[u8]) -> Pace {
 
 fn animation(step: u8, left: u8, stage: u8, laps: u8) -> Animation {
     let without_booster = Animation {
-        playhead: Playhead {
-            step: Step(step),
-            time_left: Frames(left),
-        },
+        progress: ClipProgress::new(Step(step), Frames(left)),
         stage: BoostStage::ALL[usize::from(stage)],
         laps_left: LapsLeft::WithoutBooster,
     };
@@ -688,40 +697,40 @@ fn whole_energy(count: u16) -> WholeEnergy {
     energy
 }
 
-fn initialized() -> AppearanceState {
-    AppearanceState::initialized(whole_energy(DEFAULT_ENERGY))
+fn initialized() -> Appearance {
+    Appearance::initialized(whole_energy(DEFAULT_ENERGY))
 }
 
-fn untouched() -> AppearanceState {
-    AppearanceState {
+fn untouched() -> Appearance {
+    Appearance {
         cannon: untouched_cannon(),
         colours: UNTOUCHED_COLOURS,
         ..initialized()
     }
 }
 
-fn before_state(given: &Before, unnamed: AppearanceState) -> AppearanceState {
+fn before_state(given: &Before, unnamed: Appearance) -> Appearance {
     let memory = NamedMemory {
         cannon_delay: given.cannon_delay,
         visor_delay: given.visor_delay,
         visor_step: given.visor_step,
         charge_glow_position: given.charge_glow_position,
     };
-    memory.over(AppearanceState {
+    memory.over(Appearance {
         animation: animation(given.step, given.left, given.stage, given.laps),
         kept_action: action(&given.kept),
         ..unnamed
     })
 }
 
-fn after_state(given: &After, before: AppearanceState) -> AppearanceState {
+fn after_state(given: &After, before: Appearance) -> Appearance {
     let memory = NamedMemory {
         cannon_delay: given.cannon_delay,
         visor_delay: given.visor_delay,
         visor_step: given.visor_step,
         charge_glow_position: given.charge_glow_position,
     };
-    let mut state = AppearanceState {
+    let mut state = Appearance {
         animation: animation(given.step, given.left, given.stage, given.laps),
         ..before
     };
@@ -741,9 +750,9 @@ fn frame(given: &VectorInputs, mut parts: Set<FramePart>) -> AppearanceFrame {
     }
 }
 
-fn kept(state: AppearanceState) -> AppearanceState {
+fn kept(state: Appearance) -> Appearance {
     let text = toml::to_string(&state).expect("expected the appearance State to save");
-    let restored: AppearanceState =
+    let restored: Appearance =
         toml::from_str(&text).expect("expected the saved appearance State to restore");
     assert_eq!(
         toml::to_string(&restored).expect("expected the restored State to save"),
@@ -754,11 +763,11 @@ fn kept(state: AppearanceState) -> AppearanceState {
 }
 
 fn play(
-    state: AppearanceState,
+    state: Appearance,
     frame: &AppearanceFrame,
     content: &impl AppearanceContent,
     rules: &AppearanceRules,
-) -> (AppearanceState, FrameOutputs) {
+) -> (Appearance, FrameOutputs) {
     let (after, outputs) = match update(kept(state), frame, content, rules) {
         Ok(played) => played,
         Err(MissingClip(figure)) => panic!("expected a clip for {figure:?}"),
@@ -816,7 +825,7 @@ fn read_file() -> (VectorFile, Library) {
     let clips = file
         .clips
         .iter()
-        .map(|(name, table)| (name.clone(), clip(table)))
+        .map(|(name, table)| (name.clone(), clip(table, [])))
         .collect();
     let paces = Paces {
         plain: pace(&file.paces.plain),
@@ -1073,8 +1082,8 @@ fn check_contact(outputs: &FrameOutputs, frame: &AppearanceFrame, at_start: Anim
         "{id}: expected the contact's figure to be hers as the frame starts"
     );
     assert_eq!(
-        contact.playhead, at_start.playhead,
-        "{id}: expected the contact's playhead to be hers as the frame starts"
+        contact.progress, at_start.progress,
+        "{id}: expected the contact's progress to be hers as the frame starts"
     );
 }
 
@@ -1131,21 +1140,25 @@ const fn frame_part(name: PartName) -> FramePart {
     }
 }
 
-fn work_frame(work: &AppearanceWork) -> AppearanceFrame {
+fn frame_parts(names: &[PartName], id: &str) -> Set<FramePart> {
     let mut parts = Set::<FramePart>::default();
-    for &name in &work.parts {
+    for &name in names {
         let part = frame_part(name);
-        assert!(!parts[part], "{}: expected {part:?} once", work.id);
+        assert!(!parts[part], "{id}: expected {part:?} once");
         parts[part] = true;
     }
-    frame(&work.inputs, parts)
+    parts
+}
+
+fn work_frame(work: &AppearanceWork) -> AppearanceFrame {
+    frame(&work.inputs, frame_parts(&work.parts, &work.id))
 }
 
 fn run_work(work: &AppearanceWork, library: &Library) {
     let id = &work.id;
     let frame = work_frame(work);
     let content = moving_content(id, &work.inputs, library);
-    let unnamed = AppearanceState::initialized(whole_energy(work.inputs.energy));
+    let unnamed = Appearance::initialized(whole_energy(work.inputs.energy));
     let before = before_state(&work.before, unnamed);
     let (after, outputs) = play(before, &frame, &content, &AppearanceRules::VANILLA);
     assert!(
@@ -1181,7 +1194,7 @@ fn her_state_at_initialization_is_the_files() {
         whole_energy(DEFAULT_ENERGY),
         WholeEnergy::MAX,
     ] {
-        let expected = AppearanceState {
+        let expected = Appearance {
             animation: animation(given.step, given.left, given.stage, given.laps),
             kept_action: action(&given.kept),
             cannon: CannonDelay::new(given.cannon_delay)
@@ -1195,7 +1208,7 @@ fn her_state_at_initialization_is_the_files() {
             drawn_energy: energy,
             dust: None,
         };
-        let state = AppearanceState::initialized(energy);
+        let state = Appearance::initialized(energy);
         assert_eq!(state, expected, "expected the file's [initialization]");
         assert_eq!(
             kept(state),
