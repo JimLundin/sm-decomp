@@ -11,9 +11,8 @@ use types::{Area, DoorwayId, Pair, Position};
 
 use crate::doors::{DoorCell, RoomLoadCompletion, RoomMusic};
 use crate::landing_load::LoadPhase;
-use crate::loader::content::{
-    HazePlacement, LoaderContent, RoomPlan, TilePatchId, TilesetId, VersionSetup,
-};
+use crate::loader::content::{HazePlacement, RoomPlan, TilePatchId, TilesetId, VersionSetup};
+use crate::loader::geometry::LoaderContent;
 use crate::loader::request::{RoomLoad, RoomLoadRefusal, RoomVersion};
 use crate::loader::resolve::{Chosen, RoomAndEntrance};
 use crate::shaft_entry::door::{RoomSetup, start_room_setup};
@@ -125,7 +124,7 @@ impl LoadTurn<'_> {
         let target = self.with_colours_laid(&before_families.target, families_then_suit)?;
 
         let haze = chosen.plan.haze;
-        let mut events = self.make_ready(room, &entering, chosen);
+        let mut events = self.make_ready(room, &entering, &chosen);
         if haze == HazePlacement::Place {
             events.push(RoomLoadEvent::Haze(haze_colour));
         }
@@ -200,7 +199,7 @@ impl LoadTurn<'_> {
         &self,
         room: &mut PlayRoom<'_>,
         entering: &RoomAndEntrance<'_>,
-        chosen: Chosen<'_>,
+        chosen: &Chosen<'_>,
     ) -> Vec<RoomLoadEvent> {
         let mut events = Vec::new();
         if let RoomLoad::Start { .. } = self.load {
@@ -210,13 +209,13 @@ impl LoadTurn<'_> {
         *room.view = affine_off(*room.view);
         let plan = chosen.plan;
         let built = chosen.built;
-        room.blocks.cells = built.cells;
+        built.cells.clone_into(&mut room.blocks.cells);
         room.blocks.start_screens(built.size, &plan.screens);
         plan.blocks.clone_into(room.blocks_content);
         plan.slopes.clone_into(room.packed_slopes);
-        *room.door_cells = built.door_cells;
+        built.door_cells.clone_into(room.door_cells);
         plan.music.clone_into(room.music);
-        *room.camera = built.camera;
+        built.camera.clone_into(room.camera);
         events.push(RoomLoadEvent::RoomBuilt(chosen.destination));
         if let Some(place) = entering.place {
             events.push(RoomLoadEvent::StartPlaced {

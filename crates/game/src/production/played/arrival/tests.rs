@@ -192,8 +192,10 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
 #[test]
 fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_fade_follows() {
     let mut content = content();
-    content.loader.her.suits.power =
+    let mut plans = content.loader.into_plans();
+    plans.her.suits.power =
         render::SeenColours([render::Colour::new(0x0123).unwrap(); render::SEEN_COLOURS]);
+    content.loader = plans.prepare();
     let mut arriving = preparing();
     let mut room_video = RoomVideo::default();
     let mut progress = Progress::default();

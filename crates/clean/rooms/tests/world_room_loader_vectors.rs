@@ -22,9 +22,9 @@ use rooms::landing_load::{Bytes, LoadPhase, Upload, UploadContent, UploadDestina
 use rooms::loader::{
     BeamColours, Belonging, ConditionalVersion, DoorwayPlan, EachSuitColours, Entrance,
     FlashbackLoad, FlashbackLoadProgress, FlashbackRooms, HazePlacement, HerColours, LoadTurn,
-    LoaderContent, NamedPlace, PlayRoom, PopulationWorkStarts, RoomId, RoomLoad, RoomLoadEvent,
-    RoomLoadOutput, RoomPlan, RoomVersion, SpeciesRow, StartPlace, StartPlacePlan, Tileset,
-    TilesetId, VersionPlan, VersionSetup,
+    LoaderContent, LoaderPlans, NamedPlace, PlayRoom, PopulationWorkStarts, RoomId, RoomLoad,
+    RoomLoadEvent, RoomLoadOutput, RoomPlan, RoomVersion, SpeciesRow, StartPlace, StartPlacePlan,
+    Tileset, TilesetId, VersionPlan, VersionSetup,
 };
 use rooms::shaft_entry::door::{RoomSetup, ShaftVersion};
 use rooms::shaft_entry::state::{DoorPlacement, RoomView, ScreenLines, ViewSplit};
@@ -937,7 +937,7 @@ fn content() -> LoaderContent {
         room: room_id("Hall"),
         place: StartPlace(2),
     });
-    LoaderContent {
+    LoaderPlans {
         rooms,
         doorways: BTreeMap::from([
             (
@@ -996,6 +996,7 @@ fn content() -> LoaderContent {
             discovery: intro_grid(DISCOVERY_PICTURE, 0),
         },
     }
+    .prepare()
 }
 
 fn sealed_setup(seal_top: Option<[u16; 2]>) -> VersionSetup {
@@ -1009,17 +1010,17 @@ fn sealed_setup(seal_top: Option<[u16; 2]>) -> VersionSetup {
 }
 
 fn with_hazy(content: &LoaderContent, setup: &HazeSetupRecord) -> LoaderContent {
-    let mut content = content.clone();
+    let mut plans = (**content).clone();
     let hazy = faulty(VersionPlan {
         setup: sealed_setup(setup.seal_top),
         haze: setup.places_haze,
         ..calm("CalmCells")
     });
-    content.rooms.insert(room_id("Hazy"), hazy);
-    content
+    plans.rooms.insert(room_id("Hazy"), hazy);
+    plans
         .doorways
         .insert(doorway("IntoHazy"), doorway_plan("Hazy", DoorRule::Nothing));
-    content
+    plans.prepare()
 }
 
 const FIRST_RANDOM: u16 = 19;
@@ -1890,6 +1891,68 @@ fn every_vector_passes() {
         }
     }
     assert!(failures.is_empty(), "{failures:#?}");
+}
+
+#[test]
+fn prepared_geometry_refuses_only_the_selected_version_in_load_order() {
+    let mut vector = vectors()
+        .into_iter()
+        .find(|vector| vector.id == "RL-passage-whole")
+        .unwrap();
+    let mut plans = content().into_plans();
+    let room = plans.rooms.get_mut(&room_id("Hall")).unwrap();
+    room.versions[0].plan.screens = ScreensAtStart::Preset(Vec::new());
+    let prepared = plans.prepare();
+    assert_eq!(run(&vector, &prepared).seen.refused, None);
+
+    let mut plans = prepared.into_plans();
+    let room = plans.rooms.get_mut(&room_id("Hall")).unwrap();
+    room.usual.population.extend(population(&["Crawler"]));
+    let prepared = plans.prepare();
+    assert_eq!(
+        run(&vector, &prepared).seen.refused,
+        Some(RoomLoadRefusal::FamilyNotTaken)
+    );
+
+    vector.before.beams = Some(vec![Beam::Ice]);
+    assert_eq!(
+        run(&vector, &prepared).seen.refused,
+        Some(RoomLoadRefusal::NoBeamColours)
+    );
+    vector.before.defeated = Some(vec!["CeresRidley".to_owned()]);
+    assert_eq!(
+        run(&vector, &prepared).seen.refused,
+        Some(RoomLoadRefusal::ScreensNotRoomSize)
+    );
+
+    let mut plans = prepared.into_plans();
+    plans.rooms.get_mut(&room_id("Hall")).unwrap().versions[0]
+        .plan
+        .tileset = GLASS;
+    assert_eq!(
+        run(&vector, &plans.prepare()).seen.refused,
+        Some(RoomLoadRefusal::UnknownTileset)
+    );
+}
+
+#[test]
+fn a_start_waits_for_its_preface_before_checking_its_request() {
+    let content = content();
+    let mut vector = vectors()
+        .into_iter()
+        .find(|vector| vector.id == "RL-start-waits")
+        .unwrap();
+    vector.before.start = Some(NamedStart::Elsewhere);
+    let waiting = run(&vector, &content);
+    assert_eq!(waiting.seen.refused, None);
+    assert_eq!(waiting.seen.events, []);
+    assert!(waiting.seen.completion.is_none());
+
+    vector.before.preface = Some("Ready".to_owned());
+    assert_eq!(
+        run(&vector, &content).seen.refused,
+        Some(RoomLoadRefusal::UnsupportedStart)
+    );
 }
 
 #[test]

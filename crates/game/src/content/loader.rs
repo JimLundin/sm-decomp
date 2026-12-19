@@ -18,7 +18,7 @@ use render::{
 };
 use rooms::loader::{
     BeamColours, ConditionalVersion, DoorwayPlan, EachSuitColours, FlashbackRooms, HazePlacement,
-    HerColours, LoaderContent, NamedPlace, RoomId, RoomPlan, SpeciesRow, StartPlace,
+    HerColours, LoaderContent, LoaderPlans, NamedPlace, RoomId, RoomPlan, SpeciesRow, StartPlace,
     StartPlacePlan, TilePatchId, Tileset, TilesetId, VersionPlan, VersionSetup,
 };
 use rooms::shaft_entry::door::ShaftVersion;
@@ -76,7 +76,7 @@ pub fn loader_content(
             named_starts[*name] = Some(named);
         }
     }
-    Ok(LoaderContent {
+    Ok(LoaderPlans {
         rooms: plans,
         doorways: doorways(&rooms.world),
         named_starts,
@@ -90,7 +90,8 @@ pub fn loader_content(
         her: her_colours(&rooms.samus, &rooms.actors),
         slope_shapes,
         flashbacks,
-    })
+    }
+    .prepare())
 }
 
 #[derive(Clone, Copy, Enum)]
