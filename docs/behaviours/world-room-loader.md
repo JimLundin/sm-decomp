@@ -173,7 +173,7 @@ anywhere in the room is given before an exit to an unknown doorway at an earlier
   aside;
 - `PartNotTaken`: a placement is of a part no clean model takes yet (world-blocks' gaps);
 - `FamilyNotTaken`: the population holds an entry whose family is `actors::ActorFamily`'s
-  `Other(species)`;
+  `Other { species, parameters }` variant, which retains both placement parameters;
 - `FamilyUnsupported`: the families answer the population `Unsupported`
   (`RoomLoadPlacesActors`), asked after every check above has passed.
 
@@ -464,9 +464,8 @@ Listed alphabetically: the order is §3's and §6's.
   the room is made ready, no actor goes and the shared random number stays [RL-family-unsupported].
 - The families' reply names an owner that has no set in `render`'s content → the turn gives
   `UnknownColourOwner` and changes nothing [RL-refuse-reply-owner].
-- An entry placed → its family does what its own spec states (boss-ceres-ridley §22.5 for the
-  Ceres family); the loader names the entry. No vector here: the family's own vectors check
-  what it does.
+- An entry placed → its own vectors check its behaviour. See boss-ceres-ridley §22.5 for the
+  station roster and [actor-shutter](actor-shutter.md) for the supplementary slot.
 - checked: oracle (the 17 cached passages: the 27 vents placed in three of them, 5, 11 and 11,
   each wait from the number the rule gives, against none from the load frame's own number; and
   the shared random number as the original's contents work ends, the load frame's stepped three
@@ -663,7 +662,7 @@ the placements.
   and none is left; the loader gives no event of its own for it.
 - The population, `actors::Population`: the version's entries in its order, given once, whole,
   each with its family (`actors::ActorFamily`, the closed enum of the families the clean models
-  take, with an `Other(species)` arm, which the loader refuses as `FamilyNotTaken` on the turn
+  take, with an `Other` arm, which the loader refuses as `FamilyNotTaken` on the turn
   the version is chosen); its place, x and y in px; and the family's own parameter. An entry's
   place in the population's order is the actors' order: which acts and draws first
   (`RoomLoadPlacesActors`). It carries the number the families draw from. At a passage, that is
@@ -686,24 +685,18 @@ the placements.
   (`RoomLoadColours`), steps the shared random number once per number drawn and hands the
   requests to the passage in order. On `Unsupported` it gives `FamilyUnsupported` and
   the turn changes nothing (`RoomLoadPlacesActors`).
-- The families' part, a row each: `actors` takes the population, and `actors::population` hands
-  each family's entries, in the population's order, to that family's module. That dispatch is a
-  row of the actors' population mechanism per family, so another family costs one row. Each
-  family answers only for its own entries, and a second family's entries never reach the Ceres
-  placing. An `Other(species)` entry reaches no family: the loader has refused it as
-  `FamilyNotTaken` when the version was chosen, so the dispatch has no refusal of its own.
-- What the answer leaves: the actors a family places are `actors`' own State, which the next
-  frame's turns read; for the Ceres family, the station's actors in the population's order
-  (boss-ceres-ridley's `PopulationPlaced`). The loader keeps none of them and no caller
-  assembles them.
+- `actors::population` owns admission. It reads the typed entries in order, places the
+  station roster and admits [Shutters](actor-shutter.md) to their own slots. A refusal
+  leaves the old occupants in place. The loader has already refused `Other` entries at
+  version selection. The next frame takes the station turns before the supplementary
+  turns. The loader keeps no roster.
 
-What is the loader's: the population's order and its giving, the species' colours, laying the reply,
-the number the families draw from and stepping the shared random number by their draws. What is the
-family's is its own spec's: for the Ceres family, boss-ceres-ridley §22.5 (`PopulationStage`,
-`PopulationPlaced`, `PopulationColours`, `PopulationUnsupported`): a door's kind and facing and the
-colours its stage gives; Ridley placed or not by the run, and the stage he sets; a vent's facing,
-mount and draw; the shaft's overlay, an actor of its own; the station's actors its answer leaves as
-`actors`' State; and its `Unsupported`, for a mounted vent outside the escape.
+The loader supplies the population, its starting random number and the species' colours.
+It lays the reply's colours and advances the shared random number by the reported draws.
+The station roster's rules are in boss-ceres-ridley §22.5 (`PopulationStage`,
+`PopulationPlaced`, `PopulationColours`, `PopulationUnsupported`). These cover door facing
+and colours, Ridley placement and stage, vent facing, mount and draw, and the shaft overlay.
+A mounted vent requires an escape shaft with its overlay.
 
 **The reply's draws.** `actors::PopulationReply`'s draws: a count of the numbers the families
 drew, 0 to the population's entries (each Ceres entry draws at most once, a vent once), a `u16`;

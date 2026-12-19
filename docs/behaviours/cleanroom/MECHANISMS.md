@@ -190,7 +190,7 @@ The population owns placement and turn order.
 | `actors::clock` | frame counts, shake and participation shared by the shaft, Ridley and Discovery | enemy-interactions |
 | `actors::colour` | colour runs for an owner, carried with family placement and Ridley draws | world-room-loader, boss-ceres-ridley |
 | `actors::effect` | the shaft's stationary burst row of actor slots, with clip and lifetime rules | enemy-interactions |
-| `actors::population` | the population a room load hands the families, its families' closed enum and their answer, a reply or `Unsupported`; giving the population clears the old room's actors, all of them; one row per family hands that family its own entries, and the placed actors become `actors`' own State | world-room-loader, boss-ceres-ridley |
+| `actors::population` | ordered entries, admission and the single placement reply, room replacement, and turn order across the station and supplementary rosters | world-room-loader, boss-ceres-ridley, actor-shutter |
 | `actors::shutter` | the constructed Shutter family’s placement, blocking and opening turn | actor-shutter |
 | `collision::overlap` | the contact rules for full and wrapped radius sums and for four placed edges | contact, boss-ceres-ridley, samus-movement |
 

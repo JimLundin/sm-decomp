@@ -406,11 +406,7 @@ fn version(
         } else {
             Vec::new()
         },
-        ceres_doors: crate::actors::ceres_doors(image, state.enemy_population).map_err(in_room)?,
-        ceres_ridley: crate::actors::ceres_ridley(image, state.enemy_population)
-            .map_err(in_room)?,
-        ceres_vents: crate::actors::ceres_vents(image, state.enemy_population).map_err(in_room)?,
-        other_actors: crate::actors::other_actors(image, state.enemy_population)
+        population: crate::actors::room_population(image, state.enemy_population)
             .map_err(in_room)?,
         setup,
     })
@@ -441,8 +437,13 @@ fn holds_mounted_vents(room: &Room) -> bool {
         .iter()
         .map(|entry| &entry.version)
         .chain(std::iter::once(&room.default))
-        .flat_map(|version| &version.ceres_vents)
-        .any(|vent| matches!(vent.mount, VentMount::ShaftLeft | VentMount::ShaftRight))
+        .flat_map(|version| &version.population)
+        .any(|entry| {
+            matches!(
+                entry.family,
+                world::ActorFamily::Vent(VentMount::ShaftLeft | VentMount::ShaftRight)
+            )
+        })
 }
 
 fn room_refusal(room: RoomId, record: &str, why: Why) -> Refused {

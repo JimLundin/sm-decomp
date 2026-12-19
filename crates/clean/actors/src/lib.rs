@@ -15,8 +15,9 @@ pub mod warning;
 
 pub use colour::ColourRun;
 
-pub use population::{
-    ActorFamily, FamiliesAnswer, Population, PopulationEntry, PopulationFrame, PopulationPlacement,
-    PopulationReply, PopulationScope, Species, SupplementaryActor, SupplementaryActors,
-    SupplementaryEntry, SupplementaryTurn, answer_population, take_population_turn,
+pub use population::exchange::{
+    ActorFamily, FamiliesAnswer, Population, PopulationEntry, PopulationReply, Species,
 };
+pub use population::placing::{PopulationPlacement, answer_population};
+pub use population::supplementary::{SupplementaryActor, SupplementaryActors, SupplementaryTurn};
+pub use population::{PopulationFrame, PopulationScope, take_population_turn};

@@ -2792,32 +2792,27 @@ Every order here is in the vectors' `after` tables.
 
 ### 22.5 The room loader's population
 
-The room loader gives the family the next room's population
-([world-room-loader](world-room-loader.md)'s `RoomLoadPlacesActors`), once and whole: its entries
-in order, each with its place and the family's own parameter; with the run as `StationProgress`,
-the station's stage and Ridley beaten, which the loader derives from the run at the giving
-(world-room-loader §4); and with the number it draws from, which the loader gives
-(world-room-loader's `RoomLoadPlacesActors`). The population is given to `actors`,
-and `actors::population` hands each family's entries to that family's module, as one row of the
-actors' population mechanism per family: this family's row gives it the entries of
-`actors::ActorFamily`'s `Ceres` arm, in the population's order, and another family costs one
-row. Each family answers only for its own entries, so a second family's entries never reach this
-placing, and an `Other(species)` entry reaches no family: the loader refuses it as
-`FamilyNotTaken` when the version is chosen (world-room-loader's `RoomLoadRefuses`). The family
-places its entries in the population's order and answers once, with its own colours and how
-many numbers it drew, or `Unsupported`. An entry after a placed Ridley reads the stage
-his placing set (`PopulationStage`); the family keeps no second copy of the stage. The actors it
-places are `actors`' own State, the station's actors (22.1) that `ActorsArrive` joins once
-`ActorsLeave` has let the old room's go; the next frame's turns read that list
-(`ActorsTakeTurns`), and no caller assembles it (`PopulationPlaced`). This replaces the placing
-game does today.
+The loader supplies `actors` with the next room's ordered population and starting random
+number ([world-room-loader](world-room-loader.md), `RoomLoadPlacesActors`). Game supplies
+`StationProgress` separately from the carried stage and the run's defeated bosses.
+`actors::population` places the station roster in entry order. An entry after a placed
+Ridley reads the stage he set (`PopulationStage`). The [Shutter](actor-shutter.md) has
+its own slots and turns after the station roster. The loader refuses an unhandled
+`Other` entry at version selection (`FamilyNotTaken` in `RoomLoadRefuses`).
 
-The family's parameter for each entry, as content gives it:
-- a door: `Door` with its facing, `Left` or `Right`; `RidleyDoor`; `ShaftDoor`; `GetawayWall`
-  with its side, `Left` or `Right`; or `Overlay`, the shaft's overlay;
-- a vent: its facing, `Down`, `Left`, `Right` or `Up`, or `ShaftLeft` or `ShaftRight` for a
-  vent mounted on the shaft's turning wall;
-- Ridley: no parameter.
+The placement answer gives both rosters, the resulting stage, colours, music and draw
+count, or refuses the population as a whole. `ActorsLeave` releases the old occupants and
+`ActorsArrive` installs the placed actors (`PopulationPlaced`). The next frame reads that
+roster for `ActorsTakeTurns`.
+
+Each `actors::PopulationEntry` has a place and an `actors::ActorFamily`. The entries
+used by the station roster are
+
+- `Door` with its facing, `RidleyDoor`, `ShaftDoor`, or `GetawayWall` with its side.
+- `ShaftOverlay`, which is separate from the shaft door.
+- `Vent` with a facing of `Down`, `Left`, `Right` or `Up`, or a mount of `ShaftLeft`
+  or `ShaftRight` on the shaft's turning wall.
+- `Ridley`, which needs no parameter.
 
 The family's colours, as content gives them, each with its owner: the doors' `Calm` and `Escape`
 colours, and his room's own colours for the baby and for his door. The owners are

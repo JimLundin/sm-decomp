@@ -1,59 +1,28 @@
-use core::fmt;
-
 use serde::{Deserialize, Serialize};
 use shared_random::RandomNumber;
 use sound::MusicRequest;
-use types::{Pair, Px};
+use types::{Pair, Px, Side};
 
 use crate::colour::ColourRun;
-use crate::population::entry::CeresEntry;
+use crate::vent::VentMount;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Species(pub u16);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ActorFamily {
-    Ceres(CeresEntry),
-    Supplementary(SupplementaryEntry),
-    Other(Species),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum SupplementaryEntry {
+    Door(Side),
+    RidleyDoor,
+    ShaftDoor,
+    GetawayWall(Side),
+    ShaftOverlay,
+    Vent(VentMount),
+    Ridley,
     Shutter,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct SupplementaryRefused {
-    pub family: SupplementaryEntry,
-}
-
-impl fmt::Display for SupplementaryRefused {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "the population holds more {:?} entries than their slots",
-            self.family
-        )
-    }
-}
-
-impl ActorFamily {
-    #[must_use]
-    pub(super) const fn ceres(self) -> Option<CeresEntry> {
-        match self {
-            Self::Ceres(entry) => Some(entry),
-            Self::Supplementary(_) | Self::Other(_) => None,
-        }
-    }
-
-    #[must_use]
-    pub(super) const fn supplementary(self) -> Option<SupplementaryEntry> {
-        match self {
-            Self::Supplementary(entry) => Some(entry),
-            Self::Ceres(_) | Self::Other(_) => None,
-        }
-    }
+    Other {
+        species: Species,
+        parameters: [u16; 2],
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -66,26 +35,6 @@ pub struct PopulationEntry {
 pub struct Population {
     pub entries: Vec<PopulationEntry>,
     pub random: RandomNumber,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct FamilyEntry<E> {
-    pub entry: E,
-    pub place: Pair<Px>,
-}
-
-impl Population {
-    pub(super) fn entries_of<E>(
-        &self,
-        family: fn(ActorFamily) -> Option<E>,
-    ) -> impl Iterator<Item = FamilyEntry<E>> {
-        self.entries.iter().filter_map(move |given| {
-            family(given.family).map(|entry| FamilyEntry {
-                entry,
-                place: given.place,
-            })
-        })
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

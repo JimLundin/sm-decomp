@@ -397,7 +397,7 @@ fn check_placement(
         .ok_or_else(unknown)?;
     let _ = view;
     let population = actors::Population {
-        entries: game::content::loader::population(version),
+        entries: version.population.clone(),
         random: placed_random.number,
     };
     let colours = game::content::loader::ceres_colours(&rooms.actors);

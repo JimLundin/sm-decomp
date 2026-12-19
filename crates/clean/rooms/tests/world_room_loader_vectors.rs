@@ -5,7 +5,7 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use actors::bosses::ridley::outcome::CeresDefeat;
-use actors::population::entry::{CeresEntry, DoorEntry, VentMount};
+use actors::vent::VentMount;
 use actors::vent::puff::VentFacing;
 use actors::{
     ActorFamily, ColourRun, FamiliesAnswer, Population, PopulationEntry, PopulationReply, Species,
@@ -522,13 +522,16 @@ fn species(name: &str) -> Species {
 
 fn family(name: &str) -> ActorFamily {
     match name {
-        "Vent" => ActorFamily::Ceres(CeresEntry::Vent(VentMount::Facing(VentFacing::Up))),
-        "Drone" => ActorFamily::Ceres(CeresEntry::Door(DoorEntry::Door(Side::Left))),
-        "Hatch" => ActorFamily::Ceres(CeresEntry::Door(DoorEntry::Door(Side::Right))),
-        "Lamp" => ActorFamily::Ceres(CeresEntry::Door(DoorEntry::ShaftDoor)),
-        "Wisp" => ActorFamily::Ceres(CeresEntry::Vent(VentMount::ShaftLeft)),
-        "Flare" => ActorFamily::Ceres(CeresEntry::Door(DoorEntry::RidleyDoor)),
-        other => ActorFamily::Other(species(other)),
+        "Vent" => ActorFamily::Vent(VentMount::Facing(VentFacing::Up)),
+        "Drone" => ActorFamily::Door(Side::Left),
+        "Hatch" => ActorFamily::Door(Side::Right),
+        "Lamp" => ActorFamily::ShaftDoor,
+        "Wisp" => ActorFamily::Vent(VentMount::ShaftLeft),
+        "Flare" => ActorFamily::RidleyDoor,
+        other => ActorFamily::Other {
+            species: species(other),
+            parameters: [0, 0],
+        },
     }
 }
 

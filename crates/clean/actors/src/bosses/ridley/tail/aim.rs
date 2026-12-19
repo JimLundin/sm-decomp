@@ -16,12 +16,12 @@ const FORBIDDEN_START: u16 = 24;
 const FORBIDDEN_END: u16 = 232;
 
 #[derive(Clone, Copy)]
-pub struct CeresAim {
+pub struct TailAim {
     pub phase: RidleyPhase,
     pub random: u16,
 }
 
-impl CeresAim {
+impl TailAim {
     pub fn mark(self, ridley: Pair<Px>, previous_root: Pair<Px>, her: Pair<Px>) -> Option<u16> {
         if !matches!(
             self.phase,

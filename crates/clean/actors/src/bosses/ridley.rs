@@ -41,7 +41,7 @@ use crate::bosses::ridley::phase::{
     FlightPhase, PhaseRun, PhaseStep, RidleyPassage, RidleyPhase, RoarSound,
 };
 use crate::bosses::ridley::roar::RidleyLook;
-use crate::bosses::ridley::tail::aim::CeresAim;
+use crate::bosses::ridley::tail::aim::TailAim;
 use crate::bosses::ridley::tail::flight::{FlightTail, TAIL_SEGMENTS, TailSwish};
 use crate::bosses::ridley::tail::{TailCurl, place_at_rest, tail_hit};
 use crate::bosses::ridley::takeoff::{LIFT_OFF, TakeOffFigure, TakeOffStart, hopped};
@@ -391,7 +391,7 @@ impl CeresRidley {
         let mut tail = self.flight_tail();
         let swish = tail.run(
             (moved.position, curl),
-            CeresAim {
+            TailAim {
                 phase: steered.phase,
                 random,
             },

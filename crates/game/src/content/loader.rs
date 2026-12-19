@@ -1,8 +1,7 @@
 use std::collections::BTreeMap;
 
-use actors::population::entry::CeresEntry;
-use actors::population::placing::{CeresOwners, PopulationColourSets, RidleyRoomColours};
-use actors::{ActorFamily, PopulationEntry, Species};
+use actors::Species;
+use actors::population::placing::{PaletteOwners, PopulationColourSets, RidleyRoomColours};
 use data::assets::Rooms;
 use data::assets::actors::{Actors, FLYBY_TILE_ROW, GETAWAY_WALLS_TILE_ROW, SpriteRow};
 use data::assets::intro::RoomCells as IntroRooms;
@@ -149,7 +148,7 @@ pub fn ceres_colours(actors: &Actors) -> PopulationColourSets {
             baby: actors.ceres_ridley.baby.seen(),
             his_door: actors.ceres_ridley.door.seen(),
         },
-        owners: CeresOwners {
+        owners: PaletteOwners {
             doors: actor_number(SpriteRow::CERES_DOORS),
             his_door: actor_number(SpriteRow::RIDLEY_DOOR),
             baby: actor_number(SpriteRow::BABY),
@@ -304,7 +303,7 @@ fn version_plan(
                 owner: actor_owner(loaded.row),
             })
             .collect(),
-        population: population(version),
+        population: version.population.clone(),
         haze: match version.setup {
             world::RoomSetup::CeresHaze
             | world::RoomSetup::CeresHazeDoorShut { .. }
@@ -371,44 +370,6 @@ fn stand_in(cell: Cell, kind: BlockKind) -> Result<Placement, ContentFault> {
         return Err(ContentFault::Geometry);
     };
     Ok(Placement::StandIn { cell, way, reach })
-}
-
-#[must_use]
-pub fn population(version: &world::Version) -> Vec<PopulationEntry> {
-    let doors = version.ceres_doors.iter().map(|door| {
-        (
-            door.slot,
-            ActorFamily::Ceres(CeresEntry::Door(door.kind)),
-            door.position,
-        )
-    });
-    let vents = version.ceres_vents.iter().map(|vent| {
-        (
-            vent.slot,
-            ActorFamily::Ceres(CeresEntry::Vent(vent.mount)),
-            vent.position,
-        )
-    });
-    let ridley = version.ceres_ridley.iter().map(|ridley| {
-        (
-            ridley.slot,
-            ActorFamily::Ceres(CeresEntry::Ridley),
-            ridley.position,
-        )
-    });
-    let others = version.other_actors.iter().map(|other| {
-        (
-            other.slot,
-            ActorFamily::Other(Species(other.species.0)),
-            other.position,
-        )
-    });
-    let mut slotted: Vec<_> = doors.chain(vents).chain(ridley).chain(others).collect();
-    slotted.sort_by_key(|&(slot, _, _)| slot);
-    slotted
-        .into_iter()
-        .map(|(_, family, place)| PopulationEntry { family, place })
-        .collect()
 }
 
 pub fn cells(

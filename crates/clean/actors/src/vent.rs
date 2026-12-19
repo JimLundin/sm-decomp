@@ -14,6 +14,13 @@ use crate::population::rules::Rules;
 use crate::vent::puff::{Puff, PuffFigure, VentFacing};
 use crate::vent::reach::Reach;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum VentMount {
+    Facing(VentFacing),
+    ShaftLeft,
+    ShaftRight,
+}
+
 const FIRST_PUFF_WAITS: u8 = 32;
 const LONGEST_FIRST_PUFF_WAIT: u16 = 32;
 const WINDOW_LEFT: Px = Wrapping(8);

@@ -160,7 +160,7 @@ pub struct GetawayEffects {
     pub view: GetawayView,
 }
 
-pub fn step(
+pub(super) fn step(
     state: GetawayState,
     finished: GameFrames,
     content: &FlybyContent,

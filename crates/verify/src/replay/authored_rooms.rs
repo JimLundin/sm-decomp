@@ -73,10 +73,7 @@ fn authored_room(width: u16, height: u16) -> (Rooms, world::Room) {
         enemies: Vec::new(),
         starting_enemy_tiles: Vec::new(),
         door_enemy_tiles: Vec::new(),
-        ceres_doors: Vec::new(),
-        ceres_ridley: None,
-        ceres_vents: Vec::new(),
-        other_actors: Vec::new(),
+        population: Vec::new(),
         setup: RoomSetup::Nothing,
     };
     let source = world::Room {

@@ -2,15 +2,15 @@
 
 use core::num::Wrapping;
 
-use actors::population::entry::{CeresEntry, DoorEntry, VentMount};
-use actors::population::placing::{CeresOwners, PopulationColourSets, RidleyRoomColours};
+use actors::population::placing::{PaletteOwners, PopulationColourSets, RidleyRoomColours};
 use actors::population::roster::{HerPresence, StationActors, StationProgress};
 use actors::population::stage::{ColourSet, Stage};
 use actors::shutter::ShutterState;
+use actors::vent::VentMount;
 use actors::vent::puff::VentFacing;
 use actors::{
     ActorFamily, Population, PopulationEntry, Species, SupplementaryActor, SupplementaryActors,
-    SupplementaryEntry, SupplementaryTurn, answer_population,
+    SupplementaryTurn, answer_population,
 };
 use enum_map::enum_map;
 use render::{ActorOwner, SeenColours};
@@ -27,7 +27,7 @@ const PLACE: Pair<Px> = Pair {
     x: Wrapping(0x80),
     y: Wrapping(0x60),
 };
-const SHUTTER: ActorFamily = ActorFamily::Supplementary(SupplementaryEntry::Shutter);
+const SHUTTER: ActorFamily = ActorFamily::Shutter;
 const STATION_SLOTS: usize = 32;
 const CALM: StationProgress = StationProgress {
     stage: Stage::Calm,
@@ -315,7 +315,7 @@ fn colour_sets() -> PopulationColourSets {
             baby: SeenColours::BLACK,
             his_door: SeenColours::BLACK,
         },
-        owners: CeresOwners {
+        owners: PaletteOwners {
             doors: ActorOwner(0),
             his_door: ActorOwner(1),
             baby: ActorOwner(2),
@@ -342,8 +342,8 @@ fn mixed(families: &[ActorFamily]) -> Population {
 
 #[test]
 fn a_shutter_leaves_the_ceres_entries_their_order_and_capacity() {
-    let door = ActorFamily::Ceres(CeresEntry::Door(DoorEntry::Door(Side::Left)));
-    let vent = ActorFamily::Ceres(CeresEntry::Vent(VentMount::Facing(VentFacing::Down)));
+    let door = ActorFamily::Door(Side::Left);
+    let vent = ActorFamily::Vent(VentMount::Facing(VentFacing::Down));
     let mut families = vec![door; STATION_SLOTS];
     families[1] = vent;
     let without = mixed(&families);
@@ -371,7 +371,7 @@ fn a_shutter_leaves_the_ceres_entries_their_order_and_capacity() {
 
 #[test]
 fn admission_returns_both_rosters_or_refuses_the_population() {
-    let door = ActorFamily::Ceres(CeresEntry::Door(DoorEntry::Door(Side::Left)));
+    let door = ActorFamily::Door(Side::Left);
     let sets = colour_sets();
     let (live, _) = answer_population(&mixed(&[door, SHUTTER]), CALM, &sets)
         .expect("both families admit their entries");
@@ -392,8 +392,11 @@ fn admission_returns_both_rosters_or_refuses_the_population() {
 
 #[test]
 fn an_unknown_entry_stays_inert_beside_the_supplementary_roster() {
-    let door = ActorFamily::Ceres(CeresEntry::Door(DoorEntry::Door(Side::Left)));
-    let other = ActorFamily::Other(Species(0x0007));
+    let door = ActorFamily::Door(Side::Left);
+    let other = ActorFamily::Other {
+        species: Species(0x0007),
+        parameters: [0, 0],
+    };
     let without = mixed(&[door, SHUTTER]);
     let with = mixed(&[other, door, other, SHUTTER, other]);
     let sets = colour_sets();
