@@ -14,7 +14,7 @@ use effects::haze::HazeColour;
 use enum_map::EnumMap;
 use render::{
     ActorOwner, ActorSet, Colour, ColourOwner, OwnerSets, PALETTE_SLOTS, Palette, Palettes,
-    ROW_COLOURS, RowColours, SeenColours, SpriteSet, TileColours,
+    ROW_COLOURS, RowColours, SeenColours, SpriteSet, TileColours, TileSet,
 };
 use rooms::doors::{DoorCell, DoorRule, Phase, RoomLoadCompletion, RoomMusic};
 use rooms::intro_rooms::state::{CollisionGrid, DemoPad, GridSize, IntroActor, RoomStart};
@@ -93,6 +93,13 @@ struct Before {
     haze_setup: Option<HazeSetupRecord>,
     population_work_starts: Option<u16>,
     family_placement_requests: Option<Vec<String>>,
+    family_reply_set: Option<FamilyReplySet>,
+}
+
+#[derive(Deserialize, Clone, Copy)]
+enum FamilyReplySet {
+    Tile,
+    Sprite,
 }
 
 #[derive(Deserialize)]
@@ -126,6 +133,7 @@ struct After {
     music: Option<MusicRecord>,
     heading: Option<ColoursRecord>,
     showing: Option<ColoursRecord>,
+    palette_rows: Option<PaletteRows>,
     haze: Option<HazeRecord>,
     placement_requests: Option<Vec<String>>,
 }
@@ -229,6 +237,15 @@ enum ColoursRecord {
 enum RowRecord {
     One(String),
     Layers(Vec<String>),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PaletteRows {
+    target_tile: [u16; ROW_COLOURS],
+    target_sprite: [u16; ROW_COLOURS],
+    current_tile: [u16; ROW_COLOURS],
+    current_sprite: [u16; ROW_COLOURS],
 }
 
 const OLD: &str = "Old";
@@ -442,6 +459,40 @@ fn owner_sets() -> OwnerSets {
             .collect(),
     }
 }
+
+const FAMILY_TILE_ROW: usize = 1;
+const FAMILY_SPRITE_ROW: usize = 9;
+
+fn fixture_colours<const N: usize>(first: u16) -> [Colour; N] {
+    core::array::from_fn(|index| {
+        let bits = first.strict_add(u16::try_from(index).unwrap());
+        Colour::new(bits).unwrap()
+    })
+}
+
+fn family_reply_fixture(
+    sets: &mut OwnerSets,
+    palettes: &mut Palettes,
+    reply_set: FamilyReplySet,
+) -> ColourRun {
+    let (current, _) = palettes.current.0.as_chunks_mut::<ROW_COLOURS>();
+    current[FAMILY_TILE_ROW] = fixture_colours(11_000);
+    current[FAMILY_SPRITE_ROW] = fixture_colours(12_000);
+    let (target, _) = palettes.target.0.as_chunks_mut::<ROW_COLOURS>();
+    target[FAMILY_TILE_ROW] = fixture_colours(13_000);
+    target[FAMILY_SPRITE_ROW] = fixture_colours(13_100);
+
+    let owner = ActorOwner(u16::try_from(sets.actors_by_number.len()).unwrap());
+    sets.actors_by_number.push(match reply_set {
+        FamilyReplySet::Tile => ActorSet::Tile(TileSet::new(D_SET).unwrap()),
+        FamilyReplySet::Sprite => ActorSet::Sprite(SpriteSet::new(D_SET).unwrap()),
+    });
+    ColourRun {
+        over: ColourOwner::Actor(owner),
+        colours: fixture_colours::<3>(16_001).to_vec(),
+    }
+}
+
 const STEEL: TilesetId = TilesetId(1);
 const RUST: TilesetId = TilesetId(2);
 const GLASS: TilesetId = TilesetId(3);
@@ -1312,7 +1363,10 @@ fn run(vector: &Vector, content: &LoaderContent) -> Outcome {
         assert_eq!(load.done, FlashbackLoadProgress::Placed);
         return outcome;
     }
-    let sets = owner_sets();
+    let mut sets = owner_sets();
+    let family_reply = before
+        .family_reply_set
+        .map(|set| family_reply_fixture(&mut sets, &mut outcome.owners.palettes, set));
     let run = run_of(before);
     let turn = LoadTurn {
         load: load_of(before),
@@ -1323,6 +1377,18 @@ fn run(vector: &Vector, content: &LoaderContent) -> Outcome {
     let music = placement_requests(before.family_placement_requests.as_deref());
     let haze_colour = rooms::ceres_setup::haze_colour(CeresDefeat::MainBoss.outcome(&run.defeated));
     match turn.run(&mut outcome.owners.play_room(), haze_colour, |population| {
+        if let Some(reply) = family_reply {
+            assert!(
+                matches!(population.entries.as_slice(), [entry] if entry.family == family("Drone")),
+                "{}: expected one Drone in the family request",
+                vector.id
+            );
+            return FamiliesAnswer::Reply(PopulationReply {
+                colours: vec![reply],
+                draws: 0,
+                music,
+            });
+        }
         families_answer(population, music)
     }) {
         Ok(RoomLoadOutput { events, completion }) => {
@@ -1832,6 +1898,40 @@ fn check_colours(after: &After, outcome: &Outcome, content: &LoaderContent, foun
             found.check(&format!("{name} {key}"), expected, actual);
         }
     }
+    if let Some(rows) = &after.palette_rows {
+        check_palette_rows(rows, palettes, found);
+    }
+}
+
+fn check_palette_rows(rows: &PaletteRows, palettes: &Palettes, found: &mut Found) {
+    let (target, _) = palettes.target.0.as_chunks::<ROW_COLOURS>();
+    let (current, _) = palettes.current.0.as_chunks::<ROW_COLOURS>();
+    for (field, expected, actual) in [
+        ("target_tile", &rows.target_tile, &target[FAMILY_TILE_ROW]),
+        (
+            "target_sprite",
+            &rows.target_sprite,
+            &target[FAMILY_SPRITE_ROW],
+        ),
+        (
+            "current_tile",
+            &rows.current_tile,
+            &current[FAMILY_TILE_ROW],
+        ),
+        (
+            "current_sprite",
+            &rows.current_sprite,
+            &current[FAMILY_SPRITE_ROW],
+        ),
+    ] {
+        for (index, (&expected, &actual)) in expected.iter().zip(actual).enumerate() {
+            found.check(
+                &format!("{field}[{index}]"),
+                expected.to_string(),
+                actual.bits().to_string(),
+            );
+        }
+    }
 }
 
 fn haze_now(outcome: &Outcome) -> Vec<HazeColour> {
@@ -1857,6 +1957,15 @@ fn check_haze(after: &After, outcome: &Outcome, found: &mut Found) {
 }
 
 fn vector_content<'c>(vector: &Vector, content: &'c LoaderContent) -> Cow<'c, LoaderContent> {
+    if vector.before.family_reply_set.is_some() {
+        let mut plans = (**content).clone();
+        let steel = plans.tilesets.get_mut(&STEEL).unwrap();
+        steel.colours.0[FAMILY_TILE_ROW] = RowColours(fixture_colours(14_000));
+        plans
+            .species
+            .insert(species("Drone"), SeenColours(fixture_colours(15_000)));
+        return Cow::Owned(plans.prepare());
+    }
     let Some(setup) = &vector.before.haze_setup else {
         return Cow::Borrowed(content);
     };

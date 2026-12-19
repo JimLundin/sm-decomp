@@ -591,3 +591,34 @@ source = "constructed"
 entries = ["RoomLoadSetsUp"]
 before = { kind = "Passage", doorway = "IntoHazy", defeated = ["CeresRidley"], haze_setup = { places_haze = false, seal_top = [4, 3] } }
 after = { haze = "none", sealed = [[4, 3], [4, 4], [4, 5], [4, 6]], door_placement = "Pending" }
+
+
+[[vector]]
+id = "RL-family-tile-set"
+source = "constructed"
+entries = ["RoomLoadColours", "RoomLoadFetchesTiles", "RoomLoadPlacesActors"]
+before = { kind = "Start", room = "Hall", entrance = { place = 1 }, preface = "Ready", family_reply_set = "Tile" }
+
+[vector.after]
+version = "Calm"
+
+[vector.after.palette_rows]
+target_tile = [14000, 16001, 16002, 16003, 14004, 14005, 14006, 14007, 14008, 14009, 14010, 14011, 14012, 14013, 14014, 14015]
+target_sprite = [13100, 15000, 15001, 15002, 15003, 15004, 15005, 15006, 15007, 15008, 15009, 15010, 15011, 15012, 15013, 15014]
+current_tile = [11000, 11001, 11002, 11003, 11004, 11005, 11006, 11007, 11008, 11009, 11010, 11011, 11012, 11013, 11014, 11015]
+current_sprite = [12000, 12001, 12002, 12003, 12004, 12005, 12006, 12007, 12008, 12009, 12010, 12011, 12012, 12013, 12014, 12015]
+
+[[vector]]
+id = "RL-family-sprite-set-control"
+source = "constructed"
+entries = ["RoomLoadColours", "RoomLoadFetchesTiles", "RoomLoadPlacesActors"]
+before = { kind = "Start", room = "Hall", entrance = { place = 1 }, preface = "Ready", family_reply_set = "Sprite" }
+
+[vector.after]
+version = "Calm"
+
+[vector.after.palette_rows]
+target_tile = [14000, 14001, 14002, 14003, 14004, 14005, 14006, 14007, 14008, 14009, 14010, 14011, 14012, 14013, 14014, 14015]
+target_sprite = [13100, 16001, 16002, 16003, 15003, 15004, 15005, 15006, 15007, 15008, 15009, 15010, 15011, 15012, 15013, 15014]
+current_tile = [11000, 11001, 11002, 11003, 11004, 11005, 11006, 11007, 11008, 11009, 11010, 11011, 11012, 11013, 11014, 11015]
+current_sprite = [12000, 12001, 12002, 12003, 12004, 12005, 12006, 12007, 12008, 12009, 12010, 12011, 12012, 12013, 12014, 12015]
