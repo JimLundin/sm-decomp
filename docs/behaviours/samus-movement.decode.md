@@ -569,6 +569,10 @@ The riding handler at `$90:E8EC` skips ordinary pose choice. A changing body can
 its moves at `$90:A61C` and `$90:A640`. A wall jump checks the Jump let-go on the rise at
 `$90:A734`, `$90:8FB3` and `$90:8FDC`. The spin equipment selection at `$91:F624` can
 leave the same pose after an attempted handoff.
+[EquippedSuitAndSpin](samus-equipment.decode.md#equippedsuitandspin-sources-and-mappings)
+records the selection sources.
+`TouchdownRequests` reads the prior selected sprite. The sprite projection uses the new action
+and facing.
 
 Use [the vectors](../../scenarios/vectors/samus-movement.toml) for individual pad, equipment,
 world and pose inputs. The [played runs](../../scenarios/replay/movie-progress.toml) give the

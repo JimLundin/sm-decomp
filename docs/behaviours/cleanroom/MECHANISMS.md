@@ -117,6 +117,7 @@ bounded_end_steps! {
 | `actors::slots` | stable occupied slots, ordered arrivals and turns, and population replacement | a family gives capacity and orders, and supplies the state and arrivals from each turn as rows of [actor slots](../actor-slots.md) | enemy-interactions |
 | `types::quake` | a quake's kind and length: its size, reach and direction, and how many frames it shakes | a quake request: its size, reach, direction and length | boss-ceres-ridley, world-quake |
 | `types::play_time` (root) | `PlayTime`: hours, minutes, seconds and frames of play | when the clock runs | play-time, save-files |
+| `types::suit` | the suit selected by the items Samus has switched on | which suits are equipped and which takes precedence | samus-equipment, samus-movement, samus-appearance, world-room-loader |
 | `types::whole_energy` (root) | `WholeEnergy`: whole units of her energy, a hit's worth, a capacity | an amount of energy | interface-hud, samus-appearance, samus-health, screens-departure |
 | `types::supplies` | stock counts and capacities, ammunition keys, reserve mode, and selectable items | which supplies a player holds and what each action does with them | interface-hud, save-files, samus-appearance, samus-intro-entry, screens-blackout, world-intro-rooms |
 | `types::button` (root) | the pad's buttons, each a set of one, joined by their bits | the buttons an action reads | samus-movement, screens-file-select, screens-intro, screens-options, screens-title |

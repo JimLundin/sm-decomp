@@ -1867,11 +1867,11 @@ steps = [
 # A recorded witness observes both complete banks privately; substitute the invented patterns
 # for the unexported colours and the supplied valid pose for geometry.
 # The recorded admission and sequence quantities are checked at the frame's opportunity.
-# A history reads two of the frame's inputs (spec §1.3): pose_after, her pose as the frame
-# ends, whose action is the recorded one, and items (default none: the screw attack switched
-# off). The shared observations are the palette opportunity's own, for a Power suit in
-# standard room colours, with absent surfaces, a dormant tether and no active colour effects.
-# Its optional "observed" table replaces named shared observations (each key already present).
+# A history gives pose_after, her pose as the frame ends, and items, which default to none.
+# The shared observations describe completed Power selection, standard room colours,
+# absent surfaces, a dormant grapple and no active colour effects. The pulse takes its
+# independent pulse_suit, which defaults to Power. Either suit reading can be "Unavailable".
+# The optional "observed" table replaces named observations.
 # palettes names the banks' fixtures before the frame. Each optional palette_updates item is a
 # change another producer makes to one bank in the same frame; after the frame each bank holds
 # its latest colours.
@@ -1885,7 +1885,7 @@ steps = [
 # applies nothing.
 
 [ordinary_dry_colours.observations]
-suit = "Power"
+completed_suit = "Power"
 room_colours = "Standard"
 water_present = false
 lava_present = false
@@ -1906,9 +1906,8 @@ different_target = 4
 [[ordinary_dry_colours.history]]
 id = "R-ordinary-run-colours"
 source = "opening:0"
-# Observed: all shared observations above, including Running action, current suit and
-# all admitted neighbour facts. Also observed: before and after metadata, applications,
-# and unchanged colours at every slot of both banks.
+# Observed are the Running action, completed suit selection, other reset facts,
+# before and after metadata, applications and unchanged colours at every slot of both banks.
 # Invented: the pose's detail apart from its Running action, and the palette fixtures.
 entries = ["OrdinaryDryColours"]
 pose_after = "Upright Running Left Forward Striding"
@@ -1922,6 +1921,17 @@ id = "C-ordinary-stale"
 source = "constructed"
 entries = ["OrdinaryDryColours"]
 pose_after = "Upright Running Left Forward Striding"
+before = { visor_delay = 19, visor_step = 2, charge_glow_position = 4 }
+after = { visor_delay = 1, visor_step = 3, charge_glow_position = 0 }
+palettes = ["current", "target"]
+applications = 1
+
+[[ordinary_dry_colours.history]]
+id = "C-ordinary-pulse-suit-unreadable"
+source = "constructed"
+entries = ["OrdinaryDryColours"]
+pose_after = "Upright Running Left Forward Striding"
+observed = { completed_suit = "Power", pulse_suit = "Unavailable" }
 before = { visor_delay = 19, visor_step = 2, charge_glow_position = 4 }
 after = { visor_delay = 1, visor_step = 3, charge_glow_position = 0 }
 palettes = ["current", "target"]
@@ -2136,8 +2146,8 @@ replacements = [
     { pose_after = "Upright WallJumping Left Forward" },
     { pose_after = "Crouched Still Left Forward" },
     { pose_after = "Ball Still Left Forward" },
-    { suit = "Gravity" },
-    { suit = "Varia" },
+    { completed_suit = "Gravity" },
+    { completed_suit = "Varia" },
     { room_colours = "RedBackground" },
     { room_colours = "OrangeBackground" },
     { water_present = true },
@@ -2160,7 +2170,7 @@ applications = 0
 replacements = [
     { items = ["ScrewAttack"] },
     { items = ["ScrewAttack"], pose_after = "Upright Spinning Right Forward ScrewAttack" },
-    { suit = "Varia" },
+    { completed_suit = "Varia" },
     { room_colours = "OrangeBackground" },
     { water_present = true },
     { grapple = "Busy" },
@@ -2176,6 +2186,7 @@ based_on = "C-ordinary-stale"
 outcome = "Unrecognized"
 applications = 0
 replacements = [
+    { completed_suit = "Unavailable" },
     { room_colours = "Unavailable" },
     { grapple = "Unavailable" },
 ]
@@ -2188,17 +2199,16 @@ replacements = [
 # before.count, the hurt count as the frame starts (0 to 59); energy_fell, whether her energy as
 # the frame leaves Health is below the energy her drawing keeps as her normal drawing finds it
 # ([[drawn_energy]] below gives that energy); push_started, samus-movement's PushStarts
-# this frame; cinematic (default false); pose_after (default upright Running) and items (default
-# none), as the histories above give them; grapple (default "Dormant"). Colours are invented: the row's colours before the
-# frame are fixture "before"; her hurt colours fixture "hurt", her Power suit's "suit", the
-# cinematic's grey colours "grey", each 16 distinguishable colours. after.count; after.row, the
-# fixture her row of the current colours holds after the frame ("before" when left as it is);
-# the target colours are unchanged in every case; after.sounds, the requests in order.
-# unavailable (default none): the palette opportunity's facts it can't read, of "suit",
-# "grapple" (the pulse's own two), "room_colours", "levels" and "effects" (the reset's, §11.2);
-# outcome (default "Pulsed"): "Unrecognized" where the frame is outside what HurtColours decides,
-# its after then the count and row as they were. The suit and grapple are the palette
-# opportunity's one supply of each, which the reset reads too.
+# this frame. cinematic defaults to false. pose_after defaults to upright Running with the
+# Plain sprite, items to none and grapple to "Dormant".
+# completed_suit and pulse_suit are independent readings. Each defaults to "Power" and can
+# be "Unavailable". The reset and pulse share the grapple observation.
+# Invented fixtures have colours [red, i, 0] for i from 0 to 15. The red levels are 1 for
+# "before", 2 for "hurt", 3 for "suit" (Power), 4 for "grey", 5 for "varia" and 6 for "gravity".
+# after gives the count, current row fixture and sound offers in order. after.allowances,
+# when present, gives the queue allowance for each offer. Target colours stay as they were.
+# unavailable lists other unreadable facts from "grapple", "room_colours", "levels" and "effects".
+# outcome defaults to "Pulsed". An "Unrecognized" pulse leaves the count and row as they were.
 # The recorded ones are chain-any-0006-E0B5's first hit (record N is the state before frame N+1);
 # its other four hits give the same counts and colours at the same offsets from the hit.
 
@@ -2222,6 +2232,30 @@ energy_fell = false
 push_started = false
 pose_after = { body = "Upright", action = "Recoiling" }
 after = { count = 3, row = "suit", sounds = ["Hurt"] }
+
+[[hurt_colours]]
+id = "C-hurt-pulse-varia"
+source = "constructed"
+entries = ["HurtColours"]
+parts = ["movement", "palette", "drawing"]
+before = { count = 2 }
+energy_fell = false
+push_started = false
+completed_suit = "Power"
+pulse_suit = "Varia"
+after = { count = 3, row = "varia", sounds = ["Hurt"] }
+
+[[hurt_colours]]
+id = "C-hurt-pulse-gravity"
+source = "constructed"
+entries = ["HurtColours"]
+parts = ["movement", "palette", "drawing"]
+before = { count = 2 }
+energy_fell = false
+push_started = false
+completed_suit = "Power"
+pulse_suit = "Gravity"
+after = { count = 3, row = "gravity", sounds = ["Hurt"] }
 
 [[hurt_colours]]
 id = "RH3"
@@ -2286,6 +2320,19 @@ energy_fell = false
 push_started = false
 pose_after = { body = "Upright", action = "Spinning" }
 after = { count = 40, row = "before", sounds = ["PlainSpin"] }
+
+# The active pose is a plain spin with Screw Attack switched on.
+[[hurt_colours]]
+id = "C-hurt-restart-equipped"
+source = "constructed"
+entries = ["HurtColours"]
+parts = ["movement", "palette", "drawing"]
+before = { count = 39 }
+energy_fell = false
+push_started = false
+pose_after = { body = "Upright", action = "Spinning" }
+items = ["ScrewAttack"]
+after = { count = 40, row = "before", sounds = ["ScrewAttack"], allowances = [6] }
 
 [[hurt_colours]]
 id = "C-hurt-pushed-again"
@@ -2486,6 +2533,7 @@ parts = ["movement", "palette", "drawing"]
 before = { count = 3 }
 energy_fell = false
 push_started = false
+completed_suit = "Unavailable"
 unavailable = ["room_colours", "levels", "effects"]
 after = { count = 4, row = "hurt", sounds = [] }
 
@@ -2499,7 +2547,7 @@ parts = ["movement", "palette", "drawing"]
 before = { count = 2 }
 energy_fell = false
 push_started = false
-unavailable = ["suit"]
+pulse_suit = "Unavailable"
 outcome = "Unrecognized"
 after = { count = 2, row = "before", sounds = [] }
 
@@ -2514,7 +2562,7 @@ before = { count = 2 }
 energy_fell = false
 push_started = false
 cinematic = true
-unavailable = ["suit"]
+pulse_suit = "Unavailable"
 after = { count = 3, row = "grey", sounds = [] }
 
 # the grapple's activity unreadable as the count reaches 40: outside what HurtColours decides

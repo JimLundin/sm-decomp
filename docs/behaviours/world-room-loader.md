@@ -1,6 +1,6 @@
 # The room loader: one mechanism for every room load
 
-Mechanisms: render::palette, types::room_cell
+Mechanisms: render::palette, types::room_cell, types::suit
 
 Vectors: [world-room-loader.toml](../../scenarios/vectors/world-room-loader.toml).
 
@@ -54,6 +54,10 @@ the intro rooms and the landing load, whose load sequences become its rows (§5)
   loader gives it.
 - The carried run supplies version conditions and her switched-on beams and suit through
   `session::progress::Progress`.
+- The suit at the load opportunity is the `types::suit::Suit` through
+  [EquippedSuitAndSpin](samus-equipment.md#equippedsuitandspin).
+  The loader selects the `render::SeenColours` row from
+  the loader's content.
 - The room setup supplies an `effects::haze::HazeColour` for versions that place haze.
 - Actor placement returns the new population and an `actors::PopulationReply` with its colours,
   draw count and music requests. A missing answer means `FamilyUnsupported` (§4).
@@ -342,8 +346,9 @@ Listed alphabetically: the order is §3's and §6's.
   order [RL-colours-layered, RL-colours-overlap].
 - The same, then → each family's own colours, as the families' reply gives them, are laid over
   the owner each names, in the reply's order [RL-colours-layered, RL-colours-overlap].
-- The same, last → her suit's colours: the gravity suit's when switched on, else the varia
-  suit's when switched on, else the power suit's [RL-colours-overlap, RL-colours-suit,
+- The same, last → lay the colours for the suit selected by
+  [EquippedSuitAndSpin](samus-equipment.md#equippedsuitandspin)
+  over `render::palette::ColourOwner::Suit` [RL-colours-overlap, RL-colours-suit,
   RL-passage-whole].
 - A family replies with colours for an `Actor` whose set is a tile set → lay those colours
   over the tileset's goal colours for that set, starting at colour 1. Keep colour 0 and any

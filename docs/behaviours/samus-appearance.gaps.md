@@ -20,12 +20,13 @@ is a decode error. Each frame:
 - before samus-movement's step, the end her clip reaches and whether her spin has turned far are
   read from the State the frame starts with (`Ahead::of`);
 - samus-movement's step carries its whole `Outcome` (`samus_movement_bridge::step::Stepped`); on a hand-over
-  the pose change takes samus-movement's pose in the sprite her dress shows, as the handed-over
+  the pose change takes samus-movement's pose in the sprite her equipment selects,
+  as the handed-over
   pose (`samus_movement_bridge::step::next`, `pose::Asked`);
 - after the pose change, the update reads samus-movement's outputs (dashing after her moves, dash
   began and lost, handed over, heading down, vertical speed after her moves, the standing
   animation's restart, the readied wall jump; `samus_appearance_bridge::Moved`, which the harness reads
-  too), her energy at the frame's start and her items;
+  too), her animation energy and her items.
 
 Her ordinary body is the model's (§16, §17): `samus_appearance_bridge::body` gives it each
 figure's step pictures from the imported clips, and each of its draws reaches the sprite budget
@@ -35,10 +36,16 @@ Inputs the engine reads as observed, each with its timing unproved (#1000):
 
 - **The timed special suit colour** (`ProtectionFlicker`): the frame's special colour time
   activity, `$0A68` of the record as the frame begins, read on every played cut.
-- **The suit and the grapple** at her hurt colours: `$0A74` and `$0D32` of the record, read on
-  every played cut, at each connected step, intro room and front-end actor turn, and at the
-  early Map's seed. The decoder admits the Power suit and the dormant grapple alone. A front-end
-  turn whose record has neither refuses as `HurtNeighbours`.
+- **The suit and grapple at the hurt palette opportunity.** Played `room_inputs` supplies the
+  preceding cut's completed selection `$0A74` for the pulse and reads grapple activity in
+  `$0D32`. The decoder admits Power and dormant grapple. A front-end turn without a supplied
+  hurt observation refuses as `HurtNeighbours`. `ordinary_room` refuses upgraded suit items.
+  The original pulse chooses from the items switched on at its opportunity.
+  At `chain-any-0006-E0B5` cut 610, holding the completed selection at Power while equipping
+  Varia or both suits restores Varia or Gravity in the original. The scoped played proof
+  holds Power and leaves the live pulse read unproved. The ordinary dry rule needs its own
+  completed selection from the current opportunity. Its scoped replay retains the reviewed
+  Unsupported boundary. See [the controlled pulse](samus-equipment.decode.md#hurt-palette-source).
 - **The start slowdown at the reach** (`ElevatorReachStance`): the frame's liquid input, not
   one worked out for the standing pose. It is 0 in the dry elevator room.
 - **The room's air at a touchdown** (`TouchdownAtmosphere`): dry when the record has neither a
@@ -138,6 +145,17 @@ graphics. The timed Frame still needs the native floor and body-fit handoff at t
 CeresDoorOpening at cut 157 comes separately from the slot-one B8 run. The shared carried shot
 path offers it after the actual W1 fire opportunity.
 
+## Hurt spin restart
+
+At count 40 with dormant grapple, the original offers the cue for the active spin pose or
+the wall-jump clip's current section, with allowance 9. The model retains the equipped spin
+and allowance 6. A plain wall-jump section with Screw Attack switched on gives `PlainSpin`
+in the original and `ScrewAttack` in the model. With sound permitted and six to eight Samus
+cues waiting, the original can append the request and the retained offer leaves the queue
+as it was. The six native restarts at cuts 341, 410, 504, 550, 773 and 841 of `samus-screw-attack`
+all used the Screw Attack pose with its item switched on, so they agree on the cue.
+See [restart evidence](samus-equipment.decode.md#hurt-palette-source).
+
 ## Standing body during the shaft hold and fade
 
 Part 2's bounded elevator contract specifies the body picture and reserved tile strips
@@ -152,6 +170,11 @@ effects remain open.
 In the scoped Ceres tail, Drawing commits its energy history from each frame's Health, but no
 producer compares that history with the frame's energy for the hurt flash. The flash state,
 its readers and the visible flash stay outside the production scope.
+
+The moving played turn supplies the energy after the hit to both animation and normal
+drawing. The original's normal drawing reads after periodic loss. Any periodic loss between
+those opportunities that lowers whole energy distinguishes the readings. Supplying final
+drawing energy separately belongs to [Health's frame order](samus-health.md#order-that-matters).
 
 ## Samus's turns in the intro rooms
 

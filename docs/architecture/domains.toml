@@ -32,6 +32,10 @@ name = "audio-music-request"
 crate = "sound"
 
 [[model]]
+name = "samus-equipment"
+crate = "player"
+
+[[model]]
 name = "samus-movement"
 crate = "player"
 

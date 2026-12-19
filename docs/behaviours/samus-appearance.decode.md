@@ -88,7 +88,8 @@ with it runs no reader (`$90:E8DC`, `$90:E8D6`, `$90:E8D9`, RTL), save the demo'
 game state 8. Until the integrator takes them out, lockstep compares both words, so the RAM
 translation writes them from the frame's outputs: on a frame that
 handed over (`handed over`), `0A2C` the engine's pose id of the pose she took in the plain sprite
-(the end's own pose, before `HowSheIsDrawn` dresses it: chain-0232-D5A7 23 → 24 hands over 1Ah
+(the end's own pose, before `HowSheIsDrawn` selects the sprite:
+chain-0232-D5A7 23 → 24 hands over 1Ah
 and she shows 82h, the screw attack's) and `0A32` 3; on any other frame of hers FFFFh and 0; and
 on a frame hers doesn't run (a message box's, the frame it closes) as the last frame left them.
 Over the cache's cuts in the domain's poses: 341 hand-overs, 17,881 other frames and 3,512 carried
@@ -106,7 +107,7 @@ record N to the next `R` record):
 
 | Input | Decode |
 | --- | --- |
-| her pose, her pose after | `0A1C` at N and N+1, through the pose map (key and dress) |
+| her pose, her pose after | `0A1C` at N and N+1, through the pose map (pose and sprite) |
 | her clips, the paces | the importer (§The importer) |
 | energy | `09C2` at animation, after the main enemy routine's contact damage and before periodic damage. The cached comparison uses `09C2` at N when the cuts hold energy steady. See [Health's frame order](samus-health.decode.md#the-frames-order). |
 | items switched on | `09A2` at N+1: bits 2000h, 0200h, 0008h |
@@ -167,7 +168,7 @@ three boundary cases are from source execution.
 ## The importer: clips from the delay lists
 
 The importer (outside the clean room) turns the animation delay table `$91:B010` (one pointer per
-pose) into the spec's clips, keyed by the pose map's key and dress:
+pose) into the spec's clips, keyed by pose and sprite.
 
 | Original byte | Step | Size |
 | --- | --- | --- |
@@ -992,18 +993,20 @@ the hit's record, 3 the next, 40 at 38 records on, and 0 from 58 on.
 - **The pulse's own facts** (#1064, the integration's gap 1). With `0A48` above 0, `$91:D8A5`
   reads the cinematic flag `1F51` (count 2 at `$91:D8B8`, the even counts at `$91:D8EB`), the
   suit from `09A2` through Load Samus suit palette (`$91:D8F8` → `$91:DEBA`, bit 20h gravity,
-  bit 1 varia, `$91:DEC0..DECB`: §11.2's selection; even counts below 7 outside a cinematic),
+  bit 1 varia, `$91:DEC0..DECB`, even counts below 7 outside a cinematic),
   and at 28h (`$91:D911`) the grapple function `0D32`, then the movement type `0A1F` with it
   inactive. With the grapple inactive and no spin or wall jump at 28h it also reads the charge
   `0CD0` and shoot held (`$91:D929..D936`): the powered shot's hum coming back, out of scope
   (§12). In the intro the charge is 0 on every cut of the four intro rows, and
   `any-intro-2219`'s one pulse reaches 40 at cut 207 with it 0, so that read changes nothing
   there. The pulse reads none of the room's blend configuration `1982`, the FX and lava levels
-  `195E`/`1962` or the special palette type `0ACC`; those belong to the reset ahead of it
-  (`$91:D708..D71E`), which reads the same suit and grapple. The super special flags `0A4A` send
-  it to `$91:D954` instead, out of scope (§7). The game has no unreadable fact; an unreadable
-  one is an owner's or the harness's that couldn't be supplied, so the spec places the frame
-  outside the rule only where the pulse reads that fact on that count.
+  `195E`/`1962` or the special palette type `0ACC`. Those belong to the reset ahead of it
+  (`$91:D708..D71E`), which reads the completed selection `$0A74` (§11.2). The two rules
+  read the same grapple activity.
+  The [controlled pulse](samus-equipment.decode.md#hurt-palette-source)
+  at cut 610 distinguishes the two suit sources. The super special flags `0A4A` send the pulse to
+  `$91:D954` instead, outside scope (§7). An unreadable fact in the model means the owner or
+  harness could not supply it. It affects the pulse only on a count that reads it.
 - **Her hurt colours by part** (spec gate on #1064, re-gate R1). The original splits them over
   three parts. Her movement: a push sets `0A48` = 1 (`$91:ED63..ED66`, in Update Samus pose
   `$91:EB88`, from `$90:E745`). The palette opportunity: Handle Samus palette `$91:D6F7` →
@@ -1050,8 +1053,12 @@ The push's start, read here, is samus-movement §12's "push started" output (`$9
 Compared each frame: the hurt count and the 16 colours of her row of the current colours (and the
 shown colours, which equal them). The colours are content: the recorded vectors use invented
 fixtures, and 0006's hit windows are harness cases with the imported hurt and suit colours. The
-`Hurt` request is compared at the audio boundary (MODEL decision 37). The flicker while she is
-protected is drawing, not compared by the played run, and stays part 2's.
+`Hurt` request is compared at the audio boundary (MODEL decision 37). The split-suit vectors
+give independent completed and pulse observations. They compare the pulse's Varia and Gravity
+rows with the completed choice held at Power, and a successful dry reset with an unreadable
+pulse suit. A constructed restart compares the offered cue and its numeric allowance at the
+palette opportunity. The flicker while she is protected is drawing, not compared by the played
+run, and stays part 2's.
 
 ### The reference model
 
@@ -1059,8 +1066,12 @@ $TEMP/collab/knock-753/scratch/hurtmodel.py: HurtColours per frame over 0006 609
 hits and their counts to 0), seeded from each frame's starting record, the fall read from `09C2`
 and the push's start from `0A52`. 449 frames: model 449, do-nothing 154 (the count moves on most
 frames). `Hurt` is asked at 610, 706, 802, 898 and 994, the frame after each hit. No count reaches
-40 while she spins or charges in 0006, so the spin's sound again is constructed only
-(C-hurt-spin-again).
+40 while she spins or charges in 0006. The six
+[native Screw Attack restarts](samus-equipment.decode.md#hurt-palette-source) agree on the cue
+because active spin and equipment agree. The constructed
+C-hurt-restart-equipped distinguishes the retained cue source and allowance. The original
+follows `$91:D94C` to `$90:F41E` and offers at `$90:F459`, `$90:F462` or `$90:F46B`
+with allowance 9. [Bank 90](https://patrickjohnston.org/bank/90/#F41E)
 
 ### The energy her drawing keeps: records and reference model
 
@@ -1382,13 +1393,13 @@ perframe.py, misses.py, lean.py).
   input to `false`. The original reads `$0A68` at `$90:85F6`. It needs an observed input of the
   scoped case, `$0A68` from the records, timing unproved. Its producer is this domain's part 2
   colour effects (§7), which has no issue yet; #1000's fixed-input item carries it until then.
-- `HurtOpportunity::Observed { suit: Power, grapple: Dormant }` in played/samus.rs `turn`. The
-  suit is the suit selection §11.2 reads, from the equipment run-progress reports; game holds it
-  at Power because `ordinary_room` refuses the other suits. It needs an observed input of the
-  scoped case (the equipped suits, `$09A2` from the records, timing unproved), under #1000.
-  The grapple's producer is weapons-projectiles' grapple, which has no issue and no Ceres
-  case; it needs the same, the grapple state from the records with timing unproved, under
-  #1000.
+- The played `room_inputs` supplies the preceding cut's suit selection `$0A74` and grapple
+  activity `$0D32` via `suit_and_grapple`. `frame_inputs` feeds them to `PulseObservations`.
+  The decoder admits Power and dormant grapple. `ordinary_room` also refuses upgraded
+  suit items. The pulse's original live suit read and the dry rule's completed selection need
+  their own evidence at their opportunities.
+  [Appearance gaps](samus-appearance.gaps.md#the-engine-wiring) and
+  [controlled pulse](samus-equipment.decode.md#hurt-palette-source).
 - The `PLAYED` parts go to play_frame (#1025). The fight and shaft condition for a body drawing
   (`ordinary_fight_body`'s `Calm` with Ridley present, or the unlocked escape shaft) is scene
   composition, for #1008 and #1013.
