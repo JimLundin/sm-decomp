@@ -1,6 +1,7 @@
 use super::passage::{Passing, Timing};
 use super::{Content, Fault, Rules, ceres_doors, ridley, shaft, warning};
 use actors::actor::{ActorClock, Participation};
+use actors::ceres::ceres_progress::CeresDefeat;
 use actors::ceres::ceres_warning::WarningState;
 use actors::ceres::{
     ActorsFrame, CeresDoor, CeresRidley, FlybyRequests, FrameStart, HeadActor, Her, HerPresence,
@@ -17,6 +18,13 @@ use play::{
 use render::Palettes;
 use session::progress::Progress;
 use types::{Hit, Pair, Parts as _, Position};
+
+pub(super) fn progress_at(stage: Stage, progress: &Progress) -> StationProgress {
+    StationProgress {
+        stage,
+        ridley: CeresDefeat::MainBoss.outcome(&progress.defeated),
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FaultOwner {
@@ -408,10 +416,7 @@ impl super::State {
                 y: position.y.pixel(),
             },
             presence: running.her_presence(),
-            progress: StationProgress {
-                stage: station.stage,
-                ridley: progress.defeated[types::Area::Ceres][types::BossKind::MainBoss].into(),
-            },
+            progress: progress_at(station.stage, progress),
             shake_frames_left: self.quake.remaining().0,
             random: random.number.0,
             warning: warning_ready.into(),

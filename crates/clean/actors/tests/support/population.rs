@@ -299,14 +299,18 @@ impl PopulationVector {
                     place,
                 })
                 .collect(),
-            station: StationProgress {
-                stage: self.stage.stage(),
-                ridley: self.beaten.is_set().into(),
-            },
             random: RandomNumber(self.random),
         };
         let mut held = station_actors(&[], |&name| named_actor(name));
-        let placing = answer_population(&population, &mut held, &sets);
+        let placing = answer_population(
+            &population,
+            StationProgress {
+                stage: self.stage.stage(),
+                ridley: self.beaten.is_set().into(),
+            },
+            &mut held,
+            &sets,
+        );
         let placed: Vec<_> = placing.placed.iter().map(placed_row).collect();
         let stage = placing.station.stage;
         let (draws, reply, unsupported) = match &placing.answer {

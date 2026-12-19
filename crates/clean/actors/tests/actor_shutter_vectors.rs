@@ -126,7 +126,6 @@ fn population(shutters: usize) -> Population {
     };
     Population {
         entries: vec![shutter; shutters],
-        station: CALM,
         random: RandomNumber(0),
     }
 }
@@ -330,7 +329,6 @@ fn mixed(families: &[ActorFamily]) -> Population {
                 place: PLACE,
             })
             .collect(),
-        station: CALM,
         random: RandomNumber(0x1234),
     }
 }
@@ -343,8 +341,8 @@ fn a_shutter_leaves_the_ceres_entries_their_order_and_capacity() {
     let with = mixed(&[door, SHUTTER, vent, door]);
     let mut held_without = StationActors::empty();
     let mut held_with = StationActors::empty();
-    let ceres_without = answer_population(&without, &mut held_without, &colour_sets());
-    let ceres_with = answer_population(&with, &mut held_with, &colour_sets());
+    let ceres_without = answer_population(&without, CALM, &mut held_without, &colour_sets());
+    let ceres_with = answer_population(&with, CALM, &mut held_with, &colour_sets());
     assert_eq!(ceres_with, ceres_without);
     assert_eq!(held_with, held_without);
     let shutters = admit_supplementary(&with).expect("one Shutter is admitted");
@@ -361,8 +359,8 @@ fn an_unknown_entry_stays_inert_beside_the_supplementary_roster() {
     let with = mixed(&[other, door, other, SHUTTER, other]);
     let mut held_without = StationActors::empty();
     let mut held_with = StationActors::empty();
-    let ceres_without = answer_population(&without, &mut held_without, &colour_sets());
-    let ceres_with = answer_population(&with, &mut held_with, &colour_sets());
+    let ceres_without = answer_population(&without, CALM, &mut held_without, &colour_sets());
+    let ceres_with = answer_population(&with, CALM, &mut held_with, &colour_sets());
     assert_eq!(ceres_with, ceres_without);
     assert_eq!(held_with, held_without);
     assert_eq!(admit_supplementary(&with), admit_supplementary(&without));

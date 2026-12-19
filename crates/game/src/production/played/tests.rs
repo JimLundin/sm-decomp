@@ -1084,6 +1084,62 @@ fn ordinary_loading_distinguishes_empty_and_unknown_populations() {
     ));
 }
 
+#[test]
+fn room_loading_uses_ceres_defeat_before_placing_actors_or_haze() {
+    use crate::production::shaft_entry::Haze;
+    use rooms::loader::{HazePlacement, RoomId};
+    use types::{Area, BossKind};
+
+    let mut progress = Progress::default();
+    progress.defeated[Area::Brinstar][BossKind::MainBoss] = true;
+    progress.defeated[Area::Ceres][BossKind::MiniBoss] = true;
+    let ridley = actors::PopulationEntry {
+        family: actors::ActorFamily::Ceres(actors::ceres::CeresEntry::Ridley),
+        place: Pair {
+            x: Wrapping(80),
+            y: Wrapping(108),
+        },
+    };
+    let load = |area, haze, actor, progress| {
+        let (mut state, mut video, mut content) = supplementary_fixture(actor);
+        state.station.stage = Stage::Escape;
+        let plan = content
+            .loader
+            .rooms
+            .get_mut(&RoomId(state.passage.room.id.0))
+            .unwrap();
+        plan.area = area;
+        plan.usual.haze = haze;
+        state
+            .load_whole_at_seed(
+                (&mut video, clock(), progress),
+                types::DoorwayId(0),
+                (&content, &rules()),
+            )
+            .unwrap();
+        state
+    };
+
+    let placed = load(Area::Ceres, HazePlacement::Place, Some(ridley), &progress);
+    assert_eq!(placed.passage.room.entry.haze, Haze::Ordinary);
+    assert_eq!(placed.station.stage, Stage::Calm);
+    assert!(placed.station.ridley.is_some());
+
+    let escaping = load(Area::Ceres, HazePlacement::Place, None, &progress);
+    assert_eq!(escaping.passage.room.entry.haze, Haze::Ordinary);
+    assert_eq!(escaping.station.stage, Stage::Escape);
+
+    let mut defeated = progress.clone();
+    defeated.defeated[Area::Ceres][BossKind::MainBoss] = true;
+    let cleared = load(Area::Ceres, HazePlacement::Place, Some(ridley), &defeated);
+    assert_eq!(cleared.passage.room.entry.haze, Haze::Red);
+    assert!(cleared.station.ridley.is_none());
+
+    let elsewhere = load(Area::Brinstar, HazePlacement::None, None, &defeated);
+    assert_eq!(elsewhere.passage.room.area, Area::Brinstar);
+    assert_eq!(elsewhere.passage.room.entry.haze, Haze::Absent);
+}
+
 fn supplementary_fixture(
     fixture: Option<actors::PopulationEntry>,
 ) -> (State, super::room_video::RoomVideo, Content) {

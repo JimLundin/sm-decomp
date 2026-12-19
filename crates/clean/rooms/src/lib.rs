@@ -1,5 +1,6 @@
 #![cfg(not(doctest))]
 
+pub mod ceres_setup;
 pub mod doors;
 pub mod intro_rooms;
 pub mod landing_load;

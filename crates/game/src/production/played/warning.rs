@@ -1,7 +1,6 @@
 use super::{Fault, frame};
 use crate::production::played::station::ActorFault;
 use actors::ceres::GameFrames;
-use actors::ceres::ceres_progress::CeresDefeat;
 use actors::ceres::ceres_warning::WarningState;
 use actors::ceres::{
     EscapeActivation, FadeSteps, PositionedGlyph, WarningArtUpdate, WarningColourPair,
@@ -15,7 +14,7 @@ use render::Palettes;
 use rooms::doors::Doors;
 use session::progress::Progress;
 use types::options::Language;
-use types::{Area, BossKind, Look, Pair};
+use types::{Look, Pair};
 
 use crate::production::shaft::passage_fade;
 
@@ -73,13 +72,10 @@ impl Output {
     #[must_use]
     pub const fn progress_report(&self) -> Option<session::progress::Report> {
         match self.activation {
-            Some(EscapeActivation {
-                defeat: CeresDefeat::MainBoss,
-                ..
-            }) => Some(session::progress::Report::Defeated {
-                area: Area::Ceres,
-                boss: BossKind::MainBoss,
-            }),
+            Some(activation) => {
+                let (area, boss) = activation.defeat.boss();
+                Some(session::progress::Report::Defeated { area, boss })
+            }
             None => None,
         }
     }

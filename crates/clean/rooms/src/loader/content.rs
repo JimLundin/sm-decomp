@@ -105,12 +105,12 @@ pub enum VersionSetup {
 #[serde(from = "bool")]
 pub enum HazePlacement {
     None,
-    Ceres,
+    Place,
 }
 
 impl From<bool> for HazePlacement {
     fn from(places_haze: bool) -> Self {
-        if places_haze { Self::Ceres } else { Self::None }
+        if places_haze { Self::Place } else { Self::None }
     }
 }
 

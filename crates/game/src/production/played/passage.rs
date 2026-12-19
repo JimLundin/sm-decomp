@@ -4,7 +4,7 @@ use crate::production::played::station::ActorFault;
 use crate::production::room_loading::{self, LoadFault};
 use crate::production::shaft_entry;
 use actors::answer_population;
-use actors::ceres::{CeresPlacing, PlacedActor, StationActors};
+use actors::ceres::{CeresPlacing, PlacedActor, Stage, StationActors};
 use player::PlayerReport;
 use render::Palettes;
 use rooms::doors::{
@@ -457,14 +457,13 @@ impl super::State {
             content: &content.loader,
             owner_sets: &content.owner_sets,
             run: progress,
-            stage: self.station.stage,
         };
         let passage = &mut self.passage;
         let mut enemy_tiles = None;
         let taken = load(
             &turn,
             ((&mut passage.room, &mut passage.map_room), carry),
-            &content.ceres_colours,
+            (&content.ceres_colours, self.station.stage),
             |room, destination| {
                 let version = room_loading::version(&content.rooms.world, destination)
                     .ok_or(Fault::Load(LoadFault::Room(through)))?;
@@ -494,9 +493,10 @@ type LoadOwners<'a> = (
 pub fn load(
     turn: &LoadTurn<'_>,
     ((room, map), (palette, random)): LoadOwners<'_>,
-    ceres_colours: &actors::ceres::PopulationColourSets,
+    (ceres_colours, stage): (&actors::ceres::PopulationColourSets, Stage),
     set_up: impl FnOnce(&mut Room, RoomVersion) -> Result<(), Fault>,
 ) -> Result<Taken, Fault> {
+    let station = super::station::progress_at(stage, turn.run);
     let mut held = StationActors::empty();
     let mut placing = None;
     let mut door_cells = Vec::new();
@@ -515,8 +515,9 @@ pub fn load(
                 palettes: palette,
                 random,
             },
+            rooms::ceres_setup::haze_colour(station.ridley),
             |population| {
-                let placed = answer_population(population, &mut held, ceres_colours);
+                let placed = answer_population(population, station, &mut held, ceres_colours);
                 let Ok(supplementary) = actors::admit_supplementary(population) else {
                     return actors::FamiliesAnswer::Unsupported;
                 };

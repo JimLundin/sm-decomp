@@ -307,7 +307,7 @@ fn version_plan(
         haze: match version.setup {
             world::RoomSetup::CeresHaze
             | world::RoomSetup::CeresHazeDoorShut { .. }
-            | world::RoomSetup::CeresRidleyHaze => HazePlacement::Ceres,
+            | world::RoomSetup::CeresRidleyHaze => HazePlacement::Place,
             world::RoomSetup::Nothing => HazePlacement::None,
         },
         setup: match version.setup.closing_anchor() {
