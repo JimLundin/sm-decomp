@@ -44,7 +44,7 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
         Playback::new(seed, controller, 1..=window.last),
         (),
         |(), turn, _| {
-            let timing = observed_timing(&run, &turn);
+            let timing = observed_timing(&run, &turn)?;
             let direct = turn.advance(&mut run)?;
             if turn.cut < window.first {
                 return Ok(());
@@ -70,13 +70,10 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
     Ok(())
 }
 
-fn observed_timing(run: &super::Run<'_>, turn: &Turn<'_>) -> CutTiming {
+fn observed_timing(run: &super::Run<'_>, turn: &Turn<'_>) -> Result<CutTiming, Outcome> {
+    let passage = &run.view()?.state.passage;
     let mut timing = run.return_timing;
-    timing.cut(
-        run.state.passage.held(),
-        &run.state.passage.doors,
-        turn.current,
-    )
+    Ok(timing.cut(passage.held(), &passage.doors, turn.current))
 }
 
 fn compare(
@@ -103,24 +100,28 @@ fn compare(
     check!(
         cut,
         "doors.phase",
-        matches!(&run.state.passage.doors, Doors::Passing(passage) if passage.phase == expected_phase),
+        matches!(&run.view()?.state.passage.doors, Doors::Passing(passage) if passage.phase == expected_phase),
     )?;
     let expected_clock = frame::seed(&current.wram)?;
     check!(
         cut,
         "finished-frames",
-        run.clock.finished_frames == expected_clock.finished_frames,
+        run.view()?.clock.finished_frames == expected_clock.finished_frames,
     )?;
-    check!(cut, "frame-count", run.clock.count == expected_clock.count)?;
+    check!(
+        cut,
+        "frame-count",
+        run.view()?.clock.count == expected_clock.count
+    )?;
     check!(
         cut,
         "hud.countdown",
-        run.state.hud.countdown == crate::replay::hud::countdown_origin(&current.wram)?,
+        run.view()?.state.hud.countdown == crate::replay::hud::countdown_origin(&current.wram)?,
     )?;
     check!(
         cut,
         "movement.position",
-        run.state.samus.movement.position == movement::seed(&current.wram)?.position,
+        run.view()?.state.samus.movement.position == movement::seed(&current.wram)?.position,
     )?;
     if cut < fade.first_palette {
         return check!(
@@ -133,19 +134,20 @@ fn compare(
     check!(
         cut,
         "doors.colours.goal",
-        run.state.palette.target == expected.target,
+        run.view()?.state.palette.target == expected.target,
     )?;
     if timing.ready == PassageWork::Ready || timing.publishes.publishes() {
         check!(
             cut,
             "doors.colours.screen",
-            run.state.palette.current == expected.current,
+            run.view()?.state.palette.current == expected.current,
         )?;
     }
     check!(
         cut,
         "doors.colours.published",
-        run.room_video
+        run.view()?
+            .video
             .video
             .memory
             .cgram

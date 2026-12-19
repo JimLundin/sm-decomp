@@ -3,7 +3,6 @@ use crate::replay::{data_failure, movement, ordinary, progress, result::Outcome}
 use crate::source;
 use ::save_files::{BatteryImage, SaveFilesState};
 use data::{assets::world, room::RoomKey};
-use game::production::played::Inputs;
 use game::production::{played, room_loading};
 use game::{exact::save_files::Format, production::save_files};
 use import::rom::RomAddress;
@@ -132,7 +131,7 @@ pub(crate) fn station_selector(wram: &[u8]) -> Result<types::StationId, Outcome>
 
 #[derive(Clone)]
 pub(crate) struct Room {
-    pub(crate) inputs: Inputs,
+    pub(crate) inputs: ordinary::HeldTurn,
     pub(crate) ceres: actors::population::stage::Stage,
     pub(crate) hud: super::hud::Held,
     pub(crate) map: (hud::Room, types::Area),
@@ -168,7 +167,7 @@ pub(crate) fn room(
         geometry.enemies().to_vec(),
     )
     .map_err(|_| data_failure(None, "played room geometry"))?;
-    let inputs = ordinary::seed_inputs(seed, items, geometry)?;
+    let inputs = ordinary::HeldTurn::seed(seed, items, geometry)?;
     let area = types::Area::try_from(room.place.area)
         .map_err(|_| data_failure(None, "played room area"))?;
     let map = (map_room(room), area);

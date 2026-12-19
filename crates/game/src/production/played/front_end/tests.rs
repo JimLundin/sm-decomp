@@ -963,25 +963,26 @@ fn options_cannot_release_a_wrong_or_unblanked_arrival() {
 
 #[test]
 fn a_pending_checkpoint_requires_the_ceres_route_and_blank_level_zero() {
-    use super::{Cartridge, CheckpointContent, Continuation};
+    use super::{CheckpointContent, Continuation};
     use crate::exact::save_files::Format;
-    use crate::production::{AdmissionFault, FrontEndAdmission};
-    use crate::state::video::Video;
+    use crate::production::{AdmissionFault, Production};
     use ::save_files::{BatteryImage, Destination};
 
     let format = Format::test_format();
-    let admission = FrontEndAdmission::new(
-        CheckpointContent {
-            format: format.clone(),
+    let opening = Production::power_on(
+        &BatteryImage::zeroed(),
+        std::sync::Arc::new(CheckpointContent {
+            format,
             scenes: content(),
-        },
+        }),
         Rules::REFERENCE,
     )
     .unwrap();
-    let mut cartridge = Cartridge::power_on(&format, &BatteryImage::zeroed());
+    let mut world = opening.world().clone();
+    let cartridge = world.cartridge.as_mut().unwrap();
     cartridge.state.active = Some(Slot::First);
     let mut restore = |entry: scenes::arrival::SavedArrival| {
-        cartridge.state.run = Some((*entry.start.run).clone());
+        world.cartridge.as_mut().unwrap().state.run = Some((*entry.start.run).clone());
         let state = Continuation {
             state: State::Screens(Screens {
                 screen: Screen::SavedArrival(Box::new(entry)),
@@ -989,15 +990,13 @@ fn a_pending_checkpoint_requires_the_ceres_route_and_blank_level_zero() {
                 enemy_staging: crate::production::played::room_video::EnemyStaging::Cleared,
             }),
         };
-        let saved = admission
-            .save(
-                &state,
-                (&Video::default(), &cartridge, Some(fixture_clock())),
-            )
-            .unwrap();
-        admission
-            .restore(&saved)
-            .map(|restored| restored.0 == state)
+        world.frame_clock = Some(fixture_clock());
+        world.mode = Some(crate::ModeState::FrontEnd(Box::new(state.clone())));
+        let mut saved = opening.save().unwrap();
+        saved.state = crate::exact::checkpoint::save_world(&world).unwrap();
+        opening
+            .restore_from(&saved)
+            .map(|restored| restored.front_end() == Some(&state.state))
     };
     let valid = pending_arrival(Destination::CeresArrival, ScreenLight::BLACK);
     assert_eq!(restore(valid), Ok(true));

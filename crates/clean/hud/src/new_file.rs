@@ -34,19 +34,19 @@ pub struct OpeningHud<'a> {
 impl HudState {
     #[must_use]
     pub fn before_opening(countdown: Countdown, explored: &MapCellSet) -> Self {
-        let grid = HudGrid::filled(Tile::new(types::Look::default(), ColourSet::UNPUBLISHED));
-        Self::at_opening(&grid, countdown, explored)
-    }
-
-    fn at_opening(grid: &HudGrid, countdown: Countdown, explored: &MapCellSet) -> Self {
         Self {
-            grid: *grid,
+            grid: HudGrid::filled(Tile::new(types::Look::default(), ColourSet::UNPUBLISHED)),
             shown: Shown::default(),
             selection: Selection::None,
             explored: *explored,
             mini_map: MiniMapPower::On,
             countdown,
         }
+    }
+
+    #[must_use]
+    pub fn before_new_file() -> Self {
+        Self::before_opening(Countdown::Dormant, &MapCellSet::default())
     }
 
     #[must_use]
@@ -60,11 +60,10 @@ impl HudState {
         fresh_energy: WholeEnergy,
         fresh_supplies: &Supplies,
     ) -> NewFileHud {
-        let mut state = Self::at_opening(
-            &opening.lower_rows,
-            Countdown::Dormant,
-            &MapCellSet::default(),
-        );
+        let mut state = Self {
+            grid: opening.lower_rows,
+            ..Self::before_new_file()
+        };
         state.energy_gauge(look.pictures, fresh_energy, fresh_supplies);
         state.draw_opening_preview(look, preview, frame);
         NewFileHud {

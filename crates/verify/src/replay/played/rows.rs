@@ -138,11 +138,7 @@ impl Turn<'_> {
     }
 
     pub(crate) fn same_room(restored: &super::Run<'_>, live: &super::Run<'_>) -> bool {
-        restored.state == live.state
-            && restored.room_video == live.room_video
-            && restored.progress == live.progress
-            && restored.cartridge == live.cartridge
-            && restored.clock == live.clock
+        restored.production == live.production
             && restored.return_timing == live.return_timing
             && restored.warning_picture == live.warning_picture
     }

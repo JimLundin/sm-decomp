@@ -77,7 +77,7 @@ fn shaft_actor_checkpoints_continue_from_the_live_return() -> Result<(), Outcome
                 "{origin}/{origin_cut} production outputs at {row}/{local}"
             );
             assert!(
-                run.state == live.state,
+                run.view().unwrap().state == live.view().unwrap().state,
                 "{origin}/{origin_cut} production State at {row}/{local}"
             );
             assert!(
@@ -114,19 +114,9 @@ fn shaft_actor_checkpoints_continue_from_the_live_return() -> Result<(), Outcome
 }
 
 fn check_admission(live: &Run<'_>) {
-    let saved = live
-        .played
-        .save((
-            &live.state,
-            &live.room_video,
-            live.cartridge.as_deref(),
-            live.clock,
-            &live.progress,
-        ))
-        .unwrap();
-    let admit = |content, rules| {
-        RoomAdmission::new((&live.state, &live.room_video), content, rules).unwrap()
-    };
+    let current = live.view().unwrap();
+    let saved = live.production.save().unwrap();
+    let admit = |content, rules| RoomAdmission::new(content, rules).unwrap();
     let mut content = (*live.played).clone();
     content.shaft_track.as_mut().unwrap().reverse();
     assert_eq!(
@@ -146,17 +136,17 @@ fn check_admission(live: &Run<'_>) {
         admit((*live.played).clone(), rules).restore(&saved),
         Err(AdmissionFault::RulesChanged)
     );
-    let mut corrupt = live.state.clone();
+    let mut corrupt = current.state.clone();
     corrupt.station.escape_shaft.as_mut().unwrap().rotation.next =
         live.played.shaft_track.as_ref().unwrap().len();
     let saved = live
         .played
         .save((
             &corrupt,
-            &live.room_video,
-            live.cartridge.as_deref(),
-            live.clock,
-            &live.progress,
+            current.video,
+            live.production.state().cartridge.as_deref(),
+            current.clock,
+            current.progress,
         ))
         .unwrap();
     assert_eq!(

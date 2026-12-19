@@ -8,8 +8,7 @@ use crate::replay::{
     runner, sender_offer,
 };
 use crate::source::WramWord;
-use serde::{Deserialize, Serialize};
-use sound::audio::{CueAllowance, CueId, OfferPermission, Request, SenderProgress, SenderState};
+use sound::audio::{CueAllowance, CueId, OfferPermission, Request, SenderProgress};
 use sound::{RumbleSender, Sounds};
 use std::{collections::VecDeque, num::NonZeroU8};
 
@@ -147,40 +146,13 @@ fn expected(wram: &[u8], visit: Visit, cut: u64) -> Result<ExpectedCut, Outcome>
     Ok(observations(sounds, &queue, &progress, (offer, request)))
 }
 
-fn actual(run: &Run<'_>, offer: Option<sound::Offer>) -> ExpectedCut {
-    let state = &run.state.shaft_sound;
+fn actual(state: &RumbleSender, offer: Option<sound::Offer>) -> ExpectedCut {
     observations(
         state.permission,
         state.sender.queue.cues(),
         &state.sender.progress,
         (offer, state.request),
     )
-}
-
-#[derive(Serialize, Deserialize)]
-struct SavedSender {
-    permission: Sounds,
-    transport: (SenderState, Request),
-}
-
-fn restore<'a>(run: &Run<'a>, cut: u64) -> Result<Run<'a>, Outcome> {
-    let state = &run.state.shaft_sound;
-    let bytes = canonical::try_to_bytes(&SavedSender {
-        permission: state.permission,
-        transport: (state.sender.clone(), state.request),
-    })
-    .map_err(|_| Outcome::CheckpointFailure { cut })?;
-    let SavedSender {
-        permission,
-        transport: (sender, request),
-    } = canonical::from_bytes(&bytes).map_err(|_| Outcome::CheckpointFailure { cut })?;
-    let mut restored = run.clone();
-    restored.state.shaft_sound = RumbleSender {
-        permission,
-        sender,
-        request,
-    };
-    Ok(restored)
 }
 
 pub(crate) fn run(
@@ -196,16 +168,16 @@ pub(crate) fn run(
     compared(
         seed,
         &expected(&room.seed.wram, Visit::None, seed)?.fields,
-        &actual(&room.run, None).fields,
+        &actual(&room.run.view()?.state.shaft_sound, None).fields,
     )?;
     room.replay(case, |live, turn, _| {
         let cut = turn.cut;
         let mut checkpoint = if cut > frame {
-            Some(restore(live, cut)?)
+            Some(live.restore_room(cut.saturating_sub(1))?)
         } else {
             None
         };
-        let null = actual(live, None);
+        let null = actual(&live.view()?.state.shaft_sound, None);
         let outputs = turn.advance(live)?;
         let visit = if let Some(restored) = checkpoint.as_mut() {
             compare_sender((live, restored), turn, (&outputs, &null), result)?
@@ -226,8 +198,15 @@ pub(crate) fn run(
         }
         if cut == last
             && (result.counts.pending_restorations != 1
-                || live.state.shaft_sound.sender.progress != SenderProgress::Ready
-                || !live.state.shaft_sound.sender.queue.cues().is_empty())
+                || live.view()?.state.shaft_sound.sender.progress != SenderProgress::Ready
+                || !live
+                    .view()?
+                    .state
+                    .shaft_sound
+                    .sender
+                    .queue
+                    .cues()
+                    .is_empty())
         {
             return Err(data_failure(
                 Some(last),
@@ -255,7 +234,11 @@ fn compare_sender<'content>(
     compared(
         cut,
         &observed.fields,
-        &actual(live, outputs.1.station.shaft_sound_offer).fields,
+        &actual(
+            &live.view()?.state.shaft_sound,
+            outputs.1.station.shaft_sound_offer,
+        )
+        .fields,
     )?;
     turn.check_continuation(restored, live, outputs)
         .map_err(|_| Outcome::CheckpointFailure { cut })?;
@@ -265,9 +248,9 @@ fn compare_sender<'content>(
 }
 
 fn pending_sender<'content>(run: &Run<'content>, cut: u64) -> Result<Run<'content>, Outcome> {
-    let sender = &run.state.shaft_sound.sender;
+    let sender = &run.view()?.state.shaft_sound.sender;
     if sender.queue.cues().len() != 2 || sender.progress != SenderProgress::AwaitClear {
         return Err(data_failure(Some(cut), "shaft pending sender"));
     }
-    restore(run, cut)
+    run.restore_room(cut)
 }

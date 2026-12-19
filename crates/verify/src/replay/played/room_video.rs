@@ -470,7 +470,7 @@ fn arrival_produces_standard_background_before_hud() {
             .unwrap(),
         (1, Stop::End)
     );
-    assert!(run.room_video.standard_bg3().is_none());
+    assert!(run.view().unwrap().video.standard_bg3().is_none());
     let prior = rows.record(1).unwrap();
     let controller = seed_controller(&prior).unwrap();
     assert_eq!(
@@ -478,11 +478,11 @@ fn arrival_produces_standard_background_before_hud() {
             .unwrap(),
         (1, Stop::End)
     );
-    let written = run.room_video.standard_bg3().unwrap().to_vec();
+    let written = run.view().unwrap().video.standard_bg3().unwrap().to_vec();
     let sampled = rows.record(2).unwrap();
     let matches = written == sampled.vram[0x4000..0x4800];
     assert!(matches, "standard BG3 native words");
-    let video = &run.room_video;
+    let video = run.view().unwrap().video;
     let transfer = video.standard_objects().unwrap();
     assert_eq!((transfer.accepted, transfer.committed), (5_881, 5_880));
     assert!(transfer.pending.is_some() && transfer.selected.is_some());
@@ -498,7 +498,7 @@ fn arrival_produces_standard_background_before_hud() {
             .unwrap(),
         (83, Stop::End)
     );
-    let video = &run.room_video;
+    let video = run.view().unwrap().video;
     let transfer = video.standard_objects().unwrap();
     assert_eq!((transfer.accepted, transfer.committed), (11_776, 11_776));
     assert!(transfer.pending.is_none() && transfer.selected.is_none());
@@ -515,7 +515,7 @@ fn arrival_produces_standard_background_before_hud() {
             .unwrap(),
         (137, Stop::End)
     );
-    let matches = run.room_video.standard_bg3() == Some(written.as_slice());
+    let matches = run.view().unwrap().video.standard_bg3() == Some(written.as_slice());
     assert!(matches, "standard BG3 retained");
 }
 
@@ -620,7 +620,7 @@ fn shaft_slide_latches_back_scroll_on_an_overrun() -> Result<(), super::Outcome>
             cut,
             place: (&row, local),
         })?;
-        compare_shaft_bg2_scroll(&run.room_video.video, &current, cut)?;
+        compare_shaft_bg2_scroll(&run.view().unwrap().video.video, &current, cut)?;
         if cut == 172 {
             assert_eq!(current.nmi().unwrap().kind, oracle_record::NmiKind::Overrun);
             let expected: [game::state::video::VramTransfer; 0] = [];
@@ -731,8 +731,8 @@ fn arrival_stages_enemies_and_initializes_idle_hdma() {
             .unwrap(),
         (105, Stop::End)
     );
-    assert!(run.room_video.idle_hdma().is_none());
-    assert!(run.room_video.staged_enemy_tiles().is_none());
+    assert!(run.view().unwrap().video.idle_hdma().is_none());
+    assert!(run.view().unwrap().video.staged_enemy_tiles().is_none());
 
     let prior = rows.record(105).unwrap();
     let controller = seed_controller(&prior).unwrap();
@@ -741,8 +741,8 @@ fn arrival_stages_enemies_and_initializes_idle_hdma() {
             .unwrap(),
         (1, Stop::End)
     );
-    assert!(run.room_video.idle_hdma().is_some());
-    assert!(run.room_video.staged_enemy_tiles().is_some());
+    assert!(run.view().unwrap().video.idle_hdma().is_some());
+    assert!(run.view().unwrap().video.staged_enemy_tiles().is_some());
     let prior = rows.record(106).unwrap();
     let controller = seed_controller(&prior).unwrap();
     assert_eq!(
@@ -751,13 +751,17 @@ fn arrival_stages_enemies_and_initializes_idle_hdma() {
         (77, Stop::End)
     );
     assert_eq!(
-        run.room_video.uploaded_enemy_tiles().map(<[_]>::len),
+        run.view()
+            .unwrap()
+            .video
+            .uploaded_enemy_tiles()
+            .map(<[_]>::len),
         Some(0)
     );
     let prior = rows.record(183).unwrap();
     let controller = seed_controller(&prior).unwrap();
     let mut occupied = run.clone();
-    occupied.room_video.video.memory.vram[0x6c00..0x8000].fill(u16::MAX);
+    occupied.edit_room(|(_, room, ..)| room.video.memory.vram[0x6c00..0x8000].fill(u16::MAX));
     for candidate in [&mut run, &mut occupied] {
         assert_eq!(
             candidate
@@ -769,7 +773,12 @@ fn arrival_stages_enemies_and_initializes_idle_hdma() {
             (5, Stop::End)
         );
         assert_eq!(
-            candidate.room_video.uploaded_enemy_tiles().map(<[_]>::len),
+            candidate
+                .view()
+                .unwrap()
+                .video
+                .uploaded_enemy_tiles()
+                .map(<[_]>::len),
             Some(0x1400)
         );
     }
@@ -953,26 +962,30 @@ fn return_hall_prepares_then_publishes_the_shaft_picture() {
     );
     let prior = rows.record(238).unwrap();
     let controller = seed_controller(&prior).unwrap();
-    let before = run.room_video.video.memory.clone();
+    let before = run.view().unwrap().video.video.memory.clone();
     assert_eq!(
         run.through(&mut rows, Playback::new(prior, controller, 239..=239))
             .unwrap(),
         (1, Stop::End)
     );
-    let held = run.room_video.video.memory == before;
+    let held = run.view().unwrap().video.video.memory == before;
     assert!(held, "the interrupted cut holds physical video");
 
     let mut restored = super::shaft_native::indexed::restore(&run, 239).unwrap();
-    let pending = run.room_video.video.batch.clone();
+    let pending = run.view().unwrap().video.video.batch.clone();
 
-    let before_clocks = run
-        .state
-        .station
-        .escape_shaft
-        .as_ref()
-        .unwrap()
-        .actor_clocks
-        .clone();
+    let clocks = |run: &Run| {
+        run.view()
+            .unwrap()
+            .state
+            .station
+            .escape_shaft
+            .as_ref()
+            .unwrap()
+            .actor_clocks
+            .clone()
+    };
+    let before_clocks = clocks(&run);
     let interrupted = rows.record(239).unwrap();
     let native_count = super::super::blackout::word(&interrupted.wram, 0x0590).unwrap();
     assert_eq!(pending.sprites.0 * 4, native_count);
@@ -1003,7 +1016,7 @@ fn return_hall_prepares_then_publishes_the_shaft_picture() {
             .unwrap(),
         (1, Stop::End)
     );
-    let video = &run.room_video.video;
+    let video = &run.view().unwrap().video.video;
     let mut finished = pending;
     finished.finalise_oam();
     assert!(
@@ -1017,15 +1030,8 @@ fn return_hall_prepares_then_publishes_the_shaft_picture() {
         "complete published prefix at hall 240"
     );
 
-    let clocks = &run
-        .state
-        .station
-        .escape_shaft
-        .as_ref()
-        .unwrap()
-        .actor_clocks;
-    assert_eq!(clocks, &before_clocks);
-    let same = run.room_video == restored.room_video;
+    assert_eq!(clocks(&run), before_clocks);
+    let same = run.view().unwrap().video == restored.view().unwrap().video;
     assert!(same, "the restored pending picture publishes identically");
 
     let completed = rows.record(240).unwrap();
@@ -1034,7 +1040,7 @@ fn return_hall_prepares_then_publishes_the_shaft_picture() {
     let reached = run.witness_through(
         &mut rows,
         Playback::new(completed, controller, 241..=440),
-        |run, cut, _| compare_published_passage_prefix(&run.room_video, &passage, cut),
+        |run, cut, _| compare_published_passage_prefix(run.view().unwrap().video, &passage, cut),
     );
     assert_eq!(reached.unwrap(), (200, Stop::End));
 }
@@ -1097,14 +1103,14 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
             assert_eq!(row, "chain-any-0011-DF45");
             assert_eq!(local, cut - first_locked + 165);
             super::super::blackout::standing::compare_live(
-                &run.room_video.video,
+                &run.view().unwrap().video.video,
                 &current,
                 rom.lorom(),
                 local,
             )?;
             super::steam::mounted_picture::compare_live_written(
                 (&previous, &current),
-                &run.room_video.video,
+                &run.view().unwrap().video.video,
                 vents,
                 &mut retained,
             )?;
@@ -1112,7 +1118,9 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
         controller = controller.read(&current);
         previous = current;
     }
-    assert!(matches!(&run.state.blackout, Some(blackout) if blackout.awaits_blank()));
+    assert!(
+        matches!(&run.view().unwrap().state.blackout, Some(blackout) if blackout.awaits_blank())
+    );
     super::tests::diagnostic(format_args!(
         "LOCKED_SHAFT hall=0..{final_overrun} shaft=165..239 cuts={}",
         final_overrun - first_locked + 1
@@ -1161,7 +1169,7 @@ fn fresh_arrival_produces_retained_bg1() {
             .unwrap(),
         (end, Stop::End)
     );
-    let actual = &run.room_video.video.memory.vram[0x5000..0x5800];
+    let actual = &run.view().unwrap().video.video.memory.vram[0x5000..0x5800];
     let native = rows.record(end).unwrap();
     let expected = &native.vram[0x5000..0x5800];
     let differs = actual.iter().zip(expected).filter(|(a, b)| a != b).count();
@@ -1191,7 +1199,9 @@ fn assert_bg1(row: &str, origin: u64, end: u64) {
 
     let page = 0x5000..0x5800;
     let mut previous = rows.record(origin).unwrap();
-    run.room_video.video.memory.vram[page.clone()].copy_from_slice(&previous.vram[page.clone()]);
+    run.edit_room(|(_, room, ..)| {
+        room.video.memory.vram[page.clone()].copy_from_slice(&previous.vram[page.clone()]);
+    });
     for cut in origin.saturating_add(1)..=end {
         let current = rows.record(cut).unwrap();
         let controller = seed_controller(&previous).unwrap();
@@ -1201,7 +1211,7 @@ fn assert_bg1(row: &str, origin: u64, end: u64) {
             (1, Stop::End)
         );
         let expected = &current.vram[page.clone()];
-        let actual = &run.room_video.video.memory.vram[page.clone()];
+        let actual = &run.view().unwrap().video.video.memory.vram[page.clone()];
         let differs = actual.iter().zip(expected).filter(|(a, b)| a != b).count();
         assert_eq!(differs, 0, "room-video.bg1 at {row} cut {cut}");
         previous = current;
@@ -1257,7 +1267,7 @@ fn ridley_doorway_publishes_the_selected_enemy_sheets() {
             .unwrap(),
         (177, Stop::End)
     );
-    let before = run.room_video.video.memory.vram.clone();
+    let before = run.view().unwrap().video.video.memory.vram.clone();
 
     let prior = rows.record(177).unwrap();
     let current = rows.record(178).unwrap();
@@ -1271,7 +1281,7 @@ fn ridley_doorway_publishes_the_selected_enemy_sheets() {
             .unwrap(),
         (1, Stop::End)
     );
-    let published = &run.room_video.video;
+    let published = &run.view().unwrap().video.video;
     let same = published.memory.vram[..0x6d00] == before[..0x6d00];
     assert!(same, "the doorway preserves the preceding VRAM");
     let same = published.memory.vram[0x6d00..] == current.vram[0x6d00..];
@@ -1281,7 +1291,7 @@ fn ridley_doorway_publishes_the_selected_enemy_sheets() {
         canonical::from_bytes(&canonical::try_to_bytes(published).unwrap()).unwrap();
     let same = restored.as_ref() == published.as_ref();
     assert!(same, "the physical video checkpoint preserves both sheets");
-    run.room_video.video = restored;
+    run.edit_room(|(_, room, ..)| room.video = restored);
     let controller = seed_controller(&current).unwrap();
     assert_eq!(
         run.through(&mut rows, Playback::new(current, controller, 179..=181))
@@ -1289,7 +1299,7 @@ fn ridley_doorway_publishes_the_selected_enemy_sheets() {
         (3, Stop::End)
     );
     let native = rows.record(181).unwrap();
-    let same = run.room_video.video.memory.vram[0x6d00..] == native.vram[0x6d00..];
+    let same = run.view().unwrap().video.video.memory.vram[0x6d00..] == native.vram[0x6d00..];
     assert!(same, "the sheets carry through actor placement");
 }
 
@@ -1316,12 +1326,13 @@ fn warning_object_upload_restores_the_live_video() {
         (1, Stop::End)
     );
     let previous = rows.record(1271).unwrap();
-    let published = &run.room_video.video;
+    let published = &run.view().unwrap().video.video;
     let same = published.memory.vram[0x7e00..0x7f00] == previous.vram[0x7e00..0x7f00];
     assert!(same, "the first warning sheet reaches carried VRAM");
     let mut restored = run.clone();
-    restored.room_video.video =
-        canonical::from_bytes(&canonical::try_to_bytes(published).unwrap()).unwrap();
+    restored.edit_room(|(_, room, ..)| {
+        room.video = canonical::from_bytes(&canonical::try_to_bytes(published).unwrap()).unwrap();
+    });
     let controller = seed_controller(&previous).unwrap();
     for run in [&mut run, &mut restored] {
         assert_eq!(
@@ -1333,7 +1344,7 @@ fn warning_object_upload_restores_the_live_video() {
             (6, Stop::End)
         );
     }
-    let same = restored.room_video == run.room_video;
+    let same = restored.view().unwrap().video == run.view().unwrap().video;
     assert!(
         same,
         "the remaining sheets match after restoring physical video"

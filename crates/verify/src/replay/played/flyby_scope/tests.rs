@@ -32,7 +32,7 @@ fn flyby_restores_both_native_paths_through_the_warning_handoff() {
         )
         .unwrap();
         assert!(history.turns_changed > 0);
-        let settled = run.state.clone();
+        let settled = run.view().unwrap().state.clone();
         let settled_drawing = run.drawing.retained().unwrap();
         assert_eq!(
             settled.station.ridley.unwrap().phase,
@@ -64,7 +64,7 @@ fn flyby_restores_both_native_paths_through_the_warning_handoff() {
                 )
                 .unwrap();
             assert!(
-                resumed.state == settled,
+                *resumed.view().unwrap().state == settled,
                 "{row} restored flyby state at {cut}"
             );
             assert!(
@@ -98,7 +98,10 @@ fn flyby_restores_both_native_paths_through_the_warning_handoff() {
                 "{row} first warning turn"
             );
         }
-        assert!(restored.state == live.state, "{row} restored warning state");
+        assert!(
+            restored.view().unwrap().state == live.view().unwrap().state,
+            "{row} restored warning state"
+        );
         assert!(
             restored.warning_picture == live.warning_picture,
             "{row} restored warning picture"
@@ -139,10 +142,18 @@ impl Run<'_> {
     fn restore_flyby(&mut self, record: &FrameRecord) -> Result<(), Outcome> {
         use super::super::station;
         let wram = &record.wram;
-        self.state.station =
-            station::seed(wram, ceres_doors::seed(wram)?, self.state.station.stage)?;
-        self.clock = frame::seed(wram)?;
-        self.state.quake = quake::seed(wram)?;
+        let station = station::seed(
+            wram,
+            ceres_doors::seed(wram)?,
+            self.view()?.state.station.stage,
+        )?;
+        let time = frame::seed(wram)?;
+        let shake = quake::seed(wram)?;
+        self.edit_room(|(state, _, _, clock, _)| {
+            state.station = station;
+            *clock = time;
+            state.quake = shake;
+        });
         self.drawing = ridley::flyby::Drawing::new(self.drawing.art.clone(), record);
         Ok(())
     }

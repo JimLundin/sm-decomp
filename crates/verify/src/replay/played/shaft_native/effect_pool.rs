@@ -150,11 +150,12 @@ fn live_bursts_restore_pending_fade_and_ordinary_room_effects() -> Result<(), Ou
                 "restored effect observations at {cut}"
             );
             assert!(
-                run.state.station.escape_shaft == resumed.state.station.escape_shaft,
+                run.view()?.state.station.escape_shaft
+                    == resumed.view()?.state.station.escape_shaft,
                 "restored shaft owners at {cut}"
             );
             assert!(
-                run.room_video == resumed.room_video,
+                run.view()?.video == resumed.view()?.video,
                 "restored pending and published video at {cut}"
             );
         }
@@ -176,45 +177,54 @@ fn restore_effects<'a>(run: &super::super::Run<'a>, cut: u64) -> super::super::R
     };
     use game::production::played::{Fault, shaft::BurstArt};
 
-    let shaft = run.state.station.escape_shaft.as_ref().unwrap();
+    let shaft = run
+        .view()
+        .unwrap()
+        .state
+        .station
+        .escape_shaft
+        .as_ref()
+        .unwrap();
     assert!(
         shaft.effects.slots().places().iter().any(Option::is_some),
         "occupied checkpoint at {cut}"
     );
     let bytes = canonical::try_to_bytes(&shaft.effects).unwrap();
     let mut continuation = run.clone();
-    let restored = continuation.state.station.escape_shaft.as_mut().unwrap();
-    restored.effects = game::production::played::shaft::ShaftEffects::default();
-    restored.actor_clocks =
-        canonical::from_bytes(&canonical::try_to_bytes(&shaft.actor_clocks).unwrap()).unwrap();
-    let picture = || Picture {
-        hold: NonZeroU16::MIN,
-        sprites: Spritemap::default(),
-    };
-    let foreign = BurstArt::new(ShaftBurst {
-        smoke: core::array::from_fn(|_| picture()),
-        small_explosion: core::array::from_fn(|_| picture()),
-    })
-    .unwrap();
-    for rejected in [None, Some(&foreign)] {
-        assert_eq!(
-            restored.restore_effects(&bytes, rejected),
-            Err(Fault::Actor(ActorFault::SHAFT_EFFECT_CONTENT))
-        );
-        let slots = restored.effects.slots();
-        assert!(slots.places().iter().all(Option::is_none));
-    }
-    restored
-        .restore_effects(&bytes, continuation.played.shaft_burst_art.as_ref())
+    continuation.edit_room(|(state, room, ..)| {
+        let restored = state.station.escape_shaft.as_mut().unwrap();
+        restored.effects = game::production::played::shaft::ShaftEffects::default();
+        restored.actor_clocks =
+            canonical::from_bytes(&canonical::try_to_bytes(&shaft.actor_clocks).unwrap()).unwrap();
+        let picture = || Picture {
+            hold: NonZeroU16::MIN,
+            sprites: Spritemap::default(),
+        };
+        let foreign = BurstArt::new(ShaftBurst {
+            smoke: core::array::from_fn(|_| picture()),
+            small_explosion: core::array::from_fn(|_| picture()),
+        })
         .unwrap();
-    assert_eq!(restored.effects, shaft.effects, "restored pool at {cut}");
-    let video = &mut continuation.room_video.video;
-    *video = canonical::from_bytes(&canonical::try_to_bytes(video).unwrap()).unwrap();
-    if cut == 241 {
-        assert!(
-            video.batch.sprites.0 != 0,
-            "effect picture still waiting for publication"
-        );
-    }
+        for rejected in [None, Some(&foreign)] {
+            assert_eq!(
+                restored.restore_effects(&bytes, rejected),
+                Err(Fault::Actor(ActorFault::SHAFT_EFFECT_CONTENT))
+            );
+            let slots = restored.effects.slots();
+            assert!(slots.places().iter().all(Option::is_none));
+        }
+        restored
+            .restore_effects(&bytes, run.played.shaft_burst_art.as_ref())
+            .unwrap();
+        assert_eq!(restored.effects, shaft.effects, "restored pool at {cut}");
+        let video = &mut room.video;
+        *video = canonical::from_bytes(&canonical::try_to_bytes(video).unwrap()).unwrap();
+        if cut == 241 {
+            assert!(
+                video.batch.sprites.0 != 0,
+                "effect picture still waiting for publication"
+            );
+        }
+    });
     continuation
 }

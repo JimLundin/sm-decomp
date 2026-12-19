@@ -149,7 +149,7 @@ pub(crate) fn read(
     ))
 }
 
-pub(crate) fn unproduced(r: &FrameRecord) -> Result<(StatusBarStock, RoomName), Outcome> {
+pub(crate) fn stock_and_room(r: &FrameRecord) -> Result<(StatusBarStock, RoomName), Outcome> {
     let bad = || data_failure(Some(r.index), "blackout stock and room name");
     let room = data::room::RoomKey::from_room_pointer(word(&r.wram, 0x079b)?);
     let name = import::world::id(room)
@@ -166,7 +166,7 @@ pub(crate) fn ordinary(r: &FrameRecord) -> Result<OrdinaryHudInputs, Outcome> {
     let ram = &r.wram;
     let capture = Capture::from_record(r).ok_or_else(bad)?;
     let facing = hud::facing(ram)?;
-    let (stock, room) = unproduced(r)?;
+    let (stock, room) = stock_and_room(r)?;
     Ok(OrdinaryHudInputs {
         stock,
         facing,

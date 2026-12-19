@@ -1,5 +1,30 @@
 use super::{Compared, Counter, CutEnd, ObservedCut, Screen, UploadTiming, upload_ended};
+use game::production::{Production, ProductionRules, SceneContent};
 use oracle_record::{ApuAccess, ApuAccessKind};
+
+fn with_opening(
+    run: &super::Run,
+    state: super::front_end::State,
+    frame_clock: Option<super::FrameClock>,
+) -> Production {
+    let world = game::State {
+        mode: Some(game::ModeState::FrontEnd(Box::new(
+            super::front_end::Continuation { state },
+        ))),
+        frame_clock,
+        ..run.production.world().clone()
+    };
+    Production::admit_scene_state(
+        world,
+        SceneContent::FrontEnd(run.admitted.clone()),
+        ProductionRules {
+            front_end: Some(super::RULES),
+            ..ProductionRules::default()
+        },
+    )
+    .unwrap()
+}
+
 use render::light::{Level, ScreenLight};
 use scenes::boot::{FinishedFrames, LogoHoldFrames, PowerOnStage, PowerOnState};
 
@@ -60,11 +85,8 @@ fn flashback_hide_finishes_room_turn_and_suppresses_live_shot() {
         let observed = ObservedCut::new(&previous, &current, cut);
         run.step(&began, observed, None).unwrap();
         if cut == FIRST_MISSILE {
-            let actor = &intro_actors(&mut run.owners.state)
-                .rooms
-                .as_ref()
-                .unwrap()
-                .actor;
+            let mut state = run.state().unwrap().clone();
+            let actor = &intro_actors(&mut state).rooms.as_ref().unwrap().actor;
             missile = Some(actor.shots.slots[ShotSlot::Slot0].clone());
         }
         if observed.finished() {
@@ -76,8 +98,8 @@ fn flashback_hide_finishes_room_turn_and_suppresses_live_shot() {
     let current = rows.record(HIDE).unwrap();
     let observed = ObservedCut::new(&previous, &current, HIDE);
     assert!(observed.finished());
-    let mut constructed = run.owners.clone();
-    let room = intro_actors(&mut constructed.state).rooms.as_mut().unwrap();
+    let mut constructed = run.state().unwrap().clone();
+    let room = intro_actors(&mut constructed).rooms.as_mut().unwrap();
     let shot = missile.unwrap();
     assert!(matches!(shot, projectiles::ShotState::Flying { .. }));
     let start = shot.body().unwrap().position;
@@ -96,21 +118,13 @@ fn flashback_hide_finishes_room_turn_and_suppresses_live_shot() {
         platform: &answers,
     };
     assert_eq!(
-        playing_intro(&mut constructed.state).scene.intro.fight,
+        playing_intro(&mut constructed).scene.intro.fight,
         FightVisibility::InFront
     );
-    run.admitted
-        .advance(
-            (
-                &mut constructed,
-                &mut run.video,
-                &mut run.cartridge,
-                &mut run.frame,
-            ),
-            input,
-        )
-        .unwrap();
-    let intro = playing_intro(&mut constructed.state);
+    let mut world = with_opening(&run, constructed, run.production.world().frame_clock);
+    world.advance_front_end(input).unwrap();
+    let mut constructed = world.front_end().unwrap().clone();
+    let intro = playing_intro(&mut constructed);
     let room = intro.actors.rooms.as_ref().unwrap();
     let battle = intro.actors.battle.as_ref().unwrap();
     assert_eq!(intro.scene.intro.fight, FightVisibility::Hidden);
@@ -205,16 +219,27 @@ fn power_on_resumes_after_opening_and_battle_setup() {
             assert!(super::super::finished(&frame));
             assert_ne!(super::word(&frame.wram, DEMO_NEW_KEYS).unwrap() & SHOOT, 0);
         }
-        uninterrupted
+        let (_, journey, _) = uninterrupted
             .step(&began, ObservedCut::new(&previous, &frame, cut), None)
             .unwrap();
+        if cut == LAST_HELD_CUT {
+            check_flight_entry(
+                uninterrupted.fork(cut).unwrap(),
+                &journey.unwrap(),
+                &sources.rom,
+                ObservedCut::new(&previous, &frame, cut),
+            );
+        }
         for fork in &mut resumed {
             fork.step(&began, ObservedCut::new(&previous, &frame, cut), None)
                 .unwrap();
-            assert_eq!(fork.owners, uninterrupted.owners, "front end at {cut}");
+            assert_eq!(
+                fork.production, uninterrupted.production,
+                "front end at {cut}"
+            );
         }
         if cut == 2219 || cut == 2220 {
-            compare_live_fight_entry(&mut uninterrupted.owners.state, &frame, cut);
+            compare_live_fight_entry(&mut uninterrupted.state().unwrap().clone(), &frame, cut);
         }
         if checkpoints.contains(&cut) {
             assert!(!super::super::finished(&frame));
@@ -229,6 +254,141 @@ fn power_on_resumes_after_opening_and_battle_setup() {
         previous = frame;
     }
     assert_eq!(resumed.len(), checkpoints.len() + 3);
+}
+
+fn check_flight_entry(
+    mut run: super::Run,
+    handoff: &flow::modes::HandOn<()>,
+    rom: &std::path::Path,
+    observed: ObservedCut<'_>,
+) {
+    use types::ControllerButton::{L, R};
+    use types::save_files::{Binding, Control};
+    let mut state = run.state().unwrap().clone();
+    let actors = intro_actors(&mut state);
+    actors.entry.controls[Control::ItemSelect] = Binding::Button(L);
+    actors.entry.controls[Control::ItemCancel] = Binding::Button(R);
+    let health = &mut actors.rooms.as_mut().unwrap().actor.health;
+    health.energy.whole = types::WholeEnergy::new(37).unwrap();
+    health.energy.fraction = 17;
+    let expected = *health;
+    run.production = with_opening(&run, state, run.production.world().frame_clock);
+    let opening = run.production.clone();
+    let (flight, _) = run.into_flight(rom, handoff, observed).unwrap();
+    check_transfers(&opening, handoff, &flight.production);
+    assert_eq!(flight.owners().unwrap().arrival.health, expected);
+    assert_eq!(
+        flight.input.bindings,
+        crate::replay::hud::Bindings::new(game::exact::pad::bit(L), game::exact::pad::bit(R),)
+    );
+}
+
+fn check_transfers(opening: &Production, handoff: &flow::modes::HandOn<()>, flight: &Production) {
+    use game::production::{
+        AdmissionFault, Selection, System, flight_admission::CheckpointContent,
+    };
+    use std::sync::Arc;
+    let Some(SceneContent::CeresFlight(assets)) = &flight.content().scene else {
+        panic!("missing flight assets");
+    };
+    let screens = flight.flight().unwrap().arrival.screens;
+    let (world, content) = super::super::tests::queued_audio(opening);
+    let rules = ProductionRules {
+        front_end: Some(super::RULES),
+        ..ProductionRules::default()
+    };
+    let mut trial = Production::admit_world(
+        world,
+        Selection::from_fn(|system| system == System::Scene),
+        content,
+        rules,
+    )
+    .unwrap();
+    let before = trial.save().unwrap();
+    let mut early = handoff.clone();
+    early.owner = flow::modes::Mode::Intro;
+    assert_eq!(
+        trial.enter_flight(&early, screens, Arc::clone(assets)),
+        Err(AdmissionFault::WrongScope)
+    );
+    assert_eq!(trial.save().unwrap(), before);
+    let mut format = assets.format().clone();
+    format.0.completed = format.0.incomplete;
+    assert_ne!(&format, assets.format());
+    let changed = CheckpointContent::new(assets.scene().clone(), format, assets.rules());
+    assert_eq!(
+        trial.enter_flight(handoff, screens, Arc::new(changed)),
+        Err(AdmissionFault::WrongScope)
+    );
+    assert_eq!(trial.save().unwrap(), before);
+    let queue = trial.transport().cloned().unwrap();
+    trial
+        .enter_flight(handoff, screens, Arc::clone(assets))
+        .unwrap();
+    assert_eq!(trial.transport(), Some(&queue));
+    assert!(trial.content().audio.is_some());
+    assert_eq!(trial.flight(), flight.flight());
+    check_room_entry(trial, assets.rules());
+}
+
+fn check_room_entry(mut trial: Production, rules: game::production::flight_admission::Rules) {
+    use crate::replay::played;
+    use game::production::{AdmissionFault, Selection, System, played::flight::Stage};
+    let sources = played::tests::sources();
+    let lock = played::read_lock(&sources).unwrap();
+    let mut rows = played::open_rows(&sources, &lock, "any-ceres-arrival").unwrap();
+    let seed = rows.record(0).unwrap();
+    let content = played::ordinary::Content {
+        movement: played::movement::Content::load(&sources.rom).unwrap(),
+        appearance: played::appearance::Content::load(&sources.rom).unwrap(),
+    };
+    let witnesses = rows.witnesses().unwrap();
+    let rooms = played::Run::from_record(&seed, &content, &witnesses)
+        .unwrap()
+        .played;
+    let palette = played::colours::palette(&seed.wram).unwrap();
+    let before = trial.save().unwrap();
+    assert_eq!(
+        rooms.after_flight(&mut trial, palette.clone()),
+        Err(AdmissionFault::WrongScope)
+    );
+    assert_eq!(trial.save().unwrap(), before);
+    let mut world = trial.world().clone();
+    let Some(game::ModeState::CeresFlight(state)) = &mut world.mode else {
+        panic!("flight state");
+    };
+    state.journey.stage = Stage::Arrival(
+        played::arrival::seed(&seed.wram)
+            .unwrap()
+            .arrival
+            .brightness,
+    );
+    let mut ready = Production::admit_world(
+        world,
+        Selection::from_fn(|system| system == System::Scene),
+        trial.content().clone(),
+        ProductionRules {
+            ceres_flight: Some(rules),
+            ..ProductionRules::default()
+        },
+    )
+    .unwrap();
+    rooms.after_flight(&mut ready, palette).unwrap();
+    let restored = ready.restore_from(&ready.save().unwrap()).unwrap();
+    assert_eq!(restored.transport(), trial.transport());
+    assert_eq!(restored.content().audio, trial.content().audio);
+    assert_eq!(restored.state().cartridge, trial.state().cartridge);
+    assert_eq!(restored.video(), trial.video());
+    assert_eq!(
+        played::room(&restored)
+            .unwrap()
+            .state
+            .health
+            .energy
+            .whole
+            .get(),
+        37
+    );
 }
 
 fn compare_live_fight_entry(
@@ -290,7 +450,8 @@ fn discovery_seed(
     }
 
     let mut scenes = super::Scenes::import(&sources.rom, super::Part::Delivery).unwrap();
-    let super::front_end::State::Screens(screens) = &mut run.owners.state else {
+    let mut state = run.state().unwrap().clone();
+    let super::front_end::State::Screens(screens) = &mut state else {
         panic!("intro front end");
     };
     let super::front_end::Screen::Intro(intro) = &mut screens.screen else {
@@ -305,11 +466,12 @@ fn discovery_seed(
     intro.actors.entry.supplies.ammunition[types::supplies::Ammo::Missiles].count =
         super::word(&seed.wram, super::source::SAMUS_MISSILES).unwrap();
     intro.actors.battle = None;
-    run.frame = Some(super::FrameClock::opening(
+    let clock = Some(super::FrameClock::opening(
         super::word(&seed.wram, super::source::NMI_FRAME_COUNTER_WORD).unwrap(),
         frame::random(&seed.wram).unwrap(),
     ));
 
+    run.production = with_opening(&run, state, clock);
     (run, scenes)
 }
 
@@ -386,23 +548,14 @@ fn playing_intro(state: &mut super::front_end::State) -> &mut super::front_end::
     intro
 }
 
-fn check_constructed_release(
-    run: &super::Run,
-    cut: u64,
-    advance: impl FnOnce(
-        &mut super::front_end::State,
-        &mut super::Cartridge,
-        &mut Option<super::FrameClock>,
-    ) -> super::front_end::FrameReport,
-) {
+fn check_constructed_release(run: &super::Run, cut: u64, input: super::front_end::Cut<'_>) {
     use game::production::played::intro_rooms::DemoPad;
     use hud::Selection;
     use player::appearance::CannonDelay;
     use projectiles::FrameWord;
     use types::supplies::{Ammo, Selectable};
 
-    let mut clock = run.frame;
-    let (mut state, mut cartridge) = (run.owners.state.clone(), *run.cartridge.clone());
+    let mut state = run.state().unwrap().clone();
     let actors = intro_actors(&mut state);
     let actor = &mut actors.rooms.as_mut().unwrap().actor;
     let selected = Selection::OneShot(Selectable::Ammo(Ammo::Missiles));
@@ -414,7 +567,9 @@ fn check_constructed_release(
     let poses = actor.turns.poses;
     let stock = actors.entry.supplies.ammunition;
 
-    let _ = advance(&mut state, &mut cartridge, &mut clock);
+    let mut world = with_opening(run, state, run.production.world().frame_clock);
+    world.advance_front_end(input).unwrap();
+    let mut state = world.front_end().unwrap().clone();
 
     let actors = intro_actors(&mut state);
     let actor = &actors.rooms.as_ref().unwrap().actor;
@@ -466,14 +621,13 @@ fn check_discovery_proposal(
     }
 }
 
-fn discovery_frame<'a>(
+fn discovery_frame(
     ending: CutEnd,
     controller: super::Controller,
-    content: &'a super::Content,
-    answers: &'a super::Borrowed,
-) -> super::front_end::CartridgeFrame<'a, super::Borrowed> {
+    answers: &super::Borrowed,
+) -> super::front_end::Cut<'_> {
     let pressed = super::screens::pressed(controller);
-    super::front_end::CartridgeFrame {
+    super::front_end::Cut {
         end: super::FrameInput {
             work: match ending {
                 CutEnd::Finished => scenes::menu::FrameEnd::OneFinished(pressed),
@@ -482,8 +636,6 @@ fn discovery_frame<'a>(
             upload: super::DriverUpload::Continuing,
         },
         in_flight: pressed,
-        rules: &super::RULES,
-        content,
         platform: answers,
     }
 }
@@ -531,17 +683,7 @@ fn check_held_discovery_return(
             in_flight: super::screens::pressed(controller),
             platform: &answers,
         };
-        run.admitted
-            .advance(
-                (
-                    &mut run.owners,
-                    &mut run.video,
-                    &mut run.cartridge,
-                    &mut run.frame,
-                ),
-                frame,
-            )
-            .unwrap()
+        run.production.advance_front_end(frame).unwrap()
     };
     let stage = |state: &super::front_end::State| {
         let super::front_end::State::Screens(screens) = state else {
@@ -563,7 +705,7 @@ fn check_held_discovery_return(
     assert!(first.intro_picture.is_none());
     assert!(first.discovery.is_none());
     assert_eq!(
-        stage(&held.owners.state),
+        stage(held.state().unwrap()),
         (IntroStage::OutOfDiscovery, true)
     );
     let mut restored = held.fork(cut).unwrap();
@@ -573,8 +715,8 @@ fn check_held_discovery_return(
     };
     let direct = advance(&mut held, publish);
     assert_eq!(advance(&mut restored, publish), direct);
-    assert_eq!(restored.owners, held.owners);
-    assert_eq!(stage(&restored.owners.state), (IntroStage::Text, false));
+    assert_eq!(restored.production, held.production);
+    assert_eq!(stage(restored.state().unwrap()), (IntroStage::Text, false));
     assert!(direct.intro_picture.is_some());
     assert!(direct.discovery.is_some());
     let repeated = advance(&mut restored, publish);
@@ -607,7 +749,7 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
     let mut began = previous.clone();
     let mut controller = super::Controller::seeded(&previous.wram).unwrap();
     let mut witness = discovery::PlayedWitness::default();
-    let mut restored: Vec<game::production::FrontEndSnapshot> = Vec::new();
+    let mut restored: Vec<Production> = Vec::new();
     let mut restored_release = None;
     let mut recorded_interruptions = 0;
     let mut releases = 0;
@@ -618,33 +760,27 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
         let answers =
             super::Borrowed::read(&began, &previous, discovery_entry_cuts(*cuts.start(), cut))
                 .unwrap();
-        let frame = discovery_frame(observed.ending, controller, &run.admitted.scenes, &answers);
-        let advance = |state: &mut super::front_end::State,
-                       cartridge: &mut super::Cartridge,
-                       clock: &mut Option<super::FrameClock>| match state
-            .step_with_cartridge_report((cartridge, clock), &run.admitted.format, &frame)
-        {
-            Ok(report) => report,
-            Err(fault) => panic!("discovery production cut {cut}: {fault:?}"),
-        };
+        let frame = discovery_frame(observed.ending, controller, &answers);
         let releases_control =
             crate::replay::playback::discovery_released(&previous.wram, &current.wram).unwrap();
         if releases_control {
-            check_constructed_release(&run, cut, advance);
+            check_constructed_release(&run, cut, frame);
             releases += 1;
         }
         if cut == *cuts.end() {
             check_held_discovery_return(&run, (&began, &previous), (controller, cut));
         }
-        let report = advance(&mut run.owners.state, &mut run.cartridge, &mut run.frame);
-        check_restored_discovery(
-            &run,
-            cut,
-            restored.iter_mut().chain(&mut restored_release),
-            (&report, advance),
-        );
+        let report = run.production.advance_front_end(frame).unwrap();
+        for fork in restored.iter_mut().chain(&mut restored_release) {
+            assert_eq!(
+                fork.advance_front_end(frame).unwrap(),
+                report,
+                "report at {cut}"
+            );
+            assert_eq!(*fork, run.production, "restored Discovery at {cut}");
+        }
         let discovery =
-            checked_discovery_room(observed, *cuts.start(), &run.owners.state, &mut scenes);
+            checked_discovery_room(observed, *cuts.start(), run.state().unwrap(), &mut scenes);
         witness
             .check(
                 discovery::NativeCut {
@@ -663,11 +799,12 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
             .unwrap();
         recorded_interruptions += usize::from(!discovery::completed(&previous, &current));
         if !finished {
-            restored.push(run.decoded(cut).unwrap());
+            restored.push(super::super::restored_production(&run.production, cut).unwrap());
         }
         if releases_control {
             assert!(cut < *cuts.end(), "release checkpoint has a continuation");
-            restored_release = Some(run.decoded(cut).unwrap());
+            restored_release =
+                Some(super::super::restored_production(&run.production, cut).unwrap());
         }
         controller = controller.read(&current);
         if finished {
@@ -762,31 +899,6 @@ fn the_count_is_compared_from_the_third_cut_after_the_upload_ends() {
     );
 }
 
-fn check_restored_discovery<'a>(
-    run: &super::Run,
-    cut: u64,
-    restored: impl Iterator<Item = &'a mut game::production::FrontEndSnapshot>,
-    (report, advance): (
-        &super::front_end::FrameReport,
-        impl Fn(
-            &mut super::front_end::State,
-            &mut super::Cartridge,
-            &mut Option<super::FrameClock>,
-        ) -> super::front_end::FrameReport,
-    ),
-) {
-    for (owners, _, cartridge, clock) in restored {
-        assert_eq!(
-            &advance(&mut owners.state, cartridge, clock),
-            report,
-            "report at {cut}"
-        );
-        assert_eq!(*owners, run.owners, "front end at {cut}");
-        assert_eq!(*cartridge, run.cartridge, "cartridge at {cut}");
-        assert_eq!(*clock, run.frame, "frame clock at {cut}");
-    }
-}
-
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn intro_required_cut_rejects_missing_and_conflicting_offers() {
@@ -827,23 +939,12 @@ fn intro_required_cut_rejects_missing_and_conflicting_offers() {
             in_flight: super::screens::pressed(forked.controller),
             platform: &answers,
         };
-        let result = forked.admitted.advance(
-            (
-                &mut forked.owners,
-                &mut forked.video,
-                &mut forked.cartridge,
-                &mut forked.frame,
-            ),
-            cut,
-        );
+        let result = forked.production.advance_front_end(cut);
         assert_eq!(
             result,
             Err(super::front_end::Fault::IntroCoverage(expected))
         );
-        assert_eq!(forked.owners, run.owners);
-        assert_eq!(forked.video, run.video);
-        assert_eq!(forked.cartridge, run.cartridge);
-        assert_eq!(forked.frame, run.frame);
+        assert_eq!(forked.production, run.production);
     }
     run.step(&began, ObservedCut::new(&previous, &current, 569), None)
         .unwrap();

@@ -24,7 +24,6 @@ pub mod played;
 pub mod ridley;
 #[path = "frame/room_admission.rs"]
 mod room_admission;
-pub use front_end_admission::{FrontEndAdmission, FrontEndSnapshot};
 pub mod room_loading;
 pub use room_admission::{RoomAdmission, RoomCut, RoomOutput, RoomSnapshot, ShaftAdmissionFault};
 pub mod save_files;
@@ -133,7 +132,7 @@ impl SavedProduction {
         world: &State,
         identity: Identity,
     ) -> Result<Self, canonical::EncodeError> {
-        let selection = Selection::from_fn(|system| system == System::Scene);
+        let selection = systems::scene_selection();
         Ok(Self {
             state: checkpoint::save_world(world)?,
             selection,
@@ -280,7 +279,7 @@ impl Production {
     }
 
     pub fn restore_from(&self, saved: &SavedProduction) -> Result<Self, AdmissionFault> {
-        let state = Self::restore_admitted(saved, &self.context)?;
+        let state = Self::restore_admitted(saved, &self.context, self.selection)?;
         Ok(Self {
             state,
             selection: saved.selection,
@@ -291,10 +290,12 @@ impl Production {
     fn restore_admitted(
         saved: &SavedProduction,
         context: &Context,
+        selection: Selection,
     ) -> Result<Box<State>, AdmissionFault> {
         let identity = context.identity;
         saved.identity.check_content(identity.content)?;
         saved.identity.check_rules(identity.rules)?;
+        systems::check_scope(saved.selection, selection)?;
         Self::restore_state(saved, &context.content, &context.rules)
     }
 

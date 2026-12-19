@@ -681,8 +681,8 @@ name = "played-power-on-hold-short"
 rule = "screens-boot/LogoHeld"
 responsibility = "played"
 file = "crates/verify/src/replay/played/power_on.rs"
-before = "            RULES,"
-after = "            Rules { power_on: scenes::boot::Rules { hold: scenes::boot::LogoHoldFrames(119), ..scenes::boot::Rules::REFERENCE }, ..Rules::REFERENCE },"
+before = "Arc::clone(&admitted), RULES)"
+after = "Arc::clone(&admitted), Rules { power_on: scenes::boot::Rules { hold: scenes::boot::LogoHoldFrames(119), ..scenes::boot::Rules::REFERENCE }, ..Rules::REFERENCE })"
 case = "any-power-on/0-567"
 
 [[fault]]
@@ -697,8 +697,8 @@ case = "any-power-on/0-567"
 name = "played-title-fast-step-3"
 responsibility = "played"
 file = "crates/verify/src/replay/played/power_on.rs"
-before = "            RULES,"
-after = "            Rules { title: scenes::title::Rules { fast_step: scenes::title::Levels::new(3).unwrap(), ..scenes::title::Rules::REFERENCE }, ..Rules::REFERENCE },"
+before = "Arc::clone(&admitted), RULES)"
+after = "Arc::clone(&admitted), Rules { title: scenes::title::Rules { fast_step: scenes::title::Levels::new(3).unwrap(), ..scenes::title::Rules::REFERENCE }, ..Rules::REFERENCE })"
 case = "any-power-on/0-567"
 
 [[fault]]
@@ -706,8 +706,8 @@ name = "played-file-select-menu-pace-3"
 rule = "screens-file-select/MenuBrightens"
 responsibility = "played"
 file = "crates/verify/src/replay/played/power_on.rs"
-before = "            RULES,"
-after = "            Rules { file_select: scenes::file_select::Rules { menu_pace: scenes::file_select::MenuPace::new(3).unwrap(), ..scenes::file_select::Rules::REFERENCE }, ..Rules::REFERENCE },"
+before = "Arc::clone(&admitted), RULES)"
+after = "Arc::clone(&admitted), Rules { file_select: scenes::file_select::Rules { menu_pace: scenes::file_select::MenuPace::new(3).unwrap(), ..scenes::file_select::Rules::REFERENCE }, ..Rules::REFERENCE })"
 case = "any-power-on/0-567"
 
 [[fault]]
@@ -1846,6 +1846,53 @@ file = "crates/game/src/production/played/flight.rs"
 before = "if intro.intro.stage != scenes::intro::state::IntroStage::Done {"
 after = "if intro.intro.stage != scenes::intro::state::IntroStage::Done || intro.intro.brightness == render::light::ScreenLight::BLACK {"
 case = "any-power-on/0-7513"
+
+[[fault]]
+name = "played-room-keeps-the-stale-world"
+responsibility = "played"
+file = "crates/verify/src/replay/played.rs"
+before = "let output = self\n            .production\n            .advance("
+after = "let output = self\n            .production.clone()\n            .advance("
+case = "any-ceres-arrival/0-222"
+
+[[fault]]
+name = "played-flight-entry-loses-energy"
+rule = "samus-intro-entry/SamusEntersTheIntro"
+responsibility = "played"
+file = "crates/game/src/frame/flight_admission.rs"
+before = "health: intro.actors.rooms.as_ref()?.actor.health,"
+after = "health: { let mut carried = intro.actors.rooms.as_ref()?.actor.health; carried.energy.whole = types::WholeEnergy::ZERO; carried },"
+case = "any-power-on/0-7512"
+
+[[fault]]
+name = "played-flight-seed-fraction"
+responsibility = "played"
+file = "crates/verify/src/replay/played/flight.rs"
+before = "arrival: super::start::arrival(&seed.wram)?,"
+after = "arrival: { let mut carry = super::start::arrival(&seed.wram)?; carry.health.energy.fraction ^= 1; carry },"
+case = "any-fly-to-ceres/0-802"
+
+[[fault]]
+name = "played-blackout-entry-stock"
+rule = "screens-blackout/LockedStatusBar"
+responsibility = "played"
+file = "crates/game/src/production/played/hud.rs"
+before = '''            stock,
+            facing: self.samus.movement.pose.facing,'''
+after = '''            stock: scenes::blackout::StatusBarStock(stock.0 ^ 1),
+            facing: self.samus.movement.pose.facing,'''
+case = "chain-any-0010-DF8D/0-518"
+
+[[fault]]
+name = "played-blackout-entry-room"
+rule = "screens-blackout/LockedStatusBar"
+responsibility = "played"
+file = "crates/game/src/production/played/hud.rs"
+before = '''            room,
+            map: types::save_files::ExploredCells::new('''
+after = '''            room: scenes::blackout::RoomName(format!("{} altered", room.0)),
+            map: types::save_files::ExploredCells::new('''
+case = "chain-any-0010-DF8D/0-518"
 
 [[fault]]
 name = "played-boot-intro-flight-loses-blanking"

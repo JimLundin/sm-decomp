@@ -2,17 +2,13 @@ use super::seed;
 use crate::replay::{data_failure, ordinary, result::Outcome};
 use game::production::{flight_admission::ArrivalCarry, played};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub(crate) struct Carried {
-    pub(crate) game: ArrivalCarry,
-    pub(crate) input: ArrivalInputs,
-}
+pub(super) const ARRIVAL_PALETTES: &str = "Arrival entry: current and target palettes";
+pub(super) const ARRIVAL_SCREENS: &str = "retained camera screens for the first room from the seed";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct ArrivalInputs {
     pub(crate) bindings: crate::replay::hud::Bindings,
     pub(crate) appearance: ordinary::AppearanceInputs,
-    pub(crate) camera_frame: played::CameraFrame,
 }
 
 pub(crate) fn screens_before(
@@ -23,22 +19,22 @@ pub(crate) fn screens_before(
         .map_err(|_| data_failure(None, "played screens before the start"))
 }
 
-impl Carried {
+pub(crate) fn arrival(wram: &[u8]) -> Result<ArrivalCarry, Outcome> {
+    Ok(ArrivalCarry {
+        screens: screens_before(wram)?,
+        play_time: super::play_time::read(wram)?,
+        language: super::seed::language(wram)?,
+        health: crate::replay::health_tail::decode(wram, None)?,
+        quake: super::quake::seed(wram)?,
+        enemy_staging: super::room_video::admit_enemy_staging(wram),
+    })
+}
+
+impl ArrivalInputs {
     pub(crate) fn seed(wram: &[u8]) -> Result<Self, Outcome> {
         Ok(Self {
-            game: ArrivalCarry {
-                screens: screens_before(wram)?,
-                play_time: super::play_time::read(wram)?,
-                language: super::seed::language(wram)?,
-                health: crate::replay::health_tail::decode(wram, None)?,
-                quake: super::quake::seed(wram)?,
-                enemy_staging: super::room_video::admit_enemy_staging(wram),
-            },
-            input: ArrivalInputs {
-                bindings: crate::replay::hud::bindings(wram)?,
-                appearance: ordinary::AppearanceInputs::seed(wram)?,
-                camera_frame: ordinary::camera_frame(wram, wram)?,
-            },
+            bindings: crate::replay::hud::bindings(wram)?,
+            appearance: ordinary::AppearanceInputs::seed(wram)?,
         })
     }
 
@@ -49,75 +45,75 @@ impl Carried {
                 .map(u16::from_le_bytes)
                 .ok_or_else(|| data_failure(None, "intro saved bindings"))
         };
-        let mut carried = Self::seed(wram)?;
-        carried.input.bindings = crate::replay::hud::Bindings::new(saved(0x0d8a)?, saved(0x0d88)?);
-        Ok(carried)
+        let mut input = Self::seed(wram)?;
+        input.bindings = crate::replay::hud::Bindings::new(saved(0x0d8a)?, saved(0x0d88)?);
+        Ok(input)
     }
 }
 
-#[derive(Clone, Copy)]
-pub(crate) struct Preparing<'a> {
-    pub(crate) brightness: render::light::ScreenLight,
-    pub(crate) frame: played::frame::State,
-    pub(crate) carried: Carried,
-    pub(crate) record: &'a oracle_record::FrameRecord,
+pub(super) enum Arrival {
+    Seed(ArrivalCarry, render::light::ScreenLight),
+    Flight {
+        production: game::production::Production,
+        input: ArrivalInputs,
+        witness: Option<Box<super::power_on::CartridgeWitness>>,
+    },
 }
 
-pub(crate) fn admit(
-    Preparing {
-        brightness,
-        frame: mut clock,
-        carried,
-        record: admitting,
-    }: Preparing<'_>,
-    assets: &data::assets::Content,
-) -> Result<
-    (
-        seed::Room,
-        played::State,
-        played::room_video::RoomVideo,
-        played::frame::State,
-        session::progress::Progress,
-    ),
-    Outcome,
-> {
-    let bad = || data_failure(None, "played new game's start");
-    let progress = session::progress::Progress::default();
-    let ceres = actors::population::stage::Stage::Calm;
-    let rooms = &assets.rooms;
-    let loader = game::content::loader::loader_content(
-        rooms,
-        game::content::loader::flashback_rooms(&assets.scenes.intro_rooms).map_err(|_| bad())?,
-        import::world::id,
-    )
-    .map_err(|_| bad())?;
-    let owner_sets = game::content::loader::owner_sets().map_err(|_| bad())?;
-    let ceres_colours = game::content::loader::ceres_colours(&rooms.actors);
-    let (mut state, map, room_video) = played::State::new_game(
-        played::NewGameBegins {
-            start: &assets.start,
-            loader: played::StartContent {
-                content: &loader,
-                owner_sets: &owner_sets,
-                ceres_colours: &ceres_colours,
-                rooms,
-            },
-            colours: super::colours::palette(&admitting.wram)?,
-            hud: hud::HudState::before_opening(
-                hud::Countdown::Dormant,
-                &hud::MapCellSet::default(),
-            ),
-            screens: carried.game.screens,
-            energy: carried.game.health.energy.whole,
-            brightness,
-        },
-        &mut clock,
-        carried.game.quake,
-        carried.game.enemy_staging,
-    )
-    .map_err(|_| bad())?;
-    let inputs = carried.input.appearance.inputs(ordinary::HeldTurn {
-        energy: carried.game.health.energy.whole,
+impl Arrival {
+    pub(super) fn language(&self) -> Result<types::options::Language, Outcome> {
+        match self {
+            Self::Seed(carry, _) => Ok(carry.language),
+            Self::Flight { production, .. } => production
+                .flight()
+                .map(|state| state.arrival.language)
+                .ok_or_else(|| data_failure(None, "expected a flight at arrival")),
+        }
+    }
+
+    pub(super) fn admit(
+        self,
+        seed: &[u8],
+        rooms: &game::production::RoomAdmission,
+    ) -> Result<
+        (
+            game::production::Production,
+            seed::Room,
+            Option<super::power_on::CartridgeWitness>,
+        ),
+        Outcome,
+    > {
+        let bad = |fault| data_failure(None, &crate::replay::failure_text(&fault));
+        let colours = super::colours::palette(seed)?;
+        let (production, input, witness) = match self {
+            Self::Seed(carry, brightness) => {
+                let production = rooms
+                    .seed_arrival((carry, brightness), colours, super::frame::seed(seed)?)
+                    .map_err(bad)?;
+                (production, ArrivalInputs::seed(seed)?, None)
+            }
+            Self::Flight {
+                mut production,
+                input,
+                witness,
+            } => {
+                rooms.after_flight(&mut production, colours).map_err(bad)?;
+                (production, input, witness.map(|held| *held))
+            }
+        };
+        let current = super::room(&production)?;
+        let room = entered(current.state, current.progress, input)?;
+        Ok((production, room, witness))
+    }
+}
+
+fn entered(
+    state: &played::State,
+    progress: &session::progress::Progress,
+    input: ArrivalInputs,
+) -> Result<seed::Room, Outcome> {
+    let inputs = ordinary::HeldTurn {
+        energy: state.health.energy.whole,
         items: progress.inventory.items_switched_on,
         activities: types::Set::default(),
         geometry: game::production::world::MovementWorld::new(
@@ -125,21 +121,14 @@ pub(crate) fn admit(
             state.passage.room.content.clone(),
             state.passage.room.enemies.clone(),
         )
-        .map_err(|_| bad())?,
-        camera_frame: carried.input.camera_frame,
-    });
-    state.play_time = carried.game.play_time;
-    Ok((
-        seed::Room {
-            inputs,
-            hud: super::hud::fresh(carried.input.bindings),
-            ceres,
-            map,
-            seeded_inside_contents: None,
-        },
-        state,
-        room_video,
-        clock,
-        progress,
-    ))
+        .map_err(|_| data_failure(None, "played new game geometry"))?,
+        appearance: input.appearance,
+    };
+    Ok(seed::Room {
+        inputs,
+        hud: super::hud::fresh(input.bindings),
+        ceres: state.station.stage,
+        map: (state.passage.map_room, state.passage.room.area),
+        seeded_inside_contents: None,
+    })
 }

@@ -43,7 +43,6 @@ pub use crate::exact::encode::room::shaft::ShaftBackground;
 pub use crate::exact::encode::sprites::RidleyBodySink;
 pub use crate::production::systems::shaft_picture::ShaftPictureSink;
 pub use hud::{HudFrame, UnproducedInput};
-pub use start::{NewGameBegins, StartContent};
 
 #[derive(Clone, Copy, Debug)]
 pub struct PictureSinks {

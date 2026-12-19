@@ -13,7 +13,7 @@ use crate::replay::{
     result::Outcome,
     runner,
 };
-use game::production::played::room_video::RoomVideo;
+use game::production::played::{room_video::RoomVideo, shaft::EscapeShaft};
 
 fn c1_field(field: &Observation) -> bool {
     field.field.starts_with("shaft-effects.slot-") || field.field.starts_with("shaft-actors.clock.")
@@ -234,13 +234,13 @@ pub(crate) fn restore<'a>(run: &Run<'a>, cut: u64) -> Result<Run<'a>, Outcome> {
 }
 
 fn check_hall_publication(
-    before: &Run<'_>,
+    (before, prior_shaft): (&RoomVideo, Option<&EscapeShaft>),
     after: &Run<'_>,
     cut: u64,
     writer: Option<&Picture>,
 ) -> Result<(), Outcome> {
-    let previous = &before.room_video.video;
-    let published = &after.room_video.video.memory;
+    let previous = &before.video;
+    let published = &after.view()?.video.video.memory;
     if matches!(writer, Some(Picture::Prepare)) {
         held!(
             cut,
@@ -252,7 +252,7 @@ fn check_hall_publication(
         held!(
             cut,
             "shaft-picture.pending-publication",
-            before.room_video.pending_platform().is_some(),
+            before.pending_platform().is_some(),
         )?;
         let mut batch = previous.batch.clone();
         batch.finalise_oam();
@@ -261,13 +261,10 @@ fn check_hall_publication(
             "shaft-picture.publish-held-batch",
             batch.oam == published.oam,
         )?;
-        let prior = before
-            .state
-            .station
-            .escape_shaft
-            .as_ref()
-            .ok_or_else(|| data_failure(Some(cut), "shaft publication owners"))?;
+        let prior =
+            prior_shaft.ok_or_else(|| data_failure(Some(cut), "shaft publication owners"))?;
         let continued = after
+            .view()?
             .state
             .station
             .escape_shaft
@@ -312,7 +309,15 @@ pub(crate) fn run(
             return Ok(());
         };
         let selected = Selection::at(run.witnesses, &turn)?;
-        check_hall_publication(restored, run, cut, selected.writer)?;
+        check_hall_publication(
+            (
+                restored.view()?.video,
+                restored.view()?.state.station.escape_shaft.as_ref(),
+            ),
+            run,
+            cut,
+            selected.writer,
+        )?;
         if matches!(
             selected.elevator,
             ElevatorCut::Locked | ElevatorCut::LockedAndSuspended
@@ -326,9 +331,9 @@ pub(crate) fn run(
                 previous, current, art,
             )?);
         }
-        let mut frozen = super::actual(&restored.state, None)?;
+        let mut frozen = super::actual(restored.view()?.state, None)?;
         let (outputs, held_picture) = picture(
-            (&run.room_video, &restored.room_video),
+            (run.view()?.video, restored.view()?.video),
             &turn,
             &selected,
             retained,
@@ -336,8 +341,8 @@ pub(crate) fn run(
         frozen.extend(held_picture);
         let replayed = turn.fields(restored);
         if replayed.as_ref() != Ok(&matched)
-            || restored.room_video != run.room_video
-            || restored.state.station.escape_shaft != run.state.station.escape_shaft
+            || restored.view()?.video != run.view()?.video
+            || restored.view()?.state.station.escape_shaft != run.view()?.state.station.escape_shaft
         {
             return Err(Outcome::CheckpointFailure { cut: prior });
         }

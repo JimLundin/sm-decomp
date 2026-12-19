@@ -4,7 +4,7 @@ use super::{
     seed_controller,
 };
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
-use game::production::{RoomAdmission, SceneFrame, SceneOutputs};
+use game::production::{SceneFrame, SceneOutputs};
 use oracle_record::FrameRecord;
 
 impl Run<'_> {
@@ -24,11 +24,11 @@ impl Run<'_> {
             .filter(|&cut| cut >= start)
             .ok_or_else(|| data_failure(Some(start), "flyby origin"))?;
         let previous = self.prepare_flyby_origin(rows, previous, ready)?;
-        let mut held = self.drawing.origin(&self.state)?;
-        held.extend(ceres_doors::actual(&self.state.station));
-        held.extend(ridley::actual(&self.state.station));
-        held.extend(frame::actual(self.clock));
-        hold_flyby_outputs(&self.state, &mut held);
+        let mut held = self.drawing.origin(self.view()?.state)?;
+        held.extend(ceres_doors::actual(&self.view()?.state.station));
+        held.extend(ridley::actual(&self.view()?.state.station));
+        held.extend(frame::actual(self.view()?.clock));
+        hold_flyby_outputs(self.view()?.state, &mut held);
         let controller = super::Controller::seeded(&previous.wram)?;
         rows.replay(
             Playback::new(previous, controller, cuts),
@@ -40,7 +40,7 @@ impl Run<'_> {
                 let (expected, actual) = compared;
                 record(turn.cut, expected, &held)?;
                 held = actual;
-                hold_flyby_outputs(&self.state, &mut held);
+                hold_flyby_outputs(self.view()?.state, &mut held);
                 Ok(())
             },
         )
@@ -116,8 +116,8 @@ impl Run<'_> {
                 start: played::arrival::Readiness::NotYet,
             },
         };
-        let mut production = self.room_production(cut)?;
-        let output = production
+        let output = self
+            .production
             .advance(SceneFrame::RidleyFlyby(&passing).into())
             .map_err(|fault| Outcome::Unsupported {
                 cut: Some(cut),
@@ -126,13 +126,6 @@ impl Run<'_> {
         let Some(SceneOutputs::RidleyFlyby(effects)) = output.scene else {
             return Err(Outcome::CheckpointFailure { cut });
         };
-        (
-            self.state,
-            self.room_video,
-            self.cartridge,
-            self.clock,
-            self.progress,
-        ) = RoomAdmission::into_room(production).map_err(|_| Outcome::CheckpointFailure { cut })?;
         let mut expected = ridley::flyby::expected(previous, current)?;
         expected.extend(ridley::expected(&current.wram)?);
         expected.extend(ceres_doors::expected(&current.wram)?);
@@ -143,11 +136,12 @@ impl Run<'_> {
         )?);
         expected.extend(frame::expected(&current.wram)?);
 
-        let mut actual = self.drawing.actual(&self.state, effects.picture)?;
-        actual.extend(ridley::actual(&self.state.station));
-        actual.extend(ceres_doors::actual(&self.state.station));
-        actual.extend(quake::actual(&self.state, Some(effects.quake)));
-        actual.extend(frame::actual(self.clock));
+        let live = super::room(&self.production)?;
+        let mut actual = self.drawing.actual(live.state, effects.picture)?;
+        actual.extend(ridley::actual(&live.state.station));
+        actual.extend(ceres_doors::actual(&live.state.station));
+        actual.extend(quake::actual(live.state, Some(effects.quake)));
+        actual.extend(frame::actual(live.clock));
         compare(&expected, &actual).map_err(|fault| comparison_failure(cut, fault))?;
         Ok((expected, actual))
     }

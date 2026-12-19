@@ -298,7 +298,7 @@ pub(crate) fn run(case: &DoorCase) {
     input.pressed = button::RIGHT;
     content.rooms = case.rooms(None);
     content.loader = loader(&content.rooms).unwrap();
-    let admitted = RoomAdmission::new((&source, &RoomVideo::default()), content, rules).unwrap();
+    let admitted = RoomAdmission::new(content, rules).unwrap();
     let mut scenario = Scenario {
         source,
         clock,
@@ -315,12 +315,8 @@ pub(crate) fn run(case: &DoorCase) {
             let mut content = (*scenario.admitted).clone();
             content.rooms = case.rooms(Some(redirect));
             content.loader = loader(&content.rooms).unwrap();
-            scenario.admitted = RoomAdmission::new(
-                (&scenario.source, &RoomVideo::default()),
-                content,
-                scenario.admitted.rules().clone(),
-            )
-            .unwrap();
+            scenario.admitted =
+                RoomAdmission::new(content, scenario.admitted.rules().clone()).unwrap();
             origin = scenario.fresh();
         }
         if let Some(at) = stage.seal {

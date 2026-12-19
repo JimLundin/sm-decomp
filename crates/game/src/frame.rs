@@ -34,6 +34,17 @@ pub enum System {
 
 pub type Selection = EnumMap<System, bool>;
 
+pub(super) fn scene_selection() -> Selection {
+    Selection::from_fn(|system| system == System::Scene)
+}
+
+pub(super) fn check_scope(actual: Selection, expected: Selection) -> Result<(), AdmissionFault> {
+    if actual != expected {
+        return Err(AdmissionFault::WrongScope);
+    }
+    Ok(())
+}
+
 fn selected_frame(selection: Selection) -> flow::SelectedFrame<System> {
     let selected = |system| {
         if selection[system] {
@@ -1044,7 +1055,7 @@ impl super::Production {
         world: State,
         context: super::Context,
     ) -> Result<Self, AdmissionFault> {
-        let selection = Selection::from_fn(|system| system == System::Scene);
+        let selection = scene_selection();
         validate(&world, selection, &context.content, &context.rules)?;
         Ok(Self {
             state: Box::new(world),
@@ -1075,7 +1086,7 @@ impl super::Production {
     ) -> Result<Self, AdmissionFault> {
         Self::admit_world(
             world,
-            Selection::from_fn(|system| system == System::Scene),
+            scene_selection(),
             Content {
                 scene: Some(scene),
                 ..Content::default()
