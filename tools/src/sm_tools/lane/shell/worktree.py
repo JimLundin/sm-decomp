@@ -12,7 +12,7 @@ from shutil import copy2, copytree, disk_usage, rmtree
 from subprocess import CalledProcessError, CompletedProcess, TimeoutExpired
 from tempfile import mkdtemp
 from typing import Final, final
-lazy from collections.abc import Callable, Iterable, Iterator
+lazy from collections.abc import Iterable, Iterator
 
 from checks.runtime import process
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -376,25 +376,26 @@ def refuse_unreadable(error: OSError) -> None:
     raise error
 
 
-def nested_checkout(
-    walk_tree: Callable[[], Iterator[tuple[Path, list[str], list[str]]]],
-    *,
-    own: Path | None,
-) -> Path | None:
-    for folder, directories, files in walk_tree():
-        if folder == own:
-            if ".git" in directories:
-                directories.remove(".git")
-        elif ".git" in directories or ".git" in files:
-            return folder
-    return None
+@catching(OSError)
+def nested_checkout(path: Path, *, own: Path | None) -> Path | None:
+    walk_tree = partial(path.walk, on_error=refuse_unreadable)
+
+    def inspect_tree() -> Path | None:
+        for folder, directories, files in walk_tree():
+            if folder == own:
+                if ".git" in directories:
+                    directories.remove(".git")
+            elif ".git" in directories or ".git" in files:
+                return folder
+        return None
+
+    return perform_io(inspect_tree)
 
 
 def nested_checkout_blocker(
     path: Path, *, own: Path | None = None
 ) -> str | None:
-    walk_tree = partial(path.walk, on_error=refuse_unreadable)
-    found = catching(OSError)(perform_io)(nested_checkout, walk_tree, own=own)
+    found = nested_checkout(path, own=own)
     if isinstance(found, Err):
         return f"could not inspect it for Git checkouts: {found.error}"
     if found.value is not None:
