@@ -852,55 +852,7 @@ fn compare_passage_fade(
     Ok(())
 }
 
-fn check_brightening_turn(
-    run: &mut super::Run<'_>,
-    turn: &super::rows::Turn<'_>,
-    windows: [&std::ops::RangeInclusive<u64>; 2],
-) -> Result<(), super::Outcome> {
-    let (_, output) = turn.advance(run)?;
-    if windows.iter().all(|window| !window.contains(&turn.cut)) {
-        return Ok(());
-    }
-    let native = native_ceres_door_turns(turn)?;
-    assert_eq!(
-        output.station.ceres_doors.len(),
-        native,
-        "{} cut {}: Ceres door turns",
-        turn.place.0,
-        turn.cut
-    );
-    compare_passage_fade((&run.state, run.clock), turn)
-}
-
-#[test]
-#[ignore = "pinned record cache and player ROM"]
-fn brightening_steps_doors_on_work_start() {
-    let sources = sources();
-    let lock = super::read_lock(&sources).unwrap();
-    let content = super::ordinary::Content {
-        movement: super::movement::Content::load(&sources.rom).unwrap(),
-        appearance: super::appearance::Content::load(&sources.rom).unwrap(),
-    };
-    for (row, interrupted, coincident) in [
-        ("chain-any-0003-DFD7", 305..=309, 343..=344),
-        ("chain-any-0005-E06B", 281..=285, 319..=320),
-        ("chain-any-0010-DF8D", 239..=243, 277..=278),
-    ] {
-        let mut rows = super::open_rows(&sources, &lock, row).unwrap();
-        let seed = rows.record(0).unwrap();
-        let witnesses = rows.witnesses().unwrap();
-        let mut run = super::Run::from_record(&seed, &content, &witnesses).unwrap();
-        let controller = super::seed_controller(&seed).unwrap();
-        rows.replay(
-            Playback::new(seed, controller, 1..=*coincident.end()),
-            (),
-            |(), turn, _| check_brightening_turn(&mut run, &turn, [&interrupted, &coincident]),
-        )
-        .unwrap();
-    }
-}
-
-fn check_darkening_actor_turn(
+fn check_passage_turn(
     run: &mut super::Run<'_>,
     turn: &super::rows::Turn<'_>,
     windows: &[std::ops::RangeInclusive<u64>],
@@ -919,21 +871,15 @@ fn check_darkening_actor_turn(
     compare_passage_fade((&run.state, run.clock), turn)
 }
 
-#[test]
-#[ignore = "pinned record cache and player ROM"]
-fn darkening_applies_only_reported_actor_turns() {
+fn replay_passage_turns(cases: &[(&str, &[std::ops::RangeInclusive<u64>])]) {
     let sources = sources();
     let lock = super::read_lock(&sources).unwrap();
     let content = super::ordinary::Content {
         movement: super::movement::Content::load(&sources.rom).unwrap(),
         appearance: super::appearance::Content::load(&sources.rom).unwrap(),
     };
-    let quieting = 1615..=1634;
-    let cases: [(&str, u64, &[std::ops::RangeInclusive<u64>]); 2] = [
-        ("chain-any-0003-DFD7", 224, &[185..=189, 223..=224]),
-        ("chain-any-0006-E0B5", 1634, std::slice::from_ref(&quieting)),
-    ];
-    for (row, end, windows) in cases {
+    for &(row, windows) in cases {
+        let end = windows.iter().map(|window| *window.end()).max().unwrap();
         let mut rows = super::open_rows(&sources, &lock, row).unwrap();
         let seed = rows.record(0).unwrap();
         let witnesses = rows.witnesses().unwrap();
@@ -942,8 +888,27 @@ fn darkening_applies_only_reported_actor_turns() {
         rows.replay(
             Playback::new(seed, controller, 1..=end),
             (),
-            |(), turn, _| check_darkening_actor_turn(&mut run, &turn, windows),
+            |(), turn, _| check_passage_turn(&mut run, &turn, windows),
         )
         .unwrap();
     }
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn brightening_steps_doors_on_work_start() {
+    replay_passage_turns(&[
+        ("chain-any-0003-DFD7", &[305..=309, 343..=344]),
+        ("chain-any-0005-E06B", &[281..=285, 319..=320]),
+        ("chain-any-0010-DF8D", &[239..=243, 277..=278]),
+    ]);
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn darkening_applies_only_reported_actor_turns() {
+    replay_passage_turns(&[
+        ("chain-any-0003-DFD7", &[185..=189, 223..=224]),
+        ("chain-any-0006-E0B5", std::slice::from_ref(&(1615..=1634))),
+    ]);
 }
