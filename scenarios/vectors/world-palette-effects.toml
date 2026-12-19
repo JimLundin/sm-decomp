@@ -5,12 +5,14 @@
 #   places past its end, up to `places`, are free. A list longer than `places` gives a State
 #   with more places than the game has (C-restore-past-places).
 #   A running effect is `{ effect = <name in [effects]>, shown = <samples shown>,
-#   left = <frames left> }`.
+#   left = <frames left> }`. For a shared cursor, shown 0 and left 0 mean before the first
+#   show, holding one frame. For shown n > 0, stand on show n, counting from one, with hold
+#   left + 1. See the spec's cursor admission cases for direct cursor inputs.
 # palette: colours by palette number, each a 15-bit colour (red in bits 0 to 4, green in 5 to 9,
 #   blue in 10 to 14). In `before`, a colour not listed is 0. In `after`, a listed colour must
 #   equal the value given and a colour not listed must equal its value before.
-# requests: in the order they are made, each `{ start = <effect name> }` or `{ stop = true }`;
-#   default none.
+# Requests run in order and default to none. Use `{ start = <effect name> }`, `{ stop = true }`
+# or `{ replace = <effect name> }`. A replacement frees every place and starts the named effect.
 # frames: the cut's number of finished frames, 0 for a lag cut; default 1.
 # rules.places defaults to 8 and belongs to EffectStarts.
 # unsupported = true: the cut is refused (RefusedInput); the vector has no after, and the
@@ -18,6 +20,8 @@
 # All effect content here is invented. Recorded vectors compare the places with RAM
 # observations at the recorded cuts; their colours come from the invented content,
 # and the recorded colours are checked by the indexed replay of the same cuts.
+# Samples and endings describe the program's shows and final end or return to the first show.
+# The spec's program admission cases supply candidate rows directly.
 
 [effects.Beacon]
 first = 40
@@ -102,6 +106,29 @@ samples = [{ frames = 1, colours = [1, 2, 3, 4, 5, 6] }]
 first = 40
 end = "Ends"
 samples = [{ frames = 2, colours = [0x7FFF] }]
+
+[effects.Longest]
+first = 100
+end = "Ends"
+samples = [{ frames = 65535, colours = [31] }]
+
+[effects.OriginalColours]
+first = 254
+end = "StartsOver"
+samples = [{ frames = 3, colours = [8, 16] }]
+
+[effects.ReplacementColours]
+first = 254
+end = "StartsOver"
+samples = [{ frames = 3, colours = [2, 4] }]
+
+[effects.Narrowing]
+first = 253
+end = "Ends"
+samples = [
+    { frames = 1, colours = [4, 5, 6] },
+    { frames = 2, colours = [9] },
+]
 
 [[vector]]
 id = "R-lag-holds"
@@ -399,3 +426,59 @@ before = { places = [
     {}, {}, {}, {}, {}, {}, {}, {},
     { effect = "Beacon", shown = 1, left = 0 },
 ], palette = { 40 = 0x7C00 } }
+
+[[vector]]
+id = "C-max-show-hold"
+source = "constructed"
+entries = ["EffectStarts", "SampleShows"]
+requests = [{ start = "Longest" }]
+before = { places = [], palette = { 100 = 0 } }
+after = { places = [{ effect = "Longest", shown = 1, left = 65534 }], palette = { 100 = 31 } }
+
+[[vector]]
+id = "C-max-show-counts"
+source = "constructed"
+entries = ["SampleShows"]
+before = { places = [{ effect = "Longest", shown = 1, left = 65534 }], palette = { 100 = 0 } }
+after = { places = [{ effect = "Longest", shown = 1, left = 65533 }], palette = { 100 = 0 } }
+
+[[vector]]
+id = "C-replace-on-lag"
+source = "constructed"
+entries = ["EffectStarts", "SampleShows"]
+requests = [{ replace = "Long" }]
+frames = 0
+before = { places = [{ effect = "Beacon", shown = 1, left = 0 }, { effect = "Solo", shown = 1, left = 0 }], palette = { 10 = 5, 40 = 2, 60 = 3 } }
+after = { places = [{ effect = "Long", shown = 0, left = 0 }], palette = {} }
+
+[[vector]]
+id = "C-show-original-colours"
+source = "constructed"
+entries = ["SampleShows", "AfterTheLastSample"]
+before = { places = [{ effect = "OriginalColours", shown = 1, left = 0 }], palette = { 253 = 7 } }
+after = { places = [{ effect = "OriginalColours", shown = 1, left = 2 }], palette = { 254 = 8, 255 = 16 } }
+
+[[vector]]
+id = "C-show-replacement-colours"
+source = "constructed"
+entries = ["SampleShows", "AfterTheLastSample"]
+before = { places = [{ effect = "ReplacementColours", shown = 1, left = 0 }], palette = { 253 = 7 } }
+after = { places = [{ effect = "ReplacementColours", shown = 1, left = 2 }], palette = { 254 = 2, 255 = 4 } }
+
+[[vector]]
+id = "C-unknown-replacement"
+source = "constructed"
+entries = ["RefusedInput"]
+requests = [{ start = "Long" }, { replace = "Missing" }]
+frames = 0
+unsupported = true
+before = { places = [{ effect = "Solo", shown = 1, left = 2 }], palette = { 60 = 17 } }
+
+[[vector]]
+id = "C-narrower-show"
+source = "constructed"
+entries = ["SampleShows"]
+requests = [{ start = "Narrowing" }]
+frames = 2
+before = { places = [], palette = { 252 = 3 } }
+after = { places = [{ effect = "Narrowing", shown = 2, left = 1 }], palette = { 253 = 9, 254 = 5, 255 = 6 } }
