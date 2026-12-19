@@ -177,7 +177,7 @@ def launches_until_refused(root: Path, edit_at: int) -> int:
                 executable=binary,
                 environment=FrozenOrderedDict[str, str](),
             ),
-            faults=(fault,),
+            faults=FrozenOrderedDict.of({1: fault}),
             frozen=frozen,
             workers=1,
         )
@@ -223,7 +223,7 @@ def test_shared_executable_restores_in_a_fresh_process_and_credits_each_rule(
             executable=binary,
             environment=FrozenOrderedDict[str, str](),
         ),
-        faults=faults,
+        faults=FrozenOrderedDict(enumerate(faults, 1)),
         frozen=capture(tree, listing=scratch_files),
         workers=1,
     )
@@ -255,7 +255,7 @@ def manifest_order_log() -> FrozenList[str]:
         replay,
         f"BASELINE PASS {CASE}",
         replay,
-        f"KILLED kill: {CASE} difference",
+        f"KILLED kill: {CASE} difference at cut 3 on audio.reply0",
         "SELECTOR OFF fault=kill",
         *restored,
         f"RECEIPTS kill {digest} {difference.digest} {digest}",
@@ -310,7 +310,7 @@ def test_parallel_faults_report_each_verdict_whole_in_manifest_order(
             executable=binary,
             environment=FrozenOrderedDict[str, str](),
         ),
-        faults=faults,
+        faults=FrozenOrderedDict(enumerate(faults, 1)),
         frozen=capture(tree, listing=scratch_files),
         workers=4,
     ) == (

@@ -13,9 +13,10 @@ lazy from sm_tools.cleanroom.shell import adjusted_vectors_run
 lazy from sm_tools.faults.shell import check_mutants
 lazy from sm_tools.lane.shell import played_selection
 
-USAGE: Final = """usage: run baseline RECEIPT | case ID [ARG ...] | played [ROW ...]
+USAGE: Final = """usage: run list [TEXT] | case ID [ARG ...] | faults [--case ID | --name NAME | build]
+           | baseline RECEIPT | played [ROW ...]
            | selected (--rule RULE | --case ID ... | --path FILE) [--jobs N] [--write FILE]
-           | witnesses [TEST] | faults [build] | vectors [DOMAIN ...]
+           | witnesses [TEST] | vectors [DOMAIN ...]
            | content"""
 
 
@@ -31,7 +32,11 @@ def usage(arguments: ReadableSequence[str]) -> int:
 
 def dispatch(arguments: ReadableSequence[str]) -> int:
     match FrozenList(arguments):
-        case ["case", *args] if "--raw" in args:
+        case ["list", *args]:
+            return check_mutants.list_cases(args)
+        case ["case", *args] if (
+            "--raw" in args or "--help" in args or "-h" in args
+        ):
             return replay_selection.case(args)
         case ["faults", *args]:
             return check_mutants.faults(args)

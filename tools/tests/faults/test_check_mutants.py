@@ -16,11 +16,10 @@ from std.collections import (
 )
 from std.result import Err, Ok
 
-from sm_tools.ci.core.replay_data import INSTALLED, PINS, stamp
+from sm_tools.ci.core.replay_data import INSTALLED
+from sm_tools.ci.core.replay_selection import BASELINE, INDEX
 from sm_tools.faults.core.check_mutants import (
-    BASELINE,
     DOMAINS,
-    INDEX,
     MANIFEST,
     PLAYED_RUNNER,
     Fault,
@@ -59,7 +58,6 @@ from sm_tools.shell.engine_runner import (
 )
 from sm_tools.shell.process import output
 from tests.faults.outcomes import (
-    Log,
     ReplayFixture,
     bare_refusal,
     outcome,
@@ -175,11 +173,6 @@ def test_rule_credit_requires_its_assigned_fault_and_complete_receipt() -> None:
     )
 
 
-def current_cache(tmp_path: Path) -> FrozenOrderedDict[str, str]:
-    write(tmp_path / INSTALLED, stamp(PINS))
-    return FrozenOrderedDict.of({"SM_CACHE": str(tmp_path / "cache")})
-
-
 @pytest.mark.parametrize(
     ("cached", "stamped", "status"),
     FrozenList((
@@ -203,66 +196,85 @@ def test_selectable_refuses_missing_or_stale_cache_before_loading_manifest(
     )
 
 
-def test_run_faults_uses_the_selectable_runner(tmp_path: Path) -> None:
-    raw = (ROOT / MANIFEST).read_bytes()
-    expected = fault_manifest(raw.decode())
-    chosen_status = 17
-
-    def selectable(
-        root: Path, *, inputs: FrozenInputs, loaded: Manifest
-    ) -> int:
-        assert (root, inputs.files.get(ROOT / MANIFEST), loaded) == (
-            ROOT,
-            raw,
-            expected,
-        )
-        return chosen_status
-
-    assert (
-        check_mutants.replay_faults(
-            ROOT, environment=current_cache(tmp_path), select=selectable
-        )
-        == chosen_status
+def test_selection_preserves_manifest_order_and_original_switches() -> None:
+    inputs, loaded = check_mutants.prepared(ROOT)
+    assert inputs.files.get(ROOT / MANIFEST) == (ROOT / MANIFEST).read_bytes()
+    assert len(loaded.select()) == len(loaded.faults)
+    first, second, *_ = loaded.faults
+    pair = replace(second, case=first.case)
+    extra = replace(first, name="unrelated", case="another/case")
+    manifest = replace(loaded, faults=FrozenList((first, extra, pair)))
+    assert FrozenList(manifest.select(case=first.case).items()) == (
+        (1, first),
+        (3, pair),
     )
+    assert FrozenList(manifest.select(name=pair.name).items()) == ((3, pair),)
+    assert not manifest.select(name="missing")
 
 
-def test_build_shares_the_selectable_build_and_replays_nothing(
-    tmp_path: Path,
-) -> None:
-    fault = Fault(
-        name="zero",
-        responsibility="audio",
-        file=SourceKey("source.rs"),
-        before="before",
-        after="after",
-        case="audio/example",
-    )
-    selected = Manifest(
-        faults=FrozenList((fault,)), callers=FrozenOrderedDict()
-    )
-    frozen = FrozenInputs(
-        files=FrozenOrderedDict.of({
-            ROOT / MANIFEST: (ROOT / MANIFEST).read_bytes()
-        })
-    )
-    tree = tmp_path / "source"
+def test_the_build_and_two_selectors_are_mutually_exclusive() -> None:
+    for args in (
+        ("build", "--name", "zero"),
+        ("--case", "audio/example", "build"),
+        ("--name", "zero", "--case", "audio/example"),
+    ):
+        with pytest.raises(SystemExit) as stopped:
+            _ = check_mutants.faults_parser().parse_args(args)
+        assert stopped.value.code == 2
+
+
+def selectable_fixture(
+    folder: Path, *, calls: Path, case: str
+) -> SelectableTree:
+    tree = folder / "source"
     tree.mkdir()
-    calls = tmp_path / "replay-calls.log"
     binary = replay_bin(
-        tmp_path / "replay",
+        folder / "replay",
         calls=calls,
-        default=(0, outcome("pass", fault.case)),
+        default=(0, outcome("pass", case)),
         by_selector=FrozenOrderedDict.of({
-            "1": (1, outcome("difference", fault.case))
+            "2": (1, outcome("difference", case))
         }),
     )
     build = Build(
         tree=tree, executable=binary, environment=FrozenOrderedDict[str, str]()
     )
-    selectable = SelectableTree(
+    return SelectableTree(
         build=build, frozen=capture(tree, listing=scratch_files)
     )
-    builds = Log[Path]()
+
+
+def test_missing_selectors_stop_before_building(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fabricated_repository(tmp_path)
+    loaded = fault_manifest((tmp_path / MANIFEST).read_text())
+    for args in (("--case", "audio/unassigned"), ("--name", "absent")):
+        parsed = check_mutants.faults_parser().parse_args(
+            args, namespace=check_mutants.Arguments()
+        )
+        assert (
+            check_mutants.run_selectable(
+                tmp_path,
+                inputs=FrozenInputs(files=FrozenOrderedDict()),
+                loaded=loaded,
+                selection=parsed,
+            )
+            == 2
+        )
+        assert "run list" in capsys.readouterr().err
+
+
+def test_fault_selection_builds_the_whole_roster_and_runs_one_switch(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fabricated_repository(tmp_path)
+    original = fault_manifest((tmp_path / MANIFEST).read_text())
+    fault, other = original.faults
+    selected = replace(original, faults=FrozenList((other, fault)))
+    frozen = FrozenInputs(files=FrozenOrderedDict())
+    calls = tmp_path / "replay-calls.log"
+    selectable = selectable_fixture(tmp_path, calls=calls, case=fault.case)
 
     def builder[V](
         root: Path,
@@ -273,7 +285,7 @@ def test_build_shares_the_selectable_build_and_replays_nothing(
     ) -> V:
         assert inputs == frozen
         assert loaded == selected
-        builds.add(root)
+        assert root == ROOT
         return use(selectable)
 
     assert (
@@ -282,21 +294,53 @@ def test_build_shares_the_selectable_build_and_replays_nothing(
         )
         == 0
     )
-    assert builds.entries == (ROOT,)
     assert not calls.exists()
 
-    assert (
-        check_mutants.run_selectable(
-            ROOT, inputs=frozen, loaded=selected, builder=builder
+    def run(*args: str) -> int:
+        parsed = check_mutants.faults_parser().parse_args(
+            args, namespace=check_mutants.Arguments()
         )
-        == 0
+        return check_mutants.run_selectable(
+            ROOT,
+            inputs=frozen,
+            loaded=selected,
+            builder=builder,
+            selection=parsed,
+        )
+
+    assert run("--case", fault.case) == 0
+    assert run("--name", fault.name) == 0
+    assert (
+        FrozenList(calls.read_text(encoding="utf-8").splitlines())
+        == ("", "2", "") * 2
     )
-    assert builds.entries == (ROOT, ROOT)
-    assert FrozenList(calls.read_text(encoding="utf-8").splitlines()) == (
-        "",
-        "1",
-        "",
+    assert (
+        "KILLED zero: audio/example difference at cut 3 on audio.reply0"
+        in capsys.readouterr().out
     )
+
+
+def test_list_needs_only_the_index_and_faults(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fabricated_repository(tmp_path)
+    write(
+        tmp_path / INDEX,
+        FABRICATED_INDEX.replace("rules = []", 'rules = ["audio/Sample"]')
+        + '[[case]]\nid = "audio/unassigned"\ninputs = "unavailable"\nresponsibilities = ["audio"]\nrules = []\n',
+    )
+    assert check_mutants.list_cases((), root=tmp_path) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "audio/example\tzero",
+        "audio/unassigned\tno assigned faults",
+        "played row-1 0 9\tstale",
+    ]
+    for query in ("example", "Sample", "zero"):
+        assert check_mutants.list_cases((query,), root=tmp_path) == 0
+        assert capsys.readouterr().out == "audio/example\tzero\n"
+    with pytest.raises(SystemExit) as stopped:
+        _ = check_mutants.list_cases(("missing",), root=tmp_path)
+    assert stopped.value.code == 2
 
 
 def test_the_runner_supplies_replay_data_to_faults_but_not_to_its_build(
@@ -583,7 +627,7 @@ def failures(
             executable=binary,
             environment=FrozenOrderedDict[str, str](),
         ),
-        faults=(fault,),
+        faults=FrozenOrderedDict.of({1: fault}),
         frozen=capture(tree, listing=scratch_files),
         workers=1,
     )

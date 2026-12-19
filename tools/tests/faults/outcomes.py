@@ -21,19 +21,6 @@ def outcome(status: str, case: str = "audio/example") -> str:
     )
 
 
-@final
-class Log[Entry]:
-    def __init__(self) -> None:
-        self._entries = FrozenList[Entry]()
-
-    def add(self, entry: Entry) -> None:
-        self._entries = FrozenList((*self._entries, entry))
-
-    @property
-    def entries(self) -> FrozenList[Entry]:
-        return self._entries
-
-
 def bare_refusal(error: ValueError) -> bool:
     return type(error) is ValueError
 
@@ -67,9 +54,11 @@ from resource import RLIMIT_CORE, setrlimit
 from sys import argv, stderr, stdout
 from time import monotonic, sleep
 
-assert argv[1] == "run" and "--case" in argv
+assert "--case" in argv
 calls = Path({str(calls)!r})
 selector = environ.get("GAMMA_ACTIVE", "")
+assert argv[1] == ("run" if selector else "check")
+assert ("--baseline" in argv) == (not selector)
 by_call = ({", ".join(repr(pair) for pair in fixture.by_call)}{"," if fixture.by_call else ""})
 index = len(calls.read_text().splitlines()) if by_call and calls.exists() else 0
 with calls.open("a") as seen:

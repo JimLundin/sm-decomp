@@ -31,6 +31,13 @@ def compare(
         *selection,
         "--baseline",
         BASELINE,
+        *sources(env),
+        *extra,
+    ))
+
+
+def sources(env: ReadableMapping[str, str]) -> FrozenList[str]:
+    return FrozenList((
         "--cache",
         env.get("SM_CACHE", ""),
         "--rom",
@@ -39,7 +46,6 @@ def compare(
         env.get("SM_AUDIO_NATIVE", ""),
         "--bundle",
         env.get("SM_BUNDLE", ""),
-        *extra,
     ))
 
 
