@@ -9,7 +9,7 @@ use types::room_cell::{
     TerrainGeometry,
 };
 use types::serde::{Deserialize, Serialize};
-use types::{Cell, DoorwayId, Flip, Slope, SlopeFaces, SlopeFactor};
+use types::{Cell, DoorwayId, Flip, Slope, SlopeFaces, SlopeFactor, bounded_quantity};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(crate = "types::serde")]
@@ -46,38 +46,8 @@ pub enum SlopeShape {
     },
 }
 
-const DEEPEST: u8 = 31;
-
-#[derive(Deserialize)]
-#[serde(crate = "types::serde", rename = "SurfaceDepth")]
-struct SavedSurfaceDepth(u8);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(crate = "types::serde", try_from = "SavedSurfaceDepth")]
-pub struct SurfaceDepth(u8);
-
-impl SurfaceDepth {
-    #[must_use]
-    pub const fn new(pixels: u8) -> Option<Self> {
-        if pixels <= DEEPEST {
-            Some(Self(pixels))
-        } else {
-            None
-        }
-    }
-
-    #[must_use]
-    pub const fn get(self) -> u8 {
-        self.0
-    }
-}
-
-impl TryFrom<SavedSurfaceDepth> for SurfaceDepth {
-    type Error = &'static str;
-
-    fn try_from(saved: SavedSurfaceDepth) -> Result<Self, Self::Error> {
-        Self::new(saved.0).ok_or("a surface column's depth is 0 to 31 pixels")
-    }
+bounded_quantity! {
+    pub struct SurfaceDepth(Bounded<u8, 0, 31>) as u8;
 }
 
 impl RoomContent {
