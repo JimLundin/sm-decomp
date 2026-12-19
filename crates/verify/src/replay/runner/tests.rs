@@ -240,7 +240,7 @@ impl Hatches {
     }
 }
 
-fn hatch_observations(egg: &[u8], page_three: bool) -> super::ExpectedCut {
+fn hatch_observations(egg: &[u8], page_three: u8) -> super::ExpectedCut {
     use crate::replay::{compare::Observation, readers::FieldRole};
     super::ExpectedCut::select(
         vec![
@@ -250,7 +250,7 @@ fn hatch_observations(egg: &[u8], page_three: bool) -> super::ExpectedCut {
             },
             Observation {
                 field: "discovery.page-three".into(),
-                bytes: vec![u8::from(page_three)],
+                bytes: vec![page_three],
             },
         ],
         |field| match field {
@@ -316,15 +316,15 @@ fn authored_hatches_share_production_admission_and_replay() {
         }
     };
     let quick = vec![
-        hatch_observations(&[1], false),
-        hatch_observations(&[2, 0, 0], false),
-        hatch_observations(&[3], true),
+        hatch_observations(&[1], 0),
+        hatch_observations(&[2, 0, 0], 0),
+        hatch_observations(&[3], 1),
     ];
     let slow = vec![
-        hatch_observations(&[1], false),
-        hatch_observations(&[2, 0, 0], false),
-        hatch_observations(&[2, 1, 0], false),
-        hatch_observations(&[3], true),
+        hatch_observations(&[1], 0),
+        hatch_observations(&[2, 0, 0], 0),
+        hatch_observations(&[2, 1, 0], 0),
+        hatch_observations(&[3], 1),
     ];
     for (name, clip, last, expected) in [
         ("quick", scenes.quick.clone(), 3, quick),
@@ -336,8 +336,7 @@ fn authored_hatches_share_production_admission_and_replay() {
         let run = |inputs, expected| {
             replay_authored_hatch(&case, scenes.scene(clip.clone()), inputs, expected)
         };
-        let receipt = run(inputs.clone(), expected.clone())
-            .unwrap_or_else(|outcome| panic!("{name} hatch failed: {outcome:?}"));
+        let receipt = run(inputs.clone(), expected.clone()).unwrap();
         let count = usize::try_from(last).unwrap();
         assert_eq!(receipt.counts.cuts, count);
         assert_eq!(receipt.counts.fields, count);
@@ -355,7 +354,7 @@ fn authored_hatches_share_production_admission_and_replay() {
         let mut surplus_inputs = inputs.clone();
         surplus_inputs.push(frame(surplus));
         let mut surplus_expected = expected.clone();
-        surplus_expected.push(hatch_observations(&[3], false));
+        surplus_expected.push(hatch_observations(&[3], 0));
         check_error(
             surplus_inputs.clone(),
             expected.clone(),
