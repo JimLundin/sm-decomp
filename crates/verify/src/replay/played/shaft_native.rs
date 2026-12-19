@@ -400,17 +400,15 @@ fn check_placement(
         random: placed_random.number,
     };
     let colours = game::content::loader::ceres_colours(&rooms.actors);
-    let placing = actors::answer_population(
+    let Some((placing, reply)) = actors::answer_population(
         &population,
         actors::ceres::StationProgress {
             stage: Stage::Escape,
             ridley: actors::ceres::ceres_progress::CeresDefeat::MainBoss
                 .outcome(&progress.defeated),
         },
-        &mut actors::ceres::StationActors::empty(),
         &colours,
-    );
-    let actors::FamiliesAnswer::Reply(reply) = &placing.answer else {
+    ) else {
         panic!("shaft population unsupported");
     };
     for _ in 0..reply.draws {

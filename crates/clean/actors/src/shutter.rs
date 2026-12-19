@@ -84,8 +84,10 @@ impl ShutterSlots {
         }
     }
 
-    pub(crate) fn admit(centres: Vec<Pair<Px>>) -> Result<Self, SupplementaryRefused> {
-        Self::holding(centres.into_iter().map(Shutter::placed).collect())
+    pub(crate) fn admit(
+        centres: impl Iterator<Item = Pair<Px>>,
+    ) -> Result<Self, SupplementaryRefused> {
+        Self::holding(centres.map(Shutter::placed).collect())
     }
 
     fn holding(occupants: Vec<Shutter>) -> Result<Self, SupplementaryRefused> {

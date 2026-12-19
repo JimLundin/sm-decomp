@@ -24,7 +24,7 @@ pub enum SupplementaryEntry {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SupplementaryRefused {
+pub(crate) struct SupplementaryRefused {
     pub family: SupplementaryEntry,
 }
 
@@ -40,7 +40,7 @@ impl fmt::Display for SupplementaryRefused {
 
 impl ActorFamily {
     #[must_use]
-    pub const fn ceres(self) -> Option<CeresEntry> {
+    pub(super) const fn ceres(self) -> Option<CeresEntry> {
         match self {
             Self::Ceres(entry) => Some(entry),
             Self::Supplementary(_) | Self::Other(_) => None,
@@ -48,7 +48,7 @@ impl ActorFamily {
     }
 
     #[must_use]
-    pub const fn supplementary(self) -> Option<SupplementaryEntry> {
+    pub(super) const fn supplementary(self) -> Option<SupplementaryEntry> {
         match self {
             Self::Supplementary(entry) => Some(entry),
             Self::Ceres(_) | Self::Other(_) => None,
@@ -69,23 +69,22 @@ pub struct Population {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FamilyEntry<E> {
+pub(crate) struct FamilyEntry<E> {
     pub entry: E,
     pub place: Pair<Px>,
 }
 
 impl Population {
-    #[must_use]
-    pub fn entries_of<E>(&self, family: fn(ActorFamily) -> Option<E>) -> Vec<FamilyEntry<E>> {
-        self.entries
-            .iter()
-            .filter_map(|given| {
-                family(given.family).map(|entry| FamilyEntry {
-                    entry,
-                    place: given.place,
-                })
+    pub(super) fn entries_of<E>(
+        &self,
+        family: fn(ActorFamily) -> Option<E>,
+    ) -> impl Iterator<Item = FamilyEntry<E>> {
+        self.entries.iter().filter_map(move |given| {
+            family(given.family).map(|entry| FamilyEntry {
+                entry,
+                place: given.place,
             })
-            .collect()
+        })
     }
 }
 

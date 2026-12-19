@@ -31,16 +31,15 @@ impl SupplementaryActors {
         }
     }
 
-    pub(crate) fn admit(
-        entries: &[FamilyEntry<SupplementaryEntry>],
+    pub(super) fn admit(
+        entries: impl Iterator<Item = FamilyEntry<SupplementaryEntry>>,
     ) -> Result<Self, SupplementaryRefused> {
-        let shutters = entries
-            .iter()
-            .filter(|given| given.entry == SupplementaryEntry::Shutter)
-            .map(|given| given.place)
-            .collect();
+        let centres = entries.map(|given| {
+            let SupplementaryEntry::Shutter = given.entry;
+            given.place
+        });
         Ok(Self {
-            shutters: ShutterSlots::admit(shutters)?,
+            shutters: ShutterSlots::admit(centres)?,
         })
     }
 

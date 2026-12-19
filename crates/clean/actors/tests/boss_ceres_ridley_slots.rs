@@ -11,7 +11,7 @@ use actors::ceres::{
 };
 use actors::slots::Slot;
 use actors::{
-    ActorFamily, FamiliesAnswer, Population, PopulationEntry, PopulationScope, SupplementaryEntry,
+    ActorFamily, Population, PopulationEntry, PopulationScope, SupplementaryEntry,
     answer_population, take_population_turn,
 };
 use enum_map::enum_map;
@@ -180,7 +180,7 @@ fn doors(count: usize) -> impl Iterator<Item = CeresEntry> {
 }
 
 #[test]
-fn the_family_refuses_an_unadmitted_population_and_keeps_the_held_roster() {
+fn the_family_refuses_an_unadmitted_population() {
     let refused: [(&str, Vec<CeresEntry>); 5] = [
         ("late head", vec![DOOR_ENTRY, OVERLAY_ENTRY]),
         ("late Ridley", vec![VENT_ENTRY, CeresEntry::Ridley]),
@@ -191,14 +191,11 @@ fn the_family_refuses_an_unadmitted_population_and_keeps_the_held_roster() {
         ),
         ("over capacity", doors(STATION_SLOTS + 1).collect()),
     ];
-    let before = StationActors::new(vec![RIDLEY, ordinary_door(), VENT]).expect("admitted");
     for (name, entries) in refused {
-        let mut held = before.clone();
-        let placing = answer_population(&population(entries), CALM, &mut held, &colour_sets());
-        assert_eq!(placing.answer, FamiliesAnswer::Unsupported, "{name}");
-        assert!(placing.placed.is_empty(), "{name}");
-        assert_eq!(placing.station, CALM, "{name}");
-        assert_eq!(held, before, "{name}: the held roster stays");
+        assert!(
+            answer_population(&population(entries), CALM, &colour_sets()).is_none(),
+            "{name}"
+        );
     }
 }
 
@@ -216,10 +213,9 @@ fn the_family_admits_a_full_dense_population() {
     ];
     for (name, entries) in admitted {
         let count = entries.len();
-        let mut held = StationActors::new(vec![RIDLEY]).expect("admitted");
-        let placing = answer_population(&population(entries), CALM, &mut held, &colour_sets());
-        assert!(matches!(placing.answer, FamiliesAnswer::Reply(_)), "{name}");
-        let slots: Vec<Slot> = held.occupied().map(|(at, _)| at).collect();
+        let (placement, _) = answer_population(&population(entries), CALM, &colour_sets())
+            .expect("a valid dense roster is admitted");
+        let slots: Vec<Slot> = placement.actors.occupied().map(|(at, _)| at).collect();
         assert_eq!(
             slots,
             ascending(count),
@@ -364,8 +360,8 @@ fn a_mixed_population_combines_starting_boxes_only_on_an_ordinary_room_turn() {
             place: shutter,
         },
     );
-    let mut actors = StationActors::empty();
-    let placed = answer_population(&entries, CALM, &mut actors, &colour_sets());
+    let (placed, _) = answer_population(&entries, CALM, &colour_sets())
+        .expect("a door and a Shutter are admitted");
     let ordinary = FrameStart {
         presence: HerPresence::InTheRoom,
         ..start(WarningHandoff::Waiting)
@@ -373,7 +369,7 @@ fn a_mixed_population_combines_starting_boxes_only_on_an_ordinary_room_turn() {
     let passage = start(WarningHandoff::Waiting);
     let run = |start, scope| {
         take_population_turn(
-            (&mut actors.clone(), &placed.supplementary),
+            (&mut placed.actors.clone(), &placed.supplementary),
             (start, scope),
             &mut Offers::default(),
             (|number| number, &Rules::default()),

@@ -1,12 +1,10 @@
 use crate::support::source::Source;
-use crate::{ActorName, actor_names, named_actor, station_actors};
+use crate::{ActorName, actor_names};
 use actors::ceres::{
     CeresEntry, CeresOwners, ColourSet, DoorEntry, PlacedActor, PopulationColourSets,
     RidleyRoomColours, Stage, StationProgress, VentFacing, VentMount,
 };
-use actors::{
-    ActorFamily, ColourRun, FamiliesAnswer, Population, PopulationEntry, answer_population,
-};
+use actors::{ActorFamily, ColourRun, Population, PopulationEntry, answer_population};
 use core::num::Wrapping;
 use enum_map::enum_map;
 use render::{ActorOwner, Colour, ColourOwner, SEEN_COLOURS, SeenColours};
@@ -301,21 +299,21 @@ impl PopulationVector {
                 .collect(),
             random: RandomNumber(self.random),
         };
-        let mut held = station_actors(&[], |&name| named_actor(name));
-        let placing = answer_population(
-            &population,
-            StationProgress {
-                stage: self.stage.stage(),
-                ridley: self.beaten.is_set().into(),
-            },
-            &mut held,
-            &sets,
-        );
-        let placed: Vec<_> = placing.placed.iter().map(placed_row).collect();
-        let stage = placing.station.stage;
-        let (draws, reply, unsupported) = match &placing.answer {
-            FamiliesAnswer::Reply(reply) => (reply.draws, reply.colours.clone(), false),
-            FamiliesAnswer::Unsupported => (0, Vec::new(), true),
+        let station = StationProgress {
+            stage: self.stage.stage(),
+            ridley: self.beaten.is_set().into(),
+        };
+        let placing = answer_population(&population, station, &sets);
+        let unsupported = placing.is_none();
+        let (placed, stage, draws, held, colours) = match placing {
+            Some((placement, reply)) => (
+                placement.placed.iter().map(placed_row).collect::<Vec<_>>(),
+                placement.station.stage,
+                reply.draws,
+                actor_names(&placement.actors),
+                reply.colours,
+            ),
+            None => (Vec::new(), station.stage, 0, Vec::new(), Vec::new()),
         };
         let mut failures = Vec::new();
         let mut differ = |what: &str, expected: String, found: String| {
@@ -342,14 +340,10 @@ impl PopulationVector {
         if let Some(expected) = after.draws {
             differ("draws", format!("{expected}"), format!("{draws}"));
         }
-        differ(
-            "held",
-            format!("{:?}", after.held),
-            format!("{:?}", actor_names(&held)),
-        );
+        differ("held", format!("{:?}", after.held), format!("{held:?}"));
         if let Some(rows) = &after.reply {
             let expected: Vec<_> = rows.iter().map(|row| expected_run(row, &sets)).collect();
-            differ("reply", format!("{expected:?}"), format!("{reply:?}"));
+            differ("reply", format!("{expected:?}"), format!("{colours:?}"));
         }
         failures
     }
