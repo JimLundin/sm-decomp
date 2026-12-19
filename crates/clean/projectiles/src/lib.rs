@@ -4,6 +4,7 @@
     reason = "Shot state and its stable slot are distinct spec concepts consistently named shot and slot"
 )]
 mod domain;
+use collision::ProtectionFrames;
 pub use domain::{
     Axis, BeamSpeed, CannonClock, CannonInput, Clip, ClipEnding, ClipFrame, ClipId, ClipLibrary,
     Contact, ContactResponse, Damage, DrawView, EXHAUST_POSITIONS, Event, ExhaustAppearance,
@@ -29,7 +30,7 @@ const FROZEN_HOLD: u16 = 32;
 const PRESSED_SPACING: u16 = 15;
 const HELD_SPACING: u16 = 25;
 const INITIAL_TRAIL: u16 = 4;
-const PROTECTION: u16 = 10;
+const PROTECTION: ProtectionFrames = ProtectionFrames(10);
 const CARDINAL_BASE: i16 = 1024;
 const DIAGONAL_BASE: i16 = 683;
 const UP_SHIFT: u32 = 2;
@@ -42,7 +43,7 @@ const SCREEN_HEIGHT: u16 = 256;
 const IMPACT_LOW: i16 = -48;
 const IMPACT_HIGH: i16 = 304;
 const MISSILE_SPACING: u16 = 10;
-const MISSILE_PROTECTION: u16 = 20;
+const MISSILE_PROTECTION: ProtectionFrames = ProtectionFrames(20);
 const MISSILE_LAUNCH_BASE: i16 = 256;
 const LEFT_SPEED_GAIN: i16 = 80;
 const EXHAUST_INTERVAL: u16 = 4;
@@ -211,7 +212,7 @@ pub fn prepare_shot(
         HELD_SPACING
     });
     events.push(Event::FireSound(slot));
-    events.push(Event::Protection(FrameWord(PROTECTION)));
+    events.push(Event::Protection(PROTECTION));
     if input.pending_aim.is_some() {
         events.push(Event::PendingAimConsumed);
     }
@@ -621,8 +622,7 @@ impl<'a, W: World> UpdatePass<'a, W> {
         state.count.record_shot();
         state.cooldown = FrameWord(MISSILE_SPACING);
         self.events.push(Event::MissileDebit);
-        self.events
-            .push(Event::Protection(FrameWord(MISSILE_PROTECTION)));
+        self.events.push(Event::Protection(MISSILE_PROTECTION));
         if cannon.pending_aim.is_some() {
             self.events.push(Event::PendingAimConsumed);
         }
