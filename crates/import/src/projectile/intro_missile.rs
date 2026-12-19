@@ -1,10 +1,9 @@
 use super::{Pools, SHOTS, TRAIL_CODE};
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
-use data::assets::projectile::{
-    ClipEnd, Damage, ExhaustFrame, IntroMissile, Offset, TrailAppearanceId,
-};
+use data::assets::projectile::{ExhaustFrame, IntroMissile, Offset, TrailAppearanceId};
 use data::spritemap::SpriteAttributes;
+use projectiles::{ClipEnding, Damage};
 use std::num::NonZeroU16;
 
 const MISSILE_DESCRIPTOR: u16 = 0x8641;
@@ -21,12 +20,12 @@ pub fn import_intro_missile(rom: Lorom<'_>) -> Result<IntroMissile, Refused> {
     let mut pool = Pools::new(read);
     let read = read.record("intro missile flight");
     let (flight, _, _) = pool.read_clip(read, LEFT_FLIGHT, |_, _| Ok(TrailAppearanceId(0)))?;
-    if !matches!(flight.end, ClipEnd::RepeatFrom(_)) {
+    if !matches!(flight.end, ClipEnding::RepeatFrom(_)) {
         return Err(read.refused(Why::Layout));
     }
     let read = read.record("intro missile impact");
     let (impact, _, _) = pool.read_clip(read, IMPACT, |_, _| Ok(TrailAppearanceId(0)))?;
-    if impact.end != ClipEnd::Remove {
+    if impact.end != ClipEnding::Remove {
         return Err(read.refused(Why::Layout));
     }
     let read = read.record("intro missile exhaust");

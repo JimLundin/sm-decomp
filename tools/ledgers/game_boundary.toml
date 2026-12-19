@@ -236,4 +236,4 @@ decisions = 3
 decisions = 1
 
 ["crates/game/src/weapons_projectiles_bridge.rs"]
-decisions = 32
+decisions = 25

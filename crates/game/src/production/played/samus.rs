@@ -27,7 +27,7 @@ impl player::HerPoses for super::MovementContent {
         Self::radius(self, pose)
     }
 
-    fn cannon_heading(&self, pose: Pose) -> Option<player::pose::FiringDirection> {
+    fn cannon_heading(&self, pose: Pose) -> Option<types::weapons::FiringDirection> {
         Self::cannon_heading(self, pose)
     }
 }

@@ -1,6 +1,8 @@
 use super::samus::key::Pose;
-use super::samus::{FrameNumber, SpriteId, SpriteSheet};
-use player::pose::FiringDirection;
+use super::samus::{SpriteId, SpriteSheet};
+use enum_map::EnumMap;
+use projectiles::{ClipEnding, Damage, FrameHold, MuzzleAim};
+use types::weapons::FiringDirection;
 
 pub const FLIGHT_HEADINGS: [FiringDirection; 10] = [
     FiringDirection::UpFacingRight,
@@ -15,109 +17,21 @@ pub const FLIGHT_HEADINGS: [FiringDirection; 10] = [
     FiringDirection::UpFacingLeft,
 ];
 
-#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
-pub struct Headings<T> {
-    pub up_facing_right: T,
-    pub up_right: T,
-    pub right: T,
-    pub down_right: T,
-    pub down_facing_right: T,
-    pub down_facing_left: T,
-    pub down_left: T,
-    pub left: T,
-    pub up_left: T,
-    pub up_facing_left: T,
-}
-
-impl<T> Headings<T> {
-    #[must_use]
-    pub const fn get(&self, heading: FiringDirection) -> &T {
-        match heading {
-            FiringDirection::UpFacingRight => &self.up_facing_right,
-            FiringDirection::UpRight => &self.up_right,
-            FiringDirection::Right => &self.right,
-            FiringDirection::DownRight => &self.down_right,
-            FiringDirection::DownFacingRight => &self.down_facing_right,
-            FiringDirection::DownFacingLeft => &self.down_facing_left,
-            FiringDirection::DownLeft => &self.down_left,
-            FiringDirection::Left => &self.left,
-            FiringDirection::UpLeft => &self.up_left,
-            FiringDirection::UpFacingLeft => &self.up_facing_left,
-        }
-    }
-}
-
-#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Damage(u16);
-
-impl TryFrom<u16> for Damage {
-    type Error = u16;
-
-    fn try_from(value: u16) -> Result<Self, Self::Error> {
-        if value <= 32767 {
-            Ok(Self(value))
-        } else {
-            Err(value)
-        }
-    }
-}
-
-impl Damage {
-    #[must_use]
-    pub const fn points(self) -> u16 {
-        self.0
-    }
-}
-
-#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Hold(u16);
-
-impl TryFrom<u16> for Hold {
-    type Error = u16;
-
-    fn try_from(value: u16) -> Result<Self, Self::Error> {
-        if value <= 32767 {
-            Ok(Self(value))
-        } else {
-            Err(value)
-        }
-    }
-}
-
-impl Hold {
-    #[must_use]
-    pub const fn updates(self) -> u16 {
-        self.0
-    }
-}
-
-#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Radius {
-    pub x: u8,
-    pub y: u8,
-}
-
 #[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct TrailAppearanceId(pub u16);
 
 #[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Frame {
-    pub hold: Hold,
+    pub hold: FrameHold,
     pub picture: SpriteId,
-    pub radius: Radius,
+    pub radius: types::Pair<projectiles::Radius>,
     pub trail_appearance: TrailAppearanceId,
-}
-
-#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ClipEnd {
-    Remove,
-    RepeatFrom(FrameNumber),
 }
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Clip {
     pub frames: Vec<Frame>,
-    pub end: ClipEnd,
+    pub end: ClipEnding,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -132,20 +46,13 @@ pub struct Offset {
     pub y: i16,
 }
 
-#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
-pub enum MuzzleAim {
-    Forbidden,
-    PreviousAim,
-    Aimed(FiringDirection),
-}
-
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Muzzle {
     pub pose: Pose,
     pub aim: MuzzleAim,
     pub lift: u8,
-    pub stationary: Headings<Offset>,
-    pub moving: Headings<Offset>,
+    pub stationary: EnumMap<FiringDirection, Offset>,
+    pub moving: EnumMap<FiringDirection, Offset>,
 }
 
 #[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -168,7 +75,7 @@ pub enum TrailPresentation {
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct PowerBeam {
     pub sheet: SpriteSheet,
-    pub flight: Headings<Clip>,
+    pub flight: EnumMap<FiringDirection, Clip>,
     pub impact: Clip,
     pub damage: Damage,
     pub trails: Vec<TrailAppearance>,
@@ -177,9 +84,9 @@ pub struct PowerBeam {
 
 impl PowerBeam {
     #[must_use]
-    pub const fn clip(&self, id: ClipId) -> &Clip {
+    pub fn clip(&self, id: ClipId) -> &Clip {
         match id {
-            ClipId::Flight(heading) => self.flight.get(heading),
+            ClipId::Flight(heading) => &self.flight[heading],
             ClipId::Impact => &self.impact,
         }
     }
@@ -197,9 +104,6 @@ impl Content {
         self.muzzles.iter().find(|muzzle| muzzle.pose == pose)
     }
 }
-
-#[cfg(test)]
-mod tests;
 
 #[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ExhaustFrame {

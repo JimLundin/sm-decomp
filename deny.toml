@@ -37,7 +37,7 @@ deny = [
   { crate = "hud", wrappers = ["game", "verify", "rooms", "scenes", "play"], reason = "MODEL decision 43: scenes carries the mini-map power and turn in HUD's types; game runs the model and verify checks it" },
   { crate = "actors", wrappers = ["game", "verify", "rooms", "data"], reason = "MODEL decision 43: clean crates read the model's types; game runs the models and verify checks them; data holds the model's content in the model's own types" },
   { crate = "rooms", wrappers = ["game", "verify", "data", "import", "scenes", "flow", "play"], reason = "MODEL decision 43: the importer and data use the loader’s room and tileset IDs, clean crates use the room model, and verify checks its state" },
-  { crate = "projectiles", wrappers = ["game", "verify", "play"], reason = "game runs the model and verify checks it" },
+  { crate = "projectiles", wrappers = ["data", "game", "import", "verify", "play"], reason = "data and import use the model’s clip, aim and quantity types; game and play run it and verify checks it" },
   { crate = "collision", wrappers = ["game", "verify", "projectiles", "actors", "player"], reason = "game runs the model and verify checks it; projectiles, actors, and player use its contact rules" },
   { crate = "sound", wrappers = ["game", "verify", "data", "actors", "scenes", "rooms", "play"], reason = "MODEL decision 43: clean crates read the model's types; data holds the model's content in the model's own types" },
   { crate = "effects", wrappers = ["game", "verify", "rooms"], reason = "MODEL decision 43: rooms gives room setup's haze in effects::haze::HazeColour; game runs the model and verify checks it" },

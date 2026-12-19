@@ -7,11 +7,12 @@ use crate::movement::{
     Getaway, GetawaySlowdown, JumpButton, MovementFrame, MovementRules, Outcome, Refused, Samus,
     TravelledDistances, UnknownPose, Unmoved,
 };
-use crate::pose::{FiringDirection, Pose, Sprite};
+use crate::pose::{Pose, Sprite};
 use core::num::Wrapping;
 use render::RowColours;
 use serde::{Deserialize, Serialize};
 use types::item_controls::ItemControlOutcome;
+use types::weapons::FiringDirection;
 use types::{
     Buttons, Facing, Fixed, Hit, Item, Pair, Parity, Parts, Position, PushFrames, Px, Radius, Set,
     WholeEnergy, World,

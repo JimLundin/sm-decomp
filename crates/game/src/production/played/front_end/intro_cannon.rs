@@ -1,10 +1,10 @@
 use super::super::{intro::Fault, intro_missiles as missiles, intro_rooms as rooms};
-use crate::weapons_projectiles_bridge::heading;
 use player::movement::{Direction, DirectionalTravels};
-use player::pose::{Action, FiringDirection};
+use player::pose::Action;
 use projectiles as w1;
 use types::save_files::Binding;
 use types::supplies::Stock;
+use types::weapons::FiringDirection;
 use types::{ControllerButton, Parts, Set, button};
 
 pub(super) const VIEW: w1::ScreenOrigin = w1::ScreenOrigin(types::Pair { x: 0, y: 0 });
@@ -67,7 +67,7 @@ impl Cannon {
                     muzzle: muzzle(body.pose)?,
                     previous_muzzle: muzzle(actor.turns.poses.older)?.aim,
                     muzzle_motion: w1::MuzzleMotion::from(body.pose.action == Action::Running),
-                    pending_aim: self.pending.map(heading),
+                    pending_aim: self.pending,
                     centre: w1::SamusCentre(types::Pair {
                         x: body.position.x.pixel().0,
                         y: body.position.y.pixel().0,

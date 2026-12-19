@@ -33,10 +33,10 @@ impl Eq for Content {}
 
 impl Content {
     pub fn new(art: asset::IntroMissile, power: PowerContent) -> Result<Self, Fault> {
-        let asset::ClipEnd::RepeatFrom(_) = art.flight.end else {
+        let w1::ClipEnding::RepeatFrom(_) = art.flight.end else {
             return Err(Fault::Content);
         };
-        if art.impact.end != asset::ClipEnd::Remove || art.exhaust.is_empty() {
+        if art.impact.end != w1::ClipEnding::Remove || art.exhaust.is_empty() {
             return Err(Fault::Content);
         }
         let flight_clip = w1::ClipId(FLIGHT.to_owned());
@@ -52,7 +52,7 @@ impl Content {
             })
             .collect();
         let missile = w1::MissileContent {
-            damage: w1::Damage::new(art.damage.points()).ok_or(Fault::Content)?,
+            damage: art.damage,
             clips: BTreeMap::from([
                 (
                     flight_clip.clone(),

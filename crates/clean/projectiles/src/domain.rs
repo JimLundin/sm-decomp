@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use types::Pair;
 use types::supplies::{Ammo, Selectable};
-use types::weapons::UpdateMode;
+use types::weapons::{FiringDirection, UpdateMode};
 
 pub const EXHAUST_POSITIONS: usize = 18;
 const BURST_COOLDOWN_CAP: u16 = 20;
@@ -30,34 +30,6 @@ impl ShotSlot {
     #[must_use]
     pub const fn even(self) -> bool {
         matches!(self, Self::Slot0 | Self::Slot2 | Self::Slot4)
-    }
-}
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]
-pub enum Heading {
-    DownLeft,
-    DownRight,
-    DownFacingLeft,
-    DownFacingRight,
-    Left,
-    Right,
-    UpLeft,
-    UpRight,
-    UpFacingLeft,
-    UpFacingRight,
-}
-impl Heading {
-    #[must_use]
-    pub const fn axes(self) -> Pair<i16> {
-        match self {
-            Self::DownLeft => Pair { x: -1, y: 1 },
-            Self::DownRight => Pair { x: 1, y: 1 },
-            Self::DownFacingLeft | Self::DownFacingRight => Pair { x: 0, y: 1 },
-            Self::Left => Pair { x: -1, y: 0 },
-            Self::Right => Pair { x: 1, y: 0 },
-            Self::UpLeft => Pair { x: -1, y: -1 },
-            Self::UpRight => Pair { x: 1, y: -1 },
-            Self::UpFacingLeft | Self::UpFacingRight => Pair { x: 0, y: -1 },
-        }
     }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -96,44 +68,16 @@ pub struct PixelFraction(pub u16);
 pub struct BeamSpeed(pub i16);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Radius(pub u8);
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "u16", into = "u16")]
-pub struct Damage(pub(crate) u16);
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "u16", into = "u16")]
-pub struct FrameHold(pub(crate) u16);
 const MAX_NONNEGATIVE: u16 = 32767;
-macro_rules! nonnegative_word {
-    ($name:ident) => {
-        impl $name {
-            #[must_use]
-            pub const fn new(value: u16) -> Option<Self> {
-                if value <= MAX_NONNEGATIVE {
-                    Some(Self(value))
-                } else {
-                    None
-                }
-            }
-            #[must_use]
-            pub const fn value(self) -> u16 {
-                self.0
-            }
-        }
-        impl TryFrom<u16> for $name {
-            type Error = &'static str;
-            fn try_from(value: u16) -> Result<Self, Self::Error> {
-                Self::new(value).ok_or("value exceeds nonnegative word range")
-            }
-        }
-        impl From<$name> for u16 {
-            fn from(value: $name) -> Self {
-                value.0
-            }
-        }
-    };
+
+types::bounded_quantity! {
+    pub struct Damage(Bounded<u16, 0, MAX_NONNEGATIVE>) as u16;
 }
-nonnegative_word!(Damage);
-nonnegative_word!(FrameHold);
+
+types::bounded_quantity! {
+    pub struct FrameHold(Bounded<u16, 0, MAX_NONNEGATIVE>) as u16;
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct ClipId(pub String);
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -170,11 +114,22 @@ pub struct Frame {
     pub radius: Pair<Radius>,
     pub trail_appearance: Option<TrailAppearanceId>,
 }
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub enum ClipEnding {
     Remove,
     RepeatFrom(ClipFrame),
 }
+
+impl ClipEnding {
+    #[must_use]
+    pub const fn fits(self, frame_count: usize) -> bool {
+        match self {
+            Self::Remove => true,
+            Self::RepeatFrom(target) => target.index() < frame_count,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Clip {
     pub frames: Vec<Frame>,
@@ -184,7 +139,7 @@ pub type ClipLibrary = BTreeMap<ClipId, Clip>;
 #[derive(Clone, Debug)]
 pub struct PowerBeam {
     pub damage: Damage,
-    pub flying_clips: EnumMap<Heading, ClipId>,
+    pub flying_clips: EnumMap<FiringDirection, ClipId>,
     pub impact_clip: ClipId,
     pub clips: ClipLibrary,
 }
@@ -225,18 +180,18 @@ pub struct Offset {
     pub x: i64,
     pub y: i64,
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub enum MuzzleAim {
     Forbidden,
     PreviousAim,
-    Aimed(Heading),
+    Aimed(FiringDirection),
 }
 #[derive(Clone, Debug)]
 pub struct Muzzle {
     pub aim: MuzzleAim,
     pub lift: u64,
-    pub stationary: EnumMap<Heading, Offset>,
-    pub moving: EnumMap<Heading, Offset>,
+    pub stationary: EnumMap<FiringDirection, Offset>,
+    pub moving: EnumMap<FiringDirection, Offset>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SamusCentre(pub Pair<u16>);
@@ -302,7 +257,7 @@ pub struct CannonInput {
     pub muzzle: Muzzle,
     pub previous_muzzle: MuzzleAim,
     pub muzzle_motion: MuzzleMotion,
-    pub pending_aim: Option<Heading>,
+    pub pending_aim: Option<FiringDirection>,
     pub centre: SamusCentre,
 }
 impl CannonInput {
@@ -397,7 +352,7 @@ pub enum ShotKind {
 pub struct ShotBody {
     pub kind: ShotKind,
     pub position: Pair<FixedPosition>,
-    pub heading: Heading,
+    pub heading: FiringDirection,
     pub speed: Pair<BeamSpeed>,
     pub radius: Pair<Radius>,
     pub damage: Damage,
@@ -531,7 +486,7 @@ pub enum Axis {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Contact {
     pub slot: ShotSlot,
-    pub heading: Heading,
+    pub heading: FiringDirection,
     pub axis: Axis,
     pub centre: Pair<u16>,
     pub radius: Pair<Radius>,

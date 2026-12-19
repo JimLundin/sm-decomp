@@ -13,7 +13,9 @@ path = "src/lib.rs"
 [dependencies]
 actors = { path = "../clean/actors" }
 canonical = { path = "../canonical" }
+enum-map = { workspace = true, features = ["serde"] }
 player = { path = "../clean/player" }
+projectiles = { path = "../clean/projectiles" }
 render = { path = "../clean/render" }
 types = { path = "../clean/types" }
 rooms = { path = "../clean/rooms" }

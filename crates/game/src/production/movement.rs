@@ -1,8 +1,9 @@
 use super::{MovementContent, ProductionFault, Unsupported};
 use player::appearance::SpinTurn;
 use player::movement::{ElevatorMotion, MovementCinematic};
-use player::pose::{ClipEnd, FiringDirection, Pose, Sprite};
+use player::pose::{ClipEnd, Pose, Sprite};
 use serde::{Deserialize, Serialize};
+use types::weapons::FiringDirection;
 use types::{Buttons, Item, Parity, Radius, Set};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

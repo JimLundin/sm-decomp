@@ -1,8 +1,9 @@
 use super::AdmissionFault;
 use crate::exact::checkpoint_identity::Identity;
 use data::assets::samus::{key::shown_as, map::MAP};
-use player::pose::{FiringDirection, Pose};
+use player::pose::Pose;
 use types::Radius;
+use types::weapons::FiringDirection;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PoseContent {

@@ -314,8 +314,8 @@ struct Vector {
     animation_ends: Option<EndName>,
     #[serde(default)]
     spin_turned_far: player::appearance::SpinTurn,
-    cannon_heading: Option<player::pose::FiringDirection>,
-    previous_cannon_heading: Option<player::pose::FiringDirection>,
+    cannon_heading: Option<types::weapons::FiringDirection>,
+    previous_cannon_heading: Option<types::weapons::FiringDirection>,
     hit: Option<HitTable>,
     after: After,
 }
@@ -403,8 +403,8 @@ struct FrameTable {
     animation_ends: Option<EndName>,
     #[serde(default)]
     spin_turned_far: player::appearance::SpinTurn,
-    cannon_heading: Option<player::pose::FiringDirection>,
-    previous_cannon_heading: Option<player::pose::FiringDirection>,
+    cannon_heading: Option<types::weapons::FiringDirection>,
+    previous_cannon_heading: Option<types::weapons::FiringDirection>,
     hit: Option<HitTable>,
 }
 
@@ -1094,7 +1094,7 @@ impl Signed {
 
 #[derive(Deserialize)]
 #[serde(try_from = "String")]
-struct PendingAim(Option<player::pose::FiringDirection>);
+struct PendingAim(Option<types::weapons::FiringDirection>);
 
 impl TryFrom<String> for PendingAim {
     type Error = String;
@@ -1112,10 +1112,10 @@ impl TryFrom<String> for PendingAim {
 #[derive(serde::Serialize, Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct AimCheckpoint {
-    aim: Option<player::pose::FiringDirection>,
+    aim: Option<types::weapons::FiringDirection>,
 }
 
-fn show_aim(aim: Option<player::pose::FiringDirection>) -> String {
+fn show_aim(aim: Option<types::weapons::FiringDirection>) -> String {
     let Some(aim) = aim else {
         return "None".to_owned();
     };
@@ -2007,7 +2007,7 @@ fn given_heading(
     step: Step,
     end: Option<SizedPose>,
     content: &FrameTable,
-) -> Option<player::pose::FiringDirection> {
+) -> Option<types::weapons::FiringDirection> {
     if p == step.pose {
         content.previous_cannon_heading
     } else {
@@ -3039,7 +3039,7 @@ after = { pose = { body = "Upright", action = "TakingOff", facing = "Right" } }
 
 #[test]
 fn every_firing_direction_is_published_and_checkpointed_unchanged() {
-    use player::pose::FiringDirection;
+    use types::weapons::FiringDirection;
     let directions = [
         FiringDirection::Left,
         FiringDirection::Right,

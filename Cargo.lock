@@ -119,7 +119,9 @@ version = "0.1.0"
 dependencies = [
  "actors",
  "canonical",
+ "enum-map",
  "player",
+ "projectiles",
  "render",
  "rooms",
  "save_files",
@@ -267,6 +269,7 @@ dependencies = [
  "data",
  "enum-map",
  "player",
+ "projectiles",
  "rooms",
  "save_files",
  "scenes",
