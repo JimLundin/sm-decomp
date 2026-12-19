@@ -188,3 +188,137 @@ fn native_expected_mutation_cannot_change_carried_production() {
         Err(Outcome::DataFailure { cut: Some(1), .. })
     ));
 }
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Hatches {
+    shell: scenes::discovery::scene::SpriteRef,
+    sound: scenes::discovery::scene::SoundOffer,
+    baby: scenes::discovery::scene::PictureShow,
+    quick: scenes::discovery::scene::PictureShow,
+    slow: scenes::discovery::scene::PictureShow,
+}
+
+impl Hatches {
+    fn scene(
+        &self,
+        hatch: scenes::discovery::scene::PictureShow,
+    ) -> game::production::played::discovery::Discovery {
+        use data::assets::discovery::Scene;
+        use data::spritemap::{Spritemap, SpritemapEntry};
+        use game::production::played::discovery::Discovery;
+        use scenes::discovery::scene::{DiscoveryScene, ShellPictures};
+        use scenes::discovery::state::Coord;
+        use types::Pair;
+        use types::program::{Program, Step};
+
+        Discovery::new(Scene {
+            drawings: vec![Spritemap {
+                entries: vec![SpritemapEntry::default()],
+            }],
+            content: DiscoveryScene {
+                home: Pair {
+                    x: Coord(0),
+                    y: Coord(0),
+                },
+                shell: ShellPictures {
+                    closed: self.shell,
+                    hatch,
+                    spent: self.shell,
+                    scatter_at: 3,
+                    release_at: 3,
+                },
+                baby: self.baby.clone(),
+                fragments: Vec::new(),
+                droplets: Vec::new(),
+                splash: Program(vec![Step::End]),
+                hatch_sound: self.sound,
+                cry_sound: self.sound,
+            },
+        })
+        .unwrap()
+    }
+}
+
+fn hatch_observations(egg: &[u8], page_three: bool) -> super::ExpectedCut {
+    use crate::replay::{compare::Observation, readers::FieldRole};
+    super::ExpectedCut::select(
+        vec![
+            Observation {
+                field: "discovery.egg".into(),
+                bytes: egg.to_vec(),
+            },
+            Observation {
+                field: "discovery.page-three".into(),
+                bytes: vec![u8::from(page_three)],
+            },
+        ],
+        |field| match field {
+            "discovery.egg" => Some(FieldRole::Semantic),
+            "discovery.page-three" => Some(FieldRole::Output),
+            _ => None,
+        },
+    )
+}
+
+#[test]
+fn authored_hatches_share_production_admission_and_replay() {
+    use crate::replay::discovery;
+    use game::production::played::discovery::{CutEnd, DiscoveryRequest, Frame, RoomView};
+    use types::Pair;
+
+    let scenes: Hatches = toml::from_str(include_str!(
+        "../../../../../scenarios/replay/fixture_hatch.toml"
+    ))
+    .unwrap();
+    let index = Index::parse(include_str!("../../../../../scenarios/replay/index.toml")).unwrap();
+    let mut case = index
+        .cases
+        .into_iter()
+        .find(|case| case.id.0 == "discovery/egg-to-page-three")
+        .unwrap();
+    case.id.0 = "authored-hatch".into();
+    case.start = crate::replay::index::Start::CacheCut { frame: 0 };
+    let frame = |cut| {
+        let (request, x) = if cut == 1 {
+            (Some(DiscoveryRequest::StartDiscovery), 200)
+        } else {
+            (None, 100)
+        };
+        Frame {
+            cut: CutEnd::Finished,
+            request,
+            room: RoomView {
+                centre: Pair { x, y: 0 },
+                scroll: Pair { x: 0, y: 0 },
+            },
+        }
+    };
+    let quick = vec![
+        hatch_observations(&[1], false),
+        hatch_observations(&[2, 0, 0], false),
+        hatch_observations(&[3], true),
+    ];
+    let slow = vec![
+        hatch_observations(&[1], false),
+        hatch_observations(&[2, 0, 0], false),
+        hatch_observations(&[2, 1, 0], false),
+        hatch_observations(&[3], true),
+    ];
+    for (name, clip, last, expected) in [
+        ("quick", scenes.quick.clone(), 3, quick),
+        ("slow", scenes.slow.clone(), 4, slow),
+    ] {
+        case.end.cut_inclusive = last;
+        let cuts = case.cache_window().unwrap().cuts;
+        let inputs = cuts.clone().map(frame).collect();
+        let admitted = discovery::admit_cuts(scenes.scene(clip), cuts, inputs, expected).unwrap();
+        let mut receipt = super::Receipt::default();
+        assert_eq!(super::run(&case, admitted, &mut receipt), Ok(()), "{name}");
+        let count = usize::try_from(last).unwrap();
+        assert_eq!(receipt.counts.cuts, count);
+        assert_eq!(receipt.counts.fields, count);
+        assert_eq!(receipt.counts.outputs, count);
+        assert_eq!(receipt.counts.restorations, count);
+    }
+}
