@@ -2,7 +2,7 @@ use crate::pose::{Action, Aim, Body, LandedFrom, Part, Pose, PoseSet, Turn};
 
 use crate::appearance::clip::{Clip, ClipSlowdown, Step};
 use crate::appearance::inputs::{Figure, Inputs, MoveEvent};
-use crate::appearance::state::Playhead;
+use crate::appearance::progress::ClipProgress;
 
 #[derive(Clone, Copy)]
 enum Start {
@@ -100,7 +100,12 @@ const TABLE: [Row; 7] = [
 ];
 
 #[must_use]
-pub fn start(played: Playhead, from: Figure, inputs: &Inputs, clip_after: &Clip) -> Playhead {
+pub fn start(
+    played: ClipProgress,
+    from: Figure,
+    inputs: &Inputs,
+    clip_after: &Clip,
+) -> ClipProgress {
     let takes = &inputs.figure_after;
     if from == *takes {
         return played;
@@ -109,7 +114,7 @@ pub fn start(played: Playhead, from: Figure, inputs: &Inputs, clip_after: &Clip)
         return played;
     };
     let slowdowns = [inputs.liquid.start_slowdown, hand_over_slowdown(inputs)];
-    Playhead::on(step, clip_after.hold(step), &slowdowns)
+    ClipProgress::on(step, clip_after.hold(step), &slowdowns)
 }
 
 fn start_of(from: Pose, takes: Pose) -> Start {

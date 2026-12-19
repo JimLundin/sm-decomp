@@ -4,6 +4,7 @@ use crate::pose::{Action, Aim, Body, Gun, Legs, Part, Pose, PoseSet};
 use enum_map::{Enum, EnumMap, enum_map};
 use types::{Facing, Pair, Side};
 
+use crate::appearance::art::{ArtDisplacement, BodyObject, BodyPiece};
 use crate::appearance::clip::Step;
 
 const STANDING: PoseSet = PoseSet {
@@ -48,9 +49,6 @@ pub struct ElevatorProjection {
     pub camera_origin: Pair<i32>,
     pub carried_view: ShaftView,
 }
-
-#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ArtDisplacement(pub i32);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ScreenPoint(pub Pair<i64>);
@@ -98,28 +96,6 @@ impl ElevatorProjection {
     }
 }
 
-#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ObjectSize {
-    Small,
-    Large,
-}
-
-#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ObjectStyle {
-    pub tile: u16,
-    pub palette: u8,
-    pub size: ObjectSize,
-    pub priority: u8,
-    pub flips: Pair<bool>,
-}
-
-#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct BodyObject<P> {
-    pub position: P,
-    pub style: ObjectStyle,
-}
-
-pub type BodyPiece = BodyObject<Pair<i32>>;
 pub type BodyPlacement = BodyObject<ScreenPoint>;
 
 impl BodyPiece {

@@ -1,0 +1,658 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use player::appearance::{
+    Ahead, Appearance, AppearanceContent, AppearanceRules, ArtDisplacement, BodyContent,
+    BodyDrawing, BodyLook, BodyObject, Clip, Figure, FrameOutputs, FrameTiles, MissingLook,
+    MountedFrame, ObjectSize, ObjectStyle, Step, StepPicture, TilesId, update,
+};
+use serde::Deserialize;
+use types::Pair;
+
+use super::{
+    After, AheadTable, Before, ClipTable, Library, PartName, VectorContent, VectorInputs,
+    after_state, asked, before_state, clip, end, frame, frame_parts, inputs, kept, read_file,
+    report, sounds, untouched,
+};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Art {
+    body: String,
+    tiles: String,
+}
+
+type ClipArt = BTreeMap<String, Art>;
+type ArtTable = BTreeMap<String, ClipArt>;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Cut {
+    parts: Vec<PartName>,
+    inputs: VectorInputs,
+    ahead: AheadTable,
+    after: After,
+    sounds: Vec<String>,
+    base: Art,
+    look: Art,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct ProgramLookVector {
+    id: String,
+    source: String,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
+    before: Before,
+    initial_base: Art,
+    initial_look: Art,
+    #[serde(default)]
+    clips: BTreeMap<String, ClipTable>,
+    base: ArtTable,
+    replacement: ArtTable,
+    cut: Vec<Cut>,
+}
+
+struct Labels<'a>(Vec<&'a str>);
+
+impl<'a> Labels<'a> {
+    fn from_art(art: impl Iterator<Item = &'a Art>) -> Self {
+        let distinct = art
+            .flat_map(|art| [art.body.as_str(), art.tiles.as_str()])
+            .collect::<BTreeSet<_>>();
+        Self(distinct.into_iter().collect())
+    }
+
+    fn index(&self, name: &str) -> u16 {
+        let index = self
+            .0
+            .iter()
+            .position(|&label| label == name)
+            .expect("expected a mounted art name");
+        u16::try_from(index).expect("expected a fixture art name to fit a tile ID")
+    }
+
+    fn name(&self, index: u16) -> &str {
+        self.0[usize::from(index)]
+    }
+
+    fn frame(&self, art: &Art) -> MountedFrame {
+        MountedFrame {
+            picture: Some(StepPicture {
+                displacement: ArtDisplacement(0),
+                upper: Some(vec![BodyObject {
+                    position: Pair { x: 0, y: 0 },
+                    style: ObjectStyle {
+                        tile: self.index(&art.body),
+                        palette: 0,
+                        size: ObjectSize::Small,
+                        priority: 0,
+                        flips: Pair { x: false, y: false },
+                    },
+                }]),
+                chest: None,
+                lower: None,
+            }),
+            tiles: Some(FrameTiles {
+                top: TilesId(self.index(&art.tiles)),
+                bottom: None,
+            }),
+        }
+    }
+}
+
+fn by_step<'a>(
+    rows: &'a ClipArt,
+    labels: &'a Labels<'_>,
+) -> impl Iterator<Item = (Step, MountedFrame)> + 'a {
+    rows.iter().map(|(key, art)| {
+        let position = key
+            .strip_prefix("step_")
+            .expect("expected a mounted step name");
+        (super::step_number(position), labels.frame(art))
+    })
+}
+
+impl BodyContent for VectorContent<'_> {
+    fn mounted_frame(&self, look: &BodyLook) -> Option<&MountedFrame> {
+        self.clip(&look.figure)?.frame(look.step)
+    }
+
+    fn half_height(&self, _: &Figure) -> Option<u16> {
+        None
+    }
+}
+
+fn borrowed(mounted: &[(Figure, Clip)]) -> Vec<(Figure, &Clip)> {
+    mounted
+        .iter()
+        .map(|(figure, clip)| (*figure, clip))
+        .collect()
+}
+
+struct MountedLooks<'a> {
+    base: VectorContent<'a>,
+    alternate: VectorContent<'a>,
+    labels: Labels<'a>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct ObservedCut {
+    after: Appearance,
+    outputs: FrameOutputs,
+}
+
+impl ProgramLookVector {
+    fn figures(&self) -> BTreeMap<&str, Figure> {
+        let mut figures = BTreeMap::new();
+        for (name, figure) in self.cut.iter().flat_map(Cut::selected_clips) {
+            let previous = figures.insert(name, figure).unwrap_or(figure);
+            assert_eq!(
+                previous, figure,
+                "{}: expected one figure per clip name",
+                self.id
+            );
+            assert!(
+                figures
+                    .iter()
+                    .all(|(&given, &seen)| given == name || seen != figure),
+                "{}: expected one clip name per figure",
+                self.id
+            );
+        }
+        figures
+    }
+
+    fn run(&self, tables: &BTreeMap<String, ClipTable>, library: &Library) -> usize {
+        let figures = self.figures();
+        assert!(
+            self.base
+                .keys()
+                .chain(self.replacement.keys())
+                .chain(self.clips.keys())
+                .all(|name| { figures.contains_key(name.as_str()) }),
+            "{}: expected every clip and frame table to name a figure",
+            self.id
+        );
+        let labels = Labels::from_art(
+            self.base
+                .values()
+                .chain(self.replacement.values())
+                .flat_map(|rows| rows.values()),
+        );
+        let mut base = Vec::new();
+        let mut alternate = Vec::new();
+        for (name, figure) in figures {
+            let table = self
+                .clips
+                .get(name)
+                .or_else(|| tables.get(name))
+                .expect("expected a defined clip");
+            let mounted = self
+                .base
+                .get(name)
+                .into_iter()
+                .flat_map(|rows| by_step(rows, &labels));
+            let original = clip(table, mounted);
+            let mut adjusted = original.clone();
+            replace(&mut adjusted, self.replacement.get(name), &labels, name);
+            assert_same_playback(&original, &adjusted);
+            base.push((figure, original));
+            alternate.push((figure, adjusted));
+        }
+        let looks = MountedLooks {
+            base: VectorContent {
+                clips: borrowed(&base),
+                library,
+            },
+            alternate: VectorContent {
+                clips: borrowed(&alternate),
+                library,
+            },
+            labels,
+        };
+        self.check_histories(&looks)
+    }
+
+    fn check_histories(&self, looks: &MountedLooks<'_>) -> usize {
+        let initial = before_state(&self.before, untouched());
+        let first = inputs(&self.cut.first().expect("expected a cut").inputs).figure;
+        let initial_art = [&self.initial_base, &self.initial_look];
+        looks.check_art(first, initial, initial_art);
+        let mut state = initial;
+        let mut uninterrupted = Vec::new();
+        for cut in &self.cut {
+            let observed = cut.play(state, looks, &self.id);
+            state = observed.after;
+            uninterrupted.push(observed);
+        }
+        let saved_cuts = self.cut.iter().zip(&uninterrupted).map(|(cut, observed)| {
+            (
+                observed.after,
+                inputs(&cut.inputs).figure_after,
+                [&cut.base, &cut.look],
+            )
+        });
+        let cuts = std::iter::once((initial, first, initial_art)).chain(saved_cuts);
+        for (resume, (save, figure, art)) in cuts.enumerate() {
+            let resumed = kept(save);
+            assert_eq!(
+                resumed, save,
+                "{} ({}): state at cut {resume}",
+                self.id, self.source
+            );
+            assert_eq!(
+                resumed.animation.progress.step(),
+                save.animation.progress.step()
+            );
+            assert_eq!(
+                resumed.animation.progress.time_left(),
+                save.animation.progress.time_left()
+            );
+            looks.check_art(figure, resumed, art);
+            let tail = self.cut.iter().zip(&uninterrupted).skip(resume);
+            self.resume(resumed, looks, tail);
+        }
+        self.cut.len()
+    }
+
+    fn resume<'a>(
+        &self,
+        mut state: Appearance,
+        looks: &MountedLooks<'_>,
+        tail: impl Iterator<Item = (&'a Cut, &'a ObservedCut)>,
+    ) {
+        for (cut, expected) in tail {
+            let observed = cut.play(state, looks, &self.id);
+            assert_eq!(&observed, expected, "{}: resumed history", self.id);
+            state = observed.after;
+        }
+    }
+}
+
+fn assert_same_playback(base: &Clip, replacement: &Clip) {
+    use types::program::Step as Row;
+
+    assert_eq!(base.marks, replacement.marks);
+    let base = &base.program().0;
+    let replacement = &replacement.program().0;
+    assert_eq!(base.len(), replacement.len());
+    for (base, replacement) in base.iter().zip(replacement) {
+        if let (Row::Show { hold: old, .. }, Row::Show { hold: new, .. }) = (base, replacement) {
+            assert_eq!(old, new);
+            continue;
+        }
+        assert_eq!(base, replacement);
+    }
+}
+
+fn replace(clip: &mut Clip, rows: Option<&ClipArt>, labels: &Labels<'_>, name: &str) {
+    let Some(rows) = rows else {
+        return;
+    };
+    for (step, frame) in by_step(rows, labels) {
+        assert!(
+            clip.replace_frame(step, frame).is_some(),
+            "expected a base frame at {name} {step:?}"
+        );
+    }
+}
+
+impl Cut {
+    fn selected_clips(&self) -> [(&str, Figure); 2] {
+        let given = inputs(&self.inputs);
+        let first = self
+            .inputs
+            .clip
+            .as_deref()
+            .expect("expected the starting figure's clip");
+        let next = self.inputs.clip_after.as_deref().unwrap_or(first);
+        [(first, given.figure), (next, given.figure_after)]
+    }
+
+    fn play(&self, state: Appearance, looks: &MountedLooks<'_>, id: &str) -> ObservedCut {
+        let frame = frame(&self.inputs, frame_parts(&self.parts, id));
+        let expected_ahead = Ahead {
+            end: end(&self.ahead.end),
+            spin_turn: self.ahead.turned_far,
+        };
+        let before = state.animation.progress;
+        for content in [&looks.base, &looks.alternate] {
+            assert_eq!(
+                Ahead::of(&state, frame.inputs.figure, content),
+                Ok(expected_ahead)
+            );
+            assert_eq!(
+                Ahead::of(&state, frame.inputs.figure, content),
+                Ok(expected_ahead)
+            );
+        }
+        assert_eq!(
+            state.animation.progress, before,
+            "{id}: read-ahead kept progress"
+        );
+        let play = |content| {
+            update(state, &frame, content, &AppearanceRules::VANILLA)
+                .expect("expected the clip to play")
+        };
+        let (after, outputs) = play(&looks.base);
+        assert_eq!(play(&looks.alternate), (after, outputs.clone()));
+        assert_eq!(after, after_state(&self.after, state));
+        assert_eq!(asked(&outputs), sounds(&self.sounds));
+        looks.check_art(frame.inputs.figure_after, after, [&self.base, &self.look]);
+        ObservedCut { after, outputs }
+    }
+}
+
+impl MountedLooks<'_> {
+    fn check_art(&self, figure: Figure, state: Appearance, expected: [&Art; 2]) {
+        let look = BodyLook {
+            figure,
+            step: state.animation.progress.step(),
+        };
+        let at = super::body_vectors::point([0, 0]);
+        let drawing = BodyDrawing {
+            look,
+            centre: at,
+            layer_origin: at,
+            rotating: None,
+        };
+        for (content, expected) in [&self.base, &self.alternate].into_iter().zip(expected) {
+            let body = self.body_name(&drawing, content);
+            let tiles = self.tiles_name(look, content);
+            assert_eq!(
+                body, expected.body,
+                "body at {look:?}, {:?}",
+                state.animation.progress
+            );
+            assert_eq!(
+                tiles, expected.tiles,
+                "tiles at {look:?}, {:?}",
+                state.animation.progress
+            );
+        }
+    }
+    fn body_name(&self, drawing: &BodyDrawing, content: &VectorContent<'_>) -> &str {
+        match drawing.picture(content) {
+            Ok(draws) => {
+                assert_eq!(draws.len(), 1);
+                assert_eq!(draws[0].pieces.len(), 1);
+                self.labels.name(draws[0].pieces[0].style.tile)
+            }
+            Err(MissingLook(missing)) => {
+                assert_eq!(missing, drawing.look);
+                "MissingLook"
+            }
+        }
+    }
+
+    fn tiles_name(&self, look: BodyLook, content: &VectorContent<'_>) -> &str {
+        let Some(tiles) = look.frame(content).and_then(|frame| frame.tiles) else {
+            return "SamusTiles";
+        };
+        assert_eq!(tiles.bottom, None);
+        self.labels.name(tiles.top.0)
+    }
+}
+
+#[test]
+fn body_and_tile_looks_follow_uninterrupted_and_restored_progress() {
+    let (file, library) = read_file();
+    let cuts: usize = file
+        .program_look
+        .iter()
+        .map(|vector| vector.run(&file.clips, &library))
+        .sum();
+    report(format_args!(
+        "{} clip-look histories with {cuts} cuts passed under both mounted looks",
+        file.program_look.len()
+    ));
+}
+
+#[test]
+fn saved_progress_rejects_out_of_range_and_unrelated_cursor_state() {
+    use player::appearance::{ClipProgress, Frames};
+    use types::program::{At, Cursor, Frames as ProgramFrames, StepIndex, Times};
+
+    #[derive(serde::Serialize)]
+    struct RawAnimation {
+        progress: Cursor,
+        stage: player::appearance::BoostStage,
+        laps_left: player::appearance::LapsLeft,
+    }
+
+    for (step, left) in [
+        (Step::FIRST, Frames::NONE),
+        (Step::SECOND, Frames::LAST),
+        (Step(u8::MAX), Frames(u8::MAX)),
+    ] {
+        let progress = ClipProgress::new(step, left);
+        let state = Appearance {
+            animation: untouched().animation.with_progress(progress),
+            ..untouched()
+        };
+        let resumed = kept(state);
+        assert_eq!(resumed.animation.progress.step(), step);
+        assert_eq!(resumed.animation.progress.time_left(), left);
+        assert_eq!(ClipProgress::try_from(Cursor::from(progress)), Ok(progress));
+    }
+
+    let on = Cursor::from(ClipProgress::new(Step::FIRST, Frames::LAST));
+    let impossible = [
+        Cursor {
+            at: At::On(StepIndex(256)),
+            ..on
+        },
+        Cursor {
+            at: At::Before(StepIndex(256)),
+            ..on
+        },
+        Cursor {
+            hold: ProgramFrames::of::<256>(),
+            ..on
+        },
+        Cursor {
+            counter: Times::new(1),
+            ..on
+        },
+        Cursor {
+            at: At::Before(StepIndex(0)),
+            hold: ProgramFrames::of::<2>(),
+            ..on
+        },
+    ];
+    for cursor in impossible {
+        assert!(ClipProgress::try_from(cursor).is_err(), "{cursor:?}");
+        let before = untouched().animation;
+        let raw = RawAnimation {
+            progress: cursor,
+            stage: before.stage,
+            laps_left: before.laps_left,
+        };
+        let saved = toml::to_string(&raw).expect("expected a save with a raw cursor");
+        assert!(
+            toml::from_str::<player::appearance::Animation>(&saved).is_err(),
+            "{cursor:?}"
+        );
+    }
+}
+
+#[test]
+fn the_last_supported_position_counts_down_and_keeps_its_exact_due_time() {
+    use player::appearance::{
+        AppearanceProgram, ClipMarks, ClipProgress, Control, FramePart, Frames,
+    };
+    use types::program::{Program, Step as Row};
+
+    let (_, library) = read_file();
+    let terminal = Step(u8::MAX);
+    let picture = StepPicture {
+        displacement: ArtDisplacement(0),
+        upper: None,
+        chest: None,
+        lower: None,
+    };
+    let mounted = MountedFrame {
+        picture: None,
+        tiles: Some(FrameTiles {
+            top: TilesId(32),
+            bottom: Some(TilesId(33)),
+        }),
+    };
+    let replacement = MountedFrame {
+        picture: Some(picture),
+        tiles: None,
+    };
+    let mut rows = vec![AppearanceProgram::show(super::hold(1), None); usize::from(u8::MAX)];
+    rows.push(Row::Family(Control::End));
+    let mut clip = Clip::new(Program(rows), ClipMarks::default());
+    assert_eq!(clip.mount_frame(terminal, mounted.clone()), Ok(()));
+    assert_eq!(clip.replace_frame(Step::FIRST, replacement.clone()), None);
+    assert_eq!(
+        clip.replace_frame(terminal, replacement.clone()),
+        Some(mounted.clone())
+    );
+    assert_eq!(clip.frame(terminal), Some(&replacement));
+    assert!(clip.frame(Step::FIRST).is_none());
+    assert!(clip.replace_frame(terminal, mounted).is_some());
+
+    let given = VectorInputs {
+        pose: "Upright Falling Right Forward".to_owned(),
+        ..VectorInputs::default()
+    };
+    let frame = frame(&given, types::set_of([FramePart::Movement]));
+    let figure = frame.inputs.figure;
+    let content = VectorContent {
+        clips: vec![(figure, &clip)],
+        library: &library,
+    };
+    let look = BodyLook {
+        figure,
+        step: terminal,
+    };
+    assert_eq!(
+        look.frame(&content)
+            .and_then(|frame| frame.tiles)
+            .and_then(|tiles| tiles.bottom),
+        Some(TilesId(33))
+    );
+    let point = super::body_vectors::point([0, 0]);
+    let drawing = BodyDrawing {
+        look,
+        centre: point,
+        layer_origin: point,
+        rotating: None,
+    };
+    assert_eq!(drawing.picture(&content), Err(MissingLook(look)));
+
+    for (left, next) in [(0, 0), (1, 1), (2, 1), (255, 254)] {
+        let before = untouched();
+        let state = Appearance {
+            animation: before
+                .animation
+                .with_progress(ClipProgress::new(terminal, Frames(left))),
+            ..before
+        };
+        let ahead = Ahead {
+            end: None,
+            spin_turn: player::appearance::SpinTurn::NotFarEnough,
+        };
+        assert_eq!(Ahead::of(&state, figure, &content), Ok(ahead));
+        let observed = update(state, &frame, &content, &AppearanceRules::VANILLA).unwrap();
+        assert_eq!(
+            update(kept(state), &frame, &content, &AppearanceRules::VANILLA).unwrap(),
+            observed
+        );
+        let (after, outputs) = observed;
+        assert_eq!(
+            after.animation.progress,
+            ClipProgress::new(terminal, Frames(next))
+        );
+        assert_eq!(outputs.sounds, []);
+    }
+}
+
+#[test]
+fn replacing_a_show_leaves_an_identical_neighbour_at_its_own_step() {
+    use player::appearance::{
+        AppearanceProgram, ClipMarks, ClipProgress, Control, FramePart, Frames, Sound,
+    };
+    use types::program::{Program, Step as Row};
+
+    let (_, library) = read_file();
+    let base_art = Art {
+        body: "base body".to_owned(),
+        tiles: "base tiles".to_owned(),
+    };
+    let new_art = Art {
+        body: "new body".to_owned(),
+        tiles: "new tiles".to_owned(),
+    };
+    let labels = Labels::from_art([&base_art, &new_art].into_iter());
+    let base_frame = labels.frame(&base_art);
+    let new_frame = labels.frame(&new_art);
+    let program = Program(vec![
+        AppearanceProgram::show(super::hold(2), Some(base_frame.clone())),
+        AppearanceProgram::show(super::hold(3), None),
+        Row::Family(Control::Again(Step::FIRST)),
+    ]);
+    let marks = ClipMarks {
+        contacts: std::iter::once(Step::SECOND).collect(),
+        ..ClipMarks::default()
+    };
+    let mut base = Clip::new(program, marks);
+    assert_eq!(base.mount_frame(Step::SECOND, base_frame.clone()), Ok(()));
+    assert_eq!(base.mount_frame(Step(3), base_frame.clone()), Err(Step(3)));
+    assert_eq!(base.frame(Step::FIRST), base.frame(Step::SECOND));
+    let mut alternate = base.clone();
+    assert_eq!(
+        alternate.replace_frame(Step::FIRST, new_frame.clone()),
+        Some(base_frame)
+    );
+    assert_eq!(alternate.frame(Step::FIRST), Some(&new_frame));
+    assert_eq!(alternate.at(Step::SECOND), base.at(Step::SECOND));
+    assert_same_playback(&base, &alternate);
+
+    let given = VectorInputs {
+        pose: "Upright Running Right Forward".to_owned(),
+        ..VectorInputs::default()
+    };
+    let frame = frame(&given, types::set_of([FramePart::Movement]));
+    let figure = frame.inputs.figure;
+    let looks = MountedLooks {
+        base: VectorContent {
+            clips: vec![(figure, &base)],
+            library: &library,
+        },
+        alternate: VectorContent {
+            clips: vec![(figure, &alternate)],
+            library: &library,
+        },
+        labels,
+    };
+    let mut state = untouched();
+    state.animation.progress = ClipProgress::new(Step::FIRST, Frames(2));
+    state = kept(state);
+    looks.check_art(figure, state, [&base_art, &new_art]);
+    for (step, left, replacement, sound) in [
+        (Step::FIRST, 1, &new_art, None),
+        (Step::SECOND, 3, &base_art, None),
+        (Step::SECOND, 2, &base_art, None),
+        (Step::SECOND, 1, &base_art, None),
+        (Step::FIRST, 2, &new_art, Some(Sound::Footstep)),
+    ] {
+        let read_ahead = |look| Ahead::of(&state, figure, look).unwrap();
+        assert_eq!(read_ahead(&looks.base), read_ahead(&looks.alternate));
+        let play = |look| update(state, &frame, look, &AppearanceRules::VANILLA).unwrap();
+        let observed = play(&looks.base);
+        assert_eq!(play(&looks.alternate), observed);
+        let (after, outputs) = observed;
+        assert_eq!(
+            after.animation.progress,
+            ClipProgress::new(step, Frames(left))
+        );
+        assert_eq!(outputs.sounds, sound.map(Sound::offer).as_slice());
+        looks.check_art(figure, after, [&base_art, replacement]);
+        state = after;
+    }
+}

@@ -2,12 +2,12 @@ use types::Parts;
 
 use crate::appearance::clip::{Clip, Frames, Step};
 use crate::appearance::inputs::{Inputs, MoveEvent};
+use crate::appearance::progress::ClipProgress;
 use crate::appearance::rules::AppearanceRules;
-use crate::appearance::state::Playhead;
 
 #[must_use]
-pub fn recoil_restart(inputs: &Inputs, clip_after: &Clip) -> Playhead {
-    Playhead::on(
+pub fn recoil_restart(inputs: &Inputs, clip_after: &Clip) -> ClipProgress {
+    ClipProgress::on(
         Step::FIRST,
         clip_after.hold(Step::FIRST),
         &[inputs.liquid.start_slowdown],
@@ -15,60 +15,56 @@ pub fn recoil_restart(inputs: &Inputs, clip_after: &Clip) -> Playhead {
 }
 
 #[must_use]
-pub fn standing_restart(playhead: Playhead, inputs: &Inputs, rules: &AppearanceRules) -> Playhead {
+pub fn standing_restart(
+    progress: ClipProgress,
+    inputs: &Inputs,
+    rules: &AppearanceRules,
+) -> ClipProgress {
     if !inputs.moves[MoveEvent::StandingRestart] {
-        return playhead;
+        return progress;
     }
-    Playhead {
-        step: Step::FIRST,
-        time_left: rules.restart_frames.before_the_run_down(),
-    }
+    ClipProgress::new(Step::FIRST, rules.restart_frames.before_the_run_down())
 }
 
 #[must_use]
-pub fn wall_jump_ready(playhead: Playhead, inputs: &Inputs, clip: &Clip) -> Playhead {
-    let before_kick = clip.kick.and_then(Step::before);
+pub fn wall_jump_ready(progress: ClipProgress, inputs: &Inputs, clip: &Clip) -> ClipProgress {
+    let before_kick = clip.marks.kick.and_then(Step::before);
     match before_kick {
-        Some(step) if inputs.moves[MoveEvent::WallJumpReadied] => Playhead {
-            step,
-            time_left: Frames::LAST,
-        },
-        Some(_) | None => playhead,
+        Some(step) if inputs.moves[MoveEvent::WallJumpReadied] => {
+            ClipProgress::new(step, Frames::LAST)
+        }
+        Some(_) | None => progress,
     }
 }
 
 #[must_use]
 pub fn fast_fall(
-    playhead: Playhead,
+    progress: ClipProgress,
     inputs: &Inputs,
     clip: &Clip,
     rules: &AppearanceRules,
-) -> Playhead {
-    let ahead = clip.fast_fall.filter(|&step| playhead.step < step);
+) -> ClipProgress {
+    let ahead = clip.marks.fast_fall.filter(|&step| progress.step() < step);
     match ahead {
-        Some(step) if inputs.vertical_speed.size() >= rules.fast_fall_speed => Playhead {
-            step,
-            time_left: rules.fast_fall_frames.before_the_run_down(),
-        },
-        Some(_) | None => playhead,
+        Some(step) if inputs.vertical_speed.size() >= rules.fast_fall_speed => {
+            ClipProgress::new(step, rules.fast_fall_frames.before_the_run_down())
+        }
+        Some(_) | None => progress,
     }
 }
 
 #[must_use]
 pub fn rising_hold(
-    playhead: Playhead,
+    progress: ClipProgress,
     inputs: &Inputs,
     clip: &Clip,
     rules: &AppearanceRules,
-) -> Playhead {
+) -> ClipProgress {
     let holds = inputs.heading_down != super::inputs::DrawVerticalHeading::Down
-        && clip.rising == Some(playhead.step)
-        && playhead.time_left == Frames::LAST;
+        && clip.marks.rising == Some(progress.step())
+        && progress.time_left() == Frames::LAST;
     if !holds {
-        return playhead;
+        return progress;
     }
-    Playhead {
-        time_left: rules.rising_frames.before_the_run_down(),
-        ..playhead
-    }
+    ClipProgress::new(progress.step(), rules.rising_frames.before_the_run_down())
 }

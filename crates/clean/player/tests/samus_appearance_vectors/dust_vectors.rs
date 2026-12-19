@@ -3,8 +3,8 @@ use core::num;
 
 use enum_map::EnumMap;
 use player::appearance::{
-    AppearanceRules, AppearanceState, Dust, DustArrival, DustClip, DustDrawing, DustLook,
-    DustPlacement, FramePart, RoomPoint,
+    Appearance, AppearanceRules, Dust, DustArrival, DustClip, DustDrawing, DustLook, DustPlacement,
+    FramePart, RoomPoint,
 };
 use serde::Deserialize;
 use types::{Pair, Side, set_of};
@@ -144,7 +144,7 @@ fn point([x, y]: [u16; 2]) -> RoomPoint {
 
 impl DustVector {
     fn run(&self) {
-        let before = AppearanceState {
+        let before = Appearance {
             dust: self.before.state(),
             ..untouched()
         };
@@ -156,7 +156,7 @@ impl DustVector {
         let placement = state.draw_wall_jump_dust(self.inputs.drawing(self.clip.content()));
         assert_eq!(
             state,
-            AppearanceState {
+            Appearance {
                 dust: self.after.state(),
                 ..before
             },
@@ -190,7 +190,7 @@ fn wall_jump_dust_vectors() {
 fn a_frame_keeps_the_puff_until_drawing_or_initialization() {
     let (file, library) = read_file();
     let case = &file.appearance_work[0];
-    let before = AppearanceState {
+    let before = Appearance {
         dust: Some(Dust {
             centre: point([210, 615]),
             look: DustLook::First,

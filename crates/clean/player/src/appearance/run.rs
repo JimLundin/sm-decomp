@@ -1,9 +1,10 @@
 use crate::pose::Action;
 use types::Item;
 
-use crate::appearance::clip::{BoostStage, Clip, Hold, Pace, Paces, Step};
+use crate::appearance::clip::{BoostStage, Pace, Paces};
 use crate::appearance::inputs::{Inputs, SoundsWaiting};
 use crate::appearance::rules::AppearanceRules;
+use crate::appearance::sounds::Sound;
 use crate::appearance::state::{Animation, LapsLeft};
 
 #[must_use]
@@ -17,12 +18,6 @@ pub fn stride<'p>(inputs: &Inputs, paces: &'p Paces, stage: BoostStage) -> Optio
     } else {
         &paces.plain
     })
-}
-
-#[must_use]
-pub fn hold_on(step: Step, pace: Option<&Pace>, clip: &Clip) -> Option<Hold> {
-    pace.and_then(|pace| pace.hold(step))
-        .or_else(|| clip.hold(step))
 }
 
 #[must_use]
@@ -72,4 +67,37 @@ pub const fn dash_lost(animation: Animation, inputs: &Inputs) -> Animation {
         laps_left: LapsLeft::WithoutBooster,
         ..animation
     }
+}
+
+pub enum LapEnd {
+    ContinueClip,
+    RestartPlain,
+    RestartBoosted {
+        pace: BoostStage,
+        sound: Option<Sound>,
+    },
+}
+
+pub fn lap_end(inputs: &Inputs, animation: &mut Animation, rules: &AppearanceRules) -> LapEnd {
+    if !inputs.items.switched_on()[Item::SpeedBooster] {
+        return LapEnd::RestartPlain;
+    }
+    if let Some(laps) = animation.laps_left.after_lap() {
+        animation.laps_left = LapsLeft::WithBooster(laps);
+        return LapEnd::ContinueClip;
+    }
+    let new_stage = next_stage(animation.stage);
+    let starts_boosting =
+        new_stage == BoostStage::Boosting && animation.stage != BoostStage::Boosting;
+    let (pace, sound) = if starts_boosting {
+        (
+            boosting_lap_stage(inputs.sounds_waiting),
+            Some(Sound::Boosting),
+        )
+    } else {
+        (new_stage, None)
+    };
+    animation.stage = new_stage;
+    animation.laps_left = LapsLeft::WithBooster(rules.laps_per_stage[pace]);
+    LapEnd::RestartBoosted { pace, sound }
 }

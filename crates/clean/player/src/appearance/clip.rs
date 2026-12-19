@@ -1,7 +1,11 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::appearance::art::MountedFrame;
 use crate::pose::ClipEnd;
 use enum_map::{Enum, EnumMap};
 use types::bounded::Bounded;
 use types::bounded_quantity;
+use types::program::{self, NoRow, Program, StepIndex};
 
 #[derive(
     Clone, Copy, PartialEq, Eq, Debug, Default, Enum, serde::Serialize, serde::Deserialize,
@@ -46,6 +50,12 @@ impl Step {
 
     fn index(self) -> usize {
         usize::from(self.0)
+    }
+}
+
+impl From<Step> for StepIndex {
+    fn from(step: Step) -> Self {
+        Self(step.index())
     }
 }
 
@@ -115,12 +125,6 @@ pub struct Branch {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub enum Instruction {
-    Show(Hold),
-    Control(Control),
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Control {
     Rest,
     Again(Step),
@@ -141,27 +145,105 @@ impl Control {
     }
 }
 
-#[derive(Clone, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub struct Clip {
-    pub instructions: Vec<Instruction>,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AppearanceProgram;
+
+impl program::Family for AppearanceProgram {
+    type Shows = Option<MountedFrame>;
+    type Hold = Hold;
+    type Signal = NoRow;
+    type Spawn = NoRow;
+    type Own = Control;
+}
+
+impl AppearanceProgram {
+    #[must_use]
+    pub const fn show(hold: Hold, frame: Option<MountedFrame>) -> program::Step<Self> {
+        program::Step::Show { shows: frame, hold }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ClipMarks {
     pub kick: Option<Step>,
     pub fast_fall: Option<Step>,
     pub rising: Option<Step>,
-    pub contacts: std::collections::BTreeSet<Step>,
+    pub contacts: BTreeSet<Step>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct Clip {
+    program: Program<AppearanceProgram>,
+    pub marks: ClipMarks,
+    control_frames: BTreeMap<Step, MountedFrame>,
 }
 
 impl Clip {
+    /// Takes an imported program and its marks. A show can carry its frame here,
+    /// and a caller importing art by position can mount it with `mount_frame`.
     #[must_use]
-    pub fn at(&self, step: Step) -> Option<Instruction> {
-        self.instructions.get(step.index()).copied()
+    pub const fn new(program: Program<AppearanceProgram>, marks: ClipMarks) -> Self {
+        Self {
+            program,
+            marks,
+            control_frames: BTreeMap::new(),
+        }
+    }
+
+    #[must_use]
+    pub const fn program(&self) -> &Program<AppearanceProgram> {
+        &self.program
+    }
+
+    #[must_use]
+    pub fn at(&self, step: Step) -> Option<&program::Step<AppearanceProgram>> {
+        self.program.0.get(step.index())
     }
 
     #[must_use]
     pub fn hold(&self, step: Step) -> Option<Hold> {
-        match self.at(step)? {
-            Instruction::Show(hold) => Some(hold),
-            Instruction::Control(_) => None,
+        if let program::Step::Show { hold, .. } = self.at(step)? {
+            Some(*hold)
+        } else {
+            None
         }
+    }
+
+    /// Mounts a frame on an existing appearance row during import.
+    pub fn mount_frame(&mut self, step: Step, frame: MountedFrame) -> Result<(), Step> {
+        match self.program.0.get_mut(step.index()) {
+            Some(program::Step::Show { shows, .. }) => *shows = Some(frame),
+            Some(program::Step::Family(_) | program::Step::End) => {
+                self.control_frames.insert(step, frame);
+            }
+            _ => return Err(step),
+        }
+        Ok(())
+    }
+
+    #[must_use]
+    pub fn frame(&self, step: Step) -> Option<&MountedFrame> {
+        match self.at(step)? {
+            program::Step::Show { shows, .. } => shows.as_ref(),
+            program::Step::Family(_) | program::Step::End => self.control_frames.get(&step),
+            program::Step::Goto(_)
+            | program::Step::Repeat { .. }
+            | program::Step::Signal(_)
+            | program::Step::Spawn(_) => None,
+        }
+    }
+
+    /// Replaces the picture and tile material of an existing mounted frame together.
+    pub fn replace_frame(&mut self, step: Step, frame: MountedFrame) -> Option<MountedFrame> {
+        let mounted = match self.program.0.get_mut(step.index())? {
+            program::Step::Show { shows, .. } => shows.as_mut(),
+            program::Step::Family(_) | program::Step::End => self.control_frames.get_mut(&step),
+            program::Step::Goto(_)
+            | program::Step::Repeat { .. }
+            | program::Step::Signal(_)
+            | program::Step::Spawn(_) => None,
+        }?;
+        Some(std::mem::replace(mounted, frame))
     }
 }
 

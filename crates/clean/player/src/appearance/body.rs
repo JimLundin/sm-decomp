@@ -3,11 +3,12 @@ use core::num;
 use render::budget::Placing;
 use types::{Pair, Px};
 
+use crate::appearance::art::{
+    BodyObject, BodyPiece, ChestPiece, MountedFrame, ObjectSize, ObjectStyle,
+};
 use crate::appearance::clip::Step;
 use crate::appearance::dust::RoomPoint;
-use crate::appearance::elevator::{
-    ArtDisplacement, BodyObject, BodyPiece, ObjectSize, ObjectStyle, ShaftView,
-};
+use crate::appearance::elevator::ShaftView;
 use crate::appearance::inputs::Figure;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -16,27 +17,16 @@ pub struct BodyLook {
     pub step: Step,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
-pub struct ChestPiece {
-    pub left: i32,
-    pub up: i32,
-    pub tile: u16,
-    pub palette: u8,
-    pub priority: u8,
-    pub flips: Pair<bool>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
-pub struct StepPicture {
-    pub displacement: ArtDisplacement,
-    pub upper: Option<Vec<BodyPiece>>,
-    pub chest: Option<ChestPiece>,
-    pub lower: Option<Vec<BodyPiece>>,
-}
-
 pub trait BodyContent {
-    fn step_picture(&self, look: &BodyLook) -> Option<&StepPicture>;
+    fn mounted_frame(&self, look: &BodyLook) -> Option<&MountedFrame>;
     fn half_height(&self, figure: &Figure) -> Option<u16>;
+}
+
+impl BodyLook {
+    #[must_use]
+    pub fn frame(self, content: &impl BodyContent) -> Option<&MountedFrame> {
+        content.mounted_frame(&self)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -112,8 +102,10 @@ impl BodyDrawing {
     }
 
     pub fn picture(&self, content: &impl BodyContent) -> Result<Vec<BodyDraw>, MissingLook> {
-        let picture = content
-            .step_picture(&self.look)
+        let picture = self
+            .look
+            .frame(content)
+            .and_then(|frame| frame.picture.as_ref())
             .ok_or(MissingLook(self.look))?;
         let centre = less(self.centre, self.layer_origin);
         let drawn_centre = less(self.projected_centre(), self.layer_origin);

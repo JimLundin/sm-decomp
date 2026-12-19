@@ -1,8 +1,8 @@
 use enum_map::EnumMap;
 use player::appearance::{
-    AppearanceFrame, AppearanceRules, AppearanceState, Figure, FrameOutputs, FramePart,
-    GrappleActivity, HurtCount, MoveEvent, PaletteObservations, PaletteOpportunity, PulseColours,
-    PulseObservations, PulseOutcome, Pulsed, Reading, RoomColours, Unrecognized,
+    Appearance, AppearanceFrame, AppearanceRules, Figure, FrameOutputs, FramePart, GrappleActivity,
+    HurtCount, MoveEvent, PaletteObservations, PaletteOpportunity, PulseColours, PulseObservations,
+    PulseOutcome, Pulsed, Reading, RoomColours, Unrecognized,
 };
 use player::pose::{Action, Aim, Body, Gun, Legs, Pose, Sprite, Turn};
 use render::{Colour, RowColours};
@@ -305,7 +305,7 @@ fn run(vector: &HurtVector, library: &Library) {
     } else {
         energy
     };
-    let before = AppearanceState {
+    let before = Appearance {
         hurt_count: hurt_count(vector.before.count),
         drawn_energy: kept,
         ..untouched()
@@ -380,7 +380,7 @@ fn run_drawn(vector: &DrawnEnergyVector, library: &Library) {
         energy: vector.energy,
         ..VectorInputs::default()
     };
-    let before = AppearanceState {
+    let before = Appearance {
         hurt_count: hurt_count(vector.before.count),
         drawn_energy: whole_energy(vector.before.drawn_energy),
         ..untouched()
@@ -410,10 +410,10 @@ fn run_drawn(vector: &DrawnEnergyVector, library: &Library) {
         let (drawn_energy, hurt_count) = expected;
         assert_eq!(
             after,
-            AppearanceState {
+            Appearance {
                 drawn_energy,
                 hurt_count,
-                ..AppearanceState::initialized(whole_energy(vector.energy))
+                ..Appearance::initialized(whole_energy(vector.energy))
             },
             "{id}: expected the rest of her State as initialization gives it"
         );
@@ -456,26 +456,24 @@ fn every_drawn_energy_frame_passes() {
 
 #[test]
 fn the_drawn_energy_restores_only_in_range() {
-    let state = AppearanceState::initialized(WholeEnergy::MAX);
+    let state = Appearance::initialized(WholeEnergy::MAX);
     let text = toml::to_string(&state).expect("expected the State to save");
     assert!(
         text.contains("drawn_energy = 32767"),
         "expected the energy her drawing keeps saved: {text}"
     );
     assert!(
-        toml::from_str::<AppearanceState>(
-            &text.replace("drawn_energy = 32767", "drawn_energy = 32768")
-        )
-        .is_err(),
+        toml::from_str::<Appearance>(&text.replace("drawn_energy = 32767", "drawn_energy = 32768"))
+            .is_err(),
         "expected an energy of 32768 refused"
     );
 }
 
 #[test]
 fn the_hurt_count_restores_only_in_range() {
-    let state = AppearanceState {
+    let state = Appearance {
         hurt_count: hurt_count(HurtCount::MOST),
-        ..AppearanceState::initialized(WholeEnergy::ZERO)
+        ..Appearance::initialized(WholeEnergy::ZERO)
     };
     let text = toml::to_string(&state).expect("expected the State to save");
     assert!(
@@ -483,8 +481,7 @@ fn the_hurt_count_restores_only_in_range() {
         "expected the hurt count saved: {text}"
     );
     assert!(
-        toml::from_str::<AppearanceState>(&text.replace("hurt_count = 59", "hurt_count = 60"))
-            .is_err(),
+        toml::from_str::<Appearance>(&text.replace("hurt_count = 59", "hurt_count = 60")).is_err(),
         "expected a hurt count of 60 refused"
     );
     assert_eq!(HurtCount::new(60), None, "expected 60 refused");

@@ -4,7 +4,8 @@ use crate::pose::Action;
 use types::QueueAllowance;
 
 use crate::appearance::inputs::{Activity, Charge, Figure, Inputs};
-use crate::appearance::state::{Animation, Playhead};
+use crate::appearance::progress::ClipProgress;
+use crate::appearance::state::Animation;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Sound {
@@ -77,7 +78,7 @@ pub const fn spin_sound(spin: Spin) -> Sound {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct GraphicalContact {
     pub figure: Figure,
-    pub playhead: Playhead,
+    pub progress: ClipProgress,
 }
 
 #[must_use]
@@ -86,13 +87,13 @@ pub fn foot_contact(
     inputs: &Inputs,
     clip: &Clip,
 ) -> (Option<GraphicalContact>, Option<Sound>) {
-    let (figure, playhead) = (inputs.figure, at_start.playhead);
+    let (figure, progress) = (inputs.figure, at_start.progress);
     let contact = if figure.pose.action == Action::Running
-        && playhead.time_left == Frames::LAST
-        && clip.contacts.contains(&playhead.step)
-        && clip.hold(playhead.step).is_some()
+        && progress.time_left() == Frames::LAST
+        && clip.marks.contacts.contains(&progress.step())
+        && clip.hold(progress.step()).is_some()
     {
-        Some(GraphicalContact { figure, playhead })
+        Some(GraphicalContact { figure, progress })
     } else {
         None
     };

@@ -4,8 +4,8 @@ use core::num::Wrapping;
 
 use player::appearance::{
     ArtDisplacement, BodyContent, BodyDraw, BodyDrawing, BodyLook, BodyObject, BodyPiece,
-    ChestPiece, Figure, MissingLook, ObjectSize, ObjectStyle, OrdinaryBodyDraw, RotatingView,
-    ShaftView, Step, StepPicture, TimedSpecialColour,
+    ChestPiece, Figure, MissingLook, MountedFrame, ObjectSize, ObjectStyle, OrdinaryBodyDraw,
+    RotatingView, ShaftView, Step, StepPicture, TimedSpecialColour,
 };
 use player::health::ProtectionFrames;
 use player::pose::{Action, Aim, Body, Gun, Legs, Pose, Sprite};
@@ -124,14 +124,26 @@ const LOOK: BodyLook = BodyLook {
     step: Step(0),
 };
 
-struct Art(Option<(BodyLook, StepPicture)>);
+struct Art(Option<(BodyLook, MountedFrame)>);
+
+impl Art {
+    fn at(look: BodyLook, picture: StepPicture) -> Self {
+        Self(Some((
+            look,
+            MountedFrame {
+                picture: Some(picture),
+                tiles: None,
+            },
+        )))
+    }
+}
 
 impl BodyContent for Art {
-    fn step_picture(&self, look: &BodyLook) -> Option<&StepPicture> {
+    fn mounted_frame(&self, look: &BodyLook) -> Option<&MountedFrame> {
         self.0
             .as_ref()
             .filter(|(given, _)| given == look)
-            .map(|(_, picture)| picture)
+            .map(|(_, frame)| frame)
     }
 
     fn half_height(&self, _: &Figure) -> Option<u16> {
@@ -238,7 +250,7 @@ fn flat_drawing() -> BodyDrawing {
 
 fn resolved(drawing: &BodyDrawing, step: StepPicture) -> Vec<BodyDraw> {
     drawing
-        .picture(&Art(Some((LOOK, step))))
+        .picture(&Art::at(LOOK, step))
         .expect("expected the selected step picture")
 }
 
@@ -567,7 +579,7 @@ fn check_missing_step(vector: &AppendVector) {
             missing => panic!("{id}: unknown missing part {missing}"),
         };
         assert_eq!(
-            flat_drawing().picture(&Art(Some((other, step.clone())))),
+            flat_drawing().picture(&Art::at(other, step.clone())),
             Err(MissingLook(LOOK)),
             "{id}: the selected look resolves before any sprite work"
         );

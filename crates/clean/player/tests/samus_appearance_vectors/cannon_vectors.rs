@@ -1,6 +1,6 @@
 use super::{CannonReadiness, Preservation};
 use player::appearance::{
-    AppearanceFrame, AppearanceRules, AppearanceState, CannonDelay, FramePart, HurtCount,
+    Appearance, AppearanceFrame, AppearanceRules, CannonDelay, FramePart, HurtCount,
 };
 use player::pose::Action;
 use serde::{Deserialize, Deserializer};
@@ -200,7 +200,7 @@ fn frame_of<'a>(
     Some((played, moving_content("a cannon frame", given, library)))
 }
 
-fn alone(appearance: AppearanceState, step: &HistoryStep, at: &str) -> AppearanceState {
+fn alone(appearance: Appearance, step: &HistoryStep, at: &str) -> Appearance {
     let outcome = match step.kind {
         Operation::EarlyControls => ItemControlOutcome::Ran(step.answer()),
         Operation::Skip => ItemControlOutcome::Skipped,
@@ -213,7 +213,7 @@ fn alone(appearance: AppearanceState, step: &HistoryStep, at: &str) -> Appearanc
     let after = appearance.after_item_controls(outcome);
     assert_eq!(
         after,
-        AppearanceState {
+        Appearance {
             cannon: after.cannon,
             ..appearance
         },
@@ -223,11 +223,11 @@ fn alone(appearance: AppearanceState, step: &HistoryStep, at: &str) -> Appearanc
 }
 
 fn unchanged_by(
-    appearance: AppearanceState,
-    after: AppearanceState,
+    appearance: Appearance,
+    after: Appearance,
     step: &HistoryStep,
     at: &str,
-) -> AppearanceState {
+) -> Appearance {
     if step.kind != Operation::Initialize {
         return appearance;
     }
@@ -244,7 +244,7 @@ fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
     let Some(cannon) = CannonDelay::new(history.initial_delay) else {
         panic!("{id}: expected an initial delay of 0 to 2 frames");
     };
-    let mut appearance = AppearanceState {
+    let mut appearance = Appearance {
         animation: animation(2, 3, 1, 1),
         kept_action: Action::Spinning,
         cannon,
@@ -370,7 +370,7 @@ fn the_delay_is_built_and_restored_only_in_its_range() {
             frames == 0,
             "expected readiness at 0 alone"
         );
-        let appearance = AppearanceState {
+        let appearance = Appearance {
             animation: animation(3, 7, 2, 1),
             kept_action: Action::WallJumping,
             cannon: delay,
@@ -398,7 +398,7 @@ fn the_delay_is_built_and_restored_only_in_its_range() {
         "expected the delay of 2 saved: {text}"
     );
     assert!(
-        toml::from_str::<AppearanceState>(&text.replace("\"Two\"", "\"Three\"")).is_err(),
+        toml::from_str::<Appearance>(&text.replace("\"Two\"", "\"Three\"")).is_err(),
         "expected a restored delay of 3 refused"
     );
 }

@@ -3,7 +3,8 @@ use types::{Facing, Side};
 
 use crate::appearance::clip::{ClipSlowdown, Step};
 use crate::appearance::inputs::{AppearanceContent, Figure, MissingClip, clip_of};
-use crate::appearance::state::{AppearanceState, Playhead};
+use crate::appearance::progress::ClipProgress;
+use crate::appearance::state::Appearance;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StandingClip {
@@ -38,7 +39,7 @@ impl ElevatorReach {
     }
 }
 
-impl AppearanceState {
+impl Appearance {
     pub(crate) fn stand(
         &mut self,
         standing: Figure,
@@ -47,7 +48,7 @@ impl AppearanceState {
     ) -> Result<Figure, MissingClip> {
         if let StandingClip::Starts { start_slowdown } = clip {
             let hold = clip_of(content, standing)?.hold(Step::FIRST);
-            self.animation.playhead = Playhead::on(Step::FIRST, hold, &[start_slowdown]);
+            self.animation.progress = ClipProgress::on(Step::FIRST, hold, &[start_slowdown]);
         }
         Ok(standing)
     }
