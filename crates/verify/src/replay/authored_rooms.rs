@@ -156,7 +156,7 @@ fn load_through(rooms: &Rooms, through: DoorwayId) -> Result<passage::Room, play
     let content = |fault| played::Fault::Load(LoadFault::Content(fault));
     let loader = loader(rooms).map_err(content)?;
     let owner_sets = game::content::loader::owner_sets().map_err(content)?;
-    let ceres_colours = game::content::loader::ceres_colours(&rooms.actors).map_err(content)?;
+    let ceres_colours = game::content::loader::ceres_colours(&rooms.actors);
     let progress = session::progress::Progress::default();
     let mut palettes = render::Palettes {
         current: render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]),
@@ -179,12 +179,11 @@ fn load_through(rooms: &Rooms, through: DoorwayId) -> Result<passage::Room, play
         content: &loader,
         owner_sets: &owner_sets,
         run: &progress,
-        stage: actors::ceres::Stage::Calm,
     };
     let taken = passage::load(
         &turn,
         ((&mut room, &mut map), (&mut palettes, &mut random)),
-        &ceres_colours,
+        (&ceres_colours, actors::ceres::Stage::Calm),
         |_, _| Ok(()),
     )?;
     room.tileset = taken.uploads;

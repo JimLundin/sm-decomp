@@ -92,7 +92,7 @@ pub(crate) fn admit(
     )
     .map_err(|_| bad())?;
     let owner_sets = game::content::loader::owner_sets().map_err(|_| bad())?;
-    let ceres_colours = game::content::loader::ceres_colours(&rooms.actors).map_err(|_| bad())?;
+    let ceres_colours = game::content::loader::ceres_colours(&rooms.actors);
     let (mut state, map, room_video) = played::State::new_game(
         played::NewGameBegins {
             start: &assets.start,

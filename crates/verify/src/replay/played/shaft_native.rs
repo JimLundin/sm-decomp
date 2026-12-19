@@ -397,16 +397,16 @@ fn check_placement(
     let _ = view;
     let population = actors::Population {
         entries: game::content::loader::population(version),
-        station: actors::ceres::StationProgress {
-            stage: Stage::Escape,
-            ridley: progress.defeated[types::Area::Ceres][types::BossKind::MainBoss].into(),
-        },
         random: placed_random.number,
     };
-    let colours = game::content::loader::ceres_colours(&rooms.actors)
-        .map_err(|_| data_failure(Some(installed.index), "shaft colours"))?;
+    let colours = game::content::loader::ceres_colours(&rooms.actors);
     let placing = actors::answer_population(
         &population,
+        actors::ceres::StationProgress {
+            stage: Stage::Escape,
+            ridley: actors::ceres::ceres_progress::CeresDefeat::MainBoss
+                .outcome(&progress.defeated),
+        },
         &mut actors::ceres::StationActors::empty(),
         &colours,
     );
