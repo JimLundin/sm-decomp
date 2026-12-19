@@ -1,0 +1,166 @@
+# Each case is one independent reading. Recorded inputs carry all switched-on items.
+# The last constructed case switches on only items unrelated to suit and spin.
+
+[[vector]]
+id = "R-ceres-first-spin"
+source = "recorded"
+entries = ["EquippedSuitAndSpin"]
+inputs = { items_switched_on = [] }
+expected = { suit = "Power", spin = "Plain" }
+
+[[vector]]
+id = "R-opening-spin"
+source = "recorded"
+entries = ["EquippedSuitAndSpin"]
+inputs = { items_switched_on = [] }
+expected = { suit = "Power", spin = "Plain" }
+
+[[vector]]
+id = "R-varia-plain"
+source = "recorded"
+entries = ["EquippedSuitAndSpin"]
+inputs = { items_switched_on = [
+    "Bombs", "HiJumpBoots", "MorphBall", "SpeedBooster", "VariaSuit", "XRayScope",
+] }
+expected = { suit = "Varia", spin = "Plain" }
+
+[[vector]]
+id = "R-varia-screw"
+source = "recorded"
+entries = ["EquippedSuitAndSpin"]
+inputs = { items_switched_on = [
+    "Bombs", "GrappleBeam", "HiJumpBoots", "MorphBall", "ScrewAttack", "SpeedBooster",
+    "VariaSuit", "XRayScope",
+] }
+expected = { suit = "Varia", spin = "ScrewAttack" }
+
+[[vector]]
+id = "R-both-pairs"
+source = "recorded"
+entries = ["EquippedSuitAndSpin"]
+inputs = { items_switched_on = [
+    "Bombs", "GrappleBeam", "GravitySuit", "HiJumpBoots", "MorphBall", "ScrewAttack",
+    "SpaceJump", "SpeedBooster", "SpringBall", "VariaSuit", "XRayScope",
+] }
+expected = { suit = "Gravity", spin = "ScrewAttack" }
+
+[[vector]]
+id = "C-power-plain"
+source = "constructed"
+entries = ["EquippedSuitAndSpin"]
+inputs = { items_switched_on = [] }
+expected = { suit = "Power", spin = "Plain" }
+
+[[vector]]
+id = "C-power-space"
+source = "constructed"
+entries = ["EquippedSuitAndSpin"]
+inputs = { items_switched_on = ["SpaceJump"] }
+expected = { suit = "Power", spin = "SpaceJump" }
+
+[[vector]]
+id = "C-power-screw"
+source = "constructed"
+entries = ["EquippedSuitAndSpin"]
+inputs = { items_switched_on = ["ScrewAttack"] }
+expected = { suit = "Power", spin = "ScrewAttack" }
+
+[[vector]]
+id = "C-power-both"
+source = "constructed"
+entries = ["EquippedSuitAndSpin"]
+inputs = { items_switched_on = ["SpaceJump", "ScrewAttack"] }
+expected = { suit = "Power", spin = "ScrewAttack" }
+
+[[vector]]
+id = "C-varia-plain"
+source = "constructed"
+entries = ["EquippedSuitAndSpin"]
+inputs = { items_switched_on = ["VariaSuit"] }
+expected = { suit = "Varia", spin = "Plain" }
+
+[[vector]]
+id = "C-varia-space"
+source = "constructed"
+entries = ["EquippedSuitAndSpin"]
+inputs = { items_switched_on = ["VariaSuit", "SpaceJump"] }
+expected = { suit = "Varia", spin = "SpaceJump" }
+
+[[vector]]
+id = "C-varia-screw"
+source = "constructed"
+entries = ["EquippedSuitAndSpin"]
+inputs = { items_switched_on = ["VariaSuit", "ScrewAttack"] }
+expected = { suit = "Varia", spin = "ScrewAttack" }
+
+[[vector]]
+id = "C-varia-both"
+source = "constructed"
+entries = ["EquippedSuitAndSpin"]
+inputs = { items_switched_on = ["VariaSuit", "SpaceJump", "ScrewAttack"] }
+expected = { suit = "Varia", spin = "ScrewAttack" }
+
+[[vector]]
+id = "C-gravity-plain"
+source = "constructed"
+entries = ["EquippedSuitAndSpin"]
+inputs = { items_switched_on = ["GravitySuit"] }
+expected = { suit = "Gravity", spin = "Plain" }
+
+[[vector]]
+id = "C-gravity-space"
+source = "constructed"
+entries = ["EquippedSuitAndSpin"]
+inputs = { items_switched_on = ["GravitySuit", "SpaceJump"] }
+expected = { suit = "Gravity", spin = "SpaceJump" }
+
+[[vector]]
+id = "C-gravity-screw"
+source = "constructed"
+entries = ["EquippedSuitAndSpin"]
+inputs = { items_switched_on = ["GravitySuit", "ScrewAttack"] }
+expected = { suit = "Gravity", spin = "ScrewAttack" }
+
+[[vector]]
+id = "C-gravity-both"
+source = "constructed"
+entries = ["EquippedSuitAndSpin"]
+inputs = { items_switched_on = ["GravitySuit", "SpaceJump", "ScrewAttack"] }
+expected = { suit = "Gravity", spin = "ScrewAttack" }
+
+[[vector]]
+id = "C-both-suits-plain"
+source = "constructed"
+entries = ["EquippedSuitAndSpin"]
+inputs = { items_switched_on = ["VariaSuit", "GravitySuit"] }
+expected = { suit = "Gravity", spin = "Plain" }
+
+[[vector]]
+id = "C-both-suits-space"
+source = "constructed"
+entries = ["EquippedSuitAndSpin"]
+inputs = { items_switched_on = ["VariaSuit", "GravitySuit", "SpaceJump"] }
+expected = { suit = "Gravity", spin = "SpaceJump" }
+
+[[vector]]
+id = "C-both-suits-screw"
+source = "constructed"
+entries = ["EquippedSuitAndSpin"]
+inputs = { items_switched_on = ["VariaSuit", "GravitySuit", "ScrewAttack"] }
+expected = { suit = "Gravity", spin = "ScrewAttack" }
+
+[[vector]]
+id = "C-both-suits-both"
+source = "constructed"
+entries = ["EquippedSuitAndSpin"]
+inputs = { items_switched_on = ["VariaSuit", "GravitySuit", "SpaceJump", "ScrewAttack"] }
+expected = { suit = "Gravity", spin = "ScrewAttack" }
+
+[[vector]]
+id = "C-unrelated"
+source = "constructed"
+entries = ["EquippedSuitAndSpin"]
+inputs = { items_switched_on = [
+    "Bombs", "GrappleBeam", "HiJumpBoots", "MorphBall", "SpeedBooster", "SpringBall", "XRayScope",
+] }
+expected = { suit = "Power", spin = "Plain" }

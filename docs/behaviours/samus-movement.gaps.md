@@ -5,6 +5,14 @@ Where wiring [the spec](samus-movement.md)'s model into the engine finds somethi
 entry. The integrator files them; the observer answers them in the spec. A gap that is answered
 leaves this file; its text and answer are in git history.
 
+## Selecting spin art in liquid (#1172)
+
+`HowSheIsDrawn` uses the equipped spin for ordinary movement. The original checks the liquid
+when selecting the pose. The check at `$91:F404` precedes initialization and the liquid
+test at `$91:F67F..F6B2`. A continued spin need not select a new pose on every cut.
+The first liquid round needs paired entries and continuations with a change in submersion,
+with and without Gravity. Compare the figure, movement and spin request independently.
+
 ## Which point of her is inside each cell (filed by the blocks spec)
 
 36. **`TouchedCells`' cells she is inside need their point.** Every point is read: a scroll cell

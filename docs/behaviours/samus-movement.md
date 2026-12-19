@@ -1,6 +1,6 @@
 # Samus moving through the world: behaviour spec
 
-Mechanisms: types::button
+Mechanisms: types::button, types::suit
 
 What the player sees Samus do when she runs, stops, turns, crouches, rolls, jumps, spins, falls,
 wall-jumps and lands, and how the world's blocks, slopes, solid enemies, floors, walls and
@@ -66,6 +66,12 @@ played/ceres_doors.rs' `WithDoors`; and verify's
 replay/native_search.rs `Guard`. Under spans world-blocks' count decides which cell is outside: a
 cell past the right edge that it counts into the next row is answered as that row's cell, and
 game keeps no coordinate check of its own (#1458).
+
+**Equipment.** The player turn supplies `player::equipment::Equipment` from
+[EquippedSuitAndSpin](samus-equipment.md#equippedsuitandspin) for `HowSheIsDrawn`.
+Movement gives Appearance its
+selected figure as `player::appearance::Figure` with the `player::pose::Sprite` it chose.
+The sprite choice uses the suit and spin selected for that turn.
 
 **Notation.** A quantity written `P.S` is a pixel part and a subpixel part, each 16 bits, in hex:
 `2.C000` is 2.75 px. A signed one has a sign in front: `-4.E000` is 4.875 px a frame upward or
@@ -180,7 +186,8 @@ or falling at 0.
 | cinematic | `MovementCinematic`, active or inactive | `TouchdownRequests` |
 | cannon headings | imported named `FiringDirection` for each ordinary straight-jump and moonwalking pose; the gun direction, independent of walking-facing | `TransitionFiringAim` |
 | pad | held: run, jump, shoot, left, right, up, down, aim up, aim down; just pressed: each of them, held this frame and not the frame before | most behaviours |
-| items switched on | the `Item`s switched on: progress's own output (progress §1.1), never the ones merely hers | below |
+| items switched on | `types::Set<types::Item>` from `session::progress::Inventory::items_switched_on` | the item checks below |
+| her equipment | `player::equipment::Equipment` from [EquippedSuitAndSpin](samus-equipment.md#equippedsuitandspin) | `HowSheIsDrawn` |
 | world | the shared `types::World` (the header): the answers to the spans of her body she asks, cell by cell (`HerMotionAsksSpans`), and to each touch of a cell answered per touch (`OtherBlockKinds`), each of which the room may refuse (`TheRoomRefuses`); and the solid enemies, in the room's order, which it never refuses (`SolidEnemies`) | §8 |
 | spin turned far | `SpinTurn`, `FarEnough` or `NotFarEnough` | `WallJump` |
 | her animation's end | none, an end, or an end unless a jump: the end her animation reaches this frame, known from the frame's start (samus-appearance's `ClipEnds`) | `PoseFollows`, `AnimationEnds` |
@@ -195,11 +202,11 @@ below, means with it switched on:
 | Item | What it changes here |
 | --- | --- |
 | `HiJumpBoots` | her jump and wall jump speeds (`Jumping`) |
-| `SpaceJump` | the jump again in a spin (`Jumping`), the spin's sprite (`HowSheIsDrawn`), and the wall jump's let-go (`PadChart`) |
+| `SpaceJump` | the jump again in a spin (`Jumping`) and the wall jump's let-go (`PadChart`) |
 | `MorphBall` | without it, a change into `Morphing` is refused (`PoseFollows`) |
 | `SpringBall` | the ball's hop (`PadChart`) and which ball a morph ends in (`AnimationEnds`) |
-| `ScrewAttack` | the spin's sprite (`HowSheIsDrawn`), and the wall jump's let-go (`PadChart`) |
-| `VariaSuit`, `GravitySuit` | only her sprite (`HowSheIsDrawn`); `GravitySuit` also in liquids, out of scope (§10) |
+| `ScrewAttack` | the wall jump's let-go (`PadChart`) |
+| `GravitySuit` | the liquid boundary, outside scope (§10) |
 | `SpeedBooster` | her dash's cap (`Dash`) and the speed every jump and wall jump starts at (`Jumping`); what else it does starts the shinespark and is out of scope (§10) |
 | `Bombs`, `GrappleBeam`, `XRayScope` | none of her motion: what they do is other domains' (§10) |
 
@@ -337,17 +344,23 @@ The ball `Still` is the ball at rest. While her body grows or shrinks, she moves
 
 ### HowSheIsDrawn
 - kind: output.
-- summary: what her sprite shows beyond her pose's parts, from the items switched on.
+- summary: her action, facing and equipment give the sprite for her pose.
 - params: none.
 - switch: none.
-- The spin (`Spinning`, and the spin of `WallJumping`) → it is drawn as the screw attack with
-  screw attack, else as the space jump with space jump, else plain [original only]
-- In a liquid without the gravity suit the spin is always plain; liquids are out of scope (§10).
-- Facing the screen → she is drawn in her first suit, or in the other suit's sprite with varia or
-  gravity [original only]
-- How far her animation has run is out of scope (§10).
-- checked: original only (the sprite isn't compared: the recorded vectors switch these items on
-  as their records do, and compare none of it).
+- `Spinning` or `WallJumping` with `Spin::ScrewAttack` or `Spin::SpaceJump` from
+  [EquippedSuitAndSpin](samus-equipment.md#equippedsuitandspin) →
+  the corresponding `Sprite::ScrewAttack` or
+  `Sprite::SpaceJump` [original only]
+- Otherwise facing the screen with `Suit::Varia` or `Suit::Gravity` from `EquippedSuitAndSpin` →
+  their shared `Sprite::OtherSuit` [original only]
+- Otherwise → `Sprite::Plain` [original only]
+- The first liquid rule will distinguish entering a spin from continuing one. Liquid
+  effects and animation progress are outside this rule's scope (§10).
+- checked: original only in the movement vector file, which compares the pose parts.
+  The [player turn tests](../../crates/clean/player/tests/samus_appearance_retained.rs)
+  compare the three spin sprites with their sound offers.
+  The [elevator test](../../crates/clean/player/tests/samus_movement_vectors.rs)
+  varies the items in C-elevator and compares the front-facing sprite and the rest of the turn.
 
 ---
 

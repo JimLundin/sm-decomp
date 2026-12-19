@@ -1,6 +1,6 @@
 # How Samus looks: behaviour spec
 
-Mechanisms: render::palette, render::budget, types::supplies, types::whole_energy
+Mechanisms: render::palette, render::budget, types::supplies, types::whole_energy, types::suit
 
 What the player sees of Samus's animation from one frame to the next: which step of her pose's
 clip shows and for how long, how a clip loops, branches and ends, where the clip of the pose she
@@ -39,6 +39,13 @@ a boss is active; her charge (weapons).
 room effects, Environment, Grapple and the charge and effect owners supply current facts
 (§11). Appearance owns the ordinary visor and charge-glow reset. Room palette objects
 supply their own palette changes, and video owns delivery of the current palette.
+
+**Equipment.** [EquippedSuitAndSpin](samus-equipment.md#equippedsuitandspin)
+supplies `player::equipment::Spin` for the wall-jump
+branch, spin start and hurt spin restart. This round replaces Appearance's local `Suit` and
+`Spin` types and adds `player::appearance::PaletteObservations::completed_suit`. That field
+and `player::appearance::PulseObservations::suit` each take a separate
+`player::appearance::Reading<types::suit::Suit>` (§11.2 and §12).
 
 **What it leaves to others**: which pose follows a clip's end (samus-movement, `AnimationEnds`);
 delivery of her picture and tiles (video); which slots her pieces take in the frame's sprite
@@ -86,7 +93,7 @@ starts with. A vector gives it as `before` and compares it as `after`.
 | end | the end her clip reaches this frame (`ClipEnds`): none, an end, or an end unless a jump; known from the frame's start, before samus-movement picks her pose (§6) | samus-movement (`AnimationEnds`, where an end unless a jump gives way when its pad chart's pose that frame is a take-off aimed forward or a spin) |
 | turned far | `bool`: whether her spin has turned far enough to kick off a wall (`SpinTurnedFar`); known from the frame's start, before samus-movement's step (§6) | samus-movement (`WallJump`), that frame |
 | her step and the boost stage | as §1 | part 2 (her sprite, her glow), the shinespark, the echoes, the blocks, the enemies |
-| the frame's sounds | one list of the sounds of §9.1, in the order asked (§9.2): the stride's, the animation update's (at most one, since an update passes at most one control), the spin start's, a passage entry's, drawing's | the sound domain |
+| the frame's sounds | one list of the sounds of §9.1 in the order of §9.2, including the palette opportunity's offers | the sound domain |
 | graphical contact | the stride's contact opportunity (`FootContact`) | part 2 (splashes and dust), that frame |
 | cannon may follow | readiness as the frame's item controls leave it (§10) | the picture of her gun, that frame |
 | her colour sequences | the visor delay, visor position and charge-glow position as the frame's palette opportunity leaves them (§11) | drawing and palette upload, that frame |
@@ -118,8 +125,9 @@ the two (§9.2). On a frame she doesn't move, her pose after is her pose.
 | her pose after | §1.2: the pose she ends the frame in (samus-movement's choice) | `StartingClip`; `SpinStarts` (the pose selected); `SpinEnds` and `AtTheDoor` (her action); `OrdinaryDryColours` (her body and action) |
 | her clips | content, by pose (§1.4) | every entry of §2 to §5, `FootContact` |
 | the run's paces | content (§1.4) | `RunPace`, `BoostStages` |
-| energy | whole energy, with both reads in [Health's frame order](samus-health.md#order-that-matters) | `Breathing` at animation and `HurtColours` as the frame leaves Health (§12) |
-| items switched on | `SpeedBooster`, `SpaceJump`, `ScrewAttack`: progress's own output | `RunPace`, `BoostStages`, `WallJumpBranch`, `SpinStarts`, `OrdinaryDryColours` |
+| energy | `types::WholeEnergy` in whole energy units, with both reads in [Health's frame order](samus-health.md#order-that-matters) | `Breathing` at animation, after a hit and before periodic loss. `HurtColours` at normal drawing, after periodic loss (§12) |
+| items switched on | `types::Set<types::Item>` from `session::progress::Inventory::items_switched_on`. `SpeedBooster` and `ScrewAttack` are read where the rules name those items. | `RunPace`, `BoostStages`, `OrdinaryDryColours`, `EquippedSuitAndSpin` |
+| her equipped spin | `player::equipment::Spin` from [EquippedSuitAndSpin](samus-equipment.md#equippedsuitandspin) | `WallJumpBranch`, `SpinStarts`, `HurtColours` restart |
 | submerged | `Submersion`: she is under a liquid's surface, the liquid slows her, and she lacks the gravity suit (the liquids) | `WallJumpBranch`, `SpinStarts` |
 | the step slowdown | frames, 0 to 3: added to the hold of each step her clip moves on to: 3 in water, whatever her suit; 2 in acid, whatever her suit; 2 in lava without the gravity suit, 0 with it; 0 out of a liquid (the liquids) | `ClipPlays`, `ClipControls`, `Breathing`, `WallJumpBranch`, `HandOverSlowdown`, `RunPace`, `BoostStages` |
 | the start slowdown | frames, 0 to 3: added to the hold of the step the clip of the pose she takes starts on: 3 with the feet of that pose under water, 2 under lava or acid; 0 with the gravity suit, out of a liquid, or where the liquid doesn't slow her (the liquids) | `StartingClip`, `HandOverSlowdown`, `RecoilRestart`, `ElevatorReachStance` |
@@ -324,17 +332,17 @@ Whole energy 30 or 31 loops to step 0 for 9 frames.
 
 ### WallJumpBranch
 - kind: mechanic.
-- summary: a wall jump spins as the screw attack with it, else as the space jump with it, else
-  plainly, and plainly when submerged; each asks for its own spin's sound.
+- summary: a submerged wall jump spins plainly. Otherwise use `EquippedSuitAndSpin`.
+  The branch asks for its spin's sound.
 - params: none.
 - switch: none.
 - The clip moving on to `branch x y z`, submerged → step `x`, asking for `PlainSpin`
   [C-branch-submerged]
-- Not submerged, with the screw attack → step `z`, asking for `ScrewAttack` [C-branch-screw,
-  C-branch-screw-and-space]
-- Not submerged, with the space jump and not the screw attack → step `y`, asking for
-  `SpaceJump` [C-branch-space]
-- Not submerged, with neither → step `x`, asking for `PlainSpin` [C-branch-spin]
+- The same branch, not submerged, `Spin::ScrewAttack` → step `z`, asking for `ScrewAttack`
+  [C-branch-screw, C-branch-screw-and-space]
+- The same branch, not submerged, `Spin::SpaceJump` → step `y`, asking for `SpaceJump`
+  [C-branch-space]
+- The same branch, not submerged, `Spin::Plain` → step `x`, asking for `PlainSpin` [C-branch-spin]
 - The step it goes to → its hold plus the step slowdown is the time left [C-branch-spin,
   C-branch-space]
 - checked: oracle (13 wall jumps on record: 9 plain, 4 with the screw attack); constructed
@@ -649,7 +657,7 @@ The domain's sounds are semantic requests, one set whichever rule asks for them:
 | --- | --- | --- |
 | `Footstep` | the footstep sounds, 6 | `FootContact` |
 | `Boosting` | the footstep sounds, 6 | `BoostStages` |
-| `PlainSpin`, `SpaceJump`, `ScrewAttack` | Samus sounds, 6 | `WallJumpBranch` (a wall jump's branch) and `SpinStarts` (the spin she takes): each is the same request whichever asks |
+| `PlainSpin`, `SpaceJump`, `ScrewAttack` | Samus sounds, 6 | `WallJumpBranch`, `SpinStarts`, and the equipped spin restart in `HurtColours` [C-hurt-restart-equipped] |
 | `SpinEnded` | Samus sounds, 15 | `SpinEnds`, `AtTheDoor` |
 | `SamusSilence` | Samus sounds, 15 | `AtTheDoor` |
 | `Hurt` | Samus sounds, 6 | `HurtColours` (§12) |
@@ -696,23 +704,18 @@ colour and liquid effects remain part 2.
 
 A qualifying selection means her pose after differs from her pose (§1.2, the sprite included),
 its action is `Spinning`, and she is not submerged. "Already spinning" means her pose's action
-is `Spinning` or `WallJumping`. A qualifying selection is decided in this order, the first that
-applies deciding; the space jump comes before "already spinning", so it alone is asked for on
-a spin that goes on:
+is `Spinning` or `WallJumping`. A qualifying selection uses the spin from
+[EquippedSuitAndSpin](samus-equipment.md#equippedsuitandspin).
 
-1. With ScrewAttack → `ScrewAttack` unless already spinning, whatever the cinematic.
-2. Else with SpaceJump → `SpaceJump`, already spinning or not, whatever the cinematic.
-3. Else → `PlainSpin` unless already spinning or a cinematic is active.
-
-- Qualifying selection, with SpaceJump and without ScrewAttack → ask for `SpaceJump`
+- Qualifying selection, `Spin::SpaceJump` → ask for `SpaceJump`
   [C-start-space, C-start-space-continued, C-start-space-cinematic]
-- Qualifying selection, with ScrewAttack, not already spinning → ask for `ScrewAttack`
+- Qualifying selection, `Spin::ScrewAttack`, not already spinning → ask for `ScrewAttack`
   [C-start-screw, C-start-both, C-start-screw-cinematic]
-- Qualifying selection, with ScrewAttack, already spinning → no sound
+- Qualifying selection, `Spin::ScrewAttack`, already spinning → no sound
   [C-start-screw-continued]
-- Qualifying selection, with neither item, not already spinning, cinematic inactive →
+- Qualifying selection, `Spin::Plain`, not already spinning, cinematic inactive →
   ask for `PlainSpin` [C-start-plain, R-start]
-- Qualifying selection, with neither item, already spinning or cinematic active → no sound
+- Qualifying selection, `Spin::Plain`, already spinning or cinematic active → no sound
   [C-start-continued, C-start-wall, C-start-cinematic, C-start-continued-cinematic]
 - Her pose after the same as her pose, no spinning selection, or submerged → no sound
   [C-start-same, C-start-other, C-start-submerged, C-start-submerged-both]
@@ -760,13 +763,13 @@ keeps the queue as it was.
 A frame of play gives this domain's sounds as one list, in the order they are asked for, with
 the graphical contact beside it:
 
-1. the stride's (`FootContact`), from the frame's start, after her running movement and before
-   the animation update;
-2. the animation update's own, at most one (`WallJumpBranch`, `BoostStages`);
-3. the spin start of the pose she takes (`SpinStarts`), after the clip of her pose at the
-   frame's start has played (§6, 3) and before the clip of the pose she takes starts (§6, 4);
-4. normal drawing's spin end (`SpinEnds`), with her kept action and her action as the frame
-   ends.
+1. The stride's offer (`FootContact`) comes after her running movement and before the
+   animation update.
+2. The animation update can give one offer (`WallJumpBranch` or `BoostStages`).
+3. The spin start (`SpinStarts`) comes after the starting pose's clip plays (§6, 3) and before
+   the selected pose's clip starts (§6, 4).
+4. The palette opportunity offers the hurt sound or a spin restart (`HurtColours`).
+5. Normal drawing gives the spin end (`SpinEnds`) from her kept action and current action.
 
 A frame in which she first enters a passage asks for `AtTheDoor`'s request once, before the
 passage holds its sounds, and then normal drawing's. Animation and motion may stay frozen in
@@ -896,27 +899,25 @@ applying it can leave the three quantities as they were.
 
 ### 11.2 Current observations
 
-The rule reads two of the frame's inputs (§1.3): her pose after, the pose this frame's movement
-selected (its body and action), and the items switched on (the screw attack). Its other
-observations are its own: each is its owner's value for the frame's palette opportunity, the
-suit selection made for this frame, and the others as their owners have them by then. Where
-she is doesn't enter: the water and lava levels say whether a liquid is present.
+The rule reads her pose after movement and whether Screw Attack is switched on (§1.3).
+Each other observation is its owner's value for the palette opportunity. The water and lava
+levels describe whether a liquid is present in the room.
 
 | Observation | Type and owner | Read by |
 | --- | --- | --- |
-| current suit selection | `Suit` (Power, Varia or Gravity), the actual equipment-dependent selection supplied for current use; supplied once, and the pulse reads the same (§12) | `OrdinaryDryColours`, `HurtColours` |
+| completed suit selection | `player::appearance::PaletteObservations::completed_suit`, a `Reading<types::suit::Suit>` | `OrdinaryDryColours` |
 | room colour treatment | `RoomColours` (standard, red background or orange background), from room effects | `OrdinaryDryColours` |
 | water and lava levels | independently present or absent, from room effects and the current Environment; the lava level is the surface of lava or acid | `OrdinaryDryColours` |
-| grapple activity | dormant or busy, from Grapple; supplied once, and the pulse reads the same (§12) | `OrdinaryDryColours`, `HurtColours` |
+| grapple activity | dormant or busy, the current observation from Grapple | `OrdinaryDryColours`, `HurtColours` |
 | lingering glow after firing and weapon charging | independently inactive or active, from the shot/charge owners | `OrdinaryDryColours` |
 | appearance override and special colouring | independently inactive or active, from the current colour-effect owners | `OrdinaryDryColours` |
 | speed glow and hit colour pulse | independently inactive or active, from current boost activity and the hurt count (§12, active above 0) | `OrdinaryDryColours` |
 
-Use the frame's suit selection. With Gravity enabled it is Gravity, otherwise with Varia
-enabled it is Varia, otherwise it is Power. A suit value from before this frame's selection
-cannot stand for it, even if it describes the same suit. Similar-looking
-facts such as a camera's tether-related scrolling status or which layers haze blends do not establish
-the grapple or room effects observations above.
+The reset reads the completed suit selection after the selection has run. Its equipment
+precedence is [EquippedSuitAndSpin](samus-equipment.md#equippedsuitandspin).
+The pulse takes its own suit observation
+at the opportunity in §12. A readable Power selection can admit the reset on count 0
+even if the pulse's suit is unreadable [C-ordinary-pulse-suit-unreadable].
 
 ### OrdinaryDryColours
 
@@ -965,25 +966,21 @@ count runs out. The second frame asks for the hurt sound. The push's two poses, 
 `Leaping`, are ordinary poses here: their clips are content, and they start and play as every
 clip does (§2, §3).
 
-**What it reads.** The pulse compares her current whole energy as the frame leaves Health
-(`EnergyAmount`) with the energy her drawing keeps. It also reads whether a push started this
-frame (samus-movement §12's "push started" output), whether a cinematic is active, the current
-suit selection (§11.2), her pose after, whether she spins (§1.2) and whether the grapple is
-busy. Content (the importer): her
-hurt colours, each suit's colours and the cinematic's grey colours, 16 colours each, the colours
-of her own row of colours (the fifth of the eight sixteen-colour rows sprites draw from).
+**What it reads.** Movement supplies whether a push started this frame
+([PushStarts](samus-movement.md#pushstarts)). At normal drawing after periodic loss, compare
+the frame's `types::WholeEnergy` with the energy her drawing keeps. Both energy reads follow
+[Health's frame order](samus-health.md#order-that-matters).
+Content supplies her hurt colours, each suit's colours and the cinematic's grey colours as
+`render::RowColours`. Each has 16 colours for `render::palette::ColourOwner::Suit`.
 
-**The pulse's own facts.** At her palette opportunity the pulse reads only its own facts: whether
-a cinematic is active and her pose after (the frame's inputs, §1.3), and its observation of the
-opportunity, which holds two facts, each read or unreadable: the suit selection (§11.2) and the
-grapple's activity, dormant or busy. It reads the suit selection only on a count of 2, 4 or 6
-with no cinematic active, and the grapple only as the count reaches 40. It doesn't read the
-room's colour treatment, the water and lava levels or the colour effects §11.2 lists, so a
-palette opportunity whose other facts can't be read (`OrdinaryDryColours`' unrecognized) still
-pulses. Only one of its own facts being unreadable where the count reads it leaves the frame
-outside what `HurtColours` decides. The reset reads these same two facts (§11.2): the palette
-opportunity supplies each fact once, and the reset's observations are the pulse's two plus its
-own (the room's colour treatment, the water and lava levels and the colour effects).
+**The pulse's own facts.** At the palette opportunity the pulse reads whether a cinematic
+is active and her pose after (§1.3). Its supplied suit and grapple activity can each be
+readable or unreadable. A count of 2, 4 or 6 outside a cinematic reads the supplied suit.
+Reaching 40 reads grapple activity. The reset and pulse can share the current grapple
+observation. The original chooses the suit by
+[EquippedSuitAndSpin](samus-equipment.md#equippedsuitandspin) from the
+items switched on at the pulse's opportunity. The model receives that choice as a separate
+reading from the reset's completed suit selection.
 
 **What it keeps.** The hurt count (`HurtCount`, 0 to 59 frames) and the energy her drawing keeps
 (`WholeEnergy`, 0 to 32767): State, given and read back by a caller with the rest of appearance's
@@ -1001,35 +998,40 @@ last frame she was drawn on, not against the frame before. Health doesn't own it
 
 | Quantity | Units | Why the player can tell | Read by |
 | --- | --- | --- | --- |
-| hurt count | `HurtCount`, frames | which frames show her hurt colours, and when the pulse is over | `HurtColours`; §11.2's hit colour pulse; output |
-| the energy her drawing keeps | `WholeEnergy`, energy | whether a hit's fall starts her hurt colours | `HurtColours` |
-| her sprite's colours | 16 colours of the current colours (§11.1), her row | what she is drawn in | output (video) |
+| hurt count | `HurtCount`, frames | which frames show her hurt colours, and when the pulse is over | `HurtColours`, §11.2's hit colour pulse and output |
+| the energy her drawing keeps | `types::WholeEnergy`, whole energy units | whether a fall starts her hurt colours | `HurtColours` |
+| suit for her pulse | `player::appearance::PulseObservations::suit`, a `Reading<types::suit::Suit>` | which suit's colours return on counts 2, 4 and 6 | `HurtColours` |
+| her sprite's colours | `render::RowColours`, 16 current colours for `render::palette::ColourOwner::Suit` | what she is drawn in | output (video) |
 
 ### HurtColours
 - kind: timing and output.
 - summary: a fall in energy or a push's start pulses her colours three times and asks for the
   hurt sound.
-- params: none; the colours are content.
+- params: none. Content supplies the colours.
 - switch: none.
-- Her movement: a push started this frame → the count is 1 [RH1, C-hurt-pushed-again,
-  R-drawn-hit]
-- The palette opportunity, then: the count above 0 → by the count: 1, 3 or 5 → her row of the
-  current colours takes her hurt colours; 2, 4 or 6 → it takes her suit's colours (the frame's suit
-  selection), or, with a cinematic active, the cinematic's grey colours; 7 or more → it is left as
-  it is. The target colours are left as they are [RH1, RH2, RH3, RH6, RH7, RH8, C-hurt-cinematic]
-- The count 2, with no cinematic active → ask for `Hurt` [RH2, C-hurt-cinematic]
-- Then the count goes up by 1 [RH1, RH2, C-hurt-fall-mid-pulse]; reaching 40, the grapple dormant,
-  spinning (her pose after a spin or a wall jump) → ask for her spin's sound again (`PlainSpin`,
-  `SpaceJump` or `ScrewAttack`, as `SpinStarts` chooses it); reaching 60 → the count is 0 [RH4,
-  C-hurt-spin-again, RH5]
+- A push starts during movement → the count is 1 [RH1, C-hurt-pushed-again, R-drawn-hit].
+- Palette opportunity on count 1, 3 or 5 → lay her hurt colours in the current suit row
+  [RH1, RH3, RH6].
+- Palette opportunity on count 2, 4 or 6 → lay the supplied pulse suit's colours, or the cinematic's
+  grey colours during a cinematic [RH2, RH7, RH8, C-hurt-cinematic, C-hurt-pulse-varia,
+  C-hurt-pulse-gravity].
+- Palette opportunity on count 7 or more → keep her current colours. The target colours stay as
+  they were throughout the pulse [RH4, RH5, RH8].
+- Count 2 outside a cinematic → offer `Hurt` [RH2, C-hurt-cinematic].
+- A recognized palette opportunity advances the active count by one. A count reaching 60
+  goes to 0 [RH1, RH2, C-hurt-fall-mid-pulse, RH5].
+- Count reaches 40, grapple dormant, pose after in a spin or wall jump → the retained rule uses
+  the equipped spin from `EquippedSuitAndSpin` and gives
+  the corresponding `PlainSpin`, `SpaceJump` or
+  `ScrewAttack` offer with allowance 6 [C-hurt-spin-again, C-hurt-restart-equipped].
+- Count reaches 40 with a readable grapple observation and a pose after outside the spin and
+  wall jump → no spin restart [RH4].
 - The count 0 → the palette opportunity changes nothing [C-hurt-idle, C-hurt-fall-only]
-- The pulse reads only its own facts (above): a palette opportunity with its other facts
-  unreadable pulses as any other [C-hurt-pulse-reset-unreadable], as does one with the suit
-  selection unreadable on a count that doesn't read it [C-hurt-pulse-suit-unread-cinematic]. The
-  suit selection unreadable on a count of 2, 4 or 6 with no cinematic active, or the grapple's
-  activity unreadable as the count reaches 40 → unrecognized: the frame is outside what this rule
-  decides, and the count and her row are as they were
-  [C-hurt-pulse-suit-unreadable, C-hurt-pulse-grapple-unreadable]
+- A pulse whose own facts are readable where needed proceeds even if a reset fact or an unused
+  pulse fact is unreadable [C-hurt-pulse-reset-unreadable, C-hurt-pulse-suit-unread-cinematic].
+- Pulse suit unreadable on count 2, 4 or 6 outside a cinematic, or grapple activity unreadable
+  as the count reaches 40 → unrecognized. Keep the count and current row as they were
+  [C-hurt-pulse-suit-unreadable, C-hurt-pulse-grapple-unreadable].
 - Her normal drawing, at the frame's end: her energy fell this frame and the count is 0 → the
   count is 1, so her colours change from the next frame's palette opportunity; her energy
   falling with the count above 0 changes nothing [C-hurt-fall-only, C-drawn-fall,
@@ -1048,13 +1050,12 @@ last frame she was drawn on, not against the frame before. Health doesn't own it
   hum coming back, and the tether's sound while the grapple is busy.
 - checked: oracle (0006's five hits, all alike: RH1-RH8; the energy her drawing keeps:
   R-drawn-hit, R-drawn-undrawn and §1.6's R-drawn-intro, R-drawn-ceres, R-drawn-landing);
-  constructed (C-hurt-fall-only, C-hurt-cinematic, C-hurt-spin-again, C-hurt-pushed-again,
-  C-hurt-idle, C-hurt-fall-mid-pulse, C-drawn-rise, C-drawn-fall, C-drawn-initialize-and-draw,
-  C-drawn-undrawn-fall, C-drawn-undrawn-mid-pulse, C-drawn-passage-mid-pulse,
+  constructed (C-hurt-fall-only, C-hurt-cinematic, C-hurt-spin-again, C-hurt-restart-equipped,
+  C-hurt-pushed-again, C-hurt-idle, C-hurt-fall-mid-pulse, C-drawn-rise, C-drawn-fall,
+  C-drawn-initialize-and-draw, C-drawn-undrawn-fall, C-drawn-undrawn-mid-pulse,
+  C-drawn-passage-mid-pulse, C-hurt-pulse-varia, C-hurt-pulse-gravity,
   C-hurt-pulse-reset-unreadable, C-hurt-pulse-suit-unreadable, C-hurt-pulse-suit-unread-cinematic,
   C-hurt-pulse-grapple-unreadable).
-
-The sound `Hurt` joins §9.1's table: Samus sounds, allowance 6.
 
 
 ## 13. Her standing picture on the elevator
@@ -1620,10 +1621,8 @@ pose history after this comparison.
 - [src/appearance/sounds.rs](../../crates/clean/player/src/appearance/sounds.rs)
   - `AtTheDoor` (module, `at_the_door`)
   - `FootContact` (`GraphicalContact`, module, `foot_contact`)
-  - `HurtColours` (`Spin::of`)
   - `SpinEnds` (module, `spin_end`)
-  - `SpinStarts` (module, `Spin::of`, `spin_start`)
-  - `WallJumpBranch` (`Spin::of`)
+  - `SpinStarts` (module, `spin_start`)
 - [src/appearance/starting.rs](../../crates/clean/player/src/appearance/starting.rs)
   - `HandOverSlowdown` (`hand_over_slowdown`)
   - `StartingClip` (`TABLE`, `start`)
