@@ -1,12 +1,19 @@
 use crate::codec::CodecError;
 use crate::lean::{self, LEAN_HEAD};
-use crate::lock::{Frame, FrameCount, Row, Sha256};
+use crate::lock::{Frame, FrameCount, Row, RowId, Sha256};
 use crate::{Beam, Cut, FrameRecord, Hit, NmiKind};
 use core::fmt;
 use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+use winnow::{
+    ModalResult, Parser,
+    ascii::dec_uint,
+    combinator::preceded,
+    error::ContextError,
+    token::{any, rest},
+};
 
 const FILES: (&str, &str) = ("lean.txt", "lean.bin");
 
@@ -31,14 +38,24 @@ impl CutKind {
         }
     }
 
-    const fn from_letter(letter: &str) -> Option<Self> {
-        match letter.as_bytes() {
-            b"R" => Some(Self::Requested),
-            b"O" => Some(Self::Overrun),
-            b"V" => Some(Self::VblankWithoutNmi),
-            b"S" => Some(Self::NmiStillRunning),
-            _ => None,
+    const fn letter(self) -> char {
+        match self {
+            Self::Requested => 'R',
+            Self::Overrun => 'O',
+            Self::VblankWithoutNmi => 'V',
+            Self::NmiStillRunning => 'S',
         }
+    }
+
+    fn from_letter(letter: char) -> Option<Self> {
+        [
+            Self::Requested,
+            Self::Overrun,
+            Self::VblankWithoutNmi,
+            Self::NmiStillRunning,
+        ]
+        .into_iter()
+        .find(|kind| kind.letter() == letter)
     }
 }
 
@@ -56,12 +73,16 @@ pub enum CacheError {
         path: PathBuf,
         error: std::io::Error,
     },
+    Read {
+        frame: Frame,
+        error: std::io::Error,
+    },
     OlderFormat(PathBuf),
     Malformed {
         path: PathBuf,
         line: usize,
     },
-    WrongRow(String),
+    WrongRow(RowId),
     Stale(Pin),
     OutOfRange(Frame),
     Record {
@@ -71,10 +92,31 @@ pub enum CacheError {
     Mismatch(Frame),
 }
 
+impl CacheError {
+    #[must_use]
+    pub const fn frame(&self) -> Option<Frame> {
+        match self {
+            Self::Read { frame, .. }
+            | Self::OutOfRange(frame)
+            | Self::Record { frame, .. }
+            | Self::Mismatch(frame) => Some(*frame),
+            Self::Io { .. }
+            | Self::OlderFormat(_)
+            | Self::Malformed { .. }
+            | Self::WrongRow(_)
+            | Self::Stale(_) => None,
+        }
+    }
+}
+
 impl fmt::Display for CacheError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Io { path, error } => write!(f, "{}: {error}", path.display()),
+            Self::Read {
+                frame: Frame(frame),
+                error,
+            } => write!(f, "frame {frame}: {error}"),
             Self::OlderFormat(path) => write!(
                 f,
                 "{}: the cache is in an older format and must be recorded again",
@@ -121,14 +163,13 @@ pub struct Cache {
 #[derive(Debug)]
 struct Records {
     file: File,
-    path: PathBuf,
     length: usize,
     memories: lean::Memories,
     at: Option<usize>,
 }
 
 impl Records {
-    fn read_bytes(&mut self, entry: &Entry, bytes: &mut Vec<u8>) -> Result<(), CacheError> {
+    fn read(&mut self, entry: &Entry, bytes: &mut Vec<u8>) -> Result<FrameRecord, CacheError> {
         let within = matches!(
             entry.offset.checked_add(entry.length),
             Some(end) if end <= self.length
@@ -141,10 +182,19 @@ impl Records {
         self.file
             .seek(SeekFrom::Start(start))
             .and_then(|_| self.file.read_exact(bytes))
-            .map_err(|error| CacheError::Io {
-                path: self.path.clone(),
+            .map_err(|error| CacheError::Read {
+                frame: entry.frame,
                 error,
-            })
+            })?;
+        let record =
+            lean::decode(bytes, &mut self.memories).map_err(|error| CacheError::Record {
+                frame: entry.frame,
+                error,
+            })?;
+        if record.index != entry.frame.0 || CutKind::of(record.cut) != entry.cut {
+            return Err(CacheError::Mismatch(entry.frame));
+        }
+        Ok(record)
     }
 }
 
@@ -187,124 +237,194 @@ fn parse_hits(path: &Path, text: &str) -> Result<Hits, CacheError> {
     Ok((watched, hits))
 }
 
-struct Index {
-    row: String,
-    seed_record: Option<Sha256>,
-    seed_words: Option<Sha256>,
-    pads: Sha256,
-    frames: FrameCount,
-    recorder: Recorder,
-    entries: Vec<Entry>,
+#[derive(Debug, PartialEq, Eq)]
+pub struct Header {
+    pub row: RowId,
+    pub seed_record: Option<Sha256>,
+    pub seed_words: Option<Sha256>,
+    pub pads: Sha256,
+    pub frames: FrameCount,
+    pub recorder: Recorder,
 }
 
-fn parse_index(path: &Path, text: &str) -> Result<Index, CacheError> {
-    let mut lines = text.lines().enumerate();
-    let mut next = |key: &str| -> Result<String, CacheError> {
-        let (number, line) = lines.next().ok_or_else(|| CacheError::Malformed {
-            path: path.to_owned(),
-            line: 0,
-        })?;
-        let malformed = || CacheError::Malformed {
-            path: path.to_owned(),
-            line: number.saturating_add(1),
-        };
-        match key {
-            "" if line == LEAN_HEAD => Ok(line.to_owned()),
-            "" if matches!(
-                LEAN_HEAD.rsplit_once(' '),
-                Some((layout, _)) if line.starts_with(layout)
-            ) =>
-            {
-                Err(CacheError::OlderFormat(path.to_owned()))
-            }
-            "" => Err(malformed()),
-            key => line
-                .strip_prefix(key)
-                .and_then(|rest| rest.strip_prefix(' '))
-                .map(str::to_owned)
-                .ok_or_else(malformed),
+impl Header {
+    fn validate(&self, row: &Row, entries: usize) -> Result<(), CacheError> {
+        if self.row != row.id {
+            return Err(CacheError::WrongRow(self.row.clone()));
         }
-    };
-    let malformed = |line: usize| CacheError::Malformed {
-        path: path.to_owned(),
-        line,
-    };
-    let sha = |text: &str, line: usize| match text {
-        "-" => Ok(None),
-        text => Sha256::try_from(text)
-            .map(Some)
-            .map_err(|_| malformed(line)),
-    };
-    next("")?;
-    let row = next("row")?;
-    let seed_record = sha(&next("seed_record")?, 3)?;
-    let seed_words = sha(&next("seed_words")?, 4)?;
-    let pads = sha(&next("pads")?, 5)?.ok_or_else(|| malformed(5))?;
-    let frames = FrameCount(next("frames")?.parse().map_err(|_| malformed(6))?);
-    let recorder = Recorder {
-        lsnes: sha(&next("lsnes")?, 7)?.ok_or_else(|| malformed(7))?,
-        server: sha(&next("server")?, 8)?.ok_or_else(|| malformed(8))?,
-    };
-    let entries = text
-        .lines()
-        .enumerate()
-        .skip(8)
-        .filter(|(_, line)| !line.starts_with('#'))
-        .map(|(number, line)| {
-            let bad = || malformed(number.saturating_add(1));
-            let mut fields = line.split(' ');
-            let mut field = || fields.next().ok_or_else(bad);
-            let frame = Frame(field()?.parse().map_err(|_| bad())?);
-            let offset = field()?.parse().map_err(|_| bad())?;
-            let length = field()?.parse().map_err(|_| bad())?;
-            let cut = CutKind::from_letter(field()?).ok_or_else(bad)?;
-            Ok(Entry {
-                frame,
-                offset,
-                length,
-                cut,
-            })
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    Ok(Index {
-        row,
-        seed_record,
-        seed_words,
-        pads,
-        frames,
-        recorder,
-        entries,
+        if self.seed_record != row.seed_record {
+            return Err(CacheError::Stale(Pin::SeedRecord));
+        }
+        if self.seed_words != row.seed_words {
+            return Err(CacheError::Stale(Pin::SeedWords));
+        }
+        if self.pads != row.pads {
+            return Err(CacheError::Stale(Pin::Pads));
+        }
+        if self.frames != row.frames || u64::try_from(entries).ok() != Some(row.frames.0) {
+            return Err(CacheError::Stale(Pin::Frames));
+        }
+        Ok(())
+    }
+}
+
+impl fmt::Display for Header {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let shown = |pin: Option<Sha256>| match pin {
+            Some(sha) => sha.to_string(),
+            None => "-".to_owned(),
+        };
+        writeln!(f, "{LEAN_HEAD}")?;
+        writeln!(f, "row {}", self.row)?;
+        writeln!(f, "seed_record {}", shown(self.seed_record))?;
+        writeln!(f, "seed_words {}", shown(self.seed_words))?;
+        writeln!(f, "pads {}", self.pads)?;
+        writeln!(f, "frames {}", self.frames.0)?;
+        writeln!(f, "lsnes {}", self.recorder.lsnes)?;
+        writeln!(f, "server {}", self.recorder.server)?;
+        writeln!(f, "# frame offset length cut")
+    }
+}
+
+impl fmt::Display for Entry {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "{} {} {} {}",
+            self.frame.0,
+            self.offset,
+            self.length,
+            self.cut.letter()
+        )
+    }
+}
+
+fn entry(input: &mut &str) -> ModalResult<Entry> {
+    let (frame, offset, length, cut) = (
+        dec_uint.map(Frame),
+        preceded(' ', dec_uint),
+        preceded(' ', dec_uint),
+        preceded(' ', any.verify_map(CutKind::from_letter)),
+    )
+        .parse_next(input)?;
+    Ok(Entry {
+        frame,
+        offset,
+        length,
+        cut,
     })
 }
 
-fn read(path: PathBuf) -> Result<Vec<u8>, CacheError> {
-    std::fs::read(&path).map_err(|error| CacheError::Io { path, error })
+struct IndexLines<'a> {
+    path: &'a Path,
+    lines: std::str::Lines<'a>,
+    number: usize,
+}
+
+impl<'a> IndexLines<'a> {
+    fn malformed(&self) -> CacheError {
+        CacheError::Malformed {
+            path: self.path.to_owned(),
+            line: self.number,
+        }
+    }
+
+    fn next(&mut self) -> Option<&'a str> {
+        self.number = self.number.saturating_add(1);
+        self.lines.next()
+    }
+
+    fn field<T>(
+        &mut self,
+        key: &'static str,
+        value: impl Parser<&'a str, T, ContextError>,
+    ) -> Result<T, CacheError> {
+        let line = self.next().ok_or_else(|| self.malformed())?;
+        preceded((key, ' '), value)
+            .parse(line)
+            .map_err(|_| self.malformed())
+    }
+
+    fn header(&mut self) -> Result<Header, CacheError> {
+        let version = self.next().ok_or_else(|| self.malformed())?;
+        match version {
+            LEAN_HEAD => {}
+            "# sm-decomp record cache lean 1" => {
+                return Err(CacheError::OlderFormat(self.path.to_owned()));
+            }
+            _ => return Err(self.malformed()),
+        }
+        let pin = |text: &str| Sha256::try_from(text).ok();
+        let optional = |text: &str| match text {
+            "-" => Some(None),
+            digits => pin(digits).map(Some),
+        };
+        Ok(Header {
+            row: self.field("row", rest.map(|name: &str| RowId(name.to_owned())))?,
+            seed_record: self.field("seed_record", rest.verify_map(optional))?,
+            seed_words: self.field("seed_words", rest.verify_map(optional))?,
+            pads: self.field("pads", rest.verify_map(pin))?,
+            frames: self.field("frames", dec_uint.map(FrameCount))?,
+            recorder: Recorder {
+                lsnes: self.field("lsnes", rest.verify_map(pin))?,
+                server: self.field("server", rest.verify_map(pin))?,
+            },
+        })
+    }
+}
+
+fn read_index(path: &Path) -> Result<(Header, Vec<Entry>), CacheError> {
+    let bytes = std::fs::read(path).map_err(|error| CacheError::Io {
+        path: path.to_owned(),
+        error,
+    })?;
+    let text = std::str::from_utf8(&bytes).map_err(|error| CacheError::Malformed {
+        path: path.to_owned(),
+        line: bytes
+            .iter()
+            .take(error.valid_up_to())
+            .filter(|byte| **byte == b'\n')
+            .count()
+            .saturating_add(1),
+    })?;
+    parse_index(path, text)
+}
+
+fn parse_index(path: &Path, text: &str) -> Result<(Header, Vec<Entry>), CacheError> {
+    let mut source = IndexLines {
+        path,
+        lines: text.lines(),
+        number: 0,
+    };
+    let header = source.header()?;
+    let mut entries = Vec::new();
+    let mut offset = 0;
+    while let Some(line) = source.next() {
+        if line.starts_with('#') {
+            continue;
+        }
+        let parsed = entry.parse(line).map_err(|_| source.malformed())?;
+        if usize::try_from(parsed.frame.0).ok() != Some(entries.len())
+            || parsed.offset != offset
+            || parsed.length == 0
+        {
+            return Err(source.malformed());
+        }
+        offset = parsed
+            .offset
+            .checked_add(parsed.length)
+            .ok_or_else(|| source.malformed())?;
+        entries.push(parsed);
+    }
+    Ok((header, entries))
 }
 
 impl Cache {
     pub fn open(root: &Path, row: &Row) -> Result<Self, CacheError> {
         let directory = root.join(&row.id.0);
         let (index_name, records_name) = FILES;
-        let index_path = directory.join(index_name);
-        let text = read(index_path.clone())?;
-        let text = String::from_utf8_lossy(&text);
-        let index = parse_index(&index_path, &text)?;
-        if index.row != row.id.0 {
-            return Err(CacheError::WrongRow(index.row));
-        }
-        let pins = [
-            (index.seed_record == row.seed_record, Pin::SeedRecord),
-            (index.seed_words == row.seed_words, Pin::SeedWords),
-            (index.pads == row.pads, Pin::Pads),
-            (index.frames == row.frames, Pin::Frames),
-            (
-                u64::try_from(index.entries.len()).ok() == Some(row.frames.0),
-                Pin::Frames,
-            ),
-        ];
-        if let Some((_, pin)) = pins.iter().find(|(same, _)| !same) {
-            return Err(CacheError::Stale(*pin));
-        }
+        let (index, entries) = read_index(&directory.join(index_name))?;
+        index.validate(row, entries.len())?;
         let records_path = directory.join(records_name);
         let io = |error| CacheError::Io {
             path: records_path.clone(),
@@ -331,10 +451,9 @@ impl Cache {
         };
         Ok(Self {
             recorder: index.recorder,
-            entries: index.entries,
+            entries,
             records: Records {
                 file: records,
-                path: records_path,
                 length: bytes,
                 memories: lean::Memories::default(),
                 at: None,
@@ -364,11 +483,11 @@ impl Cache {
         self.records.length
     }
 
-    pub fn record(&mut self, entry: &Entry) -> Result<FrameRecord, CacheError> {
-        let position = self
-            .entries
-            .binary_search_by_key(&entry.frame, |entry| entry.frame)
-            .map_err(|_| CacheError::OutOfRange(entry.frame))?;
+    pub fn record(&mut self, frame: Frame) -> Result<FrameRecord, CacheError> {
+        let position = usize::try_from(frame.0)
+            .ok()
+            .filter(|position| *position < self.entries.len())
+            .ok_or(CacheError::OutOfRange(frame))?;
         self.read(position, &mut Vec::new())
     }
 
@@ -388,39 +507,24 @@ impl Cache {
             .get(position)
             .ok_or(CacheError::OutOfRange(Frame(u64::MAX)))?;
         let records = &mut self.records;
-        let follows = records.at.and_then(|at| at.checked_add(1)) == Some(position);
-        let first = if follows {
+        let next = records.at.take().and_then(|at| at.checked_add(1));
+        let first = if next == Some(position) && !position.is_multiple_of(lean::KEY_INTERVAL) {
             position
         } else {
+            records.memories = lean::Memories::default();
             position.saturating_sub(position % lean::KEY_INTERVAL)
         };
-        records.at = None;
         let mut last = None;
-        for (link, entry) in self
+        for entry in self
             .entries
             .iter()
-            .enumerate()
             .take(position.saturating_add(1))
             .skip(first)
         {
-            records.read_bytes(entry, bytes)?;
-            let record =
-                lean::decode(bytes, &mut records.memories).map_err(|error| CacheError::Record {
-                    frame: entry.frame,
-                    error,
-                })?;
-            records.at = Some(link);
-            last = Some(record);
+            last = Some(records.read(entry, bytes)?);
         }
-        let record = last.ok_or(CacheError::OutOfRange(entry.frame))?;
-        self.checked(&entry, record)
-    }
-
-    fn checked(&self, entry: &Entry, record: FrameRecord) -> Result<FrameRecord, CacheError> {
-        if record.index != entry.frame.0 || CutKind::of(record.cut) != entry.cut {
-            return Err(CacheError::Mismatch(entry.frame));
-        }
-        let mut record = record;
+        let mut record = last.ok_or(CacheError::OutOfRange(entry.frame))?;
+        records.at = Some(position);
         if let Some(hits) = self.hits.get(&entry.frame.0) {
             record.hits.clone_from(hits);
         }

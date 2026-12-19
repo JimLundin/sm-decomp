@@ -13,6 +13,7 @@ path = "src/lib.rs"
 [dependencies]
 serde = { workspace = true, features = ["derive"] }
 sha2.workspace = true
+winnow.workspace = true
 toml.workspace = true
 
 [lints.rust]

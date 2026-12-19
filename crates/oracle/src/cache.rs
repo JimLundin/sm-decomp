@@ -1,42 +1,9 @@
-use crate::lock::Sha256;
-use crate::record::lean::{self, LEAN_HEAD};
-use crate::record::{Cut, FrameRecord, NmiKind};
+use crate::lock::{Frame, FrameCount, Row, Sha256};
+use crate::record::cache::{CutKind, Entry, Header, Recorder};
+use crate::record::{FrameRecord, lean};
 use std::fmt::Write as _;
 use std::io::{BufWriter, Write as _};
 use std::path::{Path, PathBuf};
-
-#[derive(Clone, Debug)]
-pub struct Pins {
-    pub seed_record: Option<Sha256>,
-    pub seed_words: Option<Sha256>,
-    pub pads: Sha256,
-    pub lsnes: Sha256,
-    pub server: Sha256,
-}
-
-impl Pins {
-    #[must_use]
-    pub fn of(row: &crate::lock::Row, lsnes: Sha256) -> Self {
-        Self {
-            seed_record: row.seed_record,
-            seed_words: row.seed_words,
-            pads: row.pads,
-            lsnes,
-            server: crate::lsnes::server_sha256(),
-        }
-    }
-}
-
-const fn cut_letter(record: &FrameRecord) -> char {
-    match record.cut {
-        Cut::NmiReturn(nmi) => match nmi.kind {
-            NmiKind::Requested => 'R',
-            NmiKind::Overrun => 'O',
-        },
-        Cut::VblankWithoutNmi => 'V',
-        Cut::NmiStillRunning { .. } => 'S',
-    }
-}
 
 fn write_hits(hits: &mut String, frame: u64, record: &FrameRecord) {
     for hit in &record.hits {
@@ -56,7 +23,7 @@ pub struct Writer {
     records: BufWriter<std::fs::File>,
     memories: lean::Memories,
     scratch: Vec<u8>,
-    offset: u64,
+    offset: usize,
     index: String,
     frames: u64,
     hits: Option<String>,
@@ -108,35 +75,38 @@ impl Writer {
         );
         lean::encode(record, &mut self.memories, whole, &mut self.scratch);
         self.records.write_all(&self.scratch)?;
-        let length = u64::try_from(self.scratch.len()).unwrap_or(u64::MAX);
-        let _ = writeln!(
-            self.index,
-            "{} {} {length} {}",
-            self.frames,
-            self.offset,
-            cut_letter(record)
-        );
-        self.offset = self.offset.saturating_add(length);
-        self.frames = self.frames.saturating_add(1);
+        let entry = Entry {
+            frame: Frame(self.frames),
+            offset: self.offset,
+            length: self.scratch.len(),
+            cut: CutKind::of(record.cut),
+        };
+        let _ = writeln!(self.index, "{entry}");
+        self.offset = self
+            .offset
+            .checked_add(entry.length)
+            .ok_or(std::io::ErrorKind::FileTooLarge)?;
+        self.frames = self
+            .frames
+            .checked_add(1)
+            .ok_or(std::io::ErrorKind::FileTooLarge)?;
         Ok(())
     }
 
-    pub fn finish(mut self, id: &str, pins: &Pins) -> std::io::Result<u64> {
+    pub fn finish(mut self, row: &Row, lsnes: Sha256) -> std::io::Result<usize> {
         self.records.flush()?;
-        let shown = |pin: Option<Sha256>| match pin {
-            Some(pin) => pin.to_string(),
-            None => "-".to_owned(),
+        let header = Header {
+            row: row.id.clone(),
+            seed_record: row.seed_record,
+            seed_words: row.seed_words,
+            pads: row.pads,
+            frames: FrameCount(self.frames),
+            recorder: Recorder {
+                lsnes,
+                server: crate::lsnes::server_sha256(),
+            },
         };
-        let text = format!(
-            "{LEAN_HEAD}\nrow {id}\nseed_record {}\nseed_words {}\npads {}\nframes {}\nlsnes {}\nserver {}\n# frame offset length cut\n{}",
-            shown(pins.seed_record),
-            shown(pins.seed_words),
-            pins.pads,
-            self.frames,
-            pins.lsnes,
-            pins.server,
-            self.index,
-        );
+        let text = format!("{header}{}", self.index);
         let hits_path = self.directory.join("hits.txt");
         match &self.hits {
             Some(hits) => std::fs::write(&hits_path, hits)?,

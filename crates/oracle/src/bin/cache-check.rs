@@ -92,16 +92,12 @@ fn run(args: &[String]) -> Result<String, String> {
     }
     let mut captured = cache.watched().to_vec();
     require_watches(&mut captured, requested, carry_watches, id)?;
-    let mut end = 0;
-    for (index, entry) in cache.entries().iter().enumerate() {
-        if u64::try_from(index).ok() != Some(entry.frame.0) || entry.offset != end {
-            return Err(format!("{id}: out of order cache index"));
-        }
-        end = entry
-            .offset
-            .checked_add(entry.length)
-            .filter(|&end| end <= cache.bytes())
-            .ok_or_else(|| format!("{id}: incomplete lean cache"))?;
+    let end = match cache.entries().last() {
+        Some(entry) => entry.offset.saturating_add(entry.length),
+        None => 0,
+    };
+    if end > cache.bytes() {
+        return Err(format!("{id}: incomplete lean cache"));
     }
     if end != cache.bytes() {
         return Err(format!("{id}: unindexed cache bytes"));

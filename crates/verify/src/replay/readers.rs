@@ -3,6 +3,7 @@ use super::index::Case;
 use super::result::Outcome;
 use super::{audio, data_failure, movement};
 use crate::cache::Cache;
+use crate::lock::Frame;
 use crate::replay::cache_failure;
 use game::production::{Production, ProductionOutputs};
 
@@ -135,12 +136,18 @@ pub(crate) struct AdmittedCase {
 }
 
 pub(crate) fn record(cache: &mut Cache, cut: u64) -> Result<oracle_record::FrameRecord, Outcome> {
-    let entry = *cache
-        .entries()
-        .iter()
-        .find(|entry| entry.frame == crate::lock::Frame(cut))
-        .ok_or_else(|| data_failure(Some(cut), "record cut"))?;
-    cache.record(&entry).map_err(cache_failure(Some(cut)))
+    record_in_row(cache, 0, Frame(cut))
+}
+
+pub(super) fn record_in_row(
+    cache: &mut Cache,
+    first: u64,
+    requested: Frame,
+) -> Result<oracle_record::FrameRecord, Outcome> {
+    cache.record(requested).map_err(|error| {
+        let frame = error.frame().unwrap_or(requested);
+        cache_failure(Some(first.saturating_add(frame.0)))(error)
+    })
 }
 
 impl InputReader {

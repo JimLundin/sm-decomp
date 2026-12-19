@@ -1,5 +1,5 @@
 use super::*;
-use crate::lock::{RowId, Start};
+use crate::lock::Start;
 use crate::{CpuRegisters, Pad, PpuRegisters};
 use std::fmt::Write as _;
 
@@ -99,15 +99,86 @@ fn the_records_read_in_order_and_out_of_it() {
             .all(|(read, number)| same(read, &frame(number)))
     );
     for position in [frames.saturating_sub(1), 3, key.saturating_add(1), 0] {
-        let entry = *usize::try_from(position)
-            .ok()
-            .and_then(|position| cache.entries().get(position))
-            .expect("an entry");
-        let read = cache.record(&entry).expect("a record");
+        let read = cache.record(Frame(position)).expect("a record");
         assert!(same(&read, &frame(position)), "frame {position}");
+    }
+    for missing in [Frame(frames), Frame(u64::MAX)] {
+        assert!(matches!(
+            cache.record(missing),
+            Err(CacheError::OutOfRange(frame)) if frame == missing
+        ));
     }
     drop(cache);
     std::fs::remove_dir_all(root).expect("fixture cleanup");
+}
+
+#[test]
+fn a_mismatched_delta_blocks_the_next_record_in_a_seek_or_walk() {
+    check_mismatched_delta(|entry, next| {
+        entry.offset = next.offset;
+        entry.length = next.length;
+    });
+    check_mismatched_delta(|entry, _| entry.cut = CutKind::NmiStillRunning);
+}
+
+fn check_mismatched_delta(corrupt: impl FnOnce(&mut Entry, &Entry)) {
+    let bad = Frame(1);
+    let next = Frame(2);
+    let key = u64::try_from(lean::KEY_INTERVAL).expect("key interval");
+    let after_key = Frame(key.saturating_add(1));
+    let row = row(after_key.0.saturating_add(1)).expect("invented row pins");
+    let root = std::env::temp_dir().join(format!("oracle-record-bad-link-{}", std::process::id()));
+    lean_tier(&root, &row, row.frames.0).expect("invented records");
+    let mut cache = Cache::open(&root, &row).expect("the cache opens");
+    let [_, entry, following, ..] = cache.entries.as_mut_slice() else {
+        panic!("two consecutive deltas");
+    };
+    corrupt(entry, following);
+    let sought = cache.record(next);
+    let walked: Vec<_> = cache.records().take(3).collect();
+    let past_broken = cache
+        .record(after_key)
+        .expect("the next key starts an independent interval");
+    let recovered = cache.record(Frame(0)).expect("recover at a valid record");
+    drop(cache);
+    std::fs::remove_dir_all(&root).expect("fixture cleanup");
+    assert!(matches!(sought, Err(CacheError::Mismatch(frame)) if frame == bad));
+    assert!(matches!(
+        walked.as_slice(),
+        [Ok(_), Err(CacheError::Mismatch(first)), Err(CacheError::Mismatch(second))]
+            if *first == bad && *second == bad
+    ));
+    assert!(same(&past_broken, &frame(after_key.0)));
+    assert!(same(&recovered, &frame(0)));
+}
+
+#[test]
+fn a_key_record_cannot_borrow_memory_from_an_earlier_read() {
+    let key = Frame(u64::try_from(lean::KEY_INTERVAL).expect("key interval"));
+    let row = row(key.0.saturating_add(1)).expect("invented row pins");
+    let root = std::env::temp_dir().join(format!("oracle-record-bad-key-{}", std::process::id()));
+    lean_tier(&root, &row, row.frames.0).expect("invented records");
+    let mut cache = Cache::open(&root, &row).expect("the cache opens");
+    let [_, delta, .., next_key] = cache.entries.as_mut_slice() else {
+        panic!("a delta and an independent key");
+    };
+    next_key.offset = delta.offset;
+    next_key.length = delta.length;
+    let fresh = cache.record(key);
+    cache.record(Frame(0)).expect("intact first record");
+    let seek = cache.record(key);
+    cache
+        .record(Frame(key.0.saturating_sub(1)))
+        .expect("intact predecessor");
+    let next = cache.record(key);
+    drop(cache);
+    std::fs::remove_dir_all(root).expect("fixture cleanup");
+    for result in [fresh, seek, next] {
+        assert!(matches!(
+            result,
+            Err(CacheError::Record { frame, error: CodecError::NoBase }) if frame == key
+        ));
+    }
 }
 
 fn index(frames: &str) -> String {
@@ -119,10 +190,10 @@ fn index(frames: &str) -> String {
 #[test]
 fn an_index_gives_its_pins_and_frames() {
     let parsed = parse_index(Path::new("lean.txt"), &index("2"));
-    let Ok(parsed) = parsed else {
+    let Ok((parsed, entries)) = parsed else {
         return assert!(parsed.is_ok());
     };
-    assert_eq!(parsed.row, "area-brinstar");
+    assert_eq!(parsed.row, RowId("area-brinstar".to_owned()));
     assert_eq!(parsed.seed_record, Sha256::try_from(SHA).ok());
     assert_eq!(parsed.seed_words, None);
     assert_eq!(parsed.frames, FrameCount(2));
@@ -134,7 +205,7 @@ fn an_index_gives_its_pins_and_frames() {
         }
     );
     assert_eq!(
-        parsed.entries.last(),
+        entries.last(),
         Some(&Entry {
             frame: Frame(1),
             offset: 10,
@@ -158,6 +229,15 @@ fn an_index_of_an_older_layout_version_is_refused_as_older() {
     let older = index("2").replacen(LEAN_HEAD, "# sm-decomp record cache lean 1", 1);
     let parsed = parse_index(Path::new("lean.txt"), &older);
     assert!(matches!(parsed, Err(CacheError::OlderFormat(_))));
+    for unknown in [
+        "# sm-decomp record cache lean 3",
+        "# sm-decomp record cache lean",
+        "# sm-decomp record cache lean 2 extra",
+    ] {
+        let wrong = index("2").replacen(LEAN_HEAD, unknown, 1);
+        let parsed = parse_index(Path::new("lean.txt"), &wrong);
+        assert!(matches!(parsed, Err(CacheError::Malformed { line: 1, .. })));
+    }
 }
 
 #[test]
@@ -185,4 +265,118 @@ fn a_malformed_hit_names_its_line() {
     let text = "# watched 90bf25\n# frame pc line dot peek\n3 90bf25 40\n";
     let parsed = parse_hits(Path::new("hits.txt"), text);
     assert!(matches!(parsed, Err(CacheError::Malformed { line: 3, .. })));
+}
+
+#[test]
+fn index_rows_have_exactly_four_columns_and_follow_their_predecessor() {
+    for replacement in [
+        "1 10 12 O extra",
+        "0 10 12 O",
+        "2 10 12 O",
+        "1 10 12 Z",
+        "1 9 12 O",
+        "1 11 12 O",
+        "1 10 0 O",
+        &format!("1 10 {} O", usize::MAX),
+    ] {
+        let text = index("2").replace("1 10 12 O", replacement);
+        let parsed = parse_index(Path::new("lean.txt"), &text);
+        assert!(matches!(
+            parsed,
+            Err(CacheError::Malformed { line: 11, .. })
+        ));
+    }
+}
+
+#[test]
+fn the_first_stale_pin_precedes_later_mismatches() {
+    let (header, entries) = parse_index(Path::new("lean.txt"), &index("2")).unwrap();
+    let mut expected = row(3).unwrap();
+    expected.seed_words = Some(expected.pads);
+    expected.pads = Sha256::try_from(SERVER).unwrap();
+    let check = |row: &Row| header.validate(row, entries.len());
+    assert!(matches!(check(&expected), Err(CacheError::WrongRow(_))));
+    expected.id.clone_from(&header.row);
+    assert!(matches!(
+        check(&expected),
+        Err(CacheError::Stale(Pin::SeedRecord))
+    ));
+    expected.seed_record = header.seed_record;
+    assert!(matches!(
+        check(&expected),
+        Err(CacheError::Stale(Pin::SeedWords))
+    ));
+    expected.seed_words = header.seed_words;
+    assert!(matches!(
+        check(&expected),
+        Err(CacheError::Stale(Pin::Pads))
+    ));
+    expected.pads = header.pads;
+    assert!(matches!(
+        check(&expected),
+        Err(CacheError::Stale(Pin::Frames))
+    ));
+    expected.frames = header.frames;
+    assert!(matches!(
+        header.validate(&expected, 1),
+        Err(CacheError::Stale(Pin::Frames))
+    ));
+    assert!(check(&expected).is_ok());
+}
+
+#[test]
+fn lean_header_and_rows_round_trip_in_the_installed_format() {
+    let fixture = index("2");
+    let (header, entries) = parse_index(Path::new("lean.txt"), &fixture).unwrap();
+    let mut encoded = header.to_string();
+    for entry in entries {
+        writeln!(encoded, "{entry}").unwrap();
+    }
+    assert_eq!(encoded, fixture);
+}
+
+#[test]
+fn a_missing_header_value_names_its_own_line() {
+    let path = Path::new("lean.txt");
+    let text = index("2");
+    for (count, expected) in [(0, 1), (1, 2), (4, 5), (7, 8)] {
+        let partial = text.lines().take(count).collect::<Vec<_>>().join("\n");
+        let Err(CacheError::Malformed { line, .. }) = parse_index(path, &partial) else {
+            panic!("incomplete index with {count} header lines");
+        };
+        assert_eq!(line, expected);
+    }
+}
+
+#[test]
+fn unreadable_index_bytes_name_their_line() {
+    let row = row(2).unwrap();
+    let root = std::env::temp_dir().join(format!("cache-index-bytes-{}", std::process::id()));
+    let directory = root.join(&row.id.0);
+    std::fs::create_dir_all(&directory).unwrap();
+    let text = index("2");
+    let broken = [text.as_bytes(), b"2 22 3 \xff\n"].concat();
+    std::fs::write(directory.join(FILES.0), broken).unwrap();
+    let error = Cache::open(&root, &row).unwrap_err();
+    std::fs::remove_dir_all(root).unwrap();
+    assert!(matches!(
+        error,
+        CacheError::Malformed { line, .. } if line == text.lines().count().saturating_add(1)
+    ));
+}
+
+#[test]
+fn a_short_read_during_a_seek_names_the_first_unreadable_record() {
+    let row = row(3).unwrap();
+    let root = std::env::temp_dir().join(format!("cache-short-read-{}", std::process::id()));
+    lean_tier(&root, &row, row.frames.0).unwrap();
+    let mut cache = Cache::open(&root, &row).unwrap();
+    let path = root.join(&row.id.0).join(FILES.1);
+    let bytes = std::fs::read(&path).unwrap();
+    let first_end = cache.entries.first().unwrap().length;
+    std::fs::write(&path, bytes.get(..first_end).unwrap()).unwrap();
+    let error = cache.record(Frame(2)).unwrap_err();
+    drop(cache);
+    std::fs::remove_dir_all(root).unwrap();
+    assert_eq!(error.frame(), Some(Frame(1)));
 }
