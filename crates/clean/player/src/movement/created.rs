@@ -6,8 +6,8 @@ use crate::movement::run::{Carry, Dashing, Run};
 use crate::movement::samus::{Choices, Samus, Seat};
 use crate::movement::travel::TravelledDistances;
 use crate::movement::vertical::{Phase, Vertical};
-use crate::pose::{Action, Aim, Gun, Legs, Pose};
-use types::{Body, Facing, Position, Side, ZERO};
+use crate::pose::{Action, Aim, Body, Gun, Legs, Pose};
+use types::{Facing, Position, Side, ZERO};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NewSamus {

@@ -1,7 +1,15 @@
-use types::{Body, Facing, LandedFrom, Turn};
+use types::Facing;
 
 #[cfg(test)]
 pub mod tests;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+pub enum Body {
+    Upright,
+    Crouched,
+    Ball,
+    SpringBall,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Action {
@@ -30,6 +38,20 @@ impl Action {
     pub const fn spins(self) -> bool {
         matches!(self, Self::Spinning | Self::WallJumping)
     }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+pub enum LandedFrom {
+    Jump,
+    Spin,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+pub enum Turn {
+    Fall,
+    Ground,
+    Jump,
+    MoonwalkJump,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]

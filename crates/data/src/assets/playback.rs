@@ -1,6 +1,6 @@
 use core::num::NonZeroU16;
 
-pub use types::playback::{PadAction, PadSample};
+use scenes::playback::PadSample;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PadHold {

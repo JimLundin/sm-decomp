@@ -4,7 +4,7 @@ use crate::exact::checkpoint::discovery::Publication as ArchivedPublication;
 use crate::production::playback::{self, Playback};
 use player::movement::UnknownPose;
 use scenes::intro::DiscoveryReply;
-use types::playback::{PadAction, ScenePhase};
+use scenes::playback::{PadAction, ScenePhase};
 use types::supplies::Ammo;
 use types::{Pair, Parity, Parts};
 

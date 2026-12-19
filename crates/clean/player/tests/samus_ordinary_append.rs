@@ -8,7 +8,7 @@ use player::appearance::{
     ShaftView, Step, StepPicture, TimedSpecialColour,
 };
 use player::health::ProtectionFrames;
-use player::pose::{Action, Aim, Gun, Legs, Pose, Sprite};
+use player::pose::{Action, Aim, Body, Gun, Legs, Pose, Sprite};
 use render::budget::{Placing, Rules, SlotsUsed};
 use render::sprite::{
     SpriteClip, SpriteColourRow, SpriteColours, SpriteContribution, SpriteFrameOrder, SpriteLayer,
@@ -16,7 +16,7 @@ use render::sprite::{
 };
 use serde::Deserialize;
 use serde::de::IgnoredAny;
-use types::{Body, Facing, Flip, Pair, Parity, PushFrames};
+use types::{Facing, Flip, Pair, Parity, PushFrames};
 
 #[derive(Deserialize)]
 struct VectorFile {

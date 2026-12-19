@@ -1,8 +1,8 @@
 use crate::assets::samus::key::{
-    Action, Aim, Body, Dress, Facing, Gun, LandedFrom, Legs, Pose, SpinSprite, Suit, Turn, Worn,
-    shown_as,
+    Action, Aim, Dress, Facing, Gun, Legs, Pose, SpinSprite, Suit, Worn, shown_as,
 };
 use crate::pose::PoseId;
+use player::pose::{Body, LandedFrom, Turn};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Entry {

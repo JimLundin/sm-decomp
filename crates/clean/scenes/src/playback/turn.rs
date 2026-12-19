@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
-use types::playback::{PadSample, ScenePhase, TimelinePlace, TimelineProgress};
 
-use crate::playback::content::{PadHold, ScenePad, sample_at};
+use super::content::{PadHold, ScenePad, sample_at};
+use super::state::{PadSample, ScenePhase, TimelinePlace, TimelineProgress};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct WholeX(pub u16);

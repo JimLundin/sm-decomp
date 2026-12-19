@@ -4,10 +4,10 @@ use player::appearance::{
     GrappleActivity, HurtCount, MoveEvent, PaletteObservations, PaletteOpportunity, PulseColours,
     PulseObservations, PulseOutcome, Pulsed, Reading, RoomColours, Suit, Unrecognized,
 };
-use player::pose::{Action, Aim, Gun, Legs, Pose, Sprite};
+use player::pose::{Action, Aim, Body, Gun, Legs, Pose, Sprite, Turn};
 use render::{Colour, RowColours};
 use serde::Deserialize;
-use types::{Facing, Set, Turn, WholeEnergy};
+use types::{Facing, Set, WholeEnergy};
 
 use super::{
     Library, VectorContent, VectorInputs, action, asked, frame, named, play, read_file, sounds,
@@ -169,7 +169,7 @@ fn pulse_action(name: &str) -> Action {
 fn figure_after(given: Option<&PoseAfter>) -> Figure {
     let (body, action) = match given {
         Some(PoseAfter { body, action }) => (named(body), pulse_action(action)),
-        None => (types::Body::Upright, Action::Running),
+        None => (Body::Upright, Action::Running),
     };
     Figure {
         pose: Pose {

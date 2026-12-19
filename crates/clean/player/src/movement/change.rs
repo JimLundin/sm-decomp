@@ -12,8 +12,8 @@ use crate::movement::situation::ENTERING;
 use crate::movement::tick::{MovementFrame, MovementTurn};
 use crate::movement::touchdown::{FloorResponse, FloorResponseKind};
 use crate::movement::vertical::Contact;
-use crate::pose::{Action, Aim, FiringDirection};
-use types::{Body, Facing, Fixed, Item, Parts, Side, VerticalSpeed, World, ZERO, px};
+use crate::pose::{Action, Aim, Body, FiringDirection, Turn};
+use types::{Facing, Fixed, Item, Parts, Side, VerticalSpeed, World, ZERO, px};
 
 pub struct PoseChange {
     pub pose: Option<crate::pose::Pose>,
@@ -302,7 +302,7 @@ pub fn transition_firing_aim(
     if old.action == Action::Moonwalking
         && matches!(
             new.action,
-            Action::Turning(types::Turn::Ground | types::Turn::MoonwalkJump)
+            Action::Turning(Turn::Ground | Turn::MoonwalkJump)
         )
     {
         return (frame.cannon_heading)(old);

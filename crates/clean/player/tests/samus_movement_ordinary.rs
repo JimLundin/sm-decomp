@@ -5,7 +5,7 @@ use player::movement::{
     DrawnJumpHistory, FrameBefore, JumpButton, JumpHeld, MovementFrame, MovementRules, Samus,
     TravelledDistances,
 };
-use player::pose::{FiringDirection, Pose, Sprite};
+use player::pose::{Body, FiringDirection, LandedFrom, Pose, Sprite};
 use serde::{Deserialize, Serialize};
 use types::{
     Block, Buttons, Cell, Hitbox, Pair, Parity, Radius, Set, Span, SpanWay, Way, World, button,
@@ -136,7 +136,7 @@ fn complete_ordinary_call_and_publication_lifetimes() {
 
 fn standing(jump_held: JumpHeld) -> Samus {
     let pose = Pose {
-        body: types::Body::Upright,
+        body: Body::Upright,
         action: player::pose::Action::Still,
         facing: types::Facing::Right,
         aim: player::pose::Aim::Forward,
@@ -270,7 +270,7 @@ fn first_ordinary_cut_after_the_getaway_releases() {
         ))
         .unwrap();
     let ordinary = samus.react_after_draw(moves, None, JumpButton::Up).unwrap();
-    assert_eq!(samus.pose.action, Action::Landing(types::LandedFrom::Jump));
+    assert_eq!(samus.pose.action, Action::Landing(LandedFrom::Jump));
     assert_eq!(samus.jump_held.frames.0, 0);
     assert_eq!(samus.jump_held.before, FrameBefore::LandedOrEnded);
     assert_eq!(ordinary.pose_change, Some(samus.pose));

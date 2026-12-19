@@ -1,10 +1,9 @@
 use super::rom_tables::records::tiles::TileDefinitionId;
 use super::*;
 use crate::rom::Rom;
-use data::assets::samus::key::{
-    Action, Aim, Body, Dress, Facing, Gun, LandedFrom, Legs, Pose, SpinSprite, Suit, Turn,
-};
+use data::assets::samus::key::{Action, Aim, Dress, Facing, Gun, Legs, Pose, SpinSprite, Suit};
 use data::assets::samus::map::{MAP, id_of, key_of};
+use player::pose::{Body, LandedFrom, Turn};
 
 fn rom() -> Option<Rom> {
     let path = crate::rom::test_rom_path();

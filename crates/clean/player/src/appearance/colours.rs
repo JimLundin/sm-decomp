@@ -1,8 +1,8 @@
-use crate::pose::{Action, Part, PoseSet};
+use crate::pose::{Action, Body, LandedFrom, Part, PoseSet, Turn};
 use enum_map::Enum;
 use serde::{Deserialize, Serialize};
 use types::bounded::Bounded;
-use types::{Body, Item, LandedFrom, Set, Turn, bounded_quantity};
+use types::{Item, Set, bounded_quantity};
 
 use crate::appearance::inputs::{Figure, GrappleActivity, Inputs, Suit};
 

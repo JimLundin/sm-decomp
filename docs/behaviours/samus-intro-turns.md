@@ -16,11 +16,9 @@ and her cached radii.
   [NewlyCreated](samus-movement.md#newlycreated) makes her in, in the shared `Pose`.
 - The intro's room starts, and the previous centre each start's placement writes
   ([PlaceSamusInIntroRoom](world-intro-rooms.md#placesamusinintroroom)).
-- For each turn, the scene phase the recorded controls began the turn in: the shared
-  `types::playback::ScenePhase` of
-  [screens-playback](screens-playback.md) as its step on this turn starts,
-  before BattleLocksOnLeft or DiscoveryReleasesSamus moves it. So the handoff's turn reads
-  Battle, and the release turn reads Watch. The phase's place in its timeline is not read.
+- For each turn, [screens-playback](screens-playback.md) supplies `player::intro_turns::EntryLock`
+  from its phase at the start of the turn. The battle handoff and discovery release turns
+  both begin unlocked. A turn beginning in Battle Locked is locked.
 - The pose bodies (content), and the pose chooser's resolved choice and her pose after
   movement ([samus-movement](samus-movement.md#posefollows)). On release,
   movement's State carries its unresolved proposal as a `player::movement::Choice`.
@@ -182,7 +180,7 @@ centre stays at the room's placement through each room.
 ## Source references
 
 - [src/intro_turns/control.rs](../../crates/clean/player/src/intro_turns/control.rs)
-  - `FinishIntroControlTurn` (`EntryLock::of`, `ControlTurn`, `ControlTurn::under`)
+  - `FinishIntroControlTurn` (`EntryLock`, `ControlTurn`, `ControlTurn::under`)
 - [src/intro_turns/state.rs](../../crates/clean/player/src/intro_turns/state.rs)
   - `IntroSamusCreated` (`IntroTurnsState::created`)
   - `RememberIntroPose` (`IntroTurnsState::poses`, `IntroTurnsState::previous_centre`,

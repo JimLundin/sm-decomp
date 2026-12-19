@@ -7,13 +7,13 @@ use super::readers::{
 use super::result::Outcome;
 use super::{Sources, data_failure};
 use game::production::playback::{
-    Authority, CrossfadeCount, Cut, CutReport, Handoff, ScenePhase, SceneStart, WholeX, buttons,
+    Authority, CrossfadeCount, Cut, CutReport, Handoff, SceneStart, WholeX, buttons,
 };
 use game::production::{Production, Rules, SceneContent};
 
 use game::{IntroState, ModeState};
 use import::rom::{Lorom, RomAddress};
-use types::playback::{PadSample, TimelinePlace};
+use scenes::playback::{PadSample, ScenePhase, TimelinePlace};
 
 const SAMUS_POSE_UPDATE: u32 = 0x91_eb88;
 

@@ -13,8 +13,8 @@ use player::movement::{
     Bounces, Carry, Choices, Dashing, FrameBefore, JumpHeld, Knockback, Phase, Push, PushFrames,
     Run, Samus, Seat, Vertical,
 };
-use player::pose::{Action, Pose};
-use types::{Buttons, Fixed, Item, Parity, Position, Radius, Set, Side, Turn, ZERO};
+use player::pose::{Action, Pose, Turn};
+use types::{Buttons, Fixed, Item, Parity, Position, Radius, Set, Side, ZERO};
 
 fn word(wram: &[u8], source: WramWord) -> Result<u16, Outcome> {
     source

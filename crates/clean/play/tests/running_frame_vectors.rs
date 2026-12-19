@@ -8,12 +8,12 @@ use player::appearance::{
     Pace, Paces, PulseColours, PulseObservations, Reading, SoundsWaiting, Step,
 };
 use player::movement::{GetawaySlowdown, MovementRules};
-use player::pose::{Action, Aim, FiringDirection, Gun, Legs, Pose, Sprite};
+use player::pose::{Action, Aim, Body, FiringDirection, Gun, Legs, Pose, Sprite};
 use player::{PlayerContent, PlayerFrame, PlayerReport, State, Unplayed};
 use render::{Colour, RowColours};
 use serde::{Deserialize, Deserializer};
 use types::item_controls::ItemControlOutcome;
-use types::{Body, Buttons, Facing, Pair, Position, Radius, Set, WholeEnergy, ZERO};
+use types::{Buttons, Facing, Pair, Position, Radius, Set, WholeEnergy, ZERO};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

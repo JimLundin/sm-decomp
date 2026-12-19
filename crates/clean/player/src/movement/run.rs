@@ -1,8 +1,8 @@
-use crate::movement::rows::{Drift, FORWARD, Moves, seen};
+use crate::movement::rows::{Drift, FORWARD, Moves, SIDES, seen};
 use crate::movement::rules::{Gait, Limits, MovementRules};
 use crate::movement::tick::MovementTurn;
 use crate::movement::vertical::{Contact, Vertical};
-use types::button::{RUN, SIDES};
+use types::button::RUN;
 use types::{Buttons, Facing, Fixed, Parts, Side, World, ZERO, part_below};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]

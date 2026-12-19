@@ -2,9 +2,9 @@ use crate::movement::rows::{
     DOWN_TO_FORWARD, Doing, Effect, Met, NO_CHANGE, Next, NextFacing, Row, RowId, TO_FALLING,
     TO_JUMPING, TO_SPINNING, TO_STILL, Test, UP_AIM,
 };
-use crate::pose::{Action, Aim, Gun, Legs};
+use crate::pose::{Action, Aim, Body, Gun, LandedFrom, Legs, Turn};
+use types::Item;
 use types::button::SHOOT;
-use types::{Body, Item, LandedFrom, Turn};
 
 const SPRING_BALL: Test = Test::With(&[Item::SpringBall]);
 

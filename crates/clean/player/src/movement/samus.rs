@@ -12,8 +12,8 @@ use crate::movement::run::Run;
 use crate::movement::situation::UnknownPose;
 use crate::movement::tick::{MovementFrame, MovementTurn};
 use crate::movement::vertical::Vertical;
-use crate::pose::{Action, Aim, Pose, Sprite};
-use types::{Body, Buttons, Cell, Facing, Fixed, Hit, Item, Parts, Position};
+use crate::pose::{Action, Aim, Body, Pose, Sprite};
+use types::{Buttons, Cell, Facing, Fixed, Hit, Item, Parts, Position};
 use types::{Set, Touch, World, ZERO, button::SHOOT};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]

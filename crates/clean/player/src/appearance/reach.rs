@@ -1,5 +1,5 @@
-use crate::pose::{Action, Aim, Gun, Legs, Pose, Sprite};
-use types::{Body, Facing, Side};
+use crate::pose::{Action, Aim, Body, Gun, Legs, Pose, Sprite};
+use types::{Facing, Side};
 
 use crate::appearance::clip::{ClipSlowdown, Step};
 use crate::appearance::inputs::{AppearanceContent, Figure, MissingClip, clip_of};

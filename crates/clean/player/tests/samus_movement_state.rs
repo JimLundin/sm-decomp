@@ -6,9 +6,9 @@ use player::movement::{
     Knockback, Phase, Push, PushFrames, Run, Samus, Seat, TravelDistance, TravelKind,
     TravelledDistances, Vertical,
 };
-use player::pose::{Action, Aim, Gun, Legs};
+use player::pose::{Action, Aim, Body, Gun, LandedFrom, Legs, Turn};
 use serde::{Deserialize, Serialize};
-use types::{Body, Facing, LandedFrom, Position, Side, Turn};
+use types::{Facing, Position, Side};
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct SavedMovement {

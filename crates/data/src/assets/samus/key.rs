@@ -1,5 +1,6 @@
 pub use player::pose::{Action, Aim, Gun, Legs, Pose};
-pub use types::{Body, Facing, LandedFrom, Turn};
+use player::pose::{Body, Turn};
+pub use types::Facing;
 
 #[must_use]
 pub fn shown_as(pose: Pose) -> Pose {

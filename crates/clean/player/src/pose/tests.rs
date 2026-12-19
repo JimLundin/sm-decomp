@@ -1,5 +1,5 @@
-use super::{Action, Aim, Gun, Legs, Part, Pose, PoseSet};
-use types::{Body, Facing, LandedFrom, Turn};
+use super::{Action, Aim, Body, Gun, LandedFrom, Legs, Part, Pose, PoseSet, Turn};
+use types::Facing;
 
 const ACTIONS: [Action; 22] = [
     Action::AgainstWall,

@@ -1,6 +1,6 @@
 use core::num;
 
-use types::playback::{PadSample, ScenePhase, TimelineProgress};
+use super::state::{PadSample, ScenePhase, TimelineProgress};
 
 #[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PadHold {

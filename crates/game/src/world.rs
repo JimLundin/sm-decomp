@@ -105,6 +105,6 @@ pub enum IntroState {
     Flashback(Box<scenes::flashback::EncounterState>),
     Discovery(Box<scenes::discovery::state::DiscoveryState>),
     Script(Box<crate::production::played::intro::State>),
-    Playback(types::playback::ScenePhase),
+    Playback(scenes::playback::ScenePhase),
     Delivery(Box<crate::production::played::intro::Delivery>),
 }
