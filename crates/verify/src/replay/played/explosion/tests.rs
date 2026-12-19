@@ -275,8 +275,9 @@ fn navigation_light_progress_and_look_are_checked_at_both_checkpoint_boundaries(
         crate::replay::zebes::seed_state(&sources.rom, &row.record(1004).unwrap()).unwrap();
     let navigation = zebes.navigation_light;
     assert_eq!(departure.station.scene.navigation_light, navigation);
+    let show = StepIndex(13);
     let last = Cursor {
-        at: At::On(StepIndex(13)),
+        at: At::On(show),
         hold: Frames::of::<4>(),
         counter: None,
     };
@@ -318,7 +319,7 @@ fn navigation_light_progress_and_look_are_checked_at_both_checkpoint_boundaries(
         let effect = light_content(&mut content).get_mut(&navigation).unwrap();
         let mut colours = effect.program().showing(last).unwrap().clone();
         colours[0] = render::Colour::new(colours[0].bits() ^ 1).unwrap();
-        effect.replace_colours(StepIndex(13), &colours).unwrap();
+        effect.replace_colours(show, &colours).unwrap();
         let changed = game::production::Content {
             scene: Some(content),
             ..Default::default()

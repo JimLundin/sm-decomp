@@ -52,6 +52,16 @@ fn a_recorded_last_show_and_its_remaining_hold_seed_the_matching_cursor() {
 }
 
 #[test]
+fn a_running_light_cannot_use_the_free_place_identifier() {
+    assert_eq!(actual_words(&Place::Free).unwrap(), [0; 3]);
+    let running = Place::Running(RunningEffect {
+        effect: ColourEffectRef(0),
+        cursor: clip::START,
+    });
+    assert!(actual_words(&running).is_err());
+}
+
+#[test]
 fn a_bad_played_cursor_cannot_alias_the_first_or_last_show() {
     for at in [
         At::Before(StepIndex(1)),

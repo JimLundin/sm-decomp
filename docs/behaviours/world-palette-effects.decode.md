@@ -186,7 +186,7 @@ evidence to a cursor. The comparison projects the played cursor to the prior fie
 The station and flight now store the effect reference and program cursor in each occupied
 place. Both stored state and the content identity input have changed. Start from a fresh seed
 for this format. Earlier checkpoints have no compatibility reader. The
-[checkpoint witness](../../crates/verify/src/replay/played/explosion/tests.rs) resumes the
+[checkpoint witness](../../crates/verify/src/replay/played/explosion/tests.rs) round-trips the
 last legal light hold in each scene, rejects an overlong hold on admission, and rejects
-a changed colour on restore. The indexed runs restore checkpoints from the tested build.
+a changed colour on restore. The indexed runs resume play from the tested build's checkpoints.
 Loading external looks belongs to the runtime content work.

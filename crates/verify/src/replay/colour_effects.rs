@@ -190,6 +190,9 @@ fn actual_words(place: &Place) -> Result<[u16; 3], Outcome> {
     let Place::Running(running) = place else {
         return Ok([0; 3]);
     };
+    if running.effect.0 == 0 {
+        return Err(data_failure(None, "played colour effect identifier"));
+    }
     let cursor = running.cursor;
     let shown = match cursor.at {
         At::Before(_) if cursor == clip::START => Some(0),
