@@ -26,9 +26,9 @@ use data::assets::world::{
     self, Arrival, Back, Conditional, DoorRule, Doorway, Heading, Item, MapPlace, Pair, Room,
     RoomSetup, ScreenCoordinate, VentMount, Version, World,
 };
-use data::id::{RoomId, TilesetId};
 use data::level::{Block, BlockKind};
 use data::room::{DOOR_BANK, RoomKey, Screens};
+use rooms::loader::{RoomId, TilesetId};
 use types::DoorwayId;
 
 const PLACES: [(RoomId, u16); 10] = [

@@ -11,7 +11,7 @@ use rooms::doors::{
     Doors, Exports, FrameOfPlay, PassagePublication, PassageSounds, PassageTimer, PassageWork,
     RoomMusic, Scene,
 };
-use rooms::loader::{LoadTurn, PlayRoom, RoomLoad, RoomLoadEvent, RoomVersion};
+use rooms::loader::{LoadTurn, PlayRoom, RoomId, RoomLoad, RoomLoadEvent, RoomVersion, TilesetId};
 use session::progress::Progress;
 use types::{Pair, Parts};
 
@@ -22,10 +22,10 @@ pub const NO_MUSIC_NAMED: RoomMusic = RoomMusic {
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Room {
-    pub id: data::id::RoomId,
+    pub id: RoomId,
     pub area: types::Area,
     pub entered_through: Option<types::DoorwayId>,
-    pub tileset: Option<data::id::TilesetId>,
+    pub tileset: Option<TilesetId>,
     pub entry: shaft_entry::State,
     pub blocks: tilemap::State,
     pub content: tilemap::RoomContent,
@@ -45,7 +45,7 @@ impl Room {
             look: types::Look::default(),
         };
         Some(Self {
-            id: data::id::RoomId(0),
+            id: RoomId(0),
             area: types::Area::Ceres,
             entered_through: None,
             tileset: None,
@@ -293,7 +293,7 @@ impl super::State {
     fn publish_tileset(
         &mut self,
         room_video: &mut RoomVideo,
-        tileset: data::id::TilesetId,
+        tileset: TilesetId,
         (content, display): (&Content, super::RoomDisplay),
     ) -> Result<(), Fault> {
         let sheet = content
@@ -534,14 +534,14 @@ pub fn load(
     for event in output.events {
         match event {
             RoomLoadEvent::RoomBuilt(destination) => {
-                room.id = data::id::RoomId(destination.room.0);
+                room.id = destination.room;
                 room.enemies = Vec::new();
                 room.entry.placement = rooms::shaft_entry::state::DoorPlacement::Absent;
                 room.entry.haze = shaft_entry::Haze::Absent;
                 taken.version = Some(destination);
             }
             RoomLoadEvent::Uploads { tileset, .. } => {
-                taken.uploads = Some(data::id::TilesetId(tileset.0));
+                taken.uploads = Some(tileset);
             }
             event @ (RoomLoadEvent::SetUp(_) | RoomLoadEvent::Haze(_)) => {
                 room.entry.accept_setup(&event).map_err(Fault::Load)?;
@@ -564,7 +564,7 @@ pub fn load(
 #[derive(Default)]
 pub struct Taken {
     pub(super) version: Option<RoomVersion>,
-    pub uploads: Option<data::id::TilesetId>,
+    pub uploads: Option<TilesetId>,
     pub(super) placed: Option<Placed>,
     completion: Option<rooms::doors::RoomLoadCompletion>,
     pub(super) shaft_placement: Option<actors::ceres::OverlayPlacement>,

@@ -219,7 +219,7 @@ impl Scenario {
             .unwrap();
         assert_eq!(
             live.passage.room.id,
-            data::id::RoomId(u16::try_from(index).unwrap())
+            rooms::loader::RoomId(u16::try_from(index).unwrap())
         );
         assert_eq!(
             live.passage.room.entered_through,

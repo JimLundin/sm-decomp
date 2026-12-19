@@ -6,12 +6,12 @@ use data::assets::{
     Rooms,
     world::{self, DoorRule, Doorway, RoomSetup, ScreenCoordinate, Version, World},
 };
-use data::id::RoomId;
 use data::level::{Block, ScrollArea};
 use game::production::{
     played::{self, passage},
     room_loading,
 };
+use rooms::loader::RoomId;
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, IgnoredAny};
 use types::DoorwayId;

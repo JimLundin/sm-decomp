@@ -1,5 +1,5 @@
 use crate::assets::registry::define_registry;
-use crate::id::RoomId;
+use rooms::loader::RoomId;
 
 define_registry! {
     ROOMS: RoomId {

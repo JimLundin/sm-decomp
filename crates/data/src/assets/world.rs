@@ -4,10 +4,11 @@ pub mod rooms;
 pub use ::actors::ceres::{DoorEntry, VentFacing, VentMount};
 pub use ::rooms::doors::DoorRule;
 use ::rooms::doors::EscapeRoute;
+use ::rooms::loader::{RoomId, TilesetId};
 pub use types::{BossKind, Event, Fixed, Heading, Item, Pair, Px, Set, Side};
 
 use crate::assets::actors::{DoorEnemyTiles, EnemyGraphics, EnemyTilePatch};
-use crate::id::{RoomId, SpeciesId, TilesetId};
+use crate::id::SpeciesId;
 use crate::level::{Block, BlockKind, ScrollArea};
 use crate::plm::PlmPopulation;
 use crate::room::{Area, Screens, Scrollers};

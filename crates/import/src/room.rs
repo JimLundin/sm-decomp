@@ -3,13 +3,13 @@ use crate::level::{Level, decode as decode_level, scroll_areas};
 use crate::plm::{ScrollLists, population};
 use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, RomAddress};
-use data::id::RoomId;
 use data::level::{BlockKind, ScrollArea};
 use data::plm::PlmPopulation;
 use data::room::{
     Area, BossKind, DOOR_BANK, Event, MapPosition, ROOM_BANK, RoomKey, Screens, Scrollers, Set,
     event,
 };
+use rooms::loader::RoomId;
 
 const BANK_ROM: u16 = 0x8000;
 const FX_BANK: u8 = 0x83;
