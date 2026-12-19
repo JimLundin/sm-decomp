@@ -1,4 +1,3 @@
-use super::actor_picture::{ActorPictures, participation, room_point};
 use crate::production::blackout::StandingFrame;
 use crate::production::played::Inputs;
 use crate::production::played::room_video::RoomVideo;
@@ -11,6 +10,7 @@ use crate::production::played::{
 use crate::production::systems::shaft_picture::{
     ShaftDraw, ShaftSprite, countdown_draw, dust_draw,
 };
+use actors::shaft::ActorPictures;
 use actors::shaft::look::AlternatingLook;
 use actors::shaft::picture::{
     BodyChoice, DrawView, PreScrollView, ShaftContribution, ShaftPictureOpportunity,
@@ -159,15 +159,15 @@ impl State {
             .filter_map(|turn| {
                 turn.vent
                     .and_then(actors::vent::VentTurn::mounted)
-                    .map(|result| (turn.at, participation(result)))
+                    .map(|result| (turn.at, result.participation()))
             });
         let actors = ActorPictures::resolve(
-            &mut shaft.actor_clocks,
+            (&mut shaft.overlay, &mut shaft.vents),
             (turn, art.overlay_radius),
-            shaft.vents.iter().copied().zip(vent_turns),
+            vent_turns,
             (
-                PreScrollView(room_point(self.vent_camera())),
-                DrawView(room_point(view)),
+                PreScrollView(self.vent_camera().into()),
+                DrawView(view.into()),
                 frame.refresh,
             ),
         );

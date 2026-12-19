@@ -87,7 +87,7 @@ targets = [
   { role = "model", path = "crates/clean/actors/src/clock.rs" },
   { role = "model", path = "crates/clean/actors/src/shaft.rs" },
   { role = "adapter", path = "crates/game/src/production/played/shaft.rs" },
-  { role = "adapter", path = "crates/game/src/production/played/shaft/actor_picture.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/shaft/composition.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/shaft_native.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/shaft_native/indexed.rs" },
 ]
@@ -140,7 +140,7 @@ targets = [
   { role = "model", path = "crates/clean/actors/src/shaft.rs" },
   { role = "model", path = "crates/clean/actors/src/effect.rs" },
   { role = "model", path = "crates/clean/actors/src/shaft/picture.rs" },
-  { role = "adapter", path = "crates/game/src/production/played/shaft/actor_picture.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/shaft/composition.rs" },
   { role = "adapter", path = "crates/game/src/production/played/shaft/burst.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/shaft_native/indexed.rs" },
 ]
@@ -150,7 +150,7 @@ id = "enemy-interactions/ShaftActorDraw"
 targets = [
   { role = "model", path = "crates/clean/actors/src/shaft.rs" },
   { role = "adapter", path = "crates/game/src/production/played/shaft.rs" },
-  { role = "adapter", path = "crates/game/src/production/played/shaft/actor_picture.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/shaft/composition.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/shaft_native/indexed.rs" },
 ]
 
@@ -159,7 +159,7 @@ id = "boss-ceres-ridley/MountedVentParticipation"
 targets = [
   { role = "model", path = "crates/clean/actors/src/vent.rs" },
   { role = "adapter", path = "crates/game/src/production/played/shaft.rs" },
-  { role = "adapter", path = "crates/game/src/production/played/shaft/actor_picture.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/shaft/composition.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/shaft_native/indexed.rs" },
 ]
 

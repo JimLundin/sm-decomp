@@ -273,7 +273,7 @@ fn check_hall_publication(
         held!(
             cut,
             "shaft-picture.hold-actor-clocks",
-            prior.actor_clocks == continued.actor_clocks,
+            super::clocks(prior).eq(super::clocks(continued)),
         )?;
         held!(
             cut,

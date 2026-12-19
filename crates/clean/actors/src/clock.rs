@@ -17,6 +17,8 @@ pub struct ActorClock {
 }
 
 impl ActorClock {
+    pub const PLACED: Self = Self { count: 0, shake: 0 };
+
     pub fn advance(&mut self, participation: Participation) {
         if participation == Participation::Ran {
             self.count = self.count.wrapping_add(1);

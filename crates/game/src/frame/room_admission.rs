@@ -431,9 +431,9 @@ pub(super) fn validate(
             ActorFault::SHAFT_CURSOR,
         )));
     }
-    if shaft.actor_clocks.vents.len() != shaft.vents.len() {
+    if state.station.actors.vent_slots().count() != shaft.vents.len() {
         return Err(AdmissionFault::Played(Fault::Actor(
-            ActorFault::SHAFT_VENT_CLOCKS,
+            ActorFault::STATION_STATE,
         )));
     }
     shaft

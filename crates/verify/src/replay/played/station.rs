@@ -46,7 +46,6 @@ pub(crate) fn seed(
         pad_and_cover: shaft::pad_and_cover(wram)?,
         escape_shaft: None,
         ridley,
-        ridley_clock: ridley::clock(wram)?,
         warning: None,
         stage,
     })

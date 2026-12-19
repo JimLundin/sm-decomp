@@ -9,6 +9,7 @@ use types::bounded_quantity;
 use types::ceres_shaft::ShaftView;
 use types::{Hit, Pair, PushFrames, Px, Side, part_below};
 
+use crate::clock::{ActorClock, Participation};
 use crate::population::contact::Her;
 use crate::population::rules::Rules;
 use crate::vent::puff::{Puff, PuffFigure, VentFacing};
@@ -167,6 +168,16 @@ pub enum VentTurn {
     Mounted(MountedVentParticipation),
 }
 
+impl MountedVentParticipation {
+    #[must_use]
+    pub const fn participation(self) -> Participation {
+        match self {
+            Self::Ran { .. } => Participation::Ran,
+            Self::Skipped => Participation::Skipped,
+        }
+    }
+}
+
 impl VentTurn {
     #[must_use]
     pub const fn mounted(self) -> Option<MountedVentParticipation> {
@@ -196,6 +207,7 @@ impl VentDrawOffset {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MountedVent {
+    pub clock: ActorClock,
     pub vent: Vent,
     pub offset: VentDrawOffset,
 }
@@ -204,6 +216,7 @@ impl MountedVent {
     #[must_use]
     pub const fn new(vent: Vent) -> Self {
         Self {
+            clock: ActorClock::PLACED,
             vent,
             offset: VentDrawOffset::ZERO,
         }
@@ -218,6 +231,7 @@ impl MountedVent {
         if !self.vent.in_view(camera) {
             return MountedVentParticipation::Skipped;
         }
+        self.clock.advance(Participation::Ran);
         self.offset = projected_vent_offset(self.vent.position, view);
         MountedVentParticipation::Ran {
             touch: self.vent.run_in_view(her, rules),

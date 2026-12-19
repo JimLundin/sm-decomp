@@ -975,15 +975,15 @@ fn return_hall_prepares_then_publishes_the_shaft_picture() {
     let pending = run.view().unwrap().video.video.batch.clone();
 
     let clocks = |run: &Run| {
-        run.view()
+        let shaft = run
+            .view()
             .unwrap()
             .state
             .station
             .escape_shaft
             .as_ref()
-            .unwrap()
-            .actor_clocks
-            .clone()
+            .unwrap();
+        super::shaft_native::clocks(shaft).collect::<Vec<_>>()
     };
     let before_clocks = clocks(&run);
     let interrupted = rows.record(239).unwrap();

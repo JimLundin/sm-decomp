@@ -570,6 +570,12 @@ impl StationActors {
         })
     }
 
+    pub fn vent_slots(&self) -> impl Iterator<Item = Slot> {
+        self.occupied().filter_map(|(slot, actor)| {
+            matches!(actor, StationActor::Room(RoomActor::Vent)).then_some(slot)
+        })
+    }
+
     pub fn doors(&self) -> impl Iterator<Item = &CeresDoor> {
         self.room_actors().filter_map(|actor| match actor {
             RoomActor::Door(door) => Some(door),

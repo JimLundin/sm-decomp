@@ -117,6 +117,7 @@ fn a_locked_player_has_no_movement_receipt_but_the_population_runs_once() {
     let mut shaft = super::shaft::EscapeShaft::place(
         &room.passage.room.entry.view,
         actors::shaft::overlay::ShaftOverlay {
+            clock: actors::clock::ActorClock::PLACED,
             anchor: far_door().position,
             phase: actors::shaft::overlay::ShaftOverlayPhase::Hidden,
         },
@@ -142,7 +143,7 @@ fn a_locked_player_has_no_movement_receipt_but_the_population_runs_once() {
         .unwrap();
     assert_eq!(candidate.player.report.samus.position, position);
     assert!(candidate.player.report.outcome.is_none());
-    assert_eq!(candidate.enemies.ridley_clock.unwrap().count, 1);
+    assert_eq!(candidate.enemies.ridley.unwrap().ridley.clock.count, 1);
     assert_eq!(candidate.enemies.frame.unwrap().turns.len(), 2);
 }
 
@@ -168,6 +169,7 @@ fn the_shaft_door_reads_the_overlay_bursts_draw() {
     );
     room.station.escape_shaft = Some(super::shaft::EscapeShaft {
         overlay: ShaftOverlay {
+            clock: actors::clock::ActorClock::PLACED,
             anchor: door.position,
             phase: ShaftOverlayPhase::Rumbling {
                 remaining: RumbleTurns::MAX,
@@ -186,7 +188,6 @@ fn the_shaft_door_reads_the_overlay_bursts_draw() {
             },
         },
         vents: Vec::new(),
-        actor_clocks: super::shaft::actor_picture::Clocks::placed(0),
         effects: super::shaft::ShaftEffects::default(),
         locked: actors::shaft::picture::ElevatorAtStart::Unlocked,
     });

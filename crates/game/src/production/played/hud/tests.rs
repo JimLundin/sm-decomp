@@ -115,6 +115,7 @@ fn the_shafts_lock_passes_the_elevator_as_who_moves_her() {
     };
     let shaft = |locked| crate::production::played::shaft::EscapeShaft {
         overlay: ShaftOverlay {
+            clock: actors::clock::ActorClock::PLACED,
             anchor,
             phase: ShaftOverlayPhase::Rumbling {
                 remaining: RumbleTurns::MAX,
@@ -133,7 +134,6 @@ fn the_shafts_lock_passes_the_elevator_as_who_moves_her() {
             },
         },
         vents: Vec::new(),
-        actor_clocks: crate::production::played::shaft::actor_picture::Clocks::placed(0),
         effects: crate::production::played::shaft::ShaftEffects::default(),
         locked: if locked {
             actors::shaft::picture::ElevatorAtStart::Locked

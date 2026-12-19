@@ -3,6 +3,7 @@ use core::num::Wrapping;
 use serde::{Deserialize, Serialize};
 use types::{Pair, Px, bounded_end_steps, bounded_quantity};
 
+use crate::clock::{ActorClock, Participation};
 use crate::population::rules::Rules;
 use crate::population::stage::{DoorColours, DoorOwner, Stage};
 use crate::shaft::lights::{Lights, LightsInputs};
@@ -60,6 +61,7 @@ pub enum ShaftOverlayPhase {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ShaftOverlay {
+    pub clock: ActorClock,
     pub anchor: Pair<Px>,
     pub phase: ShaftOverlayPhase,
 }
@@ -78,6 +80,7 @@ pub struct OverlayPlacement {
 pub const fn place_shaft_overlay(stage: Stage, anchor: Pair<Px>) -> OverlayPlacement {
     OverlayPlacement {
         overlay: ShaftOverlay {
+            clock: ActorClock::PLACED,
             anchor,
             phase: ShaftOverlayPhase::Opening,
         },
@@ -134,6 +137,7 @@ pub fn turn_shaft_overlay(
     draw_random: impl FnOnce() -> u16,
     rules: &Rules,
 ) -> OverlayTurn {
+    overlay.clock.advance(Participation::Ran);
     let mut out = OverlayTurn {
         figure: None,
         lights: None,

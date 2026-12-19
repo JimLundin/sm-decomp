@@ -247,11 +247,8 @@ impl State {
         view: Position,
         (enemies, content): (&mut Enemies, &Content),
     ) -> Result<Option<OrdinaryActorDraws>, Fault> {
-        let (Some(art), Some(run), Some(clock)) = (
-            content.ridley_picture.as_ref(),
-            enemies.ridley.as_ref(),
-            enemies.ridley_clock.as_mut(),
-        ) else {
+        let (Some(art), Some(run)) = (content.ridley_picture.as_ref(), enemies.ridley.as_mut())
+        else {
             return Ok(None);
         };
         let figures = Figures::new(art)?;
@@ -273,6 +270,7 @@ impl State {
             door: after,
             shaking: enemies.quake.remaining().0,
         };
+        let clock = &mut run.ridley.clock;
         let shake = BodyShake {
             frames_left: u8::try_from(clock.shake)
                 .ok()

@@ -2,7 +2,9 @@ use core::num;
 
 use serde::{Deserialize, Serialize};
 use types::Pair;
-pub use types::quake::{QuakeDirection, QuakeDuration, QuakeKind, QuakeReach, QuakeSize};
+pub use types::quake::{
+    ActorShake, QuakeDirection, QuakeDuration, QuakeKind, QuakeReach, QuakeSize,
+};
 
 const SWING_CYCLE: u16 = 4;
 const FRAMES_EACH_WAY: u16 = 2;
@@ -67,19 +69,6 @@ pub enum ShakeOrder {
         frames: QuakeDuration,
     },
     Stop,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ActorShake {
-    Asked,
-    Unasked,
-}
-
-impl ActorShake {
-    #[must_use]
-    pub const fn asked(self) -> bool {
-        matches!(self, Self::Asked)
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

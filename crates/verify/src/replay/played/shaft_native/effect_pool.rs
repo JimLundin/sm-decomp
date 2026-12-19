@@ -190,12 +190,26 @@ fn restore_effects<'a>(run: &super::super::Run<'a>, cut: u64) -> super::super::R
         "occupied checkpoint at {cut}"
     );
     let bytes = canonical::try_to_bytes(&shaft.effects).unwrap();
-    let mut continuation = run.clone();
+    let mut snapshot = game::production::RoomAdmission::into_room(run.production.clone()).unwrap();
+    snapshot
+        .0
+        .station
+        .escape_shaft
+        .as_mut()
+        .unwrap()
+        .vents
+        .pop()
+        .unwrap();
+    assert!(matches!(
+        run.played.admit(snapshot),
+        Err(game::production::AdmissionFault::Played(Fault::Actor(
+            ActorFault::STATION_STATE
+        )))
+    ));
+    let mut continuation = run.restore_room(cut).unwrap();
     continuation.edit_room(|(state, room, ..)| {
         let restored = state.station.escape_shaft.as_mut().unwrap();
         restored.effects = game::production::played::shaft::ShaftEffects::default();
-        restored.actor_clocks =
-            canonical::from_bytes(&canonical::try_to_bytes(&shaft.actor_clocks).unwrap()).unwrap();
         let picture = || Picture {
             hold: NonZeroU16::MIN,
             sprites: Spritemap::default(),

@@ -1,4 +1,4 @@
-use super::{EscapeShaft, actor_picture::room_point};
+use super::EscapeShaft;
 use crate::exact::oam::HIDDEN_Y;
 use crate::intent::{ScreenPoint, SpriteDraw};
 use crate::production::played::Fault;
@@ -161,11 +161,11 @@ impl EscapeShaft {
                 RumbleParticle::Smoke => BurstKind::Smoke,
                 RumbleParticle::SmallExplosion => BurstKind::SmallExplosion,
             },
-            centre: room_point(burst.centre),
+            centre: burst.centre.into(),
         }));
         self.effects
             .slots
-            .advance(PreScrollView(room_point(view)), &art.clips);
+            .advance(PreScrollView(view.into()), &art.clips);
         Ok(())
     }
 
@@ -180,7 +180,7 @@ impl EscapeShaft {
             .effects
             .slots()
             .pictures(
-                DrawView(room_point(view)),
+                DrawView(view.into()),
                 Displacement {
                     dx: shake.x,
                     dy: shake.y,

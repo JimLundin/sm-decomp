@@ -22,6 +22,7 @@ use core::num::Wrapping;
 use crate::bosses::ridley::fight::RibLook;
 use crate::bosses::ridley::getaway::progress::GetawayState;
 use crate::bosses::ridley::outcome::RidleyOutcome;
+use crate::clock::{ActorClock, Participation};
 use crate::population::inputs::GameFrames;
 use sound::{MusicChange, MusicDelay, MusicRequest};
 use types::{Hit, Pair, Px};
@@ -61,6 +62,7 @@ const SLOWS_ABOVE: Px = Wrapping(112);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CeresRidley {
+    pub clock: ActorClock,
     pub phase: RidleyPhase,
     pub look: Option<RidleyLook>,
     pub position: Pair<Px>,
@@ -200,6 +202,7 @@ impl CeresRidley {
         }
         Some(RidleyPlacing {
             ridley: Self {
+                clock: ActorClock::PLACED,
                 phase: RidleyPhase::Holding,
                 look: None,
                 position: PLACE,
@@ -227,7 +230,7 @@ impl CeresRidley {
         (random, her, fight): (u16, Option<&Her>, Fight),
         (content, rules): (&RidleyContent, &Rules),
     ) -> RidleyRun {
-        match self.phase.run(frame.passage, content, rules) {
+        let mut run = match self.phase.run(frame.passage, content, rules) {
             PhaseStep::Waking(phase) => self
                 .waking(phase, (random, her), rules)
                 .ordinary_picture(frame.picture),
@@ -247,7 +250,9 @@ impl CeresRidley {
             ),
             PhaseStep::Flyby(state) => self.flyby(state, frame.finished, &content.flyby),
             PhaseStep::HandedOver => RidleyRun::handoff(self),
-        }
+        };
+        run.ridley.clock.advance(Participation::Ran);
+        run
     }
 
     fn coasting(

@@ -1,11 +1,9 @@
 use super::passage::Timing;
 use rooms::doors::PassagePublication;
-pub(super) mod actor_picture;
 pub mod vent;
 
 use super::{Fault, Rules, station};
 use crate::production::shaft;
-use actors::clock::Participation;
 use actors::shaft::overlay::{OverlayTurn, ShaftOverlay, StartShaftRotation, turn_shaft_overlay};
 use actors::shaft::pad::PadAndCover;
 use actors::shaft::picture::ElevatorAtStart;
@@ -30,7 +28,6 @@ pub struct EscapeShaft {
     pub effects: ShaftEffects,
     pub rotation: ShaftRotation,
     pub vents: Vec<MountedVent>,
-    pub actor_clocks: actor_picture::Clocks,
     pub locked: ElevatorAtStart,
 }
 
@@ -75,7 +72,6 @@ impl EscapeShaft {
                     },
                 },
             },
-            actor_clocks: actor_picture::Clocks::placed(vents.len()),
             vents,
             locked: ElevatorAtStart::Unlocked,
         })
@@ -93,9 +89,12 @@ impl EscapeShaft {
             state.station.stage,
         )
         .map_err(Fault::Lights)?;
-        let turn = turn_shaft_overlay(&mut self.overlay, inputs, || drawn, &rules.ceres);
-        self.actor_clocks.overlay.advance(Participation::Ran);
-        Ok(turn)
+        Ok(turn_shaft_overlay(
+            &mut self.overlay,
+            inputs,
+            || drawn,
+            &rules.ceres,
+        ))
     }
 
     pub(super) fn run_vent(
@@ -106,10 +105,7 @@ impl EscapeShaft {
     ) -> Option<MountedVentParticipation> {
         let view = self.rotation.view;
         let vent = self.vents.get_mut(index)?;
-        let clock = self.actor_clocks.vents.get_mut(index)?;
-        let turn = vent.run((camera, view), her, &rules.ceres);
-        clock.clock.advance(actor_picture::participation(turn));
-        Some(turn)
+        Some(vent.run((camera, view), her, &rules.ceres))
     }
 
     pub(super) fn late_turn(

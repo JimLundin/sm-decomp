@@ -375,9 +375,9 @@ in passage.
 
 Slot spans are half-open. `ShaftPictureOpportunity` consumes the cut and actor opportunity
 already owned by their producers. It keeps no new saved state. The integration retains
-the current picture and platform checkpoint. It must consume a mounted vent's B8 result
-in place of the phase comparison in `shaft::actor_picture::participation`. C1's update and
-draw clocks use that same result. False contact and absent puff leave participation independent.
+the current picture and platform checkpoint. Each mounted vent carries its clock.
+The update and the drawing visit use the same participation result. A vent can run
+without a touch or a visible puff.
 
 Keep enemy-interactions/shaft-actor-picture and the required hall prepare/publish and
 locked-standing witnesses. The aggregate `escape_shaft_from_boot_and_room_origin` compares

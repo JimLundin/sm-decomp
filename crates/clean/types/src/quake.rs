@@ -40,3 +40,16 @@ pub struct QuakeKind {
     pub size: QuakeSize,
     pub direction: QuakeDirection,
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ActorShake {
+    Asked,
+    Unasked,
+}
+
+impl ActorShake {
+    #[must_use]
+    pub const fn asked(self) -> bool {
+        matches!(self, Self::Asked)
+    }
+}
