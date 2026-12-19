@@ -2,7 +2,6 @@ from csv import DictReader
 from io import StringIO
 from pathlib import Path, PurePosixPath
 from shutil import which
-from tempfile import TemporaryDirectory
 from typing import Final, NotRequired, TypedDict, final
 
 from msgspec import ValidationError, convert
@@ -39,6 +38,7 @@ from sm_tools.repository.core.files import (
 )
 from sm_tools.repository.shell.cargo_graph import read_graph
 from sm_tools.shell.decoding import command_text, decoded
+from sm_tools.shell.io import perform_io, temporary_directory
 from sm_tools.shell.process import output
 from sm_tools.shell.tool_pins import standalone_version
 lazy from sm_tools.repository.core.cargo_graph import Graph
@@ -98,7 +98,7 @@ def scc_row(line: ReadableMapping[str, str]) -> SccRow:
 
 
 def worktree_paths(root: Path) -> OrderedSequence[str]:
-    resolved = root.resolve()
+    resolved = perform_io(root.resolve)
     listed = output(
         "git",
         "ls-files",
@@ -118,7 +118,7 @@ def worktree_paths(root: Path) -> OrderedSequence[str]:
 
 def worktree_file(file: Path) -> bool:
     return file.parent.resolve() == file.parent and (
-        file.is_symlink() or file.is_file()
+        perform_io(file.is_symlink) or perform_io(file.is_file)
     )
 
 
@@ -127,7 +127,7 @@ def measured(
 ) -> FrozenOrderedDict[str, tuple[str, Counts]]:
     if not paths:
         return FrozenOrderedDict()
-    with TemporaryDirectory(prefix="repository-scc.") as place:
+    with temporary_directory(prefix="repository-scc.") as place:
         countable_lockfile = str(Path(place) / "cargo-lock.txt")
         csv_text = scc_csv(
             root, scc=scc, paths=paths, countable_lockfile=countable_lockfile
@@ -151,9 +151,8 @@ def scc_csv(
         countable_lockfile if path == CARGO_LOCK else path for path in paths
     )
     if CARGO_LOCK in paths:
-        _ = Path(countable_lockfile).write_bytes(
-            (root / CARGO_LOCK).read_bytes()
-        )
+        data = perform_io((root / CARGO_LOCK).read_bytes)
+        _ = perform_io(Path(countable_lockfile).write_bytes, data)
     counted = output(scc, *SCC_OPTIONS, "--", *arguments, cwd=str(root))
     return command_text(counted, scc, root=root)
 

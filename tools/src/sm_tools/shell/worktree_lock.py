@@ -8,6 +8,7 @@ lazy from typing import BinaryIO
 from std.result import Err, Ok, catching
 
 from sm_tools.shell.git import git
+from sm_tools.shell.io import perform_io
 
 GATE_PID: Final = "gate.pid"
 
@@ -26,15 +27,15 @@ def lock_path(worktree: Path) -> Path:
 
 @contextmanager
 def build_lock(worktree: Path) -> Generator[None]:
-    with lock_path(worktree).open("a+b") as lock:
+    with perform_io(lock_path(worktree).open, "a+b") as lock:
         flock(lock, LOCK_EX)
         yield
 
 
 def opened_gate(place: Path, *, create: bool) -> BinaryIO | None:
     if create:
-        return place.open("a+b")
-    match opened := catching(FileNotFoundError)(place.open)("rb"):
+        return perform_io(place.open, "a+b")
+    match opened := catching(FileNotFoundError)(perform_io)(place.open, "rb"):
         case Ok(gate):
             return gate
         case Err():

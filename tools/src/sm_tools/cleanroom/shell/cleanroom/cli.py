@@ -19,6 +19,7 @@ from sm_tools.cleanroom.shell.rules import (
     scan_path,
 )
 from sm_tools.repository.core.rust import typed_tokens
+from sm_tools.shell.io import collect_io, perform_io
 
 SALT_BYTES: Final = 8
 USAGE: Final = (
@@ -30,9 +31,8 @@ USAGE: Final = (
 
 
 def read(path: Path) -> str:
-    return (
-        sys.stdin.buffer.read() if path == Path("-") else path.read_bytes()
-    ).decode("utf-8")
+    source = sys.stdin.buffer.read if path == Path("-") else path.read_bytes
+    return perform_io(source).decode("utf-8")
 
 
 def add_routes(plain: Plain, routes: str) -> None:
@@ -60,7 +60,7 @@ def build_lexicon(
     plain = Plain()
     bank_logs(plain, logs)
     observe_sources(plain)
-    for path in sorted(Path("docs/behaviours").glob("*.decode.md")):
+    for path in sorted(collect_io(Path("docs/behaviours").glob, "*.decode.md")):
         plain.decode_notes(read(path))
     add_routes(plain, read(routes))
     outputs, summary = plain.contents(salt)
@@ -136,7 +136,3 @@ def main() -> int:
     output, failed = found.value
     _ = sys.stdout.write(output)
     return int(failed)
-
-
-if __name__ == "__main__":
-    sys.exit(main())

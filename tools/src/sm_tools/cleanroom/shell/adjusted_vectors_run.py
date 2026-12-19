@@ -77,6 +77,7 @@ from sm_tools.core.engine_runner import (
 from sm_tools.shell import engine_runner, repository_data, run_context
 from sm_tools.shell.decoding import decoded
 from sm_tools.shell.engine_runner import Job, JobResult
+from sm_tools.shell.io import perform_io
 from sm_tools.shell.process import output
 
 RULES_TABLE: Final = "[vector.rules]"
@@ -522,7 +523,11 @@ def file_runs(
 
 
 def text_if_file(path: Path) -> str | None:
-    return path.read_text(encoding="utf-8") if path.is_file() else None
+    return (
+        perform_io(path.read_text, encoding="utf-8")
+        if perform_io(path.is_file)
+        else None
+    )
 
 
 def reviewed_text(root: Path, *, name: str) -> str | None:
@@ -570,7 +575,7 @@ def verdicts_of(
     root: Path, *, name: str, cwd: Path, executable: Path, scratch: Path
 ) -> FrozenList[tuple[str, Verdict]]:
     loaded = load(root, name=name)
-    scratch.mkdir()
+    perform_io(scratch.mkdir)
     run = file_runs(
         executable, cwd=cwd, selection=loaded.selected, scratch=scratch
     )
@@ -794,7 +799,7 @@ class Verification:
 def check_domains(root: Path, *, names: ReadableSequence[str]) -> int:
     if not names:
         return 0
-    resolved = root.resolve()
+    resolved = perform_io(root.resolve)
     loaded = FrozenList(load(resolved, name=name) for name in names)
     planned = build_requests(resolved, loaded=loaded)
     verification = Verification(planned, root=resolved)

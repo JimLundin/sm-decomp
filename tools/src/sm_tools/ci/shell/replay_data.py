@@ -10,7 +10,7 @@ from lzma import PRESET_EXTREME
 from pathlib import Path, PurePosixPath
 from shutil import rmtree
 from tarfile import TarFile, TarInfo
-from tempfile import TemporaryDirectory, mkdtemp
+from tempfile import mkdtemp
 from typing import Final, final
 lazy from collections.abc import Callable, Generator, Iterator
 
@@ -57,6 +57,7 @@ from sm_tools.ci.core.replay_data import (
 from sm_tools.lane.shell.scratch import scratch
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.engine_runner import publish
+from sm_tools.shell.io import collect_io, perform_io, temporary_directory
 from sm_tools.shell.process import streamed
 
 FILE_DIGESTS: Final = "files.sha256"
@@ -75,7 +76,7 @@ class Arguments:
 
 
 def sha256(path: Path) -> str:
-    with path.open("rb") as file:
+    with perform_io(path.open, "rb") as file:
         return hashlib.file_digest(file, "sha256").hexdigest()
 
 
@@ -92,7 +93,7 @@ def file_digests(destination: Path) -> str:
 def installed_hashes(
     root: Path, part: Path
 ) -> Iterator[tuple[PurePosixPath, str]]:
-    for path in (part, *part.rglob("*")):
+    for path in (part, *collect_io(part.rglob, "*")):
         if path.is_symlink():
             raise OSError(path)
         if path.is_file():
@@ -157,7 +158,7 @@ def required(name: str) -> str:
 
 
 def cipher_env(rom: Path, pin: str = ROM_SHA256) -> FrozenOrderedDict[str, str]:
-    return cipher_image(rom.read_bytes(), rom=rom, pin=pin)
+    return cipher_image(perform_io(rom.read_bytes), rom=rom, pin=pin)
 
 
 def cipher_image(
@@ -193,7 +194,7 @@ def held_installation(destination: Path) -> Generator[Path | None]:
         if not held:
             yield None
             return
-        resolved = destination.resolve()
+        resolved = perform_io(destination.resolve)
         if resolved.parent == parent:
             yield resolved
             return
@@ -244,8 +245,8 @@ def member_digest(archive: TarFile, member: TarInfo) -> str:
 
 def pack(source: Path, rom: Path, *, out: Path, pins: Pins = PINS) -> None:
     env = cipher_env(rom, pins.rom)
-    out.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=out) as scratch:
+    perform_io(out.mkdir, parents=True, exist_ok=True)
+    with temporary_directory(parent=out) as scratch:
         plain = Path(scratch) / PLAIN
         with (
             lzma.open(plain, "wb", preset=9 | PRESET_EXTREME) as xz,
@@ -295,7 +296,7 @@ def sweep(destination: Path, replaced: Path) -> None:
             and path.is_dir()
             and path.resolve() not in kept
         ):
-            rmtree(path)
+            perform_io(rmtree, path)
 
 
 def write_installed_manifest(install: Path, pins: Pins) -> None:
@@ -311,7 +312,7 @@ def extracted(plain: Path, *, install: Path, pins: Pins) -> None:
         checked(archive).extractall(install, filter="data")
     heads = FrozenList(
         first_line(index.read_text(encoding="utf-8"))
-        for index in install.glob(f"cache/*/{ROW_INDEX}")
+        for index in collect_io(install.glob, f"cache/*/{ROW_INDEX}")
     )
     if refusal := other_format(heads, pins.cache):
         raise SystemExit(refusal)
@@ -345,10 +346,12 @@ def installed_asset(
     export: Path | None,
     pins: Pins,
 ) -> None:
-    replaced = destination.resolve()
+    replaced = perform_io(destination.resolve)
     try:
         install = Path(
-            mkdtemp(prefix=f".{destination.name}.", dir=destination.parent)
+            perform_io(
+                mkdtemp, prefix=f".{destination.name}.", dir=destination.parent
+            )
         )
         extracted(plain, install=install, pins=pins)
         _ = (install / ROM_LINK).write_bytes(image)
@@ -374,7 +377,7 @@ def fetch(
     with locked_installation_folder(destination.parent, exclusive=True) as held:
         if not held:
             raise FileNotFoundError(destination.parent)
-        with TemporaryDirectory() as folder:
+        with temporary_directory() as folder:
             scratch = Path(folder)
             source = scratch / ROM_LINK if sealed is not None else rom
             if sealed is not None:
@@ -456,10 +459,8 @@ def supplied(
         ):
             _ = sys.stderr.write(f"{refusal}\n")
             return 3
-        with TemporaryDirectory(prefix="receipts.") as receipts:
-            found = witnessed(
-                Path(receipts), pins, destination=chosen, leased=leased
-            )
+        with temporary_directory(prefix="receipts.") as receipts:
+            found = witnessed(receipts, pins, destination=chosen, leased=leased)
             match found:
                 case Ok(values):
                     return command(

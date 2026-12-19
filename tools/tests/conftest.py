@@ -1,7 +1,8 @@
-from hypothesis import settings
+lazy from pytest import PytestPluginManager
 
-settings.register_profile("fast", max_examples=50)
-settings.register_profile("full", max_examples=1000)
-settings.register_profile(
-    "mutation", max_examples=10, deadline=None, derandomize=True
-)
+
+def pytest_addoption(pluginmanager: PytestPluginManager) -> None:
+    if not pluginmanager.hasplugin("standards_hypothesis_runner"):
+        pluginmanager.import_plugin(
+            "standards_python.languages.hypothesis_plugin.standards_hypothesis_runner"
+        )

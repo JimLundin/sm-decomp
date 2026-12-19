@@ -12,7 +12,7 @@ from shutil import copy2, copytree, disk_usage, rmtree
 from subprocess import CalledProcessError, CompletedProcess, TimeoutExpired
 from tempfile import mkdtemp
 from typing import Final, final
-lazy from collections.abc import Iterable, Iterator
+lazy from collections.abc import Callable, Iterable, Iterator
 
 from checks.runtime import process
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -65,6 +65,7 @@ from sm_tools.lane.core.worktree import (
 from sm_tools.lane.shell.pyproject import standards_revision
 from sm_tools.lane.shell.scratch import scratch
 from sm_tools.shell.git import git
+from sm_tools.shell.io import collect_io, perform_io
 from sm_tools.shell.process import streamed, timed
 from sm_tools.shell.repository_data import RepositoryDataError
 from sm_tools.shell.worktree_lock import build_lock, gate_available
@@ -91,7 +92,7 @@ def link_debug(seed: Path, *, target: Path) -> bool:
         built, target / "debug", symlinks=True, copy_function=link
     )
     if isinstance(copied, Err):
-        rmtree(target / "debug", ignore_errors=True)
+        perform_io(rmtree, target / "debug", ignore_errors=True)
         return False
     for source in built.rglob("*"):
         if (
@@ -102,25 +103,27 @@ def link_debug(seed: Path, *, target: Path) -> bool:
             continue
         copy = target / "debug" / source.relative_to(built)
         copy.unlink()
-        _ = copy2(source, copy)
+        _ = perform_io(copy2, source, copy)
     return True
 
 
 def take_build(seed: Path, *, target: Path) -> str:
-    target.mkdir()
+    perform_io(target.mkdir)
     copied = (seed / "target/debug").is_dir() and bool(
         os.environ.get("SM_SEED_COPY") or not link_debug(seed, target=target)
     )
     if copied:
-        _ = copytree(seed / "target/debug", target / "debug", symlinks=True)
-    for lock in target.rglob("*"):
+        _ = perform_io(
+            copytree, seed / "target/debug", target / "debug", symlinks=True
+        )
+    for lock in collect_io(target.rglob, "*"):
         if lock.name in LOCKS and lock.is_file():
             lock.unlink()
     return "copied" if copied else "linked"
 
 
 def file_stats(target: Path) -> Iterator[stat_result]:
-    for folder, _, names in walk(target):
+    for folder, _, names in collect_io(walk, target):
         for name in names:
             with suppress(FileNotFoundError):
                 yield (Path(folder) / name).lstat()
@@ -284,14 +287,14 @@ def worktrees(repo: Path) -> Iterator[Checkout]:
 def is_lane(checkout: Checkout, *, seed: Path) -> bool:
     path = Path(checkout.path)
     return (
-        path.is_dir()
-        and path.resolve() != seed
+        perform_io(path.is_dir)
+        and perform_io(path.resolve) != seed
         and not (path / SEEDED).exists()
     )
 
 
 def lane_checkouts(repo: Path, *, seed: Path) -> Iterator[Checkout]:
-    resolved = seed.resolve()
+    resolved = perform_io(seed.resolve)
     return (
         checkout
         for checkout in islice(worktrees(repo), 1, None)
@@ -332,7 +335,7 @@ def git_lock_blocker(path: Path) -> str | None:
         str(path), "rev-parse", "--path-format=absolute", "--git-path", "locked"
     )
     lock.check_returncode()
-    if Path(lock.stdout.strip()).exists():
+    if perform_io(Path(lock.stdout.strip()).exists):
         return "Git has locked the worktree"
     return None
 
@@ -373,9 +376,12 @@ def refuse_unreadable(error: OSError) -> None:
     raise error
 
 
-@catching(OSError)
-def nested_checkout(path: Path, *, own: Path | None) -> Path | None:
-    for folder, directories, files in path.walk(on_error=refuse_unreadable):
+def nested_checkout(
+    walk_tree: Callable[[], Iterator[tuple[Path, list[str], list[str]]]],
+    *,
+    own: Path | None,
+) -> Path | None:
+    for folder, directories, files in walk_tree():
         if folder == own:
             if ".git" in directories:
                 directories.remove(".git")
@@ -387,7 +393,8 @@ def nested_checkout(path: Path, *, own: Path | None) -> Path | None:
 def nested_checkout_blocker(
     path: Path, *, own: Path | None = None
 ) -> str | None:
-    found = nested_checkout(path, own=own)
+    walk_tree = partial(path.walk, on_error=refuse_unreadable)
+    found = catching(OSError)(perform_io)(nested_checkout, walk_tree, own=own)
     if isinstance(found, Err):
         return f"could not inspect it for Git checkouts: {found.error}"
     if found.value is not None:
@@ -422,7 +429,7 @@ def build_usage(checkout: Checkout, *, repo: Path, lane: bool) -> BuildUsage:
 
 
 def usage(repo: Path, *, seed: Path) -> int:
-    resolved = seed.resolve()
+    resolved = perform_io(seed.resolve)
     say(
         f"{'TARGET':>12}  {'ON MAIN':>7}  {'RECLAIMABLE':>12}  BRANCH  WORKTREE"
     )
@@ -442,8 +449,10 @@ def limit(name: str, *, default: int) -> int:
 
 
 def free_bytes(path: Path) -> int:
-    place = next(parent for parent in path.resolve().parents if parent.is_dir())
-    return disk_usage(place).free
+    place = next(
+        parent for parent in perform_io(path.resolve).parents if parent.is_dir()
+    )
+    return perform_io(disk_usage, place).free
 
 
 def inspected(
@@ -514,7 +523,7 @@ def prune_target(
             say(f"kept {target}: a gate holds its lock")
             return
         if target_of(checkout) is None or not is_lane(
-            checkout, seed=seed.resolve()
+            checkout, seed=perform_io(seed.resolve)
         ):
             return
         _, size = target_sizes(target)
@@ -524,7 +533,7 @@ def prune_target(
             say(f"kept {target}: {reason}")
             return
         if not dry_run:
-            rmtree(target)
+            perform_io(rmtree, target)
         say(pruned_line(checkout, size=size, dry_run=dry_run))
 
 
@@ -632,7 +641,7 @@ def add_and_seed(
 
 def build_seed(seed: Path) -> int:
     git(".", "fetch", "-q", "origin").check_returncode()
-    if seed.is_dir():
+    if perform_io(seed.is_dir):
         checkout = ("checkout", "-q", "--detach", "origin/main")
         git(str(seed), *checkout).check_returncode()
     else:
@@ -664,18 +673,18 @@ def build_seed(seed: Path) -> int:
 
 def fetch_standards(rev: str, *, place: Path) -> None:
     place.parent.mkdir(parents=True, exist_ok=True)
-    building = Path(mkdtemp(prefix=f"{rev}.", dir=place.parent))
+    building = Path(perform_io(mkdtemp, prefix=f"{rev}.", dir=place.parent))
     for arguments in (
         ("init", "-q"),
         ("fetch", "-q", "--depth", "1", STANDARDS_URL, rev),
         ("checkout", "-q", "FETCH_HEAD"),
     ):
         if git(str(building), *arguments).returncode != 0:
-            rmtree(building)
+            perform_io(rmtree, building)
             return
     moved = catching(OSError)(building.rename)(place)
     if isinstance(moved, Err):
-        rmtree(building)
+        perform_io(rmtree, building)
 
 
 def standards(top: Path) -> Path | None:

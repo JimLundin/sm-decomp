@@ -18,28 +18,28 @@ dependencies = [
 ]
 
 [project.scripts]
-adjusted-vectors-run = "sm_tools.cleanroom.shell.adjusted_vectors_run:main"
-cleanroom = "sm_tools.cleanroom.shell.cleanroom:main"
-copies = "sm_tools.ci.shell.copies:main"
-check-mutants = "sm_tools.faults.shell.check_mutants:main"
-ci-steps = "sm_tools.ci.shell.steps:main"
-design = "sm_tools.ci.shell.design:main"
-engine-size = "sm_tools.ci.shell.engine_size:main"
-crate-rules = "sm_tools.ci.shell.crate_rules:main"
-codebase-report = "sm_tools.ci.shell.codebase:main"
-game-boundary = "sm_tools.ci.shell.game_boundary:main"
-video-write = "sm_tools.ci.shell.video_write:main"
-lane = "sm_tools.shell.lane:main"
-literals = "sm_tools.ci.shell.literals:main"
-mechanisms = "sm_tools.ci.shell.mechanisms:main"
-oracle = "sm_tools.shell.oracle:main"
-prereview = "sm_tools.lane.shell.prereview:main"
-replay-data = "sm_tools.ci.shell.replay_data:main"
-report = "sm_tools.repository.shell.report:main"
-run = "sm_tools.shell.run:main"
-rust-comments = "sm_tools.ci.shell.rust_comments:main"
-verify-imports = "sm_tools.ci.shell.verify_imports:main"
-volume = "sm_tools.ci.shell.volume:main"
+adjusted-vectors-run = "sm_tools.commands.adjusted_vectors_run.__main__:main"
+cleanroom = "sm_tools.cleanroom.shell.cleanroom.__main__:main"
+copies = "sm_tools.commands.copies.__main__:main"
+check-mutants = "sm_tools.commands.check_mutants.__main__:main"
+ci-steps = "sm_tools.commands.ci_steps.__main__:main"
+design = "sm_tools.commands.design.__main__:main"
+engine-size = "sm_tools.commands.engine_size.__main__:main"
+crate-rules = "sm_tools.commands.crate_rules.__main__:main"
+codebase-report = "sm_tools.commands.codebase_report.__main__:main"
+game-boundary = "sm_tools.commands.game_boundary.__main__:main"
+video-write = "sm_tools.commands.video_write.__main__:main"
+lane = "sm_tools.commands.lane.__main__:main"
+literals = "sm_tools.commands.literals.__main__:main"
+mechanisms = "sm_tools.commands.mechanisms.__main__:main"
+oracle = "sm_tools.commands.oracle.__main__:main"
+prereview = "sm_tools.commands.prereview.__main__:main"
+replay-data = "sm_tools.commands.replay_data.__main__:main"
+report = "sm_tools.commands.report.__main__:main"
+run = "sm_tools.commands.run.__main__:main"
+rust-comments = "sm_tools.commands.rust_comments.__main__:main"
+verify-imports = "sm_tools.commands.verify_imports.__main__:main"
+volume = "sm_tools.commands.volume.__main__:main"
 
 [build-system]
 requires = ["uv_build>=0.13,<0.14"]
@@ -56,9 +56,9 @@ dev = [
 required-version = ">=0.13"
 
 [tool.uv.sources]
-checks = { git = "https://github.com/orchestra-dev/standards.git", subdirectory = "checks", rev = "8d037c9fd4fb83af289f5bceeeb7eb13fa7a26bb" }
-standards-python = { git = "https://github.com/orchestra-dev/standards.git", subdirectory = "packages/python", rev = "8d037c9fd4fb83af289f5bceeeb7eb13fa7a26bb" }
-standards-rust = { git = "https://github.com/orchestra-dev/standards.git", subdirectory = "packages/rust", rev = "8d037c9fd4fb83af289f5bceeeb7eb13fa7a26bb" }
+checks = { git = "https://github.com/orchestra-dev/standards.git", subdirectory = "checks", rev = "f34c4e59b35f26b741045414952c7d44383da07a" }
+standards-python = { git = "https://github.com/orchestra-dev/standards.git", subdirectory = "packages/python", rev = "f34c4e59b35f26b741045414952c7d44383da07a" }
+standards-rust = { git = "https://github.com/orchestra-dev/standards.git", subdirectory = "packages/rust", rev = "f34c4e59b35f26b741045414952c7d44383da07a" }
 librarian = { git = "https://github.com/orchestra-dev/librarian.git", rev = "de17e1a2a5a7e8006ec53a9eeb949e5c68ead1c1" }
 std = { git = "https://github.com/orchestra-dev/std.git", rev = "43a209fc2bfe7894fc526e41e5bdace4b4fc40a3" }
 
@@ -76,7 +76,7 @@ exhaustive = true
 name = "the shared core is below the shared shell"
 type = "layers"
 containers = ["sm_tools"]
-layers = ["shell", "core"]
+layers = ["commands", "shell", "core"]
 
 [tool.basedpyright]
 typeCheckingMode = "all"

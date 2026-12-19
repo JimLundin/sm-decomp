@@ -105,8 +105,13 @@ def test_the_sandbox_holds_the_denies_for_every_command() -> None:
 
 
 def test_the_usage_names_the_launch() -> None:
-    command = "from sm_tools.cleanroom.shell.cleanroom import main; raise SystemExit(main())"
-    help_page = output(executable, "-c", command, "--help", cwd=ROOT)
+    help_page = output(
+        executable,
+        "-m",
+        "sm_tools.cleanroom.shell.cleanroom",
+        "--help",
+        cwd=ROOT,
+    )
 
     assert help_page.returncode == 0
     assert help_page.stdout.decode() == f"{USAGE}\n"

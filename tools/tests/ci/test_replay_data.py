@@ -365,29 +365,31 @@ def test_two_fetches_at_once_both_end_with_a_valid_install(
     files.destination.parent.mkdir()
     audit = """
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import ContextVar
 from fcntl import LOCK_EX, LOCK_NB, flock
-from threading import Event, current_thread
+from threading import Event
 from sm_tools.ci.shell.replay_data import LOCK_FILE
 lock = Path(destination).with_name(LOCK_FILE)
 first_locked = Event()
 second_opened = Event()
 allow_publish = Event()
 deadline = 5
+request = ContextVar("request", default="")
 
 def block_first(event, arguments):
-    if (current_thread().name == "first" and event == "tempfile.mkdtemp"
+    if (request.get() == "first" and event == "tempfile.mkdtemp"
             and Path(arguments[0]).parent == Path(destination).parent):
         first_locked.set()
         assert allow_publish.wait(deadline), "second fetch did not reach the lock"
-    if current_thread().name == "second" and event == "open" and arguments[0] == str(lock):
+    if request.get() == "second" and event == "open" and arguments[0] == str(lock):
         second_opened.set()
 
 def install(path, pin):
     fetch(Path(rom), Path(destination), local=path, sealed=None, pins=Pins(rom=rom_pin, asset=pin))
 
 def on_thread(name, path, pin):
-    current_thread().name = name
-    install(path, pin)
+    with request.set(name):
+        install(path, pin)
 
 addaudithook(block_first)
 with ThreadPoolExecutor(2) as pool:

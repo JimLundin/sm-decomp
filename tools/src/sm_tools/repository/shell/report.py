@@ -3,7 +3,6 @@ from io import StringIO
 from os import environ
 from pathlib import Path
 from subprocess import CalledProcessError
-from tempfile import TemporaryDirectory
 from typing import (
     Annotated,
     Final,
@@ -54,6 +53,7 @@ from sm_tools.shell.engine_runner import (
     build_and_pin,
     report_build_failure,
 )
+from sm_tools.shell.io import perform_io, temporary_directory
 from sm_tools.shell.process import output
 from sm_tools.shell.replay_binary import replay_build, verify_package
 lazy from sm_tools.core.engine_runner import BuildGroup
@@ -205,7 +205,7 @@ def report_toml(report: Report) -> FrozenOrderedDict[str, TomlValue]:
 
 @catching(OSError, ValueError)
 def resolve_path(path: Path) -> Path:
-    return path.resolve(strict=True)
+    return perform_io(path.resolve, strict=True)
 
 
 def resolve_root(root: str) -> Path:
@@ -239,7 +239,7 @@ def valid_paths(root: Path, *, mapping: CodeMap) -> OrderedSet[MapPath]:
 
 @catching(OSError, ValueError)
 def mapping_text(path: str) -> str:
-    return Path(path).read_text(encoding="utf-8", newline="")
+    return perform_io(Path(path).read_text, encoding="utf-8", newline="")
 
 
 @catching(ValueError)
@@ -263,7 +263,7 @@ def read_catalog(index: str, *, baseline: str) -> Catalog:
     environment = FrozenOrderedDict(environ.items())
     if configured := environment.get("SM_REPLAY_BIN"):
         return query_catalog(configured, index=index, baseline=baseline)
-    with TemporaryDirectory(prefix="replay-catalog-") as directory:
+    with temporary_directory(prefix="replay-catalog-") as directory:
         binary = catalog_binary(Path(directory), environment=environment)
         return query_catalog(binary, index=index, baseline=baseline)
 

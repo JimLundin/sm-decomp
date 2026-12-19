@@ -16,6 +16,7 @@ from sm_tools.ci.core.engine_size import (
     with_rust_names,
 )
 from sm_tools.shell.decoding import decoded, toml_bytes
+from sm_tools.shell.io import perform_io
 from sm_tools.shell.process import output
 
 BUILD: Final = ("cargo", "build", "--locked", "-q", "--release", "-p", "app")
@@ -36,7 +37,7 @@ def read_elf(binary: Path) -> Elf:
     demangled = output(*DEMANGLE, stdin=names, check=True)
     shown = demangled.stdout.decode("utf-8", errors="replace")
     return Elf(
-        file_size=binary.stat().st_size,
+        file_size=perform_io(binary.stat).st_size,
         sections=FrozenList(
             readelf_sections(listed("--section-headers", binary))
         ),
@@ -46,9 +47,9 @@ def read_elf(binary: Path) -> Elf:
 
 def recorded(baseline: Path, current: Sizes, *, write: bool) -> Sizes:
     if write:
-        _ = baseline.write_text(current.toml(), encoding="utf-8")
+        _ = perform_io(baseline.write_text, current.toml(), encoding="utf-8")
         return current
-    found = toml_bytes(baseline.read_bytes(), schema=Sizes)
+    found = toml_bytes(perform_io(baseline.read_bytes), schema=Sizes)
     return decoded(found, str(baseline))
 
 
