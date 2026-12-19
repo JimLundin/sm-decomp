@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use crate::bounded::Bounded;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct QuakeDuration(pub u16);
 
@@ -11,42 +13,16 @@ pub enum QuakeReach {
     Scenery,
 }
 
-const SMALLEST_SIZE: u8 = 1;
-const LARGEST_SIZE: u8 = 3;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "u8", into = "u8")]
-pub struct QuakeSize(u8);
+bounded_quantity! {
+    pub struct QuakeSize(Bounded<u8, 1, 3>) as u8;
+}
 
 impl QuakeSize {
-    pub const LARGE: Self = Self(LARGEST_SIZE);
-
-    #[must_use]
-    pub const fn new(pixels: u8) -> Option<Self> {
-        if pixels >= SMALLEST_SIZE && pixels <= LARGEST_SIZE {
-            Some(Self(pixels))
-        } else {
-            None
-        }
-    }
+    pub const LARGE: Self = Self(Bounded::HIGHEST);
 
     #[must_use]
     pub const fn pixels(self) -> u8 {
-        self.0
-    }
-}
-
-impl TryFrom<u8> for QuakeSize {
-    type Error = &'static str;
-
-    fn try_from(pixels: u8) -> Result<Self, Self::Error> {
-        Self::new(pixels).ok_or("a quake's size must be 1, 2 or 3 px")
-    }
-}
-
-impl From<QuakeSize> for u8 {
-    fn from(size: QuakeSize) -> Self {
-        size.pixels()
+        self.get()
     }
 }
 
