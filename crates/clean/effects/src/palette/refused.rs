@@ -1,6 +1,4 @@
-use render::colour_effects::{
-    ColourEffect, ColourEffectRef, ColourEffectsState, EffectContent, Place, RunningEffect,
-};
+use render::colour_effects::{ColourEffectRef, ColourEffectsState, EffectContent, Place};
 
 use crate::palette::requests::Request;
 use crate::palette::rules::Rules;
@@ -49,17 +47,7 @@ fn is_valid(place: Place, content: &EffectContent) -> bool {
         Place::Free => true,
         Place::Running(running) => matches!(
             content.get(&running.effect),
-            Some(effect) if progress_fits(running, effect)
+            Some(effect) if effect.admits(running.cursor)
         ),
     }
-}
-
-fn progress_fits(running: RunningEffect, effect: &ColourEffect) -> bool {
-    let Some(before_last) = running.samples_shown.checked_sub(1) else {
-        return running.frames_left == 0;
-    };
-    matches!(
-        effect.sample_after(before_last),
-        Some(last) if running.frames_left < last.duration().get()
-    )
 }

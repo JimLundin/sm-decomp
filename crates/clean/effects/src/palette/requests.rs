@@ -1,4 +1,5 @@
 use render::colour_effects::{ColourEffectRef, Place, RunningEffect};
+use types::program::clip;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Request {
@@ -22,8 +23,7 @@ fn start(places: &mut [Place], effect: ColourEffectRef) {
     if let Some(free) = places.iter_mut().find(|place| **place == Place::Free) {
         *free = Place::Running(RunningEffect {
             effect,
-            samples_shown: 0,
-            frames_left: 0,
+            cursor: clip::START,
         });
     }
 }

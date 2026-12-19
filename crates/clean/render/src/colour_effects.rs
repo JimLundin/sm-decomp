@@ -1,23 +1,21 @@
-use core::{fmt, iter, num};
+use core::{fmt, num};
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
+use types::program::clip::{self, Clip};
+use types::program::{Cursor, Program, Step, StepIndex};
 
 use crate::{Colour, PALETTE_SLOTS};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct ColourEffectRef(pub u16);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum EffectEnd {
-    Ends,
-    StartsOver,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BrokenContent {
     NoSamples,
     TooManySamples,
+    InvalidEnding,
+    NonShowRow,
     NoColours,
     PastTheLastColour,
 }
@@ -27,146 +25,108 @@ impl fmt::Display for BrokenContent {
         formatter.write_str(match self {
             Self::NoSamples => "an effect has at least one sample",
             Self::TooManySamples => "an effect has at most 65535 samples",
+            Self::InvalidEnding => "an effect ends or goes back to its first show",
+            Self::NonShowRow => "every row before the ending is a show",
             Self::NoColours => "a sample has at least one colour",
             Self::PastTheLastColour => "a sample's colours end at or before the 256th colour",
         })
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "SampleFields")]
-pub struct ColourSample {
-    duration: num::NonZeroU16,
-    colours: Vec<Colour>,
-}
-
-#[derive(Deserialize)]
-struct SampleFields {
-    duration: num::NonZeroU16,
-    colours: Vec<Colour>,
-}
-
-impl TryFrom<SampleFields> for ColourSample {
-    type Error = BrokenContent;
-
-    fn try_from(fields: SampleFields) -> Result<Self, Self::Error> {
-        Self::new(fields.duration, fields.colours)
-    }
-}
-
-impl ColourSample {
-    pub fn new(duration: num::NonZeroU16, colours: Vec<Colour>) -> Result<Self, BrokenContent> {
-        if colours.is_empty() {
-            Err(BrokenContent::NoColours)
-        } else if colours.len() > PALETTE_SLOTS {
-            Err(BrokenContent::PastTheLastColour)
-        } else {
-            Ok(Self { duration, colours })
-        }
-    }
-
-    #[must_use]
-    pub const fn duration(&self) -> num::NonZeroU16 {
-        self.duration
-    }
-
-    #[must_use]
-    pub fn colours(&self) -> &[Colour] {
-        &self.colours
-    }
-
-    fn fits_from(&self, first_colour: u8) -> bool {
-        let Some(end) = usize::from(first_colour).checked_add(self.colours.len()) else {
-            return false;
-        };
-        end <= PALETTE_SLOTS
-    }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ColourReplacementRefusal {
+    MissingShow,
+    WrongWidth,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "EffectFields", into = "EffectFields")]
-pub struct ColourEffect {
+#[serde(try_from = "EffectDefinition")]
+pub struct ColourEffect(EffectDefinition);
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename = "ColourEffect")]
+struct EffectDefinition {
     first_colour: u8,
-    first_sample: ColourSample,
-    later_samples: Vec<ColourSample>,
-    end: EffectEnd,
+    program: Program<Clip<Vec<Colour>>>,
 }
 
-#[derive(Serialize, Deserialize)]
-struct EffectFields {
-    first_colour: u8,
-    samples: Vec<ColourSample>,
-    end: EffectEnd,
-}
-
-impl TryFrom<EffectFields> for ColourEffect {
+impl TryFrom<EffectDefinition> for ColourEffect {
     type Error = BrokenContent;
 
-    fn try_from(fields: EffectFields) -> Result<Self, Self::Error> {
-        Self::new(fields.first_colour, fields.samples, fields.end)
-    }
-}
-
-impl From<ColourEffect> for EffectFields {
-    fn from(effect: ColourEffect) -> Self {
-        Self {
-            first_colour: effect.first_colour,
-            samples: iter::once(effect.first_sample)
-                .chain(effect.later_samples)
-                .collect(),
-            end: effect.end,
-        }
+    fn try_from(definition: EffectDefinition) -> Result<Self, Self::Error> {
+        Self::new(definition.first_colour, definition.program)
     }
 }
 
 impl ColourEffect {
     pub fn new(
         first_colour: u8,
-        samples: Vec<ColourSample>,
-        end: EffectEnd,
+        program: Program<Clip<Vec<Colour>>>,
     ) -> Result<Self, BrokenContent> {
-        if u16::try_from(samples.len()).is_err() {
+        let Some((ending, shows)) = program.0.split_last() else {
+            return Err(BrokenContent::NoSamples);
+        };
+        if !matches!(ending, Step::End | Step::Goto(StepIndex(0))) {
+            return Err(BrokenContent::InvalidEnding);
+        }
+        if shows.is_empty() {
+            return Err(BrokenContent::NoSamples);
+        }
+        if u16::try_from(shows.len()).is_err() {
             return Err(BrokenContent::TooManySamples);
         }
-        if !samples.iter().all(|sample| sample.fits_from(first_colour)) {
-            return Err(BrokenContent::PastTheLastColour);
+        let remaining = PALETTE_SLOTS.saturating_sub(usize::from(first_colour));
+        for step in shows {
+            check_show(step, remaining)?;
         }
-        let mut samples = samples.into_iter();
-        let first_sample = samples.next().ok_or(BrokenContent::NoSamples)?;
-        Ok(Self {
+        Ok(Self(EffectDefinition {
             first_colour,
-            first_sample,
-            later_samples: samples.collect(),
-            end,
-        })
+            program,
+        }))
     }
 
     #[must_use]
     pub const fn first_colour(&self) -> u8 {
-        self.first_colour
+        self.0.first_colour
     }
 
     #[must_use]
-    pub const fn end(&self) -> EffectEnd {
-        self.end
+    pub const fn program(&self) -> &Program<Clip<Vec<Colour>>> {
+        &self.0.program
     }
 
     #[must_use]
-    pub const fn first_sample(&self) -> &ColourSample {
-        &self.first_sample
+    pub fn admits(&self, cursor: Cursor) -> bool {
+        clip::admits(cursor, self.program())
     }
 
-    #[must_use]
-    pub fn sample_after(&self, shown: u16) -> Option<&ColourSample> {
-        let Some(later) = shown.checked_sub(1) else {
-            return Some(&self.first_sample);
+    pub fn replace_colours(
+        &mut self,
+        show: StepIndex,
+        colours: &[Colour],
+    ) -> Result<(), ColourReplacementRefusal> {
+        let Some(Step::Show { shows, .. }) = self.0.program.0.get_mut(show.0) else {
+            return Err(ColourReplacementRefusal::MissingShow);
         };
-        self.later_samples.get(usize::from(later))
+        if shows.len() != colours.len() {
+            return Err(ColourReplacementRefusal::WrongWidth);
+        }
+        shows.copy_from_slice(colours);
+        Ok(())
     }
+}
 
-    pub fn samples(&self) -> impl Iterator<Item = &ColourSample> {
-        iter::once(&self.first_sample).chain(&self.later_samples)
+const fn check_show(step: &Step<Clip<Vec<Colour>>>, available: usize) -> Result<(), BrokenContent> {
+    let Step::Show { shows: colours, .. } = step else {
+        return Err(BrokenContent::NonShowRow);
+    };
+    if colours.is_empty() {
+        return Err(BrokenContent::NoColours);
     }
+    if colours.len() > available {
+        return Err(BrokenContent::PastTheLastColour);
+    }
+    Ok(())
 }
 
 pub type EffectContent = BTreeMap<ColourEffectRef, ColourEffect>;
@@ -174,8 +134,7 @@ pub type EffectContent = BTreeMap<ColourEffectRef, ColourEffect>;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RunningEffect {
     pub effect: ColourEffectRef,
-    pub samples_shown: u16,
-    pub frames_left: u16,
+    pub cursor: Cursor,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
