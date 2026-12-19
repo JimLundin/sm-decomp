@@ -265,10 +265,7 @@ pub(super) fn world() -> data::assets::world::World {
         enemies: Vec::new(),
         starting_enemy_tiles: Vec::new(),
         door_enemy_tiles: Vec::new(),
-        ceres_doors: Vec::new(),
-        ceres_ridley: None,
-        ceres_vents: Vec::new(),
-        other_actors: Vec::new(),
+        population: Vec::new(),
         setup: RoomSetup::Nothing,
     };
     let room = Room {
@@ -965,7 +962,7 @@ fn selected_population_commits_the_supplementary_turn_once() {
     use player::appearance::AppearanceContent as _;
 
     let fixture = actors::PopulationEntry {
-        family: actors::ActorFamily::Supplementary(actors::SupplementaryEntry::Shutter),
+        family: actors::ActorFamily::Shutter,
         place: Pair {
             x: Wrapping(80),
             y: Wrapping(108),
@@ -1052,7 +1049,10 @@ fn selected_population_commits_the_supplementary_turn_once() {
 #[test]
 fn ordinary_loading_distinguishes_empty_and_unknown_populations() {
     let fixture = actors::PopulationEntry {
-        family: actors::ActorFamily::Other(actors::Species(7)),
+        family: actors::ActorFamily::Other {
+            species: actors::Species(7),
+            parameters: [0, 0],
+        },
         place: Pair {
             x: Wrapping(80),
             y: Wrapping(108),
@@ -1095,7 +1095,7 @@ fn room_loading_uses_ceres_defeat_before_placing_actors_or_haze() {
     progress.defeated[Area::Brinstar][BossKind::MainBoss] = true;
     progress.defeated[Area::Ceres][BossKind::MiniBoss] = true;
     let ridley = actors::PopulationEntry {
-        family: actors::ActorFamily::Ceres(actors::population::entry::CeresEntry::Ridley),
+        family: actors::ActorFamily::Ridley,
         place: Pair {
             x: Wrapping(80),
             y: Wrapping(108),

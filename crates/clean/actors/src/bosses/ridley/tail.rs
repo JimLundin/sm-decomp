@@ -46,7 +46,12 @@ impl TailCurl {
     }
 }
 
-pub fn tail_hit(phase: RidleyPhase, her: Option<&Her>, tip: Pair<Px>, reach: u8) -> Option<Hit> {
+pub(super) fn tail_hit(
+    phase: RidleyPhase,
+    her: Option<&Her>,
+    tip: Pair<Px>,
+    reach: u8,
+) -> Option<Hit> {
     let her = her.filter(|her| phase.tangible() && her.unprotected())?;
     let reach = Wrapping(u16::from(reach));
     let tip_box = Hitbox {
@@ -63,7 +68,7 @@ pub fn tail_hit(phase: RidleyPhase, her: Option<&Her>, tip: Pair<Px>, reach: u8)
     })
 }
 
-pub fn place_at_rest(ridley: Pair<Px>) -> Pair<Px> {
+pub(super) fn place_at_rest(ridley: Pair<Px>) -> Pair<Px> {
     Pair {
         x: ridley.x + TIP_RIGHT,
         y: ridley.y + TIP_DOWN,

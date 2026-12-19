@@ -24,8 +24,8 @@ owner combines this family's geometry and offers through common channels.
   - The Shutter row uses [PlaceInASlot](actor-slots.md#placeinaslot) and
     [SlotsTakeTurns](actor-slots.md#slotstaketurns) with one slot of its own,
     lowest-free placement and ascending visits. A second Shutter entry refuses
-    admission. Existing Ceres entries keep their relative order and capacity.
-    The Shutter turns after the Ceres contribution. [C-shutter-admitted,
+    admission. The station roster keeps its order and capacity. The Shutter
+    turns after the station roster. [C-shutter-admitted,
     C-shutter-capacity]
   - [ReplaceRoomOccupants](actor-slots.md#replaceroomoccupants) installs the
     new entry or clears the slot. A placed Shutter starts closed with blocking
@@ -64,6 +64,7 @@ owner combines this family's geometry and offers through common channels.
 
 ## Source references
 
-- [src/population.rs](../../crates/clean/actors/src/population.rs)
+- [src/population/placing.rs](../../crates/clean/actors/src/population/placing.rs)
   - `ShutterPlacement` (`answer_population`)
+- [src/population.rs](../../crates/clean/actors/src/population.rs)
   - `ShutterOpens` (`take_population_turn`)

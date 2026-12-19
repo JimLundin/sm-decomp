@@ -9,7 +9,7 @@ use crate::population::stage::{Shake, ShakeLayers, ShakeMotion, ShakeStart};
 
 pub type Speed = Wrapping<i16>;
 
-pub const STILL: Pair<Speed> = Pair {
+pub(super) const STILL: Pair<Speed> = Pair {
     x: Wrapping(0),
     y: Wrapping(0),
 };
@@ -106,7 +106,7 @@ impl Fight {
     }
 }
 
-pub struct Steered {
+pub(super) struct Steered {
     pub phase: RidleyPhase,
     pub speed: Pair<Speed>,
     pub hover_runs: HoverRuns,
@@ -126,7 +126,7 @@ impl Steered {
     }
 }
 
-pub enum Ruled {
+pub(super) enum Ruled {
     FliesOn(Steered),
     PullAway,
     FakeHandoff,
@@ -333,7 +333,7 @@ impl Span {
     }
 }
 
-pub struct Moved {
+pub(super) struct Moved {
     pub position: Pair<Px>,
     pub fraction: Pair<u8>,
     pub speed: Pair<Speed>,
@@ -341,7 +341,7 @@ pub struct Moved {
     pub shake: Option<ShakeStart>,
 }
 
-pub fn flown(position: Pair<Px>, fraction: Pair<u8>, steered: &Steered) -> Moved {
+pub(super) fn flown(position: Pair<Px>, fraction: Pair<u8>, steered: &Steered) -> Moved {
     let speed = steered.speed;
     let ceiling = if matches!(
         steered.phase,

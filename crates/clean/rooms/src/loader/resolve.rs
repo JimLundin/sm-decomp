@@ -100,7 +100,7 @@ fn every_part_and_family_taken(plan: &VersionPlan) -> Result<(), RoomLoadRefusal
     let family_not_taken = plan
         .population
         .iter()
-        .any(|entry| matches!(entry.family, ActorFamily::Other(_)));
+        .any(|entry| matches!(entry.family, ActorFamily::Other { .. }));
     if family_not_taken {
         return Err(RoomLoadRefusal::FamilyNotTaken);
     }

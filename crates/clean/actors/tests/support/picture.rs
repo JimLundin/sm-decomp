@@ -29,7 +29,7 @@ use render::{Colour, SeenColours};
 use serde::Deserialize;
 use types::{Pair, Px, Side};
 
-use super::population::{CERES_OWNERS, OwnerName};
+use super::population::{OwnerName, PALETTE_OWNERS};
 use super::source::Source;
 
 use crate::flag::RecordedFlag;
@@ -332,8 +332,8 @@ impl PictureVector {
             .expect("ColoursWhere's vectors give sets");
         let content = ridley_content(sets);
         let run = shown_run(sets, &content);
-        let mut actual = run.colour_runs(&content, CERES_OWNERS);
-        if let Some(flyby) = run.flyby_colours(CERES_OWNERS) {
+        let mut actual = run.colour_runs(&content, PALETTE_OWNERS);
+        if let Some(flyby) = run.flyby_colours(PALETTE_OWNERS) {
             actual.push((RidleyColours::FlybyBody, flyby));
         }
         let mut actual_sets = actual.iter().map(|(set, _)| *set).collect::<Vec<_>>();

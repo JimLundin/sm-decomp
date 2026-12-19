@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use sound::Offer;
 use types::Hitbox;
 
-use crate::population::exchange::{FamilyEntry, SupplementaryEntry, SupplementaryRefused};
+use crate::population::exchange::{ActorFamily, Population};
 use crate::population::roster::HerPresence;
 use crate::shutter::{Shutter, ShutterSlots};
 
@@ -31,15 +31,14 @@ impl SupplementaryActors {
         }
     }
 
-    pub(super) fn admit(
-        entries: impl Iterator<Item = FamilyEntry<SupplementaryEntry>>,
-    ) -> Result<Self, SupplementaryRefused> {
-        let centres = entries.map(|given| {
-            let SupplementaryEntry::Shutter = given.entry;
-            given.place
-        });
-        Ok(Self {
-            shutters: ShutterSlots::admit(centres)?,
+    pub(super) fn admit(population: &Population) -> Option<Self> {
+        let centres = population
+            .entries
+            .iter()
+            .filter(|entry| entry.family == ActorFamily::Shutter)
+            .map(|entry| entry.place);
+        Some(Self {
+            shutters: ShutterSlots::admit(centres).ok()?,
         })
     }
 

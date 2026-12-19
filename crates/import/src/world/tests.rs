@@ -424,17 +424,13 @@ fn vented(mount: world::VentMount) -> Version {
         enemies: Vec::new(),
         starting_enemy_tiles: Vec::new(),
         door_enemy_tiles: Vec::new(),
-        ceres_doors: Vec::new(),
-        ceres_ridley: None,
-        ceres_vents: Vec::from([world::CeresVentPlacement {
-            slot: 0,
-            mount,
-            position: Pair {
+        population: vec![world::PopulationEntry {
+            family: world::ActorFamily::Vent(mount),
+            place: Pair {
                 x: core::num::Wrapping(0),
                 y: core::num::Wrapping(0),
             },
-        }]),
-        other_actors: Vec::new(),
+        }],
         setup: RoomSetup::Nothing,
     }
 }
@@ -553,6 +549,7 @@ fn the_imported_shafts_escape_holds_mounted_vents_and_every_way_in_runs_its_entr
     assert!(
         std::iter::once(&ridley.default)
             .chain(ridley.conditional.iter().map(|entry| &entry.version))
-            .any(|version| version.ceres_ridley.is_some())
+            .flat_map(|version| &version.population)
+            .any(|entry| entry.family == world::ActorFamily::Ridley)
     );
 }

@@ -6,7 +6,7 @@ use types::{Pair, Px};
 
 use crate::bosses::ridley::angle::{QUARTER_TURN, sine};
 use crate::bosses::ridley::phase::RidleyPhase;
-use crate::bosses::ridley::tail::aim::CeresAim;
+use crate::bosses::ridley::tail::aim::TailAim;
 use crate::bosses::ridley::tail::{TailCurl, place_at_rest};
 use crate::population::contact::Her;
 
@@ -185,7 +185,7 @@ impl TryFrom<TailAngle> for TailMark {
 impl TailMark {
     #[must_use]
     pub fn new(angle: TailAngle) -> Option<Self> {
-        if CeresAim::valid_mark(angle.0) {
+        if TailAim::valid_mark(angle.0) {
             Some(Self(angle))
         } else {
             None
@@ -239,7 +239,7 @@ impl FlightTail {
     pub(crate) fn run(
         &mut self,
         (position, curl): (Pair<Px>, TailCurl),
-        aim: CeresAim,
+        aim: TailAim,
         her: Option<&Her>,
     ) -> Option<TailSwish> {
         // Spec: GetawayBackdrop.
@@ -264,7 +264,7 @@ impl FlightTail {
         swish
     }
 
-    fn aim_or_recover(&mut self, position: Pair<Px>, aim: CeresAim, her: Option<&Her>) {
+    fn aim_or_recover(&mut self, position: Pair<Px>, aim: TailAim, her: Option<&Her>) {
         let recovery_pace = if matches!(her, Some(her) if her.position.x.0 >= RECOVERY_X) {
             SwingPace::Quick
         } else {

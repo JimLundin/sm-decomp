@@ -74,7 +74,7 @@ impl RoarSound {
     pub const QUEUE_LIMIT: u8 = 6;
 }
 
-pub struct PhaseRun {
+pub(super) struct PhaseRun {
     pub phase: RidleyPhase,
     pub look: RidleyLook,
     pub eye: Option<EyeColours>,
@@ -96,7 +96,7 @@ impl PhaseRun {
     }
 }
 
-pub enum PhaseStep {
+pub(super) enum PhaseStep {
     Waking(PhaseRun),
     TakesOff,
     Flies(FlightPhase),
@@ -157,7 +157,7 @@ impl RidleyPhase {
         matches!(self, Self::Roaring { figure, .. } if figure.roaring())
     }
 
-    pub(crate) fn run(
+    pub(super) fn run(
         self,
         passage: RidleyPassage,
         content: &RidleyContent,

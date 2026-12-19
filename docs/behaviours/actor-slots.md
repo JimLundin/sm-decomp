@@ -96,7 +96,7 @@ Check both places before admitting either wall. A pair with fewer than two place
 neither wall and is outside supported Ceres play. The recorded populations and wall placement
 exercise dense occupancy below capacity. Sparse occupancy and exhausted capacity have no
 Ceres record coverage. Slot order supplies the turn
-sequence. The Ceres family supplies eligibility and each turn's effects, including
+sequence. Each actor supplies its eligibility and effects, including
 [vent participation](boss-ceres-ridley.md#mountedventparticipation) and
 [colour timing](boss-ceres-ridley.md#colourstogether).
 
@@ -109,6 +109,7 @@ sequence. The Ceres family supplies eligibility and each turn's effects, includi
 - [src/effect.rs](../../crates/clean/actors/src/effect.rs)
   - `PlaceInASlot` (`EffectSlots::accept`)
   - `SlotsTakeTurns` (`EffectSlots::advance`)
-- [src/population.rs](../../crates/clean/actors/src/population.rs)
+- [src/population/placing.rs](../../crates/clean/actors/src/population/placing.rs)
   - `ReplaceRoomOccupants` (`answer_population`)
+- [src/population.rs](../../crates/clean/actors/src/population.rs)
   - `SlotsTakeTurns` (`take_population_turn`)

@@ -4,9 +4,17 @@ use serde::{Deserialize, Serialize};
 use sound::{CueAllowance, CueId, Offer, OfferPermission};
 use types::{Hitbox, Pair, Px, Radius};
 
-use crate::population::exchange::{SupplementaryEntry, SupplementaryRefused};
 use crate::population::roster::HerPresence;
 use crate::slots::{self, Placement, Slots, TurnOrder, Turned};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct ShutterCapacity;
+
+impl core::fmt::Display for ShutterCapacity {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        formatter.write_str("the population holds more Shutter entries than their slots")
+    }
+}
 
 const SHUTTER_SLOTS: usize = 1;
 const BLOCKING_RADIUS: Px = Wrapping(8);
@@ -84,17 +92,13 @@ impl ShutterSlots {
         }
     }
 
-    pub(crate) fn admit(
-        centres: impl Iterator<Item = Pair<Px>>,
-    ) -> Result<Self, SupplementaryRefused> {
+    pub(crate) fn admit(centres: impl Iterator<Item = Pair<Px>>) -> Result<Self, ShutterCapacity> {
         Self::holding(centres.map(Shutter::placed).collect())
     }
 
-    fn holding(occupants: Vec<Shutter>) -> Result<Self, SupplementaryRefused> {
+    fn holding(occupants: Vec<Shutter>) -> Result<Self, ShutterCapacity> {
         if occupants.len() > SHUTTER_SLOTS {
-            return Err(SupplementaryRefused {
-                family: SupplementaryEntry::Shutter,
-            });
+            return Err(ShutterCapacity);
         }
         let mut slots = Self::empty().slots();
         slots.replace(occupants);
@@ -121,7 +125,7 @@ impl ShutterSlots {
 }
 
 impl TryFrom<Vec<Shutter>> for ShutterSlots {
-    type Error = SupplementaryRefused;
+    type Error = ShutterCapacity;
 
     fn try_from(occupants: Vec<Shutter>) -> Result<Self, Self::Error> {
         Self::holding(occupants)

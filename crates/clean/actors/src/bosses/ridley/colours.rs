@@ -4,7 +4,7 @@ use crate::bosses::ridley::RidleyRun;
 use crate::bosses::ridley::flyby::GetawayView;
 use crate::bosses::ridley::waking::{BodyColours, EyeColours, RidleyContent};
 use crate::colour::ColourRun;
-use crate::population::placing::CeresOwners;
+use crate::population::placing::PaletteOwners;
 use crate::population::roster::RidleyColours;
 
 impl RidleyRun {
@@ -12,7 +12,7 @@ impl RidleyRun {
     pub fn colour_runs(
         &self,
         content: &RidleyContent,
-        owners: CeresOwners,
+        owners: PaletteOwners,
     ) -> Vec<(RidleyColours, ColourRun)> {
         let laid = |set, owner, shades: &[Colour]| (set, over(owner, shades));
         let mut runs = Vec::new();
@@ -44,7 +44,7 @@ impl RidleyRun {
     }
 
     #[must_use]
-    pub fn flyby_colours(&self, owners: CeresOwners) -> Option<ColourRun> {
+    pub fn flyby_colours(&self, owners: PaletteOwners) -> Option<ColourRun> {
         let GetawayView::Flyby { body_colours, .. } = self.getaway?.view else {
             return None;
         };

@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "The room's actors: the Ceres station's family and the shaft's actor clocks and effect slots, built from their behaviour specs"
+description = "Room populations, ordered turns, bosses, doors, vents, warnings and effects"
 
 [dependencies]
 collision = { path = "../collision" }

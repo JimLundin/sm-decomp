@@ -3,8 +3,7 @@
 use core::num::Wrapping;
 
 use actors::door::{CeresDoor, DoorKind};
-use actors::population::entry::{CeresEntry, DoorEntry, VentMount};
-use actors::population::placing::{CeresOwners, PopulationColourSets, RidleyRoomColours};
+use actors::population::placing::{PaletteOwners, PopulationColourSets, RidleyRoomColours};
 use actors::population::roster::{
     FrameStart, HeadActor, HerPresence, OwnTurns, PlacedWalls, RidleyTurn, RoomActor,
     RosterRefused, StationActor, StationActors, StationProgress, VentOrdinal, WarningGlowUpdate,
@@ -14,11 +13,12 @@ use actors::population::rules::Rules;
 use actors::population::stage::{ColourSet, Stage};
 use actors::shaft::overlay::OverlayTurn;
 use actors::slots::Slot;
+use actors::vent::VentMount;
 use actors::vent::VentTurn;
 use actors::vent::puff::VentFacing;
 use actors::{
-    ActorFamily, Population, PopulationEntry, PopulationScope, SupplementaryEntry,
-    answer_population, take_population_turn,
+    ActorFamily, Population, PopulationEntry, PopulationScope, answer_population,
+    take_population_turn,
 };
 use enum_map::enum_map;
 use render::{ActorOwner, SeenColours};
@@ -152,7 +152,7 @@ fn colour_sets() -> PopulationColourSets {
             baby: SeenColours::BLACK,
             his_door: SeenColours::BLACK,
         },
-        owners: CeresOwners {
+        owners: PaletteOwners {
             doors: ActorOwner(0),
             his_door: ActorOwner(1),
             baby: ActorOwner(2),
@@ -164,12 +164,12 @@ fn colour_sets() -> PopulationColourSets {
     }
 }
 
-fn population(entries: impl IntoIterator<Item = CeresEntry>) -> Population {
+fn population(entries: impl IntoIterator<Item = ActorFamily>) -> Population {
     Population {
         entries: entries
             .into_iter()
             .map(|entry| PopulationEntry {
-                family: ActorFamily::Ceres(entry),
+                family: entry,
                 place: PLACE,
             })
             .collect(),
@@ -177,23 +177,23 @@ fn population(entries: impl IntoIterator<Item = CeresEntry>) -> Population {
     }
 }
 
-const DOOR_ENTRY: CeresEntry = CeresEntry::Door(DoorEntry::Door(Side::Left));
-const OVERLAY_ENTRY: CeresEntry = CeresEntry::Door(DoorEntry::Overlay);
-const VENT_ENTRY: CeresEntry = CeresEntry::Vent(VentMount::Facing(VentFacing::Down));
+const DOOR_ENTRY: ActorFamily = ActorFamily::Door(Side::Left);
+const OVERLAY_ENTRY: ActorFamily = ActorFamily::ShaftOverlay;
+const VENT_ENTRY: ActorFamily = ActorFamily::Vent(VentMount::Facing(VentFacing::Down));
 
-fn doors(count: usize) -> impl Iterator<Item = CeresEntry> {
+fn doors(count: usize) -> impl Iterator<Item = ActorFamily> {
     std::iter::repeat_n(DOOR_ENTRY, count)
 }
 
 #[test]
 fn the_family_refuses_an_unadmitted_population() {
-    let refused: [(&str, Vec<CeresEntry>); 5] = [
+    let refused: [(&str, Vec<ActorFamily>); 5] = [
         ("late head", vec![DOOR_ENTRY, OVERLAY_ENTRY]),
-        ("late Ridley", vec![VENT_ENTRY, CeresEntry::Ridley]),
+        ("late Ridley", vec![VENT_ENTRY, ActorFamily::Ridley]),
         ("duplicate head", vec![OVERLAY_ENTRY, OVERLAY_ENTRY]),
         (
             "Ridley and overlay",
-            vec![CeresEntry::Ridley, OVERLAY_ENTRY],
+            vec![ActorFamily::Ridley, OVERLAY_ENTRY],
         ),
         ("over capacity", doors(STATION_SLOTS + 1).collect()),
     ];
@@ -362,7 +362,7 @@ fn a_mixed_population_combines_starting_boxes_only_on_an_ordinary_room_turn() {
     entries.entries.insert(
         0,
         PopulationEntry {
-            family: ActorFamily::Supplementary(SupplementaryEntry::Shutter),
+            family: ActorFamily::Shutter,
             place: shutter,
         },
     );

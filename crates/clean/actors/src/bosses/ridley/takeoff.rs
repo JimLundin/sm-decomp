@@ -6,7 +6,7 @@ use crate::bosses::ridley::flight::Speed;
 use crate::bosses::ridley::roar::RidleyLook;
 use crate::bosses::ridley::sequence::{FigureLength, FigureSequence, NextFigure};
 
-pub const LIFT_OFF: Pair<Speed> = Pair {
+pub(super) const LIFT_OFF: Pair<Speed> = Pair {
     x: Wrapping(0),
     y: Wrapping(-352),
 };
@@ -20,7 +20,7 @@ pub enum TimedTakeOffFigure {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TakeOffStart {
+pub(super) enum TakeOffStart {
     Hop(Pair<i16>),
     LiftOff,
 }
@@ -88,7 +88,7 @@ impl TakeOffFigure {
         }
     }
 
-    pub(crate) const fn starts(self) -> Option<TakeOffStart> {
+    pub(super) const fn starts(self) -> Option<TakeOffStart> {
         match self {
             Self::Timed(shown) if shown.runs() == 1 => shown.figure().row().start,
             Self::Timed(_) | Self::Fifth => None,
@@ -96,7 +96,7 @@ impl TakeOffFigure {
     }
 }
 
-pub const fn hopped(position: Pair<Px>, hop: Pair<i16>) -> Pair<Px> {
+pub(super) const fn hopped(position: Pair<Px>, hop: Pair<i16>) -> Pair<Px> {
     Pair {
         x: Wrapping(position.x.0.wrapping_add_signed(hop.x)),
         y: Wrapping(position.y.0.wrapping_add_signed(hop.y)),

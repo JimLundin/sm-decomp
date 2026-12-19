@@ -98,13 +98,13 @@ fn a_ceres_door_actor_is_named_by_its_first_parameter_and_no_other_value_imports
     assert_eq!(
         named,
         [
-            Some(DoorEntry::Door(Side::Right)),
-            Some(DoorEntry::Door(Side::Left)),
-            Some(DoorEntry::Overlay),
-            Some(DoorEntry::RidleyDoor),
-            Some(DoorEntry::ShaftDoor),
-            Some(DoorEntry::GetawayWall(Side::Left)),
-            Some(DoorEntry::GetawayWall(Side::Right)),
+            Some(ActorFamily::Door(Side::Right)),
+            Some(ActorFamily::Door(Side::Left)),
+            Some(ActorFamily::ShaftOverlay),
+            Some(ActorFamily::RidleyDoor),
+            Some(ActorFamily::ShaftDoor),
+            Some(ActorFamily::GetawayWall(Side::Left)),
+            Some(ActorFamily::GetawayWall(Side::Right)),
             None,
         ]
     );
@@ -239,36 +239,72 @@ fn every_population_entry_keeps_its_slot_place_and_parameter() {
         y: Wrapping(0x48),
     };
     assert_eq!(
-        ceres_ridley(rom, at).unwrap(),
-        Some(CeresRidleyPlacement {
-            slot: 1,
-            position: place(0x20),
-        })
+        room_population(rom, at).unwrap(),
+        [
+            PopulationEntry {
+                family: ActorFamily::RidleyDoor,
+                place: place(0x10)
+            },
+            PopulationEntry {
+                family: ActorFamily::Ridley,
+                place: place(0x20)
+            },
+            PopulationEntry {
+                family: ActorFamily::Other {
+                    species: world::Species(SIDEHOPPER.0),
+                    parameters: [7, 9]
+                },
+                place: place(0x30),
+            },
+            PopulationEntry {
+                family: ActorFamily::Vent(VentMount::ShaftLeft),
+                place: place(0x40)
+            },
+        ]
     );
-    assert_eq!(
-        other_actors(rom, at).unwrap(),
-        [OtherActorPlacement {
-            slot: 2,
-            species: SIDEHOPPER,
-            position: place(0x30),
-            parameters: [7, 9],
-        }]
-    );
-    assert_eq!(ceres_doors(rom, at).unwrap()[0].slot, 0);
-    assert_eq!(ceres_vents(rom, at).unwrap()[0].slot, 3);
 }
 
 #[test]
-fn a_population_without_ridley_places_none_and_two_ridleys_or_an_unknown_species_are_refused() {
+fn a_room_can_omit_ridley_but_cannot_repeat_him_or_name_an_unregistered_species() {
     let at = RomAddress::new(0xa1, 0x8000);
     let none = population(&[entry(CERES_DOOR_PLACE, 0x10, [3, 0])]);
-    assert_eq!(ceres_ridley(Lorom::new(&none), at).unwrap(), None);
-    assert_eq!(other_actors(Lorom::new(&none), at).unwrap(), []);
+    assert!(matches!(
+        room_population(Lorom::new(&none), at).unwrap().as_slice(),
+        [PopulationEntry {
+            family: ActorFamily::RidleyDoor,
+            ..
+        }]
+    ));
     let twice = population(&[
         entry(CERES_RIDLEY_PLACE, 0x10, [0, 0]),
         entry(CERES_RIDLEY_PLACE, 0x20, [0, 0]),
     ]);
-    assert!(ceres_ridley(Lorom::new(&twice), at).is_err());
-    let unknown = population(&[entry(0x1234, 0x10, [0, 0])]);
-    assert!(other_actors(Lorom::new(&unknown), at).is_err());
+    assert_eq!(
+        room_population(Lorom::new(&twice), at),
+        Err(Refused::new("Ceres Ridley placements", Why::Layout))
+    );
+    for (species, parameter, record) in [
+        (0x1234, 0, "population species"),
+        (CERES_DOOR_PLACE, 7, "Ceres door kind"),
+        (CERES_STEAM_PLACE, 6, "Ceres steam vent direction"),
+    ] {
+        let bad = population(&[entry(species, 0x10, [parameter, 0])]);
+        assert_eq!(
+            room_population(Lorom::new(&bad), at),
+            Err(Refused::new(record, Why::Unknown))
+        );
+    }
+}
+
+#[test]
+fn malformed_entries_are_reported_in_population_order() {
+    let at = RomAddress::new(0xa1, 0x8000);
+    let image = population(&[
+        entry(CERES_STEAM_PLACE, 0x10, [6, 0]),
+        entry(CERES_DOOR_PLACE, 0x20, [7, 0]),
+    ]);
+    assert_eq!(
+        room_population(Lorom::new(&image), at),
+        Err(Refused::new("Ceres steam vent direction", Why::Unknown))
+    );
 }

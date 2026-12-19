@@ -165,7 +165,7 @@ fn the_added_shutter_opens_once_during_ordinary_replay() {
             let mut plans = content.loader.into_plans();
             let room = plans.rooms.get_mut(&CERES_RIDLEY_ROOM).unwrap();
             room.usual.population.push(actors::PopulationEntry {
-                family: actors::ActorFamily::Supplementary(actors::SupplementaryEntry::Shutter),
+                family: actors::ActorFamily::Shutter,
                 place: types::Pair {
                     x: Wrapping(8),
                     y: Wrapping(8),

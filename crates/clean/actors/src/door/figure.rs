@@ -18,7 +18,7 @@ pub struct Figure {
     pub facing: Side,
 }
 
-pub struct Figures {
+pub(super) struct Figures {
     left: Option<Figure>,
     right: Option<Figure>,
 }
@@ -50,7 +50,7 @@ impl Figures {
         }
     }
 
-    pub const fn for_door(self, facing: Side) -> Option<Figure> {
+    pub(super) const fn for_door(self, facing: Side) -> Option<Figure> {
         match facing {
             Side::Left => self.left,
             Side::Right => self.right,
@@ -70,7 +70,7 @@ const OPEN_DOOR: Figures = Figures {
 };
 
 #[must_use]
-pub const fn figures(phase: Phase) -> Figures {
+pub(super) const fn figures(phase: Phase) -> Figures {
     match phase {
         Phase::Placed { .. } => Figures::NONE,
         Phase::Starting { .. } => Figures::always(FigureLook::Closed, Side::Right),

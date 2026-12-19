@@ -1,11 +1,11 @@
 use crate::support::source::Source;
 use crate::{ActorName, actor_names};
-use actors::population::entry::{CeresEntry, DoorEntry, VentMount};
 use actors::population::placing::{
-    CeresOwners, PlacedActor, PopulationColourSets, RidleyRoomColours,
+    PaletteOwners, PlacedActor, PopulationColourSets, RidleyRoomColours,
 };
 use actors::population::roster::StationProgress;
 use actors::population::stage::{ColourSet, Stage};
+use actors::vent::VentMount;
 use actors::vent::puff::VentFacing;
 use actors::{ActorFamily, ColourRun, Population, PopulationEntry, answer_population};
 use core::num::Wrapping;
@@ -15,7 +15,7 @@ use serde::Deserialize;
 use shared_random::RandomNumber;
 use types::{Pair, Side};
 
-pub const CERES_OWNERS: CeresOwners = CeresOwners {
+pub const PALETTE_OWNERS: PaletteOwners = PaletteOwners {
     doors: ActorOwner(0),
     his_door: ActorOwner(1),
     baby: ActorOwner(2),
@@ -92,16 +92,17 @@ struct EntryRow {
 }
 
 impl EntryRow {
-    fn entry(&self) -> CeresEntry {
+    fn entry(&self) -> ActorFamily {
         if let Some(door) = self.door {
-            let entry = match door {
-                DoorName::Door => DoorEntry::Door(self.facing.expect("a door's facing")),
-                DoorName::RidleyDoor => DoorEntry::RidleyDoor,
-                DoorName::ShaftDoor => DoorEntry::ShaftDoor,
-                DoorName::GetawayWall => DoorEntry::GetawayWall(self.side.expect("a wall's side")),
-                DoorName::Overlay => DoorEntry::Overlay,
+            return match door {
+                DoorName::Door => ActorFamily::Door(self.facing.expect("a door's facing")),
+                DoorName::RidleyDoor => ActorFamily::RidleyDoor,
+                DoorName::ShaftDoor => ActorFamily::ShaftDoor,
+                DoorName::GetawayWall => {
+                    ActorFamily::GetawayWall(self.side.expect("a wall's side"))
+                }
+                DoorName::Overlay => ActorFamily::ShaftOverlay,
             };
-            return CeresEntry::Door(entry);
         }
         if let Some(vent) = self.vent {
             let mount = match vent {
@@ -112,10 +113,10 @@ impl EntryRow {
                 VentName::ShaftLeft => VentMount::ShaftLeft,
                 VentName::ShaftRight => VentMount::ShaftRight,
             };
-            return CeresEntry::Vent(mount);
+            return ActorFamily::Vent(mount);
         }
         assert_eq!(self.ridley, Some(true), "an entry names its kind");
-        CeresEntry::Ridley
+        ActorFamily::Ridley
     }
 }
 
@@ -159,13 +160,13 @@ pub enum OwnerName {
 impl OwnerName {
     pub const fn owner(self) -> ColourOwner {
         ColourOwner::Actor(match self {
-            Self::Doors => CERES_OWNERS.doors,
-            Self::HisDoor => CERES_OWNERS.his_door,
-            Self::Baby => CERES_OWNERS.baby,
-            Self::Ridley => CERES_OWNERS.ridley,
-            Self::RidleySpecies => CERES_OWNERS.ridley_species,
-            Self::Flyby => CERES_OWNERS.flyby,
-            Self::WallTiles => CERES_OWNERS.wall_tiles,
+            Self::Doors => PALETTE_OWNERS.doors,
+            Self::HisDoor => PALETTE_OWNERS.his_door,
+            Self::Baby => PALETTE_OWNERS.baby,
+            Self::Ridley => PALETTE_OWNERS.ridley,
+            Self::RidleySpecies => PALETTE_OWNERS.ridley_species,
+            Self::Flyby => PALETTE_OWNERS.flyby,
+            Self::WallTiles => PALETTE_OWNERS.wall_tiles,
         })
     }
 }
@@ -203,7 +204,7 @@ fn colour_sets() -> PopulationColourSets {
             baby: seen_set(BABY_BASE),
             his_door: seen_set(DOOR_BASE),
         },
-        owners: CERES_OWNERS,
+        owners: PALETTE_OWNERS,
     }
 }
 
@@ -296,7 +297,7 @@ impl PopulationVector {
                 .population
                 .iter()
                 .map(|row| PopulationEntry {
-                    family: ActorFamily::Ceres(row.entry()),
+                    family: row.entry(),
                     place,
                 })
                 .collect(),

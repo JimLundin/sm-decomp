@@ -7,10 +7,7 @@ use data::assets::actors::{
     MORPH_BALL_EYE, ROACH, SIDEHOPPER, SUPER_SIDEHOPPER, Species, SpriteRow, ZOOMER,
 };
 use data::assets::art::{Colour, ROW_COLOURS};
-use data::assets::world::{
-    CeresDoorPlacement, CeresRidleyPlacement, CeresVentPlacement, DoorEntry, OtherActorPlacement,
-    Pair, Side, VentFacing, VentMount,
-};
+use data::assets::world::{self, ActorFamily, Pair, PopulationEntry, Side, VentFacing, VentMount};
 use data::id::SpeciesId;
 use data::spritemap::Spritemap;
 use std::num::Wrapping;
@@ -125,71 +122,41 @@ fn beacon(rom: Lorom<'_>) -> Result<BeaconColours, Refused> {
     Ok(BeaconColours { sets })
 }
 
-pub fn ceres_doors(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<CeresDoorPlacement>, Refused> {
-    let door = SpeciesKey(CERES_DOOR_PLACE);
-    crate::enemy::population(rom, at)?
-        .placements
-        .iter()
-        .enumerate()
-        .filter(|(_, placed)| placed.species == door)
-        .map(|(slot, placed)| {
-            Ok(CeresDoorPlacement {
-                slot,
-                kind: ceres_door_kind(placed.parameter_1)
-                    .ok_or_else(|| Refused::new("Ceres door kind", Why::Unknown))?,
-                position: Pair {
-                    x: Wrapping(placed.x),
-                    y: Wrapping(placed.y),
-                },
-            })
-        })
-        .collect()
-}
-
-pub fn ceres_ridley(
-    rom: Lorom<'_>,
-    at: RomAddress,
-) -> Result<Option<CeresRidleyPlacement>, Refused> {
-    let ridley = SpeciesKey(CERES_RIDLEY_PLACE);
-    let mut placed = crate::enemy::population(rom, at)?
-        .placements
-        .into_iter()
-        .enumerate()
-        .filter(|(_, placed)| placed.species == ridley)
-        .map(|(slot, placed)| CeresRidleyPlacement {
-            slot,
-            position: Pair {
+pub fn room_population(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<PopulationEntry>, Refused> {
+    let population = crate::enemy::population(rom, at)?;
+    let mut entries = Vec::with_capacity(population.placements.len());
+    for placed in population.placements {
+        let family = match placed.species {
+            SpeciesKey(CERES_DOOR_PLACE) => ceres_door_kind(placed.parameter_1)
+                .ok_or_else(|| Refused::new("Ceres door kind", Why::Unknown))?,
+            SpeciesKey(CERES_RIDLEY_PLACE) => ActorFamily::Ridley,
+            SpeciesKey(CERES_STEAM_PLACE) => ActorFamily::Vent(vent_mount(placed.parameter_1)?),
+            key => ActorFamily::Other {
+                species: world::Species(
+                    species_id(key)
+                        .ok_or_else(|| Refused::new("population species", Why::Unknown))?
+                        .0,
+                ),
+                parameters: [placed.parameter_1, placed.parameter_2],
+            },
+        };
+        entries.push(PopulationEntry {
+            family,
+            place: Pair {
                 x: Wrapping(placed.x),
                 y: Wrapping(placed.y),
             },
         });
-    let first = placed.next();
-    if placed.next().is_some() {
+    }
+    if entries
+        .iter()
+        .filter(|e| e.family == ActorFamily::Ridley)
+        .nth(1)
+        .is_some()
+    {
         return Err(Refused::new("Ceres Ridley placements", Why::Layout));
     }
-    Ok(first)
-}
-
-pub fn other_actors(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<OtherActorPlacement>, Refused> {
-    let ceres = [CERES_DOOR_PLACE, CERES_RIDLEY_PLACE, CERES_STEAM_PLACE].map(SpeciesKey);
-    crate::enemy::population(rom, at)?
-        .placements
-        .iter()
-        .enumerate()
-        .filter(|(_, placed)| !ceres.contains(&placed.species))
-        .map(|(slot, placed)| {
-            Ok(OtherActorPlacement {
-                slot,
-                species: species_id(placed.species)
-                    .ok_or_else(|| Refused::new("population species", Why::Unknown))?,
-                position: Pair {
-                    x: Wrapping(placed.x),
-                    y: Wrapping(placed.y),
-                },
-                parameters: [placed.parameter_1, placed.parameter_2],
-            })
-        })
-        .collect()
+    Ok(entries)
 }
 
 fn species_id(key: SpeciesKey) -> Option<SpeciesId> {
@@ -199,43 +166,27 @@ fn species_id(key: SpeciesKey) -> Option<SpeciesId> {
         .map(|&(id, _)| id)
 }
 
-pub fn ceres_vents(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<CeresVentPlacement>, Refused> {
-    crate::enemy::population(rom, at)?
-        .placements
-        .iter()
-        .enumerate()
-        .filter(|(_, placed)| placed.species == SpeciesKey(CERES_STEAM_PLACE))
-        .map(|(slot, placed)| {
-            let mount = match placed.parameter_1 {
-                0 => VentMount::Facing(VentFacing::Up),
-                1 => VentMount::Facing(VentFacing::Left),
-                2 => VentMount::Facing(VentFacing::Down),
-                3 => VentMount::Facing(VentFacing::Right),
-                4 => VentMount::ShaftLeft,
-                5 => VentMount::ShaftRight,
-                _ => return Err(Refused::new("Ceres steam vent direction", Why::Unknown)),
-            };
-            Ok(CeresVentPlacement {
-                slot,
-                mount,
-                position: Pair {
-                    x: Wrapping(placed.x),
-                    y: Wrapping(placed.y),
-                },
-            })
-        })
-        .collect()
+fn vent_mount(parameter: u16) -> Result<VentMount, Refused> {
+    match parameter {
+        0 => Ok(VentMount::Facing(VentFacing::Up)),
+        1 => Ok(VentMount::Facing(VentFacing::Left)),
+        2 => Ok(VentMount::Facing(VentFacing::Down)),
+        3 => Ok(VentMount::Facing(VentFacing::Right)),
+        4 => Ok(VentMount::ShaftLeft),
+        5 => Ok(VentMount::ShaftRight),
+        _ => Err(Refused::new("Ceres steam vent direction", Why::Unknown)),
+    }
 }
 
-const fn ceres_door_kind(parameter: u16) -> Option<DoorEntry> {
+const fn ceres_door_kind(parameter: u16) -> Option<ActorFamily> {
     match parameter {
-        0 => Some(DoorEntry::Door(Side::Right)),
-        1 => Some(DoorEntry::Door(Side::Left)),
-        2 => Some(DoorEntry::Overlay),
-        3 => Some(DoorEntry::RidleyDoor),
-        4 => Some(DoorEntry::ShaftDoor),
-        5 => Some(DoorEntry::GetawayWall(Side::Left)),
-        6 => Some(DoorEntry::GetawayWall(Side::Right)),
+        0 => Some(ActorFamily::Door(Side::Right)),
+        1 => Some(ActorFamily::Door(Side::Left)),
+        2 => Some(ActorFamily::ShaftOverlay),
+        3 => Some(ActorFamily::RidleyDoor),
+        4 => Some(ActorFamily::ShaftDoor),
+        5 => Some(ActorFamily::GetawayWall(Side::Left)),
+        6 => Some(ActorFamily::GetawayWall(Side::Right)),
         _ => None,
     }
 }
