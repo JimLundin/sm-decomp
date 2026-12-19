@@ -9,7 +9,6 @@ from pathlib import Path
 from shlex import split
 from shutil import which
 from subprocess import PIPE, STDOUT, run
-from tempfile import TemporaryDirectory
 from time import monotonic
 from typing import Final, final
 lazy from typing import TextIO
@@ -49,6 +48,8 @@ from sm_tools.oracle.core.record_caches import (
     waits,
 )
 from sm_tools.shell.checkout import ROOT
+from sm_tools.shell.io import perform_io, temporary_directory
+from sm_tools.shell.process import streamed
 
 RENAME_EXCHANGE: Final = 2
 AT_FDCWD: Final = -100
@@ -87,11 +88,12 @@ class Batch:
             watches=watches,
         )
         with (
-            log.open("a", encoding="utf-8")
+            perform_io(log.open, "a", encoding="utf-8")
             if log
-            else Path(devnull).open("w", encoding="utf-8")
+            else perform_io(Path(devnull).open, "w", encoding="utf-8")
         ) as errors:
-            done = run(
+            done = perform_io(
+                run,
                 command,
                 stdout=PIPE,
                 stderr=errors,
@@ -116,10 +118,10 @@ def exchange(source: Path, *, target: Path) -> None:
 
 
 def publish(source: Path, *, target: Path) -> None:
-    if target.exists() or target.is_symlink():
-        exchange(source, target=target)
+    if perform_io(target.exists) or perform_io(target.is_symlink):
+        perform_io(exchange, source, target=target)
     else:
-        _ = source.rename(target)
+        _ = perform_io(source.rename, target)
 
 
 def said(text: str) -> None:
@@ -196,8 +198,8 @@ def record_fresh(batch: Batch, *, row: str, requested: str) -> bool:
     target = batch.cache / row
     log = batch.cache / ".logs" / f"{row}.log"
     started = monotonic()
-    with TemporaryDirectory(prefix=".record.", dir=batch.cache) as stage:
-        staged = Path(stage) / "cache"
+    with temporary_directory(prefix=".record.", parent=batch.cache) as stage:
+        staged = stage / "cache"
         command = corpus_command(
             batch.oracle,
             recording=batch.recording(),
@@ -205,8 +207,9 @@ def record_fresh(batch: Batch, *, row: str, requested: str) -> bool:
             row=row,
             watches=requested,
         )
-        with log.open("w", encoding="utf-8") as output:
-            status = run(
+        with perform_io(log.open, "w", encoding="utf-8") as output:
+            status = perform_io(
+                run,
                 command,
                 stdout=output,
                 stderr=STDOUT,
@@ -234,10 +237,10 @@ def cache_reader(environment: ReadableMapping[str, str]) -> FrozenList[str]:
     artifacts = Path(environment.get("CARGO_TARGET_DIR") or ROOT / "target")
     if checker := environment.get("SM_TOOLS"):
         return FrozenList((checker, "cache-check"))
-    _ = run(
-        build_command(str(ROOT / "Cargo.toml"), artifacts=str(artifacts)),
+    _ = streamed(
+        *build_command(str(ROOT / "Cargo.toml"), artifacts=str(artifacts)),
         check=True,
-        env=FrozenOrderedDict(environment.items()),
+        env=environment,
     )
     return FrozenList((str(artifacts / "verify/cache-check"),))
 
@@ -246,7 +249,7 @@ def missing_input(bundle: Path, *, rom: Path) -> str | None:
     for part in BUNDLE_PARTS:
         if not (bundle / part).is_dir():
             return missing_bundle_part(str(bundle / part))
-    return None if rom.is_file() else missing_rom(str(rom))
+    return None if perform_io(rom.is_file) else missing_rom(str(rom))
 
 
 def reader_refusal(
@@ -258,7 +261,8 @@ def reader_refusal(
     executable, *_ = checker
     if not which(executable, path=environment.get("PATH")):
         return reader_unavailable(executable)
-    listed = run(
+    listed = perform_io(
+        run,
         lock_rows_command(checker, lock=str(lock)),
         stdout=PIPE,
         text=True,
@@ -324,7 +328,7 @@ def batch(
     source = (
         stdin.read()
         if rows_file == STANDARD_INPUT
-        else Path(rows_file).read_text(encoding="utf-8")
+        else perform_io(Path(rows_file).read_text, encoding="utf-8")
     )
     rows = rows_of(source)
     if not rows:

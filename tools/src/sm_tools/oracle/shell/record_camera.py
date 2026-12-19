@@ -1,7 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from subprocess import PIPE, run
-from tempfile import TemporaryDirectory
 from typing import NotRequired, TypedDict
 
 from std.collections import FrozenList, FrozenOrderedDict
@@ -19,6 +18,7 @@ from sm_tools.oracle.shell.recording import (
 )
 from sm_tools.repository.core.data import ReplayCaseId
 from sm_tools.shell.checkout import ROOT
+from sm_tools.shell.io import perform_io, temporary_directory
 from sm_tools.shell.repository_data import read
 
 
@@ -224,10 +224,8 @@ def qualify_reference(reference: Path, recipe: Recipe) -> str:
 
 def capture_pair(segment: Segment, lock: Path, *, candidate: str) -> None:
     def capture_row(row: str) -> None:
-        with TemporaryDirectory(dir=segment.folder) as temp:
-            segment.record(
-                lock=lock, bundle=segment.folder, temp=Path(temp), row=row
-            )
+        with temporary_directory(parent=segment.folder) as temp:
+            segment.record(lock=lock, bundle=segment.folder, temp=temp, row=row)
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         stock = pool.submit(capture_row, segment.row)
@@ -271,7 +269,8 @@ def check_pair(segment: Segment, lock: Path, *, recipe: Recipe) -> int:
 def check_reference(segment: Segment, lock: Path, *, recipe: Recipe) -> int:
     candidate = recipe.get("candidate_row")
     reference = segment.folder / "camera-reference.toml"
-    result = run(
+    result = perform_io(
+        run,
         (
             segment.tools / "replay",
             "camera-reference",
@@ -292,7 +291,7 @@ def check_reference(segment: Segment, lock: Path, *, recipe: Recipe) -> int:
 def register_reference(
     segment: Segment, reference: Path, *, recipe: Recipe, evidence: bytes
 ) -> int:
-    _ = reference.write_bytes(evidence)
+    _ = perform_io(reference.write_bytes, evidence)
     predecessor = qualify_reference(reference, recipe)
     index, baseline = catalogue(
         segment.folder, recipe, cut=recipe.get("cut"), predecessor=predecessor

@@ -79,6 +79,7 @@ from sm_tools.oracle.core.relock import (
 )
 from sm_tools.shell import repository_data
 from sm_tools.shell.checkout import ROOT
+from sm_tools.shell.io import collect_io, perform_io
 from sm_tools.shell.process import output, streamed
 from sm_tools.shell.repository_data import MovieSeeds
 
@@ -97,14 +98,18 @@ def is_seed_state(state: Path) -> bool:
     return (
         state.stem.isdecimal()
         and state.stem == seed_name(int(state.stem))
-        and state.is_file()
+        and perform_io(state.is_file)
     )
 
 
 def held_seeds(directory: Path) -> OrderedSet[Seed]:
+    return perform_io(scan_seeds, directory)
+
+
+def scan_seeds(directory: Path) -> OrderedSet[Seed]:
     return FrozenOrderedSet(
         (state.parent.name, int(state.stem))
-        for state in sorted(directory.glob("*/*.lss"))
+        for state in sorted(collect_io(directory.glob, "*/*.lss"))
         if is_seed_state(state)
     )
 
@@ -208,9 +213,14 @@ def run_staggered(
 def logged(
     command: OrderedSequence[str], *, log: Path, check: bool = False
 ) -> int:
-    with log.open("w", encoding="utf-8") as output:
-        return subprocess.run(
-            command, stdin=DEVNULL, stdout=output, stderr=STDOUT, check=check
+    with perform_io(log.open, "w", encoding="utf-8") as output:
+        return perform_io(
+            subprocess.run,
+            command,
+            stdin=DEVNULL,
+            stdout=output,
+            stderr=STDOUT,
+            check=check,
         ).returncode
 
 
@@ -559,7 +569,7 @@ def recut_seeds(
     environment: ReadableMapping[str, str],
 ) -> Relock:
     logs = work / "logs"
-    lines = recut_lines(plan_path.read_text(encoding="utf-8"))
+    lines = recut_lines(perform_io(plan_path.read_text, encoding="utf-8"))
     recut = logs / "plan.txt"
     _ = recut.write_text(
         raised(recut_plan(targets, lines=lines, plan_path=str(plan_path)))
@@ -603,14 +613,27 @@ def repacked(
     relock: Relock,
 ) -> None:
     tree = work / BUNDLE
-    rmtree(tree, ignore_errors=True)
-    _ = copytree(old, tree)
+    perform_io(
+        copy_recut_seeds, old, tree=tree, seeds=work / "seeds", targets=targets
+    )
+    pack(tree, rom=Path(relock.setting("ROM")))
+
+
+def copy_recut_seeds(
+    old: Path,
+    *,
+    tree: Path,
+    seeds: Path,
+    targets: ReadableSequence[tuple[str, str]],
+) -> None:
+    perform_io(rmtree, tree, ignore_errors=True)
+    _ = perform_io(copytree, old, tree)
     for capture, index in targets:
-        _ = copyfile(
-            work / "seeds" / capture / f"{index}.record",
+        _ = perform_io(
+            copyfile,
+            seeds / capture / f"{index}.record",
             tree / "seeds" / capture / f"{index}.record",
         )
-    pack(tree, rom=Path(relock.setting("ROM")))
 
 
 def ppu_recut(
