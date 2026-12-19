@@ -1164,7 +1164,11 @@ fn place_named(name: &str) -> Place {
         .expect("a colour effect place with a numeric suffix");
     Place::Running(RunningEffect {
         effect: ColourEffectRef(effect),
-        cursor: types::program::clip::START,
+        cursor: program::Cursor {
+            at: program::At::On(program::StepIndex(0)),
+            hold: program::Frames::of::<2>(),
+            counter: None,
+        },
     })
 }
 

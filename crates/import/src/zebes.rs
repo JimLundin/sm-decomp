@@ -185,12 +185,11 @@ fn effect(
     if read.word(at)? != 0xc655 || first_word % 2 != 0 {
         return Err(read.refused(Why::Layout));
     }
-    let mut start = list.wrapping_add(4);
     let mut cursor = read.advance(at, 4)?;
     if read.word(cursor)? == 0xc61e {
-        start = read.word(read.advance(cursor, 2)?)?;
-        cursor = Place::new(PALETTES, start);
+        cursor = Place::new(PALETTES, read.word(read.advance(cursor, 2)?)?);
     }
+    let start = cursor.offset;
     let mut rows = Vec::with_capacity(count.saturating_add(1));
     for _ in 0..count {
         // The high bit distinguishes an instruction from a hold in these lists.
