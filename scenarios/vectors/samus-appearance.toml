@@ -202,6 +202,14 @@ before = { step = 1, left = 1 }
 inputs = { pose = "Upright Still Right Forward", clip = "stand", energy = 30 }
 after = { step = 0, left = 7, stage = 0, laps = 0 }
 
+[[vector]]
+id = "C-breathe-loop-31"
+source = "constructed"
+entries = ["Breathing"]
+before = { step = 1, left = 1 }
+inputs = { pose = "Upright Still Right Forward", clip = "stand", energy = 31 }
+after = { step = 0, left = 7, stage = 0, laps = 0 }
+
 # energy 29, slowdown 1: on to step 3, held 9 + 1
 [[vector]]
 id = "C-breathe-on"

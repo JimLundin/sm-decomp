@@ -110,6 +110,15 @@ sound = "Start"
 inputs = { time = "Running", suit = "NeitherSuit" }
 
 [[vector]]
+id = "C-warning-start-at-29"
+source = "constructed"
+entries = ["PeriodicLoss", "LowEnergyWarning"]
+before = { energy_whole = 29, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
+after = { energy_whole = 29, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 0 }
+sound = "Start"
+inputs = { time = "Running", suit = "NeitherSuit" }
+
+[[vector]]
 id = "C-threshold-low"
 source = "constructed"
 entries = ["PeriodicLoss", "LowEnergyWarning"]

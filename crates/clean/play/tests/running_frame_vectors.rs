@@ -5,15 +5,22 @@ use enum_map::EnumMap;
 use play::{EarlyMiniMap, Player, PlayerTurn, RunningFrame};
 use player::appearance::{
     AppearanceContent, AppearanceRules, Charge, Clip, Control, Figure, Hold, Instruction, Liquid,
-    Pace, Paces, PulseColours, PulseObservations, Reading, SoundsWaiting, Step,
+    Pace, Paces, PulseColours, PulseObservations, Reading, Sound, SoundOffer, SoundQueue,
+    SoundsWaiting, Step,
 };
-use player::movement::{GetawaySlowdown, MovementRules};
-use player::pose::{Action, Aim, Body, FiringDirection, Gun, Legs, Pose, Sprite};
+use player::movement::{FloorResponse, FloorResponseKind, GetawaySlowdown, MovementRules, Phase};
+use player::pose::{Action, Aim, Body, FiringDirection, Gun, LandedFrom, Legs, Pose, Sprite};
 use player::{PlayerContent, PlayerFrame, PlayerReport, State, Unplayed};
 use render::{Colour, RowColours};
 use serde::{Deserialize, Deserializer};
+use sound::{CueAllowance, CueId, CueQueue, Offer, OfferPermission};
+use std::collections::VecDeque;
+use std::iter::repeat_n;
 use types::item_controls::ItemControlOutcome;
-use types::{Buttons, Facing, Pair, Position, Radius, Set, WholeEnergy, ZERO};
+use types::{
+    Buttons, Facing, Pair, Position, QueueAllowance, Radius, Set, SoundIdentity, SoundLibrary,
+    SoundRequest, VerticalSpeed, WholeEnergy, ZERO,
+};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -201,10 +208,16 @@ fn energy() -> WholeEnergy {
     WholeEnergy::new(99).expect("expected an energy of 99 in range")
 }
 
-fn running_from(previous: [u16; 2]) -> State {
-    let mut state = State::appears(at(previous, 0), Facing::Right, energy());
-    state.figure = RUNNING;
-    state.movement.pose = RUNNING.pose;
+fn upright_from(centre: Position, action: Action) -> State {
+    let mut state = State::appears(centre, Facing::Right, energy());
+    state.figure = Figure {
+        pose: Pose {
+            action,
+            ..RUNNING.pose
+        },
+        ..RUNNING
+    };
+    state.movement.pose = state.figure.pose;
     state
 }
 
@@ -269,13 +282,26 @@ impl AppearanceContent for Clips {
     }
 }
 
-struct OpenFloor;
+struct Floor {
+    solid_from_row: Option<u16>,
+}
 
-impl player::HerPoses for OpenFloor {
-    fn radius(&self, _: Pose) -> Option<Radius> {
+const OPEN_FLOOR: Floor = Floor {
+    solid_from_row: None,
+};
+
+impl player::HerPoses for Floor {
+    fn radius(&self, pose: Pose) -> Option<Radius> {
+        let height = if pose.action == Action::Spinning {
+            12
+        } else if pose.action == Action::Jumping {
+            19
+        } else {
+            21
+        };
         Some(Pair {
             x: Wrapping(5),
-            y: Wrapping(21),
+            y: Wrapping(height),
         })
     }
 
@@ -284,11 +310,21 @@ impl player::HerPoses for OpenFloor {
     }
 }
 
-impl types::World for OpenFloor {
+impl types::World for Floor {
     type Reason = core::convert::Infallible;
 
-    fn span(&self, _: types::Span) -> impl FnMut() -> Result<types::Block, Self::Reason> {
-        || Ok(types::Block::Air)
+    fn span(&self, span: types::Span) -> impl FnMut() -> Result<types::Block, Self::Reason> {
+        let mut row = Wrapping(span.first.y());
+        let row_step = Wrapping(u16::from(span.way == types::SpanWay::Down));
+        move || {
+            let solid = matches!(self.solid_from_row, Some(start) if row.0 >= start);
+            row += row_step;
+            Ok(if solid {
+                types::Block::Solid
+            } else {
+                types::Block::Air
+            })
+        }
     }
 
     fn lets_through(&self, _: types::Cell, _: types::Way) -> Result<bool, Self::Reason> {
@@ -327,12 +363,12 @@ fn player<'a>(
     state: &'a State,
     clips: &'a Clips,
     rules: &'a MovementRules,
-) -> Player<'a, OpenFloor, OpenFloor, Clips> {
+) -> Player<'a, Floor, Floor, Clips> {
     Player {
         state,
-        world: &OpenFloor,
+        world: &OPEN_FLOOR,
         content: PlayerContent {
-            movement: &OpenFloor,
+            movement: &OPEN_FLOOR,
             appearance: clips,
             movement_rules: rules,
             appearance_rules: &AppearanceRules::VANILLA,
@@ -389,7 +425,8 @@ fn admitted_frames_route_the_exact_early_and_completed_samples() {
         let id = &row.id;
         let early = at(row.early_position.unwrap(), EARLY_FRACTION);
         let completed = at(row.completed_position.unwrap(), COMPLETED_FRACTION);
-        let report = reported(&running_from(row.previous_position), early, completed);
+        let state = upright_from(at(row.previous_position, 0), Action::Running);
+        let report = reported(&state, early, completed);
         let mut player_turns = 0;
         let frame = RunningFrame {
             player: CountedPlayerTurn {
@@ -428,7 +465,7 @@ fn a_refused_player_candidate_supplies_nothing() {
     {
         let id = &row.id;
         assert_eq!(row.player_refusal.as_deref(), Some("carried clip"), "{id}");
-        let state = running_from(row.previous_position);
+        let state = upright_from(at(row.previous_position, 0), Action::Running);
         let clips = Clips::missing();
         let rules = MovementRules::default();
         let mut player_turns = 0;
@@ -451,7 +488,7 @@ fn a_refused_player_candidate_supplies_nothing() {
 #[test]
 fn the_real_player_turn_gives_the_appearance_candidate() {
     for map in [EarlyMiniMap::Present, EarlyMiniMap::Absent] {
-        let state = running_from([22, 17]);
+        let state = upright_from(at([22, 17], 0), Action::Running);
         let clips = Clips::striding();
         let rules = MovementRules::default();
         let expected = player(&state, &clips, &rules)
@@ -478,5 +515,130 @@ fn the_real_player_turn_gives_the_appearance_candidate() {
             "{map:?}: Appearance advanced"
         );
         assert_eq!(running.into_candidate(), expected, "{map:?}: the candidate");
+    }
+}
+
+const TOUCHDOWN_SPIN_END: SoundRequest = SoundRequest {
+    identity: SoundIdentity::SpinEnded,
+    library: SoundLibrary::Samus,
+    queue_allowance: QueueAllowance(6),
+};
+
+const DRAWING_SPIN_END: SoundOffer = SoundOffer {
+    sound: Sound::SpinEnded,
+    queue: SoundQueue::Samus,
+    allowance: QueueAllowance(15),
+};
+
+fn admit_spin_end(queue: &mut CueQueue, allowance: QueueAllowance) {
+    let allowance = [CueAllowance::Six, CueAllowance::Fifteen]
+        .into_iter()
+        .find(|limit| u16::from(limit.cues()) == allowance.0)
+        .expect("expected a spin end allowance");
+    sound::offer(
+        queue,
+        Offer {
+            cue: CueId::EndSpin,
+            allowance,
+            permission: OfferPermission::Enabled,
+        },
+    );
+}
+
+fn drawing_spin_end(report: &PlayerReport) -> SoundOffer {
+    assert_eq!(report.appearance.kept_action, Action::Spinning);
+    let [drawing] = report.sounds.as_slice() else {
+        panic!("one drawing request expected, got {:?}", report.sounds);
+    };
+    assert_eq!(*drawing, DRAWING_SPIN_END);
+    *drawing
+}
+
+fn assert_spin_queue(queue: &CueQueue, waiting: u8, added: usize, stage: &str) {
+    let expected = repeat_n(CueId::Spin, usize::from(waiting))
+        .chain(repeat_n(CueId::EndSpin, added))
+        .collect::<VecDeque<_>>();
+    assert_eq!(queue.cues(), &expected, "{waiting} waiting, {stage}");
+}
+
+#[test]
+fn touchdown_and_drawing_keep_separate_spin_end_allowances() {
+    let clips = Clips::striding();
+    let rules = MovementRules::default();
+    let platform = Floor {
+        solid_from_row: Some(12),
+    };
+    let mut state = upright_from(at([40, 180], u16::MAX), Action::Spinning);
+    state.movement.vertical.phase = Phase::Falling;
+    state.movement.vertical.speed = types::fixed(Wrapping(3), 0xe400);
+
+    for (waiting, touchdown_added, landing_added, airborne_added) in
+        [(5, 1, 2, 1), (6, 0, 1, 1), (14, 0, 1, 1), (15, 0, 0, 0)]
+    {
+        let inputs = PlayerFrame {
+            held: Buttons::default(),
+            sounds_waiting: SoundsWaiting::new(waiting).unwrap(),
+            ..running_right()
+        };
+        let seed = repeat_n(CueId::Spin, usize::from(waiting)).collect::<VecDeque<_>>();
+        let mut airborne_queue = CueQueue::try_from(seed).unwrap();
+        let mut landing_queue = airborne_queue.clone();
+
+        let landing = Player {
+            world: &platform,
+            ..player(&state, &clips, &rules)
+        }
+        .turn(&inputs)
+        .unwrap();
+        let movement = landing.outcome.as_ref().unwrap();
+        assert_eq!(
+            landing.figure.pose.action,
+            Action::Landing(LandedFrom::Spin)
+        );
+        assert_eq!(
+            movement.floor_response,
+            Some(FloorResponse {
+                kind: FloorResponseKind::UprightTouchdown,
+                speed: VerticalSpeed(types::px(Wrapping(4))),
+            })
+        );
+        let [touchdown] = movement.touchdown_requests.as_slice() else {
+            panic!(
+                "one touchdown request expected, got {:?}",
+                movement.touchdown_requests
+            );
+        };
+        assert_eq!(*touchdown, TOUCHDOWN_SPIN_END);
+        admit_spin_end(&mut landing_queue, touchdown.queue_allowance);
+        assert_spin_queue(&landing_queue, waiting, touchdown_added, "after touchdown");
+
+        let drawing = drawing_spin_end(&landing);
+        admit_spin_end(&mut landing_queue, drawing.allowance);
+        assert_spin_queue(
+            &landing_queue,
+            waiting,
+            landing_added,
+            "after drawing the landing",
+        );
+
+        let unspin = PlayerFrame {
+            held: types::button::SHOOT,
+            pressed: types::button::SHOOT,
+            ..inputs
+        };
+        let airborne = player(&state, &clips, &rules).turn(&unspin).unwrap();
+        let movement = airborne.outcome.as_ref().unwrap();
+        assert_eq!(airborne.figure.pose.action, Action::Jumping);
+        assert_eq!(movement.floor_response, None);
+        assert_eq!(movement.touchdown_requests, []);
+
+        let drawing = drawing_spin_end(&airborne);
+        admit_spin_end(&mut airborne_queue, drawing.allowance);
+        assert_spin_queue(
+            &airborne_queue,
+            waiting,
+            airborne_added,
+            "after drawing the airborne unspin",
+        );
     }
 }
