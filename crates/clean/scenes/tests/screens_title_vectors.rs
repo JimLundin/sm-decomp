@@ -218,6 +218,54 @@ fn mismatches(vector: &Vector) -> Vec<String> {
 }
 
 #[test]
+fn demo_wait_requires_a_positive_count_within_range() {
+    for frames in [1, 32_767] {
+        let wait = DemoWait::new(frames).unwrap();
+        assert_eq!(wait.get(), frames);
+        assert_eq!(DemoCountdown::whole(wait).get(), frames);
+    }
+    assert_eq!(DemoWait::new(0), None);
+    assert_eq!(DemoWait::new(32_768), None);
+}
+
+#[test]
+fn leaving_pace_admits_only_its_inclusive_range() {
+    for frames in [1, 128] {
+        assert_eq!(LeavePace::new(frames).unwrap().get(), frames);
+    }
+    assert_eq!(LeavePace::new(0), None);
+    assert_eq!(LeavePace::new(129), None);
+}
+
+#[test]
+fn demo_countdown_includes_zero_and_stops_there() {
+    assert_eq!(DemoCountdown::new(0), Some(DemoCountdown::RAN_OUT));
+    assert_eq!(
+        DemoCountdown::new(1).unwrap().counted_down(),
+        DemoCountdown::RAN_OUT
+    );
+    assert_eq!(
+        DemoCountdown::RAN_OUT.counted_down(),
+        DemoCountdown::RAN_OUT
+    );
+    assert_eq!(DemoCountdown::new(32_767).unwrap().get(), 32_767);
+    assert_eq!(DemoCountdown::new(32_768), None);
+
+    let report = end_frame(
+        TitleState {
+            stage: TitleStage::TitleScreen {
+                countdown: DemoCountdown::RAN_OUT,
+            },
+            screen: ScreenLight::Lit(Level::FULL),
+        },
+        Rules::REFERENCE,
+        &FrameEnd::OneFinished(types::Set::default()),
+    )
+    .unwrap();
+    assert_eq!(report.state.stage, TitleStage::DemoBegins);
+}
+
+#[test]
 fn leaving_snapshots_keep_their_numeric_count() {
     for count in (0..=128).chain([32_768]) {
         let snapshot = format!(
@@ -232,9 +280,14 @@ fn leaving_snapshots_keep_their_numeric_count() {
             }
         );
         let saved = toml::to_string(&state).unwrap();
+        assert!(saved.contains("countdown = 899"), "{saved}");
         assert!(saved.contains(&format!("next_dim = {count}")), "{saved}");
         assert_eq!(toml::from_str::<TitleState>(&saved).unwrap(), state);
     }
+
+    let invalid =
+        "stage = { Leaving = { countdown = 32768, next_dim = 2 } }\nscreen = { Lit = 15 }";
+    assert!(toml::from_str::<TitleState>(invalid).is_err());
 }
 
 #[test]
