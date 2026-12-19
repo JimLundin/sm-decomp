@@ -8,10 +8,10 @@ use game::production::{SceneContent, SceneFrame};
 use game::state::video::Oam;
 use oracle_record::FrameRecord;
 use render::light::{FadeCount, ScreenLight};
-use rooms::NamedStart;
 use scenes::zebes::content::{StarField, SubtitleChoice};
 use scenes::zebes::{ColourEffectRequest, ZebesPicture, ZebesStage, ZebesView};
 use types::Fixed;
+use types::NamedStart;
 
 use super::compare::Observation;
 use super::data_failure;

@@ -3,7 +3,6 @@ use core::num::Wrapping;
 use enum_map::EnumMap;
 use hud::Countdown;
 use render::light::{FadeCount, Level, ScreenLight};
-use rooms::{NamedStart, RoomLoadRequest};
 use save_files::{
     ContentFlags, Destination, Gear, NO_PLAY_TIME, PlayerProfile, Progress, RememberedMaps,
     RestartPoint, RetainedWords, RunSnapshot, SavedStart, Stored, StoredArea, UnnamedParts,
@@ -15,6 +14,7 @@ use scenes::menu::FrameEnd;
 use scenes::options::{self, OptionsItem, OptionsStage, OptionsState, WayOut};
 use serde::Deserialize;
 use serde::de::IgnoredAny as OwnedElsewhere;
+use types::NamedStart;
 use types::options::{FileBegins, Language, Settings, SpecialSetting};
 use types::save_files::{Binding, Control, OpaqueValue, default_controls};
 use types::supplies::{Ammo, ReserveMode, Selectable, Stock};
@@ -576,8 +576,10 @@ fn check_begin(vector: &SavedVector, begun: &SavedArrivalBegun) {
         begun.start.station, row.station,
         "{id}: the start's station"
     );
-    let request = RoomLoadRequest::Named(row.start);
-    assert_eq!(begun.station.load, request, "{id}: the station request");
+    assert_eq!(
+        begun.station.destination, row.start,
+        "{id}: the station request"
+    );
     assert_eq!(begun.countdown, row.countdown, "{id}: countdown");
     let PictureRow::GameplayPreparation = row.picture;
     let content = station_content();
@@ -708,8 +710,10 @@ fn check_progression(vector: &SavedVector, begun: &SavedArrivalBegun, work_count
         handon.cut, inputs[playing].cut,
         "{id}: play begins on the hand-on cut"
     );
-    let request = RoomLoadRequest::Named(handon.room);
-    assert_eq!(begun.station.load, request, "{id}: the room handed on");
+    assert_eq!(
+        begun.station.destination, handon.room,
+        "{id}: the room handed on"
+    );
     assert_eq!(work_count, row.work_count, "{id}: receiver starts");
 }
 

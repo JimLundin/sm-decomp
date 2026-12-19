@@ -1,8 +1,8 @@
 use crate::zebes::content::SubtitleChoice;
 use render::light::{AtEnd, FadeRow, Levels, Pace, Progress, Way};
-use rooms::NamedStart;
 use serde::{Deserialize, Serialize};
 use sound::MusicRequest;
+use types::NamedStart;
 use types::options::Language;
 use types::supplies::Supplies;
 

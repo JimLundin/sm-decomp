@@ -1,6 +1,6 @@
-use rooms::NamedStart;
 use serde::{Deserialize, Serialize};
 use types::DoorwayId;
+use types::NamedStart;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum StationCuts {

@@ -6,11 +6,11 @@ use flow::modes::{
 use render::CinematicView;
 use render::colour_effects::ColourEffectsState;
 use render::{Colour, PALETTE_SLOTS, Palette};
-use rooms::NamedStart;
 use scenes::blackout::FinishedPasses;
 use scenes::zebes::HandOn;
 use scenes::zebes::content::SubtitleChoice;
 use serde::Deserialize;
+use types::NamedStart;
 
 fn hands_on(destination: NamedStart) -> HandOn<(), ()> {
     HandOn {

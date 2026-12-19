@@ -4,8 +4,8 @@ use crate::explosion::state::ExplosionState;
 use crate::zebes::content::SubtitleChoice;
 use render::Palette;
 use render::colour_effects::ColourEffectsState;
-use rooms::NamedStart;
 use serde::{Deserialize, Serialize};
+use types::NamedStart;
 
 const ADMITTED_DESTINATION: NamedStart = NamedStart::LandingSite;
 

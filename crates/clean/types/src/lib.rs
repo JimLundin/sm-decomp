@@ -649,6 +649,13 @@ pub struct DoorwayId(pub u16);
 )]
 pub struct StationId(pub u16);
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, serde::Serialize, serde::Deserialize)]
+pub enum NamedStart {
+    LandingSite,
+    StationStart,
+    Elsewhere,
+}
+
 const LAST_PICTURE: u16 = 0x3FF;
 
 bounded_quantity! {

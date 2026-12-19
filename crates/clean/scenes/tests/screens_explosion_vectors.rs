@@ -15,7 +15,6 @@ use render::sprite::{
     SpriteColourRow, SpriteFigure, SpritePicture, SpritePiece, SpritePriority, SpriteSize,
 };
 use render::{Colour, PALETTE_SLOTS, Palette};
-use rooms::NamedStart;
 use scenes::blackout::{CompletedFrames, FinishedPasses};
 use scenes::explosion::state::{
     ArtSet, AsteroidContent, AsteroidField, BackdropContent, BackdropFrame, Burst, BurstGroup,
@@ -36,6 +35,7 @@ use sound::{
     MusicTrack, MusicWaiting,
 };
 use std::borrow::Cow;
+use types::NamedStart;
 use types::program::clip;
 use types::{Fixed, Pair, program};
 

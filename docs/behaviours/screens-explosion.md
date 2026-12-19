@@ -16,7 +16,7 @@ admission and producer observation cases.
 The station receives the completed [elevator blackout](screens-blackout.md#departurehandoff)
 through `scenes::explosion::HandOn`. The receiver owns its route check, opening state,
 and inherited scene facts. The entry takes `scenes::blackout::FinishedPasses`,
-`scenes::zebes::content::SubtitleChoice`, `rooms::NamedStart`, and `render::Palette`.
+`scenes::zebes::content::SubtitleChoice`, `types::NamedStart`, and `render::Palette`.
 Health and sprites are opaque carries. `render::colour_effects::ColourEffectsState`
 takes the positive place capacity supplied by the colour effect owner. The elevator's
 music stop and three silence requests are already in flight at intake.

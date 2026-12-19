@@ -30,7 +30,7 @@ use rooms::loader::{
 use rooms::shaft_entry::door::{RoomSetup, ShaftVersion};
 use rooms::shaft_entry::state::{DoorPlacement, RoomView, ScreenLines, ViewSplit};
 use rooms::shaft_entry::view::{HUD_LINES, SHAFT_ENTRY_VIEW};
-use rooms::{NamedStart, RoomLoadRefusal, RoomLoadRequest};
+use rooms::{RoomLoadRefusal, RoomLoadRequest};
 use serde::Deserialize;
 use session::progress::{Condition, Progress, Version};
 use shared_random::{RandomNumber, RandomSequence};
@@ -39,6 +39,7 @@ use tilemap::{
     DoorExit, DoorLeads, PackedSlope, PackedSlopes, Place, Placement, Places, RoomCells,
     RoomContent, SCREEN_COUNT, Screens, ScreensAtStart, ScreensSize, SlopeShape, SlopeShapes,
 };
+use types::NamedStart;
 use types::room_cell::{
     CellKind, DoorMark, DoorPlace, Mark, RoomCell, RoomMarkFlag, ShapeNumber, StandInWay,
 };

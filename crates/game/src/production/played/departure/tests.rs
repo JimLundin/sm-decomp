@@ -97,7 +97,7 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
             subtitles: scenes::zebes::content::SubtitleChoice::EnglishOnly,
             palette: Box::new(render::Palette(room.palette.current.0)),
             sprites: Oam::default(),
-            destination: rooms::NamedStart::LandingSite,
+            destination: types::NamedStart::LandingSite,
         }
         .admit(Rules::REFERENCE.station.effects.places)
         .unwrap(),
@@ -164,7 +164,7 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
         assert!(out.scene.requests.handoff.is_some());
         assert_eq!(
             flying.flow,
-            zebes::Flow::Loading(rooms::NamedStart::LandingSite)
+            zebes::Flow::Loading(types::NamedStart::LandingSite)
         );
         assert_eq!(flying.health, room.health.refilled(capacity));
     }

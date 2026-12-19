@@ -37,7 +37,7 @@ the intro rooms and the landing load, whose load sequences become its rows (§5)
 - A start's request: `rooms::RoomLoadRequest`. Either a room, a `rooms::RoomId` the content
   holds, with its entrance: a doorway into that room or one of the room's start places, counted
   from 0 to the room's start places less one (the content gives the count); or a named start,
-  `rooms::NamedStart`: `LandingSite`, `StationStart` (the new game's station start) or
+  `types::NamedStart`: `LandingSite`, `StationStart` (the new game's station start) or
   `Elsewhere` (a save's own start place). The content's named starts map each to a room and
   start place (§ The content), so no caller chooses the room. world-landing-load's own
   destination is that spec's; a caller turns it into this type.
@@ -257,9 +257,9 @@ place, so no caller chooses the room. A name the content maps to none is `Unsupp
 
 | Named start | Room and start place |
 | --- | --- |
-| `LandingSite` (`rooms::NamedStart::LandingSite`) | the Landing Site room and its landing start place, the one the gunship lands at |
-| `StationStart` (`rooms::NamedStart::StationStart`), the new game's station start | the station's elevator shaft room and the start place the new game begins at: she enters by the one doorway into the shaft room, the one from the hall before it, whose rule is the shaft's entry rule; her place is 128 px across and 72 px down, the view's place `(0, 0)` |
-| `Elsewhere` (`rooms::NamedStart::Elsewhere`) | none: a save's own start place, which the content does not map (`UnsupportedStart`; owner the save-file and import side) |
+| `LandingSite` (`types::NamedStart::LandingSite`) | the Landing Site room and its landing start place, the one the gunship lands at |
+| `StationStart` (`types::NamedStart::StationStart`), the new game's station start | the station's elevator shaft room and the start place the new game begins at: she enters by the one doorway into the shaft room, the one from the hall before it, whose rule is the shaft's entry rule; her place is 128 px across and 72 px down, the view's place `(0, 0)` |
+| `Elsewhere` (`types::NamedStart::Elsewhere`) | none: a save's own start place, which the content does not map (`UnsupportedStart`; owner the save-file and import side) |
 
 The start places are content the importer writes, one for each of the original's start places
 of each area, with its room, its doorway, her place and the view's place; the named starts

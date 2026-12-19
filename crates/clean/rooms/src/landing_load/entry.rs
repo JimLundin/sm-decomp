@@ -1,5 +1,5 @@
-use crate::named_start::NamedStart;
 use types::DoorwayId;
+use types::NamedStart;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LandingLoadEntry {

@@ -63,7 +63,7 @@ Admission may prepare an entry on the report cut without stepping the incoming o
 | Rooms | ElevatorLocked ([ElevatorStopsSamus](screens-blackout.md#elevatorstopssamus)) | `scenes::blackout::ElevatorEntry` (add) receives the lock and the completed ordinary reach pass. | Admit on the reach at 13236; first locked room work 13237 [C-hand-on-blackout]. |
 | Blackout | StationDispatched ([DepartureHandoff](screens-blackout.md#departurehandoff)) | `scenes::explosion::HandOn` (add) receives the blackout report and carried run, as in the [departure rows](screens-departure.md). | 13314, same cut [C-hand-on-station]. |
 | Station | ZebesFlightReady ([StationObservesCut](screens-explosion.md#stationobservescut)) | `scenes::zebes::HandOn` receives the inherited run and Landing Site destination. | End 14076; admit and first work on 14077 [C-hand-on-zebes-flight]. |
-| FlightToZebes | LandingLoadReady ([LandingSiteLoadBegins](screens-zebes.md#landingsiteloadbegins)) | `rooms::LandingLoadEntry` (add) receives `rooms::NamedStart` and `Option<types::DoorwayId>`. | Admit 15195; first new work on 15196 [C-hand-on-load]. |
+| FlightToZebes | LandingLoadReady ([LandingSiteLoadBegins](screens-zebes.md#landingsiteloadbegins)) | `rooms::LandingLoadEntry` (add) receives `types::NamedStart` and `Option<types::DoorwayId>`. | Admit 15195; first new work on 15196 [C-hand-on-load]. |
 | LandingLoad | none in this round | The loader owns any further room entry. | [Departure loader rows](screens-departure.md#scenetakesthecut). |
 
 The arrival-to-play entry forwards the already loaded room opaquely, as in

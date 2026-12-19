@@ -233,9 +233,9 @@ spec has no such type: the population's giving clears the old room's actors, all
   shaft's entry rule (the station start, above). The importer does not assert which versions hold
   mounted vents; with no ROM in this lane, that half rests on the records and the bank logs, and an
   importer check is a gap (gaps: when a mounted vent may be placed).
-- The named start's type: `types::landing_load::Destination` was the round's first choice; the
-  loader now owns `rooms::NamedStart` (`LandingSite`, `StationStart`, `Elsewhere`), so the landing
-  load's own destination stays world-landing-load's.
+- Scenes, Flow and Rooms share `types::NamedStart` (`LandingSite`, `StationStart`,
+  `Elsewhere`). Game turns a scene's choice into a room load request. The landing load's
+  own destination stays with world-landing-load.
 
 ## The room's haze
 

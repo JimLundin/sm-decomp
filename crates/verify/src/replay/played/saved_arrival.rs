@@ -454,10 +454,7 @@ fn first_room(
     let Some(SceneOutputs::SavedArrival(start)) = out.scene else {
         panic!("saved first station request");
     };
-    assert_eq!(
-        start.station.load,
-        rooms::RoomLoadRequest::Named(rooms::NamedStart::StationStart)
-    );
+    assert_eq!(start.station.destination, types::NamedStart::StationStart);
     assert_eq!(start.station.station, types::StationId(0));
     assert_eq!(start.room.room.cartridge_work, None);
     check_first_room(production, content, saved, before_clock.finished_frames);

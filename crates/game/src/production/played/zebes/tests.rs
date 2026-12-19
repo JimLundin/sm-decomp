@@ -5,12 +5,12 @@ use data::assets::zebes::{EffectContent, Zebes};
 use enum_map::EnumMap;
 use player::health::{EnergyAmount, ProtectionFrames, Warning};
 use render::colour_effects::{ColourEffectRef, ColourEffectsState};
-use rooms::NamedStart;
 use scenes::zebes::content::{
     CaptionContent, CaptionHolds, DrawingPages, PageRefs, PaletteRef, PixelPoint, PlacedPicture,
     PlanetPictures, SpriteGraphicsRef, SpritePictureRef, StarField, SubtitleChoice,
     TileGraphicsRef, TileMapRef, ZebesScene,
 };
+use types::NamedStart;
 use types::WholeEnergy;
 
 pub(in crate::production::played) fn bare_content() -> Zebes {
