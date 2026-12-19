@@ -2,8 +2,8 @@ pub mod exchange;
 mod supplementary;
 
 pub use exchange::{
-    ActorFamily, FamiliesAnswer, FamilyEntry, Population, PopulationEntry, PopulationReply,
-    Species, SupplementaryEntry, SupplementaryRefused,
+    ActorFamily, FamiliesAnswer, Population, PopulationEntry, PopulationReply, Species,
+    SupplementaryEntry,
 };
 pub use supplementary::{SupplementaryActor, SupplementaryActors, SupplementaryTurn};
 
@@ -18,45 +18,31 @@ use crate::ceres::{
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PopulationPlacement {
+    pub actors: StationActors,
+    pub supplementary: SupplementaryActors,
     pub placed: Vec<PlacedActor>,
     pub station: StationProgress,
-    pub answer: FamiliesAnswer,
-    pub supplementary: SupplementaryActors,
 }
 
 #[must_use]
 pub fn answer_population(
     population: &Population,
     station: StationProgress,
-    held: &mut StationActors,
     ceres_colours: &PopulationColourSets,
-) -> PopulationPlacement {
-    let ceres = place_population(
-        &population.entries_of(ActorFamily::ceres),
-        (station, population.random),
-        ceres_colours,
-    );
-    let (Some(ceres), Ok(supplementary)) = (ceres, admit_supplementary(population)) else {
-        return PopulationPlacement {
-            placed: Vec::new(),
-            station,
-            answer: FamiliesAnswer::Unsupported,
-            supplementary: SupplementaryActors::empty(),
-        };
-    };
-    *held = ceres.actors;
-    PopulationPlacement {
+) -> Option<(PopulationPlacement, PopulationReply)> {
+    let entries = population
+        .entries_of(ActorFamily::ceres)
+        .collect::<Vec<_>>();
+    let ceres = place_population(&entries, (station, population.random), ceres_colours)?;
+    let supplementary =
+        SupplementaryActors::admit(population.entries_of(ActorFamily::supplementary)).ok()?;
+    let placement = PopulationPlacement {
+        actors: ceres.actors,
+        supplementary,
         placed: ceres.placed,
         station: ceres.station,
-        answer: FamiliesAnswer::Reply(ceres.reply),
-        supplementary,
-    }
-}
-
-pub fn admit_supplementary(
-    population: &Population,
-) -> Result<SupplementaryActors, SupplementaryRefused> {
-    SupplementaryActors::admit(&population.entries_of(ActorFamily::supplementary))
+    };
+    Some((placement, ceres.reply))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -81,15 +67,13 @@ pub fn take_population_turn(
 ) -> PopulationFrame {
     let station = station.take_turns(start, own, (next_random, rules));
     let mut blocking = station.blocking.clone();
-    let mut sounds = Vec::new();
-    let supplementary = match scope {
+    let (supplementary, sounds) = match scope {
         PopulationScope::Room => {
             let turn = supplementary.turn(start.presence);
             blocking.extend(turn.blocking);
-            sounds = turn.deferred;
-            Some(turn.candidate)
+            (Some(turn.candidate), turn.deferred)
         }
-        PopulationScope::RidleyFlyby => None,
+        PopulationScope::RidleyFlyby => (None, Vec::new()),
     };
     PopulationFrame {
         station,

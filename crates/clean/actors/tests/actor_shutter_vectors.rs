@@ -9,8 +9,7 @@ use actors::ceres::{
 use actors::shutter::ShutterState;
 use actors::{
     ActorFamily, Population, PopulationEntry, Species, SupplementaryActor, SupplementaryActors,
-    SupplementaryEntry, SupplementaryRefused, SupplementaryTurn, admit_supplementary,
-    answer_population,
+    SupplementaryEntry, SupplementaryTurn, answer_population,
 };
 use enum_map::enum_map;
 use render::{ActorOwner, SeenColours};
@@ -28,6 +27,7 @@ const PLACE: Pair<Px> = Pair {
     y: Wrapping(0x60),
 };
 const SHUTTER: ActorFamily = ActorFamily::Supplementary(SupplementaryEntry::Shutter);
+const STATION_SLOTS: usize = 32;
 const CALM: StationProgress = StationProgress {
     stage: Stage::Calm,
     ridley: actors::ceres::ceres_progress::RidleyOutcome::Undefeated,
@@ -130,6 +130,14 @@ fn population(shutters: usize) -> Population {
     }
 }
 
+fn admit_shutters(shutters: usize) -> Option<SupplementaryActors> {
+    let (placement, reply) = answer_population(&population(shutters), CALM, &colour_sets())?;
+    assert_eq!(reply.colours, []);
+    assert_eq!(reply.draws, 0);
+    assert_eq!(reply.music, []);
+    Some(placement.supplementary)
+}
+
 fn seen(actors: &SupplementaryActors) -> Seen {
     match actors.occupants().next() {
         Some(SupplementaryActor::Shutter(shutter)) => Seen::Shutter(shutter.state),
@@ -144,7 +152,7 @@ fn flag(boxes: &[types::Hitbox]) -> RecordedFlag {
 impl Room {
     fn fixture() -> Self {
         Self {
-            actors: admit_supplementary(&population(1)).expect("the fixture admits its Shutter"),
+            actors: admit_shutters(1).expect("the fixture admits its Shutter"),
             queue: CueQueue::default(),
             before_turn: SupplementaryActors::empty(),
             after_turn: SupplementaryActors::empty(),
@@ -161,14 +169,12 @@ impl Room {
     }
 
     fn admit(&mut self, shutters: usize) -> Observed {
-        match admit_supplementary(&population(shutters)) {
-            Ok(admitted) => {
+        match admit_shutters(shutters) {
+            Some(admitted) => {
                 self.actors = admitted;
                 self.standing()
             }
-            Err(SupplementaryRefused {
-                family: SupplementaryEntry::Shutter,
-            }) => Observed {
+            None => Observed {
                 state: Seen::Unplaced(Unplaced::Refused),
                 blocking: RecordedFlag::Clear,
                 clicks: 0,
@@ -265,7 +271,7 @@ fn check(vector: &Vector) {
         .collect();
     assert_eq!(observed, expected, "{id}");
     if let Some([x, y]) = vector.radius {
-        let boxes = admit_supplementary(&population(1))
+        let boxes = admit_shutters(1)
             .expect("one Shutter is admitted")
             .blocking();
         let radii: Vec<[u16; 2]> = boxes
@@ -337,16 +343,21 @@ fn mixed(families: &[ActorFamily]) -> Population {
 fn a_shutter_leaves_the_ceres_entries_their_order_and_capacity() {
     let door = ActorFamily::Ceres(CeresEntry::Door(DoorEntry::Door(Side::Left)));
     let vent = ActorFamily::Ceres(CeresEntry::Vent(VentMount::Facing(VentFacing::Down)));
-    let without = mixed(&[door, vent, door]);
-    let with = mixed(&[door, SHUTTER, vent, door]);
-    let mut held_without = StationActors::empty();
-    let mut held_with = StationActors::empty();
-    let ceres_without = answer_population(&without, CALM, &mut held_without, &colour_sets());
-    let ceres_with = answer_population(&with, CALM, &mut held_with, &colour_sets());
+    let mut families = vec![door; STATION_SLOTS];
+    families[1] = vent;
+    let without = mixed(&families);
+    families.insert(1, SHUTTER);
+    let with = mixed(&families);
+    let sets = colour_sets();
+    let (ceres_without, reply_without) =
+        answer_population(&without, CALM, &sets).expect("the Ceres entries are admitted");
+    let (ceres_with, reply_with) =
+        answer_population(&with, CALM, &sets).expect("the mixed population is admitted");
     assert_eq!(ceres_with.placed, ceres_without.placed);
     assert_eq!(ceres_with.station, ceres_without.station);
-    assert_eq!(ceres_with.answer, ceres_without.answer);
-    assert_eq!(held_with, held_without);
+    assert_eq!(reply_with, reply_without);
+    assert_eq!(ceres_with.actors.occupied().count(), STATION_SLOTS);
+    assert_eq!(ceres_with.actors, ceres_without.actors);
     assert_eq!(
         seen(&ceres_with.supplementary),
         Seen::Shutter(ShutterState::Closed)
@@ -358,27 +369,23 @@ fn a_shutter_leaves_the_ceres_entries_their_order_and_capacity() {
 }
 
 #[test]
-fn only_an_admitted_population_replaces_the_held_roster() {
-    use actors::FamiliesAnswer;
-
+fn admission_returns_both_rosters_or_refuses_the_population() {
     let door = ActorFamily::Ceres(CeresEntry::Door(DoorEntry::Door(Side::Left)));
     let sets = colour_sets();
-    let mut held = StationActors::empty();
-    let live = answer_population(&mixed(&[door, SHUTTER]), CALM, &mut held, &sets);
-    let before = held.clone();
-    assert_eq!(before.occupied().count(), 1);
+    let (live, _) = answer_population(&mixed(&[door, SHUTTER]), CALM, &sets)
+        .expect("both families admit their entries");
+    assert_eq!(live.actors.occupied().count(), 1);
     assert_eq!(
         seen(&live.supplementary),
         Seen::Shutter(ShutterState::Closed)
     );
 
-    let refused = answer_population(&mixed(&[SHUTTER, SHUTTER]), CALM, &mut held, &sets);
-    assert_eq!(refused.answer, FamiliesAnswer::Unsupported);
-    assert_eq!(held, before);
+    let refused = answer_population(&mixed(&[door, SHUTTER, SHUTTER]), CALM, &sets);
+    assert!(refused.is_none());
 
-    let cleared = answer_population(&mixed(&[]), CALM, &mut held, &sets);
-    assert!(matches!(cleared.answer, FamiliesAnswer::Reply(_)));
-    assert_eq!(held, StationActors::empty());
+    let (cleared, _) =
+        answer_population(&mixed(&[]), CALM, &sets).expect("the empty population is admitted");
+    assert_eq!(cleared.actors, StationActors::empty());
     assert_eq!(cleared.supplementary, SupplementaryActors::empty());
 }
 
@@ -388,20 +395,18 @@ fn an_unknown_entry_stays_inert_beside_the_supplementary_roster() {
     let other = ActorFamily::Other(Species(0x0007));
     let without = mixed(&[door, SHUTTER]);
     let with = mixed(&[other, door, other, SHUTTER, other]);
-    let mut held_without = StationActors::empty();
-    let mut held_with = StationActors::empty();
-    let ceres_without = answer_population(&without, CALM, &mut held_without, &colour_sets());
-    let ceres_with = answer_population(&with, CALM, &mut held_with, &colour_sets());
-    assert_eq!(ceres_with, ceres_without);
-    assert_eq!(held_with, held_without);
-    assert_eq!(admit_supplementary(&with), admit_supplementary(&without));
-    let others = admit_supplementary(&mixed(&[other, other])).expect("no entry is refused");
-    assert_eq!(others, SupplementaryActors::empty());
+    let sets = colour_sets();
+    let baseline = answer_population(&without, CALM, &sets).expect("both families are admitted");
+    assert_eq!(answer_population(&with, CALM, &sets), Some(baseline));
+    let (others, _) =
+        answer_population(&mixed(&[other, other]), CALM, &sets).expect("no entry is refused");
+    assert_eq!(others.actors, StationActors::empty());
+    assert_eq!(others.supplementary, SupplementaryActors::empty());
 }
 
 #[test]
 fn a_refused_turn_leaves_the_held_roster_untouched() {
-    let held = admit_supplementary(&population(1)).expect("one Shutter is admitted");
+    let held = admit_shutters(1).expect("one Shutter is admitted");
     let refused = held.turn(HerPresence::InTheRoom);
     assert_eq!(refused.deferred.len(), 1);
     drop(refused);
@@ -413,7 +418,7 @@ fn a_refused_turn_leaves_the_held_roster_untouched() {
 
 #[test]
 fn a_passage_turn_contributes_no_box_and_no_sound() {
-    let held = admit_supplementary(&population(1)).expect("one Shutter is admitted");
+    let held = admit_shutters(1).expect("one Shutter is admitted");
     let passage = held.turn(HerPresence::InPassage);
     assert_eq!(passage.blocking, Vec::new());
     assert_eq!(passage.deferred, Vec::new());
@@ -438,13 +443,13 @@ fn an_empty_roster_saves_and_loads_as_empty() {
     assert_eq!(loaded, empty);
     assert_eq!(seen(&loaded), Seen::Unplaced(Unplaced::Empty));
     assert_eq!(loaded.blocking(), Vec::new());
-    let replaced = admit_supplementary(&population(0)).expect("an empty room is admitted");
+    let replaced = admit_shutters(0).expect("an empty room is admitted");
     assert_eq!(saved_and_loaded(&replaced), empty);
 }
 
 #[test]
 fn an_occupied_roster_saves_and_loads_with_its_state() {
-    let closed = admit_supplementary(&population(1)).expect("one Shutter is admitted");
+    let closed = admit_shutters(1).expect("one Shutter is admitted");
     let open = closed.turn(HerPresence::InTheRoom).candidate;
     for (held, state) in [(&closed, ShutterState::Closed), (&open, ShutterState::Open)] {
         let loaded = toml::from_str::<Checkpoint>(&checkpoint_text(held))
@@ -462,7 +467,7 @@ fn an_occupied_roster_saves_and_loads_with_its_state() {
 
 #[test]
 fn a_checkpoint_holding_more_shutters_than_the_slot_is_refused() {
-    let one = checkpoint_text(&admit_supplementary(&population(1)).expect("one Shutter"));
+    let one = checkpoint_text(&admit_shutters(1).expect("one Shutter"));
     let (_, shutter) = one
         .split_once("[[actors.shutters]]")
         .expect("the occupant saves as a table");

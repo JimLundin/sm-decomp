@@ -4,7 +4,7 @@ use crate::production::played::station::ActorFault;
 use crate::production::room_loading::{self, LoadFault};
 use crate::production::shaft_entry;
 use actors::ceres::{PlacedActor, Stage, StationActors};
-use actors::{PopulationPlacement, answer_population};
+use actors::{FamiliesAnswer, PopulationPlacement, answer_population};
 use player::PlayerReport;
 use render::Palettes;
 use rooms::doors::{
@@ -497,7 +497,6 @@ pub fn load(
     set_up: impl FnOnce(&mut Room, RoomVersion) -> Result<(), Fault>,
 ) -> Result<Taken, Fault> {
     let station = super::station::progress_at(stage, turn.run);
-    let mut held = StationActors::empty();
     let mut placing = None;
     let mut door_cells = Vec::new();
     let output = turn
@@ -517,10 +516,13 @@ pub fn load(
             },
             rooms::ceres_setup::haze_colour(station.ridley),
             |population| {
-                let placed = answer_population(population, station, &mut held, ceres_colours);
-                let answer = placed.answer.clone();
-                placing = Some(placed);
-                answer
+                let Some((placement, reply)) =
+                    answer_population(population, station, ceres_colours)
+                else {
+                    return FamiliesAnswer::Unsupported;
+                };
+                placing = Some(placement);
+                FamiliesAnswer::Reply(reply)
             },
         )
         .map_err(Fault::RoomLoad)?;
@@ -553,7 +555,7 @@ pub fn load(
         set_up(room, destination)?;
     }
     if let Some(placing) = placing {
-        taken.placing(placing, held, &room.entry.view)?;
+        taken.placing(placing, &room.entry.view)?;
     }
     Ok(taken)
 }
@@ -591,11 +593,10 @@ impl Taken {
     fn placing(
         &mut self,
         placing: PopulationPlacement,
-        actors: StationActors,
         view: &shaft_entry::View,
     ) -> Result<(), Fault> {
         let mut placed = Placed {
-            actors,
+            actors: placing.actors,
             supplementary: placing.supplementary,
             station: placing.station,
             vents: Vec::new(),
