@@ -78,7 +78,7 @@ class Measurement(TypedDict, extra_items=JsonValue):
     borrowed: Borrowed | None
 
 
-class Borrowed(TypedDict):
+class Borrowed(TypedDict, closed=True):
     item: str
     issues: FrozenList[int]
 
@@ -95,10 +95,10 @@ def test_snapshot_measures_reviewed_frames_without_claiming_credit(
     measured = read_progress(ROOT)
     movie = read_movie(ROOT, measured.movie)
     data = measurement(ROOT, tmp_path / "missing.toml")
-    assert data["movieFrames"] == movie["frames"]
-    assert data["milestoneFrames"] == measured.total
-    assert data["reach"] == measured.consecutive_frames
-    assert data["alone"] is data["borrowed"] is None
+    assert data.get("movieFrames") == movie.get("frames")
+    assert data.get("milestoneFrames") == measured.total
+    assert data.get("reach") == measured.consecutive_frames
+    assert data.get("alone") is data.get("borrowed") is None
 
 
 RUN: Final = """row = "trial-power"
@@ -206,7 +206,7 @@ capture.trial = { room_index = 1 }
     return root
 
 
-class ReceiptOptions(TypedDict, total=False):
+class ReceiptOptions(TypedDict, total=False, closed=True):
     movie: str
     revision: str
     job: str
@@ -250,9 +250,12 @@ def test_selected_power_on_run_supplies_credit_and_owner(
     receipt = tmp_path / "played.toml"
     write_receipt(receipt, checkout, DETAIL)
     data = measurement(checkout, receipt)
-    assert data["reach"] == REACH
-    assert data["alone"] == 0
-    assert data["borrowed"] == {"item": "wait", "issues": FrozenList((10,))}
+    assert data.get("reach") == REACH
+    assert data.get("alone") == 0
+    assert data.get("borrowed") == FrozenOrderedDict.of({
+        "item": "wait",
+        "issues": FrozenList((10,)),
+    })
     _ = (checkout / MOVIE_PROGRESS).write_text(
         POWER_ON + POWER_LOAN + SEEDED_LOAN, encoding="utf-8"
     )
@@ -265,8 +268,8 @@ def test_selected_power_on_run_supplies_credit_and_owner(
         DETAIL.replace('borrowed = ["wait"]', "borrowed = []"),
     )
     independent = measurement(checkout, receipt)
-    assert independent["alone"] == MILESTONE
-    assert independent["borrowed"] is None
+    assert independent.get("alone") == MILESTONE
+    assert independent.get("borrowed") is None
 
 
 def test_staged_receipts_bind_the_tree_and_reject_further_edits(
@@ -288,18 +291,22 @@ def test_staged_receipts_bind_the_tree_and_reject_further_edits(
     write_receipt(
         second, checkout, DETAIL.replace('borrowed = ["wait"]', "borrowed = []")
     )
-    assert measurement(checkout, second)["alone"] == MILESTONE
-    assert measurement(checkout, first)["alone"] is None
+    assert measurement(checkout, second).get("alone") == MILESTONE
+    assert measurement(checkout, first).get("alone") is None
     _ = progress.write_text(
         POWER_ON + POWER_LOAN + SEEDED_LOAN, encoding="utf-8"
     )
-    assert measurement(checkout, second)["alone"] is None
+    assert measurement(checkout, second).get("alone") is None
     git_ok(checkout, "add", MOVIE_PROGRESS)
-    assert measurement(checkout, second)["alone"] is None
-    assert measurement(checkout, first)["alone"] == 0
+    assert measurement(checkout, second).get("alone") is None
+    assert measurement(checkout, first).get("alone") == 0
+    _ = (checkout / "untracked").write_text("new", encoding="utf-8")
+    assert measurement(checkout, first).get("alone") is None
 
 
-@pytest.mark.parametrize("flag", ("--assume-unchanged", "--skip-worktree"))
+@pytest.mark.parametrize(
+    "flag", FrozenList(("--assume-unchanged", "--skip-worktree"))
+)
 def test_staged_receipts_reject_paths_hidden_from_status(
     checkout: Path, tmp_path: Path, flag: str
 ) -> None:
@@ -309,13 +316,13 @@ def test_staged_receipts_reject_paths_hidden_from_status(
     git_ok(checkout, "add", MOVIE_PROGRESS)
     receipt = tmp_path / "played.toml"
     write_receipt(receipt, checkout, DETAIL)
-    assert measurement(checkout, receipt)["alone"] == 0
+    assert measurement(checkout, receipt).get("alone") == 0
 
     before = git(str(checkout), "status", "--porcelain=v1").stdout
     git_ok(checkout, "update-index", flag, MOVIE_PROGRESS)
     _ = progress.write_text(staged + "\n# Hidden edit\n", encoding="utf-8")
     assert git(str(checkout), "status", "--porcelain=v1").stdout == before
-    assert measurement(checkout, receipt)["alone"] is None
+    assert measurement(checkout, receipt).get("alone") is None
 
 
 @pytest.mark.parametrize(
@@ -350,8 +357,8 @@ def test_mismatched_reviewed_run_gives_unknown(
     path = tmp_path / "played.toml"
     write_receipt(path, checkout, DETAIL.replace(before, after, 1))
     data = measurement(checkout, path)
-    assert data["reach"] == REACH
-    assert data["alone"] is data["borrowed"] is None
+    assert data.get("reach") == REACH
+    assert data.get("alone") is data.get("borrowed") is None
 
 
 def test_missing_or_mismatched_job_evidence_gives_unknown(
@@ -359,20 +366,58 @@ def test_missing_or_mismatched_job_evidence_gives_unknown(
 ) -> None:
     path = tmp_path / "played.toml"
     for options in FrozenList[ReceiptOptions]((
-        {"movie": "other"},
-        {"revision": "previous"},
-        {"job": "diagnostic"},
-        {"digest": "0" * 64},
+        ReceiptOptions(movie="other"),
+        ReceiptOptions(revision="previous"),
+        ReceiptOptions(job="diagnostic"),
+        ReceiptOptions(digest="0" * 64),
     )):
         write_receipt(path, checkout, DETAIL, **options)
-        assert measurement(checkout, path)["alone"] is None
+        assert measurement(checkout, path).get("alone") is None
     write_receipt(path, checkout, DETAIL)
     digest = sha256(DETAIL.encode()).hexdigest()
     detail = tmp_path / "played.toml.details" / f"{digest}.toml"
     _ = detail.write_text(
         DETAIL.replace('borrowed = ["wait"]', "borrowed = []"), encoding="utf-8"
     )
-    assert measurement(checkout, path)["alone"] is None
+    assert measurement(checkout, path).get("alone") is None
+
+
+@pytest.mark.parametrize(
+    "content", FrozenList((b"\xff", b"passed = true\n[inputs]\n"))
+)
+def test_an_invalid_receipt_does_not_supply_credit(
+    checkout: Path, tmp_path: Path, content: bytes
+) -> None:
+    path = tmp_path / "played.toml"
+    _ = path.write_bytes(content)
+    data = measurement(checkout, path)
+    assert data.get("reach") == REACH
+    assert data.get("alone") is data.get("borrowed") is None
+
+
+def test_a_receipt_directory_does_not_supply_credit(
+    checkout: Path, tmp_path: Path
+) -> None:
+    path = tmp_path / "played.toml"
+    path.mkdir()
+    data = measurement(checkout, path)
+    assert data.get("reach") == REACH
+    assert data.get("alone") is data.get("borrowed") is None
+
+
+@pytest.mark.parametrize("name", FrozenList((LOCK, MOVIE_PROGRESS)))
+def test_credit_requires_indexed_proof_inputs(
+    checkout: Path, tmp_path: Path, name: str
+) -> None:
+    _ = (checkout / ".git/info/exclude").write_text(
+        f"/{name}\n", encoding="utf-8"
+    )
+    git_ok(checkout, "rm", "--cached", "--", name)
+    receipt = tmp_path / "played.toml"
+    write_receipt(receipt, checkout, DETAIL)
+    data = measurement(checkout, receipt)
+    assert data.get("reach") == REACH
+    assert data.get("alone") is data.get("borrowed") is None
 
 
 @pytest.mark.parametrize(
@@ -391,7 +436,7 @@ def test_credit_requires_the_real_power_on_lock_row(
     git_ok(checkout, "add", LOCK)
     path = tmp_path / "played.toml"
     write_receipt(path, checkout, DETAIL)
-    assert measurement(checkout, path)["alone"] is None
+    assert measurement(checkout, path).get("alone") is None
 
 
 @pytest.mark.parametrize(
@@ -415,7 +460,7 @@ def test_credit_requires_a_run_from_its_movies_power_on(
     git_ok(checkout, "add", MOVIE_PROGRESS, LOCK)
     path = tmp_path / "played.toml"
     write_receipt(path, checkout, DETAIL.replace(before, after, 1))
-    assert measurement(checkout, path)["alone"] is None
+    assert measurement(checkout, path).get("alone") is None
 
 
 def test_seeded_runs_alone_supply_neither_reach_nor_credit(
@@ -431,4 +476,6 @@ def test_seeded_runs_alone_supply_neither_reach_nor_credit(
     path = tmp_path / "played.toml"
     write_receipt(path, checkout, DETAIL)
     data = measurement(checkout, path)
-    assert data["reach"] is data["alone"] is data["borrowed"] is None
+    assert (
+        data.get("reach") is data.get("alone") is data.get("borrowed") is None
+    )

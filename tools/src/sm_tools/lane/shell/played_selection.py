@@ -1,4 +1,3 @@
-import re
 import sys
 from argparse import ArgumentParser
 from os import environ
@@ -6,25 +5,39 @@ from pathlib import Path
 from typing import Final, final
 
 from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Err, catching
+from std.result import Err, Ok, catching
 lazy from std.collections import (
     OrderedSequence,
     ReadableMapping,
     ReadableSequence,
 )
 
-from sm_tools.ci.core.replay_data import LOCK
-from sm_tools.ci.core.replay_selection import PLAYED_TEST
+from sm_tools.ci.core.replay_data import (
+    CACHE_FOLDER,
+    LOCK,
+    NATIVE_FOLDER,
+    ROM_LINK,
+)
+from sm_tools.ci.core.replay_selection import PLAYED_TEST, played_window
 from sm_tools.ci.core.witnesses import single_test
+from sm_tools.ci.shell.played_evidence import reviewed_files
 from sm_tools.ci.shell.witnesses import witness_completion
 from sm_tools.core.engine_runner import BuildContext, BuildRequest, CargoTarget
+from sm_tools.repository.shell.progress import read_played_movie
 from sm_tools.shell import run_context
-from sm_tools.shell.engine_runner import Job, JobResult, workspace_packages
+from sm_tools.shell.engine_runner import (
+    Job,
+    JobResult,
+    Selection,
+    workspace_packages,
+)
 from sm_tools.shell.git import git
+from sm_tools.shell.io import is_directory, is_file, resolved
 from sm_tools.shell.process import tee
+from sm_tools.shell.repository_data import ReplayLock, RepositoryDataError, read
 lazy from sm_tools.core.engine_runner import CargoPackageId, Receipt
+lazy from sm_tools.shell.run_context import SourceIdentity
 
-RANGE: Final = re.compile(r"([^/\s]+)/([0-9]+)-([0-9]+)")
 REQUIRED: Final = ("SM_CACHE", "SM_ROM")
 
 
@@ -62,10 +75,15 @@ def reviewed_job(
     verify: Path,
     selectors: ReadableSequence[str],
     environment: ReadableMapping[str, str],
+    source: SourceIdentity | None,
 ) -> Job:
+    root = Path(request.context.checkout)
+
     def reviewed(
         paths: ReadableMapping[BuildRequest, Path], scratch: Path
     ) -> JobResult:
+        if source is not None and run_context.source_identity(root) != source:
+            return JobResult(outcome="incomplete")
         detail = scratch / "reviewed.toml"
         test_environment = FrozenOrderedDict.of({
             **environment,
@@ -87,14 +105,19 @@ def reviewed_job(
                 f"played: {PLAYED_TEST} did not complete as the one test\n"
             )
             return JobResult(outcome="incomplete")
-        if result.value.passed and not detail.is_file():
+        has_receipt = is_file(detail)
+        if result.value.passed and not has_receipt:
             _ = sys.stderr.write("played: the reviewed test wrote no receipt\n")
             return JobResult(outcome="incomplete")
+        receipts = FrozenList((detail,)) if has_receipt else FrozenList[Path]()
+        if not result.value.passed:
+            return JobResult(outcome="failed", receipts=receipts)
+        changed = (
+            source is not None and run_context.source_identity(root) != source
+        )
         return JobResult(
-            outcome="passed" if result.value.passed else "failed",
-            receipts=FrozenList((detail,))
-            if detail.is_file()
-            else FrozenList(),
+            outcome="incomplete" if changed else "passed",
+            receipts=receipts,
         )
 
     return Job(
@@ -111,22 +134,12 @@ def diagnostic_job(
     selector: str,
     environment: ReadableMapping[str, str],
 ) -> Job:
-    match = RANGE.fullmatch(selector)
-    if match is None:
+    window = played_window(selector)
+    if window is None:
         message = "a diagnostic selector must be ROW/START-END"
         raise ValueError(message)
-    row, start, end = match.groups()
-    arguments = (
-        "played",
-        row,
-        start,
-        end,
-        "--cache",
-        environment.get("SM_CACHE", ""),
-        "--rom",
-        environment.get("SM_ROM", ""),
-        "--lock",
-        environment.get("SM_LOCK", ""),
+    arguments = window.arguments(
+        environment, lock=environment.get("SM_LOCK", "")
     )
 
     def diagnostic(
@@ -153,6 +166,7 @@ def played_jobs(
     selectors: ReadableSequence[str],
     environment: ReadableMapping[str, str],
     diagnostic: bool,
+    source: SourceIdentity | None = None,
 ) -> OrderedSequence[Job]:
     verify = root / "crates/verify"
     cargo = environment.get("CARGO") or "cargo"
@@ -184,9 +198,51 @@ def played_jobs(
     )
     return FrozenList((
         reviewed_job(
-            request, verify=verify, selectors=selectors, environment=environment
+            request,
+            verify=verify,
+            selectors=selectors,
+            environment=environment,
+            source=source,
         ),
     ))
+
+
+def reviewed_paths(
+    root: Path, *, environment: ReadableMapping[str, str]
+) -> bool:
+    cache = environment.get("SM_CACHE")
+    rom = environment.get("SM_ROM")
+    native = environment.get("SM_AUDIO_NATIVE")
+    lock = environment.get("SM_LOCK")
+    if not cache or not rom or not native or not lock:
+        return False
+    cache_path = Path(cache)
+    install = cache_path.parent
+    return (
+        cache_path.name == CACHE_FOLDER
+        and is_directory(cache_path)
+        and Path(rom) == install / ROM_LINK
+        and is_file(Path(rom))
+        and Path(native) == install / NATIVE_FOLDER
+        and is_directory(Path(native))
+        and Path(lock) == root / LOCK
+    )
+
+
+@catching(OSError, RepositoryDataError, UnicodeError)
+def reviewed_binding(
+    root: Path, *, environment: ReadableMapping[str, str]
+) -> tuple[SourceIdentity, str] | None:
+    if not reviewed_paths(root, environment=environment):
+        return None
+    source = run_context.source_identity(root)
+    if (
+        source is None
+        or not reviewed_files(root, source=source)
+        or not read(root / LOCK, schema=ReplayLock).get("row")
+    ):
+        return None
+    return source, read_played_movie(root)
 
 
 def run(
@@ -221,29 +277,61 @@ def run(
         **environment,
         "SM_LOCK": environment.get("SM_LOCK") or str(root / LOCK),
     })
-    jobs = played_jobs(
-        root,
-        selectors=args.selectors,
-        environment=settings,
-        diagnostic=args.diagnostic,
-    )
-    mode = "diagnostic" if args.diagnostic else "reviewed"
-    receipt = run_context.execute(
-        "played",
-        jobs,
-        root=root,
-        environment=settings,
-        inputs=FrozenOrderedDict.of({
-            **run_context.installed_inputs(root, settings),
-            "mode": mode,
-            "selectors": " ".join(args.selectors),
-        }),
-    )
+    receipt = play(root, args, environment=settings)
     return exit_status(receipt, diagnostic=args.diagnostic)
 
 
+def play(
+    root: Path,
+    arguments: Arguments,
+    *,
+    environment: ReadableMapping[str, str],
+) -> Receipt:
+    settings = FrozenOrderedDict.of({
+        **environment,
+        **FrozenOrderedDict(
+            (name, str(resolved(root / value)))
+            for name in (*REQUIRED, "SM_AUDIO_NATIVE", "SM_LOCK")
+            if not arguments.diagnostic and (value := environment.get(name))
+        ),
+    })
+    inputs = FrozenOrderedDict.of({
+        **run_context.installed_inputs(root, settings),
+        "mode": "diagnostic" if arguments.diagnostic else "reviewed",
+        "selectors": " ".join(arguments.selectors),
+    })
+    match (
+        reviewed_binding(root, environment=settings)
+        if not arguments.diagnostic and run_context.pinned_playback(inputs)
+        else None
+    ):
+        case Ok((source, movie)):
+            proof = FrozenOrderedDict.of({"movie": movie, "tree": source.tree})
+        case _:
+            source = None
+            proof = FrozenOrderedDict[str, str]()
+    jobs = played_jobs(
+        root,
+        selectors=arguments.selectors,
+        environment=settings,
+        diagnostic=arguments.diagnostic,
+        source=source,
+    )
+    selection = Selection(
+        name="played",
+        jobs=jobs,
+        inputs=inputs | proof,
+        revision=source.revision
+        if source is not None
+        else run_context.revision_of(root),
+    )
+    return run_context.execute_selection(
+        selection, root=root, environment=settings
+    )
+
+
 def explicit_cuts(selectors: ReadableSequence[str]) -> bool:
-    return bool(selectors) and all(RANGE.fullmatch(row) for row in selectors)
+    return bool(selectors) and all(played_window(row) for row in selectors)
 
 
 def exit_status(receipt: Receipt, *, diagnostic: bool) -> int:

@@ -1,13 +1,17 @@
 from hashlib import sha256
 from re import fullmatch
-from typing import Literal, NotRequired, TypedDict, final
+from typing import Final, Literal, NotRequired, TypedDict, final
 lazy from pathlib import Path
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
+from std.result import Ok, catching
+lazy from std.collections import ReadableSequence
 
 from sm_tools.ci.core.replay_data import LOCK
-from sm_tools.repository.shell.progress import read_admitted
+from sm_tools.repository.shell.progress import MOVIE_PROGRESS, read_admitted
+from sm_tools.shell.git import git
+from sm_tools.shell.io import read_bytes
 from sm_tools.shell.repository_data import (
     Frame,
     OutcomeRow,
@@ -22,6 +26,8 @@ from sm_tools.shell.run_context import pinned_playback, source_identity
 lazy from sm_tools.repository.core.data import Admitted, PlayedRun
 lazy from sm_tools.repository.core.progress import Progress
 lazy from sm_tools.shell.run_context import SourceIdentity
+
+REVIEWED_FILES: Final = (LOCK, MOVIE_PROGRESS)
 
 
 class JobRow(TypedDict, closed=True):
@@ -67,23 +73,37 @@ class Credit:
     example: Admitted | None = None
 
 
+def reviewed_files(root: Path, *, source: SourceIdentity) -> bool:
+    listed = git(str(root), "ls-tree", source.tree, "--", *REVIEWED_FILES)
+    paths = listed.stdout.splitlines()
+    return (
+        listed.returncode == 0
+        and len(paths) == len(REVIEWED_FILES)
+        and all(
+            row.startswith(("100644 blob ", "100755 blob ")) for row in paths
+        )
+    )
+
+
 def detail_digest(
     job: PlayedJob, *, source: SourceIdentity, movie: str
 ) -> str | None:
-    inputs = job["inputs"]
-    if not job["passed"] or job["revision"] != source.revision:
-        return None
-    if (inputs.get("mode"), inputs.get("movie"), inputs.get("tree")) != (
-        "reviewed",
-        movie,
-        source.tree,
-    ) or not pinned_playback(inputs):
-        return None
-    if not job["build"] or any(
-        row["outcome"] != "passed" for row in job["build"]
+    inputs = job.get("inputs")
+    bound = (
+        job.get("passed")
+        and job.get("revision") == source.revision
+        and inputs.get("mode") == "reviewed"
+        and inputs.get("movie") == movie
+        and inputs.get("tree") == source.tree
+        and pinned_playback(inputs)
+    )
+    if (
+        not bound
+        or not job.get("build")
+        or any(row.get("outcome") != "passed" for row in job.get("build"))
     ):
         return None
-    match job["job"]:
+    match job.get("job"):
         case (
             {"name": "reviewed", "outcome": "passed", "receipts": (digest,)},
         ):
@@ -93,7 +113,7 @@ def detail_digest(
 
 
 def matches_run(report: ReviewedRun, run: PlayedRun) -> bool:
-    return (report["row"], report["start"], report["end"]) == (
+    return (report.get("row"), report.get("start"), report.get("end")) == (
         run.row,
         run.start,
         run.end,
@@ -102,83 +122,102 @@ def matches_run(report: ReviewedRun, run: PlayedRun) -> bool:
 
 def held_as_reviewed(report: ReviewedRun, run: PlayedRun) -> bool:
     return (
-        report["verdict"] == "held"
+        report.get("verdict") == "held"
         and "first_deviation" not in report
-        and not report["seed_held"]
-        and not report["unowned"]
-        and (report["reviewed_held"], report["observed_held"])
+        and not report.get("seed_held")
+        and not report.get("unowned")
+        and (report.get("reviewed_held"), report.get("observed_held"))
         == (run.held, run.held)
-        and run_outcome_of(report["reviewed_outcome"]) == run.outcome
-        and report["reviewed_outcome"] == report["observed_outcome"]
+        and run_outcome_of(report.get("reviewed_outcome")) == run.outcome
+        and report.get("reviewed_outcome") == report.get("observed_outcome")
     )
 
 
 def power_on_locked(root: Path, run: PlayedRun, *, movie: str) -> bool:
-    if (run.start, run.seed_frame, run.row.partition("-")[0]) != (0, 0, movie):
+    prefix, _, _ = run.row.partition("-")
+    if (run.start, run.seed_frame, prefix) != (0, 0, movie):
         return False
     lock = read(root / LOCK, schema=ReplayLock)
-    starts = tuple(
-        row["start"]
+    starts = FrozenList(
+        row.get("start")
         for row in lock.get("row", FrozenList())
-        if row["id"] == run.row
+        if row.get("id") == run.row
     )
     return starts == ("power-on",)
 
 
 def credit(
-    report: ReviewedRun, catalogue: FrozenList[Admitted], *, frames: int
+    report: ReviewedRun, catalogue: ReadableSequence[Admitted], *, frames: int
 ) -> Credit | None:
     owners = FrozenOrderedDict(((row.kind, row.item), row) for row in catalogue)
-    borrowed = report["borrowed"]
-    if len(owners) != len(catalogue):
-        return None
-    if any(("borrowed", item) not in owners for item in borrowed) or any(
-        ("masked", item) not in owners for item in report["masked"]
+    borrowed = report.get("borrowed")
+    if len(owners) != len(catalogue) or any(
+        (kind, item) not in owners
+        for kind, entries in (
+            ("borrowed", borrowed),
+            ("masked", report.get("masked")),
+        )
+        for item in entries
     ):
         return None
     if not borrowed:
         return Credit(alone=frames)
-    return Credit(alone=0, example=owners["borrowed", borrowed[0]])
+    first, *_ = borrowed
+    return Credit(alone=0, example=owners.get(("borrowed", first)))
 
 
-def read_evidence(
-    path: Path, *, source: SourceIdentity, movie: str
-) -> FrozenList[ReviewedRun]:
-    digest = detail_digest(
-        read(path, schema=PlayedJob), source=source, movie=movie
-    )
-    if digest is None:
-        return FrozenList()
+def read_evidence(path: Path, *, digest: str) -> FrozenList[ReviewedRun]:
     detail = path.with_name(f"{path.name}.details") / f"{digest}.toml"
-    data = detail.read_bytes()
+    data = read_bytes(detail)
     if sha256(data).hexdigest() != digest:
         return FrozenList()
-    return decoded(detail, data=data, schema=PlayedDetail)["run"]
+    return decoded(detail, data=data, schema=PlayedDetail).get("run")
+
+
+def matched_report(
+    receipt: Path, *, source: SourceIdentity, run: PlayedRun, movie: str
+) -> ReviewedRun | None:
+    job = read(receipt, schema=PlayedJob)
+    digest = detail_digest(job, source=source, movie=movie)
+    if digest is None:
+        return None
+    reports = read_evidence(receipt, digest=digest)
+    match FrozenList(report for report in reports if matches_run(report, run)):
+        case (report,) if held_as_reviewed(report, run):
+            return report
+        case _:
+            return None
+
+
+@catching(OSError, RepositoryDataError, UnicodeError)
+def reviewed_credit(
+    root: Path, run: PlayedRun, *, movie: str, frames: int, receipt: Path
+) -> Credit | None:
+    source = source_identity(root)
+    if (
+        source is None
+        or not reviewed_files(root, source=source)
+        or not power_on_locked(root, run, movie=movie)
+    ):
+        return None
+    report = matched_report(receipt, source=source, run=run, movie=movie)
+    if report is None:
+        return None
+    proof = credit(report, read_admitted(root), frames=frames)
+    return proof if source_identity(root) == source else None
 
 
 def read_credit(
     root: Path, progress: Progress, *, receipt: Path
 ) -> Credit | None:
     run = progress.selected
-    if run is None or not receipt.is_file():
+    if run is None:
         return None
-    source = source_identity(root)
-    if source is None:
-        return None
-    try:
-        reports = read_evidence(receipt, source=source, movie=progress.movie)
-        if not reports or not power_on_locked(root, run, movie=progress.movie):
-            return None
-        match FrozenList(
-            report for report in reports if matches_run(report, run)
-        ):
-            case (report,) if held_as_reviewed(report, run):
-                return credit(
-                    report,
-                    read_admitted(root),
-                    frames=min(run.held, progress.total),
-                )
-            case _:
-                return None
-    except OSError, RepositoryDataError:
-        return None
+    proof = reviewed_credit(
+        root,
+        run,
+        movie=progress.movie,
+        frames=min(run.held, progress.total),
+        receipt=receipt,
+    )
+    return proof.value if isinstance(proof, Ok) else None
