@@ -2,9 +2,9 @@
 use super::SHAFT;
 use super::{Frame, Overlay, overlay, word};
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
-use actors::ceres::{
-    AlternatingLook, BeaconStep, Lights, OverlayTurn, RumbleBurst, RumbleParticle,
-};
+use actors::shaft::lights::{BeaconStep, Lights};
+use actors::shaft::look::AlternatingLook;
+use actors::shaft::overlay::{OverlayTurn, RumbleBurst, RumbleParticle};
 use core::num::Wrapping;
 use oracle_record::FrameRecord;
 use types::{Pair, Px};

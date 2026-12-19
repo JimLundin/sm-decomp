@@ -1,8 +1,9 @@
-use actors::actor::{ActorClock, ActorDrawVisit, Participation, ShaftActor};
-use actors::ceres::picture::{
+use actors::clock::{ActorClock, Participation};
+use actors::effect::{ActiveEffect, Burst, BurstKind, EffectClip, EffectClips, EffectSlots};
+use actors::shaft::picture::{
     Displacement, DrawView, FigureId, FigureRequest, PreScrollView, RoomPoint, ScreenPoint,
 };
-use actors::effect::{ActiveEffect, Burst, BurstKind, EffectClip, EffectClips, EffectSlots};
+use actors::shaft::{ActorDrawVisit, ShaftActor};
 use enum_map::enum_map;
 use serde::{Deserialize, Serialize};
 use types::program::{At, Cursor, Frames, StepIndex, Times, clip};

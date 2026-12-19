@@ -1,5 +1,5 @@
 use crate::intent::SpriteDraw;
-use actors::actor::Participation;
+use actors::clock::Participation;
 use scenes::discovery::{DiscoveryReply, scene::SoundOffer};
 
 #[derive(serde::Serialize, serde::Deserialize)]

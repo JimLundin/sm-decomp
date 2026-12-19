@@ -3,7 +3,9 @@ use crate::production::played::room_video::RoomVideo;
 use crate::production::played::station::ActorFault;
 use crate::production::room_loading::{self, LoadFault};
 use crate::production::shaft_entry;
-use actors::ceres::{PlacedActor, Stage, StationActors};
+use actors::population::placing::PlacedActor;
+use actors::population::roster::StationActors;
+use actors::population::stage::Stage;
 use actors::{FamiliesAnswer, PopulationPlacement, answer_population};
 use player::PlayerReport;
 use render::Palettes;
@@ -493,7 +495,7 @@ type LoadOwners<'a> = (
 pub fn load(
     turn: &LoadTurn<'_>,
     ((room, map), (palette, random)): LoadOwners<'_>,
-    (ceres_colours, stage): (&actors::ceres::PopulationColourSets, Stage),
+    (ceres_colours, stage): (&actors::population::placing::PopulationColourSets, Stage),
     set_up: impl FnOnce(&mut Room, RoomVersion) -> Result<(), Fault>,
 ) -> Result<Taken, Fault> {
     let station = super::station::progress_at(stage, turn.run);
@@ -566,7 +568,7 @@ pub struct Taken {
     pub uploads: Option<TilesetId>,
     pub(super) placed: Option<Placed>,
     completion: Option<rooms::doors::RoomLoadCompletion>,
-    pub(super) shaft_placement: Option<actors::ceres::OverlayPlacement>,
+    pub(super) shaft_placement: Option<actors::shaft::overlay::OverlayPlacement>,
 }
 
 pub(super) fn write_jump_history(
@@ -583,9 +585,9 @@ pub(super) fn write_jump_history(
 pub(super) struct Placed {
     pub(super) actors: StationActors,
     pub(super) supplementary: actors::SupplementaryActors,
-    pub(super) station: actors::ceres::StationProgress,
-    pub(super) vents: Vec<actors::ceres::Vent>,
-    pub(super) ridley: Option<actors::ceres::RidleyPlacing>,
+    pub(super) station: actors::population::roster::StationProgress,
+    pub(super) vents: Vec<actors::vent::Vent>,
+    pub(super) ridley: Option<actors::bosses::ridley::RidleyPlacing>,
     pub(super) shaft: Option<super::shaft::EscapeShaft>,
 }
 

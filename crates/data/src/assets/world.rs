@@ -1,7 +1,8 @@
 pub mod doorways;
 pub mod rooms;
 
-pub use ::actors::ceres::{DoorEntry, VentFacing, VentMount};
+pub use ::actors::population::entry::{DoorEntry, VentMount};
+pub use ::actors::vent::puff::VentFacing;
 pub use ::rooms::doors::DoorRule;
 use ::rooms::doors::EscapeRoute;
 use ::rooms::loader::{RoomId, TilesetId};

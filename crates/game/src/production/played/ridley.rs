@@ -1,15 +1,18 @@
 use super::{Content, Fault, Rules, station};
 use crate::production::played::station::ActorFault;
 use actors::ColourRun;
-use actors::ceres::{CeresRidley, Fight, FlybyRequests, RidleyPhase, RidleyRun, RidleyTurn};
+use actors::bosses::ridley::flight::Fight;
+use actors::bosses::ridley::phase::RidleyPhase;
+use actors::bosses::ridley::{CeresRidley, RidleyRun};
+use actors::population::roster::{FlybyRequests, RidleyTurn};
 use render::Palettes;
 
 pub(super) fn run(
     ridley: CeresRidley,
-    frame: actors::ceres::RidleyFrame,
+    frame: actors::bosses::ridley::RidleyFrame,
     (random, her, fight): (
         shared_random::RandomSequence,
-        Option<&actors::ceres::Her>,
+        Option<&actors::population::contact::Her>,
         Fight,
     ),
     (content, rules): (&Content, &Rules),
@@ -17,7 +20,9 @@ pub(super) fn run(
     match ridley.phase {
         RidleyPhase::Attacking(_) => return Err(Fault::Actor(ActorFault::RIDLEY_ATTACKS)),
         RidleyPhase::FakeRetreat => return Err(Fault::Actor(ActorFault::RIDLEY_GIVES_UP)),
-        RidleyPhase::Getaway(actors::ceres::ceres_getaway::GetawayState::WarningReady) => {
+        RidleyPhase::Getaway(
+            actors::bosses::ridley::getaway::progress::GetawayState::WarningReady,
+        ) => {
             return Err(Fault::Actor(ActorFault::WARNING_STATE));
         }
         RidleyPhase::Getaway(_)

@@ -93,9 +93,8 @@ the intro rooms and the landing load, whose load sequences become its rows (§5)
 - the actors: the new room's population, `actors::Population` (its entries
   `actors::PopulationEntry`, each with its family `actors::ActorFamily`, in the population's order),
   whole, with the number the families draw from (§4). Its giving is the old room's
-  actors' going: they all go as the population is given. `actors::population` hands each family's
-  entries to that family's module; the Ceres family is `actors::ceres`, whose answer is
-  boss-ceres-ridley's §22.5;
+  actors' going. They all go as the population is given. `actors::population` owns admission
+  and placement order. The station roster follows boss-ceres-ridley §22.5.
 - a start's places: her place in the room, a gap with samus-movement as owner (no receiving
   type yet); the view's place, `camera::ViewPosition` (world-camera);
 - the room's music, to the passage, with the room built: `rooms::doors::RoomMusic`, **which the
@@ -658,8 +657,8 @@ Each is the receiving crate's type; this spec names it and does not restate it.
 **Carried across a cut.** A load is one turn, so no cut falls inside it. Each value it hands
 over is its owner's state from then on, carried, saved and restored with that owner's State.
 
-**The actors' hand-over is data.** `actors` defines these types; the Ceres family is its
-module `actors::ceres`.
+**The actors' hand-over is data.** `actors::population` defines the types and combines
+the placements.
 - The old room's actors: the population's giving is their going. They all go as it is given,
   and none is left; the loader gives no event of its own for it.
 - The population, `actors::Population`: the version's entries in its order, given once, whole,
@@ -670,8 +669,8 @@ module `actors::ceres`.
   (`RoomLoadPlacesActors`). It carries the number the families draw from. At a passage, that is
   the shared random number advanced for the passage's
   `rooms::loader::PopulationWorkStarts`; at a start, the shared random number as it stands
-  (`RoomLoadPlacesActors`). The engine supplies `actors::ceres::StationProgress` to Ceres
-  placement separately. Its stage comes from the station's carried state (boss-ceres-ridley
+  (`RoomLoadPlacesActors`). The engine supplies `actors::population::roster::StationProgress`
+  separately for placement. Its stage comes from the station's carried state (boss-ceres-ridley
   §1.3) and its Ridley outcome comes from the run's defeated bosses before placement.
 - The station's stage after the answer: the answer leaves the stage the placing set (a placed
   Ridley sets `Calm`, boss-ceres-ridley's `PopulationStage`), and an entry after him in the

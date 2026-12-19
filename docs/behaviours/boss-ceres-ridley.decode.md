@@ -2099,7 +2099,7 @@ draw is in the frame. `05E5` at cut 6 is the drawn number `CDA7`, not the frame'
 - The game copy to delete: `station.rs` `enemies`, `vent_turn`, `Enemies::contact`,
   `place_backdrop`, `retire_before`, `ran`, `passed`; `ceres_doors.rs` `run`, `WithDoors`;
   `ridley.rs` `finish_getaway`, `apply_getaway` and the colour sequence in `run`. A clean
-  station run in `actors::ceres` returns the turns' results in order (§22.3), the shake
+  station run in `actors::population` returns the turns' results in order (§22.3), the shake
   under way, the hit, the blocking boxes, the colours and the flyby's effects; game carries
   them out.
 - The game copy the boxes' question deletes (#1460): `ceres_doors.rs` `blocking` and

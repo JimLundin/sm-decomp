@@ -4,7 +4,7 @@ use crate::replay::{ceres, movement};
 use game::production::played;
 use types::Hitbox;
 
-pub(crate) fn seed(seed: &[u8]) -> Result<Vec<actors::ceres::CeresDoor>, Outcome> {
+pub(crate) fn seed(seed: &[u8]) -> Result<Vec<actors::door::CeresDoor>, Outcome> {
     let slots = ceres::doors(seed)?;
     let roster = movement::roster_slots(seed)?;
     let refuse = |dependency: &str| Outcome::Unsupported {
@@ -32,7 +32,7 @@ pub(crate) fn seed_with_roster(
     seed: &[u8],
     native_boxes: &[Hitbox],
     return_fetch: Option<&super::seed::ReturnFetch>,
-) -> Result<(Vec<actors::ceres::CeresDoor>, bool), Outcome> {
+) -> Result<(Vec<actors::door::CeresDoor>, bool), Outcome> {
     let slots = ceres::doors(seed)?;
     let roster = movement::roster_slots(seed)?;
     let refuse = |dependency: &str| Outcome::Unsupported {

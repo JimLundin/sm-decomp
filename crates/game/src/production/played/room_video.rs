@@ -10,7 +10,7 @@ use crate::production::systems::shaft_picture::{self, ShaftDraw};
 use crate::state::video::{DmaChannel, VRAM_WORDS, Video, VramSource, VramStep, VramTransfer};
 use crate::state::video::{RoomEffects, ShaftRaster, Sprites};
 use ::hud::HudState;
-use actors::ceres::AlternatingLook;
+use actors::shaft::look::AlternatingLook;
 use data::assets::actors::{DoorEnemyTiles, EnemyTilePatch};
 use data::assets::art::TileSheet;
 use data::assets::landing_site::Graphics as StandardGraphics;

@@ -2,15 +2,27 @@ use core::num::Wrapping;
 use std::collections::BTreeMap;
 
 use actors::ColourRun;
-use actors::ceres::ceres_fight::WingBeat;
-use actors::ceres::{
-    ArtFigure, ArtPiece, BabyColours, BabyLook, BodyColours, BodyPart, BodyShake, BodyShakeFrames,
-    CeresDoor, CeresRidley, DoorKind, Drawn, EyeColours, FadeSets, FightColours, FightParts,
-    FightPictureInputs, FightPictureOrder, FlybyZoom, GetawayBackdrop, GetawayEffects, GetawayView,
-    HisPicture, LinkFigure, PictureDraw, PictureFigure, PiecePalette, PieceSize, PieceX, RidleyArt,
-    RidleyColours, RidleyContent, RidleyLook, RidleyRun, RoomAsDrawn, RoomLayerOrder, Stage,
-    TIP_LOOKS, TailIntent, TailTipLook, WING_BEATS, WingFigures, WingIntent,
+use actors::bosses::ridley::art::{
+    ArtFigure, ArtPiece, BodyPart, LinkFigure, PictureFigure, PiecePalette, PieceSize, PieceX,
+    RidleyArt, TIP_LOOKS, WING_BEATS, WingFigures,
 };
+use actors::bosses::ridley::baby::{BabyColours, BabyLook};
+use actors::bosses::ridley::fight::WingBeat;
+use actors::bosses::ridley::fight::picture::{
+    FightColours, FightParts, FightPictureInputs, FightPictureOrder, RoomLayerOrder, TailIntent,
+    TailTipLook, WingIntent,
+};
+use actors::bosses::ridley::flyby::{FlybyZoom, GetawayEffects, GetawayView};
+use actors::bosses::ridley::getaway::GetawayBackdrop;
+use actors::bosses::ridley::picture::{
+    BodyShake, BodyShakeFrames, HisPicture, PictureDraw, RoomAsDrawn,
+};
+use actors::bosses::ridley::roar::RidleyLook;
+use actors::bosses::ridley::waking::{BodyColours, EyeColours, FadeSets, RidleyContent};
+use actors::bosses::ridley::{CeresRidley, Drawn, RidleyRun};
+use actors::door::{CeresDoor, DoorKind};
+use actors::population::roster::RidleyColours;
+use actors::population::stage::Stage;
 use enum_map::enum_map;
 use render::budget::Placing;
 use render::{Colour, SeenColours};
@@ -617,7 +629,7 @@ fn shown_run(sets: &SetsRow, content: &RidleyContent) -> RidleyRun {
             wing_look: None,
         },
     });
-    let placed = CeresRidley::place(actors::ceres::ceres_progress::RidleyOutcome::Undefeated)
+    let placed = CeresRidley::place(actors::bosses::ridley::outcome::RidleyOutcome::Undefeated)
         .expect("placed")
         .ridley;
     RidleyRun {

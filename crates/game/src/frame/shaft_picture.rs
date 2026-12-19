@@ -5,8 +5,8 @@ use crate::production::played::shaft::{dust, vent};
 use crate::production::played::{Content, Fault};
 use crate::production::sprite_budget::Refusal;
 use crate::state::video::NmiBatch;
-use actors::ceres::picture::{FigureRequest, ScreenPoint, ShaftContribution, ShaftPictureOrder};
-use actors::ceres::{PuffFigure, VentFacing};
+use actors::shaft::picture::{FigureRequest, ScreenPoint, ShaftContribution, ShaftPictureOrder};
+use actors::vent::puff::{PuffFigure, VentFacing};
 use data::assets::shaft::{OVERLAY_COLOUR_ROW, Shaft};
 use hud::{CountdownContribution, CountdownPicture, CountdownRefusal};
 use render::budget::{Placing, Rules};
@@ -143,8 +143,8 @@ fn countdown(
 
 pub const fn tilt(
     direction: rooms::shaft_entry::state::RotationDirection,
-) -> actors::ceres::TiltDirection {
-    use actors::ceres::TiltDirection;
+) -> actors::shaft::rotation::TiltDirection {
+    use actors::shaft::rotation::TiltDirection;
     use rooms::shaft_entry::state::RotationDirection as Rotation;
     match direction {
         Rotation::Clockwise => TiltDirection::Forward,
@@ -153,9 +153,9 @@ pub const fn tilt(
 }
 
 pub const fn direction(
-    tilt: actors::ceres::TiltDirection,
+    tilt: actors::shaft::rotation::TiltDirection,
 ) -> rooms::shaft_entry::state::RotationDirection {
-    use actors::ceres::TiltDirection;
+    use actors::shaft::rotation::TiltDirection;
     use rooms::shaft_entry::state::RotationDirection;
     match tilt {
         TiltDirection::Forward => RotationDirection::Clockwise,

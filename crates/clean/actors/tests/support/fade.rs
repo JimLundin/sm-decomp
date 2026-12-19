@@ -1,5 +1,5 @@
-use actors::ceres::FadeSteps;
-use actors::ceres::passage_fade::PassageFade;
+use actors::passage_fade::FadeSteps;
+use actors::passage_fade::PassageFade;
 use serde::Deserialize;
 
 use super::source::Source;

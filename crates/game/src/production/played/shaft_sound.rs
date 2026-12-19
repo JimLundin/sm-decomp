@@ -1,5 +1,5 @@
 use crate::production::played::station::ActorFault;
-use actors::ceres::OverlayTurn;
+use actors::shaft::overlay::OverlayTurn;
 use rooms::doors::Report;
 use sound::audio::Request;
 use sound::{Offer, RUMBLE_ALLOWANCE, RumbleSender};

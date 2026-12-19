@@ -67,7 +67,9 @@ use crate::production::content::MovementContent;
 use crate::production::room_loading::{LoadFault, Rooms};
 use crate::production::shaft::LightsFault;
 use ::hud::{FrameOutputs, HerMap, HudPictures};
-use actors::ceres::{ElevatorLock, RidleyContent, RidleyPlacing};
+use actors::bosses::ridley::RidleyPlacing;
+use actors::bosses::ridley::waking::RidleyContent;
+use actors::shaft::rotation::ElevatorLock;
 use flow::modes::{HandOn, Mode};
 use passage::{Admitted, Passing, Timing};
 use player::PlayerReport;
@@ -124,7 +126,7 @@ pub struct Content {
     pub rooms: Rooms,
     pub loader: rooms::loader::LoaderContent,
     pub owner_sets: render::OwnerSets,
-    pub ceres_colours: actors::ceres::PopulationColourSets,
+    pub ceres_colours: actors::population::placing::PopulationColourSets,
     pub hud: HudPictures,
     pub opening_hud: Option<(::hud::OpeningFrame, ::hud::OpeningPreview)>,
     pub map: HerMap,
@@ -158,7 +160,7 @@ pub struct Rules {
     pub doors: rooms::doors::Rules,
     pub health: player::health::HealthRules,
     pub hud: ::hud::Rules,
-    pub ceres: actors::ceres::Rules,
+    pub ceres: actors::population::rules::Rules,
     pub arrival: scenes::arrival::Rules,
 }
 
@@ -594,9 +596,9 @@ impl State {
         );
     }
 
-    const fn elevator_lock(&self) -> actors::ceres::picture::ElevatorAtStart {
+    const fn elevator_lock(&self) -> actors::shaft::picture::ElevatorAtStart {
         let Some(shaft) = &self.station.escape_shaft else {
-            return actors::ceres::picture::ElevatorAtStart::Unlocked;
+            return actors::shaft::picture::ElevatorAtStart::Unlocked;
         };
         shaft.locked
     }
@@ -664,7 +666,7 @@ impl State {
         enemies: &mut station::Enemies,
         (her, samus): (&mut PlayerReport, &mut player::movement::Samus),
         (inputs, content): (&Inputs, &Content),
-    ) -> Result<Option<actors::ceres::ElevatorLock>, Fault> {
+    ) -> Result<Option<actors::shaft::rotation::ElevatorLock>, Fault> {
         let Some(shaft) = &mut enemies.shaft else {
             return Ok(None);
         };
@@ -679,12 +681,14 @@ impl State {
             return Ok(None);
         };
         let clip = match lock.animation {
-            actors::ceres::ElevatorAnimation::StartStanding => {
+            actors::shaft::rotation::ElevatorAnimation::StartStanding => {
                 player::appearance::StandingClip::Starts {
                     start_slowdown: inputs.liquid.start_slowdown,
                 }
             }
-            actors::ceres::ElevatorAnimation::Preserve => player::appearance::StandingClip::Keeps,
+            actors::shaft::rotation::ElevatorAnimation::Preserve => {
+                player::appearance::StandingClip::Keeps
+            }
         };
         let reach = player::appearance::ElevatorReach {
             side: lock.standing,
@@ -799,7 +803,7 @@ impl State {
     }
     fn shaft_outputs(
         &mut self,
-        turn: Option<actors::ceres::OverlayTurn>,
+        turn: Option<actors::shaft::overlay::OverlayTurn>,
         doors: &rooms::doors::Report,
         admitted: &Admitted,
     ) -> Result<Option<sound::Offer>, Fault> {
@@ -862,7 +866,7 @@ impl State {
         }
         if let Some(placing) = ridley {
             self.meet_the_boss(placing, content, rules);
-            let actors::ceres::ShakeStop = placing.shake;
+            let actors::bosses::ridley::ShakeStop = placing.shake;
             quake::stop(&mut quake);
         }
         quake
@@ -873,7 +877,7 @@ impl State {
         moved: &mut player::movement::Samus,
         report: &rooms::doors::Report,
         rules: &Rules,
-    ) -> actors::ceres::PadAndCover {
+    ) -> actors::shaft::pad::PadAndCover {
         play::passage_pad(report, self.station.pad_and_cover, |_| {
             self.station.pad(moved, rules)
         })

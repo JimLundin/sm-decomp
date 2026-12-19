@@ -1,4 +1,6 @@
-use actors::ceres::{BodyColours, Boss, EyeColours, FadeSets, GetawayContent, RidleyContent};
+use actors::bosses::Boss;
+use actors::bosses::ridley::getaway::GetawayContent;
+use actors::bosses::ridley::waking::{BodyColours, EyeColours, FadeSets, RidleyContent};
 use data::assets::actors::CeresRidleyColours;
 use data::assets::art::Colour;
 use render::SeenColours;
@@ -35,8 +37,8 @@ pub fn content(
 
 fn flyby_content(
     art: &data::assets::ridley_flyby::Flyby,
-) -> Result<actors::ceres::FlybyContent, ColourFault> {
-    use actors::ceres::{FlybyContent, FlybyFrame, FlybyPath, FlybyZoom};
+) -> Result<actors::bosses::ridley::flyby::FlybyContent, ColourFault> {
+    use actors::bosses::ridley::flyby::{FlybyContent, FlybyFrame, FlybyPath, FlybyZoom};
     let frame = |picture: &data::assets::ridley_flyby::PathPicture| {
         Ok(FlybyFrame {
             shift: picture.shift,
@@ -53,13 +55,13 @@ fn flyby_content(
         },
         body_shades: art.body,
         baby_looks: enum_map::enum_map! {
-            actors::ceres::FlybyBabyLook::First => types::Picture::default(),
-            actors::ceres::FlybyBabyLook::Middle => second,
-            actors::ceres::FlybyBabyLook::Third => third,
+            actors::bosses::ridley::flyby::FlybyBabyLook::First => types::Picture::default(),
+            actors::bosses::ridley::flyby::FlybyBabyLook::Middle => second,
+            actors::bosses::ridley::flyby::FlybyBabyLook::Third => third,
         },
         wing_looks: enum_map::enum_map! {
-            actors::ceres::ceres_getaway::FlybyWingBeat::First => types::Picture::default(),
-            actors::ceres::ceres_getaway::FlybyWingBeat::Second => second,
+            actors::bosses::ridley::getaway::progress::FlybyWingBeat::First => types::Picture::default(),
+            actors::bosses::ridley::getaway::progress::FlybyWingBeat::Second => second,
         },
     })
 }

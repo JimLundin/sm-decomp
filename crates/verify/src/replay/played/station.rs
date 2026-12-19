@@ -4,10 +4,10 @@ use game::production::played;
 
 pub(crate) fn seed(
     wram: &[u8],
-    doors: Vec<actors::ceres::CeresDoor>,
-    stage: actors::ceres::Stage,
+    doors: Vec<actors::door::CeresDoor>,
+    stage: actors::population::stage::Stage,
 ) -> Result<played::station::State, Outcome> {
-    use actors::ceres::{HeadActor, RoomActor, StationActor, StationActors};
+    use actors::population::roster::{HeadActor, RoomActor, StationActor, StationActors};
     let door_slots = if doors.is_empty() {
         Vec::new()
     } else {

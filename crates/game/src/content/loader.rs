@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
-use actors::ceres::CeresEntry;
-use actors::ceres::{CeresOwners, PopulationColourSets, RidleyRoomColours};
+use actors::population::entry::CeresEntry;
+use actors::population::placing::{CeresOwners, PopulationColourSets, RidleyRoomColours};
 use actors::{ActorFamily, PopulationEntry, Species};
 use data::assets::Rooms;
 use data::assets::actors::{Actors, FLYBY_TILE_ROW, GETAWAY_WALLS_TILE_ROW, SpriteRow};

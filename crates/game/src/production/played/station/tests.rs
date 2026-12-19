@@ -2,9 +2,11 @@ use super::{PopulationScope, Running};
 use crate::production::played::State;
 use crate::production::played::tests::{content, passing, play, rules, state};
 use crate::production::tests::fixtures;
-use actors::ceres::{
-    CeresDoor, CeresRidley, DoorKind, FlightPhase, Phase, RidleyPhase, Stage, Wait,
-};
+use actors::bosses::ridley::CeresRidley;
+use actors::bosses::ridley::phase::{FlightPhase, RidleyPhase};
+use actors::door::phase::{Phase, Wait};
+use actors::door::{CeresDoor, DoorKind};
+use actors::population::stage::Stage;
 use core::num::Wrapping;
 use effects::quake::{QuakeDirection, QuakeReach};
 use types::{Pair, Parts as _, Side};
@@ -21,7 +23,7 @@ fn flying(phase: FlightPhase, position: Pair<i16>, speed: Pair<i16>) -> CeresRid
             x: Wrapping(speed.x),
             y: Wrapping(speed.y),
         },
-        ..CeresRidley::place(actors::ceres::ceres_progress::RidleyOutcome::Undefeated)
+        ..CeresRidley::place(actors::bosses::ridley::outcome::RidleyOutcome::Undefeated)
             .unwrap()
             .ridley
     }
@@ -32,7 +34,7 @@ fn his_room(ridley: CeresRidley, energy: u16, doors: Vec<CeresDoor>) -> State {
     room.station.ridley = Some(ridley);
     crate::production::played::tests::set_station_head(
         &mut room.station.actors,
-        actors::ceres::HeadActor::Ridley,
+        actors::population::roster::HeadActor::Ridley,
     );
     room.health.energy.whole = types::WholeEnergy::new(energy).unwrap();
     room
@@ -100,7 +102,7 @@ fn his_sideways_shake_reaches_the_rooms_quake() {
 fn a_locked_player_has_no_movement_receipt_but_the_population_runs_once() {
     use crate::production::played::Frame;
     use crate::production::played::tests::{clock, hud_frame, inputs};
-    use actors::ceres::picture::ElevatorAtStart;
+    use actors::shaft::picture::ElevatorAtStart;
     use session::progress::Progress;
 
     let mut room = his_room(
@@ -114,9 +116,9 @@ fn a_locked_player_has_no_movement_receipt_but_the_population_runs_once() {
     );
     let mut shaft = super::shaft::EscapeShaft::place(
         &room.passage.room.entry.view,
-        actors::ceres::ShaftOverlay {
+        actors::shaft::overlay::ShaftOverlay {
             anchor: far_door().position,
-            phase: actors::ceres::ShaftOverlayPhase::Hidden,
+            phase: actors::shaft::overlay::ShaftOverlayPhase::Hidden,
         },
         Vec::new(),
     )
@@ -146,8 +148,9 @@ fn a_locked_player_has_no_movement_receipt_but_the_population_runs_once() {
 
 #[test]
 fn the_shaft_door_reads_the_overlay_bursts_draw() {
-    use actors::ceres::{BurstPoint, BurstWait, RumbleTurns, ShaftOverlayPhase};
-    use actors::ceres::{ShaftOverlay, ShaftRotation, ShaftRotationMode, TiltDirection};
+    use actors::shaft::overlay::ShaftOverlay;
+    use actors::shaft::overlay::{BurstPoint, BurstWait, RumbleTurns, ShaftOverlayPhase};
+    use actors::shaft::rotation::{ShaftRotation, ShaftRotationMode, TiltDirection};
     use types::ceres_shaft::ShaftView;
 
     let door = CeresDoor {
@@ -161,7 +164,7 @@ fn the_shaft_door_reads_the_overlay_bursts_draw() {
     room.station.stage = Stage::Escape;
     crate::production::played::tests::set_station_head(
         &mut room.station.actors,
-        actors::ceres::HeadActor::Overlay,
+        actors::population::roster::HeadActor::Overlay,
     );
     room.station.escape_shaft = Some(super::shaft::EscapeShaft {
         overlay: ShaftOverlay {
@@ -185,7 +188,7 @@ fn the_shaft_door_reads_the_overlay_bursts_draw() {
         vents: Vec::new(),
         actor_clocks: super::shaft::actor_picture::Clocks::placed(0),
         effects: super::shaft::ShaftEffects::default(),
-        locked: actors::ceres::picture::ElevatorAtStart::Unlocked,
+        locked: actors::shaft::picture::ElevatorAtStart::Unlocked,
     });
     let clock = super::super::tests::clock();
     let mut random = clock.random;

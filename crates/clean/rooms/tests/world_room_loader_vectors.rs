@@ -4,8 +4,9 @@ use core::num::Wrapping;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
-use actors::ceres::ceres_progress::CeresDefeat;
-use actors::ceres::{CeresEntry, DoorEntry, VentFacing, VentMount};
+use actors::bosses::ridley::outcome::CeresDefeat;
+use actors::population::entry::{CeresEntry, DoorEntry, VentMount};
+use actors::vent::puff::VentFacing;
 use actors::{
     ActorFamily, ColourRun, FamiliesAnswer, Population, PopulationEntry, PopulationReply, Species,
 };

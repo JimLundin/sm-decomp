@@ -1,6 +1,6 @@
 use std::cmp::Reverse;
 
-use actors::ceres::picture::{
+use actors::shaft::picture::{
     BodyChoice, EffectSlot, ElevatorAtStart, ShaftContribution, ShaftPicture,
     ShaftPictureOpportunity, ShaftPictureOrder, ShaftRoute,
 };

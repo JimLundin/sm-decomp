@@ -2,7 +2,7 @@ use crate::replay::played::rows::Playback;
 
 use super::*;
 use crate::replay::{appearance, movement, ordinary};
-use actors::ceres::ceres_getaway::GetawayState;
+use actors::bosses::ridley::getaway::progress::GetawayState;
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
@@ -36,7 +36,7 @@ fn flyby_restores_both_native_paths_through_the_warning_handoff() {
         let settled_drawing = run.drawing.retained().unwrap();
         assert_eq!(
             settled.station.ridley.unwrap().phase,
-            actors::ceres::RidleyPhase::Getaway(GetawayState::WarningReady)
+            actors::bosses::ridley::phase::RidleyPhase::Getaway(GetawayState::WarningReady)
         );
         for cut in [1157, 1170, 1261, 1262, 1269, 1270] {
             let record = rows.record(cut).unwrap();

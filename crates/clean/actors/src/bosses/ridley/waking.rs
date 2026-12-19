@@ -1,0 +1,108 @@
+use enum_map::EnumMap;
+use render::{Colour, SeenColours};
+
+use crate::bosses::ridley::baby::BabyColours;
+use crate::bosses::ridley::flyby::FlybyContent;
+use crate::bosses::ridley::getaway::GetawayContent;
+
+const EYE_COLOURS: usize = 3;
+const BODY_COLOURS: usize = 11;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct EyeColours(pub [Colour; EYE_COLOURS]);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct BodyColours(pub [Colour; BODY_COLOURS]);
+
+impl BodyColours {
+    pub const BLACK: Self = Self([Colour::BLACK; BODY_COLOURS]);
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct FadeSets<T> {
+    first: T,
+    rest: Vec<T>,
+}
+
+impl<T: Copy> FadeSets<T> {
+    #[must_use]
+    pub fn new(sets: Vec<T>) -> Option<Self> {
+        let mut sets = sets.into_iter();
+        let first = sets.next()?;
+        Some(Self {
+            first,
+            rest: sets.collect(),
+        })
+    }
+
+    #[must_use]
+    pub const fn count(&self) -> usize {
+        self.rest.len().saturating_add(1)
+    }
+
+    #[must_use]
+    pub fn get(&self, place: u16) -> Option<T> {
+        let Some(after_first) = place.checked_sub(1) else {
+            return Some(self.first);
+        };
+        self.rest.get(usize::from(after_first)).copied()
+    }
+
+    #[must_use]
+    pub fn last(&self) -> T {
+        self.rest.last().copied().unwrap_or(self.first)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct RidleyContent {
+    pub baby_sets: EnumMap<BabyColours, SeenColours>,
+    pub eye_steps: FadeSets<EyeColours>,
+    pub body_sets: FadeSets<BodyColours>,
+    pub getaway: GetawayContent,
+    pub flyby: FlybyContent,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(try_from = "u8")]
+pub struct RemainingTurns<const LONGEST: u8>(u8);
+
+impl<const LONGEST: u8> TryFrom<u8> for RemainingTurns<LONGEST> {
+    type Error = &'static str;
+
+    fn try_from(runs: u8) -> Result<Self, Self::Error> {
+        Self::new(runs).ok_or("invalid remaining turns")
+    }
+}
+
+impl<const LONGEST: u8> RemainingTurns<LONGEST> {
+    pub const FULL: Self = Self(LONGEST);
+
+    #[must_use]
+    pub const fn new(runs: u8) -> Option<Self> {
+        if runs <= LONGEST {
+            Some(Self(runs))
+        } else {
+            None
+        }
+    }
+
+    #[must_use]
+    pub const fn runs(self) -> u8 {
+        self.0
+    }
+
+    #[must_use]
+    pub const fn counted_down(self) -> Option<Self> {
+        match self.0.checked_sub(1) {
+            Some(runs) => Some(Self(runs)),
+            None => None,
+        }
+    }
+}
+
+const READY_RUNS: u8 = 4;
+const ROAR_RUNS: u8 = 252;
+
+pub type ReadyWait = RemainingTurns<READY_RUNS>;
+pub type RoarWait = RemainingTurns<ROAR_RUNS>;

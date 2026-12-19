@@ -1,6 +1,6 @@
 use super::{Content, Fault, Rules};
 use crate::production::ridley;
-use actors::ceres::RidleyPlacing;
+use actors::bosses::ridley::RidleyPlacing;
 use hud::{
     CancelButton, ClickContext, Controls, CountdownInputs, CountdownRuns, Dropped, FinishedFrames,
     FrameInputs, FrameOutputs, MiniMapInputs, MovedBy, NewArea, OutOfPlayInputs, PassageDraws,

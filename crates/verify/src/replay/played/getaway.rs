@@ -24,7 +24,7 @@ fn field(wram: &[u8], name: &'static str, offset: u16) -> Result<u16, Outcome> {
 struct Opportunity {
     samus: Inputs,
     getaway: GetawayInputs,
-    doors: Vec<actors::ceres::CeresDoor>,
+    doors: Vec<actors::door::CeresDoor>,
 }
 
 fn input(wram: &[u8], content: &movement::Content) -> Result<Opportunity, Outcome> {

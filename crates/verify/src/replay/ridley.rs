@@ -1,12 +1,21 @@
 use super::{compare::Observation, data_failure, result::Outcome};
 use crate::source::{self, SlotField, WramWord};
-use actors::ceres::{
-    Attack, Baby, BabyFigure, BabyRoutine, CeresRidley, CoastRuns, FidgetFigure, FightWings,
-    FigureLength as _, FlightPhase, FlightTail, GlowFigure, HoverRuns, LagCount, ReadyWait,
-    RidleyLook, RidleyPhase, RidleyWait, RoarFigure, RoarWait, ShownFigure, SwingLag, SwingPace,
-    SwingWay, SwishRuns, TailAngle, TailCurl, TailLength, TailMark, TailSegment, TakeOffFigure,
-    TimedRoarFigure, TimedTakeOffFigure, WingBeat, WingCount,
+use actors::bosses::ridley::CeresRidley;
+use actors::bosses::ridley::baby::{Baby, BabyFigure, BabyRoutine, FidgetFigure, GlowFigure};
+use actors::bosses::ridley::fight::WingBeat;
+use actors::bosses::ridley::fight::wings::{FightWings, WingCount};
+use actors::bosses::ridley::flight::HoverRuns;
+use actors::bosses::ridley::phase::{Attack, CoastRuns, FlightPhase, RidleyPhase};
+use actors::bosses::ridley::roar::{RidleyLook, RoarFigure, TimedRoarFigure};
+use actors::bosses::ridley::sequence::{FigureLength as _, ShownFigure};
+use actors::bosses::ridley::tail::TailCurl;
+use actors::bosses::ridley::tail::flight::{
+    FlightTail, LagCount, SwingLag, SwingPace, SwingWay, SwishRuns, TailAngle, TailLength,
+    TailMark, TailSegment,
 };
+use actors::bosses::ridley::takeoff::{TakeOffFigure, TimedTakeOffFigure};
+use actors::bosses::ridley::wait::RidleyWait;
+use actors::bosses::ridley::waking::{ReadyWait, RoarWait};
 use core::num::{NonZeroU16, Wrapping};
 use enum_map::Enum as _;
 use types::{Pair, Px};
@@ -133,8 +142,8 @@ const fn flyby_holds_body(phase: RidleyPhase) -> bool {
     matches!(
         phase,
         RidleyPhase::Getaway(
-            actors::ceres::ceres_getaway::GetawayState::FlyingPast(_)
-                | actors::ceres::ceres_getaway::GetawayState::WarningReady
+            actors::bosses::ridley::getaway::progress::GetawayState::FlyingPast(_)
+                | actors::bosses::ridley::getaway::progress::GetawayState::WarningReady
         )
     )
 }
@@ -143,11 +152,11 @@ pub(crate) fn seed(wram: &[u8]) -> Result<Option<CeresRidley>, Outcome> {
     Ok(observed(wram)?.map(|(ridley, _)| ridley))
 }
 
-pub(crate) fn clock(wram: &[u8]) -> Result<actors::actor::ActorClock, Outcome> {
+pub(crate) fn clock(wram: &[u8]) -> Result<actors::clock::ActorClock, Outcome> {
     let Some(slot) = slot(wram)? else {
-        return Ok(actors::actor::ActorClock::default());
+        return Ok(actors::clock::ActorClock::default());
     };
-    Ok(actors::actor::ActorClock {
+    Ok(actors::clock::ActorClock {
         count: slot_word(wram, slot, source::ENEMY_FRAME_COUNTER)?,
         shake: slot_word(wram, slot, source::ENEMY_SHAKE_TIMER)?,
     })
@@ -403,7 +412,7 @@ fn phase(wram: &[u8], slot: u16) -> Result<RidleyPhase, Outcome> {
 }
 
 fn getaway(wram: &[u8], code: u16) -> Result<RidleyPhase, Outcome> {
-    use actors::ceres::ceres_getaway::{
+    use actors::bosses::ridley::getaway::progress::{
         FlybyBabyBeat, FlybyBeats, FlybyProgress, FlybyTurn, FlybyWingBeat, GetawayState,
     };
     let get = |offset| {
@@ -553,15 +562,15 @@ fn phase_code(phase: RidleyPhase) -> (i64, u16, u8, u16) {
         RidleyPhase::Retreating => (14, 0, 0, 0),
         RidleyPhase::FakeRetreat => (15, 0, 0, 0),
         RidleyPhase::CoastingAbove(runs) => (16, 0, runs.runs(), 0),
-        RidleyPhase::Getaway(actors::ceres::ceres_getaway::GetawayState::GetawayReady(_)) => {
-            (17, 0, 0, 0)
-        }
-        RidleyPhase::Getaway(actors::ceres::ceres_getaway::GetawayState::FlyingPast(_)) => {
-            (18, 0, 0, 0)
-        }
-        RidleyPhase::Getaway(actors::ceres::ceres_getaway::GetawayState::WarningReady) => {
-            (19, 0, 0, 0)
-        }
+        RidleyPhase::Getaway(
+            actors::bosses::ridley::getaway::progress::GetawayState::GetawayReady(_),
+        ) => (17, 0, 0, 0),
+        RidleyPhase::Getaway(
+            actors::bosses::ridley::getaway::progress::GetawayState::FlyingPast(_),
+        ) => (18, 0, 0, 0),
+        RidleyPhase::Getaway(
+            actors::bosses::ridley::getaway::progress::GetawayState::WarningReady,
+        ) => (19, 0, 0, 0),
     }
 }
 

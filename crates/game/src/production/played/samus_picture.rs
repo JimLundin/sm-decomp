@@ -1,6 +1,6 @@
 use crate::production::played::room_video::RoomVideo;
-use actors::ceres::Stage;
-use actors::ceres::picture::{BodyChoice, ShaftPictureOpportunity, ShaftPictureOrder};
+use actors::population::stage::Stage;
+use actors::shaft::picture::{BodyChoice, ShaftPictureOpportunity, ShaftPictureOrder};
 use player::appearance::{
     BodyDraw, OrdinaryBodyDraw, PassageDrawing, RotatingView, ShaftView, TimedSpecialColour,
 };

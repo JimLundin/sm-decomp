@@ -1,6 +1,8 @@
 use super::{compare::Observation, data_failure, result::Outcome};
 use crate::source::WramWord;
-use actors::ceres::{AlternatingLook, Cover, Pad, PadAndCover, PadWait};
+use actors::shaft::look::AlternatingLook;
+use actors::shaft::pad::wait::PadWait;
+use actors::shaft::pad::{Cover, Pad, PadAndCover};
 use core::num::Wrapping;
 use types::Pair;
 

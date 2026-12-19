@@ -2,8 +2,8 @@ use serde::{Deserialize, Serialize};
 use sound::Offer;
 use types::Hitbox;
 
-use crate::ceres::HerPresence;
 use crate::population::exchange::{FamilyEntry, SupplementaryEntry, SupplementaryRefused};
+use crate::population::roster::HerPresence;
 use crate::shutter::{Shutter, ShutterSlots};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

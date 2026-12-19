@@ -5,8 +5,8 @@ use shared_random::RandomNumber;
 use sound::MusicRequest;
 use types::{Pair, Px};
 
-use crate::ceres::entry::CeresEntry;
 use crate::colour::ColourRun;
+use crate::population::entry::CeresEntry;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Species(pub u16);

@@ -1,10 +1,14 @@
-use actors::ceres::ceres_progress::CeresDefeat;
-use actors::ceres::{
-    CountdownStart, HeadingHold, PositionedGlyph, Stage, StrokeBeat, SubtitleHold, TypingWait,
-    WARNING_GLOW_LOOKS, WarningArtProgress, WarningArtUpdate, WarningColourPair, WarningContent,
-    WarningEffects, WarningEnglishCell, WarningForeground, WarningGlow, WarningInputs,
-    WarningPalette, WarningPhase, WarningSheet, WarningState, WarningStroke, WarningTypingProgress,
+use actors::bosses::ridley::outcome::CeresDefeat;
+use actors::population::stage::Stage;
+use actors::warning::picture::{
+    PositionedGlyph, WarningArtUpdate, WarningColourPair, WarningContent, WarningEnglishCell,
+    WarningForeground, WarningPalette, WarningSheet,
 };
+use actors::warning::state::{
+    HeadingHold, StrokeBeat, SubtitleHold, TypingWait, WARNING_GLOW_LOOKS, WarningArtProgress,
+    WarningGlow, WarningPhase, WarningState, WarningTypingProgress,
+};
+use actors::warning::{CountdownStart, WarningEffects, WarningInputs, WarningStroke};
 use render::Colour;
 use serde::Deserialize;
 use sound::{MusicChange, MusicTrack};
@@ -410,7 +414,7 @@ pub fn run(
     let saved = toml::to_string(&state).unwrap();
     let mut restored = toml::from_str::<WarningState>(&saved).unwrap();
     assert_eq!(restored, state);
-    let effects = actors::ceres::step_warning(&mut restored, inputs, &content);
+    let effects = actors::warning::step_warning(&mut restored, inputs, &content);
     (restored.into(), effects_row(&effects, &content, &names))
 }
 
@@ -436,17 +440,17 @@ pub fn escape_activation_survives_restore() {
         glow_palettes: &glow_palettes(),
     };
     let mut inputs = WarningInputs {
-        mode: actors::ceres::WarningTurnMode::Playing,
-        finished: actors::ceres::GameFrames(0),
-        fade_steps: actors::ceres::FadeSteps::NONE,
+        mode: actors::warning::WarningTurnMode::Playing,
+        finished: actors::population::inputs::GameFrames(0),
+        fade_steps: actors::passage_fade::FadeSteps::NONE,
         language: Language::English,
         foreground: foreground(),
     };
     let mut warning = WarningState::ready();
     let mut activations = Vec::new();
     for frame in 0..150 {
-        inputs.finished = actors::ceres::GameFrames(frame);
-        let effects = actors::ceres::step_warning(&mut warning, inputs, &content);
+        inputs.finished = actors::population::inputs::GameFrames(frame);
+        let effects = actors::warning::step_warning(&mut warning, inputs, &content);
         if let Some(activation) = effects.activation {
             activations.push(activation);
             let saved = toml::to_string(&warning).unwrap();
@@ -482,7 +486,7 @@ pub struct ScheduleVector {
 impl ScheduleVector {
     pub fn check(&self) -> Option<String> {
         let actual = ScheduleAfter {
-            schedule: actors::ceres::warning_schedule(&self.sprites, &self.foreground)
+            schedule: actors::warning::schedule::warning_schedule(&self.sprites, &self.foreground)
                 .into_iter()
                 .map(|run| run.into_iter().cloned().collect())
                 .collect(),

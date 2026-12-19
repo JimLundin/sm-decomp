@@ -1,15 +1,22 @@
 use super::passage::{Passing, Timing};
 use super::{Content, Fault, Rules, ceres_doors, ridley, shaft, warning};
-use actors::actor::{ActorClock, Participation};
-use actors::ceres::ceres_progress::CeresDefeat;
-use actors::ceres::ceres_warning::WarningState;
-use actors::ceres::{
-    ActorsFrame, CeresDoor, CeresRidley, FlybyRequests, FrameStart, HeadActor, Her, HerPresence,
-    Lights, OverlayTurn, OwnTurns, PadAndCover, PlacedWalls, RidleyPlacing, RidleyRun, RidleyTurn,
-    ShownColours, Stage, StationActor, StationActors, StationProgress, Vent, VentOrdinal, VentTurn,
+use actors::bosses::ridley::outcome::CeresDefeat;
+use actors::bosses::ridley::{CeresRidley, RidleyPlacing, RidleyRun};
+use actors::clock::{ActorClock, Participation};
+use actors::door::CeresDoor;
+use actors::population::contact::Her;
+use actors::population::roster::{
+    ActorsFrame, FlybyRequests, FrameStart, HeadActor, HerPresence, OwnTurns, PlacedWalls,
+    RidleyTurn, ShownColours, StationActor, StationActors, StationProgress, VentOrdinal,
     WarningTurn,
 };
+use actors::population::stage::Stage;
+use actors::shaft::lights::Lights;
+use actors::shaft::overlay::OverlayTurn;
+use actors::shaft::pad::PadAndCover;
 use actors::slots::Slot;
+use actors::vent::{Vent, VentTurn};
+use actors::warning::state::WarningState;
 use actors::{PopulationFrame, PopulationScope, take_population_turn};
 pub(super) use play::PopulationHit as Contact;
 use play::{
@@ -81,13 +88,13 @@ impl ActorFault {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Report {
-    pub actor_pass: Option<actors::ceres::ActorsFrame>,
+    pub actor_pass: Option<actors::population::roster::ActorsFrame>,
     pub population_sounds: Vec<sound::Offer>,
     pub attached_ridley_door: Option<core::ops::Range<usize>>,
-    pub ceres_doors: Vec<actors::ceres::Run>,
+    pub ceres_doors: Vec<actors::door::Run>,
     pub lights: Option<Lights>,
-    pub shaft_overlay_placement: Option<actors::ceres::OverlaySpriteUpload>,
-    pub shaft_actors: Option<actors::ceres::OverlayTurn>,
+    pub shaft_overlay_placement: Option<actors::shaft::overlay::OverlaySpriteUpload>,
+    pub shaft_actors: Option<actors::shaft::overlay::OverlayTurn>,
     pub shaft_sound_offer: Option<sound::Offer>,
     pub ridley: Option<RidleyRun>,
     pub warning: Option<warning::Output>,
@@ -167,14 +174,14 @@ impl Running<'_> {
         }
     }
 
-    const fn ridley_passage(self) -> actors::ceres::RidleyPassage {
+    const fn ridley_passage(self) -> actors::bosses::ridley::phase::RidleyPassage {
         match self.presence {
-            PlayerPresence::Ordinary(_) => actors::ceres::RidleyPassage::Clear,
-            PlayerPresence::Passage => actors::ceres::RidleyPassage::UnderWay,
+            PlayerPresence::Ordinary(_) => actors::bosses::ridley::phase::RidleyPassage::Clear,
+            PlayerPresence::Passage => actors::bosses::ridley::phase::RidleyPassage::UnderWay,
         }
     }
 
-    fn warning_mode(self, timing: Timing) -> actors::ceres::WarningTurnMode {
+    fn warning_mode(self, timing: Timing) -> actors::warning::WarningTurnMode {
         (matches!(self.presence, PlayerPresence::Ordinary(_)) && timing.work_begun.began()).into()
     }
 }
@@ -195,7 +202,7 @@ pub(super) struct Enemies {
 
 #[derive(Default)]
 pub(super) struct Deferred {
-    doors: Vec<actors::ceres::Run>,
+    doors: Vec<actors::door::Run>,
     population_sounds: Vec<sound::Offer>,
     lights: Option<Lights>,
     steam_hit: Option<Hit>,
@@ -603,15 +610,15 @@ impl OwnTurns for Turns<'_> {
         };
         let run = match ridley::run(
             ridley,
-            actors::ceres::RidleyFrame {
+            actors::bosses::ridley::RidleyFrame {
                 passage: self.running.ridley_passage(),
-                finished: actors::ceres::GameFrames(self.clock.finished_frames),
-                picture: actors::ceres::FightPictureInputs::LEFT_UNHURT,
+                finished: actors::population::inputs::GameFrames(self.clock.finished_frames),
+                picture: actors::bosses::ridley::fight::picture::FightPictureInputs::LEFT_UNHURT,
             },
             (
                 self.random,
                 self.her(),
-                actors::ceres::Fight {
+                actors::bosses::ridley::flight::Fight {
                     her_energy: self.state.health.energy.whole.get(),
                     hits_taken: 0,
                 },
@@ -632,7 +639,7 @@ impl OwnTurns for Turns<'_> {
     fn warning(&mut self) -> WarningTurn {
         let quiet = WarningTurn {
             defeat: None,
-            glow: actors::ceres::WarningGlowUpdate::Keep,
+            glow: actors::population::roster::WarningGlowUpdate::Keep,
         };
         let station = &self.state.station;
         let state = station.warning.unwrap_or(WarningState::ready());
@@ -726,13 +733,13 @@ impl Turns<'_> {
             self.refuse(Fault::Actor(ActorFault::STATION_STATE));
             return None;
         };
-        actors::ceres::run_vents(vent, camera, her, &self.rules.ceres)
+        actors::vent::run_vents(vent, camera, her, &self.rules.ceres)
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FlybyOutput {
-    pub picture: actors::ceres::GetawayEffects,
+    pub picture: actors::bosses::ridley::flyby::GetawayEffects,
     pub quake: effects::quake::Effects,
 }
 
@@ -795,7 +802,9 @@ impl super::State {
     }
 }
 
-pub(super) const fn placed_walls(backdrop: &actors::ceres::GetawayBackdrop) -> PlacedWalls {
+pub(super) const fn placed_walls(
+    backdrop: &actors::bosses::ridley::getaway::GetawayBackdrop,
+) -> PlacedWalls {
     PlacedWalls {
         left: backdrop.left_wall.door,
         right: backdrop.right_wall.door,

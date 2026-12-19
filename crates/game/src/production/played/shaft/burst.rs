@@ -4,12 +4,12 @@ use crate::intent::{ScreenPoint, SpriteDraw};
 use crate::production::played::Fault;
 use crate::production::played::station::ActorFault;
 use crate::state::video::NmiBatch;
-use actors::ceres::{RumbleBurst, RumbleParticle};
+use actors::shaft::overlay::{RumbleBurst, RumbleParticle};
 use actors::{
-    ceres::picture::{
+    effect::{Burst, BurstKind, EffectClip, EffectClips, EffectSlots},
+    shaft::picture::{
         Displacement, DrawView, FigureId, FigureRequest, PreScrollView, ShaftPictureOrder,
     },
-    effect::{Burst, BurstKind, EffectClip, EffectClips, EffectSlots},
 };
 use data::assets::{
     fingerprint::ContentFingerprint,

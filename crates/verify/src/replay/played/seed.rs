@@ -62,7 +62,7 @@ pub(crate) fn room_picture(
     seed: &oracle_record::FrameRecord,
     video: &mut played::room_video::RoomVideo,
     room: &played::passage::Room,
-    stage: actors::ceres::Stage,
+    stage: actors::population::stage::Stage,
 ) -> Result<(), Outcome> {
     use game::state::video::Scroll;
     use render::level_lines::{BackgroundPicture, FrontAlignment, ShaftAnchor};
@@ -75,7 +75,7 @@ pub(crate) fn room_picture(
         x: core::num::Wrapping(x?),
         y: core::num::Wrapping(y?),
     });
-    let anchor = if stage == actors::ceres::Stage::Escape
+    let anchor = if stage == actors::population::stage::Stage::Escape
         && room.entered_through == Some(world::doorways::FALLING_TILE_TO_ELEVATOR)
     {
         let [x, y] = words([0x0921, 0x0923], "shaft back picture offset");
@@ -133,7 +133,7 @@ pub(crate) fn station_selector(wram: &[u8]) -> Result<types::StationId, Outcome>
 #[derive(Clone)]
 pub(crate) struct Room {
     pub(crate) inputs: Inputs,
-    pub(crate) ceres: actors::ceres::Stage,
+    pub(crate) ceres: actors::population::stage::Stage,
     pub(crate) hud: super::hud::Held,
     pub(crate) map: (hud::Room, types::Area),
     pub(crate) seeded_inside_contents: Option<types::DoorwayId>,
@@ -204,9 +204,9 @@ pub(crate) fn room(
         seeded_inside_contents: inside_contents.map(|seed| seed.passage.door.doorway),
         hud: super::hud::held(seed)?,
         ceres: match word(seed, source::CERES_STATUS)? {
-            0 => actors::ceres::Stage::Calm,
-            1 => actors::ceres::Stage::Getaway,
-            2 => actors::ceres::Stage::Escape,
+            0 => actors::population::stage::Stage::Calm,
+            1 => actors::population::stage::Stage::Getaway,
+            2 => actors::population::stage::Stage::Escape,
             _ => {
                 return Err(Outcome::Unsupported {
                     cut: None,

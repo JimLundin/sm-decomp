@@ -206,7 +206,7 @@ fn actual_fields(
         fields.extend(observations::effects(
             sounds,
             DiscoveryReply::Playing,
-            actors::actor::Participation::Skipped,
+            actors::clock::Participation::Skipped,
         ));
         fields.push(observations::picture(None));
         return Ok(fields);

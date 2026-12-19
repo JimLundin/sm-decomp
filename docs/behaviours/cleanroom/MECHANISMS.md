@@ -176,13 +176,18 @@ own rounds or repair lanes.
 ## Area crate modules
 
 These modules of `actors` and `collision` are a family's or a domain's own, not a shared
-mechanism, so a spec's `Mechanisms:` line doesn't name them. Each family of actors is a module
-of `actors`. `actor` becomes a row of the actor turn when its mechanism spec lands.
+mechanism, so a spec's `Mechanisms:` line doesn't name them. Each family owns its behaviour.
+The population owns placement and turn order.
 
 | Module | What it holds | Its specs |
 | --- | --- | --- |
-| `actors::ceres` | the Ceres station's family: Ridley, the doors, the vents, the overlay, the shaft's rotation, the pad, the lights, the warning and the baby; `ceres::picture`, the return shaft's picture order and composition | boss-ceres-ridley, enemy-interactions |
-| `actors::actor` | the shaft actors' clocks, their turn participation and their drawing visit | enemy-interactions |
+| `actors::bosses::ridley` | Ridley's movement, fight, getaway, the baby he carries and their pictures | boss-ceres-ridley |
+| `actors::door` | sliding doors, the shaft door and the getaway walls | boss-ceres-ridley |
+| `actors::vent` | steam, mounted vents and contact with a puff | boss-ceres-ridley |
+| `actors::shaft` | actor drawing visits, the overlay, rotation, platform, lights and the return shaft's picture order | boss-ceres-ridley, enemy-interactions |
+| `actors::warning` | the escape announcement, its picture and countdown request | boss-ceres-ridley |
+| `actors::passage_fade` | passage brightness as seen by the warning and lights | boss-ceres-ridley |
+| `actors::clock` | frame counts, shake and participation shared by the shaft, Ridley and Discovery | enemy-interactions |
 | `actors::colour` | colour runs for an owner, carried with family placement and Ridley draws | world-room-loader, boss-ceres-ridley |
 | `actors::effect` | the shaft's stationary burst row of actor slots, with clip and lifetime rules | enemy-interactions |
 | `actors::population` | the population a room load hands the families, its families' closed enum and their answer, a reply or `Unsupported`; giving the population clears the old room's actors, all of them; one row per family hands that family its own entries, and the placed actors become `actors`' own State | world-room-loader, boss-ceres-ridley |

@@ -1,16 +1,19 @@
-use actors::actor::{ActorClock, ActorDrawVisit, Participation, ShaftActor};
-use actors::ceres::picture::{
+use actors::clock::{ActorClock, Participation};
+use actors::shaft::overlay::OverlayTurn;
+use actors::shaft::picture::{
     Displacement, DrawView, FigureId, FigureRequest, PreScrollView, RoomPoint,
 };
-use actors::ceres::{MountedVent, MountedVentParticipation, OverlayTurn, PuffFigure, VentFacing};
+use actors::shaft::{ActorDrawVisit, ShaftActor};
 use actors::slots::Slot;
+use actors::vent::puff::{PuffFigure, VentFacing};
+use actors::vent::{MountedVent, MountedVentParticipation};
 use effects::quake::ActorShake;
 use serde::{Deserialize, Serialize};
 use types::{Pair, Px};
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct VentClock {
-    pub(super) clock: actors::actor::ActorClock,
+    pub(super) clock: actors::clock::ActorClock,
 }
 
 impl VentClock {
@@ -101,7 +104,7 @@ fn vent_picture(
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Clocks {
-    pub(super) overlay: actors::actor::ActorClock,
+    pub(super) overlay: actors::clock::ActorClock,
     pub vents: Vec<VentClock>,
 }
 

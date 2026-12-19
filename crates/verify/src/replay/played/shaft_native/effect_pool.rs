@@ -1,8 +1,8 @@
 use super::word;
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
 use actors::{
-    ceres::picture::RoomPoint,
     effect::{Burst, BurstKind, EffectSlots},
+    shaft::picture::RoomPoint,
 };
 use core::num::NonZeroU16;
 #[cfg(test)]

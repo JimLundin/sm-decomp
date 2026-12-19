@@ -73,7 +73,7 @@ fn reference_rules() -> played::Rules {
         doors: rooms::doors::Rules::default(),
         health: player::health::HealthRules::REFERENCE,
         hud: ::hud::Rules::reference(),
-        ceres: actors::ceres::Rules::default(),
+        ceres: actors::population::rules::Rules::default(),
         arrival: scenes::arrival::Rules::REFERENCE,
     }
 }
