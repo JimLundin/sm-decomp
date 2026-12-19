@@ -2,14 +2,15 @@
 use core::convert::Infallible;
 use core::num::Wrapping;
 use player::movement::{
-    DrawnJumpHistory, FrameBefore, JumpButton, JumpHeld, MovementFrame, MovementRules, Samus,
-    TravelledDistances,
+    Direction, DrawnJumpHistory, FrameBefore, Getaway, JumpButton, JumpHeld, MovementFrame,
+    MovementRules, Samus, TravelDistance, TravelledDistances,
 };
-use player::pose::{Body, LandedFrom, Pose, Sprite};
+use player::pose::{Action, Body, LandedFrom, Pose, Sprite};
 use serde::{Deserialize, Serialize};
 use types::weapons::FiringDirection;
 use types::{
-    Block, Buttons, Cell, Hitbox, Pair, Parity, Radius, Set, Span, SpanWay, Way, World, button,
+    Block, Buttons, Cell, Hitbox, Pair, Parity, Radius, Set, Side, Span, SpanWay, Way, World,
+    button,
 };
 
 struct Content {
@@ -85,7 +86,7 @@ fn complete_ordinary_call_and_publication_lifetimes() {
         cinematic: player::movement::MovementCinematic::Inactive,
         pad: button::RIGHT,
         pressed: button::RIGHT,
-        items: Set::default(),
+        items: Set::default().into(),
         spin_turn: player::appearance::SpinTurn::NotFarEnough,
         animation_ends: None,
         elevator: player::movement::ElevatorMotion::Held,
@@ -174,10 +175,6 @@ fn standing(jump_held: JumpHeld) -> Samus {
 
 #[test]
 fn first_ordinary_cut_after_the_getaway_releases() {
-    use player::movement::{Direction, Getaway, TravelDistance};
-    use player::pose::Action;
-    use types::Side;
-
     let content = Content::imported();
     let mut body = |pose| content.body(pose);
     let frame = MovementFrame {
@@ -188,7 +185,7 @@ fn first_ordinary_cut_after_the_getaway_releases() {
         cinematic: player::movement::MovementCinematic::Inactive,
         pad: button::RIGHT,
         pressed: Buttons(0),
-        items: Set::default(),
+        items: Set::default().into(),
         spin_turn: player::appearance::SpinTurn::NotFarEnough,
         elevator: player::movement::ElevatorMotion::Held,
         parity: Parity::Even,
@@ -412,7 +409,7 @@ fn an_active_frame_after_a_passage_counts_against_the_last_draw() {
             cinematic: player::movement::MovementCinematic::Inactive,
             pad: case.pad,
             pressed: case.pressed,
-            items: Set::default(),
+            items: Set::default().into(),
             spin_turn: player::appearance::SpinTurn::NotFarEnough,
             animation_ends: None,
             elevator: player::movement::ElevatorMotion::Held,
@@ -462,7 +459,7 @@ fn a_passage_then_an_active_frame_keep_one_history() {
         cinematic: player::movement::MovementCinematic::Inactive,
         pad: button::JUMP,
         pressed: Buttons(0),
-        items: Set::default(),
+        items: Set::default().into(),
         spin_turn: player::appearance::SpinTurn::NotFarEnough,
         animation_ends: None,
         elevator: player::movement::ElevatorMotion::Held,

@@ -19,13 +19,14 @@ use player::appearance::{
     AppearanceState, BoostStage, Branch, CannonDelay, Charge, ChargeGlowPosition, Clip,
     ClipSlowdown, ColourSequences, Control, Dash, Figure, FrameOutputs, FramePart, Frames, Hold,
     HurtCount, Inputs, Instruction, Laps, LapsLeft, Liquid, MissingClip, MoveEvent, Pace, Paces,
-    PaletteOpportunity, Playhead, PulseColours, ShownFrames, Sound, SoundsWaiting, Step,
+    PaletteOpportunity, Playhead, PulseColours, Reading, ShownFrames, Sound, SoundsWaiting, Step,
     VisorDelay, VisorStep, update,
 };
 use player::pose::{Action, ClipEnd, Gun, Legs, Sprite};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde::de::value::{Error, StrDeserializer};
+use types::suit::Suit;
 use types::{Fixed, Item, Set, WholeEnergy};
 use types::{fixed, set_of};
 
@@ -466,6 +467,24 @@ fn named<T: DeserializeOwned>(name: &str) -> T {
     member
 }
 
+const UNAVAILABLE: &str = "Unavailable";
+
+fn reading<T: DeserializeOwned>(name: &str) -> Reading<T> {
+    if name == UNAVAILABLE {
+        Reading::Unreadable
+    } else {
+        Reading::Read(named(name))
+    }
+}
+
+fn suit_reading(name: Option<&str>) -> Reading<Suit> {
+    match name {
+        Some(UNAVAILABLE) => Reading::Unreadable,
+        Some(name) => Reading::Read(named(name)),
+        None => Reading::Read(Suit::Power),
+    }
+}
+
 fn action(name: &str) -> Action {
     let Some((variant, held)) = name.strip_suffix(')').and_then(|rest| rest.split_once('(')) else {
         return named(name);
@@ -843,7 +862,7 @@ fn inputs(given: &VectorInputs) -> Inputs {
         heading_down: given.heading_down,
         vertical_speed: vertical_speed(&given.vertical_speed),
         energy: whole_energy(given.energy),
-        items,
+        items: items.into(),
         liquid: Liquid {
             step_slowdown: slowdown(given.step_slowdown),
             start_slowdown: slowdown(given.start_slowdown),

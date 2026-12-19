@@ -1,6 +1,7 @@
 use crate::appearance::clip::{BoostStage, Clip, Frames};
+use crate::equipment::Spin;
 use crate::pose::Action;
-use types::{Item, QueueAllowance, Set};
+use types::QueueAllowance;
 
 use crate::appearance::inputs::{Activity, Charge, Figure, Inputs};
 use crate::appearance::state::{Animation, Playhead};
@@ -65,32 +66,11 @@ impl Sound {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Spin {
-    Plain,
-    SpaceJump,
-    ScrewAttack,
-}
-
-impl Spin {
-    #[must_use]
-    pub fn of(items: &Set<Item>) -> Self {
-        if items[Item::ScrewAttack] {
-            Self::ScrewAttack
-        } else if items[Item::SpaceJump] {
-            Self::SpaceJump
-        } else {
-            Self::Plain
-        }
-    }
-
-    #[must_use]
-    pub const fn sound(self) -> Sound {
-        match self {
-            Self::Plain => Sound::PlainSpin,
-            Self::SpaceJump => Sound::SpaceJump,
-            Self::ScrewAttack => Sound::ScrewAttack,
-        }
+pub const fn spin_sound(spin: Spin) -> Sound {
+    match spin {
+        Spin::Plain => Sound::PlainSpin,
+        Spin::SpaceJump => Sound::SpaceJump,
+        Spin::ScrewAttack => Sound::ScrewAttack,
     }
 }
 
@@ -136,13 +116,13 @@ pub fn spin_start(inputs: &Inputs) -> Option<Sound> {
         return None;
     }
     let already_spinning = from.pose.action.spins();
-    let spin = Spin::of(&inputs.items);
+    let spin = inputs.items.spin();
     let quiet = match spin {
         Spin::SpaceJump => false,
         Spin::ScrewAttack => already_spinning,
         Spin::Plain => already_spinning || inputs.activities[Activity::Cinematic],
     };
-    if quiet { None } else { Some(spin.sound()) }
+    if quiet { None } else { Some(spin_sound(spin)) }
 }
 
 #[must_use]

@@ -2,16 +2,17 @@ use enum_map::EnumMap;
 use player::appearance::{
     AppearanceFrame, AppearanceRules, AppearanceState, Figure, FrameOutputs, FramePart,
     GrappleActivity, HurtCount, MoveEvent, PaletteObservations, PaletteOpportunity, PulseColours,
-    PulseObservations, PulseOutcome, Pulsed, Reading, RoomColours, Suit, Unrecognized,
+    PulseObservations, PulseOutcome, Pulsed, Reading, RoomColours, Unrecognized,
 };
 use player::pose::{Action, Aim, Body, Gun, Legs, Pose, Sprite, Turn};
 use render::{Colour, RowColours};
 use serde::Deserialize;
-use types::{Facing, Set, WholeEnergy};
+use types::suit::Suit;
+use types::{Facing, QueueAllowance, Set, WholeEnergy};
 
 use super::{
     Library, VectorContent, VectorInputs, action, asked, frame, named, play, read_file, sounds,
-    untouched, whole_energy,
+    suit_reading, untouched, whole_energy,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -40,6 +41,8 @@ pub struct HurtVector {
     #[serde(default)]
     items: Vec<String>,
     grapple: Option<GrappleActivity>,
+    completed_suit: Option<String>,
+    pulse_suit: Option<String>,
     #[serde(default)]
     unavailable: Vec<Unavailable>,
     #[serde(default)]
@@ -50,7 +53,6 @@ pub struct HurtVector {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum Unavailable {
-    Suit,
     Grapple,
     RoomColours,
     Levels,
@@ -92,6 +94,7 @@ struct After {
     count: u8,
     row: Fixture,
     sounds: Vec<String>,
+    allowances: Option<Vec<QueueAllowance>>,
 }
 
 #[derive(Deserialize)]
@@ -123,9 +126,18 @@ enum Fixture {
     Hurt,
     Suit,
     Grey,
+    Varia,
+    Gravity,
 }
 
-const FIXTURES: [Fixture; 4] = [Fixture::Before, Fixture::Hurt, Fixture::Suit, Fixture::Grey];
+const FIXTURES: [Fixture; 6] = [
+    Fixture::Before,
+    Fixture::Hurt,
+    Fixture::Suit,
+    Fixture::Grey,
+    Fixture::Varia,
+    Fixture::Gravity,
+];
 
 const fn red_level(fixture: Fixture) -> u16 {
     match fixture {
@@ -133,10 +145,10 @@ const fn red_level(fixture: Fixture) -> u16 {
         Fixture::Hurt => 2,
         Fixture::Suit => 3,
         Fixture::Grey => 4,
+        Fixture::Varia => 5,
+        Fixture::Gravity => 6,
     }
 }
-
-const OTHER_SUITS: [u16; 2] = [5, 6];
 
 fn row(red: u16) -> RowColours {
     RowColours(std::array::from_fn(|slot| {
@@ -146,13 +158,12 @@ fn row(red: u16) -> RowColours {
 }
 
 pub fn invented_pulse_colours() -> PulseColours {
-    let [varia, gravity] = OTHER_SUITS.map(row);
     PulseColours {
         hurt: row(red_level(Fixture::Hurt)),
         suits: EnumMap::from_fn(|suit| match suit {
             Suit::Power => row(red_level(Fixture::Suit)),
-            Suit::Varia => varia,
-            Suit::Gravity => gravity,
+            Suit::Varia => row(red_level(Fixture::Varia)),
+            Suit::Gravity => row(red_level(Fixture::Gravity)),
         }),
         cinematic_grey: row(red_level(Fixture::Grey)),
     }
@@ -188,7 +199,7 @@ const READ_POSE: &str = "Upright Running Right Forward";
 
 const MOVING_CLIP: &str = "stand";
 
-fn reading<T>(value: T, fact: Unavailable, unavailable: &[Unavailable]) -> Reading<T> {
+fn observed<T>(value: T, fact: Unavailable, unavailable: &[Unavailable]) -> Reading<T> {
     if unavailable.contains(&fact) {
         Reading::Unreadable
     } else {
@@ -196,15 +207,20 @@ fn reading<T>(value: T, fact: Unavailable, unavailable: &[Unavailable]) -> Readi
     }
 }
 
-fn observations(grapple: GrappleActivity, unavailable: &[Unavailable]) -> PaletteOpportunity {
+fn observations(
+    (completed_suit, pulse_suit): (Option<&str>, Option<&str>),
+    grapple: GrappleActivity,
+    unavailable: &[Unavailable],
+) -> PaletteOpportunity {
     PaletteOpportunity::Observed(PaletteObservations {
+        completed_suit: suit_reading(completed_suit),
         pulse: PulseObservations {
-            suit: reading(Suit::Power, Unavailable::Suit, unavailable),
-            grapple: reading(grapple, Unavailable::Grapple, unavailable),
+            suit: suit_reading(pulse_suit),
+            grapple: observed(grapple, Unavailable::Grapple, unavailable),
         },
-        room_colours: reading(RoomColours::Standard, Unavailable::RoomColours, unavailable),
-        levels: reading(Set::default(), Unavailable::Levels, unavailable),
-        effects: reading(Set::default(), Unavailable::Effects, unavailable),
+        room_colours: observed(RoomColours::Standard, Unavailable::RoomColours, unavailable),
+        levels: observed(Set::default(), Unavailable::Levels, unavailable),
+        effects: observed(Set::default(), Unavailable::Effects, unavailable),
     })
 }
 
@@ -300,7 +316,14 @@ fn run(vector: &HurtVector, library: &Library) {
         id,
         &vector.parts,
         hurt_inputs(&given, figure, vector.push_started),
-        observations(grapple, &vector.unavailable),
+        observations(
+            (
+                vector.completed_suit.as_deref(),
+                vector.pulse_suit.as_deref(),
+            ),
+            grapple,
+            &vector.unavailable,
+        ),
     );
     let content = hurt_content(figure, library);
     let (after, outputs) = play(before, &frame, &content, &AppearanceRules::VANILLA);
@@ -334,6 +357,10 @@ fn run(vector: &HurtVector, library: &Library) {
         sounds(&vector.after.sounds),
         "{id}: expected, in order, what the speaker plays as `after` lists it"
     );
+    if let Some(allowances) = &vector.after.allowances {
+        let actual: Vec<_> = outputs.sounds.iter().map(|offer| offer.allowance).collect();
+        assert_eq!(&actual, allowances, "{id}: expected the offers' allowances");
+    }
     assert_eq!(outputs.contact, None, "{id}: expected no graphical contact");
     let outcome = if vector.parts.contains(&HurtPart::Palette) {
         Some(vector.outcome.expected())
@@ -363,7 +390,7 @@ fn run_drawn(vector: &DrawnEnergyVector, library: &Library) {
         id,
         &vector.parts,
         hurt_inputs(&given, figure, vector.push_started),
-        observations(GrappleActivity::Dormant, &[]),
+        observations((None, None), GrappleActivity::Dormant, &[]),
     );
     let content = hurt_content(figure, library);
     let (after, _) = play(before, &frame, &content, &AppearanceRules::VANILLA);

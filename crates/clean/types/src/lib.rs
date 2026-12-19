@@ -16,6 +16,7 @@ pub mod program;
 pub mod quake;
 pub mod room_cell;
 pub mod save_files;
+pub mod suit;
 pub mod supplies;
 pub mod weapons;
 

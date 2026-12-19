@@ -346,7 +346,7 @@ fn running_right() -> PlayerFrame {
     PlayerFrame {
         held: types::button::RIGHT,
         pressed: Buttons::default(),
-        items: Set::default(),
+        items: Set::default().into(),
         parity: types::Parity::Even,
         liquid: Liquid::NONE,
         sounds_waiting: SoundsWaiting::new(0).expect("expected 0 sounds waiting in range"),

@@ -49,7 +49,7 @@ pub use hurt::{PulseOutcome, Pulsed};
 pub use inputs::{
     Activity, AppearanceContent, ButtonHold, Charge, Dash, DashDuringMoves, DashEnd, DashReport,
     DashStart, DrawVerticalHeading, Figure, GrappleActivity, Inputs, Liquid, MissingClip,
-    MoveEvent, PulseColours, SoundsWaiting, Submersion, Suit,
+    MoveEvent, PulseColours, SoundsWaiting, Submersion,
 };
 pub use passage::{PassageBodies, PassageDrawing};
 pub use placement::StandingPlacement;

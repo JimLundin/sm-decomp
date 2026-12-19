@@ -2,9 +2,10 @@ use crate::pose::{Action, Body, LandedFrom, Part, PoseSet, Turn};
 use enum_map::Enum;
 use serde::{Deserialize, Serialize};
 use types::bounded::Bounded;
+use types::suit::Suit;
 use types::{Item, Set, bounded_quantity};
 
-use crate::appearance::inputs::{Figure, GrappleActivity, Inputs, Suit};
+use crate::appearance::inputs::{Figure, GrappleActivity, Inputs};
 
 const MOST_HURT_COUNT: u16 = 59;
 
@@ -158,6 +159,7 @@ pub struct PulseObservations {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PaletteObservations {
+    pub completed_suit: Reading<Suit>,
     pub pulse: PulseObservations,
     pub room_colours: Reading<RoomColours>,
     pub levels: Reading<Set<LiquidLevel>>,
@@ -171,7 +173,7 @@ impl PaletteObservations {
         items: &Set<Item>,
         hurt: HurtCount,
     ) -> Result<bool, Unrecognized> {
-        let suit = self.pulse.suit.read()?;
+        let suit = self.completed_suit.read()?;
         let grapple = self.pulse.grapple.read()?;
         let room_colours = self.room_colours.read()?;
         let levels = self.levels.read()?;
@@ -213,7 +215,7 @@ pub fn ordinary_dry_colours(
     let PaletteOpportunity::Observed(observed) = opportunity else {
         return (sequences, None);
     };
-    match observed.admit_ordinary_reset(inputs.figure_after, &inputs.items, hurt) {
+    match observed.admit_ordinary_reset(inputs.figure_after, inputs.items.switched_on(), hurt) {
         Ok(true) => (ORDINARY_READY, Some(Ok(DryColourReset::Applied))),
         Ok(false) => (sequences, Some(Ok(DryColourReset::Refused))),
         Err(unrecognized) => (sequences, Some(Err(unrecognized))),

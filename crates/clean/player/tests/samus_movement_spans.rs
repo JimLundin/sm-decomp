@@ -72,7 +72,7 @@ fn first_step(room: &SolidRoom) -> Result<Outcome, Unmoved<Overread>> {
         cinematic: player::movement::MovementCinematic::Inactive,
         pad: Buttons(0),
         pressed: Buttons(0),
-        items: Set::default(),
+        items: Set::default().into(),
         spin_turn: player::appearance::SpinTurn::NotFarEnough,
         animation_ends: None,
         elevator: player::movement::ElevatorMotion::Held,

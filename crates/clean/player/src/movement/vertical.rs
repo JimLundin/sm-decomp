@@ -96,7 +96,8 @@ impl Vertical {
     }
 
     pub(crate) fn jump(&mut self, dash: Fixed, t: &MovementTurn<impl World>) {
-        self.rise(t.rules.rise_speed(t.rules.jump, &t.frame.items, dash));
+        let items = t.frame.items.switched_on();
+        self.rise(t.rules.rise_speed(t.rules.jump, items, dash));
     }
 
     pub(crate) const fn fall_from_rest(&mut self) {
@@ -145,7 +146,7 @@ impl Vertical {
         if self.phase == Phase::Falling
             && doing == Doing::Spinning
             && f.pressed.any(JUMP)
-            && f.items[Item::SpaceJump]
+            && f.items.switched_on()[Item::SpaceJump]
             && r.space_jump.contains(&self.speed.to_8_8().0)
         {
             self.jump(dash, t);
@@ -274,8 +275,9 @@ impl Vertical {
 
     pub(crate) fn meet(&mut self, contact: Contact, dash: Fixed, t: &MovementTurn<impl World>) {
         let r = t.rules;
+        let items = t.frame.items.switched_on();
         match contact {
-            Contact::WallKick => self.rise(r.rise_speed(r.wall_jump, &t.frame.items, dash)),
+            Contact::WallKick => self.rise(r.rise_speed(r.wall_jump, items, dash)),
             Contact::Hop => {
                 self.jump(dash, t);
                 self.bounces = Bounces::None;

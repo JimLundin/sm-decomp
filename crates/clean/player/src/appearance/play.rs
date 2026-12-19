@@ -6,8 +6,9 @@ use types::Item;
 use crate::appearance::inputs::{ButtonHold, Inputs, Submersion};
 use crate::appearance::rules::AppearanceRules;
 use crate::appearance::run::{boosting_lap_stage, hold_on, next_stage, stride};
-use crate::appearance::sounds::{Sound, Spin};
+use crate::appearance::sounds::{Sound, spin_sound};
 use crate::appearance::state::{Animation, LapsLeft, Playhead, RunDown};
+use crate::equipment::Spin;
 
 pub struct ClipPlay<'a> {
     pub inputs: &'a Inputs,
@@ -47,7 +48,7 @@ impl ClipPlay<'_> {
         at: Step,
         control: Control,
     ) -> (Animation, Option<Sound>) {
-        if !self.inputs.items[Item::SpeedBooster] {
+        if !self.inputs.items.switched_on()[Item::SpeedBooster] {
             let playhead = self.lap_start(&self.paces.plain);
             return (animation.with_playhead(playhead), None);
         }
@@ -114,13 +115,13 @@ impl ClipPlay<'_> {
         let spin = if self.inputs.liquid.submerged == Submersion::Submerged {
             Spin::Plain
         } else {
-            Spin::of(&self.inputs.items)
+            self.inputs.items.spin()
         };
         let to = match spin {
             Spin::Plain => branch.spin,
             Spin::SpaceJump => branch.space_jump,
             Spin::ScrewAttack => branch.screw_attack,
         };
-        (to, spin.sound())
+        (to, spin_sound(spin))
     }
 }

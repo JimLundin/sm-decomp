@@ -3,16 +3,17 @@ use std::collections::BTreeMap;
 use player::appearance::{
     AppearanceFrame, AppearanceRules, AppearanceState, CannonDelay, ChargeGlowPosition,
     ColourEffect, ColourSequences, DryColourOutcome, DryColourReset, FrameOutputs, HurtCount,
-    LiquidLevel, PaletteObservations, PaletteOpportunity, PulseObservations, Reading, Suit,
-    Unrecognized, VisorDelay, VisorStep, update,
+    LiquidLevel, PaletteObservations, PaletteOpportunity, PulseObservations, Reading, Unrecognized,
+    VisorDelay, VisorStep, update,
 };
 use player::pose::Action;
 use render::{Colour, PALETTE_SLOTS, Palette, Palettes};
-use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use types::Set;
 
-use super::{Library, VectorInputs, animation, frame, initialized, named, read_file};
+use super::{
+    Library, VectorInputs, animation, frame, initialized, read_file, reading, suit_reading,
+};
 
 const LEVELS: u16 = 32;
 
@@ -156,7 +157,8 @@ fn boundary_case(history: &History, replacement: &ObservationChanges) -> VectorI
 struct ObservationChanges {
     pose_after: Option<String>,
     items: Option<Vec<String>>,
-    suit: Option<Suit>,
+    completed_suit: Option<String>,
+    pulse_suit: Option<String>,
     room_colours: Option<String>,
     water_present: Option<super::Presence>,
     lava_present: Option<super::Presence>,
@@ -173,7 +175,8 @@ struct ObservationChanges {
 #[serde(deny_unknown_fields)]
 #[derive(Clone)]
 struct Observations {
-    suit: Suit,
+    completed_suit: String,
+    pulse_suit: Option<String>,
     room_colours: String,
     water_present: super::Presence,
     lava_present: super::Presence,
@@ -184,16 +187,6 @@ struct Observations {
     special_colours: super::Presence,
     speed_glow: super::Presence,
     hit_colour_pulse: super::Presence,
-}
-
-const UNAVAILABLE: &str = "Unavailable";
-
-fn reading<T: DeserializeOwned>(name: &str) -> Reading<T> {
-    if name == UNAVAILABLE {
-        Reading::Unreadable
-    } else {
-        Reading::Read(named(name))
-    }
 }
 
 impl Observations {
@@ -207,8 +200,11 @@ impl Observations {
                 )*
             };
         }
+        if let Some(suit) = &changes.pulse_suit {
+            self.pulse_suit = Some(suit.clone());
+        }
         replace!(
-            suit,
+            completed_suit,
             room_colours,
             water_present,
             lava_present,
@@ -225,8 +221,9 @@ impl Observations {
 
     fn opportunity(&self) -> PaletteOpportunity {
         PaletteOpportunity::Observed(PaletteObservations {
+            completed_suit: reading(&self.completed_suit),
             pulse: PulseObservations {
-                suit: Reading::Read(self.suit),
+                suit: suit_reading(self.pulse_suit.as_deref()),
                 grapple: reading(&self.grapple),
             },
             room_colours: reading(&self.room_colours),

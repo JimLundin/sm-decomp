@@ -3,6 +3,7 @@ use crate::appearance::{
     AppearanceState, Charge, DustDrawing, DustPlacement, ElevatorReach, Figure, GraphicalContact,
     Inputs, Liquid, MissingClip, PulseObservations, RotatingView, SoundOffer, SoundsWaiting,
 };
+use crate::equipment::Equipment;
 use crate::movement::{
     Getaway, GetawaySlowdown, JumpButton, MovementFrame, MovementRules, Outcome, Refused, Samus,
     TravelledDistances, UnknownPose, Unmoved,
@@ -14,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use types::item_controls::ItemControlOutcome;
 use types::weapons::FiringDirection;
 use types::{
-    Buttons, Facing, Fixed, Hit, Item, Pair, Parity, Parts, Position, PushFrames, Px, Radius, Set,
+    Buttons, Facing, Fixed, Hit, Pair, Parity, Parts, Position, PushFrames, Px, Radius, Set,
     WholeEnergy, World,
 };
 
@@ -51,7 +52,7 @@ impl<P, A> Copy for PlayerContent<'_, P, A> {}
 pub struct PlayerFrame {
     pub held: Buttons,
     pub pressed: Buttons,
-    pub items: Set<Item>,
+    pub items: Equipment,
     pub parity: Parity,
     pub liquid: Liquid,
     pub sounds_waiting: SoundsWaiting,
