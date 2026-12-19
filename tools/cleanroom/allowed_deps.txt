@@ -21,3 +21,5 @@ serde normal,dev derive
 serde-big-array normal,dev -
 # The vector files' format.
 toml dev -
+# SHA-256 pins for save-files vector tests.
+sha2 dev -

@@ -377,6 +377,7 @@ version = "0.1.0"
 dependencies = [
  "enum-map",
  "serde",
+ "sha2",
  "toml",
  "types",
  "vector_file",
