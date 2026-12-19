@@ -104,7 +104,7 @@ impl Run<'_> {
             admitted: played::passage::Admitted {
                 contents: rooms::doors::ContentsProgress::BeforeSet,
                 enemy_tiles: played::passage::EnemyTileTransfer::Waiting,
-                shaft_background: played::room_tiles::ShaftBackground::Pending,
+                shaft_background: played::ShaftBackground::Pending,
                 shaft_raster: played::passage::ShaftRaster::Pending,
                 room_hdma: played::passage::RoomHdma::Hold,
                 audio: played::passage::PassageAudio {

@@ -97,7 +97,7 @@ impl State {
                 play_time,
                 saved_clock_picture: super::clock_picture::ClockPicture::default(),
                 shaft_sound: sound::RumbleSender::ready(sound::Sounds::Enabled),
-                room_tiles: super::room_tiles::ShaftBackground::Pending,
+                room_tiles: super::ShaftBackground::Pending,
                 samus,
                 camera: Camera::initialise(
                     ViewPosition(whole(start.view)),

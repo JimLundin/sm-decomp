@@ -175,7 +175,7 @@ fn passing(start: Readiness, work_done: rooms::doors::PassageWork) -> passage::P
         admitted: passage::Admitted {
             contents: rooms::doors::ContentsProgress::BeforeSet,
             enemy_tiles: passage::EnemyTileTransfer::Waiting,
-            shaft_background: played::room_tiles::ShaftBackground::Pending,
+            shaft_background: played::ShaftBackground::Pending,
             shaft_raster: passage::ShaftRaster::Pending,
             room_hdma: passage::RoomHdma::Hold,
             audio: passage::PassageAudio {

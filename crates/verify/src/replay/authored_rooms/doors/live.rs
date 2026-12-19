@@ -259,7 +259,7 @@ fn watched_footprint(case: &DoorCase, point: [u16; 2]) -> bool {
 }
 
 fn passing() -> played::passage::Passing {
-    use played::{arrival, passage, room_tiles};
+    use played::{ShaftBackground, arrival, passage};
     passage::Passing {
         timing: passage::Timing {
             work_begun: true.into(),
@@ -270,7 +270,7 @@ fn passing() -> played::passage::Passing {
         admitted: passage::Admitted {
             contents: rooms::doors::ContentsProgress::BeforeSet,
             enemy_tiles: passage::EnemyTileTransfer::Waiting,
-            shaft_background: room_tiles::ShaftBackground::Pending,
+            shaft_background: ShaftBackground::Pending,
             shaft_raster: passage::ShaftRaster::Pending,
             room_hdma: passage::RoomHdma::Hold,
             audio: passage::PassageAudio {
