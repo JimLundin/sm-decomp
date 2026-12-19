@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/data/src/assets/music.rs","span":{"start":{"line":42,"column":0},"end":{"line":42,"column":0}},"rule":"construct-type-impl-trait-ret","message":"an `impl Trait` in a return type, which hides the type the function returns; fix: return the concrete type"}]},"commit":"aa5bcc3e8cd89cb5bfa18b534c592e5ff750b20b"}

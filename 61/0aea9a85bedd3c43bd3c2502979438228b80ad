@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/oracle_record/src/cache.rs","span":{"start":{"line":493,"column":0},"end":{"line":493,"column":0}},"rule":"clippy::excessive_nesting","message":"this block is too nested"}]},"commit":"bed7c6c79f18cdc8e11de6242abee793a4115184"}

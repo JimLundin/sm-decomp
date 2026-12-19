@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/game/src/production/intro_missile_scope.rs","span":{"start":{"line":86,"column":0},"end":{"line":86,"column":0}},"rule":"clippy::too_many_arguments","message":"this function has too many arguments (5/4)"}]},"commit":"2f6585b16170fb76baaed5ea40000ebd4e011a7b"}

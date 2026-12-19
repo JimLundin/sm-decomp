@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/clean/actors/src/ceres/door.rs","span":{"start":{"line":87,"column":0},"end":{"line":87,"column":0}},"rule":"construct-item-struct-unit","message":"a unit struct, a type that carries no data; fix: make it a variant of an enum of ours, or a struct with named fields"}]},"commit":"7d694da4528b2d478083317df63506f5fafd71eb"}

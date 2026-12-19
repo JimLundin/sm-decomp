@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/game/src/exact/save_files/run.rs","span":{"start":{"line":135,"column":0},"end":{"line":135,"column":0}},"rule":"construct-type-impl-trait-ret","message":"an `impl Trait` in a return type, which hides the type the function returns; fix: return the concrete type"}]},"commit":"fefe5b582c83292d0aebee5abf3d37ce3dcf6a71"}

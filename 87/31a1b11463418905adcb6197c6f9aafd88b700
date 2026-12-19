@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/clean/actors/tests/boss_ceres_ridley_vectors.rs","span":{"start":{"line":3591,"column":0},"end":{"line":3591,"column":0}},"rule":"construct-item-static","message":"a `static` item, a global with one address where a `const` would do; fix: write a `const`"}]},"commit":"7d694da4528b2d478083317df63506f5fafd71eb"}

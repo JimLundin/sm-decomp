@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/game/src/frame.rs","span":{"start":{"line":477,"column":0},"end":{"line":477,"column":0}},"rule":"clippy::excessive_nesting","message":"this block is too nested"}]},"commit":"2f6585b16170fb76baaed5ea40000ebd4e011a7b"}

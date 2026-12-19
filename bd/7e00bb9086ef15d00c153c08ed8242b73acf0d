@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"tools/src/sm_tools/ci/core/design.py","span":{"start":{"line":423,"column":0},"end":{"line":423,"column":0}},"rule":"mutation","message":"sm_tools.ci.core.design.x_against__mutmut_20: survived"}]},"commit":"e5d5806cacdaf61b9255cd5d7897d3dc9dbbf932"}

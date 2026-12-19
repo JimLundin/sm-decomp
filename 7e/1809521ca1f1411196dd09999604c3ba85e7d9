@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/clean/hud/src/tile.rs","span":{"start":{"line":59,"column":0},"end":{"line":59,"column":0}},"rule":"construct-item-type","message":"a type alias, a second name that hides what the type is; fix: write the type out, or wrap it in a newtype of ours"}]},"commit":"7d694da4528b2d478083317df63506f5fafd71eb"}

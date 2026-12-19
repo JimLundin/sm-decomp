@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"tools/src/sm_tools/repository/core/cargo_manifest.py","span":{"start":{"line":52,"column":0},"end":{"line":52,"column":0}},"rule":"mutation","message":"sm_tools.repository.core.cargo_manifest.xǁScopeǁkinds__mutmut_5: survived"}]},"commit":"e5d5806cacdaf61b9255cd5d7897d3dc9dbbf932"}

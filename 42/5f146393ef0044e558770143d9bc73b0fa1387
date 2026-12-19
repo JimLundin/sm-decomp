@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/clean/actors/tests/support/population.rs","span":{"start":{"line":101,"column":0},"end":{"line":101,"column":0}},"rule":"clippy::excessive_nesting","message":"this block is too nested"}]},"commit":"d0651f4023e1a9d99ba8ceb789ac2b5b69a6aee7"}

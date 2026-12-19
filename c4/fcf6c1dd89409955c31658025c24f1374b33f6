@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"tools/src/sm_tools/shell/tool_pins.py","span":{"start":{"line":27,"column":0},"end":{"line":27,"column":0}},"rule":"IMM007","message":"raw element access; fix: use a named field, mapping lookup, iteration, or unpacking"}]},"commit":"8bc8db8d970ce9ca598e4fb47daddbf863f6548c"}

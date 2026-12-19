@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"tools/src/sm_tools/lane/shell/worktree.py","span":{"start":{"line":376,"column":0},"end":{"line":376,"column":0}},"rule":"STR002:nested_checkout_blocker","message":"`nested_checkout_blocker` has cognitive complexity 11, above 10; flatten it"}]},"commit":"d21a16841188d85802dd2e9632b069dfb55ae580"}

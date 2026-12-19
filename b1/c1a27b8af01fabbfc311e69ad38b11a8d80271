@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/clean/scenes/src/playback/content.rs","span":{"start":{"line":30,"column":0},"end":{"line":30,"column":0}},"rule":"clippy::disallowed_methods","message":"use of a disallowed method `core::option::Option::is_some_and`"}]},"commit":"9d485a51cc36db77972c9cb894b4f34f57fd1285"}

@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"tools/src/sm_tools/ci/core/video_write.py","span":{"start":{"line":109,"column":0},"end":{"line":109,"column":0}},"rule":"STR002:binding","message":"`binding` has cognitive complexity 12, above 10; flatten it"}]},"commit":"1b5249e822ba203c95b5a5974904ec9b21d0c7d1"}

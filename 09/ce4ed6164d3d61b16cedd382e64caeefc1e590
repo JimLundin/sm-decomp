@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/clean/actors/tests/enemy_interactions_state.rs","span":{"start":{"line":141,"column":0},"end":{"line":141,"column":0}},"rule":"clippy::excessive_nesting","message":"this block is too nested"}]},"commit":"9145ec9b09657c844e7f3954db8e69ae8ba1ddf7"}

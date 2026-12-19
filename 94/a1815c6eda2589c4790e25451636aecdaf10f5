@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/clean/scenes/src/playback/turn.rs","span":{"start":{"line":106,"column":0},"end":{"line":106,"column":0}},"rule":"clippy::disallowed_methods","message":"use of a disallowed method `core::option::Option::map_or`"}]},"commit":"4ea4e2766340aac1b6f29d7f59673bac7634d9d8"}

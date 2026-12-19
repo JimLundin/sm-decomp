@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/clean/actors/src/ceres/warning.rs","span":{"start":{"line":49,"column":0},"end":{"line":49,"column":0}},"rule":"construct-item-struct-unit","message":"a unit struct, a type that carries no data; fix: make it a variant of an enum of ours, or a struct with named fields"}]},"commit":"aa5bcc3e8cd89cb5bfa18b534c592e5ff750b20b"}

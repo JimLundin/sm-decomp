@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/game/src/production/played/front_end/cartridge.rs","span":{"start":{"line":113,"column":0},"end":{"line":113,"column":0}},"rule":"clippy::wildcard_enum_match_arm","message":"wildcard match will also match any future added variants"}]},"commit":"6553ac7cfa368bcedf9eaf119d63d335b97b9d24"}

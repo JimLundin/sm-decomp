@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"tools/src/sm_tools/repository/core/rust.py","span":{"start":{"line":131,"column":0},"end":{"line":131,"column":0}},"rule":"mutation","message":"sm_tools.repository.core.rust.x_next_branch__mutmut_14: survived"}]},"commit":"e5d5806cacdaf61b9255cd5d7897d3dc9dbbf932"}

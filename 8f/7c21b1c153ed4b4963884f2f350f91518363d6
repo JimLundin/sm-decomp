@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/game/src/production/played/intro_rooms.rs","span":{"start":{"line":538,"column":0},"end":{"line":538,"column":0}},"rule":"clippy::too_many_arguments","message":"this function has too many arguments (5/4)"}]},"commit":"fb92c8c274d4c6d0317268a0d031c7470c91ee4a"}

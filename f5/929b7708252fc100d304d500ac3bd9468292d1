@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"tools/src/sm_tools/shell/run.py","span":{"start":{"line":22,"column":0},"end":{"line":22,"column":0}},"rule":"unused","message":"unused function '__call__' (60% confidence)"}]},"commit":"68cc2f6e571f89525b0217cd697d13cdec2258de"}

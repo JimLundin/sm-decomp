@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/import/src/shaft/vent.rs","span":{"start":{"line":22,"column":0},"end":{"line":22,"column":0}},"rule":"construct-expr-const-block","message":"a `const` block, which computes a value inside an expression without naming it; fix: name the value in a `const` item"}]},"commit":"7d694da4528b2d478083317df63506f5fafd71eb"}

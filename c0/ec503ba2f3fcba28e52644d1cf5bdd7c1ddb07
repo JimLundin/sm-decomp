@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"tools/src/sm_tools/cleanroom/core/rules.py","span":{"start":{"line":94,"column":0},"end":{"line":94,"column":0}},"rule":"mutation","message":"sm_tools.cleanroom.core.rules.x_approval_row__mutmut_22: survived"}]},"commit":"01fa23cf8de42353598388e42f18417acc983ca6"}

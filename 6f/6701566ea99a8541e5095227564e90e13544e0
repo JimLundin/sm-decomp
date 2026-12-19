@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"tools/src/sm_tools/cleanroom/core/scan.py","span":{"start":{"line":159,"column":0},"end":{"line":159,"column":0}},"rule":"mutation","message":"sm_tools.cleanroom.core.scan.x_split_pair__mutmut_5: survived"}]},"commit":"e5d5806cacdaf61b9255cd5d7897d3dc9dbbf932"}

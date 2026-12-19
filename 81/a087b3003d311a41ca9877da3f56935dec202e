@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"tools/src/sm_tools/cleanroom/core/adjusted_vectors_run.py","span":{"start":{"line":429,"column":0},"end":{"line":429,"column":0}},"rule":"mutation","message":"sm_tools.cleanroom.core.adjusted_vectors_run.x_completion__mutmut_23: survived"}]},"commit":"c26cc7187235ccd371449b35b13884d38e4a303a"}

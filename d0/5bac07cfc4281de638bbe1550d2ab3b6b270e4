@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/game/src/production/played/front_end/options.rs","span":{"start":{"line":12,"column":0},"end":{"line":12,"column":0}},"rule":"clippy::map_unwrap_or","message":"called `map(<f>).unwrap_or(<a>)` on an `Option` value"}]},"commit":"9504ee7631ba2d26c87f425ae6db3789c1e68dfa"}

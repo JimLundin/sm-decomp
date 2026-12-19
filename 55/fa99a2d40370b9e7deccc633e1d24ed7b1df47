@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"tools/src/sm_tools/faults/shell/check_mutants.py","span":{"start":{"line":742,"column":0},"end":{"line":742,"column":0}},"rule":"STR002:run_selectable","message":"`run_selectable` has cognitive complexity 13, above 10; flatten it"}]},"commit":"afa5bf630e659b662628a1671b2385bc1155e261"}

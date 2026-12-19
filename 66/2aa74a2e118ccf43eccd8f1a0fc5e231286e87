@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/oracle/src/cli.rs","span":{"start":{"line":280,"column":0},"end":{"line":280,"column":0}},"rule":"construct-expr-cast","message":"an `as` cast, which truncates or wraps silently; fix: convert with `From`, or with `TryFrom` and match the `Result`"}]},"commit":"aa5bcc3e8cd89cb5bfa18b534c592e5ff750b20b"}

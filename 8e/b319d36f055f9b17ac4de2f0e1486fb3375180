@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/clean/types/src/lib.rs","span":{"start":{"line":501,"column":0},"end":{"line":501,"column":0}},"rule":"construct-type-impl-trait-ret","message":"an `impl Trait` in a return type, which hides the type the function returns; fix: return the concrete type"}]},"commit":"aa5bcc3e8cd89cb5bfa18b534c592e5ff750b20b"}

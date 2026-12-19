@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"tools/src/sm_tools/ci/core/codebase.py","span":{"start":{"line":1,"column":0},"end":{"line":1,"column":0}},"rule":"mutation","message":"sm_tools.ci.core.codebase.x_percent__mutmut_24: survived"}]},"commit":"e5d5806cacdaf61b9255cd5d7897d3dc9dbbf932"}

@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"tools/src/sm_tools/oracle/core/movie_inputs.py","span":{"start":{"line":173,"column":0},"end":{"line":173,"column":0}},"rule":"mutation","message":"sm_tools.oracle.core.movie_inputs.x_bk2_group__mutmut_3: survived"}]},"commit":"e5d5806cacdaf61b9255cd5d7897d3dc9dbbf932"}

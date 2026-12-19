@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"tools/src/sm_tools/shell/oracle.py","span":{"start":{"line":20,"column":0},"end":{"line":20,"column":0}},"rule":"PLR0911","message":"Too many return statements (7 > 6)"}]},"commit":"c900140459379bfda380873f8f368b16b93455ae"}

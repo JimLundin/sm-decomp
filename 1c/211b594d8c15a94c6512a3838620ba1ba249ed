@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"tools/src/sm_tools/ci/shell/steps.py","span":{"start":{"line":84,"column":0},"end":{"line":84,"column":0}},"rule":"direct-io","message":"`pathlib.Path.open` does I/O outside an async body; fix: move the call into an async `@effect` function"}]},"commit":"afa5bf630e659b662628a1671b2385bc1155e261"}

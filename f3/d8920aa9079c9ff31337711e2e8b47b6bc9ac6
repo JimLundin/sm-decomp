@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/clean/session/src/progress/state.rs","span":{"start":{"line":11,"column":0},"end":{"line":11,"column":0}},"rule":"construct-item-type","message":"a type alias, a second name that hides what the type is; fix: write the type out, or wrap it in a newtype of ours"}]},"commit":"aa5bcc3e8cd89cb5bfa18b534c592e5ff750b20b"}
