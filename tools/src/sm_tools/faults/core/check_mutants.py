@@ -23,6 +23,7 @@ from std.result import Err, Ok, Result, collected
 
 from sm_tools.ci.core.replay_data import LOCK
 from sm_tools.ci.core.replay_selection import compare, played_window, sources
+from sm_tools.core.engine_runner import timing
 lazy from sm_tools.repository.core.data import BaselineCase, IndexCase
 
 PLAYED_RUNNER: Final = "crates/verify/src/replay/played.rs"
@@ -185,10 +186,6 @@ class Logged[V]:
 class CatalogueEntry:
     path: PurePosixPath
     rule: str
-
-
-def timing(subject: str, *, seconds: float) -> str:
-    return f"TIMING {subject} seconds={seconds:.6f}"
 
 
 def source_path(source: str) -> Result[PurePosixPath, ValueError]:

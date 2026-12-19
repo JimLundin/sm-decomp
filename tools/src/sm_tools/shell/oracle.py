@@ -12,7 +12,7 @@ lazy from sm_tools.oracle.shell import (
     relock,
 )
 lazy from sm_tools.shell.checkout import ROOT
-lazy from sm_tools.shell.process import streamed
+lazy from sm_tools.shell.process import measured, streamed
 
 USAGE: Final = "usage: oracle {relock,record-caches,record-case,record-movie,movie-inputs,vary} [ARG ...]"
 
@@ -41,17 +41,20 @@ def variation(arguments: ReadableSequence[str]) -> int:
 def dispatch(arguments: ReadableSequence[str]) -> int:
     match FrozenList(arguments):
         case ["vary", *args]:
-            return variation(args)
+            with measured("oracle vary", args):
+                return variation(args)
         case ["relock", *args]:
-            return relock.run(args, environment=environ)
+            with measured("oracle relock", args):
+                return relock.run(args, environment=environ)
         case ["record-case", *args]:
             command = record_case.run
         case ["record-movie", *args]:
             command = record_movie.run
         case ["record-caches", *args]:
-            return record_caches.batch(
-                args, stdin=stdin, environment=record_caches.AMBIENT
-            )
+            with measured("oracle record-caches", args):
+                return record_caches.batch(
+                    args, stdin=stdin, environment=record_caches.AMBIENT
+                )
         case ["movie-inputs", *args]:
             command = movie_inputs.run
         case ["--help"] | ["-h"]:
@@ -60,7 +63,9 @@ def dispatch(arguments: ReadableSequence[str]) -> int:
         case _:
             _ = stderr.write(f"{USAGE}\n")
             return 2
-    return command(args)
+    action, *_ = arguments
+    with measured(f"oracle {action}", args):
+        return command(args)
 
 
 def main() -> int:

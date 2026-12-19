@@ -237,6 +237,10 @@ class Receipt:
                 )
 
 
+def timing(subject: str, *, seconds: float) -> str:
+    return f"TIMING {subject} seconds={seconds:.6f}"
+
+
 def failed_line(failures: ReadableSequence[str]) -> str:
     shown = FrozenList(
         failure

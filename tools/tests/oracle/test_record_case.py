@@ -14,6 +14,14 @@ CONSOLE: Final = (
 )
 
 
+def timed_failure(stderr: bytes) -> bytes:
+    failure, measurement = stderr.splitlines()
+    prefix = b"TIMING oracle record-case seconds="
+    assert measurement.startswith(prefix)
+    assert float(measurement.removeprefix(prefix)) >= 0
+    return failure
+
+
 def test_movie_option_reaches_the_archive_pin(tmp_path: Path) -> None:
     movie = tmp_path / "local movie.lsmv"
     movie.touch()
@@ -29,7 +37,10 @@ def test_movie_option_reaches_the_archive_pin(tmp_path: Path) -> None:
         env=FrozenOrderedDict.of({"SM_REPLAY_DATA": str(tmp_path / "data")}),
     )
     assert result.returncode == 1
-    assert result.stderr == b"record-case: movie archive pin differs\n"
+    assert (
+        timed_failure(result.stderr)
+        == b"record-case: movie archive pin differs"
+    )
 
 
 @pytest.mark.parametrize("flag", FrozenList(("--bundle", "--camera", "--pads")))
@@ -83,6 +94,6 @@ def test_camera_and_bundle_can_be_used_together(tmp_path: Path) -> None:
     )
     assert result.returncode == 1
     assert (
-        result.stderr
-        == b"record-case: Install replay data or set SM_REPLAY_DATA\n"
+        timed_failure(result.stderr)
+        == b"record-case: Install replay data or set SM_REPLAY_DATA"
     )
