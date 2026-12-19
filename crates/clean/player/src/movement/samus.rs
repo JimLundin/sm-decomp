@@ -13,7 +13,7 @@ use crate::movement::run::Run;
 use crate::movement::situation::UnknownPose;
 use crate::movement::tick::{MovementFrame, MovementTurn};
 use crate::movement::vertical::Vertical;
-use crate::pose::{Action, Aim, Body, Pose, Sprite};
+use crate::pose::{Action, Pose, Sprite};
 use types::suit::Suit;
 use types::{Buttons, Cell, Facing, Fixed, Hit, Item, Parts, Position};
 use types::{Set, Touch, World, ZERO, button::SHOOT};
@@ -68,12 +68,8 @@ pub enum StandingAnimation {
 }
 
 impl StandingAnimation {
-    pub(crate) const fn of(p: Pose, pad: Buttons) -> Self {
-        let unaimed = matches!(
-            (p.body, p.action, p.aim),
-            (Body::Upright, Action::Still, Aim::Forward)
-        );
-        if unaimed && pad.any(SHOOT) {
+    pub(crate) const fn of(pose: Pose, pad: Buttons) -> Self {
+        if pose.stands_unaimed() && pad.any(SHOOT) {
             Self::Restarts
         } else {
             Self::PlaysOn

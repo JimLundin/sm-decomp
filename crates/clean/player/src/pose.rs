@@ -90,6 +90,10 @@ impl Pose {
     pub const fn stands_upright(self) -> bool {
         matches!((self.body, self.action), (Body::Upright, Action::Still))
     }
+
+    pub(crate) const fn stands_unaimed(self) -> bool {
+        self.stands_upright() && matches!(self.aim, Aim::Forward)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

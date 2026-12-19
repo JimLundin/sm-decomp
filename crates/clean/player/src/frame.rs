@@ -1,7 +1,7 @@
 use crate::appearance::{
     Activity, Appearance, AppearanceContent, AppearanceFrame, AppearanceMoves, AppearanceRules,
-    Charge, DustDrawing, DustPlacement, ElevatorReach, Figure, GraphicalContact, Inputs, Liquid,
-    MissingClip, PulseObservations, RotatingView, SoundOffer, SoundsWaiting,
+    BodyLook, Charge, DustDrawing, DustPlacement, ElevatorReach, Figure, GraphicalContact, Inputs,
+    Liquid, MissingClip, PulseObservations, RotatingView, SoundOffer, SoundsWaiting,
 };
 use crate::equipment::Equipment;
 use crate::movement::{
@@ -295,6 +295,14 @@ impl PlayerReport {
     }
 
     #[must_use]
+    pub const fn body_look(&self) -> BodyLook {
+        BodyLook {
+            figure: self.figure,
+            step: self.appearance.animation.progress.step(),
+        }
+    }
+
+    #[must_use]
     pub fn body_drawing(
         &self,
         camera: Position,
@@ -305,10 +313,7 @@ impl PlayerReport {
             y: at.y.pixel(),
         };
         crate::appearance::BodyDrawing {
-            look: crate::appearance::BodyLook {
-                figure: self.figure,
-                step: self.appearance.animation.progress.step(),
-            },
+            look: self.body_look(),
             centre: pixels(self.samus.position),
             layer_origin: pixels(camera),
             rotating,
