@@ -248,6 +248,52 @@ impl PopulationTurn for Population<'_> {
 }
 
 impl Enemies {
+    fn receipt(
+        self,
+        actors: StationActors,
+        population: PopulationFrame,
+        lights: Option<Lights>,
+    ) -> Result<PopulationReceipt<Self, Deferred>, Fault> {
+        let PopulationFrame {
+            station: frame,
+            supplementary,
+            blocking,
+            sounds,
+        } = population;
+        let hit = frame
+            .hit
+            .map(|hit| {
+                types::WholeEnergy::new(hit.worth)
+                    .map(|worth| Contact {
+                        hit: hit.hit,
+                        worth,
+                    })
+                    .ok_or(Fault::Actor(ActorFault::STATION_STATE))
+            })
+            .transpose()?;
+        let deferred = Deferred {
+            doors: frame.door_runs(&actors),
+            population_sounds: sounds,
+            lights,
+            steam_hit: frame.steam_hit(&actors),
+        };
+        Ok(PopulationReceipt {
+            owner: OwnerCandidate {
+                candidate: Self {
+                    actors: Some(actors),
+                    supplementary,
+                    frame: Some(frame),
+                    ..self
+                },
+                deferred,
+            },
+            encounter: PopulationEncounter {
+                hit,
+                blocking: FrameStartBlocking(blocking),
+            },
+        })
+    }
+
     pub(super) fn from_turn(
         owner: Option<OwnerCandidate<Self, Deferred>>,
         quake: effects::quake::State,
@@ -425,12 +471,7 @@ impl super::State {
             vents: station.vents.clone(),
             fault: None,
         };
-        let PopulationFrame {
-            station: frame,
-            supplementary,
-            blocking,
-            sounds,
-        } = take_population_turn(
+        let population = take_population_turn(
             (&mut actors, &station.supplementary),
             (&start, scope),
             &mut turns,
@@ -439,6 +480,7 @@ impl super::State {
         if let Some(fault) = turns.fault {
             return Err(fault);
         }
+        let frame = &population.station;
         random.number = shared_random::RandomNumber(frame.random);
         let mut quake = self.quake;
         if let Some(under_way) = frame.shake {
@@ -451,7 +493,7 @@ impl super::State {
                 content.shaft_burst_art.as_ref(),
             )?;
         }
-        show_colours(&frame, &turns, content, palette)?;
+        show_colours(frame, &turns, content, palette)?;
         if let Some(colours) = frame.goal {
             let ceres = &content.ceres_colours;
             palette
@@ -468,44 +510,16 @@ impl super::State {
             clock.advance(Participation::Ran);
             clock
         });
-        let hit = frame
-            .hit
-            .map(|hit| {
-                types::WholeEnergy::new(hit.worth)
-                    .map(|worth| Contact {
-                        hit: hit.hit,
-                        worth,
-                    })
-                    .ok_or(Fault::Actor(ActorFault::STATION_STATE))
-            })
-            .transpose()?;
-        let deferred = Deferred {
-            doors: frame.door_runs(&actors),
-            population_sounds: sounds,
-            lights: turns.lights,
-            steam_hit: frame.steam_hit(&actors),
-        };
-        Ok(PopulationReceipt {
-            owner: OwnerCandidate {
-                candidate: Enemies {
-                    actors: Some(actors),
-                    supplementary,
-                    frame: Some(frame),
-                    ridley: turns.ridley,
-                    ridley_clock,
-                    warning: turns.warning,
-                    vents: Some(turns.vents),
-                    shaft: turns.shaft,
-                    shaft_actors: turns.overlay.filter(|_| station.escape_shaft.is_some()),
-                    ..Enemies::none(quake)
-                },
-                deferred,
-            },
-            encounter: PopulationEncounter {
-                hit,
-                blocking: FrameStartBlocking(blocking),
-            },
-        })
+        Enemies {
+            ridley: turns.ridley,
+            ridley_clock,
+            warning: turns.warning,
+            vents: Some(turns.vents),
+            shaft: turns.shaft,
+            shaft_actors: turns.overlay.filter(|_| station.escape_shaft.is_some()),
+            ..Enemies::none(quake)
+        }
+        .receipt(actors, population, turns.lights)
     }
 }
 
