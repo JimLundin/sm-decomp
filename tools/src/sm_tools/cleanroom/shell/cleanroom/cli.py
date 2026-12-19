@@ -19,7 +19,7 @@ from sm_tools.cleanroom.shell.rules import (
     scan_path,
 )
 from sm_tools.repository.core.rust import typed_tokens
-from sm_tools.shell.io import collect_io, perform_io
+from sm_tools.shell.io import perform_io
 
 SALT_BYTES: Final = 8
 USAGE: Final = (
@@ -60,7 +60,7 @@ def build_lexicon(
     plain = Plain()
     bank_logs(plain, logs)
     observe_sources(plain)
-    for path in sorted(collect_io(Path("docs/behaviours").glob, "*.decode.md")):
+    for path in sorted(perform_io(Path("docs/behaviours").glob, "*.decode.md")):
         plain.decode_notes(read(path))
     add_routes(plain, read(routes))
     outputs, summary = plain.contents(salt)

@@ -35,7 +35,7 @@ def build_lock(worktree: Path) -> Generator[None]:
 def opened_gate(place: Path, *, create: bool) -> BinaryIO | None:
     if create:
         return perform_io(place.open, "a+b")
-    match opened := catching(FileNotFoundError)(perform_io)(place.open, "rb"):
+    match opened := catching(FileNotFoundError)(place.open)("rb"):
         case Ok(gate):
             return gate
         case Err():
