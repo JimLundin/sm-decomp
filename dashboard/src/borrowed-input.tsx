@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import type { Replay } from "./replay.ts";
 
-const question = "Which input does the run borrow?";
+const summary = "Example of an input declared by this run";
 
 export const BorrowedInput = ({
   input,
@@ -9,7 +9,7 @@ export const BorrowedInput = ({
   readonly input: NonNullable<Replay["borrowed"]>;
 }): ReactElement => (
   <details>
-    <summary>{question}</summary>
+    <summary>{summary}</summary>
     <p>{input.item}</p>
     {input.issues.map((issue) => (
       <a

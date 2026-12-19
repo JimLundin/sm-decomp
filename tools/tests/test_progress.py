@@ -22,6 +22,7 @@ from sm_tools.shell.repository_data import RepositoryDataError
 def test_only_a_power_on_run_supplies_reach_and_stop() -> None:
     runs = FrozenList((
         PlayedRun(
+            row="power-on",
             start=0,
             end=12,
             held=4,
@@ -30,6 +31,7 @@ def test_only_a_power_on_run_supplies_reach_and_stop() -> None:
             origin="power-on",
         ),
         PlayedRun(
+            row="seeded",
             start=6,
             end=11,
             held=5,
@@ -49,6 +51,7 @@ def test_only_a_power_on_run_supplies_reach_and_stop() -> None:
     )
 
     assert progress.consecutive_frames == 4
+    assert progress.selected == runs[0]
     assert progress.stop == Stop(
         frame=5, status="unsupported", reason=None, issue=1
     )

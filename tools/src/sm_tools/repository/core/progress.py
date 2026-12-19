@@ -27,8 +27,12 @@ class Progress:
     name: str
     movie: str
     total: int
-    consecutive_frames: int | None
+    selected: PlayedRun | None
     stop: Stop | None
+
+    @property
+    def consecutive_frames(self) -> int | None:
+        return self.selected.held if self.selected is not None else None
 
 
 def _held(run: PlayedRun) -> int:
@@ -77,7 +81,7 @@ def measure(
         name=milestone.name,
         movie=milestone.movie,
         total=total,
-        consecutive_frames=furthest.held if furthest is not None else None,
+        selected=furthest,
         stop=_stop(furthest, stretches=stretches),
     )
 

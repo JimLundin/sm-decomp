@@ -91,6 +91,7 @@ class RunOutcome:
 @final
 @record
 class PlayedRun:
+    row: str
     start: int
     end: int
     held: int

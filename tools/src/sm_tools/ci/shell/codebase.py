@@ -1,32 +1,37 @@
 from argparse import ArgumentParser
 from dataclasses import asdict
 from json import dumps
+from os import environ
 from pathlib import Path
 from typing import final
 
 from std.collections import FrozenOrderedDict
 
 from sm_tools.ci.core.codebase import percent
+from sm_tools.ci.shell.played_evidence import read_credit
 from sm_tools.repository.shell.progress import (
-    read_admitted,
     read_movie,
     read_progress,
 )
 from sm_tools.shell.decoding import command_text
 from sm_tools.shell.process import output, streamed
+from sm_tools.shell.run_context import receipt_path
 
 
-def snapshot(root: Path) -> str:
+def snapshot(root: Path, *, receipt: Path | None = None) -> str:
     progress = read_progress(root)
-    admitted = read_admitted(root)
     movie = read_movie(root, progress.movie)
     total = movie.get("frames")
     reach = progress.consecutive_frames
-    example = next(
-        (entry for entry in admitted if entry.kind == "borrowed"), None
+    proof = read_credit(
+        root,
+        progress,
+        receipt=receipt
+        if receipt is not None
+        else receipt_path("played", root=root, environment=environ),
     )
-    independent_limit = 0 if example else progress.total
-    alone = min(reach, independent_limit) if reach is not None else None
+    example = proof.example if proof is not None else None
+    alone = proof.alone if proof is not None else None
     return dumps(
         FrozenOrderedDict.of({
             "borrowed": FrozenOrderedDict.of({
@@ -65,11 +70,12 @@ def main() -> int:
     cwd = Path.cwd()
     revision_root = output("git", "rev-parse", "--show-toplevel", cwd=cwd)
     root = Path(command_text(revision_root, "git", root=cwd).strip())
+    replay = snapshot(root)
     dashboard = root / "dashboard"
     if status := streamed(
         "npm", "run", "build", "--", "--outDir", str(site), cwd=dashboard
     ):
         return status
     destination = site / "replay.json"
-    _ = destination.write_text(snapshot(root) + "\n", encoding="utf-8")
+    _ = destination.write_text(replay + "\n", encoding="utf-8")
     return 0

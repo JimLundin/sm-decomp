@@ -38,6 +38,7 @@ export const Overview = ({ replay }: { readonly replay: Replay }): ReactElement 
         total={replay.movieFrames}
         percent={replay.reachPercent}
         description="Consecutive frames from power-on, using the movie’s controller inputs."
+        awaiting="Awaiting a reviewed power-on run"
       />
       <Metric
         title="Milestone replayed independently"
@@ -45,6 +46,7 @@ export const Overview = ({ replay }: { readonly replay: Replay }): ReactElement 
         total={replay.milestoneFrames}
         percent={replay.alonePercent}
         description="A run earns independent credit when it needs only controller inputs."
+        awaiting="Awaiting verified evidence for the selected power-on run"
         borrowed={replay.borrowed}
       />
     </div>
