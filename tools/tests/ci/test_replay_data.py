@@ -653,7 +653,17 @@ def test_the_runner_refuses_a_stale_install_without_running(
     assert (
         replay_data.supplied(command, PINS, destination=files.destination) == 3
     )
-    assert "is not stamped" in capfd.readouterr().out
+    out = capfd.readouterr().out
+    assert "is not stamped" in out
+    command_line = f"replay-data fetch rom/sm.smc {files.destination}"
+    assert command_line in out
+    assert (
+        replay_data.supplied(
+            command, PINS, destination=files.destination, verify=True
+        )
+        == 3
+    )
+    assert command_line in capfd.readouterr().err
 
 
 def test_the_runner_reads_the_install_it_checked(

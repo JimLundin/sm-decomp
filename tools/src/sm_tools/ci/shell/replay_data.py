@@ -107,15 +107,18 @@ def checked_manifest(recorded: str, pins: Pins) -> bool:
     )
 
 
-def verified_inputs(destination: Path, pins: Pins = PINS) -> str | None:
-    if refusal := current(destination, pins):
+def verified_inputs(
+    destination: Path, pins: Pins = PINS, *, install: Path | None = None
+) -> str | None:
+    location = str(install or destination)
+    if refusal := stale(location, stamped(destination), pins=pins):
         return refusal
     rom = destination / ROM_LINK
     if rom.is_symlink():
-        return f"replay data at {destination} uses a linked ROM; reinstall it with replay-data fetch"
+        return f"replay data at {location} uses a linked ROM; reinstall it with replay-data fetch"
     digest = catching(OSError)(sha256)(rom)
     if isinstance(digest, Err):
-        return no_rom(str(destination))
+        return no_rom(location)
     if digest.value != pins.rom:
         return not_the_rom(str(rom))
 
@@ -123,7 +126,7 @@ def verified_inputs(destination: Path, pins: Pins = PINS) -> str | None:
         None
         if manifest_matches(destination, pins)
         else (
-            f"replay data at {destination} differs from its installation or lacks a file manifest;"
+            f"replay data at {location} differs from its installation or lacks a file manifest;"
             " reinstall the pinned replay data with replay-data fetch"
         )
     )
@@ -420,10 +423,14 @@ def installed(*, environment: ReadableMapping[str, str] = os.environ) -> Path:
 
 
 def witnessed(
-    receipts: Path, pins: Pins = PINS, *, destination: Path | None = None
+    receipts: Path,
+    pins: Pins = PINS,
+    *,
+    destination: Path | None = None,
+    leased: Path | None = None,
 ) -> Result[FrozenOrderedDict[str, str], str]:
     chosen = destination or installed()
-    resolved = chosen.resolve()
+    resolved = leased or chosen.resolve()
     if refusal := stale(str(chosen), stamped(resolved), pins=pins):
         return Err(refusal)
     if not (resolved / ROM_LINK).is_file():
@@ -444,11 +451,15 @@ def supplied(
         if leased is None:
             _ = sys.stdout.write(f"{no_rom(str(chosen))}\n")
             return 3
-        if verify and (refusal := verified_inputs(leased, pins)):
+        if verify and (
+            refusal := verified_inputs(leased, pins, install=chosen)
+        ):
             _ = sys.stderr.write(f"{refusal}\n")
             return 3
         with TemporaryDirectory(prefix="receipts.") as receipts:
-            found = witnessed(Path(receipts), pins, destination=leased)
+            found = witnessed(
+                Path(receipts), pins, destination=chosen, leased=leased
+            )
             match found:
                 case Ok(values):
                     return command(
