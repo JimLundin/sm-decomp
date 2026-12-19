@@ -121,9 +121,7 @@ fn trace_cut(options: &mut Options<'_>) -> Result<(usize, usize, Vec<u32>), Requ
     let to = number(options, USAGE)?;
     let pcs = required(options, USAGE)?
         .split(',')
-        .map(|pc| {
-            u32::from_str_radix(pc, 16).map_err(|_| RequestError::Invalid(format!("--trace: {pc}")))
-        })
+        .map(|pc| hex_pc(pc).ok_or_else(|| RequestError::Invalid(format!("--trace: {pc}"))))
         .collect::<Result<_, _>>()?;
     Ok((from, to, pcs))
 }
@@ -213,15 +211,28 @@ fn watched_words(list: &str, watched: &mut Vec<usize>) -> Result<(), RequestErro
     Ok(())
 }
 
+fn hex_pc(digits: &str) -> Option<u32> {
+    u32::from_str_radix(digits, 16)
+        .ok()
+        .filter(|&pc| crate::lsnes::is_pc(pc))
+}
+
+#[must_use]
+pub fn watch_pc(address: &str) -> Option<u32> {
+    let address = address.strip_prefix('$').unwrap_or(address);
+    let Some((bank, offset)) = address.split_once(':') else {
+        return hex_pc(address);
+    };
+    if bank.strip_prefix('+').unwrap_or(bank).len() != 2 || offset.len() != 4 {
+        return None;
+    }
+    hex_pc(&format!("{bank}{offset}"))
+}
+
 fn watched_pcs(list: &str, watched: &mut Vec<u32>) -> Result<(), RequestError> {
     for address in list.split(',') {
-        let pc = u32::from_str_radix(
-            address.trim_start_matches('$').replace(':', "").as_str(),
-            16,
-        )
-        .ok()
-        .filter(|&pc| pc <= 0xff_ffff)
-        .ok_or_else(|| RequestError::Invalid(format!("--watch-pcs: {address}")))?;
+        let pc = watch_pc(address)
+            .ok_or_else(|| RequestError::Invalid(format!("--watch-pcs: {address}")))?;
         watched.push(pc);
     }
     Ok(())

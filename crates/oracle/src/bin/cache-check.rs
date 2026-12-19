@@ -27,11 +27,8 @@ fn require_watches(
         return Ok(());
     }
     for address in requested.split(',') {
-        let pc = u32::from_str_radix(
-            address.trim_start_matches('$').replace(':', "").as_str(),
-            16,
-        )
-        .map_err(|_| format!("invalid watch address: {address}"))?;
+        let pc = oracle::cli::watch_pc(address)
+            .ok_or_else(|| format!("invalid watch address: {address}"))?;
         if captured.contains(&pc) {
             continue;
         }

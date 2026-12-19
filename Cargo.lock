@@ -265,6 +265,7 @@ dependencies = [
  "data",
  "oracle_record",
  "sha2",
+ "winnow",
 ]
 
 [[package]]

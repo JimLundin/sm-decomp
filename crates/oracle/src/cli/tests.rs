@@ -184,6 +184,9 @@ fn movie_missing_and_malformed_operands_return_errors() {
         &["--watch", "1"],
         &["--trace", "1", "2"],
         &["--trace", "1", "2", "no"],
+        &["--trace", "1", "2", "ffffff,1000000"],
+        &["--trace", "1", "2", "90::0000"],
+        &["--trace", "1", "2", "$90:0000"],
         &["--lag-log"],
         &["--unknown"],
     ];
@@ -227,7 +230,7 @@ fn corpus_options_parse_without_acquiring_outputs() {
         "--watch-words",
         "$1234,abcd",
         "--watch-pcs",
-        "$80:8000,818000",
+        "$80:8000,818000,$+00:80AA",
         "--cache",
         "missing.cache",
     ]))
@@ -237,7 +240,7 @@ fn corpus_options_parse_without_acquiring_outputs() {
     assert!(request.shard.includes(1) && request.shard.includes(4));
     assert!(!request.shard.includes(2));
     assert_eq!(request.watched, [0x1234, 0xabcd]);
-    assert_eq!(request.watched_pcs, [0x808000, 0x818000]);
+    assert_eq!(request.watched_pcs, [0x808000, 0x818000, 0x0080aa]);
 }
 
 #[test]
@@ -297,6 +300,8 @@ fn corpus_missing_operands_and_compatibility_are_rejected() {
     let tail_cases: &[&[&str]] = &[
         &["--watch-words", "$1ffff"],
         &["--watch-pcs", "$1000000"],
+        &["--watch-pcs", "90::0000"],
+        &["--watch-pcs", "$$01:0000"],
         &["--cache", "dir", "--no-memories"],
     ];
     for tail in tail_cases {

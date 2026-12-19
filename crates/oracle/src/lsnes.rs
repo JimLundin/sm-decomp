@@ -2,11 +2,17 @@ use crate::corpus::{InputPin, RowError};
 use crate::lock::Sha256;
 use crate::record::{Beam, Cut, FrameRecord, Hit, Pad};
 use crate::{OracleError, OracleId, Start, Streams};
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
+use winnow::{
+    ModalResult, Parser,
+    ascii::dec_uint,
+    combinator::{alt, opt, preceded},
+    token::take_while,
+};
 
 const SERVER: &str = include_str!("../../../tools/oracle/lsnes_server.lua");
 const WRAM: usize = 0x2_0000;
@@ -92,13 +98,25 @@ pub struct Lsnes {
     trace: Option<Trace>,
 }
 
+#[derive(Clone, Copy)]
+enum TraceDetail {
+    Beam,
+    Memory,
+}
+
+#[derive(PartialEq, Eq)]
+enum TraceStart {
+    FirstCut,
+    DiscardUntilReturn,
+}
+
 struct Trace {
     log: PathBuf,
-    read: usize,
+    read: u64,
     rti: u32,
-    peek: bool,
+    detail: TraceDetail,
     carried: Vec<Hit>,
-    dangling: bool,
+    start: TraceStart,
 }
 
 enum TraceLine {
@@ -107,25 +125,62 @@ enum TraceLine {
 }
 
 impl Trace {
-    fn parse(line: &str, need_peek: bool, rti: u32) -> Option<TraceLine> {
-        let mut fields = line.split(' ');
-        match fields.next()? {
-            "cut" => Some(TraceLine::Cut),
-            "pc" => parse_hit(fields, need_peek, rti).map(TraceLine::Hit),
-            _ => None,
-        }
+    fn parse(line: &str, detail: TraceDetail, rti: u32) -> Option<TraceLine> {
+        alt((
+            preceded("cut ", cut_number).map(|_| TraceLine::Cut),
+            preceded("pc ", trace_hit).verify_map(|(pc, beam, peek)| {
+                let peek = match peek {
+                    Some(value) => value.to_be_bytes(),
+                    None if matches!(detail, TraceDetail::Beam) || pc == rti => [0; 4],
+                    None => return None,
+                };
+                Some(TraceLine::Hit(Hit { pc, beam, peek }))
+            }),
+        ))
+        .parse(line)
+        .ok()
+    }
+
+    fn read_line(
+        &self,
+        reader: &mut impl BufRead,
+        text: &mut String,
+        number: usize,
+    ) -> Result<TraceLine, Cause> {
+        text.clear();
+        let invalid = |reason: &str| {
+            Cause::Record(format!(
+                "{}: {reason} at line {} of the cut starting at byte {}",
+                self.log.display(),
+                number,
+                self.read
+            ))
+        };
+        reader
+            .read_line(text)
+            .map_err(|error| invalid(&error.to_string()))?;
+        let line = text
+            .strip_suffix('\n')
+            .ok_or_else(|| invalid("no cut line"))?;
+        let line = line.strip_suffix('\r').unwrap_or(line);
+        Self::parse(line, self.detail, self.rti).ok_or_else(|| invalid("invalid trace line"))
     }
 
     fn take(&mut self, cut: Cut) -> Result<Vec<Hit>, Cause> {
-        let text = std::fs::read(&self.log).map_err(|error| Cause::Record(error.to_string()))?;
-        let unread = text.get(self.read..).unwrap_or_default();
-        let text = String::from_utf8_lossy(unread).into_owned();
-        let (mut lines, consumed) = trace_hits(&text, self.peek, self.rti)?;
-        self.read += consumed;
-        if self.dangling
+        let io = |error: std::io::Error| Cause::Record(error.to_string());
+        let file = std::fs::File::open(&self.log).map_err(io)?;
+        let mut reader = BufReader::new(file);
+        reader.seek(SeekFrom::Start(self.read)).map_err(io)?;
+        let mut lines = Vec::new();
+        let mut text = String::new();
+        while let TraceLine::Hit(hit) = self.read_line(&mut reader, &mut text, lines.len() + 1)? {
+            lines.push(hit);
+        }
+        self.read = reader.stream_position().map_err(io)?;
+        if self.start == TraceStart::DiscardUntilReturn
             && let Some(first) = lines.iter().position(|hit| hit.pc == self.rti)
         {
-            self.dangling = false;
+            self.start = TraceStart::FirstCut;
             lines.drain(..=first);
         }
         if matches!(
@@ -144,34 +199,23 @@ impl Trace {
     }
 }
 
-fn parse_hit(mut fields: std::str::Split<'_, char>, need_peek: bool, rti: u32) -> Option<Hit> {
-    let pc = u32::from_str_radix(fields.next()?, 16).ok()?;
-    let v = fields.next()?.parse().ok()?;
-    let h = fields.next()?.parse().ok()?;
-    let peek = match fields.next() {
-        Some(encoded) if encoded.len() == 8 => u32::from_str_radix(encoded, 16).ok()?.to_be_bytes(),
-        None if !need_peek || pc == rti => [0; 4],
-        _ => return None,
-    };
-    Some(Hit {
-        pc,
-        beam: Beam { v, h },
-        peek,
-    })
+fn cut_number(input: &mut &str) -> ModalResult<u64> {
+    dec_uint.parse_next(input)
 }
 
-fn trace_hits(text: &str, need_peek: bool, rti: u32) -> Result<(Vec<Hit>, usize), Cause> {
-    let mut hits = Vec::new();
-    let mut consumed = 0;
-    for line in text.split_inclusive('\n') {
-        consumed += line.len();
-        match Trace::parse(line.trim_end(), need_peek, rti) {
-            Some(TraceLine::Hit(hit)) => hits.push(hit),
-            Some(TraceLine::Cut) => return Ok((hits, consumed)),
-            None => return Err(Cause::Record("invalid trace line".into())),
-        }
-    }
-    Err(Cause::Record("trace: no cut line".into()))
+fn trace_hit(input: &mut &str) -> ModalResult<(u32, Beam, Option<u32>)> {
+    let hex = |size| {
+        take_while(size, |ch: char| ch.is_ascii_hexdigit())
+            .try_map(|digits| u32::from_str_radix(digits, 16))
+    };
+    let (pc, v, h, peek) = (
+        hex(6),
+        preceded(' ', dec_uint),
+        preceded(' ', dec_uint),
+        opt(preceded(' ', hex(8))),
+    )
+        .parse_next(input)?;
+    Ok((pc, Beam { v, h }, peek))
 }
 
 const BOUNDARY_LINE: u16 = 241;
@@ -324,6 +368,10 @@ pub const IDENTITY: OracleId = OracleId {
     fixes: &[],
 };
 
+pub(crate) const fn is_pc(address: u32) -> bool {
+    address <= 0xff_ffff
+}
+
 fn configure_trace(
     command: &mut Command,
     watch: &[u32],
@@ -400,6 +448,9 @@ impl Lsnes {
         watch: &[u32],
         peek: Option<u32>,
     ) -> Result<Self, OracleError> {
+        if !watch.iter().copied().all(is_pc) {
+            return Err(OracleError::Watch);
+        }
         let directory = Self::directory();
         std::fs::create_dir_all(&directory).map_err(|_| OracleError::Rom)?;
         let rom_path = directory.join("game.sfc");
@@ -407,15 +458,15 @@ impl Lsnes {
         std::fs::write(&rom_path, rom).map_err(|_| OracleError::Rom)?;
         std::fs::write(&script, SERVER).map_err(|_| OracleError::Rom)?;
         let mut command = Command::new(executable());
-        let resumed = matches!(start, Start::State(_));
-        match start {
-            Start::PowerOn => {}
+        let trace_start = match start {
+            Start::PowerOn => TraceStart::FirstCut,
             Start::State(state) => {
                 let path = directory.join("start.lss");
                 std::fs::write(&path, state).map_err(|_| OracleError::State)?;
                 command.env("OH_START", &path);
+                TraceStart::DiscardUntilReturn
             }
-        }
+        };
         let stderr = std::fs::File::create(directory.join(STDERR)).map_err(|_| OracleError::Rom)?;
         let config = directory.join(CONFIG);
         std::fs::create_dir_all(&config).map_err(|_| OracleError::Rom)?;
@@ -429,9 +480,12 @@ impl Lsnes {
                 log,
                 read: 0,
                 rti,
-                peek: peek.is_some(),
+                detail: match peek {
+                    Some(_) => TraceDetail::Memory,
+                    None => TraceDetail::Beam,
+                },
                 carried: Vec::new(),
-                dangling: resumed,
+                start: trace_start,
             })
         };
         let mut child = command

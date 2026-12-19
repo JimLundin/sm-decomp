@@ -39,6 +39,7 @@ pub enum Streams {
 pub enum OracleError {
     Rom,
     State,
+    Watch,
     Lsnes(lsnes::Failure),
 }
 
@@ -47,6 +48,7 @@ impl core::fmt::Display for OracleError {
         match self {
             Self::Rom => write!(f, "the emulator rejected the ROM"),
             Self::State => write!(f, "the emulator rejected the saved state"),
+            Self::Watch => write!(f, "a watched address exceeds 24 bits"),
             Self::Lsnes(failure) => write!(f, "{failure}"),
         }
     }
