@@ -23,6 +23,8 @@ pub struct PowerContent {
     assets: asset::Content,
     #[serde(skip)]
     model: beam::PowerBeam,
+    #[serde(skip)]
+    largest_radius: Pair<beam::Radius>,
 }
 impl PartialEq for PowerContent {
     fn eq(&self, other: &Self) -> bool {
@@ -63,7 +65,25 @@ impl PowerContent {
             impact_clip: clip_id(asset::ClipId::Impact),
             clips,
         };
-        Ok(Self { assets, model })
+        let largest_radius = model.clips.values().flat_map(|clip| &clip.frames).fold(
+            Pair {
+                x: beam::Radius(0),
+                y: beam::Radius(0),
+            },
+            |largest, frame| Pair {
+                x: beam::Radius(largest.x.0.max(frame.radius.x.0)),
+                y: beam::Radius(largest.y.0.max(frame.radius.y.0)),
+            },
+        );
+        Ok(Self {
+            assets,
+            model,
+            largest_radius,
+        })
+    }
+
+    pub(crate) const fn largest_radius(&self) -> Pair<beam::Radius> {
+        self.largest_radius
     }
     pub fn validate_state(&self, state: &beam::State) -> Result<(), Fault> {
         if state

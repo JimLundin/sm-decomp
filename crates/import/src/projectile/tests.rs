@@ -313,7 +313,7 @@ fn owned_content_validation_checks_references_and_complete_pose_coverage() {
 }
 
 #[test]
-fn impact_has_no_trail_selector_and_pose_dress_conflicts_are_refused() {
+fn impact_has_no_trail_selector_and_one_pose_cannot_have_two_muzzle_heights() {
     let mut image = fixture();
     put_word(&mut image, 0x93, 0x9406, u16::MAX);
     assert!(import(Lorom::new(&image)).is_ok());
