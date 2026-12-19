@@ -43,15 +43,3 @@ impl Default for SamusPalettes {
         }
     }
 }
-
-impl SamusPalettes {
-    #[must_use]
-    pub fn beam(&self, on: Set<Beam>) -> Option<&RowColours> {
-        let mut on = on;
-        on[Beam::Charge] = false;
-        self.beams
-            .iter()
-            .find(|entry| entry.beams == on)
-            .map(|entry| &entry.palette)
-    }
-}

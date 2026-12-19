@@ -343,7 +343,7 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
     Content {
         loader: loader(&rooms),
         owner_sets: crate::content::loader::owner_sets().unwrap(),
-        ceres_colours: crate::content::loader::ceres_colours(&rooms.actors).unwrap(),
+        ceres_colours: crate::content::loader::ceres_colours(&rooms.actors),
         samus_body_art: None,
         ridley_picture: None,
         cartridge_format: crate::exact::save_files::Format::test_format(),

@@ -84,6 +84,14 @@ pub const ROW_COLOURS: usize = 16;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RowColours(pub [Colour; ROW_COLOURS]);
 
+impl RowColours {
+    #[must_use]
+    pub const fn seen(self) -> SeenColours {
+        let [_, visible @ ..] = self.0;
+        SeenColours(visible)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Palettes {
     pub current: Palette,
