@@ -69,7 +69,9 @@ def measure(
     runs: ReadableSequence[PlayedRun],
 ) -> Progress:
     furthest = max(
-        (run for run in runs if run.power_on), key=_held, default=None
+        (run for run in runs if run.origin == "power-on"),
+        key=_held,
+        default=None,
     )
     return Progress(
         name=milestone.name,

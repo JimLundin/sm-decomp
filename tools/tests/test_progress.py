@@ -27,7 +27,7 @@ def test_only_a_power_on_run_supplies_reach_and_stop() -> None:
             held=4,
             outcome=RunOutcome(status="unsupported", cut=5),
             seed_frame=0,
-            power_on=True,
+            origin="power-on",
         ),
         PlayedRun(
             start=6,
@@ -35,7 +35,7 @@ def test_only_a_power_on_run_supplies_reach_and_stop() -> None:
             held=5,
             outcome=RunOutcome(status="pass"),
             seed_frame=2,
-            power_on=False,
+            origin="seeded",
         ),
     ))
     progress = measure(
@@ -79,7 +79,7 @@ start = 0
 end = 6
 held = 5
 seed_frame = 0
-power_on = true
+origin = "power-on"
 frames = [1, 5]
 outcome = { status = "unsupported", cut = 6, dependency = "example" }
 
@@ -110,7 +110,7 @@ row = "any-power-on"
 start = 0
 end = 6
 seed_frame = 0
-power_on = true
+origin = "power-on"
 frames = [1, 5]
 outcome = { status = "pass" }
 """,
@@ -166,3 +166,26 @@ def test_an_admitted_item_needs_its_kind_of_owner(
 
 def test_every_reviewed_masked_field_names_an_issue_or_a_tag() -> None:
     assert all(row.issues or row.tags for row in read_admitted(ROOT))
+
+
+def test_progress_rejects_a_second_origin(tmp_path: Path) -> None:
+    path = tmp_path / MOVIE_PROGRESS
+    path.parent.mkdir(parents=True)
+    _ = path.write_text(
+        """movie = "any"
+stretch = []
+[[run]]
+row = "any-power-on"
+start = 0
+end = 6
+held = 6
+seed_frame = 0
+origin = "power-on"
+power_on = "seeded"
+frames = [1, 6]
+outcome = { status = "pass" }
+""",
+        encoding="utf-8",
+    )
+    with pytest.raises(RepositoryDataError, match="power_on"):
+        _ = read_admitted(tmp_path)

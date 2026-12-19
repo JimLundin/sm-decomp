@@ -9,7 +9,7 @@ held = 2
 outcome = { status = "pass" }
 seed_frame = 0
 frames = [1, 2]
-power_on = true
+origin = "power-on"
 "#;
 
 fn listed(admitted: &str) -> Result<Listed, String> {
