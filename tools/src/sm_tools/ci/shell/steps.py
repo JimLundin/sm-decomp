@@ -451,7 +451,7 @@ def required(standards: str, *, nightly: bool, pins: Pins = PINS) -> int:
                 f"replay data at {chosen} has no installation folder\n"
             )
             return 3
-        if refusal := verified_inputs(destination, pins):
+        if refusal := verified_inputs(destination, pins, install=chosen):
             _ = sys.stderr.write(f"{refusal}\n")
             return 3
         return required_checks(
