@@ -50,6 +50,8 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 240
+    outputs:
+      played-artifact: ${{ steps.played-artifact.outputs.artifact-id }}
     env:
       GH_TOKEN: ${{ github.token }}
       DUPLICATION_BASE: >-
@@ -112,6 +114,7 @@ jobs:
         if: github.event_name == 'schedule' || inputs.nightly
         run: uv run --project tools --locked ci-steps required --nightly
       - name: Keep the nightly played receipts
+        id: played-artifact
         if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.nightly) }}
         uses: actions/upload-artifact@v7
         with:
@@ -162,74 +165,29 @@ jobs:
         run: printf '%s\n' 'Fork source checks passed. Trusted landing runs the private fixture checks.' >>"$GITHUB_STEP_SUMMARY"
 
   codebase-report:
-    if: inputs.target == '' || inputs.target == 'codebase-report'
-    runs-on: ubuntu-24.04
+    if: >-
+      inputs.target == 'codebase-report' ||
+      (inputs.target == '' && github.event_name != 'schedule' && !inputs.nightly)
     permissions:
       contents: read
-      actions: read
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - uses: ./.github/actions/tools
-      - name: Report changes in engine design
-        if: github.event_name == 'pull_request'
-        env:
-          DESIGN_BASE: ${{ github.event.pull_request.base.sha }}
-        run: uv run --locked --project tools design "$DESIGN_BASE"
-      - name: Find played evidence for this revision
-        id: played-artifact
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: >-
-          gh api --paginate --method GET "repos/$GITHUB_REPOSITORY/actions/artifacts"
-          -f name=played-receipts -f per_page=100
-          --jq 'first(.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main"
-          and .workflow_run.head_repository_id == .workflow_run.repository_id
-          and .workflow_run.head_sha == env.GITHUB_SHA)) | "run_id=\(.workflow_run.id)"'
-          >>"$GITHUB_OUTPUT"
-      - name: Check the workflow that produced played evidence
-        id: played-source
-        if: steps.played-artifact.outputs.run_id != ''
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PLAYED_RUN: ${{ steps.played-artifact.outputs.run_id }}
-        run: >-
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PLAYED_RUN"
-          --jq 'select(.path == ".github/workflows/ci.yml"
-          and (.event == "schedule" or .event == "workflow_dispatch")) | "run_id=\(.id)"'
-          >>"$GITHUB_OUTPUT"
-      - name: Download played evidence
-        if: steps.played-source.outputs.run_id != ''
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PLAYED_RUN: ${{ steps.played-source.outputs.run_id }}
-        run: gh run download "$PLAYED_RUN" --name played-receipts --dir "$RUNNER_TEMP/played-receipts"
-      - name: Build the project dashboard
-        env:
-          SM_RUN_RECEIPTS: ${{ runner.temp }}/played-receipts
-        run: |
-          npm ci --ignore-scripts --prefix dashboard
-          uv run --project tools --locked codebase-report "$RUNNER_TEMP/site"
-      - uses: actions/upload-artifact@v7
-        if: github.ref != 'refs/heads/main'
-        with:
-          name: project-dashboard
-          path: ${{ runner.temp }}/site
-          if-no-files-found: error
-      - uses: actions/upload-pages-artifact@v5
-        if: github.ref == 'refs/heads/main'
-        with:
-          path: ${{ runner.temp }}/site
+    uses: ./.github/workflows/codebase-report.yml
+
+  nightly-codebase-report:
+    needs: checks
+    if: >-
+      !cancelled() &&
+      (github.event_name == 'schedule' || (inputs.target == '' && inputs.nightly))
+    permissions:
+      contents: read
+    uses: ./.github/workflows/codebase-report.yml
+    with:
+      played-artifact: ${{ needs.checks.outputs.played-artifact }}
 
   publish-codebase-report:
-    needs: codebase-report
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [codebase-report, nightly-codebase-report]
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' &&
+      (needs.codebase-report.result == 'success' || needs.nightly-codebase-report.result == 'success')
     runs-on: ubuntu-24.04
     concurrency: publish-codebase-report
     environment:
