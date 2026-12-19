@@ -1,36 +1,25 @@
 use crate::flashback::FlashRow;
 use crate::intro::state::{ColourSet, TextPlace};
+use player::intro_entry::state::{ControlMapChoice, EquipmentChange};
 use render::Palette;
 use sound::MusicRequest;
+use types::supplies::Stock;
 use types::{Pair, Px};
 
 use crate::intro::script::{Letter, PictureName};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub enum ButtonSetting {
-    Default,
-    PlayersOwn,
-}
+pub const LENT_EQUIPMENT: EquipmentChange = EquipmentChange {
+    missiles: Stock {
+        count: 900,
+        capacity: 900,
+    },
+    map: ControlMapChoice::Default,
+};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct Equipment {
-    pub missiles: u16,
-    pub missile_capacity: u16,
-    pub buttons: ButtonSetting,
-}
-
-impl Equipment {
-    pub const LENT: Self = Self {
-        missiles: 900,
-        missile_capacity: 900,
-        buttons: ButtonSetting::Default,
-    };
-    pub const RETURNED: Self = Self {
-        missiles: 0,
-        missile_capacity: 0,
-        buttons: ButtonSetting::PlayersOwn,
-    };
-}
+pub const RETURNED_EQUIPMENT: EquipmentChange = EquipmentChange {
+    missiles: Stock::EMPTY,
+    map: ControlMapChoice::PlayersOwn,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum FlashbackRequest {
@@ -69,7 +58,7 @@ pub enum TextTiles {
 pub enum IntroEvent {
     TextCleared,
     Click,
-    EquipmentSet(Equipment),
+    EquipmentSet(EquipmentChange),
     Flashback(FlashbackRequest),
     Discovery(DiscoveryRequest),
     PictureSelected(ScenePicture),
@@ -112,7 +101,7 @@ impl IntroReport {
         }
     }
 
-    pub fn equipment_changes(&self) -> impl Iterator<Item = Equipment> + '_ {
+    pub fn equipment_changes(&self) -> impl Iterator<Item = EquipmentChange> + '_ {
         self.events.iter().copied().filter_map(equipment_change)
     }
 
@@ -131,7 +120,7 @@ impl IntroReport {
     }
 }
 
-const fn equipment_change(event: IntroEvent) -> Option<Equipment> {
+const fn equipment_change(event: IntroEvent) -> Option<EquipmentChange> {
     let IntroEvent::EquipmentSet(equipment) = event else {
         return None;
     };

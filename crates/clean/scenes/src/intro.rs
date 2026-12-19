@@ -31,8 +31,8 @@ pub use frame::{
 pub use language::{UnsupportedLanguage, plays};
 pub use permissions::{CutPermissions, Offer};
 pub use report::{
-    ButtonSetting, DiscoveryRequest, Equipment, FlashbackRequest, IntroEvent, IntroReport,
-    PictureLayout, Recoloured, ScenePicture, ShownPicture, TextTiles,
+    DiscoveryRequest, FlashbackRequest, IntroEvent, IntroReport, LENT_EQUIPMENT, PictureLayout,
+    RETURNED_EQUIPMENT, Recoloured, ScenePicture, ShownPicture, TextTiles,
 };
 pub use script::{IntroPictures, Letter, PictureName, Script, Shows, Signal, Step};
 pub use types::options::Language;

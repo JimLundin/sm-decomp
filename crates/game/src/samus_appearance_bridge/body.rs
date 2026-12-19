@@ -29,7 +29,7 @@ impl BodyArt {
     pub(crate) fn uploads(&self, figure: Figure, step: Step) -> Result<SamusTileUploads, Fault> {
         let tiles = self
             .assets
-            .clip(figure.pose, figure.sprite.into())
+            .clip(figure)
             .and_then(|clip| clip.frames.get(usize::from(step.0)))
             .and_then(|frame| frame.tiles)
             .ok_or(Fault::SamusTiles(figure))?;
@@ -50,7 +50,7 @@ impl BodyContent for HerBody<'_> {
     fn step_picture(&self, look: &BodyLook) -> Option<&StepPicture> {
         let art = self.art?;
         art.assets
-            .clip(look.figure.pose, look.figure.sprite.into())?
+            .clip(look.figure)?
             .frames
             .get(usize::from(look.step.0))?
             .picture

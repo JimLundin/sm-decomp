@@ -6,7 +6,7 @@ use scenes::file_select::{FileSelectStage, MenuState};
 use scenes::file_select::{MenuPhase, WayOut};
 use scenes::flight::FlightReport;
 use scenes::intro::state::IntroStage;
-use scenes::intro::{Equipment, IntroEvent, IntroReport};
+use scenes::intro::{IntroEvent, IntroReport, RETURNED_EQUIPMENT};
 use scenes::title::TitleStage;
 use types::options::FileBegins;
 
@@ -99,7 +99,7 @@ pub(super) fn intro_end(before: IntroStage, report: Option<&IntroReport>) -> Opt
     if before != IntroStage::Done
         && report
             .events
-            .contains(&IntroEvent::EquipmentSet(Equipment::RETURNED))
+            .contains(&IntroEvent::EquipmentSet(RETURNED_EQUIPMENT))
     {
         Some(ModeEnd::IntroFinished)
     } else {

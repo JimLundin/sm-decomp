@@ -1,17 +1,48 @@
-use crate::assets::samus::key::{
-    Action, Aim, Dress, Facing, Gun, Legs, Pose, SpinSprite, Suit, Worn, shown_as,
-};
 use crate::pose::PoseId;
-use player::pose::{Body, LandedFrom, Turn};
+use player::appearance::Figure;
+use player::pose::{Action, Aim, Body, Gun, LandedFrom, Legs, Pose, Sprite, Turn};
+use types::Facing;
+
+#[must_use]
+pub fn shown_as(pose: Pose) -> Pose {
+    let turning = matches!(pose.action, Action::Turning(_));
+    let in_the_air = matches!(pose.action, Action::Turning(Turn::Jump | Turn::Fall));
+    let aim = match pose.aim {
+        Aim::DownForward if in_the_air => Aim::Down,
+        Aim::Down if turning && pose.body == Body::Crouched => Aim::DownForward,
+        Aim::Down | Aim::DownForward | Aim::Forward | Aim::Up | Aim::UpForward => pose.aim,
+    };
+    Pose { aim, ..pose }
+}
+
+pub(super) fn shown_figure(figure: Figure) -> Figure {
+    let pose = shown_as(figure.pose);
+    let sprite = match figure.sprite {
+        Sprite::SpaceJump | Sprite::ScrewAttack if pose.action == Action::Spinning => figure.sprite,
+        Sprite::OtherSuit if pose.facing == Facing::Screen => Sprite::OtherSuit,
+        Sprite::Plain | Sprite::SpaceJump | Sprite::ScrewAttack | Sprite::OtherSuit => {
+            Sprite::Plain
+        }
+    };
+    Figure { pose, sprite }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Entry {
     pub id: PoseId,
     pub key: Pose,
-    pub worn: Worn,
+    pub sprite: Sprite,
 }
 
 impl Entry {
+    #[must_use]
+    pub const fn figure(self) -> Figure {
+        Figure {
+            pose: self.key,
+            sprite: self.sprite,
+        }
+    }
+
     const fn drawn(mut self) -> Self {
         self.key.gun = Gun::Drawn;
         self
@@ -27,8 +58,8 @@ impl Entry {
         self
     }
 
-    const fn worn(mut self, worn: Worn) -> Self {
-        self.worn = worn;
+    const fn sprite(mut self, sprite: Sprite) -> Self {
+        self.sprite = sprite;
         self
     }
 }
@@ -44,7 +75,7 @@ const fn row(id: u16, body: Body, action: Action, aim: Aim) -> Entry {
             gun: Gun::Stowed,
             legs: Legs::Together,
         },
-        worn: Worn::Always,
+        sprite: Sprite::Plain,
     }
 }
 
@@ -87,7 +118,7 @@ pub const MAP: [Entry; 168] = {
     use Rows::{Mirrored, Single};
     use {Action as A, Aim as M, Body as B, Facing as F};
     expand(&[
-        Single(row(0x00, B::Upright, A::Still, M::Forward).facing(F::Screen).worn(Worn::Suit(Suit::First))),
+        Single(row(0x00, B::Upright, A::Still, M::Forward).facing(F::Screen)),
         Mirrored(row(0x01, B::Upright, A::Still, M::Forward)),
         Mirrored(row(0x03, B::Upright, A::Still, M::Up)),
         Mirrored(row(0x05, B::Upright, A::Still, M::UpForward)),
@@ -99,8 +130,8 @@ pub const MAP: [Entry; 168] = {
         Mirrored(row(0x13, B::Upright, A::Jumping, M::Forward).drawn()),
         Mirrored(row(0x15, B::Upright, A::Jumping, M::Up)),
         Mirrored(row(0x17, B::Upright, A::Jumping, M::Down)),
-        Mirrored(row(0x19, B::Upright, A::Spinning, M::Forward).worn(Worn::Spin(SpinSprite::Plain))),
-        Mirrored(row(0x1B, B::Upright, A::Spinning, M::Forward).worn(Worn::Spin(SpinSprite::SpaceJump))),
+        Mirrored(row(0x19, B::Upright, A::Spinning, M::Forward)),
+        Mirrored(row(0x1B, B::Upright, A::Spinning, M::Forward).sprite(Sprite::SpaceJump)),
         Single(row(0x1D, B::Ball, A::Still, M::Forward)),
         Mirrored(row(0x1E, B::Ball, A::Rolling, M::Forward)),
         Mirrored(row(0x25, B::Upright, A::Turning(Turn::Ground), M::Forward).facing(F::Left)),
@@ -138,7 +169,7 @@ pub const MAP: [Entry; 168] = {
         Mirrored(row(0x7B, B::SpringBall, A::Rolling, M::Forward)),
         Mirrored(row(0x7D, B::SpringBall, A::Falling, M::Forward)),
         Mirrored(row(0x7F, B::SpringBall, A::Jumping, M::Forward)),
-        Mirrored(row(0x81, B::Upright, A::Spinning, M::Forward).worn(Worn::Spin(SpinSprite::ScrewAttack))),
+        Mirrored(row(0x81, B::Upright, A::Spinning, M::Forward).sprite(Sprite::ScrewAttack)),
         Mirrored(row(0x83, B::Upright, A::WallJumping, M::Forward)),
         Mirrored(row(0x85, B::Crouched, A::Still, M::Up)),
         Mirrored(row(0x87, B::Upright, A::Turning(Turn::Fall), M::Forward).facing(F::Left)),
@@ -151,7 +182,7 @@ pub const MAP: [Entry; 168] = {
         Mirrored(row(0x95, B::Upright, A::Turning(Turn::Fall), M::Down).facing(F::Left)),
         Mirrored(row(0x97, B::Crouched, A::Turning(Turn::Ground), M::Up).facing(F::Left)),
         Mirrored(row(0x99, B::Crouched, A::Turning(Turn::Ground), M::DownForward).facing(F::Left)),
-        Single(row(0x9B, B::Upright, A::Still, M::Forward).facing(F::Screen).worn(Worn::Suit(Suit::VariaOrGravity))),
+        Single(row(0x9B, B::Upright, A::Still, M::Forward).facing(F::Screen).sprite(Sprite::OtherSuit)),
         Mirrored(row(0x9C, B::Upright, A::Turning(Turn::Ground), M::UpForward).facing(F::Left)),
         Mirrored(row(0x9E, B::Upright, A::Turning(Turn::Jump), M::UpForward).facing(F::Left)),
         Mirrored(row(0xA0, B::Upright, A::Turning(Turn::Fall), M::UpForward).facing(F::Left)),
@@ -178,26 +209,20 @@ pub const MAP: [Entry; 168] = {
 
 #[must_use]
 pub fn key_of(id: PoseId) -> Option<Pose> {
+    figure_of(id).map(|figure| figure.pose)
+}
+
+#[must_use]
+pub fn figure_of(id: PoseId) -> Option<Figure> {
     MAP.iter()
         .find(|entry| entry.id == id)
-        .map(|entry| entry.key)
+        .map(|entry| entry.figure())
 }
 
 #[must_use]
-pub fn shown(id: PoseId) -> Option<(Pose, Dress)> {
-    let entry = MAP.iter().find(|entry| entry.id == id)?;
-    let (spin, suit) = match entry.worn {
-        Worn::Always => (SpinSprite::Plain, Suit::First),
-        Worn::Spin(spin) => (spin, Suit::First),
-        Worn::Suit(suit) => (SpinSprite::Plain, suit),
-    };
-    Some((entry.key, Dress { spin, suit }))
-}
-
-#[must_use]
-pub fn id_of(key: Pose, dress: Dress) -> Option<PoseId> {
-    let shown = shown_as(key);
+pub fn id_of(pose: Pose, sprite: Sprite) -> Option<PoseId> {
+    let shown = shown_figure(Figure { pose, sprite });
     MAP.iter()
-        .find(|entry| entry.key == shown && entry.worn.holds(dress))
+        .find(|entry| entry.figure() == shown)
         .map(|entry| entry.id)
 }

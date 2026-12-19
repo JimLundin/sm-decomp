@@ -12,11 +12,11 @@ use scenes::intro::state::{
     IntroStage, IntroState, PageScript, Pan, RoomTurnCheckpoint, ScriptPlace, StageWait, TextPlace,
 };
 use scenes::intro::{
-    AdvancePress, CutPermissions, DissolveSets, EncounterReplies, Equipment, HandOn, HeldFrame,
-    Installation, IntroContent, IntroCut, IntroCutEvent, IntroEntered, IntroEvent,
-    IntroInstallation, IntroReport, IntroRoomContext, IntroRoomPlay, IntroRoomTurn,
-    IntroRoomTurned, IntroTiming, IntroWork, Language, Letter, Offer, PreparedFrame,
-    RoomContributions, RoomPicture, Rules, SamusTurn, ScriptContext, Shows, Step, enter, take_cut,
+    AdvancePress, CutPermissions, DissolveSets, EncounterReplies, HandOn, HeldFrame, Installation,
+    IntroContent, IntroCut, IntroCutEvent, IntroEntered, IntroEvent, IntroInstallation,
+    IntroReport, IntroRoomContext, IntroRoomPlay, IntroRoomTurn, IntroRoomTurned, IntroTiming,
+    IntroWork, LENT_EQUIPMENT, Language, Letter, Offer, PreparedFrame, RoomContributions,
+    RoomPicture, Rules, SamusTurn, ScriptContext, Shows, Step, enter, take_cut,
 };
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
@@ -838,7 +838,7 @@ fn check_cut(failures: &mut Failures, expect: &Expect, events: &[Event], run: &m
         .iter()
         .any(|event| matches!(event, IntroCutEvent::RoomRefused(_)));
     failures.check("refused", expect.refused, &refused);
-    let lent = IntroCutEvent::Scene(IntroEvent::EquipmentSet(Equipment::LENT));
+    let lent = IntroCutEvent::Scene(IntroEvent::EquipmentSet(LENT_EQUIPMENT));
     failures.check("loan", expect.loan, &events.contains(&lent));
     let plays = count(events, samus_plays);
     failures.check("actor turns", expect.actor, &plays);

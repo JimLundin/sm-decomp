@@ -223,7 +223,7 @@ fn animation() -> (
         heading_down: animation::DrawVerticalHeading::Down,
         vertical_speed: Wrapping(0),
         energy: types::WholeEnergy::new(99).unwrap(),
-        items: types::Set::default(),
+        items: types::Set::default().into(),
         liquid: animation::Liquid::NONE,
         sounds_waiting: animation::SoundsWaiting::new(0).unwrap(),
         activities: types::Set::default(),

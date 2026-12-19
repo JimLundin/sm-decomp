@@ -24,7 +24,7 @@ pub struct MovementInputs {
 
 impl MovementInputs {
     #[must_use]
-    pub const fn frame<'a>(
+    pub fn frame<'a>(
         &self,
         cannon_heading: &'a dyn Fn(Pose) -> Option<FiringDirection>,
     ) -> player::movement::MovementFrame<'a> {
@@ -33,7 +33,7 @@ impl MovementInputs {
             cinematic: self.cinematic,
             pad: self.pad,
             pressed: self.pressed,
-            items: self.items,
+            items: self.items.into(),
             spin_turn: self.spin_turn,
             elevator: self.elevator,
             parity: self.parity,

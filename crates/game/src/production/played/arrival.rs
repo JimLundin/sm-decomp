@@ -211,7 +211,7 @@ impl super::State {
                 .loader
                 .her
                 .suits
-                .worn(&progress.inventory.items_switched_on),
+                .for_suit(types::suit::Suit::of(&progress.inventory.items_switched_on)),
             sets: &content.owner_sets,
             rules: rules.arrival,
         }

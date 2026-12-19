@@ -64,7 +64,8 @@ The **equipment change**:
 | which map | the default control map or the player's own |
 
 A change naming the default map is the lend, and one naming the player's own is the return.
-The caller makes the change from screens-intro's lend and return events, field for field.
+The lend and return events from screens-intro each carry this domain's
+`player::intro_entry::state::EquipmentChange`.
 This domain reads nothing else of the intro.
 
 The domain has one output, **her creation**, on the frame the lend creates her and on no other:

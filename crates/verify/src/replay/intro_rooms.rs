@@ -11,10 +11,7 @@ use crate::source::{self, WramWord};
 use ::rooms::intro_rooms::state::{CollisionGrid, GridSize};
 use core::num::Wrapping;
 use data::assets::intro::{self, BACKED_CELLS};
-use data::assets::samus::{
-    key::{Dress, SpinSprite, Suit},
-    map,
-};
+use data::assets::samus::map;
 use data::level::{Block, cell};
 use data::pose::PoseId;
 use game::production::{
@@ -237,15 +234,9 @@ fn pose(id: u16) -> Result<Pose, Outcome> {
 }
 
 fn pose_id(pose: Pose) -> Result<u16, Outcome> {
-    map::id_of(
-        pose,
-        Dress {
-            spin: SpinSprite::Plain,
-            suit: Suit::First,
-        },
-    )
-    .map(|id| id.0)
-    .ok_or_else(|| data_failure(None, "intro room played pose"))
+    map::id_of(pose, player::pose::Sprite::Plain)
+        .map(|id| id.0)
+        .ok_or_else(|| data_failure(None, "intro room played pose"))
 }
 
 fn recorded_grid(wram: &[u8]) -> Result<(GridSize, impl Iterator<Item = (u16, u8)> + '_), Outcome> {

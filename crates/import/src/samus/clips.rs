@@ -6,12 +6,10 @@ use crate::samus::rom_tables::records::animation::{
     self, AnimationDelays, AnimationFrame, DelayItem, DelayList, FAST_FALL_FRAME, FAST_FALLS,
     RISING_FRAME, RISINGS, RunPaces, wall_jump_frame,
 };
-use data::assets::samus::key::{Dress, SpinSprite, Suit};
 use data::assets::samus::map;
 use data::pose::PoseId;
 use enum_map::EnumMap;
 use player::appearance::{Branch, Clip, Control, Figure, Hold, Instruction, Pace, Paces, Step};
-use player::pose::Sprite;
 
 const BRANCH_SPIN: usize = 0x01;
 const BRANCH_SPACE_JUMP: usize = 0x0B;
@@ -114,23 +112,6 @@ impl Clips {
     }
 }
 
-const fn sprite(dress: Dress) -> Sprite {
-    match (dress.spin, dress.suit) {
-        (SpinSprite::ScrewAttack, _) => Sprite::ScrewAttack,
-        (SpinSprite::SpaceJump, _) => Sprite::SpaceJump,
-        (SpinSprite::Plain, Suit::VariaOrGravity) => Sprite::OtherSuit,
-        (SpinSprite::Plain, Suit::First) => Sprite::Plain,
-    }
-}
-
-#[must_use]
-pub fn figure_of(id: PoseId) -> Option<Figure> {
-    map::shown(id).map(|(pose, dress)| Figure {
-        pose,
-        sprite: sprite(dress),
-    })
-}
-
 fn hold(id: PoseId, delay: u8) -> Result<Hold, Refused> {
     Hold::new(delay).ok_or_else(|| pose_fault(id, "clip step", Why::Layout))
 }
@@ -184,7 +165,7 @@ fn imported(
             .map(|frame| step_at(Some(usize::from(frame.0))))
             .transpose()
     };
-    let figure = figure_of(id).ok_or_else(|| pose_fault(id, "clip", Why::Unknown))?;
+    let figure = map::figure_of(id).ok_or_else(|| pose_fault(id, "clip", Why::Unknown))?;
     Ok(Imported {
         id,
         figure,

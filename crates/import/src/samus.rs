@@ -97,8 +97,7 @@ pub fn from_tables(tables: &Tables) -> Result<SamusAssets, Refused> {
         .map(|entry| {
             let frames = frames(tables, entry.id, &mut pools)?;
             Ok(PoseArt {
-                key: entry.key,
-                worn: entry.worn,
+                figure: entry.figure(),
                 frames,
             })
         })

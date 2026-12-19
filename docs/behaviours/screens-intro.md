@@ -144,8 +144,8 @@ and its `after` reads them back.
 | a click | an event, per letter that clicks | U1 (the sound's request) |
 | the brightness | `ScreenLight`, every frame | output |
 | the music's requests | `sound::MusicRequest`s, in order: `Silence`; `Set(opening_first)`, `Set(opening_second)` or `Set(intro_pages)`; `Track(captivity)`, `Track(galaxy_at_peace)` or `Track(pages_theme)`; each with delay `Usual` unless it names `After(14)` | the music request |
-| the equipment lent | an event, as the intro begins: her missiles and their capacity 900 and the default buttons, for the played scenes | the owners of her equipment and of the buttons |
-| the equipment returned | an event, as the intro ends: her missiles and their capacity 0 and the player's own buttons back, undoing what the played scenes lent | the owners of her equipment and of the buttons |
+| the equipment lent | `player::intro_entry::state::EquipmentChange` as the intro begins, her missiles and their capacity 900 and the default buttons, for the played scenes | the owners of her equipment and of the buttons |
+| the equipment returned | `player::intro_entry::state::EquipmentChange` as the intro ends, her missiles and their capacity 0 and the player's own buttons back, undoing what the played scenes lent | the owners of her equipment and of the buttons |
 | the flashback request | `StartZebesFight` or `HideFightSamusAndShots`, events. Production applies the start before room play and the hide after room play, before drawing | production and the fight owners |
 | the discovery request | `StartDiscovery` or `FinishDiscovery`, events. Discovery applies start before room play and finish after the final room turn | production and the discovery encounter |
 | the picture selected | `Discovery`, `Delivery` or `Examination`, event | production and the renderer |

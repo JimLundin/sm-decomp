@@ -119,16 +119,13 @@ impl HeldTurn {
 
     pub(crate) fn for_turn(
         &self,
-        (suit, grapple): (
-            player::appearance::Suit,
-            player::appearance::GrappleActivity,
-        ),
+        (suit, grapple): (types::suit::Suit, player::appearance::GrappleActivity),
         camera_frame: CameraFrame,
     ) -> Inputs {
         Inputs {
             held: types::Buttons::default(),
             pressed: types::Buttons::default(),
-            items: self.items,
+            items: self.items.into(),
             parity: types::Parity::Even,
             energy: self.energy,
             liquid: player::appearance::Liquid::NONE,

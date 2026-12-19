@@ -1,5 +1,5 @@
-use super::sources;
-use crate::replay::played::{Run, appearance, movement, open_rows, ordinary, read_lock, rows};
+use super::at_station;
+use crate::replay::played::{Run, rows};
 use crate::replay::{ceres, result::Outcome, ridley_warning_native};
 use actors::population::roster::{HeadActor, RoomActor, StationActor, StationActors};
 use actors::slots::Slot;
@@ -129,26 +129,6 @@ fn roster_turn(run: &mut Run<'_>, turn: rows::Turn<'_>) -> Result<Outputs, Outco
         turn.check_continuation(&mut restored, run, &direct)?;
     }
     Ok(direct.1)
-}
-
-fn at_station(
-    row: &str,
-    cuts: std::ops::RangeInclusive<u64>,
-    check: impl FnOnce(Run<'_>, rows::Rows<'_>, rows::Playback),
-) {
-    let inputs = sources();
-    let lock = read_lock(&inputs).unwrap();
-    let content = ordinary::Content {
-        movement: movement::Content::load(&inputs.rom).unwrap(),
-        appearance: appearance::Content::load(&inputs.rom).unwrap(),
-    };
-    let witnesses = crate::replay::played::witnesses::indexed().unwrap();
-    let mut records = open_rows(&inputs, &lock, row).unwrap();
-    let origin = records.record(cuts.start().saturating_sub(1)).unwrap();
-    let controller = crate::replay::played::seed_controller(&origin).unwrap();
-    let run =
-        Run::from_record(&origin, &content, &witnesses).expect("Ceres station fixture origin");
-    check(run, records, rows::Playback::new(origin, controller, cuts));
 }
 
 #[test]

@@ -1,5 +1,4 @@
 pub mod body;
-pub mod key;
 pub mod map;
 pub mod palettes;
 
@@ -7,7 +6,7 @@ use crate::dma::BusAddress;
 use crate::pose::PoseId;
 use crate::spritemap::{SpriteAttributes, Spritemap};
 use core::num::NonZeroU16;
-use key::{Dress, Pose, Worn, shown_as};
+use player::appearance::Figure;
 use serde::{Deserialize, Serialize};
 
 #[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -50,8 +49,7 @@ pub struct FrameNumber(pub u16);
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct PoseArt<Shown = Frame> {
-    pub key: Pose,
-    pub worn: Worn,
+    pub figure: Figure,
     pub frames: Vec<Shown>,
 }
 
@@ -103,16 +101,9 @@ pub struct SamusAssets<Shown = Frame> {
 
 impl<Shown> SamusAssets<Shown> {
     #[must_use]
-    pub fn clip(&self, key: Pose, dress: Dress) -> Option<&PoseArt<Shown>> {
-        self.clips.get(self.clip_index(key, dress)?)
-    }
-
-    #[must_use]
-    pub fn clip_index(&self, key: Pose, dress: Dress) -> Option<usize> {
-        let shown = shown_as(key);
-        self.clips
-            .iter()
-            .position(|clip| clip.key == shown && clip.worn.holds(dress))
+    pub fn clip(&self, figure: Figure) -> Option<&PoseArt<Shown>> {
+        let shown = map::shown_figure(figure);
+        self.clips.iter().find(|clip| clip.figure == shown)
     }
 
     #[must_use]

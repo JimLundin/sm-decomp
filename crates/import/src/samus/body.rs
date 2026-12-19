@@ -39,8 +39,7 @@ pub(super) fn project(
                 })
                 .collect::<Result<_, Refused>>()?;
             Ok(PoseArt {
-                key: clip.key,
-                worn: clip.worn,
+                figure: clip.figure,
                 frames,
             })
         })

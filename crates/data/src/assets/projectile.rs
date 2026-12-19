@@ -1,6 +1,6 @@
-use super::samus::key::Pose;
 use super::samus::{SpriteId, SpriteSheet};
 use enum_map::EnumMap;
+use player::pose::Pose;
 use projectiles::{ClipEnding, Damage, FrameHold, MuzzleAim};
 use types::weapons::FiringDirection;
 

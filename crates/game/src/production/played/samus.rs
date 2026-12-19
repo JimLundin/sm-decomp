@@ -32,7 +32,8 @@ impl player::HerPoses for super::MovementContent {
     }
 }
 
-pub(in crate::production) const fn frame_inputs(
+#[must_use]
+pub const fn frame_inputs(
     inputs: &Inputs,
     hit: Option<types::Hit>,
     energy: types::WholeEnergy,

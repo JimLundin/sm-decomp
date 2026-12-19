@@ -838,6 +838,110 @@ fn every_masked_field_names_its_owner() {
     assert_eq!(listed.unowned(Admits::Masked, &masked), Vec::<&str>::new());
 }
 
+fn at_station(
+    row: &str,
+    cuts: std::ops::RangeInclusive<u64>,
+    check: impl FnOnce(super::Run<'_>, super::rows::Rows<'_>, Playback),
+) {
+    use super::{appearance, movement, open_rows, ordinary, read_lock};
+    let inputs = sources();
+    let lock = read_lock(&inputs).unwrap();
+    let content = ordinary::Content {
+        movement: movement::Content::load(&inputs.rom).unwrap(),
+        appearance: appearance::Content::load(&inputs.rom).unwrap(),
+    };
+    let witnesses = super::witnesses::indexed().unwrap();
+    let mut records = open_rows(&inputs, &lock, row).unwrap();
+    let origin = records.record(cuts.start().saturating_sub(1)).unwrap();
+    let controller = super::seed_controller(&origin).unwrap();
+    let run = super::Run::from_record(&origin, &content, &witnesses)
+        .expect("Ceres station fixture origin");
+    check(run, records, Playback::new(origin, controller, cuts));
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn first_spin_offers_the_equipped_cue() {
+    const ROW: &str = "chain-any-0001-DF45";
+    let listed = super::declarations::Listed::parse(include_str!(
+        "../../../../../scenarios/replay/movie-progress.toml"
+    ))
+    .unwrap();
+    let shaft = listed
+        .run
+        .iter()
+        .find(|entry| entry.row == ROW && entry.start == 0 && entry.end == 411)
+        .unwrap();
+    at_station(ROW, 1..=103, |mut run, mut records, playback| {
+        let spin = records
+            .replay(playback, None, |previous, turn, _| {
+                assert_eq!(previous, None, "spin began before the last cut");
+                first_spin(&mut run, turn)
+            })
+            .unwrap()
+            .expect("the first spin must occur");
+        assert_eq!(spin, 103);
+        assert_eq!(shaft.seed_frame + spin, 8641);
+    });
+}
+
+fn first_spin(
+    run: &mut super::Run<'_>,
+    turn: super::rows::Turn<'_>,
+) -> Result<Option<u64>, super::Outcome> {
+    use player::appearance::{Sound, SoundOffer, SoundQueue};
+    use player::pose::{Action, Sprite, Turn};
+    let offer = |sound| SoundOffer {
+        sound,
+        queue: SoundQueue::Samus,
+        allowance: types::QueueAllowance(6),
+    };
+    let mut restored = run.restore_room(turn.cut.saturating_sub(1))?;
+    let state = run.view()?.state;
+    let before = state.samus.clone();
+    let inputs = run.room_inputs(&turn, &state.passage.doors)?;
+    let direct = turn.advance(run)?;
+    turn.check_continuation(&mut restored, run, &direct)?;
+    let after = run.view()?.state.samus.figure;
+    let outputs = &direct.1;
+    if !after.pose.action.spins() {
+        assert!(!outputs.sounds.iter().any(|cue| matches!(
+            cue.sound,
+            Sound::PlainSpin | Sound::SpaceJump | Sound::ScrewAttack
+        )));
+        return Ok(None);
+    }
+    assert_eq!(before.figure.pose.action, Action::Turning(Turn::Ground));
+    assert_eq!(after.pose.action, Action::Spinning);
+    assert_eq!(after.sprite, Sprite::Plain);
+    assert_eq!(outputs.sounds, [offer(Sound::PlainSpin)]);
+    let movement = outputs.movement.as_ref().unwrap();
+    let mut frame = game::production::played::samus::frame_inputs(&inputs, None, inputs.energy);
+    let cues = |frame: &player::PlayerFrame| {
+        let observed = player::appearance_inputs(before.figure, after, movement, frame);
+        let turn = player::appearance::AppearanceFrame::of_play(observed, Some(frame.hurt));
+        player::appearance::update(
+            before.appearance,
+            &turn,
+            &run.played.appearance,
+            &run.played.rules().appearance,
+        )
+        .unwrap()
+        .1
+        .sounds
+    };
+    assert_eq!(cues(&frame), outputs.sounds, "spin cue at movie cut 8641");
+    let mut changed = *frame.items.switched_on();
+    changed[types::Item::ScrewAttack] = true;
+    frame.items = changed.into();
+    assert_eq!(
+        cues(&frame),
+        [offer(Sound::ScrewAttack)],
+        "spin cue at movie cut 8641"
+    );
+    Ok(Some(turn.cut))
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn ordinary_running_carries_contact_and_first_wrap() {

@@ -1,6 +1,6 @@
 use super::AdmissionFault;
 use crate::exact::checkpoint_identity::Identity;
-use data::assets::samus::{key::shown_as, map::MAP};
+use data::assets::samus::map::{MAP, shown_as};
 use player::pose::Pose;
 use types::Radius;
 use types::weapons::FiringDirection;
