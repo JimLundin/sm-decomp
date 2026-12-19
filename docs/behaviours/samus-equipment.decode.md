@@ -68,8 +68,8 @@ The native control with only Screw Attack switched on changes the cue to `ScrewA
 The [required replay test](../../crates/verify/src/replay/played/tests.rs)
 `first_spin_offers_the_equipped_cue` starts from the shaft seed and compares every restored
 turn with live play. It checks the first spin and the Samus offer at cut 103, including the
-allowance of six. A scoped second comparison repeats Appearance with the recorded movement
-and content. The regular items reproduce the live cue. Switching on Screw Attack in
+allowance of six. A second comparison repeats Appearance with the same movement result,
+figure and imported content. The regular items reproduce the live cue. Switching on Screw Attack in
 `PlayerFrame` changes that cue on the same cut while the figure stays fixed.
 
 ## Hurt palette source

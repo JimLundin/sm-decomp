@@ -2579,6 +2579,19 @@ unavailable = ["grapple"]
 outcome = "Unrecognized"
 after = { count = 39, row = "before", sounds = [] }
 
+[[hurt_colours]]
+id = "C-hurt-still-grapple-unreadable"
+source = "constructed"
+entries = ["HurtColours"]
+parts = ["movement", "palette", "drawing"]
+before = { count = 39 }
+energy_fell = false
+push_started = false
+pose_after = { body = "Upright", action = "Still" }
+unavailable = ["grapple"]
+outcome = "Unrecognized"
+after = { count = 39, row = "before", sounds = [] }
+
 # Elevator body, with invented standing content in the constructed cases.
 # A look is [facing, displayed step] for an upright still pose with the aim
 # Forward, cannon stowed and legs together. Both constructed drawings share one art set.

@@ -1030,8 +1030,10 @@ last frame she was drawn on, not against the frame before. Health doesn't own it
 - A pulse whose own facts are readable where needed proceeds even if a reset fact or an unused
   pulse fact is unreadable [C-hurt-pulse-reset-unreadable, C-hurt-pulse-suit-unread-cinematic].
 - Pulse suit unreadable on count 2, 4 or 6 outside a cinematic, or grapple activity unreadable
-  as the count reaches 40 → unrecognized. Keep the count and current row as they were
-  [C-hurt-pulse-suit-unreadable, C-hurt-pulse-grapple-unreadable].
+  as the count reaches 40 → unrecognized. The grapple reading comes before the pose check,
+  even when she stands still. Keep the count and current row as they were
+  [C-hurt-pulse-suit-unreadable, C-hurt-pulse-grapple-unreadable,
+  C-hurt-still-grapple-unreadable].
 - Her normal drawing, at the frame's end: her energy fell this frame and the count is 0 → the
   count is 1, so her colours change from the next frame's palette opportunity; her energy
   falling with the count above 0 changes nothing [C-hurt-fall-only, C-drawn-fall,

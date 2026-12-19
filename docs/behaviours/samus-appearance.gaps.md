@@ -46,6 +46,12 @@ Inputs the engine reads as observed, each with its timing unproved (#1000):
   holds Power and leaves the live pulse read unproved. The ordinary dry rule needs its own
   completed selection from the current opportunity. Its scoped replay retains the reviewed
   Unsupported boundary. See [the controlled pulse](samus-equipment.decode.md#hurt-palette-source).
+- **Palette results in ordinary play.** `appearance::update` reports an unrecognized dry reset
+  or hurt pulse directly. `PlayerReport` carries the resulting colours and sound offers only.
+  A caller of `State::frame` cannot tell a pulse held for an unreadable input from a turn with
+  no palette change. The played adapter supplies a readable pulse, while the completed suit
+  for its dry reset remains unavailable. A live palette producer needs to distinguish these
+  outcomes before the ordinary path can claim that comparison.
 - **The start slowdown at the reach** (`ElevatorReachStance`): the frame's liquid input, not
   one worked out for the standing pose. It is 0 in the dry elevator room.
 - **The room's air at a touchdown** (`TouchdownAtmosphere`): dry when the record has neither a
