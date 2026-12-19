@@ -3182,6 +3182,11 @@ fn warning_tail_and_puff_load_and_save_their_checked_numbers() {
     let saved = "glow = 15\nlength = 6144\n\n[puff]\nfigure = 7\nremaining_hold = 1\n";
     let stored = toml::from_str::<Stored>(saved).unwrap();
     assert_eq!(stored.glow.advance(), WarningGlow::FIRST);
+    assert_eq!(
+        usize::from(stored.glow.get()) + 1,
+        actors::ceres::WARNING_GLOW_LOOKS
+    );
+    assert_eq!(TailLength::new(0).unwrap().subpixels(), 0);
     assert_eq!(stored.length.subpixels(), 6144);
     assert_eq!(stored.puff.remaining_hold(), 1);
     assert_eq!(toml::to_string(&stored).unwrap(), saved);

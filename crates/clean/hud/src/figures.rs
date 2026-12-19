@@ -1,33 +1,25 @@
 use enum_map::{Enum, EnumMap};
 use render::budget::{Draw, Pieces};
 use render::sprite::SpriteColourRow;
-use types::Pair;
+use types::{Pair, bounded::Bounded, bounded_quantity};
 
 use crate::countdown::{CountdownPicture, PicturePlace, TimeLeft};
 
 const DECIMAL: u32 = 10;
 const DIGITS: usize = 10;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Digit(u8);
+bounded_quantity! {
+    pub struct Digit(Bounded<u8, 0, 9>) as u8;
+}
 
 impl Digit {
     #[must_use]
-    pub fn new(value: u8) -> Option<Self> {
-        if usize::from(value) < DIGITS {
-            Some(Self(value))
-        } else {
-            None
-        }
-    }
-
-    #[must_use]
     pub const fn value(self) -> u8 {
-        self.0
+        self.get()
     }
 
     fn units(number: u32) -> Self {
-        Self(u8::try_from(number % DECIMAL).unwrap_or_default())
+        Self::from_usize(usize::try_from(number).unwrap_or_default())
     }
 }
 
@@ -35,11 +27,14 @@ impl Enum for Digit {
     type Array<V> = [V; DIGITS];
 
     fn from_usize(value: usize) -> Self {
-        Self(u8::try_from(value % DIGITS).unwrap_or_default())
+        u8::try_from(value % DIGITS)
+            .ok()
+            .and_then(Self::new)
+            .unwrap_or(Self(Bounded::LOWEST))
     }
 
     fn into_usize(self) -> usize {
-        usize::from(self.0)
+        usize::from(self.get())
     }
 }
 

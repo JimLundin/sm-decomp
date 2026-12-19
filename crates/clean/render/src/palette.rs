@@ -1,22 +1,8 @@
 use serde::{Deserialize, Serialize};
-use types::bounded_quantity;
+use types::{bounded::Bounded, bounded_quantity};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "u16", into = "u16")]
-pub struct Colour(u16);
-
-impl TryFrom<u16> for Colour {
-    type Error = &'static str;
-
-    fn try_from(bits: u16) -> Result<Self, Self::Error> {
-        Self::new(bits).ok_or("colour must have three five-bit channels")
-    }
-}
-
-impl From<Colour> for u16 {
-    fn from(colour: Colour) -> Self {
-        colour.bits()
-    }
+bounded_quantity! {
+    pub struct Colour(Bounded<u16, 0, LAST_COLOUR>) as u16;
 }
 
 const LAST_COLOUR: u16 = 0x7FFF;
@@ -25,34 +11,27 @@ const GREEN_AT: u32 = 5;
 const BLUE_AT: u32 = 10;
 
 impl Colour {
-    pub const BLACK: Self = Self(0);
-
-    #[must_use]
-    pub const fn new(bits: u16) -> Option<Self> {
-        if bits <= LAST_COLOUR {
-            Some(Self(bits))
-        } else {
-            None
-        }
-    }
+    pub const BLACK: Self = Self(Bounded::LOWEST);
 
     #[must_use]
     pub const fn bits(self) -> u16 {
-        self.0
+        self.get()
     }
 
     #[must_use]
     pub const fn channels(self) -> [u16; 3] {
         [
-            self.0 & CHANNEL,
-            (self.0 >> GREEN_AT) & CHANNEL,
-            (self.0 >> BLUE_AT) & CHANNEL,
+            self.bits() & CHANNEL,
+            (self.bits() >> GREEN_AT) & CHANNEL,
+            (self.bits() >> BLUE_AT) & CHANNEL,
         ]
     }
 
     #[must_use]
     pub const fn from_channels([red, green, blue]: [u16; 3]) -> Self {
-        Self((red & CHANNEL) | ((green & CHANNEL) << GREEN_AT) | ((blue & CHANNEL) << BLUE_AT))
+        let bits =
+            (red & CHANNEL) | ((green & CHANNEL) << GREEN_AT) | ((blue & CHANNEL) << BLUE_AT);
+        Self(Bounded::clamped(bits))
     }
 }
 
@@ -247,5 +226,21 @@ impl Palette {
         for (colour_now, &laid) in shown.zip(colours) {
             *colour_now = laid;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Colour;
+
+    #[test]
+    fn the_three_channels_fill_exactly_the_admitted_colours() {
+        assert_eq!(Colour::new(0), Some(Colour::BLACK));
+        for bits in 0..=32767 {
+            let colour = Colour::new(bits).unwrap();
+            assert_eq!(Colour::from_channels(colour.channels()).bits(), bits);
+        }
+        assert!(Colour::new(32768).is_none());
+        assert_eq!(Colour::from_channels([u16::MAX; 3]).bits(), 32767);
     }
 }

@@ -23,16 +23,17 @@ const RECOVERY_X: u16 = 112;
 const GROWTH: u16 = 240;
 const SHRINKAGE: u16 = 128;
 const STRETCH_THRESHOLD: u16 = 3_072;
-const BASE_LENGTH: TailLength = TailLength::constant::<512>();
-const REST_LENGTH: TailLength = TailLength::constant::<2048>();
-const TIP_LENGTH: TailLength = TailLength::constant::<1280>();
+const MAX_LENGTH: u16 = 6_144;
+const BASE_LENGTH: TailLength = TailLength::pixels(2);
+const REST_LENGTH: TailLength = TailLength::pixels(8);
+const TIP_LENGTH: TailLength = TailLength::pixels(5);
 const REST_AND_CAP: [(TailLength, TailLength); TAIL_SEGMENTS] = [
     (BASE_LENGTH, BASE_LENGTH),
     (REST_LENGTH, TailLength::MAX),
     (REST_LENGTH, TailLength::MAX),
-    (REST_LENGTH, TailLength::constant::<5632>()),
-    (REST_LENGTH, TailLength::constant::<5632>()),
-    (REST_LENGTH, TailLength::constant::<4608>()),
+    (REST_LENGTH, TailLength::pixels(22)),
+    (REST_LENGTH, TailLength::pixels(22)),
+    (REST_LENGTH, TailLength::pixels(18)),
     (TIP_LENGTH, TIP_LENGTH),
 ];
 
@@ -40,15 +41,14 @@ const REST_AND_CAP: [(TailLength, TailLength); TAIL_SEGMENTS] = [
 pub struct TailAngle(pub u16);
 
 bounded_quantity! {
-    pub struct TailLength(Bounded<u16, 0, 6144>) as u16;
+    pub struct TailLength(Bounded<u16, 0, MAX_LENGTH>) as u16;
 }
 
 impl TailLength {
     const MAX: Self = Self(Bounded::HIGHEST);
-    const ZERO: Self = Self(Bounded::LOWEST);
 
-    const fn constant<const SUBPIXELS: u16>() -> Self {
-        Self(Bounded::constant::<SUBPIXELS>())
+    const fn pixels(length: u16) -> Self {
+        Self(Bounded::clamped(length.saturating_mul(PIXEL)))
     }
 
     #[must_use]
@@ -395,12 +395,9 @@ impl TailSegment {
         let length = self.length.subpixels();
         if self.stretch == TailStretch::Growing {
             self.stretch = (length <= STRETCH_THRESHOLD).into();
-            self.length = TailLength::new(length.saturating_add(GROWTH))
-                .unwrap_or(cap)
-                .min(cap);
+            self.length = TailLength(Bounded::clamped(length.saturating_add(GROWTH))).min(cap);
         } else if self.length > rest {
-            self.length =
-                TailLength::new(length.saturating_sub(SHRINKAGE)).unwrap_or(TailLength::ZERO);
+            self.length = TailLength(Bounded::clamped(length.saturating_sub(SHRINKAGE)));
         }
     }
 }

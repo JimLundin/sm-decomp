@@ -6,7 +6,6 @@ use types::Pair;
 use types::bounded::Bounded;
 use types::bounded_quantity;
 
-const FIRST_BEAT: WingBeat = WingBeat::new(0).expect("the wing cycle starts at zero");
 const PLACED_BEAT_NUMBER: u8 = 5;
 const PLACED_BEAT: WingBeat = WingBeat::new(PLACED_BEAT_NUMBER).expect("beat five is in the cycle");
 const TAKEOFF_COUNT: u16 = 8;
@@ -49,7 +48,7 @@ impl FightWings {
             return Self { remaining, ..self };
         }
         Self {
-            beat: WingBeat::new(self.beat.get().saturating_add(1)).unwrap_or(FIRST_BEAT),
+            beat: self.beat.advance(),
             remaining: WingCount(Bounded::HIGHEST),
         }
     }
