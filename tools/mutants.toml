@@ -22,11 +22,9 @@ name = "weapons-cannon-disabled"
 rule = "weapons-projectiles/HoldingShoot"
 responsibility = "weapons"
 file = "crates/game/src/production/weapons.rs"
-before = '''let events =
-        beam::BeamTurn::new(input, content.model(), rules, &mut candidate_world).update(state);'''
+before = '''let events = beam::BeamTurn::new(input, content.model(), rules, &mut world)'''
 after = '''let mut admitted = input.clone(); admitted.cannon.shoot = beam::ShootButton::Up;
-    let events =
-        beam::BeamTurn::new(&admitted, content.model(), rules, &mut candidate_world).update(state);'''
+    let events = beam::BeamTurn::new(&admitted, content.model(), rules, &mut world)'''
 case = "weapons-contact/M0-four-searches"
 
 [[fault]]

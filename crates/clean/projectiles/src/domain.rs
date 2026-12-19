@@ -573,7 +573,6 @@ impl<R> ContactRefusal<R> {
     }
 }
 
-/// Queries run on a clone whose mutable reaction state is independent of the original.
 pub trait World: Clone {
     type Refusal;
 
