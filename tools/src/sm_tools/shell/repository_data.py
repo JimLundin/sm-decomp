@@ -39,6 +39,7 @@ from sm_tools.shell import decoding
 lazy from sm_tools.repository.core.data import (
     Claim,
     Responsibility,
+    RunOrigin,
     RunStatus,
     Status,
 )
@@ -112,14 +113,15 @@ class RunOutcomeRow(TypedDict, extra_items=TomlValue):
     dependency: NotRequired[str]
 
 
-class RunRow(TypedDict, extra_items=TomlValue):
+class RunRow(TypedDict, closed=True):
     row: str
     start: Frame
     end: Frame
     held: Frame
     outcome: RunOutcomeRow
     seed_frame: Frame
-    power_on: bool
+    frames: NotRequired[tuple[Frame, Frame]]
+    origin: RunOrigin
 
 
 @final
@@ -169,7 +171,7 @@ def run_of(row: RunRow) -> PlayedRun:
             dependency=outcome.get("dependency"),
         ),
         seed_frame=row.get("seed_frame"),
-        power_on=row.get("power_on"),
+        origin=row.get("origin"),
     )
 
 

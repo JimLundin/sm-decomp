@@ -16,8 +16,8 @@
 # In movie frames: a row's cut c is movie frame f + c, f its seed's `movie_frame` in
 # movies/room-seeds-<movie>.toml, or 0 for a row from power-on, so a row's cut 0 is the frame
 # after the previous row's last cut. `seed_frame` is the seed cut's frame, `frames` the first and
-# last frame the run held, and `power_on` whether it starts from the console's power-on, frame 0;
-# the report's tests check all three against the lock.
+# last frame the run held, and `origin` names `"power-on"` (console frame 0) or `"seeded"`.
+# The report's tests check all three against the lock.
 #
 # The stretches cover the milestone back to back. A stop within a stretch links to its work issue.
 
@@ -40,7 +40,7 @@ held = 15196
 outcome = { status = "unsupported", cut = 15197, dependency = "Landing Site sprite DMA needs the live source after the ROM bank wraps" }
 seed_frame = 0
 frames = [1, 15196]
-power_on = true
+origin = "power-on"
 
 # The flight to Ceres from its first frame: the gunship rushes in, the view turns away and it
 # flies off past the drifting sprites, the station comes into view and its name is typed, and the
@@ -53,7 +53,7 @@ held = 802
 outcome = { status = "pass" }
 seed_frame = 7512
 frames = [7513, 8314]
-power_on = false
+origin = "seeded"
 
 # From the flight's seed through the dark preparation, the opening HUD and the fade.
 # The run carries the room's owners through Ceres and both hits of Ridley's tail in flight.
@@ -66,7 +66,7 @@ held = 5799
 outcome = { status = "pass" }
 seed_frame = 7512
 frames = [7513, 13311]
-power_on = false
+origin = "seeded"
 
 # A new game's arrival at Ceres, from the intro's last frame: the screen dark while the start is
 # made ready, she arrives on the elevator's pad at the top of the shaft, and the picture comes up.
@@ -78,7 +78,7 @@ held = 222
 outcome = { status = "pass" }
 seed_frame = 8315
 frames = [8316, 8537]
-power_on = false
+origin = "seeded"
 
 # The arrival, played on into Ceres's first room and through the second to fifth into Ridley's
 # with no new seed, through Ridley's waking and his tail's two hits, her pushes and her backward
@@ -92,7 +92,7 @@ held = 4996
 outcome = { status = "pass" }
 seed_frame = 8315
 frames = [8316, 13311]
-power_on = false
+origin = "seeded"
 
 # Ceres's first room from her arrival: the elevator's pad holds her, lowers her to the shaft's
 # floor and lets her go, and she leaves by the room's door; played on through the second, third,
@@ -108,7 +108,7 @@ held = 4773
 outcome = { status = "pass" }
 seed_frame = 8538
 frames = [8539, 13311]
-power_on = false
+origin = "seeded"
 
 # Ceres's first room alone, from her arrival.
 [[run]]
@@ -119,7 +119,7 @@ held = 411
 outcome = { status = "pass" }
 seed_frame = 8538
 frames = [8539, 8949]
-power_on = false
+origin = "seeded"
 
 # Ceres's second room alone, from its own seed: her spins carried on by her choices of pose.
 [[run]]
@@ -130,7 +130,7 @@ held = 281
 outcome = { status = "pass" }
 seed_frame = 8950
 frames = [8951, 9231]
-power_on = false
+origin = "seeded"
 
 # Ceres's third room, played on through the fourth and fifth and into Ridley's with no new seed,
 # through Ridley's waking and his tail's two hits, her pushes and her backward leaps, the camera
@@ -144,7 +144,7 @@ held = 4079
 outcome = { status = "pass" }
 seed_frame = 9232
 frames = [9233, 13311]
-power_on = false
+origin = "seeded"
 
 # Ceres's fourth room alone, from its own seed.
 [[run]]
@@ -155,7 +155,7 @@ held = 263
 outcome = { status = "pass" }
 seed_frame = 9577
 frames = [9578, 9840]
-power_on = false
+origin = "seeded"
 
 # Ridley's room alone, from its own seed: Ridley waits in the dark with the baby, which cries and
 # glows once, then wakes, his eye lighting and his body fading in; tangible, his tail hits her
@@ -170,7 +170,7 @@ held = 3149
 outcome = { status = "pass" }
 seed_frame = 10162
 frames = [10163, 13311]
-power_on = false
+origin = "seeded"
 
 # The intro's opening and page 1 alone, from the intro's first frame: dark while the first tune
 # loads, the opening's words brightening, held through the first tune and the second, and
@@ -184,7 +184,7 @@ held = 1650
 outcome = { status = "pass" }
 seed_frame = 568
 frames = [569, 2218]
-power_on = false
+origin = "seeded"
 
 # The outgoing actors have cleared and the destination population has yet to be placed.
 # Play its graphics and placement, the remaining passage and room 5's first five turns.
@@ -196,7 +196,7 @@ held = 91
 outcome = { status = "pass" }
 seed_frame = 11852
 frames = [11853, 11943]
-power_on = false
+origin = "seeded"
 
 # Carry the native return fetch, the adjacent rooms and the next passage without
 # reseeding. The shaft vents and the elevator lock follow in the same run.
@@ -208,7 +208,7 @@ held = 1459
 outcome = { status = "pass" }
 seed_frame = 11852
 frames = [11853, 13311]
-power_on = false
+origin = "seeded"
 
 # Start in the slide's wait after the destination content has loaded. The remaining
 # slide, landing, music and brightening carry a held countdown into room 5.
@@ -220,7 +220,7 @@ held = 83
 outcome = { status = "pass" }
 seed_frame = 11860
 frames = [11861, 11943]
-power_on = false
+origin = "seeded"
 
 # The completed return passage leaves a seed on the last cut of Ridley's room row.
 # The next cut is room 5's first ordinary turn. Its countdown resumes at 59.86.
@@ -232,7 +232,7 @@ held = 5
 outcome = { status = "pass" }
 seed_frame = 11938
 frames = [11939, 11943]
-power_on = false
+origin = "seeded"
 
 # The escape's room 5 alone, from its own seed: the station shaking as she runs back through it,
 # each door's run starting a shake while none is under way, with the countdown held and sliding
@@ -246,7 +246,7 @@ held = 258
 outcome = { status = "pass" }
 seed_frame = 11939
 frames = [11940, 12197]
-power_on = false
+origin = "seeded"
 
 # The escape from room 5 through room 2 with no new seed, up to destination actor placement.
 [[run]]
@@ -257,7 +257,7 @@ held = 1372
 outcome = { status = "unsupported", cut = 1373, dependency = "live shaft departure needs the selected cartridge" }
 seed_frame = 11939
 frames = [11940, 13311]
-power_on = false
+origin = "seeded"
 
 # The escape's room 4 alone, from its own seed, shaking, and the passage out of it, the doors
 # waiting for the frame's sounds to go out, to the row's last cut.
@@ -269,7 +269,7 @@ held = 263
 outcome = { status = "pass" }
 seed_frame = 12198
 frames = [12199, 12461]
-power_on = false
+origin = "seeded"
 
 # Room 3 from its seed. Steam pushes her left at cut 137. She goes on to the door, where
 # drawing during the fade starts counting the held jump.
@@ -281,7 +281,7 @@ held = 330
 outcome = { status = "pass" }
 seed_frame = 12462
 frames = [12463, 12792]
-power_on = false
+origin = "seeded"
 
 # Room 2 from its seed. Steam pushes her right at cut 66. Her backward leap reaches the
 # floor on cut 87 as she releases jump.
@@ -293,7 +293,7 @@ held = 518
 outcome = { status = "pass" }
 seed_frame = 12793
 frames = [12794, 13311]
-power_on = false
+origin = "seeded"
 
 # The intro's last pages alone, from inside page 4's turn: the dissolve to the baby being
 # examined, its rise, the dissolve back to page 5's typed text, the wait for a press, page 6 and
@@ -307,7 +307,7 @@ held = 1498
 outcome = { status = "pass" }
 seed_frame = 6013
 frames = [6014, 7511]
-power_on = false
+origin = "seeded"
 
 # The last pages return the equipment and hand the dark screen to the flight. The same
 # clock, controller and health continue through arrival, HUD setup and the first rooms.
@@ -319,7 +319,7 @@ held = 7298
 outcome = { status = "pass" }
 seed_frame = 6013
 frames = [6014, 13311]
-power_on = false
+origin = "seeded"
 
 # The flight to Zebes from the station blackout through the frame that clears the
 # picture and restores full energy. The next frame needs the Landing Site loader.
@@ -331,7 +331,7 @@ held = 1119
 outcome = { status = "unsupported", cut = 2124, dependency = "Zebes flight LandingSiteLoader" }
 seed_frame = 14076
 frames = [14077, 15195]
-power_on = false
+origin = "seeded"
 
 # The completed elevator exit plays both cinematics and opens the Landing Site
 # loader. On the next cut the sprite DMA needs the live source beyond its ROM bank.
@@ -343,7 +343,7 @@ held = 1883
 outcome = { status = "unsupported", cut = 2125, dependency = "Landing Site sprite DMA needs the live source after the ROM bank wraps" }
 seed_frame = 13313
 frames = [13314, 15196]
-power_on = false
+origin = "seeded"
 
 # The shaft's last interrupted room pass opens the escape save. Its final NMI
 # publishes the picture before the station takes over. The same run then opens
@@ -356,7 +356,7 @@ held = 1885
 outcome = { status = "unsupported", cut = 2125, dependency = "Landing Site sprite DMA needs the live source after the ROM bank wraps" }
 seed_frame = 13311
 frames = [13312, 15196]
-power_on = false
+origin = "seeded"
 
 # The admitted warning starts while Ridley's room still owns the picture. Its
 # return carries through the physical actor clear and five more rooms.
@@ -368,7 +368,7 @@ held = 1879
 outcome = { status = "pass" }
 seed_frame = 11432
 frames = [11433, 13311]
-power_on = false
+origin = "seeded"
 
 # [[admitted]]: what a played run takes from the records rather than playing it, as
 # verify::replay::played::Report lists it, each with the issues that own removing it. `kind`

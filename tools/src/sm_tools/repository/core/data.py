@@ -76,6 +76,7 @@ class Stretch:
 
 
 type RunStatus = Literal["pass", "difference", "unsupported"]
+type RunOrigin = Literal["power-on", "seeded"]
 
 
 @final
@@ -95,7 +96,7 @@ class PlayedRun:
     held: int
     outcome: RunOutcome
     seed_frame: int
-    power_on: bool
+    origin: RunOrigin
 
 
 @final

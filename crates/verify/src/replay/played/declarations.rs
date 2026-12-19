@@ -124,20 +124,10 @@ fn is_domain_tag(tag: &str) -> bool {
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
-#[serde(from = "bool")]
+#[serde(rename_all = "kebab-case")]
 pub(crate) enum Origin {
     PowerOn,
     Seeded,
-}
-
-impl From<bool> for Origin {
-    fn from(power_on: bool) -> Self {
-        if power_on {
-            Self::PowerOn
-        } else {
-            Self::Seeded
-        }
-    }
 }
 
 #[derive(Deserialize)]
@@ -150,7 +140,6 @@ pub struct Listing {
     pub(crate) outcome: Outcome,
     pub(crate) seed_frame: u64,
     pub(crate) frames: Option<[u64; 2]>,
-    #[serde(rename = "power_on")]
     pub(crate) origin: Origin,
 }
 

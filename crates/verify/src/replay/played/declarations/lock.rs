@@ -92,7 +92,11 @@ fn checked(lock: &Lock, seeds: &mut Seeds, movie: &str, listing: &Listing) -> Re
     let run = Run {
         seed: first.saturating_add(listing.start),
         held: listing.held,
-        origin: Origin::from(row.start == Start::PowerOn && listing.start == 0),
+        origin: if row.start == Start::PowerOn && listing.start == 0 {
+            Origin::PowerOn
+        } else {
+            Origin::Seeded
+        },
     };
     if listing.seed_frame != run.seed {
         return Err(wrong(format!("seeds at movie frame {}", run.seed)));
@@ -104,10 +108,7 @@ fn checked(lock: &Lock, seeds: &mut Seeds, movie: &str, listing: &Listing) -> Re
         )));
     }
     if listing.origin != run.origin {
-        return Err(wrong(format!(
-            "power_on is {}",
-            run.origin == Origin::PowerOn
-        )));
+        return Err(wrong(format!("origin is {:?}", run.origin)));
     }
     Ok(run)
 }
