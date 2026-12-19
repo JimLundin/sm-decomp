@@ -1,7 +1,6 @@
 import sys
 from functools import reduce
 from pathlib import Path, PurePosixPath
-from subprocess import PIPE, STDOUT, Popen
 from typing import NotRequired, TypedDict, final
 lazy from collections.abc import Callable, Iterator
 
@@ -12,7 +11,7 @@ from std.result import Ok
 from std.schema import JsonValue
 lazy from std.collections import ReadableMapping, ReadableSequence
 
-from sm_tools.shell.io import perform_io
+from sm_tools.shell.process import running
 
 
 class Finding(TypedDict, extra_items=JsonValue):
@@ -134,19 +133,11 @@ def stream_checks(
             return report.emit(line.rstrip())
         return reduce(Report.emit, diagnostics(found), report.measured(found))
 
-    with perform_io(
-        Popen,
-        FrozenList(command),
-        cwd=cwd,
-        env=FrozenOrderedDict(env.items()) if env is not None else None,
-        stdout=PIPE,
-        stderr=STDOUT,
-        encoding="utf-8",
-        errors="replace",
-    ) as child:
+    with running(command, cwd=cwd, env=env, capture=True) as child:
         report = reduce(consume, child.stdout or (), Report())
+        status = child.wait()
     for key in sorted(report.totals, key=counts):
         _ = sys.stdout.write(
             f"{key.language} {key.name}: {report.totals.get(key, 0)} {key.outcome}\n"
         )
-    return child.returncode
+    return status

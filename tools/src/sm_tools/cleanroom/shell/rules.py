@@ -11,7 +11,7 @@ from sm_tools.cleanroom.core.lexicon import Lexicon, parse_lexicon
 from sm_tools.cleanroom.core.scan import Finding, must_decode, scan, utf8
 from sm_tools.repository.shell import cargo_manifest
 from sm_tools.shell.decoding import decoded
-from sm_tools.shell.io import collect_io, perform_io
+from sm_tools.shell.io import perform_io
 from sm_tools.shell.repository_data import RepositoryDataError, model_crates
 lazy from sm_tools.repository.core.cargo_manifest import (
     Manifest,
@@ -72,7 +72,7 @@ def load_policy(trusted: Path) -> rules.Policy:
 def tree(directory: Path) -> Iterator[tuple[str, Path]]:
     found = (
         path
-        for path in collect_io(directory.rglob, "*")
+        for path in perform_io(directory.rglob, "*")
         if path.is_file() and not path.is_symlink()
     )
     ordered = sorted(found)
@@ -122,7 +122,7 @@ def load_lexicon(directory: Path) -> Lexicon:
 
 def files(path: Path) -> Iterator[Path]:
     if S_ISDIR(perform_io(path.stat).st_mode):
-        for child in sorted(collect_io(path.iterdir)):
+        for child in sorted(perform_io(path.iterdir)):
             yield from files(child)
     else:
         yield path

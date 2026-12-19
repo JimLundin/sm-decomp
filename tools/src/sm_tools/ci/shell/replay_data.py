@@ -57,7 +57,7 @@ from sm_tools.ci.core.replay_data import (
 from sm_tools.lane.shell.scratch import scratch
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.engine_runner import publish
-from sm_tools.shell.io import collect_io, perform_io, temporary_directory
+from sm_tools.shell.io import perform_io, temporary_directory
 from sm_tools.shell.process import streamed
 
 FILE_DIGESTS: Final = "files.sha256"
@@ -81,10 +81,6 @@ def sha256(path: Path) -> str:
 
 
 def file_digests(destination: Path) -> str:
-    return perform_io(installation_manifest, destination)
-
-
-def installation_manifest(destination: Path) -> str:
     return manifest(
         FrozenList(
             entry
@@ -97,7 +93,7 @@ def installation_manifest(destination: Path) -> str:
 def installed_hashes(
     root: Path, part: Path
 ) -> Iterator[tuple[PurePosixPath, str]]:
-    for path in (part, *collect_io(part.rglob, "*")):
+    for path in (part, *perform_io(part.rglob, "*")):
         if path.is_symlink():
             raise OSError(path)
         if path.is_file():
@@ -316,7 +312,7 @@ def extracted(plain: Path, *, install: Path, pins: Pins) -> None:
         checked(archive).extractall(install, filter="data")
     heads = FrozenList(
         first_line(index.read_text(encoding="utf-8"))
-        for index in collect_io(install.glob, f"cache/*/{ROW_INDEX}")
+        for index in perform_io(install.glob, f"cache/*/{ROW_INDEX}")
     )
     if refusal := other_format(heads, pins.cache):
         raise SystemExit(refusal)

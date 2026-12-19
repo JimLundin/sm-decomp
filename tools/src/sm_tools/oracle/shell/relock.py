@@ -79,7 +79,7 @@ from sm_tools.oracle.core.relock import (
 )
 from sm_tools.shell import repository_data
 from sm_tools.shell.checkout import ROOT
-from sm_tools.shell.io import collect_io, perform_io
+from sm_tools.shell.io import perform_io
 from sm_tools.shell.process import output, streamed
 from sm_tools.shell.repository_data import MovieSeeds
 
@@ -103,13 +103,9 @@ def is_seed_state(state: Path) -> bool:
 
 
 def held_seeds(directory: Path) -> OrderedSet[Seed]:
-    return perform_io(scan_seeds, directory)
-
-
-def scan_seeds(directory: Path) -> OrderedSet[Seed]:
     return FrozenOrderedSet(
         (state.parent.name, int(state.stem))
-        for state in sorted(collect_io(directory.glob, "*/*.lss"))
+        for state in sorted(perform_io(directory.glob, "*/*.lss"))
         if is_seed_state(state)
     )
 
@@ -613,19 +609,7 @@ def repacked(
     relock: Relock,
 ) -> None:
     tree = work / BUNDLE
-    perform_io(
-        copy_recut_seeds, old, tree=tree, seeds=work / "seeds", targets=targets
-    )
-    pack(tree, rom=Path(relock.setting("ROM")))
-
-
-def copy_recut_seeds(
-    old: Path,
-    *,
-    tree: Path,
-    seeds: Path,
-    targets: ReadableSequence[tuple[str, str]],
-) -> None:
+    seeds = work / "seeds"
     perform_io(rmtree, tree, ignore_errors=True)
     _ = perform_io(copytree, old, tree)
     for capture, index in targets:
@@ -634,6 +618,7 @@ def copy_recut_seeds(
             seeds / capture / f"{index}.record",
             tree / "seeds" / capture / f"{index}.record",
         )
+    pack(tree, rom=Path(relock.setting("ROM")))
 
 
 def ppu_recut(

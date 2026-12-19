@@ -65,7 +65,7 @@ from sm_tools.lane.core.worktree import (
 from sm_tools.lane.shell.pyproject import standards_revision
 from sm_tools.lane.shell.scratch import scratch
 from sm_tools.shell.git import git
-from sm_tools.shell.io import collect_io, perform_io
+from sm_tools.shell.io import perform_io
 from sm_tools.shell.process import streamed, timed
 from sm_tools.shell.repository_data import RepositoryDataError
 from sm_tools.shell.worktree_lock import build_lock, gate_available
@@ -116,14 +116,14 @@ def take_build(seed: Path, *, target: Path) -> str:
         _ = perform_io(
             copytree, seed / "target/debug", target / "debug", symlinks=True
         )
-    for lock in collect_io(target.rglob, "*"):
+    for lock in perform_io(target.rglob, "*"):
         if lock.name in LOCKS and lock.is_file():
             lock.unlink()
     return "copied" if copied else "linked"
 
 
 def file_stats(target: Path) -> Iterator[stat_result]:
-    for folder, _, names in collect_io(walk, target):
+    for folder, _, names in perform_io(walk, target):
         for name in names:
             with suppress(FileNotFoundError):
                 yield (Path(folder) / name).lstat()
@@ -378,18 +378,15 @@ def refuse_unreadable(error: OSError) -> None:
 
 @catching(OSError)
 def nested_checkout(path: Path, *, own: Path | None) -> Path | None:
-    walk_tree = partial(path.walk, on_error=refuse_unreadable)
-
-    def inspect_tree() -> Path | None:
-        for folder, directories, files in walk_tree():
-            if folder == own:
-                if ".git" in directories:
-                    directories.remove(".git")
-            elif ".git" in directories or ".git" in files:
-                return folder
-        return None
-
-    return perform_io(inspect_tree)
+    for folder, directories, files in perform_io(
+        path.walk, on_error=refuse_unreadable
+    ):
+        if folder == own:
+            if ".git" in directories:
+                directories.remove(".git")
+        elif ".git" in directories or ".git" in files:
+            return folder
+    return None
 
 
 def nested_checkout_blocker(

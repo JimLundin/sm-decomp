@@ -87,7 +87,7 @@ from sm_tools.shell.engine_runner import (
     reported_executable,
     workspace_packages,
 )
-from sm_tools.shell.io import collect_io, perform_io
+from sm_tools.shell.io import perform_io
 from sm_tools.shell.process import output
 lazy from sm_tools.repository.core.cargo_graph import Resolved
 
@@ -284,7 +284,7 @@ def tracked_inputs(root: Path) -> Iterator[Path]:
 
 
 def scratch_files(tree: Path) -> Iterator[Path]:
-    entries = collect_io(walk, tree)
+    entries = perform_io(walk, tree)
     return (
         Path(directory, name)
         for directory, _, names in entries
@@ -293,18 +293,10 @@ def scratch_files(tree: Path) -> Iterator[Path]:
 
 
 def read_inputs(paths: Iterable[Path]) -> FrozenOrderedDict[Path, bytes | None]:
-    def read() -> FrozenOrderedDict[Path, bytes | None]:
-        return FrozenOrderedDict(
-            (
-                path,
-                perform_io(path.read_bytes)
-                if perform_io(path.exists)
-                else None,
-            )
-            for path in paths
-        )
-
-    return perform_io(read)
+    return FrozenOrderedDict(
+        (path, perform_io(path.read_bytes) if perform_io(path.exists) else None)
+        for path in paths
+    )
 
 
 @final
@@ -501,19 +493,14 @@ def selectable_files(
 def remove_stale(
     tree: Path, *, files: ReadableMapping[PurePosixPath, bytes]
 ) -> None:
-    walk_tree = partial(walk, tree, topdown=False)
-
-    def prune() -> None:
-        for directory, _, names in walk_tree():
-            folder = Path(directory)
-            for name in names:
-                path = folder / name
-                if PurePosixPath(path.relative_to(tree)) not in files:
-                    perform_io(path.unlink)
-            if folder != tree and not any(perform_io(folder.iterdir)):
-                perform_io(folder.rmdir)
-
-    perform_io(prune)
+    for directory, _, names in perform_io(walk, tree, topdown=False):
+        folder = Path(directory)
+        for name in names:
+            path = folder / name
+            if PurePosixPath(path.relative_to(tree)) not in files:
+                perform_io(path.unlink)
+        if folder != tree and not any(perform_io(folder.iterdir)):
+            perform_io(folder.rmdir)
 
 
 def sync_tree(
