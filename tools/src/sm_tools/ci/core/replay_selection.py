@@ -5,11 +5,12 @@ from std.collections import FrozenList
 from std.result import Ok, catching
 lazy from std.collections import ReadableMapping, ReadableSequence
 
+from sm_tools.ci.core.replay_data import DEFAULT_ROM
+
 INDEX: Final = "scenarios/replay/index.toml"
 BASELINE: Final = "scenarios/replay/baseline.toml"
 PLAYED_TEST: Final = "replay::played::tests::reviewed_runs_hold"
 SHARDS: Final = 3
-DEFAULT_ROM: Final = "rom/sm.smc"
 REQUIRED: Final = FrozenList(("SM_CACHE", "SM_ROM", "SM_AUDIO_NATIVE"))
 
 

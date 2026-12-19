@@ -496,6 +496,20 @@ raise SystemExit(0)
     ).read_text() == "a second record"
 
 
+def test_setup_and_check_default_to_the_runners_installation(
+    tmp_path: Path,
+) -> None:
+    fetch = replay_data.arguments(("fetch",))
+    assert fetch.rom == Path("rom/sm.smc")
+    assert fetch.destination == replay_data.installed()
+    assert replay_data.arguments(("check",)).destination == fetch.destination
+    custom = replay_data.arguments(("fetch", "other.smc", str(tmp_path)))
+    assert (custom.rom, custom.destination) == (Path("other.smc"), tmp_path)
+    assert (
+        replay_data.arguments(("check", str(tmp_path))).destination == tmp_path
+    )
+
+
 def test_a_new_pin_or_cache_format_makes_an_install_stale(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -512,7 +526,7 @@ def test_a_new_pin_or_cache_format_makes_an_install_stale(
     ):
         assert replay_data.check(files.destination, pins) == 3
     out = capsys.readouterr().out
-    assert f"replay-data fetch ROM {files.destination}" in out
+    assert f"replay-data fetch rom/sm.smc {files.destination}" in out
 
 
 def test_an_unstamped_install_is_stale(tmp_path: Path) -> None:

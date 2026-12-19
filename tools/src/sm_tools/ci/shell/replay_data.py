@@ -16,13 +16,14 @@ lazy from collections.abc import Callable, Generator, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err, Ok, catching
-lazy from std.collections import ReadableMapping
+lazy from std.collections import ReadableMapping, ReadableSequence
 lazy from std.result import Result
 
 from sm_tools.ci.core.replay_data import (
     ASSET,
     ASSET_HELP,
     CHECK_HELP,
+    DEFAULT_ROM,
     DESCRIPTION,
     FETCH_HELP,
     INSTALLED,
@@ -458,21 +459,37 @@ def supplied(
                     return 3
 
 
-def main() -> int:
+def arguments(options: ReadableSequence[str]) -> Arguments:
     parser = ArgumentParser(description=DESCRIPTION)
     commands = parser.add_subparsers(dest="command", required=True)
     fetching = commands.add_parser("fetch", help=FETCH_HELP)
-    _ = fetching.add_argument("rom", type=Path)
-    _ = fetching.add_argument("destination", type=Path)
+    _ = fetching.add_argument(
+        "rom",
+        type=Path,
+        nargs="?",
+        default=Path(DEFAULT_ROM),
+        help="unheadered ROM (default: %(default)s)",
+    )
     _ = fetching.add_argument("--asset", type=Path, help=ASSET_HELP)
     _ = fetching.add_argument("--sealed-rom", type=Path, help=SEALED_HELP)
     checking = commands.add_parser("check", help=CHECK_HELP)
-    _ = checking.add_argument("destination", type=Path)
+    for command in (fetching, checking):
+        _ = command.add_argument(
+            "destination",
+            type=Path,
+            nargs="?",
+            default=installed(),
+            help="replay installation (default: %(default)s)",
+        )
     packing = commands.add_parser("pack", help=PACK_HELP)
     _ = packing.add_argument("source", type=Path)
     _ = packing.add_argument("rom", type=Path)
     _ = packing.add_argument("out", type=Path)
-    args = parser.parse_args(namespace=Arguments())
+    return parser.parse_args(options, namespace=Arguments())
+
+
+def main() -> int:
+    args = arguments(sys.argv[1:])
     if args.command == "fetch":
         fetch(
             args.rom, args.destination, local=args.asset, sealed=args.sealed_rom
