@@ -4,11 +4,12 @@ use types::program::{At, Cursor, Frames, Program, Step, StepIndex};
 use render::{Colour, RowColours};
 use types::{Pair, Parity, Px};
 
-use crate::clip::{self, Clip, show};
+use crate::clip;
 use crate::flashback::contacts::{EncounterTurn, ReturnDissolve, RoomPlay, ShotCandidate, ShotId};
 use crate::flashback::palette::{BOSS_PALETTE, FlashContents, FlashRow};
 use crate::flashback::rules::Rules;
 use crate::flashback::state::{Brain, BrainPhase, ClipImage, FlashBeats, PriorHits, ShakeBeats};
+use types::program::clip::{Clip, show};
 
 pub const BRAIN_ORIGIN: Pair<Px> = Pair {
     x: num::Wrapping(56),

@@ -4,10 +4,11 @@ use types::program::{Frames, Program, Step, StepIndex};
 use enum_map::EnumMap;
 use types::Pair;
 
-use crate::clip::{self, Clip, show};
+use crate::clip;
 use crate::flashback::brain::BRAIN_ORIGIN;
 use crate::flashback::ranks;
 use crate::flashback::state::{BurstPlace, ClipImage, EncounterState, FlashbackBurst};
+use types::program::clip::{Clip, START, show};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BurstSize {
@@ -142,7 +143,7 @@ pub fn reserve(state: &mut EncounterState) {
                 x: BRAIN_ORIGIN.x + num::Wrapping(start.offset.x.cast_unsigned()),
                 y: BRAIN_ORIGIN.y + num::Wrapping(start.offset.y.cast_unsigned()),
             },
-            clip: clip::advanced(clip::START, &burst_clip(place)),
+            clip: clip::advanced(START, &burst_clip(place)),
             rank: ranks::claim(&mut taken),
         });
     }

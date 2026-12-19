@@ -1,11 +1,11 @@
 use core::num;
 
-use crate::clip;
 use crate::explosion::state::{
     Burst, BurstGroup, BurstId, BurstShow, BurstTrack, ExplosionState, PictureAge, SpriteDrawing,
 };
 use enum_map::EnumMap;
 use render::plane::fixed_at;
+use types::program::clip;
 use types::{Fixed, Pair, program};
 
 #[derive(Clone, Copy, Debug)]

@@ -5,12 +5,10 @@ use actors::ceres::picture::{
     RoomPoint, ScreenPoint, ShaftContribution, ShaftPicture, ShaftPictureOpportunity,
     ShaftPictureOrder, ShaftRoute,
 };
-use actors::effect::{
-    ActiveEffect, Burst, BurstKind, EffectClip, EffectClips, EffectSlots, WAITING,
-};
+use actors::effect::{ActiveEffect, Burst, BurstKind, EffectClip, EffectClips, EffectSlots};
 use enum_map::enum_map;
 use serde::Deserialize;
-use types::program::{At, Cursor, Frames, StepIndex};
+use types::program::{At, Cursor, Frames, StepIndex, clip};
 
 use crate::{Entry, Source, flag::RecordedFlag};
 
@@ -149,7 +147,7 @@ impl SavedEffect {
                 hold,
                 counter: None,
             },
-            None => WAITING,
+            None => clip::START,
         };
         ActiveEffect {
             burst: Arrival {

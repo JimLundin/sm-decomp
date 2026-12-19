@@ -2,7 +2,8 @@ use std::cmp::Reverse;
 
 use enum_map::Enum;
 use serde::{Deserialize, Serialize};
-use types::program::{self, At, Cursor, Flow, Frames, NoRow, Program, Step, StepIndex};
+use types::program::clip::{self, Clip};
+use types::program::{At, Cursor, Frames, Program, Step};
 
 use crate::ceres::picture::{
     Displacement, DrawView, EFFECT_SLOT_COUNT, EffectSlot, FigureId, FigureRequest, PreScrollView,
@@ -24,31 +25,8 @@ pub struct Burst {
     pub centre: RoomPoint,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum EffectFigures {}
-
-impl program::Family for EffectFigures {
-    type Shows = FigureId;
-    type Hold = Frames;
-    type Signal = NoRow;
-    type Spawn = NoRow;
-    type Own = NoRow;
-}
-
-struct ContentHolds;
-
-impl program::Owner<EffectFigures> for ContentHolds {
-    fn frames(&self, hold: &Frames) -> Frames {
-        *hold
-    }
-
-    fn carry_out(&mut self, _own: &NoRow) -> Flow {
-        Flow::End
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct EffectClip(Program<EffectFigures>);
+pub struct EffectClip(Program<Clip<FigureId>>);
 
 impl EffectClip {
     #[must_use]
@@ -58,13 +36,13 @@ impl EffectClip {
     ) -> Self {
         let shows = core::iter::once(first)
             .chain(rest)
-            .map(|(shows, hold)| Step::Show { shows, hold });
+            .map(|(figure, hold)| clip::show(figure, hold));
         Self(Program(shows.chain([Step::End]).collect()))
     }
 
     fn admits(&self, cursor: Cursor) -> bool {
         match cursor.at {
-            At::Before(_) => cursor == WAITING,
+            At::Before(_) => cursor == clip::START,
             At::On(step) => {
                 cursor.counter.is_none()
                     && matches!(
@@ -76,7 +54,7 @@ impl EffectClip {
     }
 
     fn after_turn(&self, cursor: Cursor) -> Option<Cursor> {
-        program::run(cursor, &self.0, &mut ContentHolds).after
+        clip::run(cursor, &self.0).after
     }
 
     fn figure(&self, cursor: Cursor) -> Option<FigureId> {
@@ -85,14 +63,6 @@ impl EffectClip {
 }
 
 pub type EffectClips = enum_map::EnumMap<BurstKind, EffectClip>;
-
-const FIRST_SHOW: StepIndex = StepIndex(0);
-
-pub const WAITING: Cursor = Cursor {
-    at: At::Before(FIRST_SHOW),
-    hold: Frames::ONE,
-    counter: None,
-};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ActiveEffect {
@@ -156,7 +126,7 @@ impl EffectSlots {
     pub fn accept(&mut self, bursts: impl IntoIterator<Item = Burst>) {
         self.0.place(bursts.into_iter().map(|burst| ActiveEffect {
             burst,
-            cursor: WAITING,
+            cursor: clip::START,
         }));
     }
 

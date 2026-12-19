@@ -54,7 +54,7 @@ egg and baby have no picture until their first finished frame.
 The importer provides the typed scene content. A placed sprite supplies a drawing
 reference and a palette reference. The sprite sheet and colours are installed by the intro
 with the room. The drawings refer to those resources. The hatch, pulse and splash use
-`scenes::clip::Clip` for their picture shows and `program::Frames` for their positive holds.
+`types::program::clip::Clip` for their picture shows and `program::Frames` for their positive holds.
 The encounter owns their cursors. It keeps hatch age for scatter and release. The pulse
 and splashes keep their current program positions. For observation or restoration, the
 position in a show corresponds to the preceding picture holds plus the part of the

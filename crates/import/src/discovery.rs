@@ -2,7 +2,6 @@ use crate::frames::{FrameList, SheetBuilder};
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
 use data::assets::discovery::Scene;
-use scenes::clip;
 use scenes::discovery::{
     scene::{
         DiscoveryScene, DrawingRef, DropletContent, FragmentContent, PaletteRef, PictureShow,
@@ -10,6 +9,7 @@ use scenes::discovery::{
     },
     state::{Coord, Offset, RoomPoint},
 };
+use types::program::clip;
 use types::program::{Frames, Program, Step, StepIndex};
 use types::{Pair, QueueAllowance};
 

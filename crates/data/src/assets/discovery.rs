@@ -1,7 +1,7 @@
 use crate::spritemap::Spritemap;
-use scenes::clip::Clip;
 use scenes::discovery::scene::{DiscoveryScene, SpriteRef};
 use types::program::Step;
+use types::program::clip::Clip;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Scene {

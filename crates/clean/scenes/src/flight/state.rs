@@ -2,11 +2,11 @@ use core::num::Wrapping;
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 
-use crate::clip::Clip;
 use render::Colour;
 use render::light::{FadeCount, ScreenLight};
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom};
 use render::sprite::{SpriteColourRow, SpriteFigure};
+use types::program::clip::Clip;
 use types::program::{Cursor, Program};
 use types::{Fixed, Pair, Parts, px};
 
