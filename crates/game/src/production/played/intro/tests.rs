@@ -7,7 +7,9 @@ use scenes::intro::state::{
     ClickTurn, FadingColours, FightVisibility, Glows, IntroStage, IntroState, Shows, Signal,
     StageWait,
 };
-use scenes::intro::{Equipment, FlashbackRequest, IntroEvent, Language, Rules};
+use scenes::intro::{
+    FlashbackRequest, IntroEvent, LENT_EQUIPMENT, Language, RETURNED_EQUIPMENT, Rules,
+};
 use sound::{MusicHeard, MusicReply};
 
 use render::light::{FadeCount, Level, ScreenLight};
@@ -98,7 +100,7 @@ fn the_intro_begins_dark_and_lends_the_equipment_on_its_first_frame() {
     assert!(
         report
             .events
-            .contains(&IntroEvent::EquipmentSet(Equipment::LENT))
+            .contains(&IntroEvent::EquipmentSet(LENT_EQUIPMENT))
     );
 }
 
@@ -189,7 +191,7 @@ fn the_intro_ends_returning_the_equipment_and_then_hands_on() {
     assert!(
         report
             .events
-            .contains(&IntroEvent::EquipmentSet(Equipment::RETURNED))
+            .contains(&IntroEvent::EquipmentSet(RETURNED_EQUIPMENT))
     );
     let done = state.clone();
     assert_eq!(

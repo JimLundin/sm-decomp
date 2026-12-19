@@ -58,12 +58,10 @@ use crate::intent::SpriteDraw;
 use crate::production::playback::{self, Playback};
 use ::save_files::{Gear, PlayerProfile};
 use enum_map::EnumMap;
-use player::intro_entry::state::{
-    ControlMapChoice, EquipmentChange, IntroFile, Presence, Supplies,
-};
+use player::intro_entry::state::{EquipmentChange, IntroFile, Presence, Supplies};
 use player::intro_entry::{IntroEntryState, IntroInput};
 use render::RowColours;
-use scenes::intro::{ButtonSetting, Equipment, FightReply, FrameAwaitingReply};
+use scenes::intro::{FightReply, FrameAwaitingReply};
 use types::item_controls::ItemControls;
 use types::options::Settings;
 use types::save_files::{Control, ControlBindings};
@@ -294,17 +292,7 @@ impl Actors {
         }
     }
 
-    pub(in crate::production) fn equip(&mut self, equipment: Equipment) -> Result<(), Fault> {
-        let change = EquipmentChange {
-            missiles: Stock {
-                count: equipment.missiles,
-                capacity: equipment.missile_capacity,
-            },
-            map: match equipment.buttons {
-                ButtonSetting::Default => ControlMapChoice::Default,
-                ButtonSetting::PlayersOwn => ControlMapChoice::PlayersOwn,
-            },
-        };
+    pub(in crate::production) fn equip(&mut self, change: EquipmentChange) -> Result<(), Fault> {
         let mut entry = self.entry;
         let creation = player::intro_entry::receive(
             &mut entry,

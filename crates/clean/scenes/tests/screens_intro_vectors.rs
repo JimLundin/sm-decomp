@@ -13,10 +13,10 @@ use scenes::intro::state::{
     RoomTurnCheckpoint, ScriptPlace, StageWait, TextPlace,
 };
 use scenes::intro::{
-    DiscoveryReply, DiscoveryRequest, Dissolve, DissolveSets, EncounterReplies, Equipment,
-    FightReply, FlashbackRequest, FrameInputs, IndexedColour, IntroContent, IntroEvent,
-    IntroReport, Letter, PictureLayout, PictureName, RoomTurnAwaited, Rules, ScenePicture,
-    ScriptContext, Shows, Signal, Step, TextTiles, begin_frame, step,
+    DiscoveryReply, DiscoveryRequest, Dissolve, DissolveSets, EncounterReplies, FightReply,
+    FlashbackRequest, FrameInputs, IndexedColour, IntroContent, IntroEvent, IntroReport,
+    LENT_EQUIPMENT, Letter, PictureLayout, PictureName, RETURNED_EQUIPMENT, RoomTurnAwaited, Rules,
+    ScenePicture, ScriptContext, Shows, Signal, Step, TextTiles, begin_frame, step,
 };
 use serde::{Deserialize, Deserializer, Serialize};
 use sound::{
@@ -725,9 +725,9 @@ fn check_output(failures: &mut Failures, output: &Output, report: &IntroReport) 
     let cleared = happened(report, IntroEvent::TextCleared);
     failures.check("cleared", output.cleared, cleared);
     failures.check("caret shown", output.caret_shown, report.caret.is_some());
-    let returned = happened(report, IntroEvent::EquipmentSet(Equipment::RETURNED));
+    let returned = happened(report, IntroEvent::EquipmentSet(RETURNED_EQUIPMENT));
     failures.check("equipment returned", output.equipment_returned, returned);
-    let lent = happened(report, IntroEvent::EquipmentSet(Equipment::LENT));
+    let lent = happened(report, IntroEvent::EquipmentSet(LENT_EQUIPMENT));
     failures.check("equipment lent", output.equipment_lent, lent);
     let music: Option<Vec<MusicRequest>> = (output.music.as_ref())
         .map(|requests| requests.iter().map(|text| music_request(text)).collect());

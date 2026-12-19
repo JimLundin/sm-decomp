@@ -1,9 +1,9 @@
 use super::rom_tables::records::tiles::TileDefinitionId;
 use super::*;
 use crate::rom::Rom;
-use data::assets::samus::key::{Action, Aim, Dress, Facing, Gun, Legs, Pose, SpinSprite, Suit};
 use data::assets::samus::map::{MAP, id_of, key_of};
-use player::pose::{Body, LandedFrom, Turn};
+use player::pose::{Action, Aim, Body, Gun, LandedFrom, Legs, Pose, Sprite, Turn};
+use types::Facing;
 
 fn rom() -> Option<Rom> {
     let path = crate::rom::test_rom_path();
@@ -11,32 +11,15 @@ fn rom() -> Option<Rom> {
     Some(Rom::new(image).unwrap())
 }
 
-fn dresses() -> Vec<Dress> {
-    [
-        SpinSprite::Plain,
-        SpinSprite::SpaceJump,
-        SpinSprite::ScrewAttack,
-    ]
-    .into_iter()
-    .flat_map(|spin| {
-        [Suit::First, Suit::VariaOrGravity]
-            .into_iter()
-            .map(move |suit| Dress { spin, suit })
-    })
-    .collect()
-}
-
 #[test]
-fn every_pose_of_hers_is_one_id_and_back_in_its_dress() {
+fn every_imported_figure_maps_back_to_its_own_pose_id() {
     for entry in MAP {
         assert_eq!(key_of(entry.id), Some(entry.key), "{:?}", entry.id);
-        for dress in dresses() {
-            let id = id_of(entry.key, dress);
-            assert!(id.is_some(), "{:?} in {dress:?}", entry.id);
-            assert!(
-                !entry.worn.holds(dress) || id == Some(entry.id),
-                "{dress:?}"
-            );
+        assert_eq!(map::figure_of(entry.id), Some(entry.figure()));
+        assert_eq!(id_of(entry.key, entry.sprite), Some(entry.id));
+        for sprite in [Sprite::Plain, Sprite::ScrewAttack, Sprite::SpaceJump, Sprite::OtherSuit] {
+            let id = id_of(entry.key, sprite).unwrap();
+            assert_eq!(key_of(id), Some(entry.key));
         }
     }
     assert_eq!(key_of(PoseId(0xFD)), None);
@@ -50,7 +33,8 @@ fn every_pose_of_hers_imports_with_its_frames() {
     let assets = import(cartridge.lorom()).unwrap();
     assert_eq!(assets.clips.len(), MAP.len());
     for (asset, entry) in assets.clips.iter().zip(MAP) {
-        assert_eq!(asset.key, entry.key);
+        assert_eq!(asset.figure, entry.figure());
+        assert_eq!(assets.clip(entry.figure()), Some(asset));
         assert!(!asset.frames.is_empty(), "{:?}", entry.id);
         assert!(
             asset.frames.iter().any(|frame| frame.top.is_some()),
@@ -169,11 +153,6 @@ fn shown_steps_project_the_cartridge_picture_and_strip_rows() {
 
 const IDS: u16 = 0xFD;
 
-const PLAIN: Dress = Dress {
-    spin: SpinSprite::Plain,
-    suit: Suit::First,
-};
-
 const fn pose(body: Body, action: Action, facing: Facing, aim: Aim) -> Pose {
     Pose {
         body,
@@ -198,25 +177,15 @@ fn the_ids_are_in_order_and_168_of_253_are_hers() {
 #[test]
 fn the_equipment_draws_the_spin_and_the_suit_facing_the_screen() {
     let spin = key_of(PoseId(0x19)).unwrap();
-    let dressed = |spin| Dress {
-        spin,
-        suit: Suit::First,
-    };
-    assert_eq!(id_of(spin, dressed(SpinSprite::Plain)), Some(PoseId(0x19)));
-    assert_eq!(
-        id_of(spin, dressed(SpinSprite::SpaceJump)),
-        Some(PoseId(0x1B))
-    );
-    assert_eq!(
-        id_of(spin, dressed(SpinSprite::ScrewAttack)),
-        Some(PoseId(0x81))
-    );
+    assert_eq!(id_of(spin, Sprite::Plain), Some(PoseId(0x19)));
+    assert_eq!(id_of(spin, Sprite::SpaceJump), Some(PoseId(0x1B)));
+    assert_eq!(id_of(spin, Sprite::ScrewAttack), Some(PoseId(0x81)));
+    assert_eq!(id_of(spin, Sprite::OtherSuit), Some(PoseId(0x19)));
     let screen = key_of(PoseId(0x00)).unwrap();
-    let suited = Dress {
-        spin: SpinSprite::Plain,
-        suit: Suit::VariaOrGravity,
-    };
-    assert_eq!(id_of(screen, suited), Some(PoseId(0x9B)));
+    assert_eq!(id_of(screen, Sprite::OtherSuit), Some(PoseId(0x9B)));
+    assert_eq!(id_of(screen, Sprite::ScrewAttack), Some(PoseId(0x00)));
+    let wall = key_of(PoseId(0x83)).unwrap();
+    assert_eq!(id_of(wall, Sprite::SpaceJump), Some(PoseId(0x83)));
 }
 
 #[test]
@@ -238,30 +207,30 @@ fn the_landing_turn_gun_and_legs_tell_apart_the_sprites_one_action_shares() {
         legs: Legs::Striding,
         ..jump
     };
-    assert_eq!(id_of(jump, PLAIN), Some(PoseId(0x4D)));
-    assert_eq!(id_of(striding, PLAIN), Some(PoseId(0x51)));
-    assert_eq!(id_of(firing, PLAIN), Some(PoseId(0xE6)));
-    assert_eq!(id_of(landing(LandedFrom::Spin), PLAIN), Some(PoseId(0xA6)));
+    assert_eq!(id_of(jump, Sprite::Plain), Some(PoseId(0x4D)));
+    assert_eq!(id_of(striding, Sprite::Plain), Some(PoseId(0x51)));
+    assert_eq!(id_of(firing, Sprite::Plain), Some(PoseId(0xE6)));
+    assert_eq!(id_of(landing(LandedFrom::Spin), Sprite::Plain), Some(PoseId(0xA6)));
     let moonwalk_turn = pose(
         Body::Upright,
         Action::Turning(Turn::MoonwalkJump),
         Facing::Right,
         Aim::Forward,
     );
-    assert_eq!(id_of(moonwalk_turn, PLAIN), Some(PoseId(0xC0)));
+    assert_eq!(id_of(moonwalk_turn, Sprite::Plain), Some(PoseId(0xC0)));
 }
 
 #[test]
 fn a_pose_no_sprite_of_its_own_shows_is_shown_by_its_nearest() {
     let turn = |body, kind, aim| pose(body, Action::Turning(kind), Facing::Left, aim);
     let air = turn(Body::Upright, Turn::Jump, Aim::DownForward);
-    assert_eq!(id_of(air, PLAIN), Some(PoseId(0x91)));
+    assert_eq!(id_of(air, Sprite::Plain), Some(PoseId(0x91)));
     let fall = turn(Body::Upright, Turn::Fall, Aim::DownForward);
-    assert_eq!(id_of(fall, PLAIN), Some(PoseId(0x95)));
+    assert_eq!(id_of(fall, Sprite::Plain), Some(PoseId(0x95)));
     let crouched = turn(Body::Crouched, Turn::Ground, Aim::Down);
-    assert_eq!(id_of(crouched, PLAIN), Some(PoseId(0x99)));
+    assert_eq!(id_of(crouched, Sprite::Plain), Some(PoseId(0x99)));
     let running = pose(Body::Upright, Action::Running, Facing::Left, Aim::Down);
-    assert_eq!(id_of(running, PLAIN), None);
+    assert_eq!(id_of(running, Sprite::Plain), None);
 }
 
 #[test]

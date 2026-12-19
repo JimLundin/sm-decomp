@@ -113,7 +113,7 @@ impl Answers for NewGame {
     }
     fn hurt(&self) -> Option<player::appearance::PulseObservations> {
         Some(player::appearance::PulseObservations {
-            suit: player::appearance::Reading::Read(player::appearance::Suit::Power),
+            suit: player::appearance::Reading::Read(types::suit::Suit::Power),
             grapple: player::appearance::Reading::Read(
                 player::appearance::GrappleActivity::Dormant,
             ),
@@ -343,7 +343,7 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
 
 #[test]
 fn the_lend_creates_her_owners_and_the_return_reaches_the_weapons_count() {
-    use scenes::intro::Equipment;
+    use scenes::intro::{LENT_EQUIPMENT, RETURNED_EQUIPMENT};
     use types::ControllerButton;
     use types::save_files::{Binding, Control};
     use types::supplies::{Ammo, Stock};
@@ -360,26 +360,20 @@ fn the_lend_creates_her_owners_and_the_return_reaches_the_weapons_count() {
     let mut actors = super::Actors::waiting(&file, Settings::default());
     assert_eq!(actors.energy(), Some(file.energy));
     assert!(actors.rooms.is_none());
-    actors.equip(Equipment::LENT).unwrap();
+    actors.equip(LENT_EQUIPMENT).unwrap();
     let room = actors.rooms.as_ref().unwrap();
     assert_eq!(room.actor.health.energy.whole.get(), file.energy.count);
     assert_eq!(actors.players_map(), Some(&file.controls));
     assert_eq!(
         actors.ammunition(Ammo::Missiles),
         Stock {
-            count: Equipment::LENT.missiles,
-            capacity: Equipment::LENT.missile_capacity,
+            count: 900,
+            capacity: 900
         }
     );
-    actors.equip(Equipment::RETURNED).unwrap();
+    actors.equip(RETURNED_EQUIPMENT).unwrap();
     assert_eq!(actors.buttons(), &file.controls);
-    assert_eq!(
-        actors.ammunition(Ammo::Missiles),
-        Stock {
-            count: Equipment::RETURNED.missiles,
-            capacity: Equipment::RETURNED.missile_capacity,
-        }
-    );
+    assert_eq!(actors.ammunition(Ammo::Missiles), Stock::EMPTY);
 }
 
 fn options_begin() -> State {

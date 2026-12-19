@@ -1,12 +1,13 @@
 use super::{ExpectedCut, Outcome, data_failure, word};
 use crate::replay::compare::Observation;
+use data::assets::samus::map::key_of;
 use data::dma::GraphicsRef;
 use data::pose::PoseId;
 use game::production::Production;
 use game::production::blackout::{Output, StandingFrame};
 use game::state::video::{RomWords, StandingStrips};
 use import::rom::{Lorom, RomAddress};
-use import::samus::clips::{Clips, figure_of};
+use import::samus::clips::Clips;
 use import::samus::rom_tables::records::animation::AnimationFrame;
 use oracle_record::{Cut, FrameRecord, NmiKind};
 use player::appearance::{ShaftView, Step};
@@ -35,7 +36,7 @@ impl LockedLook {
         let r = &record.wram;
         let bad = || data_failure(Some(record.index), "shaft standing clip");
         let id = PoseId(word(r, 0xa1c)?);
-        let pose = figure_of(id).ok_or_else(bad)?.pose;
+        let pose = key_of(id).ok_or_else(bad)?;
         let frame = AnimationFrame(word(r, 0xa96)?);
         let step = clips
             .poses()

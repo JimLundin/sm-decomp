@@ -79,7 +79,8 @@ use render::{PALETTE_SLOTS, Palettes};
 use rooms::doors::{ColourGroup, Exports};
 use serde::{Deserialize, Serialize};
 use station::Report as StationReport;
-use types::{Buttons, Item, Parity, Set};
+use types::suit::Suit;
+use types::{Buttons, Parity, Set};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CameraFrame {
@@ -92,14 +93,14 @@ pub struct CameraFrame {
 pub struct Inputs {
     pub held: Buttons,
     pub pressed: Buttons,
-    pub items: Set<Item>,
+    pub items: player::equipment::Equipment,
     pub parity: Parity,
     pub energy: types::WholeEnergy,
     pub liquid: player::appearance::Liquid,
     pub sounds_waiting: player::appearance::SoundsWaiting,
     pub activities: Set<player::appearance::Activity>,
     pub charge: player::appearance::Charge,
-    pub suit: player::appearance::Suit,
+    pub suit: Suit,
     pub grapple: player::appearance::GrappleActivity,
     pub geometry: crate::production::world::MovementWorld,
     pub camera_frame: CameraFrame,
@@ -699,9 +700,9 @@ impl State {
     }
 
     fn ordinary_room(&self, inputs: &Inputs) -> Result<::camera::Room, Fault> {
-        if inputs.items[Item::VariaSuit] || inputs.items[Item::GravitySuit] {
+        let Suit::Power = inputs.items.suit() else {
             return Err(Fault::Suit);
-        }
+        };
         Ok(self.passage.room.camera.clone())
     }
 

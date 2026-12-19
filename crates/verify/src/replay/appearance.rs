@@ -9,9 +9,10 @@ use player::appearance::{
     Activity, Animation, AppearanceFrame, AppearanceState, BoostStage, CannonDelay, Charge,
     ChargeGlowPosition, ColourSequences, Dash, FramePart, Frames, GrappleActivity, HurtCount,
     Inputs, Laps, LapsLeft, Liquid, MoveEvent, PaletteOpportunity, Playhead, PulseObservations,
-    Reading, Suit, VisorDelay, VisorStep,
+    Reading, VisorDelay, VisorStep,
 };
 use player::pose::Action;
+use types::suit::Suit;
 use types::{Item, Set, WholeEnergy};
 
 pub struct Content {
@@ -317,7 +318,7 @@ pub fn input(prior: &[u8], content: &Content) -> Result<AppearanceFrame, Outcome
         heading_down: player::appearance::DrawVerticalHeading::UpOrStill,
         vertical_speed: types::ZERO,
         energy: energy(prior)?,
-        items,
+        items: items.into(),
         liquid: Liquid::NONE,
         sounds_waiting: sounds_waiting(prior)?,
         activities: activities(prior)?,

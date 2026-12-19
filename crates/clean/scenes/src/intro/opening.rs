@@ -4,7 +4,7 @@ use render::light::{FadeCount, Progress, ScreenLight};
 use sound::{MusicChange, MusicDelay, MusicReply, MusicRequest, MusicSet, MusicTrack};
 
 use crate::intro::fade::{SLOW_BRIGHTENS, SLOW_DARKENS, light_fades};
-use crate::intro::report::{Equipment, IntroEvent, IntroReport};
+use crate::intro::report::{IntroEvent, IntroReport, LENT_EQUIPMENT};
 use crate::intro::scene::clear_scene;
 
 const COUNT_AS_THE_INTRO_BEGINS: u16 = 3;
@@ -42,9 +42,7 @@ pub fn intro_begins(state: &mut IntroState, report: &mut IntroReport) {
     state.brightness = ScreenLight::BLACK;
     state.fade = AS_THE_INTRO_BEGINS;
     report.music.extend(INTRO_BEGINS);
-    report
-        .events
-        .push(IntroEvent::EquipmentSet(Equipment::LENT));
+    report.events.push(IntroEvent::EquipmentSet(LENT_EQUIPMENT));
 }
 
 pub const fn opening_loads(state: &mut IntroState, music: &MusicReply) {

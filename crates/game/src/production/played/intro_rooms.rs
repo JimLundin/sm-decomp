@@ -350,7 +350,7 @@ impl<Shots> State<Shots> {
                     pressed: pad.pressed,
                     parity,
                     activities,
-                    items: motion.items,
+                    items: motion.items.into(),
                     liquid: player::appearance::Liquid::NONE,
                     sounds_waiting: motion.sounds_waiting,
                     charge: motion.charge,

@@ -2,8 +2,9 @@ use data::assets::samus::palettes::SamusPalettes;
 use enum_map::enum_map;
 use player::appearance::{
     AppearanceFrame, AppearanceRules, AppearanceState, Clip, Figure, FrameOutputs, MissingClip,
-    Paces, PulseColours, Suit,
+    Paces, PulseColours,
 };
+use types::suit::Suit;
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct FigureClip {

@@ -81,6 +81,7 @@ played = [
     "replay::played::tests::airborne_tail_continues_from_observed_checkpoints",
     "replay::played::tests::recorded_tail_gauge_compares_after_a_carried_hit",
     "replay::played::tests::ordinary_running_carries_contact_and_first_wrap",
+    "replay::played::tests::first_spin_offers_the_equipped_cue",
     "replay::played::tests::brightening_steps_doors_on_work_start",
     "replay::played::tests::darkening_applies_only_reported_actor_turns",
     "replay::played::tests::early_map_reads_after_movement_in_both_consecutive_frames",

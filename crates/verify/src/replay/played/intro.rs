@@ -24,8 +24,8 @@ use scenes::intro::state::{
     ScriptPlace, Shows, StageWait, TextPlace,
 };
 use scenes::intro::{
-    Equipment, FightReply, FlashbackRequest, IntroContent, IntroEvent, IntroReport as Frame,
-    Language, PictureLayout, Rules, TextTiles,
+    FightReply, FlashbackRequest, IntroContent, IntroEvent, IntroReport as Frame, Language,
+    PictureLayout, RETURNED_EQUIPMENT, Rules, TextTiles,
 };
 use std::{ops::RangeInclusive, path::Path};
 use types::program::{At, Cursor, Frames, Step, StepIndex, Times};
@@ -656,7 +656,7 @@ fn actual(
         clicks: count(report, IntroEvent::Click),
         music: report.music.iter().filter_map(music_code).collect(),
         equipment: ReturnedEquipment::from(
-            count(report, IntroEvent::EquipmentSet(Equipment::RETURNED)) > 0,
+            count(report, IntroEvent::EquipmentSet(RETURNED_EQUIPMENT)) > 0,
         ),
     };
     let mut outputs = outputs.observations();
