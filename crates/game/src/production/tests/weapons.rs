@@ -2,35 +2,26 @@ use super::super::*;
 use crate::production::weapons::ActorSlotIdentity;
 use crate::production::weapons::{ActorOccurrence, DoorOpportunity, Opportunity, QuietBeamWorld};
 
-use crate::weapons_projectiles_bridge::{PowerContent, clip_id, firing_direction, heading};
+use crate::weapons_projectiles_bridge::{PowerContent, clip_id};
 use data::assets::{projectile as asset, samus};
-use player::pose::FiringDirection;
 use projectiles as beam;
 use std::num::Wrapping;
+use types::weapons::FiringDirection;
 
 fn content() -> PowerContent {
-    let clip = clip(asset::ClipEnd::RepeatFrom(samus::FrameNumber(0)));
-    let flight = asset::Headings {
-        up_facing_right: clip.clone(),
-        up_right: clip.clone(),
-        right: clip.clone(),
-        down_right: clip.clone(),
-        down_facing_right: clip.clone(),
-        down_facing_left: clip.clone(),
-        down_left: clip.clone(),
-        left: clip.clone(),
-        up_left: clip.clone(),
-        up_facing_left: clip.clone(),
-    };
+    let clip = clip(beam::ClipEnding::RepeatFrom(
+        beam::ClipFrame::new(0, 1).unwrap(),
+    ));
+    let flight = enum_map::EnumMap::from_fn(|_| clip.clone());
     PowerContent::new(asset::Content {
         power: asset::PowerBeam {
             sheet: sheet(),
             flight,
             impact: asset::Clip {
-                end: asset::ClipEnd::Remove,
+                end: beam::ClipEnding::Remove,
                 ..clip
             },
-            damage: asset::Damage::try_from(8).unwrap(),
+            damage: beam::Damage::try_from(8).unwrap(),
             trails: vec![asset::TrailAppearance::Inactive],
             trail_presentation: asset::TrailPresentation::EndsImmediately,
         },
@@ -39,12 +30,15 @@ fn content() -> PowerContent {
     .unwrap()
 }
 
-fn clip(end: asset::ClipEnd) -> asset::Clip {
+fn clip(end: beam::ClipEnding) -> asset::Clip {
     asset::Clip {
         frames: vec![asset::Frame {
-            hold: asset::Hold::try_from(3).unwrap(),
+            hold: beam::FrameHold::try_from(3).unwrap(),
             picture: samus::SpriteId(0),
-            radius: asset::Radius { x: 2, y: 2 },
+            radius: types::Pair {
+                x: beam::Radius(2),
+                y: beam::Radius(2),
+            },
             trail_appearance: asset::TrailAppearanceId(0),
         }],
         end,
@@ -64,13 +58,27 @@ fn sheet() -> samus::SpriteSheet {
 fn shared_directions_name_each_weapons_flight_clip() {
     let content = content();
     for direction in asset::FLIGHT_HEADINGS {
-        let model_heading = heading(direction);
-        assert_eq!(format!("{model_heading:?}"), format!("{direction:?}"));
-        assert_eq!(firing_direction(model_heading), direction);
-        let clip = &content.model().flying_clips[model_heading];
+        let clip = &content.model().flying_clips[direction];
         assert_eq!(*clip, clip_id(asset::ClipId::Flight(direction)));
         assert!(content.model().clips.contains_key(clip));
     }
+}
+
+#[test]
+fn an_end_cursor_can_finish_a_clip_but_cannot_be_its_repeat_target() {
+    use crate::weapons_projectiles_bridge::{Fault, projectile_clip};
+    let end = beam::ClipFrame::new(1, 1).unwrap();
+    let mut state = state(128, 2);
+    let beam::ShotState::Flying { body, .. } = &mut state.slots[beam::ShotSlot::Slot0] else {
+        panic!()
+    };
+    body.next_frame = end;
+    assert_eq!(content().validate_state(&state), Ok(()));
+    let repeat = clip(beam::ClipEnding::RepeatFrom(end));
+    assert_eq!(
+        projectile_clip(&repeat, &sheet(), |_| Ok(None)),
+        Err(Fault::Content)
+    );
 }
 
 fn state(x: u16, radius: u8) -> beam::State {
@@ -87,7 +95,7 @@ fn state(x: u16, radius: u8) -> beam::State {
                 x: beam::FixedPosition::from_parts(x, beam::PixelFraction(0)),
                 y: beam::FixedPosition::from_parts(128, beam::PixelFraction(0)),
             },
-            heading: beam::Heading::Right,
+            heading: FiringDirection::Right,
             speed: types::Pair {
                 x: beam::BeamSpeed(1024),
                 y: beam::BeamSpeed(0),
@@ -230,7 +238,7 @@ fn terrain_refusal_rolls_back_firing_and_a_staged_muzzle_impact_before_retry() {
     let mut input = input();
     input.mode = types::weapons::UpdateMode::CannonAndShots;
     input.cannon.shoot = beam::ShootButton::Held;
-    input.cannon.pending_aim = Some(beam::Heading::Right);
+    input.cannon.pending_aim = Some(FiringDirection::Right);
     input.cannon.centre.0.x = 160;
     let contacts = [opportunity(0, door(132))];
     let advance = |production: &mut Production, world: &QuietBeamWorld| {
@@ -309,9 +317,11 @@ fn intro_missile_point_refusal_keeps_stock_protection_and_picture_until_retry() 
 
     let art = asset::IntroMissile {
         sheet: sheet(),
-        flight: clip(asset::ClipEnd::RepeatFrom(samus::FrameNumber(0))),
-        impact: clip(asset::ClipEnd::Remove),
-        damage: asset::Damage::try_from(37).unwrap(),
+        flight: clip(beam::ClipEnding::RepeatFrom(
+            beam::ClipFrame::new(0, 1).unwrap(),
+        )),
+        impact: clip(beam::ClipEnding::Remove),
+        damage: beam::Damage::try_from(37).unwrap(),
         exhaust_offset: asset::Offset { x: 0, y: 0 },
         exhaust: vec![asset::ExhaustFrame {
             hold: 1.try_into().unwrap(),
@@ -353,7 +363,7 @@ fn intro_missile_point_refusal_keeps_stock_protection_and_picture_until_retry() 
     input.mode = types::weapons::UpdateMode::CannonAndShots;
     input.cannon.shoot = beam::ShootButton::Held;
     input.cannon.new_press = beam::ShootPress::New;
-    input.cannon.muzzle.aim = beam::MuzzleAim::Aimed(beam::Heading::Left);
+    input.cannon.muzzle.aim = beam::MuzzleAim::Aimed(FiringDirection::Left);
     let mut cells = [BlockKind::default(); 256];
     cells[8 * 16 + 7] = BlockKind::SpecialAir(Bts(0));
     let refused_world = QuietBeamWorld::new(16, 16, &cells).unwrap();
@@ -628,7 +638,7 @@ fn room_mismatch_and_outside_muzzle_cannot_create_shots_or_requests() {
     input.room.0.x = 1;
     input.mode = types::weapons::UpdateMode::CannonAndShots;
     input.cannon.shoot = beam::ShootButton::Held;
-    input.cannon.muzzle.aim = beam::MuzzleAim::Aimed(beam::Heading::Right);
+    input.cannon.muzzle.aim = beam::MuzzleAim::Aimed(FiringDirection::Right);
     input.cannon.centre.0.x = 255;
     assert_eq!(
         production.advance(

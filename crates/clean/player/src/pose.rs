@@ -163,17 +163,3 @@ pub enum ClipEnd {
     End,
     EndUnlessJump,
 }
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
-pub enum FiringDirection {
-    Left,
-    Right,
-    DownLeft,
-    DownRight,
-    UpLeft,
-    UpRight,
-    DownFacingLeft,
-    DownFacingRight,
-    UpFacingLeft,
-    UpFacingRight,
-}

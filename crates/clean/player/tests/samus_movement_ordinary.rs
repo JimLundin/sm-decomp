@@ -5,8 +5,9 @@ use player::movement::{
     DrawnJumpHistory, FrameBefore, JumpButton, JumpHeld, MovementFrame, MovementRules, Samus,
     TravelledDistances,
 };
-use player::pose::{Body, FiringDirection, LandedFrom, Pose, Sprite};
+use player::pose::{Body, LandedFrom, Pose, Sprite};
 use serde::{Deserialize, Serialize};
+use types::weapons::FiringDirection;
 use types::{
     Block, Buttons, Cell, Hitbox, Pair, Parity, Radius, Set, Span, SpanWay, Way, World, button,
 };

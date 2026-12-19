@@ -4,11 +4,15 @@ use crate::rom::Lorom;
 use crate::samus::rom_tables::records::Shot;
 use crate::samus::rom_tables::{POSE_COUNT, POSE_DEFINITIONS};
 use data::assets::projectile::{
-    Clip, ClipEnd, ClipId, Content, Damage, Frame, Headings, Hold, Muzzle, MuzzleAim, Offset,
-    PowerBeam, Radius, TrailAppearance, TrailAppearanceId, TrailOffsets,
+    Clip, ClipId, Content, FLIGHT_HEADINGS, Frame, Muzzle, Offset, PowerBeam, TrailAppearance,
+    TrailAppearanceId, TrailOffsets,
 };
-use data::assets::samus::{FrameNumber, map};
-use player::pose::FiringDirection;
+use data::assets::samus::map;
+use enum_map::EnumMap;
+use projectiles::Radius;
+use projectiles::{ClipEnding, ClipFrame, Damage, FrameHold, MuzzleAim};
+use types::Pair;
+use types::weapons::FiringDirection;
 
 const SHOTS: u8 = 0x93;
 const TRAIL_CODE: u8 = 0x90;
@@ -44,7 +48,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Imported, Refused> {
     let descriptor = Place::new(SHOTS, read.word(Place::new(SHOTS, 0x83c1))?);
     let damage = Damage::try_from(read.word(descriptor)?).map_err(|_| read.refused(Why::Range))?;
     let mut pools = Pools::new(read);
-    let flight = headings(|heading| {
+    let flight = headings(read, |heading| {
         let name = format!("power beam flight {heading:?}");
         let read = read.record(&name);
         let offset = direction_code(heading).wrapping_mul(2).wrapping_add(2);
@@ -53,7 +57,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Imported, Refused> {
     })?;
     let read = read.record("power beam impact");
     let impact = pools.clip(read, read.word(Place::new(SHOTS, 0x867b))?, ClipId::Impact)?;
-    if impact.end != ClipEnd::Remove {
+    if impact.end != ClipEnding::Remove {
         return Err(read.refused(Why::Layout));
     }
     let stationary = offsets(read.record("stationary muzzle offsets"), 0xc204, 0xc218)?;
@@ -75,8 +79,8 @@ pub fn import(rom: Lorom<'_>) -> Result<Imported, Refused> {
             pose: entry.key,
             aim: muzzle_aim(aim)?,
             lift,
-            stationary: stationary.clone(),
-            moving: moving.clone(),
+            stationary,
+            moving,
         };
         match muzzles.iter().find(|existing| existing.pose == entry.key) {
             Some(existing) if existing != &muzzle => return Err(read.refused(Why::Layout)),
@@ -109,15 +113,15 @@ pub fn import(rom: Lorom<'_>) -> Result<Imported, Refused> {
 
 pub fn validate(content: &Content) -> Result<(), Refused> {
     let power = &content.power;
-    headings(|heading| {
+    for heading in FLIGHT_HEADINGS {
         validate_clip(
             power,
-            power.flight.get(heading),
+            &power.flight[heading],
             &format!("power beam flight {heading:?}"),
-        )
-    })?;
+        )?;
+    }
     validate_clip(power, &power.impact, "power beam impact")?;
-    if power.impact.end != ClipEnd::Remove {
+    if power.impact.end != ClipEnding::Remove {
         return Err(Refused::new("power beam impact", Why::Layout));
     }
     for (index, muzzle) in content.muzzles.iter().enumerate() {
@@ -146,9 +150,7 @@ fn validate_clip(power: &PowerBeam, clip: &Clip, record: &str) -> Result<(), Ref
     if clip.frames.is_empty() {
         return Err(Refused::new(record, Why::Layout));
     }
-    if let ClipEnd::RepeatFrom(from) = clip.end
-        && usize::from(from.0) >= clip.frames.len()
-    {
+    if !clip.end.fits(clip.frames.len()) {
         return Err(Refused::new(record, Why::Unknown));
     }
     for frame in &clip.frames {
@@ -165,20 +167,14 @@ fn validate_clip(power: &PowerBeam, clip: &Clip, record: &str) -> Result<(), Ref
 }
 
 fn headings<T>(
+    read: Reader<'_>,
     mut make: impl FnMut(FiringDirection) -> Result<T, Refused>,
-) -> Result<Headings<T>, Refused> {
-    Ok(Headings {
-        up_facing_right: make(FiringDirection::UpFacingRight)?,
-        up_right: make(FiringDirection::UpRight)?,
-        right: make(FiringDirection::Right)?,
-        down_right: make(FiringDirection::DownRight)?,
-        down_facing_right: make(FiringDirection::DownFacingRight)?,
-        down_facing_left: make(FiringDirection::DownFacingLeft)?,
-        down_left: make(FiringDirection::DownLeft)?,
-        left: make(FiringDirection::Left)?,
-        up_left: make(FiringDirection::UpLeft)?,
-        up_facing_left: make(FiringDirection::UpFacingLeft)?,
-    })
+) -> Result<EnumMap<FiringDirection, T>, Refused> {
+    let mut rows = EnumMap::default();
+    for heading in FLIGHT_HEADINGS {
+        rows[heading] = Some(make(heading)?);
+    }
+    rows.try_map(|_, row| row.ok_or_else(|| read.refused(Why::Layout)))
 }
 
 fn direction_code(heading: FiringDirection) -> u16 {
@@ -195,8 +191,8 @@ fn muzzle_aim(byte: u8) -> Result<MuzzleAim, Refused> {
     }
 }
 
-fn offsets(read: Reader<'_>, x: u16, y: u16) -> Result<Headings<Offset>, Refused> {
-    headings(|heading| {
+fn offsets(read: Reader<'_>, x: u16, y: u16) -> Result<EnumMap<FiringDirection, Offset>, Refused> {
+    headings(read, |heading| {
         let bytes = usize::from(direction_code(heading).wrapping_mul(2));
         Ok(Offset {
             x: read
@@ -215,15 +211,15 @@ struct Pools<'a> {
     trails: Vec<TrailAppearance>,
 }
 
-fn repeat_from(read: Reader<'_>, at: Place, starts: &[u16]) -> Result<ClipEnd, Refused> {
+fn repeat_from(read: Reader<'_>, at: Place, starts: &[u16]) -> Result<ClipEnding, Refused> {
     let target = read.word(read.advance(at, 2)?)?;
     let index = starts
         .iter()
         .position(|&place| place == target)
         .ok_or_else(|| read.refused(Why::Unknown))?;
-    Ok(ClipEnd::RepeatFrom(FrameNumber(
-        u16::try_from(index).map_err(|_| read.refused(Why::Range))?,
-    )))
+    ClipFrame::new(index, starts.len())
+        .map(ClipEnding::RepeatFrom)
+        .ok_or_else(|| read.refused(Why::Range))
 }
 
 impl<'a> Pools<'a> {
@@ -300,7 +296,7 @@ impl<'a> Pools<'a> {
         let end = loop {
             let at = list.place();
             let frame = match list.entry()? {
-                Entry::Control(0x822f) => break ClipEnd::Remove,
+                Entry::Control(0x822f) => break ClipEnding::Remove,
                 Entry::Control(0x8239) => break repeat_from(read, at, &starts)?,
                 Entry::Control(_) => return Err(read.refused(Why::Unknown)),
                 Entry::Frame(frame) => frame,
@@ -313,9 +309,12 @@ impl<'a> Pools<'a> {
             let picture = self.sheet.picture(frame.picture, read.name())?;
             starts.push(at.offset);
             frames.push(Frame {
-                hold: Hold::try_from(frame.hold).map_err(|_| read.refused(Why::Range))?,
+                hold: FrameHold::try_from(frame.hold).map_err(|_| read.refused(Why::Range))?,
                 picture,
-                radius: Radius { x, y },
+                radius: Pair {
+                    x: Radius(x),
+                    y: Radius(y),
+                },
                 trail_appearance,
             });
         };

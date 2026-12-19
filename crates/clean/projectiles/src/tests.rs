@@ -165,7 +165,7 @@ exact!(
     i16,
     i64,
     String,
-    Heading,
+    FiringDirection,
     PuffRecord,
     (String, u16, u16)
 );
@@ -238,7 +238,7 @@ observation!(SpawnAfter {
     cooldown: u16,
     count: u16,
     slot: usize,
-    heading: Heading,
+    heading: FiringDirection,
     centre: [u16; 2],
     pending_used: bool,
     trail: u16,
@@ -252,7 +252,7 @@ observation!(SpawnAfter {
 observation!(OriginAfter {
     valid: bool,
     pending_used: bool,
-    heading: Heading,
+    heading: FiringDirection,
     centre: [u16; 2],
 });
 observation!(DriftAfter { speed: [u16; 2] });
@@ -262,7 +262,7 @@ observation!(MotionAfter {
     contact_axes: Vec<String>,
 });
 observation!(BodyAfter {
-    heading: Heading,
+    heading: FiringDirection,
     position: [u32; 2],
     speed: [u16; 2],
     radius: [u8; 2],
@@ -342,7 +342,7 @@ struct SpacingBefore {
 #[derive(Deserialize, Debug, Default, Clone, PartialEq)]
 #[serde(deny_unknown_fields)]
 struct BodyRecord {
-    heading: Option<Heading>,
+    heading: Option<FiringDirection>,
     position: Option<[u32; 2]>,
     speed: Option<[u16; 2]>,
     radius: Option<[u8; 2]>,
@@ -360,11 +360,11 @@ struct BodyRecord {
 struct CannonRecord {
     aim: Option<String>,
     previous: Option<String>,
-    pending: Option<Heading>,
+    pending: Option<FiringDirection>,
     offset: Option<[i64; 2]>,
     moving_offset: Option<[i64; 2]>,
-    offsets: Option<EnumMap<Heading, [i64; 2]>>,
-    moving_offsets: Option<EnumMap<Heading, [i64; 2]>>,
+    offsets: Option<EnumMap<FiringDirection, [i64; 2]>>,
+    moving_offsets: Option<EnumMap<FiringDirection, [i64; 2]>>,
     shoot: Option<bool>,
     new: Option<bool>,
     previous_new: Option<bool>,
@@ -406,7 +406,7 @@ struct SpawnBefore {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DriftBefore {
-    heading: Heading,
+    heading: FiringDirection,
     #[serde(flatten)]
     inheritance: InheritanceRecord,
 }
@@ -477,7 +477,7 @@ struct ClipBefore {
 #[serde(deny_unknown_fields)]
 struct ContentRecord {
     damage: u16,
-    heading_clips: Option<EnumMap<Heading, String>>,
+    heading_clips: Option<EnumMap<FiringDirection, String>>,
     clips: BTreeMap<String, ClipRecord>,
 }
 #[derive(Deserialize, Debug, Clone, PartialEq)]
@@ -535,7 +535,7 @@ enum EventRecord {
 #[serde(deny_unknown_fields)]
 struct ContactRecord {
     slot: usize,
-    heading: Heading,
+    heading: FiringDirection,
     axis: String,
     centre: [u16; 2],
     radius: [u8; 2],
@@ -674,8 +674,8 @@ fn slot(index: usize) -> Result<ShotSlot, String> {
     .copied()
     .ok_or_else(|| "invalid slot".into())
 }
-fn heading(name: &str) -> Result<Heading, String> {
-    Heading::deserialize(StrDeserializer::<NameError>::new(name)).map_err(|e| e.to_string())
+fn heading(name: &str) -> Result<FiringDirection, String> {
+    FiringDirection::deserialize(StrDeserializer::<NameError>::new(name)).map_err(|e| e.to_string())
 }
 fn aim(name: &str) -> Result<MuzzleAim, String> {
     match name {
@@ -704,7 +704,10 @@ fn radius(v: [u8; 2]) -> Pair<Radius> {
 fn offset([x, y]: [i64; 2]) -> Offset {
     Offset { x, y }
 }
-fn offsets(map: Option<EnumMap<Heading, [i64; 2]>>, flat: Offset) -> EnumMap<Heading, Offset> {
+fn offsets(
+    map: Option<EnumMap<FiringDirection, [i64; 2]>>,
+    flat: Offset,
+) -> EnumMap<FiringDirection, Offset> {
     let Some(m) = map else {
         return EnumMap::from_fn(|_| flat);
     };
@@ -756,7 +759,7 @@ fn inheritance(r: &InheritanceRecord) -> Inheritance {
 }
 fn frame(r: &FrameRecord) -> Result<Frame, String> {
     Ok(Frame {
-        hold: FrameHold::try_from(r.hold).map_err(str::to_owned)?,
+        hold: FrameHold::try_from(r.hold).map_err(|error| error.to_string())?,
         picture: PictureId(r.picture.clone()),
         radius: radius(r.radius),
         trail_appearance: optional_appearance(r.appearance.clone()),
@@ -777,14 +780,16 @@ fn clip(r: &ClipRecord) -> Result<Clip, String> {
     };
     Ok(Clip { frames, ending })
 }
-fn flying_clips(map: Option<&EnumMap<Heading, String>>) -> EnumMap<Heading, ClipId> {
+fn flying_clips(
+    map: Option<&EnumMap<FiringDirection, String>>,
+) -> EnumMap<FiringDirection, ClipId> {
     let Some(m) = map else {
         return EnumMap::from_fn(|_| ClipId("Power".into()));
     };
     m.clone().map(|_, c| ClipId(c))
 }
 fn content(r: &ContentRecord) -> Result<PowerBeam, String> {
-    let damage = Damage::try_from(r.damage).map_err(str::to_owned)?;
+    let damage = Damage::try_from(r.damage).map_err(|error| error.to_string())?;
     let flying_clips = flying_clips(r.heading_clips.as_ref());
     let clips = r
         .clips
@@ -824,7 +829,7 @@ fn validate_content(content: &PowerBeam) -> Result<(), String> {
 }
 fn invented_content(r: Pair<Radius>) -> PowerBeam {
     let frame = Frame {
-        hold: FrameHold(1),
+        hold: FrameHold::new(1).unwrap(),
         picture: PictureId("Spark".into()),
         radius: r,
         trail_appearance: None,
@@ -834,7 +839,7 @@ fn invented_content(r: Pair<Radius>) -> PowerBeam {
         ending: ClipEnding::Remove,
     };
     PowerBeam {
-        damage: Damage(TEST_DAMAGE),
+        damage: Damage::new(TEST_DAMAGE).unwrap(),
         flying_clips: EnumMap::from_fn(|_| ClipId("Power".into())),
         impact_clip: ClipId("Impact".into()),
         clips: [
@@ -868,7 +873,7 @@ const BYTE: u32 = 8;
 const BYTE_MASK: u16 = 255;
 fn missile_frame(hold: u16, picture: &str, r: [u8; 2], appearance: Option<&str>) -> Frame {
     Frame {
-        hold: FrameHold(hold),
+        hold: FrameHold::new(hold).unwrap(),
         picture: PictureId(picture.into()),
         radius: radius(r),
         trail_appearance: appearance.map(|a| TrailAppearanceId(a.into())),
@@ -893,7 +898,7 @@ fn missile_content() -> MissileContent {
         ending: ClipEnding::Remove,
     };
     MissileContent {
-        damage: Damage(MISSILE_DAMAGE),
+        damage: Damage::new(MISSILE_DAMAGE).unwrap(),
         flight_clip: ClipId("Flight".into()),
         impact_clip: ClipId("Burst".into()),
         clips: [
@@ -946,13 +951,14 @@ fn intro_shot(r: &IntroShotRecord) -> Result<(ShotSlot, ShotState), String> {
             x: FixedPosition(r.x.unwrap_or(x)),
             y: FixedPosition(r.y.unwrap_or(y)),
         },
-        heading: Heading::Left,
+        heading: FiringDirection::Left,
         speed: Pair {
             x: BeamSpeed(r.speed.unwrap_or(MISSILE_SPEED)),
             y: BeamSpeed(0),
         },
         radius: radius(r.radius.unwrap_or(TEST_RADIUS)),
-        damage: Damage::try_from(r.damage.unwrap_or(MISSILE_DAMAGE)).map_err(str::to_owned)?,
+        damage: Damage::try_from(r.damage.unwrap_or(MISSILE_DAMAGE))
+            .map_err(|error| error.to_string())?,
         trail: FrameWord(r.trail.unwrap_or(MISSILE_TRAIL)),
         clip: ClipId(clip.into()),
         next_frame: ClipFrame::at(r.next_frame.unwrap_or(MISSILE_NEXT)),
@@ -985,7 +991,7 @@ fn intro_shot_value(slot: ShotSlot, shot: &ShotState) -> Option<IntroShotRecord>
         y: Some(b.position.y.0),
         speed: Some(b.speed.x.0),
         trail: Some(b.trail.0),
-        damage: Some(b.damage.value()),
+        damage: Some(b.damage.get()),
         hold: Some(b.remaining_hold.0),
         next_frame: Some(b.next_frame.index()),
         radius: Some(pair(b.radius).map(|v| v.0)),
@@ -1077,7 +1083,7 @@ fn intro_input(r: &IntroInputRecord, mode: UpdateMode) -> UpdateInput {
     let drift = r.drift.unwrap_or(0).cast_unsigned();
     let flat = offset(MISSILE_ORIGIN);
     let aim = if r.muzzle_available.unwrap_or(true) {
-        MuzzleAim::Aimed(Heading::Left)
+        MuzzleAim::Aimed(FiringDirection::Left)
     } else {
         MuzzleAim::Forbidden
     };
@@ -1273,14 +1279,15 @@ fn body(r: &BodyRecord) -> Result<ShotBody, String> {
     let mut body = ShotBody {
         kind: ShotKind::Beam,
         position: axes(r.position.unwrap_or(TEST_POSITION).map(FixedPosition)),
-        heading: r.heading.unwrap_or(Heading::Right),
+        heading: r.heading.unwrap_or(FiringDirection::Right),
         speed: axes(
             r.speed
                 .unwrap_or([0, 0])
                 .map(|v| BeamSpeed(v.cast_signed())),
         ),
         radius: radius(r.radius.unwrap_or(TEST_RADIUS)),
-        damage: Damage::try_from(r.damage.unwrap_or(TEST_DAMAGE)).map_err(str::to_owned)?,
+        damage: Damage::try_from(r.damage.unwrap_or(TEST_DAMAGE))
+            .map_err(|error| error.to_string())?,
         trail: FrameWord(r.trail.unwrap_or(0)),
         clip: ClipId(r.clip.as_deref().unwrap_or("Power").to_owned()),
         next_frame: ClipFrame::at(r.next.unwrap_or(0)),
@@ -1386,7 +1393,7 @@ fn body_value(b: &ShotBody) -> BodyRecord {
         position: Some(pair(b.position).map(|v| v.0)),
         speed: Some(pair(b.speed).map(|v| v.0.cast_unsigned())),
         radius: Some(pair(b.radius).map(|v| v.0)),
-        damage: Some(b.damage.value()),
+        damage: Some(b.damage.get()),
         trail: Some(b.trail.0),
         clip: Some(b.clip.0.clone()),
         remaining: Some(b.remaining_hold.0),
@@ -1590,7 +1597,7 @@ fn refused_beam_contact_leaves_the_whole_turn_available_for_retry() {
         cannon: CannonRecord {
             shoot: Some(true),
             centre: Some(centre),
-            pending: Some(Heading::Right),
+            pending: Some(FiringDirection::Right),
             ..CannonRecord::default()
         },
         ..InputRecord::default()
@@ -1619,7 +1626,7 @@ fn refused_beam_contact_leaves_the_whole_turn_available_for_retry() {
 
     let contact = Contact {
         slot: ShotSlot::Slot0,
-        heading: Heading::Right,
+        heading: FiringDirection::Right,
         axis: Axis::Horizontal,
         centre: axes(centre),
         radius: radius(TEST_RADIUS),
@@ -1766,7 +1773,7 @@ fn spawning(r: &SpawnBefore) -> Result<SpawnAfter, String> {
     state.cooldown = FrameWord(r.cooldown);
     state.count = ShotCount(r.count);
     let mut content = invented_content(radius(r.radius));
-    content.damage = Damage::try_from(r.damage).map_err(str::to_owned)?;
+    content.damage = Damage::try_from(r.damage).map_err(|error| error.to_string())?;
     for (i, d) in r.damages.into_iter().enumerate() {
         if d != 0 {
             state.slots[slot(i)?] = ShotState::Flying {
@@ -1810,7 +1817,7 @@ fn spawning(r: &SpawnBefore) -> Result<SpawnAfter, String> {
         centre: Some([b.position.x.integer(), b.position.y.integer()]),
         pending_used: Some(events.contains(&Event::PendingAimConsumed)),
         trail: Some(b.trail.0),
-        damage: Some(b.damage.value()),
+        damage: Some(b.damage.get()),
         remaining: Some(b.remaining_hold.0),
         next: Some(b.next_frame.index()),
         radius: Some(pair(b.radius).map(|v| v.0)),
@@ -2413,7 +2420,7 @@ fn fresh_muzzle_impact_outside_view() -> Result<(), String> {
     );
     let contact = Contact {
         slot: ShotSlot::Slot0,
-        heading: Heading::Right,
+        heading: FiringDirection::Right,
         axis: Axis::Horizontal,
         centre: axes(TEST_CENTRE),
         radius: radius(TEST_RADIUS),
@@ -2447,13 +2454,13 @@ fn unusual_restored_state_and_content() -> Result<(), String> {
     let mut state = empty_state();
     state.count = ShotCount(RESTORED_COUNT);
     let mut content = invented_content(radius(TEST_RADIUS));
-    content.damage = Damage(0);
+    content.damage = Damage::new(0).unwrap();
     content
         .clips
         .get_mut(&ClipId("Power".into()))
         .ok_or("missing invented clip")?
         .frames[0]
-        .hold = FrameHold(0);
+        .hold = FrameHold::new(0).unwrap();
     let mut events = Vec::new();
     let first = prepare_shot(&mut state, &cannon, &content, &mut events);
     assert_eq!(first, Some(ShotSlot::Slot0));
@@ -2710,7 +2717,7 @@ fn ordinary_zero_content_hold_and_trail_interval() -> Result<(), String> {
         .get_mut(&initial.clip)
         .ok_or("missing invented clip")?
         .frames[0]
-        .hold = FrameHold(0);
+        .hold = FrameHold::new(0).unwrap();
     let i = input(&InputRecord {
         mode: Some("ShotsOnly".into()),
         frozen: Some(CannonClock::Stopped),
@@ -3096,4 +3103,14 @@ fn discovery_release_moves_shots_like_the_complete_turn() -> Result<(), String> 
     assert_eq!(complete.contacts, expected, "complete contact sequence");
     assert_eq!(discovery.contacts, expected, "discovery contact sequence");
     Ok(())
+}
+
+#[test]
+fn damage_and_holds_accept_zero_and_the_signed_nonnegative_limit() {
+    for value in [0, 32767] {
+        assert_eq!(Damage::try_from(value).unwrap().get(), value);
+        assert_eq!(FrameHold::try_from(value).unwrap().get(), value);
+    }
+    assert!(Damage::try_from(32768).is_err());
+    assert!(FrameHold::try_from(32768).is_err());
 }

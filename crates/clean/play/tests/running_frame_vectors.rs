@@ -9,7 +9,7 @@ use player::appearance::{
     SoundsWaiting, Step,
 };
 use player::movement::{FloorResponse, FloorResponseKind, GetawaySlowdown, MovementRules, Phase};
-use player::pose::{Action, Aim, Body, FiringDirection, Gun, LandedFrom, Legs, Pose, Sprite};
+use player::pose::{Action, Aim, Body, Gun, LandedFrom, Legs, Pose, Sprite};
 use player::{PlayerContent, PlayerFrame, PlayerReport, State, Unplayed};
 use render::{Colour, RowColours};
 use serde::{Deserialize, Deserializer};
@@ -17,6 +17,7 @@ use sound::{CueAllowance, CueId, CueQueue, Offer, OfferPermission};
 use std::collections::VecDeque;
 use std::iter::repeat_n;
 use types::item_controls::ItemControlOutcome;
+use types::weapons::FiringDirection;
 use types::{
     Buttons, Facing, Pair, Position, QueueAllowance, Radius, Set, SoundIdentity, SoundLibrary,
     SoundRequest, VerticalSpeed, WholeEnergy, ZERO,

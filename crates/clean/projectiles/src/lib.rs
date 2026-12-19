@@ -9,16 +9,16 @@ pub use domain::{
     Axis, BeamSpeed, CannonClock, CannonInput, Clip, ClipEnding, ClipFrame, ClipId, ClipLibrary,
     Contact, ContactRefusal, ContactResponse, Damage, DrawView, EXHAUST_POSITIONS, Event,
     ExhaustAppearance, ExhaustFrame, ExhaustIntent, ExhaustPuff, ExhaustSlot, FixedPosition,
-    FlickerPhase, Frame, FrameHold, FrameWord, Heading, INTRO_PRESENTATIONS, Inheritance,
-    IntroFightUpdate, IntroPictures, IntroPresentation, MissileCandidate, MissileContent,
-    MissileLaunch, MissileRelease, MissileSelection, MissileSupply, MovementDistance, Muzzle,
-    MuzzleAim, MuzzleMotion, Offset, PictureId, PictureIntent, PictureIntents, PixelFraction,
-    PowerBeam, Radius, RoomScreens, SamusCentre, ScreenCentre, ScreenOrigin, ShootButton,
-    ShootPress, ShotBody, ShotConsumption, ShotCount, ShotKind, ShotSlot, ShotState, State,
-    TrailAppearanceId, UpdateInput, WeaponContent, World,
+    FlickerPhase, Frame, FrameHold, FrameWord, INTRO_PRESENTATIONS, Inheritance, IntroFightUpdate,
+    IntroPictures, IntroPresentation, MissileCandidate, MissileContent, MissileLaunch,
+    MissileRelease, MissileSelection, MissileSupply, MovementDistance, Muzzle, MuzzleAim,
+    MuzzleMotion, Offset, PictureId, PictureIntent, PictureIntents, PixelFraction, PowerBeam,
+    Radius, RoomScreens, SamusCentre, ScreenCentre, ScreenOrigin, ShootButton, ShootPress,
+    ShotBody, ShotConsumption, ShotCount, ShotKind, ShotSlot, ShotState, State, TrailAppearanceId,
+    UpdateInput, WeaponContent, World,
 };
 use types::Pair;
-use types::weapons::UpdateMode;
+use types::weapons::{FiringDirection, UpdateMode};
 
 const BYTE_BITS: u32 = 8;
 const PIXEL_BITS: u32 = 16;
@@ -35,7 +35,8 @@ const CARDINAL_BASE: i16 = 1024;
 const DIAGONAL_BASE: i16 = 683;
 const UP_SHIFT: u32 = 2;
 const UP_EXTENSION: u16 = 49152;
-const IMPACT_DAMAGE: Damage = Damage(8);
+const IMPACT_POINTS: u16 = 8;
+const IMPACT_DAMAGE: Damage = Damage::new(IMPACT_POINTS).unwrap();
 const VIEW_LOW: i16 = -64;
 const VIEW_HIGH: i16 = 320;
 const SCREEN_WIDTH: u16 = 256;
@@ -127,7 +128,7 @@ pub fn update_spacing(cooldown: &mut FrameWord, mode: UpdateMode, clock: CannonC
     }
 }
 #[must_use]
-pub fn cannon_origin(input: &CannonInput) -> Option<(Heading, SamusCentre)> {
+pub fn cannon_origin(input: &CannonInput) -> Option<(FiringDirection, SamusCentre)> {
     let heading = match (input.pending_aim, input.muzzle.aim, input.previous_muzzle) {
         (Some(heading), _, _)
         | (None, MuzzleAim::Aimed(heading), _)
@@ -160,7 +161,7 @@ const fn pixel_word([low, high, ..]: [u8; 8]) -> u16 {
     u16::from_le_bytes([low, high])
 }
 #[must_use]
-pub fn inherited_motion(heading: Heading, movement: Inheritance) -> Pair<BeamSpeed> {
+pub fn inherited_motion(heading: FiringDirection, movement: Inheritance) -> Pair<BeamSpeed> {
     let axes = heading.axes();
     let (forward, backward) = if axes.x != 0 && axes.y != 0 {
         (BeamSpeed(DIAGONAL_BASE), BeamSpeed(-DIAGONAL_BASE))
@@ -220,7 +221,7 @@ pub fn prepare_shot(
 }
 fn prepared_body(
     old: &ShotState,
-    heading: Heading,
+    heading: FiringDirection,
     centre: SamusCentre,
     content: &PowerBeam,
 ) -> ShotBody {
@@ -276,7 +277,7 @@ fn first_zero_damage_slot(state: &State) -> Option<ShotSlot> {
     state
         .slots
         .iter()
-        .find(|(_, shot)| !matches!(shot.body(), Some(body) if body.damage.value() != 0))
+        .find(|(_, shot)| !matches!(shot.body(), Some(body) if body.damage.get() != 0))
         .map(|(slot, _)| slot)
 }
 pub const fn accelerate(body: &mut ShotBody, rules: Rules) {
@@ -449,7 +450,7 @@ pub fn update_clip(body: &mut ShotBody, clips: &ClipLibrary) -> bool {
     if let Some(appearance) = &frame.trail_appearance {
         body.trail_appearance = Some(appearance.clone());
     }
-    body.remaining_hold = FrameWord(frame.hold.value());
+    body.remaining_hold = FrameWord(frame.hold.get());
     body.next_frame = index.following();
     false
 }
@@ -597,7 +598,11 @@ impl<'a, W: World> UpdatePass<'a, W> {
             return Ok(());
         };
         body.speed = Pair {
-            x: BeamSpeed(if body.heading == Heading::Left { -1 } else { 0 }),
+            x: BeamSpeed(if body.heading == FiringDirection::Left {
+                -1
+            } else {
+                0
+            }),
             y: BeamSpeed(0),
         };
         self.move_beam(shot, slot)?;
@@ -691,7 +696,11 @@ impl<'a, W: World> UpdatePass<'a, W> {
         }
     }
 }
-fn missile_body(heading: Heading, origin: SamusCentre, missile: &MissileContent) -> ShotBody {
+fn missile_body(
+    heading: FiringDirection,
+    origin: SamusCentre,
+    missile: &MissileContent,
+) -> ShotBody {
     ShotBody {
         kind: ShotKind::Missile(MissileLaunch::Pending),
         position: Pair {

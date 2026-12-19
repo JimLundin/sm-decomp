@@ -1,7 +1,7 @@
 use data::assets::projectile::FLIGHT_HEADINGS;
 use data::pose::PoseId;
-use player::pose::FiringDirection;
 use serde::{Deserialize, Serialize};
+use types::weapons::FiringDirection;
 
 pub mod animation;
 pub mod spritemap;

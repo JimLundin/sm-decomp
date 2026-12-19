@@ -12,7 +12,8 @@ use crate::movement::situation::ENTERING;
 use crate::movement::tick::{MovementFrame, MovementTurn};
 use crate::movement::touchdown::{FloorResponse, FloorResponseKind};
 use crate::movement::vertical::Contact;
-use crate::pose::{Action, Aim, Body, FiringDirection, Turn};
+use crate::pose::{Action, Aim, Body, Turn};
+use types::weapons::FiringDirection;
 use types::{Facing, Fixed, Item, Parts, Side, VerticalSpeed, World, ZERO, px};
 
 pub struct PoseChange {

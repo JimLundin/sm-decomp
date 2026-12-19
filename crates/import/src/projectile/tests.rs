@@ -1,6 +1,5 @@
 use super::*;
 use crate::rom::Rom;
-use data::assets::projectile::FLIGHT_HEADINGS;
 use data::assets::samus::SpriteId;
 
 fn source_word(rom: Lorom<'_>, bank: u8, at: u16) -> Result<u16, Refused> {
@@ -118,32 +117,30 @@ fn invented_content_keeps_heading_offsets_holds_pictures_and_unsigned_lift() {
     let image = fixture();
     let imported = import(Lorom::new(&image)).unwrap();
     let power = &imported.content.power;
-    assert!(power.damage.points() == 0, "invented field equality");
+    assert!(power.damage.get() == 0, "invented field equality");
     assert!(
-        power.impact.frames[0].hold.updates() == 32767,
+        power.impact.frames[0].hold.get() == 32767,
         "invented field equality"
     );
     assert!(power.impact.frames.len() == 2, "invented field equality");
     assert!(
-        power.impact.end == ClipEnd::Remove,
+        power.impact.end == ClipEnding::Remove,
         "invented field equality"
     );
     for (index, heading) in FLIGHT_HEADINGS.iter().copied().enumerate() {
-        let clip = power.flight.get(heading);
-        assert!(
-            clip.frames[0].hold.updates() == 0,
-            "invented field equality"
-        );
+        assert_eq!(imported.places.clips[index].id, ClipId::Flight(heading));
+        let clip = &power.flight[heading];
+        assert!(clip.frames[0].hold.get() == 0, "invented field equality");
         assert!(
             clip.frames[0].radius
-                == Radius {
-                    x: u8::try_from(index).unwrap(),
-                    y: 255
+                == Pair {
+                    x: Radius(u8::try_from(index).unwrap()),
+                    y: Radius(255)
                 },
             "heading radius"
         );
         assert!(
-            clip.end == ClipEnd::RepeatFrom(FrameNumber(0)),
+            clip.end == ClipEnding::RepeatFrom(ClipFrame::new(0, 1).unwrap()),
             "invented field equality"
         );
         let appearance = power.trails[usize::from(clip.frames[0].trail_appearance.0)];
@@ -168,11 +165,11 @@ fn invented_content_keeps_heading_offsets_holds_pictures_and_unsigned_lift() {
             );
             assert!(muzzle.lift == 240, "invented field equality");
             assert!(
-                muzzle.stationary.get(heading).x == -23 + i16::try_from(index).unwrap(),
+                muzzle.stationary[heading].x == -23 + i16::try_from(index).unwrap(),
                 "invented field equality"
             );
             assert!(
-                muzzle.moving.get(heading).y == 57 + i16::try_from(index).unwrap(),
+                muzzle.moving[heading].y == 57 + i16::try_from(index).unwrap(),
                 "invented field equality"
             );
         }
@@ -281,24 +278,27 @@ fn every_heading_and_aim_descriptor_is_named() {
 #[test]
 fn owned_content_validation_checks_references_and_complete_pose_coverage() {
     let mut content = import(Lorom::new(&fixture())).unwrap().content;
-    content.power.flight.right.end = ClipEnd::RepeatFrom(FrameNumber(1));
+    content.power.flight[FiringDirection::Right].end =
+        ClipEnding::RepeatFrom(ClipFrame::new(1, 1).unwrap());
     assert!(
         validate(&content) == Err(Refused::new("power beam flight Right", Why::Unknown)),
         "invented field equality"
     );
-    content.power.flight.right.end = ClipEnd::RepeatFrom(FrameNumber(0));
-    content.power.flight.right.frames[0].picture = SpriteId(u16::MAX);
+    content.power.flight[FiringDirection::Right].end =
+        ClipEnding::RepeatFrom(ClipFrame::new(0, 1).unwrap());
+    content.power.flight[FiringDirection::Right].frames[0].picture = SpriteId(u16::MAX);
     assert!(
         validate(&content) == Err(Refused::new("power beam flight Right", Why::Unknown)),
         "invented field equality"
     );
-    content.power.flight.right.frames[0].picture = SpriteId(0);
-    content.power.flight.right.frames[0].trail_appearance = TrailAppearanceId(u16::MAX);
+    content.power.flight[FiringDirection::Right].frames[0].picture = SpriteId(0);
+    content.power.flight[FiringDirection::Right].frames[0].trail_appearance =
+        TrailAppearanceId(u16::MAX);
     assert!(
         validate(&content) == Err(Refused::new("power beam flight Right", Why::Unknown)),
         "invented field equality"
     );
-    content.power.flight.right.frames[0].trail_appearance = TrailAppearanceId(0);
+    content.power.flight[FiringDirection::Right].frames[0].trail_appearance = TrailAppearanceId(0);
     content.muzzles.push(content.muzzles[0].clone());
     assert!(
         validate(&content) == Err(Refused::new("power beam muzzle", Why::Layout)),
@@ -368,7 +368,7 @@ fn vanilla_import_reconstructs_every_imported_field_without_printing_content() {
     let descriptor = source_word(rom, 0x93, 0x83c1).unwrap();
     assert!(imported.places.clips.len() == 11, "complete clip coverage");
     assert!(
-        power.damage.points() == source_word(rom, 0x93, descriptor).unwrap(),
+        power.damage.get() == source_word(rom, 0x93, descriptor).unwrap(),
         "damage"
     );
     check_clips(rom, &imported, descriptor);
@@ -411,12 +411,12 @@ fn check_clips(rom: Lorom<'_>, imported: &Imported, descriptor: u16) {
             let source = rom.read(Place::new(0x93, pointer), 8).unwrap();
             let picture = imported.places.pictures[usize::from(frame.picture.0)];
             let rebuilt = [
-                frame.hold.updates().to_le_bytes()[0],
-                frame.hold.updates().to_le_bytes()[1],
+                frame.hold.get().to_le_bytes()[0],
+                frame.hold.get().to_le_bytes()[1],
                 picture.to_le_bytes()[0],
                 picture.to_le_bytes()[1],
-                frame.radius.x,
-                frame.radius.y,
+                frame.radius.x.0,
+                frame.radius.y.0,
                 0,
                 0,
             ];
@@ -477,20 +477,20 @@ fn check_trail(rom: Lorom<'_>, trail: TrailAppearance, id: ClipId) {
     }
 }
 
-fn check_clip_end(rom: Lorom<'_>, ending: ClipEnd, places: &ClipPlaces) {
+fn check_clip_end(rom: Lorom<'_>, ending: ClipEnding, places: &ClipPlaces) {
     match ending {
-        ClipEnd::Remove => assert!(
+        ClipEnding::Remove => assert!(
             source_word(rom, 0x93, places.end).unwrap() == 0x822f,
             "remove ending"
         ),
-        ClipEnd::RepeatFrom(from) => {
+        ClipEnding::RepeatFrom(from) => {
             assert!(
                 source_word(rom, 0x93, places.end).unwrap() == 0x8239,
                 "repeat ending"
             );
             assert!(
                 source_word(rom, 0x93, advance(places.end, 2).unwrap()).unwrap()
-                    == places.frames[usize::from(from.0)],
+                    == places.frames[from.index()],
                 "repeat target"
             );
         }
@@ -517,8 +517,8 @@ fn check_muzzles(rom: Lorom<'_>, content: &Content) {
             .flat_map(|(index, heading)| {
                 let offset = u16::try_from(index.checked_mul(2).unwrap()).unwrap();
                 [
-                    (muzzle.stationary.get(heading), 0xc204, 0xc218),
-                    (muzzle.moving.get(heading), 0xc22c, 0xc240),
+                    (muzzle.stationary[heading], 0xc204, 0xc218),
+                    (muzzle.moving[heading], 0xc22c, 0xc240),
                 ]
                 .into_iter()
                 .map(move |(actual, x, y)| (actual, x, y, offset))

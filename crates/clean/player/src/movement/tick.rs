@@ -45,7 +45,7 @@ pub struct MovementFrame<'a> {
     pub elevator: ElevatorMotion,
     pub parity: Parity,
     pub animation_ends: Option<ClipEnd>,
-    pub cannon_heading: &'a dyn Fn(Pose) -> Option<crate::pose::FiringDirection>,
+    pub cannon_heading: &'a dyn Fn(Pose) -> Option<types::weapons::FiringDirection>,
 }
 
 pub struct MovementTurn<'a, W> {

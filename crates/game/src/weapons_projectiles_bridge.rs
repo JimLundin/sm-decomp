@@ -4,9 +4,9 @@ use data::assets::samus::{SpriteSheet, map};
 use data::pose::PoseId;
 use data::spritemap::Spritemap;
 use enum_map::EnumMap;
-use player::pose::FiringDirection;
 use projectiles as beam;
 use types::Pair;
+use types::weapons::FiringDirection;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
@@ -30,37 +30,6 @@ impl PartialEq for PowerContent {
     }
 }
 impl Eq for PowerContent {}
-
-macro_rules! paired_headings {
-    ($($direction:ident),+ $(,)?) => {
-        #[must_use]
-        pub const fn heading(value: FiringDirection) -> beam::Heading {
-            match value {
-                $(FiringDirection::$direction => beam::Heading::$direction),+
-            }
-        }
-
-        #[must_use]
-        pub const fn firing_direction(value: beam::Heading) -> FiringDirection {
-            match value {
-                $(beam::Heading::$direction => FiringDirection::$direction),+
-            }
-        }
-    };
-}
-
-paired_headings!(
-    Left,
-    Right,
-    DownLeft,
-    DownRight,
-    UpLeft,
-    UpRight,
-    DownFacingLeft,
-    DownFacingRight,
-    UpFacingLeft,
-    UpFacingRight,
-);
 
 #[must_use]
 pub fn clip_id(id: asset::ClipId) -> beam::ClipId {
@@ -89,8 +58,8 @@ impl PowerContent {
             })
             .collect::<Result<_, Fault>>()?;
         let model = beam::PowerBeam {
-            damage: beam::Damage::new(source.damage.points()).ok_or(Fault::Content)?,
-            flying_clips: EnumMap::from_fn(|h| clip_id(asset::ClipId::Flight(firing_direction(h)))),
+            damage: source.damage,
+            flying_clips: EnumMap::from_fn(|h| clip_id(asset::ClipId::Flight(h))),
             impact_clip: clip_id(asset::ClipId::Impact),
             clips,
         };
@@ -180,13 +149,8 @@ impl PowerContent {
 
     pub fn muzzle_for(&self, pose: player::pose::Pose) -> Result<beam::Muzzle, Fault> {
         let muzzle = self.assets.muzzle(pose).ok_or(Fault::Muzzle)?;
-        let aim = match muzzle.aim {
-            asset::MuzzleAim::Forbidden => beam::MuzzleAim::Forbidden,
-            asset::MuzzleAim::PreviousAim => beam::MuzzleAim::PreviousAim,
-            asset::MuzzleAim::Aimed(h) => beam::MuzzleAim::Aimed(heading(h)),
-        };
         Ok(beam::Muzzle {
-            aim,
+            aim: muzzle.aim,
             lift: u64::from(muzzle.lift),
             stationary: model_offsets(&muzzle.stationary),
             moving: model_offsets(&muzzle.moving),
@@ -209,23 +173,20 @@ pub(crate) fn projectile_clip(
             sheet.sprite(frame.picture).ok_or(Fault::Picture)?;
             let trail_appearance = trail(frame.trail_appearance)?;
             Ok(beam::Frame {
-                hold: beam::FrameHold::new(frame.hold.updates()).ok_or(Fault::Content)?,
+                hold: frame.hold,
                 picture: picture(frame.picture.0),
-                radius: Pair {
-                    x: beam::Radius(frame.radius.x),
-                    y: beam::Radius(frame.radius.y),
-                },
+                radius: frame.radius,
                 trail_appearance,
             })
         })
         .collect::<Result<Vec<_>, Fault>>()?;
-    let ending = match clip.end {
-        asset::ClipEnd::Remove => beam::ClipEnding::Remove,
-        asset::ClipEnd::RepeatFrom(at) => beam::ClipEnding::RepeatFrom(
-            beam::ClipFrame::new(usize::from(at.0), frames.len()).ok_or(Fault::Content)?,
-        ),
-    };
-    Ok(beam::Clip { frames, ending })
+    if !clip.end.fits(frames.len()) {
+        return Err(Fault::Content);
+    }
+    Ok(beam::Clip {
+        frames,
+        ending: clip.end,
+    })
 }
 
 fn power_appearance(
@@ -265,9 +226,11 @@ pub(crate) fn screen_point(screen: beam::ScreenCentre) -> Pair<i32> {
     }
 }
 
-fn model_offsets(values: &asset::Headings<asset::Offset>) -> EnumMap<beam::Heading, beam::Offset> {
+fn model_offsets(
+    values: &EnumMap<FiringDirection, asset::Offset>,
+) -> EnumMap<FiringDirection, beam::Offset> {
     EnumMap::from_fn(|heading| {
-        let offset = values.get(firing_direction(heading));
+        let offset = values[heading];
         beam::Offset {
             x: i64::from(offset.x),
             y: i64::from(offset.y),

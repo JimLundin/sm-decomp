@@ -115,7 +115,7 @@ fn parts(shot: &w1::ShotState) -> Vec<u16> {
         axes.y.cast_unsigned(),
         u16::from(body.radius.x.0),
         u16::from(body.radius.y.0),
-        body.damage.value(),
+        body.damage.get(),
         body.remaining_hold.0,
         index(body.next_frame.index()),
         id(body.picture.as_ref()),

@@ -284,7 +284,7 @@ impl player::HerPoses for OpenFloor {
         })
     }
 
-    fn cannon_heading(&self, _: Pose) -> Option<player::pose::FiringDirection> {
+    fn cannon_heading(&self, _: Pose) -> Option<types::weapons::FiringDirection> {
         None
     }
 }

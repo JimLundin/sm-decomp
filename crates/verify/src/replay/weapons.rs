@@ -6,18 +6,19 @@ use game::production::weapons::{ActorOccurrence, DoorOpportunity, QuietBeamWorld
 use game::weapons_projectiles_bridge::{self as bridge, PowerContent};
 use projectiles as beam;
 use std::num::Wrapping;
+use types::weapons::FiringDirection;
 
-const HEADINGS: [beam::Heading; 10] = [
-    beam::Heading::UpFacingRight,
-    beam::Heading::UpRight,
-    beam::Heading::Right,
-    beam::Heading::DownRight,
-    beam::Heading::DownFacingRight,
-    beam::Heading::DownFacingLeft,
-    beam::Heading::DownLeft,
-    beam::Heading::Left,
-    beam::Heading::UpLeft,
-    beam::Heading::UpFacingLeft,
+const HEADINGS: [FiringDirection; 10] = [
+    FiringDirection::UpFacingRight,
+    FiringDirection::UpRight,
+    FiringDirection::Right,
+    FiringDirection::DownRight,
+    FiringDirection::DownFacingRight,
+    FiringDirection::DownFacingLeft,
+    FiringDirection::DownLeft,
+    FiringDirection::Left,
+    FiringDirection::UpLeft,
+    FiringDirection::UpFacingLeft,
 ];
 
 pub(crate) fn word(wram: &[u8], at: usize) -> Result<u16, Outcome> {
@@ -38,22 +39,22 @@ fn unsupported(dependency: &str) -> Outcome {
     }
 }
 
-const fn heading_name(heading: beam::Heading) -> &'static str {
+const fn heading_name(heading: FiringDirection) -> &'static str {
     match heading {
-        beam::Heading::DownLeft => "DownLeft",
-        beam::Heading::DownRight => "DownRight",
-        beam::Heading::DownFacingLeft => "DownFacingLeft",
-        beam::Heading::DownFacingRight => "DownFacingRight",
-        beam::Heading::Left => "Left",
-        beam::Heading::Right => "Right",
-        beam::Heading::UpLeft => "UpLeft",
-        beam::Heading::UpRight => "UpRight",
-        beam::Heading::UpFacingLeft => "UpFacingLeft",
-        beam::Heading::UpFacingRight => "UpFacingRight",
+        FiringDirection::DownLeft => "DownLeft",
+        FiringDirection::DownRight => "DownRight",
+        FiringDirection::DownFacingLeft => "DownFacingLeft",
+        FiringDirection::DownFacingRight => "DownFacingRight",
+        FiringDirection::Left => "Left",
+        FiringDirection::Right => "Right",
+        FiringDirection::UpLeft => "UpLeft",
+        FiringDirection::UpRight => "UpRight",
+        FiringDirection::UpFacingLeft => "UpFacingLeft",
+        FiringDirection::UpFacingRight => "UpFacingRight",
     }
 }
 
-pub(crate) fn heading(code: u16) -> Result<beam::Heading, Outcome> {
+pub(crate) fn heading(code: u16) -> Result<FiringDirection, Outcome> {
     HEADINGS
         .get(usize::from(code))
         .copied()
@@ -306,7 +307,7 @@ fn observed_slot(
     }
     let heading = heading(direction & 15)?;
     let id = match w(0x0c18)? {
-        0x8000 => asset::ClipId::Flight(bridge::firing_direction(heading)),
+        0x8000 => asset::ClipId::Flight(heading),
         0x8700 => asset::ClipId::Impact,
         _ => return Err(unsupported("weapons phase observation")),
     };
@@ -405,7 +406,7 @@ fn project(state: &beam::State) -> Vec<Observation> {
                 bytes.extend(body.speed.x.0.to_le_bytes());
                 bytes.extend(body.speed.y.0.to_le_bytes());
                 bytes.extend([body.radius.x.0, body.radius.y.0]);
-                bytes.extend(body.damage.value().to_le_bytes());
+                bytes.extend(body.damage.get().to_le_bytes());
                 bytes.extend(body.trail.0.to_le_bytes());
                 bytes.extend(body.remaining_hold.0.to_le_bytes());
                 bytes.extend(body.next_frame.index().to_string().as_bytes());
