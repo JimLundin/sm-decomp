@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 from typing import NotRequired, TypedDict
 
@@ -225,7 +226,9 @@ def qualify_reference(reference: Path, recipe: Recipe) -> str:
 def capture_pair(segment: Segment, lock: Path, *, candidate: str) -> None:
     def capture_row(row: str) -> None:
         with temporary_directory(parent=segment.folder) as temp:
-            segment.record(lock=lock, bundle=segment.folder, temp=temp, row=row)
+            _ = replace(segment, lock=lock, row=row).record(
+                bundle=segment.folder, temp=temp
+            )
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         stock = pool.submit(capture_row, segment.row)
