@@ -9,6 +9,7 @@ from std.record import record
 from sm_tools.cleanroom.core.confine import Role, deny_rules
 from sm_tools.lane.shell.worktree import add_lane
 from sm_tools.shell.decoding import decoded, toml_bytes
+from sm_tools.shell.io import perform_io
 
 CONFINED: Final = Path("tools/cleanroom/confined.toml")
 TOOLCHAIN: Final = FrozenList(("~/.cargo", "~/.rustup"))
@@ -105,7 +106,7 @@ def settings_path(worktree: Path) -> Path:
 
 
 def write_settings(role: Role, worktree: Path) -> Path:
-    text = CONFINED.read_bytes()
+    text = perform_io(CONFINED.read_bytes)
     confined = decoded(toml_bytes(text, schema=Confined), str(CONFINED))
     written = settings_path(worktree)
     _ = written.write_bytes(settings(confined, role, worktree=worktree))

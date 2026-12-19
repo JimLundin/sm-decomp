@@ -7,6 +7,8 @@ lazy from typing import IO
 
 from std.collections import FrozenOrderedDict, ReadableMapping
 
+from sm_tools.shell.io import perform_io
+
 
 def timed(
     *arguments: str,
@@ -14,7 +16,8 @@ def timed(
     cwd: Path | None = None,
     env: ReadableMapping[str, str] | None = None,
 ) -> CompletedProcess[str]:
-    return run(
+    return perform_io(
+        run,
         arguments,
         capture_output=True,
         text=True,
@@ -33,7 +36,8 @@ def output(
     check: bool = False,
     capture_stderr: bool = True,
 ) -> CompletedProcess[bytes]:
-    return run(
+    return perform_io(
+        run,
         arguments,
         input=stdin,
         stdout=PIPE,
@@ -50,7 +54,8 @@ def streamed(
     env: ReadableMapping[str, str] | None = None,
     check: bool = False,
 ) -> int:
-    return run(
+    return perform_io(
+        run,
         arguments,
         cwd=cwd,
         env=FrozenOrderedDict(env.items()) if env is not None else None,
@@ -64,7 +69,8 @@ def lines(
     cwd: str | Path | None = None,
     env: ReadableMapping[str, str] | None = None,
 ) -> int:
-    with Popen(
+    with perform_io(
+        Popen,
         arguments,
         cwd=cwd,
         env=FrozenOrderedDict(env.items()) if env is not None else None,

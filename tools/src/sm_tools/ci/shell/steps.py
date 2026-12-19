@@ -3,12 +3,12 @@ import sys
 from pathlib import Path
 from queue import SimpleQueue
 from subprocess import TimeoutExpired
-from tempfile import TemporaryDirectory
 from typing import Annotated, Final, NotRequired, TypedDict
 lazy from collections.abc import Callable
 
 from checks.runtime.installed_tools import read_pins
 from pydantic import Field
+from standards_rust.rules.cargo_commands import PROPTEST_GATE
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import decoded_json, decoded_toml
 from std.result import Ok, catching
@@ -46,6 +46,7 @@ from sm_tools.ci.shell.replay_data import (
 )
 from sm_tools.lane.core.worktree import GH_SECONDS
 from sm_tools.shell.decoding import decoded, json_bytes
+from sm_tools.shell.io import perform_io, temporary_directory
 from sm_tools.shell.process import output, streamed, timed
 from sm_tools.shell.tool_pins import standalone_version
 from sm_tools.shell.worktree_lock import build_lock
@@ -71,7 +72,7 @@ def variable(name: str) -> str:
 
 
 def appended(name: str, text: str) -> None:
-    with Path(variable(name)).open("a", encoding="utf-8") as file:
+    with perform_io(Path(variable(name)).open, "a", encoding="utf-8") as file:
         _ = file.write(text)
 
 
@@ -170,7 +171,7 @@ def fixture_checks(
         return command(
             FrozenOrderedDict.of({
                 **leased,
-                "SM_LOCK": str(checkout.resolve() / LOCK),
+                "SM_LOCK": str(perform_io(checkout.resolve) / LOCK),
             })
         )
 
@@ -292,7 +293,7 @@ def fork_checks(
 ) -> int:
     config = checkout / "checks.toml"
     document = decoded(
-        decoded_toml(config.read_bytes(), SourceConfig),
+        decoded_toml(perform_io(config.read_bytes), SourceConfig),
         "checks.toml",
         refusal=SystemExit,
     )
@@ -305,7 +306,8 @@ def fork_checks(
         else part
         for part in document.get("part")
     )
-    _ = config.write_text(
+    _ = perform_io(
+        config.write_text,
         dumps(FrozenOrderedDict.of({**document, "part": parts})),
         encoding="utf-8",
     )
@@ -321,9 +323,9 @@ def fork_checks(
 def isolated_checks(
     standards: str, *, source_only: bool = False, pins: Pins = PINS
 ) -> int:
-    with TemporaryDirectory(prefix="sm-checks.") as folder:
-        origin = Path(folder) / "notes.git"
-        checkout = Path(folder) / "checkout"
+    with temporary_directory(prefix="sm-checks.") as folder:
+        origin = folder / "notes.git"
+        checkout = folder / "checkout"
         _ = streamed("git", "init", "-q", "--bare", str(origin), check=True)
         _ = streamed(
             "git",
@@ -413,7 +415,7 @@ def nightly_checks(standards: str, base: str, *, destination: Path) -> int:
             *NIGHTLY_TESTS,
             env=FrozenOrderedDict.of({
                 **proof_environment(destination, environment=leased),
-                "PROPTEST_CASES": "1024",
+                **PROPTEST_GATE,
             }),
         )
 

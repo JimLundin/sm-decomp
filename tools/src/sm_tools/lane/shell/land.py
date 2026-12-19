@@ -51,6 +51,7 @@ from sm_tools.lane.shell.worktree import (
     standards,
 )
 from sm_tools.shell.git import git
+from sm_tools.shell.io import perform_io
 from sm_tools.shell.process import streamed, timed
 from sm_tools.shell.worktree_lock import gate_available
 
@@ -433,7 +434,7 @@ def cleanup_blocker(path: Path, *, branch: str, local: str) -> str | None:
 def remove_worktree(
     repo: Path, *, path: Path, branch: str, local: str, dry_run: bool
 ) -> str | None:
-    if not path.is_dir():
+    if not perform_io(path.is_dir):
         return "the worktree moved or disappeared"
     with gate_available(path, create=not dry_run) as available:
         if not available:

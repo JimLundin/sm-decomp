@@ -1,6 +1,5 @@
 import sys
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from typing import Final
 
 from std.collections import FrozenList, FrozenOrderedSet
@@ -23,6 +22,7 @@ from sm_tools.repository.shell.inventory import (
 )
 from sm_tools.shell.decoding import command_text
 from sm_tools.shell.git import git
+from sm_tools.shell.io import perform_io, temporary_directory
 from sm_tools.shell.process import output
 lazy from sm_tools.repository.core.cargo_graph import Graph
 
@@ -42,7 +42,7 @@ def binary(graph: Graph) -> FrozenList[str]:
 
 
 def counts(checkout: Path, scc: str, *, revision: str | None = None) -> Counts:
-    root = checkout.resolve()
+    root = perform_io(checkout.resolve)
     found = binary(graph(root))
     if refused := no_app(found, root=str(root)):
         raise SystemExit(refused)
@@ -62,7 +62,7 @@ def at(revision: str, root: Path, *, scc: str) -> Counts:
         cwd=root,
     )
     commit = command_text(resolved, "git", root=root).strip()
-    with TemporaryDirectory(prefix="volume.") as place:
+    with temporary_directory(prefix="volume.") as place:
         checkout = Path(place) / "tree"
         added = output(*WORKTREE, str(checkout), commit, cwd=root)
         _ = command_text(added, "git", root=root)

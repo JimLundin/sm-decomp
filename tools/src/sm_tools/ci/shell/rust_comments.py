@@ -35,6 +35,7 @@ lazy from std.collections import (
 
 from sm_tools.repository.core import rust
 from sm_tools.shell.git import git
+from sm_tools.shell.io import perform_io
 from sm_tools.shell.repository_data import crate_domains
 
 CLEAN: Final = Path("crates/clean")
@@ -268,7 +269,7 @@ def main(
     )
     listed.check_returncode()
     sources = FrozenOrderedDict(
-        (file, rust_source(path.read_text(encoding="utf-8")))
+        (file, rust_source(perform_io(path.read_text, encoding="utf-8")))
         for file in FrozenOrderedSet(listed.stdout.split("\0"))
         if (path := Path(file)).is_file()
     )

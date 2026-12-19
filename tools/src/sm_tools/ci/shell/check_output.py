@@ -12,6 +12,8 @@ from std.result import Ok
 from std.schema import JsonValue
 lazy from std.collections import ReadableMapping, ReadableSequence
 
+from sm_tools.shell.io import perform_io
+
 
 class Finding(TypedDict, extra_items=JsonValue):
     rule: str
@@ -132,7 +134,8 @@ def stream_checks(
             return report.emit(line.rstrip())
         return reduce(Report.emit, diagnostics(found), report.measured(found))
 
-    with Popen(
+    with perform_io(
+        Popen,
         FrozenList(command),
         cwd=cwd,
         env=FrozenOrderedDict(env.items()) if env is not None else None,

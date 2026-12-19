@@ -36,7 +36,3 @@ def main() -> None:
     _ = sys.stdout.writelines(
         f"{name}={value}\n" for name, value in pins.versions().items()
     )
-
-
-if __name__ == "__main__":
-    main()

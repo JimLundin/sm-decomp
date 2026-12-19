@@ -5,7 +5,6 @@ from json import loads
 from pathlib import Path, PurePosixPath
 from shutil import copy2
 from subprocess import CalledProcessError, CompletedProcess
-from tempfile import TemporaryDirectory
 from time import perf_counter
 from typing import Final, assert_never, cast, final, override
 lazy from collections.abc import Callable, Iterator
@@ -34,6 +33,7 @@ from sm_tools.core.engine_runner import (
     executable,
     is_cargo_kind,
 )
+from sm_tools.shell.io import perform_io, temporary_directory
 from sm_tools.shell.process import output
 
 
@@ -237,7 +237,7 @@ def build(
 
 
 def snapshot(binary: Path, *, destination: Path) -> Path:
-    destination.mkdir(parents=True)
+    perform_io(destination.mkdir, parents=True)
     saved = destination / binary.name
     match linked := catching(OSError)(saved.hardlink_to)(binary):
         case Ok():
@@ -251,7 +251,7 @@ def snapshot(binary: Path, *, destination: Path) -> Path:
 def copied(error: OSError, *, binary: Path, saved: Path) -> Path:
     if error.errno != EXDEV:
         raise error
-    _ = copy2(binary, saved)
+    _ = perform_io(copy2, binary, saved)
     return saved
 
 
@@ -259,7 +259,7 @@ def build_and_pin(
     group: BuildGroup, *, environment: ReadableMapping[str, str], scratch: Path
 ) -> FrozenOrderedDict[CargoTarget, Path]:
     target_dir = Path(group.context.checkout, group.context.target_dir)
-    target_dir.mkdir(parents=True, exist_ok=True)
+    perform_io(target_dir.mkdir, parents=True, exist_ok=True)
     with (target_dir / ".engine-runner.lock").open(
         "a", encoding="utf-8"
     ) as lock:
@@ -310,9 +310,9 @@ class Selection:
 
 
 def store_receipt(path: Path, *, details: Path) -> str:
-    data = path.read_bytes()
+    data = perform_io(path.read_bytes)
     digest = sha256(data).hexdigest()
-    details.mkdir(exist_ok=True)
+    perform_io(details.mkdir, exist_ok=True)
     publish(details / f"{digest}.toml", data=data)
     return digest
 
@@ -347,7 +347,7 @@ def run_job(
     scratch: Path,
     details: Path,
 ) -> Result:
-    scratch.mkdir()
+    perform_io(scratch.mkdir)
     outcome = job.run(
         FrozenOrderedDict(
             (request, path)
@@ -474,7 +474,9 @@ def failed_build(
 
 
 def publish(output: Path, data: bytes) -> None:
-    with TemporaryDirectory(dir=output.parent, prefix=".receipt-") as directory:
+    with temporary_directory(
+        parent=output.parent, prefix=".receipt-"
+    ) as directory:
         pending = Path(directory) / output.name
         _ = pending.write_bytes(data)
         _ = pending.replace(output)
@@ -488,7 +490,7 @@ def run_selection(
     environment: ReadableMapping[str, str],
 ) -> Receipt:
     details = output.with_name(f"{output.name}.details")
-    with TemporaryDirectory(prefix="engine-run-") as directory:
+    with temporary_directory(prefix="engine-run-") as directory:
         scratch = Path(directory)
         available, builds = build_selected(
             selection,

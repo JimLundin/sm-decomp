@@ -36,6 +36,7 @@ from sm_tools.repository.core.data import (
     Stretch,
 )
 from sm_tools.shell import decoding
+from sm_tools.shell.io import perform_io
 lazy from sm_tools.repository.core.data import (
     Claim,
     Responsibility,
@@ -235,7 +236,7 @@ def decoded[Document](
 
 
 def read[Document](path: Path, *, schema: type[Document]) -> Document:
-    return decoded(path, data=path.read_bytes(), schema=schema)
+    return decoded(path, data=perform_io(path.read_bytes), schema=schema)
 
 
 def unique_ids(path: Path, *, ids: ReadableSequence[str]) -> None:
@@ -324,9 +325,9 @@ def model_crate(model: Model) -> str:
 
 
 def model_crates(path: Path) -> OrderedMapping[str, str]:
-    if not path.is_file():
+    if not perform_io(path.is_file):
         return FrozenOrderedDict()
-    return plan_crates(path, data=path.read_bytes())
+    return plan_crates(path, data=perform_io(path.read_bytes))
 
 
 def plan_crates(name: object, *, data: bytes) -> OrderedMapping[str, str]:
