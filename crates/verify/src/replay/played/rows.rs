@@ -1,7 +1,7 @@
 use crate::cache::Cache;
-use crate::lock::{Lock, Row, RowId};
+use crate::lock::{Frame, Lock, Row, RowId};
 use crate::replay::cache_failure;
-use crate::replay::readers::record;
+use crate::replay::readers::record_in_row;
 use crate::replay::seeds;
 use crate::replay::{data_failure, result::Outcome};
 use oracle_record::FrameRecord;
@@ -302,13 +302,14 @@ impl<'a> Rows<'a> {
     pub(crate) fn record(&mut self, cut: u64) -> Result<FrameRecord, Outcome> {
         let (place, own) = self.chain.place(cut)?;
         while self.opened.len() <= place {
-            let (_, row) = self
+            let &(first, row) = self
                 .chain
                 .reached
                 .get(self.opened.len())
                 .ok_or_else(|| data_failure(Some(cut), "played rows"))?;
+            let join = self.opened.last().map(|_| first);
             self.opened
-                .push(Cache::open(self.cache, row).map_err(cache_failure(None))?);
+                .push(Cache::open(self.cache, row).map_err(cache_failure(join))?);
         }
         let cache = self
             .opened
@@ -320,7 +321,9 @@ impl<'a> Rows<'a> {
                 "missing required instruction watch",
             ));
         }
-        let mut record = record(cache, own)?;
+        let first = cut.saturating_sub(own);
+        let mut record = record_in_row(cache, first, Frame(own))?;
+        record.index = cut;
         if let Some(schedule) = self.lag_schedule
             && (1..=super::lag_schedule::LAST).contains(&cut)
         {

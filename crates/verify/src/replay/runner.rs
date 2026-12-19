@@ -5,7 +5,7 @@ use super::index::{Case, Checkpoints};
 use super::readers::{
     ActualReader, AdmittedCase, ExpectedCut, ExpectedReader, InputReader, Projection,
 };
-use super::result::Outcome;
+use super::result::{Outcome, at};
 use super::{append_digest, compared, data_failure};
 use game::production::{Production, SavedProduction};
 
@@ -38,7 +38,7 @@ impl CutReader<'_> {
         let output = self
             .inputs
             .advance(production, cut)
-            .map_err(|outcome| at_cut(outcome, cut))?;
+            .map_err(|outcome| at(cut, outcome))?;
         let observed = actual.accept(
             self.inputs,
             Projection {
@@ -50,25 +50,9 @@ impl CutReader<'_> {
         let expected = self
             .expected
             .read(self.case, cut)
-            .map_err(|outcome| at_cut(outcome, cut))?;
+            .map_err(|outcome| at(cut, outcome))?;
         compared(cut, &expected.fields, &observed)?;
         Ok(expected)
-    }
-}
-
-fn at_cut(outcome: Outcome, current: u64) -> Outcome {
-    match outcome {
-        Outcome::Unsupported { cut, dependency } => Outcome::Unsupported {
-            cut: cut.or(Some(current)),
-            dependency,
-        },
-        Outcome::DataFailure { cut, source } => Outcome::DataFailure {
-            cut: cut.or(Some(current)),
-            source,
-        },
-        Outcome::Difference { cut, field } => Outcome::Difference { cut, field },
-        Outcome::CheckpointFailure { cut } => Outcome::CheckpointFailure { cut },
-        Outcome::Pass => Outcome::Pass,
     }
 }
 

@@ -57,3 +57,125 @@ fn a_run_goes_on_into_the_row_of_another_capture_seeded_at_the_next_movie_frame(
     assert_eq!(chain.place(arrival).unwrap(), (1, 0));
     assert_eq!(chain.reached[1].1.id.0, "chain-any-0001-DF45");
 }
+
+const BAD_RECORD: &[u8] = b"FAIL";
+
+fn recording(root: &std::path::Path, row: &crate::lock::Row, bytes: &[u8]) {
+    use crate::cache::{CutKind, Entry, Header, Recorder};
+    use crate::lock::{Frame, Sha256};
+    use std::fmt::Write as _;
+
+    let directory = root.join(&row.id.0);
+    std::fs::create_dir(&directory).unwrap();
+    let mut index = Header {
+        row: row.id.clone(),
+        seed_record: row.seed_record,
+        seed_words: row.seed_words,
+        pads: row.pads,
+        frames: row.frames,
+        recorder: Recorder {
+            lsnes: Sha256::of(b"recorder"),
+            server: Sha256::of(b"server"),
+        },
+    }
+    .to_string();
+    let length = BAD_RECORD.len();
+    for number in 0..row.frames.0 {
+        let entry = Entry {
+            frame: Frame(number),
+            offset: usize::try_from(number)
+                .unwrap()
+                .checked_mul(length)
+                .unwrap(),
+            length,
+            cut: CutKind::Requested,
+        };
+        writeln!(index, "{entry}").unwrap();
+    }
+    std::fs::write(directory.join("lean.txt"), index).unwrap();
+    std::fs::write(directory.join("lean.bin"), bytes).unwrap();
+}
+
+#[test]
+fn a_broken_continuation_reports_the_run_cut_instead_of_the_local_frame() {
+    use super::{Outcome, Rows};
+    use crate::cache::{Cache, CacheError};
+    use crate::lock::{Frame, Lock, RowId};
+    use crate::replay::readers::record;
+    use oracle_record::codec::CodecError;
+
+    let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+    let text = std::fs::read_to_string(root.join("scenarios/locks/lsnes.toml")).unwrap();
+    let lock = Lock::parse(&text).unwrap();
+    let opening = lock.row(&RowId("any-power-on".into())).unwrap();
+    let following = lock.row(&RowId("any-intro-0568".into())).unwrap();
+    let cache = std::env::temp_dir().join(format!("played-continuation-{}", std::process::id()));
+    std::fs::create_dir(&cache).unwrap();
+    let mut rows = Rows::open(&lock, root, &cache, &opening.id.0).unwrap();
+    let join = opening.frames.0;
+    let local_request = 2;
+    let request = join.checked_add(local_request).unwrap();
+    recording(&cache, opening, &[]);
+    let missing_cache = Cache::open(&cache, following);
+    let missing = rows.record(request);
+    recording(&cache, following, BAD_RECORD);
+    let sought = rows.record(request);
+    let at_join = rows.record(join);
+    let indexed = Cache::open(&cache, following).map(|mut cache| record(&mut cache, local_request));
+    drop(rows);
+    let missing_error = missing_cache.unwrap_err();
+    std::fs::remove_dir_all(cache).unwrap();
+
+    assert!(matches!(
+        &missing_error,
+        CacheError::Io { error, .. } if error.kind() == std::io::ErrorKind::NotFound
+    ));
+    assert_eq!(
+        missing.unwrap_err(),
+        Outcome::DataFailure {
+            cut: Some(join),
+            source: missing_error.to_string(),
+        }
+    );
+    let source = CacheError::Record {
+        frame: Frame(0),
+        error: CodecError::BadMagic,
+    }
+    .to_string();
+    for failure in [sought, at_join] {
+        assert_eq!(
+            failure.unwrap_err(),
+            Outcome::DataFailure {
+                cut: Some(join),
+                source: source.clone(),
+            }
+        );
+    }
+    assert_eq!(
+        indexed.unwrap().unwrap_err(),
+        Outcome::DataFailure {
+            cut: Some(0),
+            source,
+        }
+    );
+}
+
+#[test]
+#[ignore = "pinned record cache"]
+fn projection_failures_after_a_join_use_the_run_cut() {
+    use crate::lock::RowId;
+    use crate::replay::{data_failure, read_lock, zebes};
+
+    let sources = super::super::tests::sources();
+    let lock = read_lock(&sources).unwrap();
+    let opening = "chain-any-0003-DFD7";
+    let join = lock.row(&RowId(opening.into())).unwrap().frames.0;
+    let mut rows = super::super::open_rows(&sources, &lock, opening).unwrap();
+    assert_eq!(rows.place(join).unwrap(), ("chain-any-0004-E021".into(), 0));
+    let mut record = rows.record(join).unwrap();
+    record.wram = Box::default();
+    assert_eq!(
+        zebes::starts(&record).unwrap_err(),
+        data_failure(Some(join), "flight WRAM byte")
+    );
+}
