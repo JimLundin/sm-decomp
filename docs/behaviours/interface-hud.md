@@ -983,11 +983,9 @@ countdown as the frame leaves it.
    the one-shot item) or the cinematics own the selection while the opening shows no HUD is the root's
    to settle before the whole-movie run; no compared frame reaches it, since the opening shows
    no HUD.
-3. The countdown's start is raised by the station's boss as its self-destruct sequence ends;
-   until that part of its spec lands, the start is borrowed from the records. Whether a frame's
-   scene runs the countdown or only shows it is the scene's (§6), which no clean domain supplies
-   yet; the harness gives it from the game's frames. The doors' passage reads "the countdown
-   has begun" from this domain (the root's ruling): `Begun` in the current countdown.
+3. The station raises the countdown start when the warning ends (`WarningEnds` in
+   [Ceres Ridley](boss-ceres-ridley.md)). The harness still supplies which frames run the
+   countdown and which only show it (§6). The doors read `Begun` in the current countdown.
 4. Nothing clears a begun countdown in this spec. The game clears it as the station explodes,
    in the black-out that follows when the countdown has run out, and as a game starts or
    loads; those are the explosion's beginning, the escape's scene's (after Expired) and the load

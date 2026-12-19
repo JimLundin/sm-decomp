@@ -238,7 +238,6 @@ pub(super) fn hud_frame() -> HudFrame {
         },
         map_collected: false.into(),
         countdown: CountdownRuns::MaintainCountdown,
-        countdown_starts: None,
     }
 }
 

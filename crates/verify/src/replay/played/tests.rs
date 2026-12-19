@@ -208,6 +208,36 @@ fn restore_stopped_station(sources: &super::Sources, row: &str) {
     ));
 }
 
+const MAIN_ESCAPE_ROUTE: &str = "chain-any-0006-E0B5";
+const COUNTDOWN_START_CUT: u64 = 1586;
+
+fn check_escape_clock(
+    countdown: ::hud::Countdown,
+    cut: u64,
+    row: &str,
+    before_passage: &mut Option<::hud::BegunCountdown>,
+) {
+    let ::hud::Countdown::Begun(timer) = countdown else {
+        panic!("{row} cut {cut} countdown dormant");
+    };
+    match cut {
+        COUNTDOWN_START_CUT => {
+            assert_eq!(timer.time_left.hundredths(), 6000);
+            assert_eq!(timer.age, ::hud::CountdownAge::BEGUN);
+        }
+        1587 => assert_eq!(timer.age.frames(), 1),
+        1610 => *before_passage = Some(timer),
+        1611 | 1612 if row == MAIN_ESCAPE_ROUTE => {
+            assert_eq!(timer.time_left.hundredths(), 5987);
+            assert_eq!(Some(timer), *before_passage);
+        }
+        1611 => {
+            assert!(timer.time_left.hundredths() < before_passage.unwrap().time_left.hundredths());
+        }
+        _ => {}
+    }
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn warning_defeat_is_carried_by_production() {
@@ -221,19 +251,23 @@ fn warning_defeat_is_carried_by_production() {
         appearance: appearance::Content::load(&sources.rom).unwrap(),
     };
     let witnesses = crate::replay::played::witnesses::indexed().unwrap();
-    for row in ["chain-any-0006-E0B5", "samus-ceres-push"] {
+    for (row, end) in [(MAIN_ESCAPE_ROUTE, 1612), ("samus-ceres-push", 1611)] {
+        let ready_cut = COUNTDOWN_START_CUT - 1;
         let mut rows = super::open_rows(&sources, &lock, row).unwrap();
         let origin = rows.record(1270).unwrap();
         let mut run = Run::from_record(&origin, &content, &witnesses).unwrap();
         let controller = super::seed_controller(&origin).unwrap();
         assert_eq!(
-            run.through(&mut rows, Playback::new(origin, controller, 1271..=1585))
-                .unwrap(),
-            (315, Stop::End),
+            run.through(
+                &mut rows,
+                Playback::new(origin, controller, 1271..=ready_cut)
+            )
+            .unwrap(),
+            (ready_cut - 1270, Stop::End),
         );
-        let ready = rows.record(1585).unwrap();
-        let active = rows.record(1586).unwrap();
-        let next = rows.record(1587).unwrap();
+        let ready = rows.record(ready_cut).unwrap();
+        let active = rows.record(COUNTDOWN_START_CUT).unwrap();
+        let next = rows.record(COUNTDOWN_START_CUT + 1).unwrap();
         let before = run.progress.clone();
         let native_before = crate::replay::progress::decode(&ready.wram).unwrap();
         let native_after = crate::replay::progress::decode(&active.wram).unwrap();
@@ -243,35 +277,29 @@ fn warning_defeat_is_carried_by_production() {
         let mut expected = before;
         expected.defeated[Area::Ceres][BossKind::MainBoss] = true;
 
-        let mut restored = run.clone();
+        assert_eq!(run.state.hud.countdown, ::hud::Countdown::Dormant);
+        assert_eq!(
+            crate::replay::hud::expected_countdown_start(&ready.wram, &active.wram).unwrap(),
+            ::hud::StartTime::new(1, 0),
+        );
+        assert_eq!(
+            crate::replay::hud::expected_countdown_start(&active.wram, &next.wram).unwrap(),
+            None,
+        );
         let controller = super::seed_controller(&ready).unwrap();
-        for played in [&mut run, &mut restored] {
-            assert_eq!(
-                played
-                    .through(
-                        &mut rows,
-                        Playback::new(ready.clone(), controller, 1586..=1586)
-                    )
-                    .unwrap(),
-                (1, Stop::End),
-            );
-            assert!(played.progress == expected, "{row} 1586 carried MainBoss");
-        }
-        assert!(run.state == restored.state, "{row} 1586 restored state");
-        let controller = super::seed_controller(&active).unwrap();
-        for played in [&mut run, &mut restored] {
-            assert_eq!(
-                played
-                    .through(
-                        &mut rows,
-                        Playback::new(active.clone(), controller, 1587..=1587)
-                    )
-                    .unwrap(),
-                (1, Stop::End),
-            );
-            assert!(played.progress == expected, "{row} 1587 held progress");
-        }
-        assert!(run.state == restored.state, "{row} 1587 restored state");
+        let mut before_passage = None;
+        let result = run
+            .witness_through(
+                &mut rows,
+                Playback::new(ready, controller, COUNTDOWN_START_CUT..=end),
+                |played, cut, _| {
+                    assert!(played.progress == expected, "{row} {cut} carried MainBoss");
+                    check_escape_clock(played.state.hud.countdown, cut, row, &mut before_passage);
+                    Ok(())
+                },
+            )
+            .unwrap();
+        assert_eq!(result, (end - ready_cut, Stop::End), "{row}");
         assert!(
             crate::replay::progress::decode(&next.wram)
                 .unwrap()
@@ -279,6 +307,10 @@ fn warning_defeat_is_carried_by_production() {
                 == native_after.defeated,
             "{row} 1587 native defeat held",
         );
+        diagnostic(format_args!(
+            "COUNTDOWN row={row} start={COUNTDOWN_START_CUT} restored_turns={}",
+            end - ready_cut,
+        ));
     }
 }
 

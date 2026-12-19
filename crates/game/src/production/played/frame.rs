@@ -205,11 +205,12 @@ impl play::OrdinaryRoom for OrdinaryReceivers<'_, '_> {
         self.state.hud_frame(
             (self.clock, self.progress),
             (
-                &warning::countdown_input(self.turn.hud, candidate.enemies.warning.as_ref())?,
+                self.turn.hud,
                 played_hud::PostMoveHud {
                     pose: candidate.movement.pose,
                     position_before_pose_fit: candidate.player.early_map_position,
                     energy: candidate.health.state.energy.whole,
+                    countdown_start: warning::countdown_start(candidate.enemies.warning.as_ref())?,
                 },
             ),
             (self.content, self.rules),

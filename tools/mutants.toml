@@ -860,14 +860,27 @@ case = "played chain-any-0003-DFD7 0 300"
 name = "played-countdown-start-every-frame"
 rule = "interface-hud/CountdownBegins"
 responsibility = "played"
-file = "crates/verify/src/replay/played.rs"
-before = """let start = if warning::selected(&self.state.station) {
-            None
-        } else {
-            super::hud::countdown_start(&previous.wram, &current.wram)?
-        };"""
-after = "let start = ::hud::StartTime::new(1, 0);"
+file = "crates/game/src/production/played/hud.rs"
+before = "start: countdown_start,"
+after = "start: countdown_start.or_else(|| hud::StartTime::new(1, 0)),"
 case = "played chain-any-0003-DFD7 0 41"
+
+[[fault]]
+name = "played-countdown-start-one-turn-late"
+rule = "interface-hud/CountdownBegins"
+responsibility = "played"
+file = "crates/game/src/production/played/hud.rs"
+before = "start: countdown_start,"
+after = """start: if countdown_start.is_none()
+                && state.hud.countdown == hud::Countdown::Dormant
+                && state.station.warning.is_some_and(|warning|
+                    warning.phase == actors::ceres::ceres_warning::WarningPhase::Escape)
+            {
+                hud::StartTime::new(1, 0)
+            } else {
+                None
+            },"""
+case = "played chain-any-0006-E0B5 0 1587"
 
 [[fault]]
 name = "played-countdown-expiry-inverted"

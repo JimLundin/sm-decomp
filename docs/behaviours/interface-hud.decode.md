@@ -603,7 +603,7 @@ seven, `CountdownWaits` (marked *), a branch of the countdown's step.
 | age | `0948` low byte at status 3 and 4 (counts 0 to 10h, then to 60h); 96 at status 5 and 6 | as is |
 | place | `0948` (x) and `094A` (y), 8.8 fixed, whole pixels in the high byte | at status 3 and 4, x is `0948`'s high byte with the fraction 0 (its low byte is the age) and y is `094A` (8000h); at 5 and 6 both as they are |
 | the countdown runs | `0A5A` = `$E0E6` (also `$E12E`, `$E1C8`, the push, which process it too) and her new state handler calling `$90:E097` (`$E725` normal, `$E8AA` Ceres) | `MaintainCountdown` on a frame of play whose record N has game state 8 in the station; `PresentationOnly` at game states 20h and 21h (the locked handler `$E8DC` doesn't call it; the game state draws it) and once `0A5A` = `$E114` after expiry |
-| the countdown starts | `0943` 0 at record N and nonzero at N+1, in a frame of play | the start, at the time record N+1 holds (`1'00"00`); borrowed until B8's self-destruct sequence raises it |
+| the countdown starts | `0943` 0 at record N and nonzero at N+1, in a frame of play | expect the time record N+1 holds (`1'00"00`). The station raises the start when its warning ends |
 | the count of finished frames | `05B6` at record N | as is; the frame's index is its low 7 bits (`AND #$7F`) |
 | expiry answer | game state `0998` at N+1 | Expired when it is 23h (set by `$90:E0EC` that frame); else NoExpiry |
 | countdown picture | the OAM buffer `$7E:0370` (with the high table `$7E:0570`) | the TIME label's tile 1F8h sits at (x − 16, y − 16); each digit's lower tile 1EAh + d at x − 32, x − 24 (minutes), x − 8, x (seconds), x + 16, x + 24 (hundredths), row y. The sprite encoder's (E1) to compare; the reference reads it as a cross-check |

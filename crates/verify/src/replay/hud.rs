@@ -228,7 +228,11 @@ pub fn countdown_origin(wram: &[u8]) -> Result<Countdown, Outcome> {
     }))
 }
 
-pub(crate) fn countdown_start(start: &[u8], end: &[u8]) -> Result<Option<hud::StartTime>, Outcome> {
+#[cfg(test)]
+pub(crate) fn expected_countdown_start(
+    start: &[u8],
+    end: &[u8],
+) -> Result<Option<hud::StartTime>, Outcome> {
     if byte(start, COUNTDOWN_STATUS)? != 0 || byte(end, COUNTDOWN_STATUS)? == 0 {
         return Ok(None);
     }
