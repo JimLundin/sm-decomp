@@ -6,12 +6,13 @@ use types::program::{Frames, Program, Step, StepIndex};
 use enum_map::EnumMap;
 use types::{Fixed, Pair, Parts, Px, Side, px};
 
-use crate::clip::{self, Clip, show};
+use crate::clip;
 use crate::flashback::contacts::RoomPlay;
 use crate::flashback::ranks;
 use crate::flashback::state::{
     BrainPhase, ClipImage, DrawRank, EncounterState, PairSchedule, Ring, RingPair, RingPath,
 };
+use types::program::clip::{Clip, START, show};
 
 const FIRST_PAIR_WAIT_BEATS: u16 = 74;
 const SECOND_PAIR_WAIT_BEATS: u16 = 128;
@@ -216,7 +217,7 @@ fn spawned(path: RingPath, ring_clip: &Program<Clip<RingLook>>, rank: DrawRank) 
             x: px(spawn.x),
             y: px(spawn.y),
         },
-        clip: clip::advanced(clip::START, ring_clip),
+        clip: clip::advanced(START, ring_clip),
         rank,
     }
 }

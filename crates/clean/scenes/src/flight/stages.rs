@@ -13,9 +13,9 @@ use sound::{MusicChange, MusicDelay, MusicReply, MusicRequest, MusicSet, MusicTr
 use types::program::{self, Cursor};
 use types::{Fixed, Pair, Parts};
 
-use crate::clip;
 use crate::fade_rhythm::Rules;
 use crate::flight::sprites::vortex_turn;
+use types::program::clip;
 
 pub struct StageEvents {
     pub typed: Option<TypedLetter>,

@@ -145,9 +145,10 @@ frames and carries out family steps. The owner saves the `Cursor`. Each call to 
 the next cursor if the program continues and an ordered list of events whose payloads borrow
 from the program. The shared execution rules are in [TheScriptsRun][program].
 
-A scene's clip that only shows pictures for a count of frames is a `scenes::clip::Clip<T>`:
-its shows are `T`, its holds are `program::Frames`, and `clip::run` and `clip::advanced` walk
-it.
+Scenes and Actors use `types::program::clip::Clip<T>` for pictures with fixed holds. Each
+`Show` row names a picture of type `T` and its hold in `program::Frames`. Both start at
+`clip::START` and use `clip::run`. When the program ends, `scenes::clip::advanced` keeps
+the last picture and Actors retires the effect.
 
 A family identifies the part of `Family::Shows` that a look pack may replace. A pack keeps the
 program steps, holds and signals.

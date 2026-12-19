@@ -17,7 +17,6 @@ use render::sprite::{
 use render::{Colour, PALETTE_SLOTS, Palette};
 use rooms::NamedStart;
 use scenes::blackout::{CompletedFrames, FinishedPasses};
-use scenes::clip;
 use scenes::explosion::state::{
     ArtSet, AsteroidContent, AsteroidField, BackdropContent, BackdropFrame, Burst, BurstGroup,
     BurstId, BurstShow, BurstTrack, DarkFrames, DrawingReference, ExplosionScene, ExplosionStage,
@@ -37,6 +36,7 @@ use sound::{
     MusicTrack, MusicWaiting,
 };
 use std::borrow::Cow;
+use types::program::clip;
 use types::{Fixed, Pair, program};
 
 const SUBPIXELS_PER_PIXEL: f64 = 65_536.0;

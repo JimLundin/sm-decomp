@@ -1,3 +1,5 @@
+pub mod clip;
+
 use core::fmt::Debug;
 use core::num;
 use std::collections::BTreeSet;

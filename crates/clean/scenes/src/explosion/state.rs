@@ -5,12 +5,12 @@ use render::light::{FadeCount, ScreenLight};
 use serde::{Deserialize, Serialize};
 use types::program::Frames;
 
-use crate::clip::Clip;
 use render::colour_effects::ColourEffectRef;
 use render::plane::PlanePose;
 use render::sprite::{SpriteColourRow, SpriteFigure};
 use types::bounded::Bounded;
 use types::program;
+use types::program::clip::Clip;
 use types::{Fixed, Pair, ZERO, bounded_quantity};
 
 const OPENING_DARK_FRAMES: u16 = 9;

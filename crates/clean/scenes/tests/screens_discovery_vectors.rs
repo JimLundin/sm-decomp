@@ -17,6 +17,7 @@ use scenes::discovery::{
     DiscoveryRoom, Encounter, Figure, PictureGroup, Publication, RoomView,
 };
 use serde::Deserialize;
+use types::program::clip::{Clip, show};
 use types::program::{Cursor, Frames, Program, Step, StepIndex};
 use types::{Pair, QueueAllowance};
 
@@ -264,11 +265,11 @@ fn in_eighths(at: Coord) -> i32 {
 fn picture_show(
     names: &mut Names,
     rows: &[(String, u16)],
-    close: Step<clip::Clip<SpriteRef>>,
+    close: Step<Clip<SpriteRef>>,
 ) -> PictureShow {
     let shows = rows
         .iter()
-        .map(|(name, hold)| clip::show(names.sprite(name), Frames::new(*hold).unwrap()));
+        .map(|(name, hold)| show(names.sprite(name), Frames::new(*hold).unwrap()));
     Program(shows.chain([close]).collect())
 }
 

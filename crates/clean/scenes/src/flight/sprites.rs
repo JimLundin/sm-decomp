@@ -4,7 +4,7 @@ use crate::flight::state::{DriftingSprite, FlightSprites, SpriteWrap, VortexProg
 use types::program::Cursor;
 use types::{Fixed, Pair, Parts, fixed};
 
-use crate::clip;
+use types::program::clip;
 
 const STAR_SPEED_RISE: i16 = 128;
 const SPEED_TO_FRACTION: i32 = 256;

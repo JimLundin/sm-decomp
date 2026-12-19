@@ -3,12 +3,9 @@ use crate::production::played::station::ActorFault;
 
 #[test]
 fn the_pool_codec_retains_waiting_and_showing_slots_and_rejects_stale_frames() {
-    use actors::{
-        ceres::picture::RoomPoint,
-        effect::{ActiveEffect, WAITING},
-    };
+    use actors::{ceres::picture::RoomPoint, effect::ActiveEffect};
     use core::num::NonZeroU16;
-    use types::program::{At, Cursor, StepIndex, Times};
+    use types::program::{At, Cursor, StepIndex, Times, clip};
 
     #[derive(Serialize)]
     struct LegacyEffectSlots([Option<ActiveEffect>; 18]);
@@ -32,13 +29,13 @@ fn the_pool_codec_retains_waiting_and_showing_slots_and_rejects_stale_frames() {
     let mut places = *saved.slots.places();
     places[17] = Some(ActiveEffect {
         burst,
-        cursor: WAITING,
+        cursor: clip::START,
     });
     places[2] = Some(ActiveEffect {
         burst,
         cursor: Cursor {
             at: At::On(StepIndex(3)),
-            ..WAITING
+            ..clip::START
         },
     });
     saved.slots = places.into();
@@ -56,7 +53,7 @@ fn the_pool_codec_retains_waiting_and_showing_slots_and_rejects_stale_frames() {
     for cursor in [
         Cursor {
             at: At::On(StepIndex(4)),
-            ..WAITING
+            ..clip::START
         },
         Cursor {
             at: At::On(StepIndex(3)),
@@ -65,15 +62,15 @@ fn the_pool_codec_retains_waiting_and_showing_slots_and_rejects_stale_frames() {
         },
         Cursor {
             at: At::Before(StepIndex(1)),
-            ..WAITING
+            ..clip::START
         },
         Cursor {
             hold: too_long,
-            ..WAITING
+            ..clip::START
         },
         Cursor {
             counter: Times::new(1),
-            ..WAITING
+            ..clip::START
         },
     ] {
         places[2] = Some(ActiveEffect { burst, cursor });

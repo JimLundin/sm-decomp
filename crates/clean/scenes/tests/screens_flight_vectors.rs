@@ -12,7 +12,6 @@ use render::sprite::{
     SpriteColourRow, SpriteFigure, SpriteFrame, SpritePicture, SpritePiece, SpritePriority,
     SpriteSize,
 };
-use scenes::clip::Clip;
 use scenes::flight::state::{
     Drift, Drifter, DriftingSprite, FlightSprites, FlightStage, Keystroke, LabelPlace, RushSpeed,
     Scene, SceneSetup, SceneTurn, SpriteColourRows, SpriteLooks, SpritePlacement, SpriteWrap,
@@ -27,6 +26,7 @@ use sound::{
     MusicChange, MusicDelay, MusicHeard, MusicPasses, MusicReply, MusicRequest, MusicSet,
     MusicTrack, MusicWaiting,
 };
+use types::program::clip::Clip;
 use types::program::{At, Cursor, Frames, Program, Step, StepIndex};
 use types::{Fixed, Pair, fixed};
 

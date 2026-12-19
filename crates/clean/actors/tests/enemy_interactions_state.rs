@@ -2,12 +2,10 @@ use actors::actor::{ActorClock, ActorDrawVisit, Participation, ShaftActor};
 use actors::ceres::picture::{
     Displacement, DrawView, FigureId, FigureRequest, PreScrollView, RoomPoint, ScreenPoint,
 };
-use actors::effect::{
-    ActiveEffect, Burst, BurstKind, EffectClip, EffectClips, EffectSlots, WAITING,
-};
+use actors::effect::{ActiveEffect, Burst, BurstKind, EffectClip, EffectClips, EffectSlots};
 use enum_map::enum_map;
 use serde::{Deserialize, Serialize};
-use types::program::{At, Cursor, Frames, StepIndex, Times};
+use types::program::{At, Cursor, Frames, StepIndex, Times, clip};
 
 #[derive(Serialize, Deserialize)]
 struct SavedPool {
@@ -181,7 +179,7 @@ fn mixed_slot_admission_witness() -> Result<(), Box<dyn std::error::Error>> {
         cursor_at(&original, SHOWING_SLOT),
         Some(on(0, Frames::of::<2>()))
     );
-    assert_eq!(cursor_at(&original, WAITING_SLOT), Some(WAITING));
+    assert_eq!(cursor_at(&original, WAITING_SLOT), Some(clip::START));
     assert_eq!(
         original
             .places()
@@ -214,17 +212,17 @@ fn mixed_slot_admission_witness() -> Result<(), Box<dyn std::error::Error>> {
     let malformed = [
         Cursor {
             at: At::Before(StepIndex(1)),
-            ..WAITING
+            ..clip::START
         },
         Cursor {
             hold: Frames::of::<2>(),
-            ..WAITING
+            ..clip::START
         },
         on(0, Frames::of::<4>()),
         on(1, Frames::of::<3>()),
         on(2, Frames::ONE),
         on(3, Frames::ONE),
-        counted(WAITING),
+        counted(clip::START),
         counted(on(0, Frames::ONE)),
     ];
     for cursor in malformed {
@@ -232,7 +230,7 @@ fn mixed_slot_admission_witness() -> Result<(), Box<dyn std::error::Error>> {
         assert!(!pool.admitted_by(&clips), "{cursor:?}");
     }
     for cursor in [
-        WAITING,
+        clip::START,
         on(0, Frames::of::<3>()),
         on(1, Frames::of::<2>()),
         on(1, Frames::ONE),

@@ -1,9 +1,9 @@
 use serde::{Deserialize, Serialize};
 
-use crate::clip::Clip;
 use crate::discovery::state::{Offset, RoomPoint};
 use types::QueueAllowance;
 use types::program::Program;
+use types::program::clip::Clip;
 
 pub type PictureShow = Program<Clip<SpriteRef>>;
 
