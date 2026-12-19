@@ -201,9 +201,12 @@ fn world_haze_vectors() -> Result<(), Box<dyn Error>> {
 #[test]
 fn peak_and_band_ranges() {
     assert!(HazePeak::new(0).is_some());
-    assert!(HazePeak::new(16).is_some());
+    let settled = HazePeak::new(16).unwrap();
+    assert_eq!(settled.level_to_prepare(), None);
     assert!(HazePeak::new(17).is_none());
-    assert!(HazeLevel::new(0).is_some());
-    assert!(HazeLevel::new(15).is_some());
+    let dark = HazeLevel::new(0).unwrap();
+    assert_eq!(dark.dimmed(), dark);
+    let brightest = HazeLevel::new(15).unwrap();
+    assert_eq!(brightest.following_peak(), settled);
     assert!(HazeLevel::new(16).is_none());
 }
