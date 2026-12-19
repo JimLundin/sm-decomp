@@ -209,9 +209,13 @@ fn room_cells_load_only_through_their_size_check() {
 
 #[test]
 fn a_surface_depth_loads_only_through_its_check() {
-    let deepest = SurfaceDepth::new(31).expect("the deepest a column may be");
-    assert_eq!(round_trip(deepest), deepest);
-    assert!(loads::<SurfaceDepth>("value = 31"));
+    const SHALLOWEST: SurfaceDepth = SurfaceDepth::new(0).unwrap();
+    const DEEPEST: SurfaceDepth = SurfaceDepth::new(31).unwrap();
+    for (depth, text) in [(SHALLOWEST, "value = 0"), (DEEPEST, "value = 31")] {
+        assert_eq!(saved(depth).trim(), text);
+        assert_eq!(round_trip(depth), depth);
+    }
+    assert_eq!(SurfaceDepth::new(32), None);
     assert!(!loads::<SurfaceDepth>("value = 32"));
 }
 
