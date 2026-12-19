@@ -81,8 +81,8 @@ name = "ceres-double-run"
 rule = "boss-ceres-ridley/Waiting"
 responsibility = "played"
 file = "crates/game/src/production/played/station.rs"
-before = "        let frame = actors.take_turns(&start, &mut turns, (|_| drawn, &rules.ceres));"
-after = "        let _ = actors.take_turns(&start, &mut turns, (|_| drawn, &rules.ceres));\n        let frame = actors.take_turns(&start, &mut turns, (|_| drawn, &rules.ceres));"
+before = "        let population = take_population_turn(\n            (&mut actors, &station.supplementary),\n            (&start, scope),\n            &mut turns,\n            (|_| drawn, &rules.ceres),\n        );"
+after = "        let _ = take_population_turn(\n            (&mut actors, &station.supplementary),\n            (&start, scope),\n            &mut turns,\n            (|_| drawn, &rules.ceres),\n        );\n        let population = take_population_turn(\n            (&mut actors, &station.supplementary),\n            (&start, scope),\n            &mut turns,\n            (|_| drawn, &rules.ceres),\n        );"
 case = "played chain-any-0003-DFD7 0 41"
 
 [[fault]]
