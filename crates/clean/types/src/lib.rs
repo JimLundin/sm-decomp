@@ -678,37 +678,20 @@ pub struct StationId(pub u16);
 
 const LAST_PICTURE: u16 = 0x3FF;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
-#[serde(try_from = "u16", into = "u16")]
-pub struct Picture(u16);
-
-impl TryFrom<u16> for Picture {
-    type Error = &'static str;
-
-    fn try_from(index: u16) -> Result<Self, Self::Error> {
-        Self::new(index).ok_or("picture index must be 000 to 3FF")
-    }
+bounded_quantity! {
+    pub struct Picture(Bounded<u16, 0, LAST_PICTURE>) as u16;
 }
 
-impl From<Picture> for u16 {
-    fn from(picture: Picture) -> Self {
-        picture.index()
+impl Default for Picture {
+    fn default() -> Self {
+        Self(bounded::Bounded::LOWEST)
     }
 }
 
 impl Picture {
     #[must_use]
-    pub const fn new(index: u16) -> Option<Self> {
-        if index <= LAST_PICTURE {
-            Some(Self(index))
-        } else {
-            None
-        }
-    }
-
-    #[must_use]
     pub const fn index(self) -> u16 {
-        self.0
+        self.get()
     }
 }
 

@@ -1,38 +1,18 @@
-const LAST_HOUR: u8 = 99;
-const LAST_SUBDIVISION: u8 = 59;
+use crate::bounded::Bounded;
+
+const LAST_HOUR: u16 = 99;
+const LAST_SUBDIVISION: u16 = 59;
 
 macro_rules! play_time_part {
     ($part:ident, $max:ident, $doc:literal) => {
-        #[doc = $doc]
-        #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-        #[serde(try_from = "u8")]
-        pub struct $part(u8);
-
-        impl $part {
-            pub const ZERO: Self = Self(0);
-            pub const MAX: Self = Self($max);
-
-            #[must_use]
-            pub const fn new(value: u8) -> Option<Self> {
-                if value <= $max {
-                    Some(Self(value))
-                } else {
-                    None
-                }
-            }
-
-            #[must_use]
-            pub const fn get(self) -> u8 {
-                self.0
-            }
+        bounded_quantity! {
+            #[doc = $doc]
+            pub struct $part(Bounded<u8, 0, $max>) as u8;
         }
 
-        impl TryFrom<u8> for $part {
-            type Error = &'static str;
-
-            fn try_from(value: u8) -> Result<Self, Self::Error> {
-                Self::new(value).ok_or(concat!(stringify!($part), " is out of range"))
-            }
+        impl $part {
+            pub const ZERO: Self = Self(Bounded::LOWEST);
+            pub const MAX: Self = Self(Bounded::HIGHEST);
         }
     };
 }
