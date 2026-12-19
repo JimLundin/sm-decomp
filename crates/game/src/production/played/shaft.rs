@@ -137,7 +137,7 @@ impl super::State {
         if !self.station.shaft_overlay() {
             return Ok(None);
         }
-        if !self.station.actors.accepts_shaft(self.station.stage) {
+        if !self.station.accepts_shaft() {
             return Err(Fault::Escape);
         }
         shaft::light_inputs(

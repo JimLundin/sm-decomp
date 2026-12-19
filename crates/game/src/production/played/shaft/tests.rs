@@ -55,6 +55,47 @@ fn while_the_pad_holds_her_her_moves_and_animation_dont_run_and_it_sets_her_heig
 }
 
 #[test]
+fn restoring_the_escape_requires_the_overlay_and_its_shaft_together() {
+    use crate::production::played::tests::{clock, rules, set_station_head};
+    use crate::production::{AdmissionFault, RoomAdmission};
+    use actors::population::roster::HeadActor;
+    use actors::shaft::overlay::place_shaft_overlay;
+
+    let admission = RoomAdmission::new(content(), rules()).unwrap();
+    let video = crate::production::played::room_video::RoomVideo::default();
+    let progress = session::progress::Progress::default();
+    let restore = |room: &crate::production::played::State| {
+        let saved = admission
+            .save((room, &video, None, clock(), &progress))
+            .unwrap();
+        admission.restore(&saved)
+    };
+    let mut room = state(Vec::new());
+    set_station_head(&mut room.station.actors, HeadActor::Lights);
+    assert!(restore(&room).is_ok());
+
+    room.station.stage = Stage::Escape;
+    let refused = || {
+        Some(AdmissionFault::Played(Fault::Actor(
+            crate::production::played::station::ActorFault::STATION_STATE,
+        )))
+    };
+    assert_eq!(restore(&room).err(), refused());
+    let overlay = place_shaft_overlay(
+        Stage::Escape,
+        Pair {
+            x: Wrapping(0),
+            y: Wrapping(0),
+        },
+    )
+    .overlay;
+    set_station_head(&mut room.station.actors, HeadActor::Overlay(overlay));
+    assert_eq!(restore(&room).err(), refused());
+    room.station.stage = Stage::Calm;
+    assert_eq!(restore(&room).unwrap().0.station, room.station);
+}
+
+#[test]
 fn with_the_shafts_overlay_the_beacon_sets_its_colours_from_the_count_of_finished_frames() {
     let mut content = content();
     let mut beacon = data::assets::actors::BeaconColours::default();

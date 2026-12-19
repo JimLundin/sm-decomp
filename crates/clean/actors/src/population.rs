@@ -70,7 +70,7 @@ pub fn take_population_turn(
     if start.presence == HerPresence::InPassage {
         inputs.contact = None;
     }
-    let (actors, station) = actors.take_turns_with(start, rules, |at, actor, _| {
+    let (actors, station) = actors.take_turns(start, rules, |at, actor, _| {
         actor_turn(at, actor, &inputs, rules)
     })?;
     let overlay = station.turns.iter().find_map(|turn| turn.overlay);

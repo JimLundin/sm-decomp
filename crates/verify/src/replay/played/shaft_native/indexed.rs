@@ -233,6 +233,41 @@ pub(crate) fn restore<'a>(run: &Run<'a>, cut: u64) -> Result<Run<'a>, Outcome> {
     run.restore_room(cut)
 }
 
+pub(in crate::replay::played) fn check_vent_offers(
+    turn: &Turn<'_>,
+    report: &station::Report,
+) -> Result<(), Outcome> {
+    use crate::source::{ENEMY_DATA, ENEMY_FRAME_COUNTER};
+    use actors::vent::MountedVentParticipation::Ran;
+
+    let Some(pass) = &report.actor_pass else {
+        return Ok(());
+    };
+    let mut offered = pass.turns.iter().filter_map(|actor| {
+        let result = actor.vent?.mounted()?;
+        Some((u16::from(actor.at.ordinal()), matches!(result, Ran { .. })))
+    });
+    for slot in super::super::steam::slots(&turn.current.wram)? {
+        let count = |record: &oracle_record::FrameRecord| {
+            ENEMY_DATA
+                .word(ENEMY_FRAME_COUNTER, slot)
+                .and_then(|field| field.read(&record.wram))
+                .map_err(|_| data_failure(Some(turn.cut), "mounted vent clock"))
+        };
+        let ran = count(turn.previous)? != count(turn.current)?;
+        held!(
+            turn.cut,
+            "ceres.station.mounted-vent-offers",
+            offered.next() == Some((slot, ran)),
+        )?;
+    }
+    held!(
+        turn.cut,
+        "ceres.station.mounted-vent-offers",
+        offered.next().is_none()
+    )
+}
+
 fn check_hall_publication(
     (before, previous_station): (&RoomVideo, &station::State),
     after: &Run<'_>,
@@ -302,10 +337,13 @@ pub(crate) fn run(
         } else {
             None
         };
-        let matched = turn.fields(run)?;
+        let direct = turn.advance(run)?;
         let Some(restored) = &mut checkpoint else {
             return Ok(());
         };
+        if restored.view()?.state.station.escape_shaft.is_some() {
+            check_vent_offers(&turn, &direct.1.station)?;
+        }
         let selected = Selection::at(run.witnesses, &turn)?;
         check_hall_publication(
             (restored.view()?.video, &restored.view()?.state.station),
@@ -334,14 +372,8 @@ pub(crate) fn run(
             retained,
         )?;
         frozen.extend(held_picture);
-        let replayed = turn.fields(restored);
-        if replayed.as_ref() != Ok(&matched)
-            || restored.view()?.video != run.view()?.video
-            || restored.view()?.state.station != run.view()?.state.station
-        {
-            return Err(Outcome::CheckpointFailure { cut: prior });
-        }
-        let semantics: Vec<_> = matched.into_iter().filter(c1_field).collect();
+        turn.check_continuation(restored, run, &direct)?;
+        let semantics: Vec<_> = direct.0.into_iter().filter(c1_field).collect();
         let observed = ExpectedCut {
             semantic_count: semantics.len(),
             output_count: outputs.len(),

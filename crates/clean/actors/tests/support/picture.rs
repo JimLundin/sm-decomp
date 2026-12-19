@@ -21,6 +21,7 @@ use actors::bosses::ridley::picture::{
 use actors::bosses::ridley::roar::RidleyLook;
 use actors::bosses::ridley::waking::{BodyColours, EyeColours, FadeSets, RidleyContent};
 use actors::bosses::ridley::{CeresRidley, Drawn, RidleyRun};
+use actors::clock::ActorClock;
 use actors::door::{CeresDoor, DoorKind};
 use actors::population::stage::Stage;
 use enum_map::enum_map;
@@ -475,7 +476,7 @@ impl PictureVector {
             shake.frames_left = BodyShakeFrames::new(row.frames).expect("his shake is 0 to 64");
             shake.runs = row.runs;
         }
-        let body = picture.body_draw(art, view, shake);
+        let body = body_with_clock(picture, art, view, shake);
         let late = picture.late_draws(
             art,
             RoomAsDrawn {
@@ -496,6 +497,54 @@ impl PictureVector {
             body_shake,
             colours: None,
         }
+    }
+}
+
+fn body_with_clock<'a>(
+    picture: HisPicture,
+    art: &RidleyArt<'_, &'a str>,
+    view: Pair<Px>,
+    shake: BodyShake,
+) -> actors::bosses::ridley::picture::BodyDraw<&'a str> {
+    let mut clock = ActorClock {
+        count: shake.runs,
+        shake: u16::from(shake.frames_left.get()),
+    };
+    let body = picture
+        .body_draw_with_clock(art, view, &mut clock)
+        .expect("the clock holds a bounded shake");
+    assert_eq!(body, picture.body_draw(art, view, shake));
+    assert_eq!(clock.shake, u16::from(body.frames_left.get()));
+    assert_eq!(clock.count, shake.runs);
+    body
+}
+
+#[test]
+fn body_draw_rejects_a_shake_beyond_64_before_touching_the_clock() {
+    let art = RidleyArt::<()> {
+        tips: [&[]; TIP_LOOKS],
+        links: enum_map! { _ => &[] },
+        wings: WingFigures {
+            left: [&[]; WING_BEATS],
+            right: [&[]; WING_BEATS],
+        },
+        babies: enum_map! { _ => &[] },
+        door: &[],
+        bodies: enum_map! { _ => &[] },
+    };
+    let picture = HisPicture {
+        parts: None,
+        order: actors::bosses::ridley::fight::picture::FightPictureStage::Getaway.order(),
+        body: None,
+        baby: None,
+    };
+    let view = point([0, 0]);
+    for shake in [64, 65, 256] {
+        let before = ActorClock { count: 3, shake };
+        let mut clock = before;
+        let result = picture.body_draw_with_clock(&art, view, &mut clock);
+        assert_eq!(result.is_some(), shake == 64);
+        assert_eq!(clock, before);
     }
 }
 

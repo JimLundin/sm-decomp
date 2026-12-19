@@ -27,9 +27,10 @@ use actors::population::roster::{
 use actors::population::rules::Rules;
 use actors::population::stage::{ColourSet, Stage};
 use actors::shaft::ActorPictures;
-use actors::shaft::lights::LightsInputs;
-use actors::shaft::overlay::place_shaft_overlay;
+use actors::shaft::lights::{BeaconStep, LightsInputs};
+use actors::shaft::overlay::{ShaftOverlayPhase, place_shaft_overlay};
 use actors::shaft::picture::{DrawView, PreScrollView, ShaftPictureOrder};
+use actors::shaft::rotation::{ShaftRotation, ShaftRotationMode, TiltDirection};
 use actors::slots::Slot;
 use actors::vent::puff::{Puff, PuffFigure, VentFacing};
 use actors::vent::{FirstPuffWait, MountedVent, Vent, VentMount, VentPhase, VentTurn};
@@ -286,13 +287,17 @@ fn doors(count: usize) -> impl Iterator<Item = ActorFamily> {
 
 #[test]
 fn the_family_refuses_an_unadmitted_population() {
-    let refused: [(&str, Vec<ActorFamily>); 5] = [
+    let refused = [
         ("late head", vec![DOOR_ENTRY, OVERLAY_ENTRY]),
         ("late Ridley", vec![VENT_ENTRY, ActorFamily::Ridley]),
         ("duplicate head", vec![OVERLAY_ENTRY, OVERLAY_ENTRY]),
         (
             "Ridley and overlay",
             vec![ActorFamily::Ridley, OVERLAY_ENTRY],
+        ),
+        (
+            "mounted vent in a calm shaft",
+            vec![OVERLAY_ENTRY, ActorFamily::Vent(VentMount::ShaftLeft)],
         ),
         ("over capacity", doors(STATION_SLOTS + 1).collect()),
     ];
@@ -326,6 +331,76 @@ fn the_family_admits_a_full_dense_population() {
             ascending(count),
             "{name}: a dense prefix from slot 0"
         );
+    }
+}
+
+#[test]
+fn the_authored_calm_overlay_retains_its_anchor_and_lights_after_restore() {
+    let (placement, _) =
+        answer_population(&population([OVERLAY_ENTRY]), CALM, &colour_sets()).unwrap();
+    let mut live = placement.actors;
+    let overlay = live.overlay().unwrap();
+    assert_eq!(overlay.phase, ShaftOverlayPhase::Opening);
+    assert_eq!(overlay.anchor, PLACE);
+    let mut resumed = restore(&live);
+    let opening = advance(&mut live, &start());
+    assert_eq!(advance(&mut resumed, &start()), opening);
+    let turn = opening.overlay.unwrap();
+    assert_eq!(turn.figure, Some(PLACE));
+    assert_eq!(turn.lights.unwrap().beacon.map(BeaconStep::place), Some(0));
+    assert_eq!(turn.burst, None);
+    assert_eq!(turn.start_rotation, None);
+    assert_eq!(live.overlay().unwrap().clock.count, 1);
+    assert_eq!(live.overlay().unwrap().phase, ShaftOverlayPhase::Opening);
+}
+
+#[test]
+fn a_lights_only_head_steps_its_lights() {
+    let mut actors = StationActors::new(vec![head(HeadActor::Lights)]).unwrap();
+    let turn = advance(&mut actors, &start()).overlay.unwrap();
+    assert_eq!(turn.figure, None);
+    assert_eq!(turn.lights.unwrap().beacon.map(BeaconStep::place), Some(0));
+    assert_eq!(turn.burst, None);
+    assert_eq!(turn.start_rotation, None);
+    assert_eq!(actors.head(), Some(&HeadActor::Lights));
+}
+
+#[test]
+fn shaft_support_follows_stage_overlay_and_mounted_vents() {
+    let rotation = ShaftRotation {
+        mode: ShaftRotationMode::Still,
+        next: 0,
+        direction: TiltDirection::Forward,
+        hold: 0,
+        view: ShaftView {
+            pivot: PLACE,
+            matrix: [256, 0, 0, 256],
+        },
+    };
+    let cases = [
+        (vec![ordinary_door()], [true, false], [true, false]),
+        (vec![head(HeadActor::Lights)], [true, false], [false, false]),
+        (vec![head(overlay())], [true, true], [false, true]),
+        (
+            vec![
+                head(overlay()),
+                StationActor::Room(RoomActor::MountedVent(MOUNTED)),
+            ],
+            [false, false],
+            [false, true],
+        ),
+    ];
+    for (roster, before_escape, escape) in cases {
+        let actors = StationActors::new(roster).unwrap();
+        for (stage, expected) in [
+            (Stage::Calm, before_escape),
+            (Stage::Getaway, before_escape),
+            (Stage::Escape, escape),
+        ] {
+            let actual =
+                [None, Some(&rotation)].map(|rotation| actors.accepts_shaft(stage, rotation));
+            assert_eq!(actual, expected, "{stage:?}, head {:?}", actors.head());
+        }
     }
 }
 

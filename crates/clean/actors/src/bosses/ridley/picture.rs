@@ -13,6 +13,7 @@ use crate::bosses::ridley::fight::picture::{
 };
 use crate::bosses::ridley::roar::RidleyLook;
 use crate::bosses::ridley::tail::flight::TAIL_SEGMENTS;
+use crate::clock::{ActorClock, shake_offset};
 
 const LINKS: [LinkFigure; TAIL_SEGMENTS - 1] = [
     LinkFigure::Outer,
@@ -28,9 +29,6 @@ const PICTURE_LINES: i16 = 224;
 const PARTS_WINDOW: core::ops::RangeInclusive<i16> = -128..=383;
 const BODY_LINES: core::ops::RangeInclusive<i16> = 0..=255;
 const BODY_PARKED_LINE: i16 = 240;
-const JITTER_RUNS: u16 = 4;
-const LEFTWARD_FROM: u16 = 2;
-const JITTER: i16 = 1;
 const MOST_SHAKE_FRAMES: u16 = 64;
 
 const DOOR_LINES: u16 = 256;
@@ -143,6 +141,22 @@ impl HisPicture {
             }),
             frames_left,
         }
+    }
+
+    #[must_use]
+    pub fn body_draw_with_clock<L: Copy>(
+        &self,
+        art: &RidleyArt<'_, L>,
+        view: Pair<Px>,
+        clock: &mut ActorClock,
+    ) -> Option<BodyDraw<L>> {
+        let shake = BodyShake {
+            frames_left: BodyShakeFrames::new(u8::try_from(clock.shake).ok()?)?,
+            runs: clock.count,
+        };
+        let result = self.body_draw(art, view, shake);
+        clock.shake = u16::from(result.frames_left.get());
+        Some(result)
     }
 
     #[must_use]
@@ -262,13 +276,8 @@ const fn shaken(place: Pair<i16>, shake: BodyShake) -> (Pair<i16>, BodyShakeFram
     let Some(left) = shake.frames_left.0.predecessor() else {
         return (place, shake.frames_left);
     };
-    let jitter = if shake.runs % JITTER_RUNS >= LEFTWARD_FROM {
-        -JITTER
-    } else {
-        JITTER
-    };
     let moved = Pair {
-        x: place.x.wrapping_add(jitter),
+        x: place.x.wrapping_add(shake_offset(shake.runs)),
         y: place.y,
     };
     (moved, BodyShakeFrames(left))

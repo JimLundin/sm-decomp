@@ -78,13 +78,18 @@ A headless roster may have 0 to 32. The reader rejects invalid tags, excess occu
 a mounted vent without its overlay and a warning before Ridley returns the room. Tests
 check canonical bytes and continuation for empty, headless and headed rosters.
 
+An authored shaft entry always places an overlay with its anchor. Before the escape it
+stands in the opening pose. A scoped seed with lights alone can supply the beacon before
+the escape. An escape overlay needs the shaft's rotation state. Mounted vents need all
+three together. Room admission checks those relationships again on restore.
+
 Reject a population stream with a late or duplicate head or over 32 occupants using the
 existing family Unsupported reply. A rejected stream publishes no partial placements. The
 native two-wall placement evidence at 1157 has both places available. The all-or-none guard
 for insufficient places is a model admission decision, with no Ceres overflow record.
 
 Game supplies the frame start, content and the supported Ridley or warning result.
-Actors takes the ordered pass over the actual occupants. Each `ActorTurn` contributes
+The Actors crate visits the occupants in slot order. Each `ActorTurn` contributes
 to the frame's hit, progress, random number, shake, colours and arrivals. Later doors
 read those values as the earlier actors left them. The frame reports the turns in order.
 The supplementary population follows the station pass and holds during Ridley's flyby.

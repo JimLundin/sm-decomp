@@ -58,7 +58,14 @@ fn mounted_vent_offers_distinguish_skipped_from_held() {
         "chain-any-0010-DF8D",
         1..=241,
         |run, outputs, turn| match turn.cut {
-            239 | 241 => mounted_vent_offers(run, outputs, turn),
+            239 | 241 => {
+                assert!(run.view()?.state.station.escape_shaft.is_some());
+                assert!(outputs.station.actor_pass.is_some());
+                crate::replay::played::shaft_native::indexed::check_vent_offers(
+                    &turn,
+                    &outputs.station,
+                )
+            }
             240 if outputs.station.actor_pass.is_some() => Err(Outcome::Difference {
                 cut: turn.cut,
                 field: "ceres.station.held-vent-offers".into(),
@@ -66,65 +73,6 @@ fn mounted_vent_offers_distinguish_skipped_from_held() {
             _ => Ok(()),
         },
     );
-}
-
-fn mounted_vent_offers(
-    run: &Run<'_>,
-    outputs: &Outputs,
-    turn: rows::Turn<'_>,
-) -> Result<(), Outcome> {
-    use crate::source::{ENEMY_DATA, ENEMY_FRAME_COUNTER};
-    use actors::vent::MountedVentParticipation::Ran;
-
-    let station = &run.view()?.state.station;
-    assert!(station.escape_shaft.is_some());
-    let actual = outputs
-        .station
-        .actor_pass
-        .iter()
-        .flat_map(|pass| &pass.turns)
-        .filter_map(|turn| {
-            let participation = turn.vent?.mounted()?;
-            Some((turn.at.index(), matches!(participation, Ran { .. })))
-        });
-    let native = crate::replay::played::steam::slots(&turn.current.wram)?;
-    assert_eq!(native.len(), station.actors.mounted_vents().count());
-    let expected = native
-        .into_iter()
-        .zip(station.actors.mounted_vents())
-        .map(|(slot, (at, vent))| {
-            assert_eq!(
-                usize::from(slot),
-                at.index(),
-                "mounted slot at cut {}",
-                turn.cut
-            );
-            let clock = ENEMY_DATA.word(ENEMY_FRAME_COUNTER, slot).map_err(|_| {
-                crate::replay::data_failure(Some(turn.cut), "mounted vent clock slot")
-            })?;
-            let read = |record: &oracle_record::FrameRecord| {
-                clock
-                    .read(&record.wram)
-                    .map_err(|_| crate::replay::data_failure(Some(turn.cut), "mounted vent clock"))
-            };
-            let count = read(turn.current)?;
-            if vent.clock.count != count {
-                return Err(Outcome::Difference {
-                    cut: turn.cut,
-                    field: format!("shaft-actors.clock.{slot}"),
-                });
-            }
-            Ok((usize::from(slot), read(turn.previous)? != count))
-        })
-        .collect::<Result<Vec<_>, Outcome>>()?;
-    if actual.eq(expected) {
-        Ok(())
-    } else {
-        Err(Outcome::Difference {
-            cut: turn.cut,
-            field: "ceres.station.mounted-vent-offers".into(),
-        })
-    }
 }
 
 fn carry(
