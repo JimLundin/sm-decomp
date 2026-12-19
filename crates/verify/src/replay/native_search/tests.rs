@@ -100,7 +100,6 @@ fn expected_failure(packet: &Path, rom: PathBuf, case_id: &str, complete_name: &
     };
     let mut baseline = admission::admit(&case, &sources).unwrap();
     runner::CutReader {
-        case: &case,
         inputs: &mut baseline.inputs,
         expected: &mut baseline.expected,
     }
@@ -139,7 +138,6 @@ fn expected_failure(packet: &Path, rom: PathBuf, case_id: &str, complete_name: &
         }
         let mut admitted = admission::admit(&case, &mutation_sources).unwrap();
         let failure = runner::CutReader {
-            case: &case,
             inputs: &mut admitted.inputs,
             expected: &mut admitted.expected,
         }
@@ -283,7 +281,6 @@ fn native_search_null_and_one_cell_omission_are_distinct() {
     )
     .unwrap();
     runner::CutReader {
-        case: &case,
         inputs: &mut admitted.inputs,
         expected: &mut admitted.expected,
     }
@@ -295,7 +292,7 @@ fn native_search_null_and_one_cell_omission_are_distinct() {
     .unwrap();
     let expected = admitted
         .expected
-        .read(&case, case.end.cut_inclusive)
+        .read(case.end.cut_inclusive)
         .unwrap()
         .fields;
     assert!(compare::compare(&expected, &touched_cells::initial().unwrap()).is_err());

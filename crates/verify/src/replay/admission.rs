@@ -212,6 +212,10 @@ fn movement(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
             cache: Box::new(input_cache),
             content: Box::new(content),
         },
-        expected: ExpectedReader::Movement(Box::new(expected_cache)),
+        expected: ExpectedReader::Movement(Box::new(movement::Expected {
+            cache: expected_cache,
+            selection: case.expectations.clone(),
+            witness: case.ordinary_witness().cloned(),
+        })),
     })
 }

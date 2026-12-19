@@ -18,3 +18,25 @@ Use the [camera recipe](camera-follow.toml) to change a recorded input.
 uv run --locked --project tools oracle record-case camera/unchanged-centre-follow \
   --camera scenarios/replay/authoring/camera-follow.toml
 ```
+
+## Try a scene without a recording
+
+[Two hatch programs](../fixture_hatch.toml) run through the production frame and replay
+runner. Each has its own final cut, expected egg state and Page Three reply. The test checks
+three or four cuts, restoring at each one. Change a hold in the clip to see the first
+difference. Deleting an expected row also fails at the missing cut.
+
+```sh
+cargo test --locked -p verify --test authored_discovery
+```
+
+## Add an actor to a recorded room
+
+[This Shutter](../fixture_shutter.toml) joins the room population without touching the movie.
+With replay data installed, check the new occupant, closed interval, single Door offer and
+restored turns alongside the recorded actors.
+
+```sh
+uv run --locked --project tools run witnesses \
+  replay::played::tests::station_slots::the_added_shutter_opens_once_during_ordinary_replay
+```

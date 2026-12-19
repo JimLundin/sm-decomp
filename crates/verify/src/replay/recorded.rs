@@ -126,6 +126,8 @@ pub(crate) struct Inputs {
 }
 
 pub(crate) struct Expected {
+    semantic_count: usize,
+    output_count: usize,
     cache: Box<Cache>,
     recipe: Context,
 }
@@ -421,6 +423,8 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
             recipe: recipe.clone(),
         })),
         expected: ExpectedReader::Recorded(Box::new(Expected {
+            semantic_count: case.expectations.fields.len(),
+            output_count: case.expectations.outputs.len(),
             cache: expected,
             recipe: match recipe {
                 Context::DoorInputs(content, _) => Context::Weapons(content),
@@ -528,7 +532,7 @@ impl Inputs {
 }
 
 impl Expected {
-    pub fn read(&mut self, case: &Case, cut: u64) -> Result<ExpectedCut, Outcome> {
+    pub fn read(&mut self, cut: u64) -> Result<ExpectedCut, Outcome> {
         let current = record(&mut self.cache, cut)?;
         let fields = match &self.recipe {
             Context::DoorInputs(..) | Context::ShotInputs(..) => {
@@ -554,12 +558,11 @@ impl Expected {
             )?,
             Context::Departure => super::departure::scoped::expected(&current)?,
         };
-        let semantic_count = case.expectations.fields.len();
         Ok(ExpectedCut {
-            semantics: fields.iter().take(semantic_count).cloned().collect(),
+            semantics: fields.iter().take(self.semantic_count).cloned().collect(),
             fields,
-            semantic_count,
-            output_count: case.expectations.outputs.len(),
+            semantic_count: self.semantic_count,
+            output_count: self.output_count,
             replies: 0,
         })
     }

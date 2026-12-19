@@ -569,48 +569,49 @@ fn level_cells(
     Ok((cells, room))
 }
 
-pub(crate) fn expected_cut(
-    wram: &[u8],
-    case: &super::index::Case,
-    cut: u64,
-) -> Result<super::readers::ExpectedCut, Outcome> {
-    let outputs_selected = !matches!(case.expectations.output_cut, Some(at) if at != cut);
-    let semantics = expected(wram, &case.expectations.fields)?;
-    let mut fields = semantics.clone();
-    if outputs_selected {
-        append_outputs(&mut fields, wram, case)?;
-    }
-    Ok(super::readers::ExpectedCut {
-        fields,
-        semantic_count: semantics.len(),
-        semantics,
-        output_count: if outputs_selected {
-            case.expectations.outputs.len()
-        } else {
-            0
-        },
-        replies: 0,
-    })
+pub(crate) struct Expected {
+    pub cache: crate::cache::Cache,
+    pub selection: super::index::Expectations,
+    pub witness: Option<super::recorded::Witness>,
 }
 
-fn append_outputs(
-    fields: &mut Vec<Observation>,
-    wram: &[u8],
-    case: &super::index::Case,
-) -> Result<(), Outcome> {
-    let Some(super::recorded::Witness::WallCells { wall, reached, .. }) = case.ordinary_witness()
-    else {
-        fields.extend(expected(wram, &case.expectations.outputs)?);
-        return Ok(());
-    };
-    for output in &case.expectations.outputs {
-        match output.as_str() {
-            WALL_TEST => fields.push(self::wall(*wall)),
-            REACHED => fields.push(self::reached(reached)),
-            _ => fields.extend(expected(wram, std::slice::from_ref(output))?),
+impl Expected {
+    pub fn read(&mut self, cut: u64) -> Result<super::readers::ExpectedCut, Outcome> {
+        let record = super::readers::record(&mut self.cache, cut)?;
+        let wram = &record.wram;
+        let outputs_selected = !matches!(self.selection.output_cut, Some(at) if at != cut);
+        let semantics = expected(wram, &self.selection.fields)?;
+        let mut fields = semantics.clone();
+        if outputs_selected {
+            self.append_outputs(&mut fields, wram)?;
         }
+        Ok(super::readers::ExpectedCut {
+            fields,
+            semantic_count: semantics.len(),
+            semantics,
+            output_count: if outputs_selected {
+                self.selection.outputs.len()
+            } else {
+                0
+            },
+            replies: 0,
+        })
     }
-    Ok(())
+
+    fn append_outputs(&self, fields: &mut Vec<Observation>, wram: &[u8]) -> Result<(), Outcome> {
+        let Some(super::recorded::Witness::WallCells { wall, reached, .. }) = &self.witness else {
+            fields.extend(expected(wram, &self.selection.outputs)?);
+            return Ok(());
+        };
+        for output in &self.selection.outputs {
+            match output.as_str() {
+                WALL_TEST => fields.push(self::wall(*wall)),
+                REACHED => fields.push(self::reached(reached)),
+                _ => fields.extend(expected(wram, std::slice::from_ref(output))?),
+            }
+        }
+        Ok(())
+    }
 }
 
 pub fn expected(wram: &[u8], selected: &[impl AsRef<str>]) -> Result<Vec<Observation>, Outcome> {

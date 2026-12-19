@@ -1,5 +1,22 @@
 shell = { drawing = 0, palette = 7 }
 sound = { sound = 0, allowance = 1 }
 baby = [{ Show = { shows = { drawing = 0, palette = 7 }, hold = 1 } }, { Goto = 0 }]
-quick = [{ Show = { shows = { drawing = 0, palette = 7 }, hold = 1 } }, "End"]
-slow = [{ Show = { shows = { drawing = 0, palette = 7 }, hold = 2 } }, "End"]
+
+[quick]
+last = 3
+clip = [{ Show = { shows = { drawing = 0, palette = 7 }, hold = 1 } }, "End"]
+expected = [
+    { egg = "Waiting", reply = "Playing" },
+    { egg = { Hatching = 0 }, reply = "Playing" },
+    { egg = "Spent", reply = "ReadyForPageThree" },
+]
+
+[slow]
+last = 4
+clip = [{ Show = { shows = { drawing = 0, palette = 7 }, hold = 2 } }, "End"]
+expected = [
+    { egg = "Waiting", reply = "Playing" },
+    { egg = { Hatching = 0 }, reply = "Playing" },
+    { egg = { Hatching = 1 }, reply = "Playing" },
+    { egg = "Spent", reply = "ReadyForPageThree" },
+]

@@ -114,7 +114,63 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     admit_cuts(scene, window.cuts, inputs, expected)
 }
 
-pub(super) fn admit_cuts(
+#[derive(Clone, Copy, serde::Deserialize)]
+pub enum EggStage {
+    Absent,
+    Waiting,
+    Hatching(u16),
+    Spent,
+}
+
+#[derive(Clone, Copy, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HatchObservation {
+    pub egg: EggStage,
+    pub reply: DiscoveryReply,
+}
+
+pub fn replay_hatch(
+    scene: Discovery,
+    last: u64,
+    inputs: Vec<Frame>,
+    expected: &[HatchObservation],
+) -> Result<super::result::Counts, Outcome> {
+    if last == 0 {
+        return Err(data_failure(None, "empty comparison schedule"));
+    }
+    let input_count = inputs.len();
+    let first_missing = u64::try_from(input_count.min(expected.len()))
+        .unwrap_or(u64::MAX)
+        .saturating_add(1);
+    let admitted = admit_cuts(
+        scene,
+        1..=last.min(first_missing),
+        inputs,
+        expected
+            .iter()
+            .copied()
+            .map(HatchObservation::cut)
+            .collect(),
+    )?;
+    let mut receipt = super::runner::Receipt::default();
+    super::runner::run_schedule(
+        admitted,
+        super::index::Checkpoints::Required,
+        None,
+        &mut receipt,
+    )?;
+    for (count, source) in [
+        (input_count, "surplus authored hatch input"),
+        (expected.len(), "surplus authored hatch observation"),
+    ] {
+        if count > receipt.counts.cuts {
+            return Err(data_failure(last.checked_add(1), source));
+        }
+    }
+    Ok(receipt.counts)
+}
+
+fn admit_cuts(
     scene: Discovery,
     cuts: std::ops::RangeInclusive<u64>,
     inputs: Vec<Frame>,
