@@ -572,7 +572,7 @@ fn zebes_colours(state: &Escape, cut: Option<u64>) -> Result<Vec<Observation>, O
     let Escape::Zebes(state) = state else {
         return Err(data_failure(cut, "recorded Zebes state"));
     };
-    Ok(super::colour_effects::actual(state))
+    super::colour_effects::actual(state)
 }
 
 impl Actual {

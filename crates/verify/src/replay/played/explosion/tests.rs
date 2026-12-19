@@ -258,3 +258,108 @@ pub(super) fn check_native_publication_rollback(
     super::super::tests::diagnostic(format_args!("BLACKOUT PUBLICATION ROLLBACK {cut}"));
     Ok(())
 }
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn navigation_light_progress_and_look_are_checked_at_both_checkpoint_boundaries() {
+    use effects::palette::Unsupported::InvalidPlace;
+    use game::production::played::{departure, explosion, zebes};
+    use game::production::{AdmissionFault, Production, Rules, SceneContent};
+    use types::program::{At, Cursor, Frames, StepIndex};
+
+    let sources = super::super::tests::sources();
+    let lock = super::super::read_lock(&sources).unwrap();
+    let mut row = super::super::open_rows(&sources, &lock, "chain-any-0011-DF45").unwrap();
+    let (station, departure) = super::seed(&sources.rom, &row.record(241).unwrap()).unwrap();
+    let (flight, zebes) =
+        crate::replay::zebes::seed_state(&sources.rom, &row.record(1004).unwrap()).unwrap();
+    let navigation = zebes.navigation_light;
+    assert_eq!(departure.station.scene.navigation_light, navigation);
+    let last = Cursor {
+        at: At::On(StepIndex(13)),
+        hold: Frames::of::<4>(),
+        counter: None,
+    };
+    for (mut state, mut content, refused) in [
+        (
+            station,
+            SceneContent::Departure(Box::new(departure)),
+            AdmissionFault::Departure(departure::Fault::Station(explosion::Fault::ColourEffect(
+                InvalidPlace(1),
+            ))),
+        ),
+        (
+            flight,
+            SceneContent::Zebes(Box::new(zebes)),
+            AdmissionFault::Zebes(zebes::Fault::ColourEffect(InvalidPlace(1))),
+        ),
+    ] {
+        // Construct the last legal show, then overrun its hold by one.
+        let running = |cursor| {
+            render::colour_effects::Place::Running(render::colour_effects::RunningEffect {
+                effect: navigation,
+                cursor,
+            })
+        };
+        *light_slot(&mut state) = running(last);
+        let live = Production::admit_scene_state(state.clone(), content.clone(), Rules::default())
+            .unwrap();
+        let saved = live.save().unwrap();
+        assert_eq!(live.restore_from(&saved).unwrap(), live);
+        *light_slot(&mut state) = running(Cursor {
+            hold: Frames::of::<5>(),
+            ..last
+        });
+        assert_eq!(
+            Production::admit_scene_state(state, content.clone(), Rules::default()),
+            Err(refused)
+        );
+
+        let effect = light_content(&mut content).get_mut(&navigation).unwrap();
+        let mut colours = effect.program().showing(last).unwrap().clone();
+        colours[0] = render::Colour::new(colours[0].bits() ^ 1).unwrap();
+        effect.replace_colours(StepIndex(13), &colours).unwrap();
+        let changed = game::production::Content {
+            scene: Some(content),
+            ..Default::default()
+        };
+        assert_eq!(
+            Production::restore(&saved, changed, Rules::default()),
+            Err(AdmissionFault::ContentChanged)
+        );
+    }
+}
+
+fn light_slot(state: &mut game::State) -> &mut render::colour_effects::Place {
+    use game::production::escape_departure::State as Escape;
+    use game::production::played::departure::Scene;
+
+    let Some(game::ModeState::Escape(escape)) = &mut state.mode else {
+        panic!("expected departure");
+    };
+    match escape.as_mut() {
+        Escape::Departure(run) => {
+            let Scene::Station(station) = &mut run.scene else {
+                panic!("expected station");
+            };
+            &mut station.model.places.places[0]
+        }
+        Escape::Zebes(flight) => &mut flight.colours.effects.places[0],
+        Escape::Shaft(_) | Escape::Cinematics(_) | Escape::LandingSite(_) => {
+            panic!("expected station or flight")
+        }
+    }
+}
+
+fn light_content(
+    content: &mut game::production::SceneContent,
+) -> &mut render::colour_effects::EffectContent {
+    use game::production::SceneContent;
+    if let SceneContent::Departure(departure) = content {
+        return &mut departure.station.effects;
+    }
+    let SceneContent::Zebes(flight) = content else {
+        panic!("expected the Zebes flight");
+    };
+    &mut flight.effects
+}
