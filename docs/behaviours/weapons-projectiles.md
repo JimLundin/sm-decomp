@@ -216,7 +216,8 @@ mode update. Their helper observation operations do not prescribe public model f
   W-missile-candidate-order].
 - successful spawn with new press this or previous frame → cooldown becomes 15 [W-spawn-press, W-spawn-previous].
 - successful spawn without either new press → cooldown becomes 25 [W-spawn-held].
-- checked: constructed (W-cool-frozen, W-cool-positive, W-cool-negative, W-shots-only, W-whole-frozen-shots-only, W-spawn-press, W-spawn-previous, W-spawn-held)
+- checked: constructed (W-cool-frozen, W-cool-positive, W-cool-negative, W-shots-only,
+  W-whole-frozen-shots-only, W-spawn-press, W-spawn-previous, W-spawn-held)
 
 ### HoldingShoot
 - kind: Mechanic
@@ -246,7 +247,8 @@ mode update. Their helper observation operations do not prescribe public model f
 - pending aim present on an available firing attempt → use it and report it consumed [W-pending].
 - no pending aim and muzzle PreviousAim with Aimed previous muzzle → use previous heading with current offsets and lift [W-previous].
 - chosen aim and offset map (moving when moving_muzzle, stationary otherwise) → integer origin is `word(samus_x + x_offset)`, `word(samus_y + y_offset - lift)` [W-spawn-press, W-moving, W-whole-spawn, W-whole-heading-right, W-whole-heading-left].
-- checked: constructed (W-pending, W-previous, W-moving, W-whole-spawn, W-whole-heading-right, W-whole-heading-left, W-spawn-press)
+- checked: constructed (W-pending, W-previous, W-moving, W-whole-spawn, W-whole-heading-right,
+  W-whole-heading-left, W-spawn-press)
 
 ### InheritedMotion
 - kind: Quirk
@@ -260,7 +262,8 @@ mode update. Their helper observation operations do not prescribe public model f
 - upward with low(up_whole) zero → y speed `word(-base)` [W-drift-down, W-drift-up-zero, W-drift-up, W-drift-diagonal].
 - upward otherwise → y speed `word(-base + (((low(up_whole) * 256 + high(right_fraction)) >> 2) | 49152))` [W-drift-down, W-drift-up-zero, W-drift-up, W-drift-diagonal].
 - no vertical axis → y speed zero [W-drift-right, W-drift-left].
-- checked: constructed (W-drift-right, W-drift-left, W-drift-diagonal, W-drift-down, W-drift-up-zero, W-drift-up)
+- checked: constructed (W-drift-right, W-drift-left, W-drift-diagonal, W-drift-down,
+  W-drift-up-zero, W-drift-up)
 
 ## A shot moving through the room
 
@@ -270,7 +273,8 @@ mode update. Their helper observation operations do not prescribe public model f
 - params: leftward probe -1 in 1/256 px.
 - switch: Fixed
 - spawn → contact uses zero speeds, except pure Left uses x speed -1; it retains selected slot fractions during this check, then zeroes both fractions and assigns InheritedMotion only if still Flying [W-muzzle-left, W-muzzle-left-fraction, W-muzzle-up, W-muzzle-impact, W-whole-contact-burst].
-- checked: constructed (W-muzzle-left, W-muzzle-left-fraction, W-muzzle-up, W-muzzle-impact, W-whole-contact-burst)
+- checked: constructed (W-muzzle-left, W-muzzle-left-fraction, W-muzzle-up, W-muzzle-impact,
+  W-whole-contact-burst)
 
 ### FlyingBeam
 - kind: Mechanic
@@ -278,7 +282,8 @@ mode update. Their helper observation operations do not prescribe public model f
 - params: acceleration 16 in 1/256 px per update on each aimed axis.
 - switch: Parameter
 - unconsumed Flying → each aimed positive axis adds acceleration, each aimed negative axis subtracts it, wrapping speeds; each moved position is `wrap32(position + signed(speed) * 256)` [W-flight-right, W-flight-left, W-flight-wrap, W-flight-adjusted, W-whole-flight-2, W-whole-flight-3].
-- checked: constructed (W-flight-right, W-flight-left, W-flight-wrap, W-flight-adjusted, W-whole-flight-2, W-whole-flight-3)
+- checked: constructed (W-flight-right, W-flight-left, W-flight-wrap, W-flight-adjusted,
+  W-whole-flight-2, W-whole-flight-3)
 
 ### ShotContact
 - kind: Mechanic
@@ -368,7 +373,9 @@ mode update. Their helper observation operations do not prescribe public model f
 - any eligible body → Normal screen centre is `word(integer_centre - view_origin)` per axis; Rotating uses the supplied screen centre directly for Flying and Impact, with no subtraction; vertical screen word at least 256 yields no intent [W-draw-view, W-draw-rotating, W-draw-rotating-flying].
 - Impact → both phases eligible; in Normal view signed screen x must be at least -48 and below 304; Rotating view uses the supplied transformed screen centre without this horizontal cutoff [W-draw-impact-even, W-draw-impact-odd, W-draw-impact-edge, W-draw-rotating].
 - several eligible bodies → emit descending ShotSlot order within each Flying and Impact producer; caller places those producers among the frame's other pictures [W-draw-even, W-draw-odd, W-draw-producers].
-- checked: constructed (W-draw-absent, W-draw-even, W-draw-odd, W-draw-consumed, W-draw-view, W-draw-impact-even, W-draw-impact-odd, W-draw-impact-edge, W-draw-rotating, W-draw-rotating-flying, W-draw-producers)
+- checked: constructed (W-draw-absent, W-draw-even, W-draw-odd, W-draw-consumed, W-draw-view,
+  W-draw-impact-even, W-draw-impact-odd, W-draw-impact-edge, W-draw-rotating,
+  W-draw-rotating-flying, W-draw-producers)
 
 ## Ordinary missiles in the intro fight
 
@@ -435,7 +442,10 @@ Cells: x offset, y offset, hold, picture
 - held shoot without either fresh bit, an ineligible or unselected cannon, full count or nonzero low cooldown after spacing → make no attempt [W-missile-held, W-missile-cooling, W-missile-count-cap, W-missile-ineligible, W-missile-unselected].
 - ShotsOnly → hold cooldown and advance any existing shot [W-missile-locked].
 - cinematic work suspended → hold weapon State [W-missile-hidden].
-- checked: constructed (W-missile-press, W-missile-prior, W-missile-last-ammo, W-missile-empty, W-missile-no-slot, W-missile-no-origin, W-missile-cancel, W-missile-held, W-missile-cooling, W-missile-count-cap, W-missile-ineligible, W-missile-unselected, W-missile-locked, W-missile-hidden)
+- checked: constructed (W-missile-press, W-missile-prior, W-missile-last-ammo, W-missile-empty,
+  W-missile-no-slot, W-missile-no-origin, W-missile-cancel, W-missile-held, W-missile-cooling,
+  W-missile-count-cap, W-missile-ineligible, W-missile-unselected, W-missile-locked,
+  W-missile-hidden)
 
 ### MissileTravel
 - kind: Mechanic
