@@ -6,6 +6,7 @@ from pathlib import Path
 from signal import SIGKILL
 from subprocess import PIPE, STDOUT, CompletedProcess, Popen
 from threading import current_thread, main_thread
+from time import perf_counter
 from typing import TypedDict, Unpack
 lazy from collections.abc import Callable, Generator
 lazy from typing import IO
@@ -17,7 +18,24 @@ from std.collections import (
     ReadableSequence,
 )
 
+lazy from sm_tools.core.engine_runner import timing
+
 type _Redirect = int | IO[str] | IO[bytes] | None
+
+
+@contextmanager
+def measured(
+    subject: str, arguments: ReadableSequence[str] = ()
+) -> Generator[None]:
+    if "--help" in arguments or "-h" in arguments:
+        yield
+        return
+    start = perf_counter()
+    try:
+        yield
+    finally:
+        line = timing(subject, seconds=perf_counter() - start)
+        _ = sys.stderr.write(f"{line}\n")
 
 
 class _ProcessOptions(TypedDict, total=False, closed=True):

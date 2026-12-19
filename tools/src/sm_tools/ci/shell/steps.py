@@ -53,7 +53,7 @@ from sm_tools.shell.io import (
     temporary_directory,
     text_output,
 )
-from sm_tools.shell.process import output, streamed, timed
+from sm_tools.shell.process import measured, output, streamed, timed
 from sm_tools.shell.tool_pins.cli import standalone_version
 from sm_tools.shell.worktree_lock import build_lock
 lazy from sm_tools.ci.core.replay_data import Pins
@@ -583,9 +583,11 @@ def configured_step(command: str, arguments: ReadableSequence[str]) -> int:
 def main() -> int:
     match FrozenList(sys.argv[1:]):
         case ["part", "." | "tools" | "dashboard" as part]:
-            return check_part(variable("STANDARDS"), part)
+            with measured(f"ci part={part}"):
+                return check_part(variable("STANDARDS"), part)
         case ["checks" | "required" as command, *arguments]:
-            return configured_step(command, arguments)
+            with measured(f"ci {command}"):
+                return configured_step(command, arguments)
         case ["duplication", *bases] if len(bases) <= 1:
             return duplication(
                 variable("STANDARDS"), next(iter(bases), "origin/main")

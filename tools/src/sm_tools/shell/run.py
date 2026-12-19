@@ -12,6 +12,7 @@ lazy from sm_tools.ci.shell import (
 lazy from sm_tools.cleanroom.shell import adjusted_vectors_run
 lazy from sm_tools.faults.shell import check_mutants
 lazy from sm_tools.lane.shell import played_selection
+lazy from sm_tools.shell.process import measured
 
 USAGE: Final = """usage: run list [TEXT] | case ID [ARG ...] | faults [--case ID | --name NAME | build]
            | baseline RECEIPT | played [ROW ...]
@@ -37,13 +38,16 @@ def dispatch(arguments: ReadableSequence[str]) -> int:
         case ["case", *args] if (
             "--raw" in args or "--help" in args or "-h" in args
         ):
-            return replay_selection.case(args)
+            command = replay_selection.case
         case ["faults", *args]:
-            return check_mutants.faults(args)
+            command = check_mutants.faults
         case ["vectors", *args]:
-            return adjusted_vectors_run.run_vectors(args)
+            command = adjusted_vectors_run.run_vectors
         case _:
             return dispatch_installed(arguments)
+    action, *_ = arguments
+    with measured(f"run {action}", args):
+        return command(args)
 
 
 def dispatch_installed(arguments: ReadableSequence[str]) -> int:
@@ -66,7 +70,9 @@ def dispatch_installed(arguments: ReadableSequence[str]) -> int:
     def invoke(environment: ReadableMapping[str, str]) -> int:
         return command(args, environment=environment)
 
-    return replay_data.supplied(invoke)
+    action, *_ = arguments
+    with measured(f"run {action}", args):
+        return replay_data.supplied(invoke)
 
 
 def main() -> int:

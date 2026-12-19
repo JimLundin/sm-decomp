@@ -36,7 +36,12 @@ from std.schema import TomlValue
 
 from sm_tools.ci.core.replay_selection import BASELINE, INDEX, played_window
 from sm_tools.ci.shell.replay_data import check_cache, supplied
-from sm_tools.core.engine_runner import BuildError, CargoTarget, failed_line
+from sm_tools.core.engine_runner import (
+    BuildError,
+    CargoTarget,
+    failed_line,
+    timing,
+)
 from sm_tools.faults.core.check_mutants import (
     ADAPTERS,
     BEHAVIOURS,
@@ -63,7 +68,6 @@ from sm_tools.faults.core.check_mutants import (
     rule_coverage,
     scenarios,
     source_path,
-    timing,
     validate_anchors,
     validate_coverage,
 )

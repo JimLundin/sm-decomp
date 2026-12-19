@@ -212,9 +212,12 @@ def replay(
         "CARGO_TARGET_DIR": str(root / "build"),
         **(overrides or FrozenOrderedDict()),
     })
-    return run(
-        executable, "-c", CONSOLE, *arguments, cwd=str(root), env=environment
+    entry = (
+        ("-m", "sm_tools.commands.run")
+        if "--raw" in arguments
+        else ("-c", CONSOLE)
     )
+    return run(executable, *entry, *arguments, cwd=str(root), env=environment)
 
 
 def calls(log: Path) -> Iterator[FrozenList[str]]:
@@ -513,6 +516,9 @@ def test_raw_case_uses_explicit_sources_without_the_reviewed_baseline(
     ))
     done = replay(tmp_path, "case", CASE, "--raw", *options)
     assert done.returncode == 0, done.stderr
+    assert "TIMING run case seconds=" in done.stderr
+    assert "TIMING" not in done.stdout
+    assert "TIMING" not in (tmp_path / "run.toml").read_text(encoding="utf-8")
     (command,) = calls(log)
     *head, flag, _ = command
     assert FrozenList(head) == (
