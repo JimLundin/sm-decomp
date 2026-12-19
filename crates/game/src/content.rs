@@ -75,8 +75,7 @@ impl Content {
             )
             .map_err(ImportFault::Loader)?,
             owner_sets: loader::owner_sets().map_err(ImportFault::Loader)?,
-            ceres_colours: loader::ceres_colours(&assets.rooms.actors)
-                .map_err(ImportFault::Loader)?,
+            ceres_colours: loader::ceres_colours(&assets.rooms.actors),
             rooms: assets.rooms.clone(),
             hud: intake.hud,
             opening_hud: match intake.opening_hud {

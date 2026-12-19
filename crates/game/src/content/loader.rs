@@ -6,6 +6,7 @@ use actors::{ActorFamily, PopulationEntry, Species};
 use data::assets::Rooms;
 use data::assets::actors::{Actors, FLYBY_TILE_ROW, GETAWAY_WALLS_TILE_ROW, SpriteRow};
 use data::assets::intro::RoomCells as IntroRooms;
+use data::assets::samus::palettes::SamusPalettes;
 use data::assets::world::{self, Door};
 use data::level::slope::{Shape, Slopes};
 use data::level::{BlockKind, ScrollArea};
@@ -13,8 +14,7 @@ use data::plm::{PlmKind, PlmPopulation};
 use data::room::RoomKey;
 use enum_map::{Enum, EnumMap, enum_map};
 use render::{
-    ActorOwner, ActorSet, ColourOwner, OwnerSets, RowColours, SeenColours, SpriteSet, TileColours,
-    TileSet,
+    ActorOwner, ActorSet, ColourOwner, OwnerSets, SeenColours, SpriteSet, TileColours, TileSet,
 };
 use rooms::loader::{
     BeamColours, ConditionalVersion, DoorwayPlan, EachSuitColours, FlashbackRooms, HazePlacement,
@@ -27,7 +27,7 @@ use tilemap::{
     ScreenChange, ScreensAtStart, SlopeShape, SlopeShapes, SurfaceDepth,
 };
 use types::room_cell::{DoorPlace, ShapeNumber, SlopeMark};
-use types::{Beam, Cell, Pair};
+use types::{Cell, Pair};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ContentFault {
@@ -85,9 +85,9 @@ pub fn loader_content(
             .actors
             .species
             .iter()
-            .filter_map(|species| Some((Species(species.id.0), seen(&species.palette?).ok()?)))
+            .filter_map(|species| Some((Species(species.id.0), species.palette?.seen())))
             .collect(),
-        her: her_colours(rooms)?,
+        her: her_colours(&rooms.samus, &rooms.actors),
         slope_shapes,
         flashbacks,
     })
@@ -137,15 +137,16 @@ fn actor_number(row: SpriteRow) -> ActorOwner {
     ActorOwner(u16::from(row.get()))
 }
 
-pub fn ceres_colours(actors: &Actors) -> Result<PopulationColourSets, ContentFault> {
-    Ok(PopulationColourSets {
+#[must_use]
+pub fn ceres_colours(actors: &Actors) -> PopulationColourSets {
+    PopulationColourSets {
         doors: EnumMap::from_array([
             SeenColours(actors.ceres_doors.calm),
             SeenColours(actors.ceres_doors.escape),
         ]),
         ridley_room: RidleyRoomColours {
-            baby: seen(&actors.ceres_ridley.baby)?,
-            his_door: seen(&actors.ceres_ridley.door)?,
+            baby: actors.ceres_ridley.baby.seen(),
+            his_door: actors.ceres_ridley.door.seen(),
         },
         owners: CeresOwners {
             doors: actor_number(SpriteRow::CERES_DOORS),
@@ -156,15 +157,7 @@ pub fn ceres_colours(actors: &Actors) -> Result<PopulationColourSets, ContentFau
             flyby: CeresExtraOwner::Flyby.number(),
             wall_tiles: CeresExtraOwner::WallTiles.number(),
         },
-    })
-}
-
-fn seen(row: &RowColours) -> Result<SeenColours, ContentFault> {
-    row.0
-        .get(1..)
-        .and_then(|seen| seen.try_into().ok())
-        .map(SeenColours)
-        .ok_or(ContentFault::SpriteRow)
+    }
 }
 
 pub fn flashback_rooms(intro: &IntroRooms) -> Result<FlashbackRooms, ContentFault> {
@@ -221,30 +214,24 @@ fn tilesets(rooms: &Rooms) -> BTreeMap<TilesetId, Tileset> {
         .collect()
 }
 
-fn her_colours(rooms: &Rooms) -> Result<HerColours, ContentFault> {
-    let samus = &rooms.samus;
-    let mut beams = Vec::new();
-    for beam in &samus.beams {
-        let colours = seen(&beam.palette)?;
-        for charge in [false, true] {
-            let mut switched_on = beam.beams;
-            switched_on[Beam::Charge] = charge;
-            beams.push(BeamColours {
-                switched_on,
-                colours,
-            });
-        }
-    }
-    Ok(HerColours {
-        beams,
+fn her_colours(samus: &SamusPalettes, actors: &Actors) -> HerColours {
+    HerColours {
+        beams: samus
+            .beams
+            .iter()
+            .map(|beam| BeamColours {
+                switched_on: BeamColours::palette_key(beam.beams),
+                colours: beam.palette.seen(),
+            })
+            .collect(),
         suits: EachSuitColours {
-            power: seen(&samus.suits.power)?,
-            varia: seen(&samus.suits.varia)?,
-            gravity: seen(&samus.suits.gravity)?,
+            power: samus.suits.power.seen(),
+            varia: samus.suits.varia.seen(),
+            gravity: samus.suits.gravity.seen(),
         },
-        flashing: seen(&rooms.actors.flash)?,
-        common: seen(&rooms.actors.common)?,
-    })
+        flashing: actors.flash.seen(),
+        common: actors.common.seen(),
+    }
 }
 
 fn room_plan(
@@ -532,3 +519,6 @@ pub fn resolved_slope(
         .map(Some)
         .map_err(|_| ContentFault::Slope)
 }
+
+#[cfg(test)]
+mod tests;

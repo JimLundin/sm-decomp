@@ -161,14 +161,21 @@ impl RoomPlan {
     }
 }
 
+impl BeamColours {
+    #[must_use]
+    pub fn palette_key(mut switched_on: Set<Beam>) -> Set<Beam> {
+        switched_on[Beam::Charge] = false;
+        switched_on
+    }
+}
+
 impl HerColours {
     #[must_use]
     pub fn beam(&self, switched_on: &Set<Beam>) -> Option<&SeenColours> {
-        let mut charge_aside = *switched_on;
-        charge_aside[Beam::Charge] = false;
+        let key = BeamColours::palette_key(*switched_on);
         self.beams
             .iter()
-            .find(|beam| beam.switched_on == charge_aside)
+            .find(|beam| beam.switched_on == key)
             .map(|beam| &beam.colours)
     }
 }

@@ -162,10 +162,9 @@ pub(super) fn publish_suit_colours(
     let Some(colours) = her.colours else {
         return Ok(());
     };
-    let [_, seen @ ..] = &colours.0;
     palette
         .current
-        .lay(sets, render::ColourOwner::Suit, seen)
+        .lay(sets, render::ColourOwner::Suit, &colours.seen().0)
         .map_err(|_| Fault::Suit)
 }
 
