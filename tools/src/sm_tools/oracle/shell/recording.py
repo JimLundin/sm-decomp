@@ -2,10 +2,10 @@ import tarfile
 from os import environ
 from pathlib import Path
 from shutil import which
-from subprocess import DEVNULL
+from subprocess import DEVNULL, PIPE
 from sys import stdout
 from tempfile import mkdtemp
-from typing import BinaryIO, Final, Literal, NotRequired, TypedDict, final
+from typing import Final, Literal, NotRequired, TypedDict, final
 
 from std.collections import (
     FrozenList,
@@ -218,16 +218,17 @@ def capture(
     *,
     temp: Path,
     row: str,
-    log: BinaryIO | None = None,
-) -> None:
+    words: str | None = None,
+) -> str:
     lsnes = which(environ.get("SM_LSNES") or "lsnes")
     if lsnes is None:
         message = "Install lsnes rr2-beta23 or set SM_LSNES"
         raise ValueError(message)
     prefix = () if environ.get("DISPLAY") else ("xvfb-run", "-a")
+    watch = ("--watch-words", words) if words is not None else ()
     result = foreground(
-        (*prefix, *command),
-        stdout=log if log is not None else DEVNULL,
+        (*prefix, *command, *watch),
+        stdout=PIPE if words is not None else DEVNULL,
         stderr=DEVNULL,
         check=False,
         env=FrozenOrderedDict((
@@ -248,6 +249,7 @@ def capture(
                 reason = f"capture failed (exit {status})"
         message = f"{row}: {reason}"
         raise ValueError(message)
+    return result.stdout or ""
 
 
 @final
@@ -274,23 +276,32 @@ class Segment:
     def cache(self) -> Path:
         return self.folder / "cache"
 
-    def record(self, *, lock: Path, bundle: Path, temp: Path, row: str) -> None:
+    def record(
+        self,
+        *,
+        bundle: Path,
+        temp: Path,
+        watches: str | None = None,
+        words: str | None = None,
+    ) -> str:
         command = corpus_command(
             FrozenList((str(self.tools / "oracle"),)),
             recording=Recording(
-                lock=str(lock),
+                lock=str(self.lock),
                 rom=str(self.data / "sm.smc"),
                 bundle=str(bundle),
             ),
             cache=str(self.cache),
-            row=row,
-            watches=file_task(
-                watch_sites, self.data / "cache" / row / "hits.txt"
+            row=self.row,
+            watches=watches
+            if watches is not None
+            else file_task(
+                watch_sites, self.data / "cache" / self.row / "hits.txt"
             ),
         )
-        _ = stdout.write(f"Recording {row} in {self.folder}\n")
+        _ = stdout.write(f"Recording {self.row} in {self.folder}\n")
         _ = stdout.flush()
-        capture(command, temp=temp, row=row)
+        return capture(command, temp=temp, row=self.row, words=words)
 
     def replay(
         self,

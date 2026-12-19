@@ -1,0 +1,41 @@
+movie = "any"
+source_row = "chain-any-0001-DF45"
+source_first = 8538
+shoot_chord = ["Right", "X"]
+jump_button = "A"
+
+[window]
+first_cut = 8654
+jump_cut = 8655
+turn_cut = 8656
+spin_cut = 8662
+end_cut = 8718
+minimum_descent_pixels = 6
+
+[case]
+id = "movement/ceres-moonfall"
+description = "Moonwalk turn into an uncapped descent in the Ceres shaft."
+kind = "scoped"
+row = "ceres-moonfall"
+rules = ["samus-movement/Moonfall"]
+profile = "reference"
+responsibilities = ["movement"]
+content = "player-rom-import"
+inputs = "preceding-cut-movement-inputs"
+expectations = { provider = "pinned-record-cache", fields = ["movement.pose", "movement.position.y"], outputs = [] }
+checkpoints = true
+limits = ["Only ordinary movement runs. Preceding cuts supply its frame stimuli and animation boundary.", "Compare the pose and vertical position from the moonwalk input through the first six-pixel descent."]
+
+[[case.borrowed]]
+operation = "recorded-movement-animation"
+
+[[case.borrowed]]
+operation = "recorded-movement-frame"
+claim = "Movement carries its own state through the turn, starts the spin and accelerates under gravity."
+
+[baseline]
+id = "movement/ceres-moonfall"
+claim = "behaviour"
+expected = { status = "pass" }
+observation_sha256 = "1c3648a1a4704379807a2ebc2b397d2608fe969cb05b22d1083281f9737673d2"
+counts = { cuts = 64, fields = 128, outputs = 0, publications = 0, replies = 0, null_cuts = 6, null_fields = 68, restorations = 64, pending_boundaries = 0, pending_restorations = 0 }

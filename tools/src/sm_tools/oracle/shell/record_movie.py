@@ -174,7 +174,7 @@ def capture_movie(
         folder=folder,
     )
     with temporary_directory(parent=folder) as temp:
-        segment.record(lock=lock, bundle=folder, temp=temp, row=row)
+        _ = segment.record(bundle=folder, temp=temp)
     return segment
 
 
