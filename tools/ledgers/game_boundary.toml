@@ -38,7 +38,7 @@ decisions = 7
 decisions = 7
 
 ["crates/game/src/production/intro_missile_scope.rs"]
-decisions = 10
+decisions = 7
 
 ["crates/game/src/production/movement.rs"]
 decisions = 3
@@ -101,7 +101,7 @@ decisions = 16
 decisions = 25
 
 ["crates/game/src/production/played/front_end/intro_cannon.rs"]
-decisions = 4
+decisions = 2
 
 ["crates/game/src/production/played/front_end/intro_discovery.rs"]
 decisions = 6
@@ -224,7 +224,7 @@ decisions = 10
 decisions = 8
 
 ["crates/game/src/production/weapons.rs"]
-decisions = 36
+decisions = 28
 
 ["crates/game/src/production/world.rs"]
 decisions = 3

@@ -157,6 +157,11 @@ implicit solid outside the room. W1 has no byte or partial-cell address API. Pro
 for ContactContinuation is the integrator's W2 capability check; declaring this contract does
 not establish that the existing World supports it.
 
+A world with mutable reactions must give the turn an independent snapshot. Later visits in
+the same turn see earlier reactions. A refused edge cell or missile point ends the turn
+immediately and discards its world changes, shot state, costs and events together. Retrying
+starts from the last committed turn. A read-only world can share its terrain across attempts.
+
 ## Order that matters
 
 Draw list: her shots' pictures are rows of [the sprite draw list](sprite-draw-list.md), in
