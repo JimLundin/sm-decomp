@@ -7,9 +7,7 @@ use std::fmt::Debug;
 
 use enum_map::enum_map;
 
-use session::progress::{
-    Asked, Condition, EnteredRoom, Progress, RoomStates, Rules, Version, WholeEnergy,
-};
+use session::progress::{Asked, Condition, EnteredRoom, Progress, Rules, Version, WholeEnergy};
 use support::{Answers, Asks, Check, Named, State, Vector, VectorFile};
 use types::{Area, DoorwayId};
 
@@ -29,15 +27,11 @@ fn answer(asks: &Asks, progress: &Progress, area: Area, rules: &Rules) -> Answer
         area,
         entered_by: asks.entered_by.map(DoorwayId),
     };
-    let room_state = |conditional: Vec<Condition>| {
-        let states = RoomStates {
-            conditional: &conditional,
-        };
-        match states.choose(progress, room) {
+    let room_state =
+        |conditional: Vec<Condition>| match room.choose(progress, conditional.iter().copied()) {
             Version::Conditional(index) => index,
             Version::Default => conditional.len(),
-        }
-    };
+        };
     Answers {
         room_state: asks.room_states().map(room_state),
         percentage: if asks.percentage == support::AskFor::Read {

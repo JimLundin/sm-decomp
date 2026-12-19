@@ -1,38 +1,17 @@
-use actors::{FamiliesAnswer, Population};
-use camera::ViewPosition;
+use actors::{Population, PopulationReply};
 use effects::haze::HazeColour;
-use enum_map::Enum;
 use render::{Colour, ColourOwner, OwnerSets, Palette, Palettes};
-use serde::Deserialize;
 use session::progress::Progress;
 use shared_random::{RandomNumber, RandomSequence, advance_random, work_start_draw};
-use tilemap::{PackedSlopes, Places, RoomContent};
-use types::{Area, DoorwayId, Pair, Position};
 
-use crate::doors::{DoorCell, RoomLoadCompletion, RoomMusic};
+use crate::doors::{DoorRule, RoomLoadCompletion};
 use crate::landing_load::LoadPhase;
-use crate::loader::content::{HazePlacement, RoomPlan, TilePatchId, TilesetId, VersionSetup};
-use crate::loader::geometry::LoaderContent;
+use crate::loader::content::{
+    HazePlacement, RoomPlan, StartPlacePlan, TilePatchId, TilesetId, VersionPlan,
+};
+use crate::loader::geometry::{BuiltRoom, LoaderContent};
 use crate::loader::request::{RoomLoad, RoomLoadRefusal, RoomVersion};
 use crate::loader::resolve::{Chosen, RoomAndEntrance};
-use crate::shaft_entry::door::{RoomSetup, start_room_setup};
-use crate::shaft_entry::state::RoomView;
-use crate::shaft_entry::view::{affine_off, after_door_setup, split_ended};
-
-#[derive(Debug)]
-pub struct PlayRoom<'w> {
-    pub blocks: &'w mut tilemap::State,
-    pub blocks_content: &'w mut RoomContent,
-    pub packed_slopes: &'w mut PackedSlopes,
-    pub door_cells: &'w mut Vec<DoorCell>,
-    pub music: &'w mut RoomMusic,
-    pub view: &'w mut RoomView,
-    pub camera: &'w mut camera::Room,
-    pub map: &'w mut hud::Room,
-    pub area: &'w mut Area,
-    pub palettes: &'w mut Palettes,
-    pub random: &'w mut RandomSequence,
-}
 
 #[derive(Clone, Debug)]
 pub struct LoadTurn<'c> {
@@ -42,75 +21,50 @@ pub struct LoadTurn<'c> {
     pub run: &'c Progress,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Deserialize)]
-pub enum Belonging {
-    AnimatedTiles,
-    BlockPlaces,
-    ColourEffects,
-    LineEffects,
-    Projectiles,
-    Shots,
+#[derive(Debug)]
+pub struct RoomParts<'c> {
+    pub room: &'c RoomPlan,
+    pub plan: &'c VersionPlan,
+    pub geometry: &'c BuiltRoom,
+    pub door: Option<DoorRule>,
+    pub arrival: RoomArrival,
 }
-
-const GO_WITH_THE_REST: [Belonging; 5] = [
-    Belonging::AnimatedTiles,
-    Belonging::BlockPlaces,
-    Belonging::ColourEffects,
-    Belonging::Projectiles,
-    Belonging::Shots,
-];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum RoomLoadEvent {
-    LetGo(Belonging),
-    RoomBuilt(RoomVersion),
-    StartPlaced {
-        her: Position,
-        view: ViewPosition,
-    },
-    Uploads {
-        tileset: TilesetId,
-        patches: Vec<TilePatchId>,
-    },
-    SetUp(RoomSetup),
-    Haze(HazeColour),
-    CapBehindHer(DoorwayId),
-    Population(Population),
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct RoomLoadOutput {
-    pub events: Vec<RoomLoadEvent>,
+pub struct RoomArrival {
+    pub destination: RoomVersion,
+    pub place: Option<StartPlacePlan>,
+    pub tileset: TilesetId,
+    pub patches: Vec<TilePatchId>,
+    pub haze: Option<HazeColour>,
+    pub population: Population,
     pub completion: Option<RoomLoadCompletion>,
+    pub palettes: Palettes,
+    pub random: RandomSequence,
 }
 
-const HUD_MAP_ROW_SHIFT: i32 = 1;
-const BLOCKS_PER_SCREEN: u16 = 16;
-
-impl LoadTurn<'_> {
-    pub fn run(
+impl<'c> LoadTurn<'c> {
+    pub fn resolve<P>(
         &self,
-        room: &mut PlayRoom<'_>,
+        (palettes, mut random): (&Palettes, RandomSequence),
         haze_colour: HazeColour,
-        families: impl FnOnce(&Population) -> FamiliesAnswer,
-    ) -> Result<RoomLoadOutput, RoomLoadRefusal> {
+        families: impl FnOnce(&Population) -> Option<(P, PopulationReply)>,
+    ) -> Result<Option<(RoomParts<'c>, P)>, RoomLoadRefusal> {
         let entering = match self.load {
             RoomLoad::Passage { doorway, .. } => RoomAndEntrance::through(doorway, self.content)?,
             RoomLoad::Start {
                 request,
                 preface: LoadPhase::Ready,
             } => RoomAndEntrance::start(request, self.content)?,
-            RoomLoad::Start { .. } => return Ok(RoomLoadOutput::default()),
+            RoomLoad::Start { .. } => return Ok(None),
         };
         let chosen = entering.choose(self.content, self.owner_sets, self.run)?;
-        let before_families = self.colours_before_families(room.palettes, &chosen)?;
+        let before_families = self.colours_before_families(palettes, &chosen)?;
         let population = Population {
             entries: chosen.plan.population.clone(),
-            random: self.drawn_from(*room.random),
+            random: self.drawn_from(random),
         };
-        let FamiliesAnswer::Reply(reply) = families(&population) else {
-            return Err(RoomLoadRefusal::FamilyUnsupported);
-        };
+        let (placed, reply) = families(&population).ok_or(RoomLoadRefusal::FamilyUnsupported)?;
         let suit = self
             .content
             .her
@@ -123,20 +77,9 @@ impl LoadTurn<'_> {
             .chain([(ColourOwner::Suit, suit.0.as_slice())]);
         let target = self.with_colours_laid(&before_families.target, families_then_suit)?;
 
-        let haze = chosen.plan.haze;
-        let mut events = self.make_ready(room, &entering, &chosen);
-        if haze == HazePlacement::Place {
-            events.push(RoomLoadEvent::Haze(haze_colour));
+        for _ in 0..reply.draws {
+            advance_random(&mut random);
         }
-        if let RoomLoad::Passage { doorway, .. } = self.load {
-            events.push(RoomLoadEvent::CapBehindHer(doorway));
-        }
-        *room.palettes = Palettes {
-            current: before_families.current,
-            target,
-        };
-        step_random(room.random, reply.draws);
-        events.push(RoomLoadEvent::Population(population));
         let completion = match self.load {
             RoomLoad::Passage { doorway, .. } => Some(RoomLoadCompletion {
                 doorway,
@@ -144,7 +87,33 @@ impl LoadTurn<'_> {
             }),
             RoomLoad::Start { .. } => None,
         };
-        Ok(RoomLoadOutput { events, completion })
+        let arrival = RoomArrival {
+            destination: chosen.destination,
+            place: entering.place.copied(),
+            tileset: chosen.plan.tileset,
+            patches: chosen.plan.patches.clone(),
+            haze: match chosen.plan.haze {
+                HazePlacement::Place => Some(haze_colour),
+                HazePlacement::None => None,
+            },
+            population,
+            completion,
+            palettes: Palettes {
+                current: before_families.current,
+                target,
+            },
+            random,
+        };
+        Ok(Some((
+            RoomParts {
+                room: entering.room,
+                plan: chosen.plan,
+                geometry: chosen.built,
+                door: entering.doorway.map(|(_, door)| door.rule),
+                arrival,
+            },
+            placed,
+        )))
     }
 
     fn drawn_from(&self, mut random: RandomSequence) -> RandomNumber {
@@ -193,77 +162,5 @@ impl LoadTurn<'_> {
                 .map_err(RoomLoadRefusal::UnknownColourOwner)?;
         }
         Ok(laid)
-    }
-
-    fn make_ready(
-        &self,
-        room: &mut PlayRoom<'_>,
-        entering: &RoomAndEntrance<'_>,
-        chosen: &Chosen<'_>,
-    ) -> Vec<RoomLoadEvent> {
-        let mut events = Vec::new();
-        if let RoomLoad::Start { .. } = self.load {
-            *room.view = split_ended(*room.view);
-            events.push(RoomLoadEvent::LetGo(Belonging::LineEffects));
-        }
-        *room.view = affine_off(*room.view);
-        let plan = chosen.plan;
-        let built = chosen.built;
-        built.cells.clone_into(&mut room.blocks.cells);
-        room.blocks.start_screens(built.size, &plan.screens);
-        plan.blocks.clone_into(room.blocks_content);
-        plan.slopes.clone_into(room.packed_slopes);
-        built.door_cells.clone_into(room.door_cells);
-        plan.music.clone_into(room.music);
-        built.camera.clone_into(room.camera);
-        events.push(RoomLoadEvent::RoomBuilt(chosen.destination));
-        if let Some(place) = entering.place {
-            events.push(RoomLoadEvent::StartPlaced {
-                her: place.her,
-                view: place.view,
-            });
-        }
-        room.map_room(entering.room);
-        events.push(RoomLoadEvent::Uploads {
-            tileset: plan.tileset,
-            patches: plan.patches.clone(),
-        });
-
-        room.blocks.places = Places::default();
-        events.extend(GO_WITH_THE_REST.map(RoomLoadEvent::LetGo));
-        room.blocks.lay_placements(&plan.placements);
-        if let Some((_, entered)) = entering.doorway {
-            *room.view = after_door_setup(*room.view, entered.rule);
-        }
-        let setup = match plan.setup {
-            VersionSetup::Nothing => None,
-            VersionSetup::Shaft { version, door_top } => {
-                start_room_setup(version, door_top, &mut room.blocks.cells)
-            }
-        };
-        events.extend(setup.map(RoomLoadEvent::SetUp));
-        events
-    }
-}
-
-fn step_random(random: &mut RandomSequence, times: u16) {
-    for _ in 0..times {
-        advance_random(random);
-    }
-}
-
-impl PlayRoom<'_> {
-    fn map_room(&mut self, plan: &RoomPlan) {
-        *self.map = hud::Room {
-            cell: Pair {
-                x: plan.map_place.x,
-                y: plan.map_place.y.saturating_add(HUD_MAP_ROW_SHIFT),
-            },
-            blocks: Pair {
-                x: u16::from(plan.size.x).saturating_mul(BLOCKS_PER_SCREEN),
-                y: u16::from(plan.size.y).saturating_mul(BLOCKS_PER_SCREEN),
-            },
-        };
-        *self.area = plan.area;
     }
 }

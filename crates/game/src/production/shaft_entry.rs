@@ -148,17 +148,23 @@ impl State {
         self.placement = door::block_script_turn(self.placement);
     }
 
-    pub fn accept_setup(
-        &mut self,
-        event: &rooms::loader::RoomLoadEvent,
-    ) -> Result<(), super::room_loading::LoadFault> {
-        use rooms::loader::RoomLoadEvent;
-        if let RoomLoadEvent::SetUp(door::RoomSetup::Sealed(pending)) = event {
-            self.placement = *pending;
-        } else if let RoomLoadEvent::Haze(colour) = event {
-            self.haze = (*colour).try_into()?;
-        }
-        Ok(())
+    pub(super) fn loaded(
+        view: View,
+        packed_slopes: tilemap::PackedSlopes,
+        setup: Option<door::RoomSetup>,
+        haze: Option<HazeColour>,
+    ) -> Result<Self, super::room_loading::LoadFault> {
+        let placement = match setup {
+            Some(door::RoomSetup::Sealed(pending)) => pending,
+            Some(door::RoomSetup::Unchanged) | None => DoorPlacement::Absent,
+        };
+        Ok(Self {
+            packed_slopes,
+            placement,
+            haze: haze.map(Haze::try_from).transpose()?.unwrap_or_default(),
+            displayed: Mode7::default(),
+            view,
+        })
     }
 
     pub fn fetched(&mut self) -> Result<(), super::room_loading::LoadFault> {

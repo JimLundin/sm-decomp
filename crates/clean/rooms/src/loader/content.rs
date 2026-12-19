@@ -51,7 +51,7 @@ pub struct DoorwayPlan {
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct RoomPlan {
     pub area: Area,
-    pub map_place: hud::Place,
+    pub map_place: Pair<i32>,
     pub size: Pair<u8>,
     pub heights: Heights,
     pub versions: Vec<ConditionalVersion>,

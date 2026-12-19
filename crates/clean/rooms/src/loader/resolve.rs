@@ -1,6 +1,6 @@
 use actors::ActorFamily;
 use render::{ColourOwner, OwnerSets, SeenColours};
-use session::progress::{Condition, EnteredRoom, Progress, RoomStates, Version};
+use session::progress::{EnteredRoom, Progress, Version};
 use tilemap::Placement;
 use types::DoorwayId;
 
@@ -156,20 +156,14 @@ impl<'c> RoomAndEntrance<'c> {
     }
 
     fn version_the_run_chooses(&self, run: &Progress) -> Version {
-        let conditions: Vec<Condition> = self
-            .room
-            .versions
-            .iter()
-            .map(|version| version.condition)
-            .collect();
         let entered = EnteredRoom {
             area: self.room.area,
             entered_by: self.doorway.map(|(id, _)| id),
         };
-        RoomStates {
-            conditional: &conditions,
-        }
-        .choose(run, entered)
+        entered.choose(
+            run,
+            self.room.versions.iter().map(|version| version.condition),
+        )
     }
 
     pub fn choose(

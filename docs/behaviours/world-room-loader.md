@@ -55,10 +55,8 @@ the intro rooms and the landing load, whose load sequences become its rows (§5)
 - The carried run supplies version conditions and her switched-on beams and suit through
   `session::progress::Progress`.
 - The room setup supplies an `effects::haze::HazeColour` for versions that place haze.
-- What the families give back for the population, in the same turn: their answer, either their
-  reply, `actors::PopulationReply` (their own colours and how many numbers they drew from the shared
-  random sequence), or `Unsupported`. The answer is `actors::FamiliesAnswer` (`Reply` or
-  `Unsupported`) (§4).
+- Actor placement returns the new population and an `actors::PopulationReply` with its colours,
+  draw count and music requests. A missing answer means `FamilyUnsupported` (§4).
 
 **What it gives, each in the crate that receives it** (§4 states each exchange):
 - the blocks (`tilemap`): `tilemap::RoomCells`, `tilemap::RoomContent`,
@@ -650,7 +648,7 @@ Each is the receiving crate's type; this spec names it and does not restate it.
 | the haze | a room setup's `effects::haze::HazeColour` when it places a haze; no request otherwise | nothing |
 | the HUD | `hud::Room` and `types::Area` | nothing |
 | the run | `session::progress::EnteredRoom` | `session::progress::Version` |
-| `actors` | the population (`actors::Population`), whole and in order, with the number the families draw from (`RoomLoadPlacesActors`); its giving clears the old room's actors | the families' answer (`actors::FamiliesAnswer`): their reply (`actors::PopulationReply`), their colours, draw count and placement requests in population order; or `Unsupported` |
+| `actors` | the population (`actors::Population`), whole and in order, with the number the families draw from (`RoomLoadPlacesActors`); its giving clears the old room's actors | the placement and its `actors::PopulationReply` with colours, draw count and placement requests in population order, or no answer |
 | each belonging's owner | `LetGo(belonging)` | nothing |
 | the platform | the tileset and the starting tile patches to upload | nothing |
 
@@ -676,15 +674,15 @@ the placements.
   Ridley sets `Calm`, boss-ceres-ridley's `PopulationStage`), and an entry after him in the
   population reads that stage; the engine carries it into the run's station stage as it carries
   a frame's turns' results (boss-ceres-ridley §22.4). The loader holds no stage between turns.
-- The answer, one for the population, in the load's turn, `actors::FamiliesAnswer`:
-  `Reply(actors::PopulationReply)`, the families' own colours, each naming the owner whose set it
+- The families answer the population once during the turn. Their `actors::PopulationReply`
+  carries their colours, each naming the owner whose set it
   lays over (a `render::palette::ColourOwner`: its species', or one the family names, such as the
   Ceres doors' shared colours), how many numbers the families drew, and their placement
-  `sound::MusicRequest` values in the population's order; or `Unsupported`, when a family
-  refuses a population it can't show
+  `sound::MusicRequest` values in the population's order. An absent answer means a family
+  refused a population it can't show
   (boss-ceres-ridley's `PopulationUnsupported`). The loader lays a reply's colours
   (`RoomLoadColours`), steps the shared random number once per number drawn and hands the
-  requests to the passage in order. On `Unsupported` it gives `FamilyUnsupported` and
+  requests to the passage in order. With no reply it gives `FamilyUnsupported` and
   the turn changes nothing (`RoomLoadPlacesActors`).
 - `actors::population` owns admission. It reads the typed entries in order, places the
   station roster and admits [Shutters](actor-shutter.md) to their own slots. A refusal
@@ -820,6 +818,11 @@ hold the evidence.
 
 ## Source references
 
+- Starts and passages use the same [Play builder](../../crates/clean/play/src/entry.rs).
+  Rooms selects one version, validates the parts and asks for that population. Play builds
+  the room from those parts and the previous view and screens. Game installs it after
+  checking the [platform inputs](../../crates/game/src/production/played/passage.rs).
+  Refusal preserves the previous room.
 - `RoomLoadColours` uses `HerColours::beam` for the equipped key and `RowColours::seen` for
   its visible row. [Loader colours](../../crates/clean/rooms/src/loader/content.rs) and
   [render palette](../../crates/clean/render/src/palette.rs).

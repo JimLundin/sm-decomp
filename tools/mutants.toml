@@ -510,8 +510,8 @@ case = "chain-any-0003-DFD7/0-344"
 name = "played-room-entered-keeps-the-last"
 responsibility = "played"
 file = "crates/game/src/production/played/passage.rs"
-before = "room.id = destination.room;"
-after = "let _ = destination.room;"
+before = "self.room = loaded.room;"
+after = "self.room = Room { id: self.room.id, ..loaded.room };"
 case = "chain-any-0003-DFD7/0-2541"
 
 [[fault]]
@@ -655,8 +655,8 @@ name = "passage-population-music-dropped"
 rule = "world-doors/ArrivingMusic"
 responsibility = "doors"
 file = "crates/game/src/production/played/passage.rs"
-before = "completion: taken.completion.take(),"
-after = "completion: taken.completion.take().map(|mut completion| { completion.placement_music.clear(); completion }),"
+before = "completion: ready.loaded.arrival.completion.take(),"
+after = "completion: ready.loaded.arrival.completion.take().map(|mut completion| { completion.placement_music.clear(); completion }),"
 case = "doors/placement-music"
 
 [[fault]]

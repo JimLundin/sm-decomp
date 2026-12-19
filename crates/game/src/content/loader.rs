@@ -234,6 +234,25 @@ fn her_colours(samus: &SamusPalettes, actors: &Actors) -> HerColours {
     }
 }
 
+fn map_place(room: &world::Room) -> Pair<i32> {
+    Pair {
+        x: i32::from(room.place.x),
+        y: i32::from(room.place.y),
+    }
+}
+
+const fn room_size(room: &world::Room) -> Pair<u8> {
+    Pair {
+        x: room.size.width,
+        y: room.size.height,
+    }
+}
+
+#[must_use]
+pub fn room_map(room: &world::Room) -> hud::Room {
+    play::room_map(map_place(room), room_size(room))
+}
+
 fn room_plan(
     room: &world::Room,
     rooms: &Rooms,
@@ -257,14 +276,8 @@ fn room_plan(
         .collect::<Result<_, ContentFault>>()?;
     Ok(RoomPlan {
         area,
-        map_place: Pair {
-            x: i32::from(room.place.x),
-            y: i32::from(room.place.y),
-        },
-        size: Pair {
-            x: room.size.width,
-            y: room.size.height,
-        },
+        map_place: map_place(room),
+        size: room_size(room),
         heights: camera::Heights {
             while_not_rising: core::num::Wrapping(u16::from(room.scrollers.up)),
             while_rising: core::num::Wrapping(u16::from(room.scrollers.down)),

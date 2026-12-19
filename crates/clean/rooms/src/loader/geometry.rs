@@ -25,7 +25,7 @@ struct RoomGeometry {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct BuiltRoom {
+pub struct BuiltRoom {
     pub cells: RoomCells,
     pub size: ScreensSize,
     pub camera: camera::Room,

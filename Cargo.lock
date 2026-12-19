@@ -319,6 +319,7 @@ dependencies = [
 name = "play"
 version = "0.1.0"
 dependencies = [
+ "camera",
  "enum-map",
  "hud",
  "player",
@@ -330,6 +331,7 @@ dependencies = [
  "session",
  "shared_random",
  "sound",
+ "tilemap",
  "toml",
  "types",
  "vector_file",
@@ -417,6 +419,7 @@ dependencies = [
  "effects",
  "enum-map",
  "hud",
+ "play",
  "render",
  "serde",
  "session",

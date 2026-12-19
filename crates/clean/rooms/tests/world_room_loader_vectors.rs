@@ -7,25 +7,23 @@ use std::collections::BTreeMap;
 use actors::bosses::ridley::outcome::CeresDefeat;
 use actors::vent::VentMount;
 use actors::vent::puff::VentFacing;
-use actors::{
-    ActorFamily, ColourRun, FamiliesAnswer, Population, PopulationEntry, PopulationReply, Species,
-};
+use actors::{ActorFamily, ColourRun, Population, PopulationEntry, PopulationReply, Species};
 use camera::{Heights, ViewPosition};
 use effects::haze::HazeColour;
 use enum_map::EnumMap;
+use play::{Belonging, RoomEntry};
 use render::{
     ActorOwner, ActorSet, Colour, ColourOwner, OwnerSets, PALETTE_SLOTS, Palette, Palettes,
     ROW_COLOURS, RowColours, SeenColours, SpriteSet, TileColours, TileSet,
 };
-use rooms::doors::{DoorCell, DoorRule, Phase, RoomLoadCompletion, RoomMusic};
+use rooms::doors::{DoorRule, Phase, RoomLoadCompletion, RoomMusic};
 use rooms::intro_rooms::state::{CollisionGrid, DemoPad, GridSize, IntroActor, RoomStart};
 use rooms::landing_load::{Bytes, LoadPhase, Upload, UploadContent, UploadDestination};
 use rooms::loader::{
-    BeamColours, Belonging, ConditionalVersion, DoorwayPlan, EachSuitColours, Entrance,
-    FlashbackLoad, FlashbackLoadProgress, FlashbackRooms, HazePlacement, HerColours, LoadTurn,
-    LoaderContent, LoaderPlans, NamedPlace, PlayRoom, PopulationWorkStarts, RoomId, RoomLoad,
-    RoomLoadEvent, RoomLoadOutput, RoomPlan, RoomVersion, SpeciesRow, StartPlace, StartPlacePlan,
-    Tileset, TilesetId, VersionPlan, VersionSetup,
+    BeamColours, ConditionalVersion, DoorwayPlan, EachSuitColours, Entrance, FlashbackLoad,
+    FlashbackLoadProgress, FlashbackRooms, HazePlacement, HerColours, LoadTurn, LoaderContent,
+    LoaderPlans, NamedPlace, PopulationWorkStarts, RoomId, RoomLoad, RoomPlan, RoomVersion,
+    SpeciesRow, StartPlace, StartPlacePlan, Tileset, TilesetId, VersionPlan, VersionSetup,
 };
 use rooms::shaft_entry::door::{RoomSetup, ShaftVersion};
 use rooms::shaft_entry::state::{DoorPlacement, RoomView, ScreenLines, ViewSplit};
@@ -1091,9 +1089,6 @@ fn old_screens() -> Screens {
 
 struct Owners {
     blocks: tilemap::State,
-    blocks_content: RoomContent,
-    packed_slopes: PackedSlopes,
-    door_cells: Vec<DoorCell>,
     music: RoomMusic,
     view: RoomView,
     camera: camera::Room,
@@ -1103,24 +1098,6 @@ struct Owners {
     random: RandomSequence,
     intro_grid: CollisionGrid,
     intro_her: IntroActor,
-}
-
-impl Owners {
-    fn play_room(&mut self) -> PlayRoom<'_> {
-        PlayRoom {
-            blocks: &mut self.blocks,
-            blocks_content: &mut self.blocks_content,
-            packed_slopes: &mut self.packed_slopes,
-            door_cells: &mut self.door_cells,
-            music: &mut self.music,
-            view: &mut self.view,
-            camera: &mut self.camera,
-            map: &mut self.map,
-            area: &mut self.area,
-            palettes: &mut self.palettes,
-            random: &mut self.random,
-        }
-    }
 }
 
 fn owners() -> Owners {
@@ -1133,9 +1110,6 @@ fn owners() -> Owners {
             places,
             screens: old_screens(),
         },
-        blocks_content: no_blocks(),
-        packed_slopes: PackedSlopes(Vec::new()),
-        door_cells: Vec::new(),
         music: room_music(OLD, OLD),
         palettes: Palettes {
             current: old_palette(),
@@ -1217,7 +1191,12 @@ fn preface(name: &str) -> LoadPhase {
 #[derive(Default)]
 struct Seen {
     refused: Option<RoomLoadRefusal>,
-    events: Vec<RoomLoadEvent>,
+    destination: Option<RoomVersion>,
+    let_go: Set<Belonging>,
+    setup: Option<RoomSetup>,
+    cap_behind_her: Option<DoorwayId>,
+    haze: Option<HazeColour>,
+    population: Option<Population>,
     completion: Option<RoomLoadCompletion>,
 }
 
@@ -1261,12 +1240,7 @@ fn load_of(before: &Before) -> RoomLoad {
 }
 
 fn destination(outcome: &Outcome) -> Option<RoomVersion> {
-    outcome.seen.events.iter().find_map(|event| {
-        let RoomLoadEvent::RoomBuilt(destination) = event else {
-            return None;
-        };
-        Some(*destination)
-    })
+    outcome.seen.destination
 }
 
 fn plan_of(content: &LoaderContent, destination: Option<RoomVersion>) -> &VersionPlan {
@@ -1334,19 +1308,19 @@ fn glow_run(name: &str) -> Option<ColourRun> {
     })
 }
 
-fn families_answer(population: &Population, music: Vec<MusicRequest>) -> FamiliesAnswer {
+fn families_answer(population: &Population, music: Vec<MusicRequest>) -> Option<PopulationReply> {
     let mut draws = 0;
     let mut colours = Vec::new();
     for entry in &population.entries {
         let name = family_name(entry.family);
         match name {
-            "Wisp" => return FamiliesAnswer::Unsupported,
+            "Wisp" => return None,
             "Vent" => draws = u16::saturating_add(draws, 1),
             _ => {}
         }
         colours.extend(glow_run(name));
     }
-    FamiliesAnswer::Reply(PopulationReply {
+    Some(PopulationReply {
         colours,
         draws,
         music,
@@ -1381,24 +1355,44 @@ fn run(vector: &Vector, content: &LoaderContent) -> Outcome {
     };
     let music = placement_requests(before.family_placement_requests.as_deref());
     let haze_colour = rooms::ceres_setup::haze_colour(CeresDefeat::MainBoss.outcome(&run.defeated));
-    match turn.run(&mut outcome.owners.play_room(), haze_colour, |population| {
+    let owners = &mut outcome.owners;
+    let resolved = turn.resolve((&owners.palettes, owners.random), haze_colour, |population| {
         if let Some(reply) = family_reply {
             assert!(
                 matches!(population.entries.as_slice(), [entry] if entry.family == family("Drone")),
                 "{}: expected one Drone in the family request",
                 vector.id
             );
-            return FamiliesAnswer::Reply(PopulationReply {
+            return Some(((), PopulationReply {
                 colours: vec![reply],
                 draws: 0,
                 music,
-            });
+            }));
         }
-        families_answer(population, music)
-    }) {
-        Ok(RoomLoadOutput { events, completion }) => {
-            outcome.seen.events = events;
-            outcome.seen.completion = completion;
+        families_answer(population, music).map(|reply| ((), reply))
+    });
+    match resolved {
+        Ok(None) => {}
+        Ok(Some((parts, ()))) => {
+            let built = RoomEntry::build(parts, owners.blocks.screens.kinds, owners.view);
+            owners.blocks = built.blocks;
+            owners.music = built.music;
+            owners.view = built.view;
+            owners.camera = built.camera;
+            owners.map = built.map;
+            owners.area = built.area;
+            owners.palettes = built.arrival.palettes;
+            owners.random = built.arrival.random;
+            outcome.seen = Seen {
+                refused: None,
+                destination: Some(built.arrival.destination),
+                let_go: built.let_go,
+                setup: built.setup,
+                cap_behind_her: built.cap_behind_her,
+                haze: built.arrival.haze,
+                population: Some(built.arrival.population),
+                completion: built.arrival.completion,
+            };
         }
         Err(refusal) => outcome.seen.refused = Some(refusal),
     }
@@ -1623,15 +1617,6 @@ fn refused_name(refused: Option<RoomLoadRefusal>) -> String {
     name_of(&format!("{refusal:?}"))
 }
 
-fn let_go_now(outcome: &Outcome) -> impl Iterator<Item = Belonging> + '_ {
-    outcome.seen.events.iter().filter_map(|event| {
-        let RoomLoadEvent::LetGo(belonging) = event else {
-            return None;
-        };
-        Some(*belonging)
-    })
-}
-
 fn check_progress(after: &After, outcome: &Outcome, found: &mut Found) {
     let play = &outcome.owners;
     found.check(
@@ -1653,7 +1638,7 @@ fn check_progress(after: &After, outcome: &Outcome, found: &mut Found) {
         found.check(
             "let_go",
             format!("{:?}", members(expected.iter().copied())),
-            format!("{:?}", members(let_go_now(outcome))),
+            format!("{:?}", outcome.seen.let_go),
         );
     }
     if let Some(view) = &after.view {
@@ -1720,13 +1705,7 @@ fn check_layout(after: &After, outcome: &Outcome, content: &LoaderContent, found
 }
 
 fn door_placement(outcome: &Outcome) -> &'static str {
-    let setup = outcome.seen.events.iter().find_map(|event| {
-        let RoomLoadEvent::SetUp(setup) = event else {
-            return None;
-        };
-        Some(*setup)
-    });
-    match setup {
+    match outcome.seen.setup {
         Some(RoomSetup::Sealed(DoorPlacement::Pending(_))) => "Pending",
         Some(RoomSetup::Sealed(DoorPlacement::Absent)) => "Absent",
         Some(RoomSetup::Unchanged) | None => "None",
@@ -1763,11 +1742,7 @@ fn check_setup(after: &After, outcome: &Outcome, found: &mut Found) {
         found.check("door_placement", expected, door_placement(outcome));
     }
     if let Some(cap) = after.cap_placed {
-        let placed = outcome
-            .seen
-            .events
-            .iter()
-            .any(|event| matches!(event, RoomLoadEvent::CapBehindHer(_)));
+        let placed = outcome.seen.cap_behind_her.is_some();
         found.check("cap_placed", cap.to_string(), placed.to_string());
     }
     if let Some(map) = &after.map {
@@ -1787,17 +1762,7 @@ fn check_setup(after: &After, outcome: &Outcome, found: &mut Found) {
 }
 
 fn givings_now(outcome: &Outcome) -> Vec<&Population> {
-    outcome
-        .seen
-        .events
-        .iter()
-        .filter_map(|event| {
-            let RoomLoadEvent::Population(population) = event else {
-                return None;
-            };
-            Some(population)
-        })
-        .collect()
+    outcome.seen.population.iter().collect()
 }
 
 fn old_actors(givings: &[&Population]) -> &'static str {
@@ -1939,23 +1904,9 @@ fn check_palette_rows(rows: &PaletteRows, palettes: &Palettes, found: &mut Found
     }
 }
 
-fn haze_now(outcome: &Outcome) -> Vec<HazeColour> {
-    outcome
-        .seen
-        .events
-        .iter()
-        .filter_map(|event| {
-            let RoomLoadEvent::Haze(colour) = event else {
-                return None;
-            };
-            Some(*colour)
-        })
-        .collect()
-}
-
 fn check_haze(after: &After, outcome: &Outcome, found: &mut Found) {
     if let Some(record) = &after.haze {
-        let placed = haze_now(outcome);
+        let placed: Vec<_> = outcome.seen.haze.into_iter().collect();
         let expected: Vec<HazeColour> = record.expected().into_iter().collect();
         found.check("haze", format!("{expected:?}"), format!("{placed:?}"));
     }
@@ -2059,7 +2010,9 @@ fn a_start_waits_for_its_preface_before_checking_its_request() {
     vector.before.start = Some(NamedStart::Elsewhere);
     let waiting = run(&vector, &content);
     assert_eq!(waiting.seen.refused, None);
-    assert_eq!(waiting.seen.events, []);
+    assert!(waiting.seen.destination.is_none());
+    assert!(waiting.seen.population.is_none());
+    assert_eq!(waiting.seen.let_go, Set::default());
     assert!(waiting.seen.completion.is_none());
 
     vector.before.preface = Some("Ready".to_owned());

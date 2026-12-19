@@ -6,14 +6,14 @@ use crate::production::shaft_entry;
 use actors::population::placing::PlacedActor;
 use actors::population::roster::StationActors;
 use actors::population::stage::Stage;
-use actors::{FamiliesAnswer, PopulationPlacement, answer_population};
+use actors::{PopulationPlacement, answer_population};
 use player::PlayerReport;
 use render::Palettes;
 use rooms::doors::{
     Doors, Exports, FrameOfPlay, PassagePublication, PassageSounds, PassageTimer, PassageWork,
     RoomMusic, Scene,
 };
-use rooms::loader::{LoadTurn, PlayRoom, RoomId, RoomLoad, RoomLoadEvent, RoomVersion, TilesetId};
+use rooms::loader::{LoadTurn, RoomId, RoomLoad, TilesetId};
 use session::progress::Progress;
 use types::{Pair, Parts};
 
@@ -39,42 +39,6 @@ pub struct Room {
 pub struct RoomCheckpoint(Vec<u8>);
 
 impl Room {
-    #[must_use]
-    pub fn before_start(kinds: [types::ScreenKind; tilemap::SCREEN_COUNT]) -> Option<Self> {
-        let cell = types::room_cell::RoomCell {
-            kind: types::room_cell::CellKind::Air,
-            mark: types::room_cell::Mark::Number(0),
-            look: types::Look::default(),
-        };
-        Some(Self {
-            id: RoomId(0),
-            area: types::Area::Ceres,
-            entered_through: None,
-            tileset: None,
-            entry: shaft_entry::State::default(),
-            blocks: tilemap::State {
-                cells: tilemap::RoomCells::new(1, vec![cell])?,
-                places: tilemap::Places::default(),
-                screens: tilemap::Screens {
-                    size: tilemap::ScreensSize::new(1, 1)?,
-                    kinds,
-                },
-            },
-            content: crate::content::loader::exits([]),
-            enemies: Vec::new(),
-            camera: camera::Room::new(
-                vec![types::ScreenKind::Closed],
-                Pair { x: 1, y: 1 },
-                camera::Heights {
-                    while_not_rising: core::num::Wrapping(0),
-                    while_rising: core::num::Wrapping(0),
-                },
-            )
-            .ok()?,
-            music: NO_MUSIC_NAMED,
-        })
-    }
-
     pub fn checkpoint(&self) -> Result<RoomCheckpoint, canonical::EncodeError> {
         canonical::try_to_bytes(self).map(RoomCheckpoint)
     }
@@ -343,7 +307,7 @@ impl super::State {
         } else {
             None
         };
-        if let Some(tileset) = taken.and_then(|taken| taken.uploads) {
+        if let Some(tileset) = taken.map(|taken| taken.uploads) {
             self.publish_tileset(room_video, tileset, (content, display))?;
         } else {
             self.finish_shaft_background(
@@ -400,23 +364,19 @@ impl super::State {
         through: types::DoorwayId,
         (content, rules): (&Content, &Rules),
     ) -> Result<(), Fault> {
-        let mut palette = self.palette.clone();
-        let mut random = clock.random;
-        let taken = self.load_next_room(
-            (room_video, progress, super::RoomDisplay::Encode),
-            through,
-            (content, (&mut palette, &mut random)),
-        )?;
-        if random != clock.random {
+        let ready = self.next_room(through, (progress, content), (&self.palette, clock.random))?;
+        if ready.loaded.arrival.random != clock.random {
             return Err(Fault::FamiliesDrawAtSeed);
         }
         let mut enemies = super::station::Enemies::none(self.quake);
-        Self::queue_ridley_ribs(room_video, &enemies, content)?;
-        let ridley = taken
-            .placed
-            .as_ref()
-            .and_then(|placed| placed.ridley.clone());
-        self.quake = self.passage_quake(enemies.quake, (None, ridley.as_ref()), (content, rules));
+        let (taken, palette, _) =
+            self.passage
+                .install(ready, room_video, (content, super::RoomDisplay::Encode))?;
+        self.quake = self.passage_quake(
+            enemies.quake,
+            (None, taken.placed.ridley.as_ref()),
+            (content, rules),
+        );
         self.station.passed(&mut enemies, Some(taken));
         self.palette = palette;
         Ok(())
@@ -431,26 +391,32 @@ impl super::State {
             (&mut Palettes, &mut shared_random::RandomSequence),
         ),
     ) -> Result<Option<Taken>, Fault> {
-        play::passage_load_handoff(load, |doorway| {
-            let mut taken =
-                self.load_next_room((room_video, progress, display), doorway, (content, carry))?;
+        let (palette, random) = carry;
+        let ready = play::passage_load_handoff(load, |doorway| {
+            let mut ready = self.next_room(doorway, (progress, content), (palette, *random))?;
             Ok(play::LoadedPassageRoom {
-                completion: taken.completion.take(),
-                output: taken,
+                completion: ready.loaded.arrival.completion.take(),
+                output: ready,
             })
         })
-        .map_err(|refusal| refusal.fold(std::convert::identity, Fault::RoomLoadCompletion))
+        .map_err(|refusal| refusal.fold(std::convert::identity, Fault::RoomLoadCompletion))?;
+        let Some(ready) = ready else {
+            return Ok(None);
+        };
+        let (taken, colours, sequence) =
+            self.passage
+                .install(ready, room_video, (content, display))?;
+        *palette = colours;
+        *random = sequence;
+        Ok(Some(taken))
     }
 
-    pub(super) fn load_next_room(
-        &mut self,
-        (room_video, progress, display): (&mut RoomVideo, &Progress, super::RoomDisplay),
+    fn next_room(
+        &self,
         through: types::DoorwayId,
-        (content, carry): (
-            &Content,
-            (&mut Palettes, &mut shared_random::RandomSequence),
-        ),
-    ) -> Result<Taken, Fault> {
+        (progress, content): (&Progress, &Content),
+        carry: (&Palettes, shared_random::RandomSequence),
+    ) -> Result<PassageArrival, Fault> {
         let turn = LoadTurn {
             load: RoomLoad::Passage {
                 doorway: through,
@@ -460,115 +426,108 @@ impl super::State {
             owner_sets: &content.owner_sets,
             run: progress,
         };
-        let passage = &mut self.passage;
-        let mut enemy_tiles = None;
-        let taken = load(
+        let here = &self.passage.room;
+        let mut ready = load(
             &turn,
-            ((&mut passage.room, &mut passage.map_room), carry),
+            (here.blocks.screens.kinds, here.entry.view),
+            carry,
             (&content.ceres_colours, self.station.stage),
-            |room, destination| {
-                let version = room_loading::version(&content.rooms.world, destination)
-                    .ok_or(Fault::Load(LoadFault::Room(through)))?;
-                room.entry.fetched().map_err(Fault::Load)?;
-                super::room_video::show_affine(&mut room.entry);
-                enemy_tiles = Some(&version.door_enemy_tiles);
-                Ok(())
-            },
         )?;
-        passage.room.entered_through = Some(through);
-        let enemy_tiles = enemy_tiles.ok_or(Fault::Load(LoadFault::Room(through)))?;
-        room_video.room_loaded(enemy_tiles.clone());
-        if taken.shaft_placement.is_some() {
+        let version = room_loading::version(&content.rooms.world, ready.arrival.destination)
+            .ok_or(Fault::Load(LoadFault::Room(through)))?;
+        ready.room.entry.displayed = here.entry.displayed;
+        ready.room.entry.fetched().map_err(Fault::Load)?;
+        super::room_video::show_affine(&mut ready.room.entry);
+        ready.room.tileset = here.tileset;
+        Ok(PassageArrival {
+            loaded: ready,
+            enemy_tiles: version.door_enemy_tiles.clone(),
+        })
+    }
+}
+
+struct PassageArrival {
+    loaded: LoadedRoom,
+    enemy_tiles: Vec<data::assets::actors::DoorEnemyTiles>,
+}
+
+impl State {
+    fn install(
+        &mut self,
+        ready: PassageArrival,
+        room_video: &mut RoomVideo,
+        (content, display): (&Content, super::RoomDisplay),
+    ) -> Result<(Taken, Palettes, shared_random::RandomSequence), Fault> {
+        let loaded = ready.loaded;
+        let placed = Placed::build(loaded.placing, &loaded.room.entry.view)?;
+        if placed.shaft_placement.is_some() {
             let art = &content.graphics.as_deref().ok_or(Fault::Escape)?.shaft;
             super::room_video::ShaftOverlay::install(&mut room_video.video, art, display)
                 .ok_or(Fault::Escape)?;
         }
-        Ok(taken)
+        room_video.room_loaded(ready.enemy_tiles);
+        self.room = loaded.room;
+        self.map_room = loaded.map;
+        let taken = Taken {
+            placed,
+            uploads: loaded.arrival.tileset,
+        };
+        Ok((taken, loaded.arrival.palettes, loaded.arrival.random))
     }
 }
 
-type LoadOwners<'a> = (
-    (&'a mut Room, &'a mut hud::Room),
-    (&'a mut Palettes, &'a mut shared_random::RandomSequence),
-);
+pub struct LoadedRoom {
+    pub room: Room,
+    pub(super) map: hud::Room,
+    pub(super) arrival: rooms::loader::RoomArrival,
+    pub(super) placing: PopulationPlacement,
+}
 
 pub fn load(
     turn: &LoadTurn<'_>,
-    ((room, map), (palette, random)): LoadOwners<'_>,
+    (screens, mut view): (
+        [types::ScreenKind; tilemap::SCREEN_COUNT],
+        shaft_entry::View,
+    ),
+    carry: (&Palettes, shared_random::RandomSequence),
     (ceres_colours, stage): (&actors::population::placing::PopulationColourSets, Stage),
-    set_up: impl FnOnce(&mut Room, RoomVersion) -> Result<(), Fault>,
-) -> Result<Taken, Fault> {
+) -> Result<LoadedRoom, Fault> {
     let station = super::station::progress_at(stage, turn.run);
-    let mut placing = None;
-    let mut door_cells = Vec::new();
-    let output = turn
-        .run(
-            &mut PlayRoom {
-                blocks: &mut room.blocks,
-                blocks_content: &mut room.content,
-                packed_slopes: &mut room.entry.packed_slopes,
-                door_cells: &mut door_cells,
-                music: &mut room.music,
-                view: &mut room.entry.view.room,
-                camera: &mut room.camera,
-                map,
-                area: &mut room.area,
-                palettes: palette,
-                random,
-            },
+    let (parts, placing) = turn
+        .resolve(
+            carry,
             rooms::ceres_setup::haze_colour(station.ridley),
-            |population| {
-                let Some((placement, reply)) =
-                    answer_population(population, station, ceres_colours)
-                else {
-                    return FamiliesAnswer::Unsupported;
-                };
-                placing = Some(placement);
-                FamiliesAnswer::Reply(reply)
-            },
+            |population| answer_population(population, station, ceres_colours),
         )
-        .map_err(Fault::RoomLoad)?;
-    let mut taken = Taken {
-        completion: output.completion,
-        ..Taken::default()
-    };
-    for event in output.events {
-        match event {
-            RoomLoadEvent::RoomBuilt(destination) => {
-                room.id = destination.room;
-                room.enemies = Vec::new();
-                room.entry.placement = rooms::shaft_entry::state::DoorPlacement::Absent;
-                room.entry.haze = shaft_entry::Haze::Absent;
-                taken.version = Some(destination);
-            }
-            RoomLoadEvent::Uploads { tileset, .. } => {
-                taken.uploads = Some(tileset);
-            }
-            event @ (RoomLoadEvent::SetUp(_) | RoomLoadEvent::Haze(_)) => {
-                room.entry.accept_setup(&event).map_err(Fault::Load)?;
-            }
-            RoomLoadEvent::LetGo(_)
-            | RoomLoadEvent::StartPlaced { .. }
-            | RoomLoadEvent::CapBehindHer(_)
-            | RoomLoadEvent::Population(_) => {}
-        }
-    }
-    if let Some(destination) = taken.version {
-        set_up(room, destination)?;
-    }
-    if let Some(placing) = placing {
-        taken.placing(placing, &room.entry.view)?;
-    }
-    Ok(taken)
+        .map_err(Fault::RoomLoad)?
+        .ok_or(Fault::NewGame)?;
+    let built = play::RoomEntry::build(parts, screens, view.room);
+    let arrival = built.arrival;
+    view.room = built.view;
+    let entry = shaft_entry::State::loaded(view, built.slopes, built.setup, arrival.haze)
+        .map_err(Fault::Load)?;
+    Ok(LoadedRoom {
+        room: Room {
+            id: arrival.destination.room,
+            area: built.area,
+            entered_through: arrival.completion.as_ref().map(|load| load.doorway),
+            tileset: Some(arrival.tileset),
+            entry,
+            blocks: built.blocks,
+            content: built.content,
+            enemies: Vec::new(),
+            camera: built.camera,
+            music: built.music,
+        },
+        map: built.map,
+        arrival,
+        placing,
+    })
 }
 
-#[derive(Default)]
-pub struct Taken {
-    pub(super) version: Option<RoomVersion>,
-    pub uploads: Option<TilesetId>,
-    pub(super) placed: Option<Placed>,
-    completion: Option<rooms::doors::RoomLoadCompletion>,
-    pub(super) shaft_placement: Option<actors::shaft::overlay::OverlayPlacement>,
+pub(super) struct Taken {
+    pub(super) placed: Placed,
+    uploads: TilesetId,
 }
 
 pub(super) fn write_jump_history(
@@ -583,6 +542,7 @@ pub(super) fn write_jump_history(
 }
 
 pub(super) struct Placed {
+    pub(super) shaft_placement: Option<actors::shaft::overlay::OverlayPlacement>,
     pub(super) actors: StationActors,
     pub(super) supplementary: actors::SupplementaryActors,
     pub(super) station: actors::population::roster::StationProgress,
@@ -591,13 +551,13 @@ pub(super) struct Placed {
     pub(super) shaft: Option<super::shaft::EscapeShaft>,
 }
 
-impl Taken {
-    fn placing(
-        &mut self,
+impl Placed {
+    pub(super) fn build(
         placing: PopulationPlacement,
         view: &shaft_entry::View,
-    ) -> Result<(), Fault> {
-        let mut placed = Placed {
+    ) -> Result<Self, Fault> {
+        let mut placed = Self {
+            shaft_placement: None,
             actors: placing.actors,
             supplementary: placing.supplementary,
             station: placing.station,
@@ -622,10 +582,9 @@ impl Taken {
                 placement.overlay,
                 mounted,
             )?);
-            self.shaft_placement = Some(placement);
+            placed.shaft_placement = Some(placement);
         }
-        self.placed = Some(placed);
-        Ok(())
+        Ok(placed)
     }
 }
 

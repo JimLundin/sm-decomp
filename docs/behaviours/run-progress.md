@@ -490,7 +490,7 @@ percentage (`ItemPercentage`).
   - `Tanks` (`Report::Taken`)
   - `ZebetitesCounted` (`Report::ZebetiteDestroyed`)
 - [src/progress/room_states.rs](../../crates/clean/session/src/progress/room_states.rs)
-  - `RoomStates` (`Condition`, module, `RoomStates`, `RoomStates<'_>::choose`)
+  - `RoomStates` (`Condition`, `EnteredRoom::choose`)
 - [src/progress/rules.rs](../../crates/clean/session/src/progress/rules.rs)
   - `ItemPercentage` (`Rules::divisors`, `Rules::reference`)
   - `TakingBeams` (`Rules::reference`, `Rules::switches_off`)
