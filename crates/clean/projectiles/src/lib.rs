@@ -46,7 +46,6 @@ const MISSILE_SPACING: u16 = 10;
 const MISSILE_PROTECTION: u16 = 20;
 const MISSILE_LAUNCH_BASE: u16 = 256;
 const LEFT_SPEED_GAIN: i16 = 80;
-const BURST_COOLDOWN_CAP: u16 = 20;
 const EXHAUST_INTERVAL: u16 = 4;
 const VISIBLE_SCREEN_END: u16 = 256;
 
@@ -96,16 +95,11 @@ impl ShotBody {
     }
 }
 pub fn update_spacing(cooldown: &mut FrameWord, mode: UpdateMode, clock: CannonClock) {
-    if mode == UpdateMode::ShotsOnly {
-        return;
+    match (mode, clock) {
+        (UpdateMode::ShotsOnly, _) => (),
+        (UpdateMode::CannonAndShots, CannonClock::Running) => cooldown.run_down_cooldown(),
+        (UpdateMode::CannonAndShots, CannonClock::Stopped) => *cooldown = FrameWord(FROZEN_HOLD),
     }
-    cooldown.0 = if !clock.running() {
-        FROZEN_HOLD
-    } else if cooldown.0.cast_signed() > 0 {
-        cooldown.0.wrapping_sub(1)
-    } else {
-        0
-    };
 }
 #[must_use]
 pub fn cannon_origin(input: &CannonInput) -> Option<(Heading, SamusCentre)> {
@@ -200,7 +194,7 @@ pub fn prepare_shot(
     }
     let slot = reserve_shot(state);
     let Some((heading, centre)) = cannon_origin(input) else {
-        state.count.0 = state.count.0.wrapping_sub(1);
+        state.count.cancel_reservation();
         return None;
     };
     let body = prepared_body(&state.slots[slot], heading, centre, content);
@@ -267,12 +261,12 @@ fn first_radius(clips: &ClipLibrary, clip: &ClipId) -> Pair<Radius> {
     frame.radius
 }
 fn reserve_shot(state: &mut State) -> ShotSlot {
-    state.count.0 = state.count.0.wrapping_add(1);
+    state.count.record_shot();
     state.cooldown = FrameWord(1);
     first_zero_damage_slot(state).unwrap_or(ShotSlot::Slot4)
 }
 const fn cannon_available(state: &State) -> bool {
-    state.count.0.wrapping_sub(SLOT_COUNT).cast_signed() < 0 && state.cooldown.0 & LOW_BYTE == 0
+    state.count.below_limit(SLOT_COUNT) && state.cooldown.cooldown_ready()
 }
 fn first_zero_damage_slot(state: &State) -> Option<ShotSlot> {
     state
@@ -392,8 +386,7 @@ pub fn burst(shot: &mut ShotState, slot: ShotSlot, impact_clip: &ClipId, events:
     events.push(Event::ImpactSound(slot));
 }
 pub fn update_trail(body: &mut ShotBody, slot: ShotSlot, rules: Rules, events: &mut Vec<Event>) {
-    body.trail.0 = body.trail.0.wrapping_sub(1);
-    if body.trail.0 != 0 {
+    if !body.trail.tick_to_zero() {
         return;
     }
     body.trail = rules.trail_interval;
@@ -425,17 +418,11 @@ pub fn remove_shot(shot: &mut ShotState, count: &mut ShotCount) {
             y: PixelFraction(0),
         },
     };
-    let decremented = count.0.wrapping_sub(1);
-    count.0 = if decremented.cast_signed() < 0 {
-        0
-    } else {
-        decremented
-    };
+    count.end_shot();
 }
 #[must_use]
 pub fn update_clip(body: &mut ShotBody, clips: &ClipLibrary) -> bool {
-    body.remaining_hold.0 = body.remaining_hold.0.wrapping_sub(1);
-    if body.remaining_hold.0 != 0 {
+    if !body.remaining_hold.tick_to_zero() {
         return false;
     }
     let Some(clip) = clips.get(&body.clip) else {
@@ -636,7 +623,7 @@ impl<'a, W: World> UpdatePass<'a, W> {
             body: missile_body(heading, origin, missile),
             consumed: ShotConsumption::Available,
         };
-        state.count.0 = state.count.0.wrapping_add(1);
+        state.count.record_shot();
         state.cooldown = FrameWord(MISSILE_SPACING);
         self.events.push(Event::MissileDebit);
         self.events
@@ -703,15 +690,7 @@ pub fn missile_burst(shot: &mut ShotState, cooldown: &mut FrameWord, impact_clip
     body.next_frame = ClipFrame::at(0);
     body.remaining_hold = FrameWord(1);
     *shot = ShotState::Impact { body: body.clone() };
-    if cooldown
-        .0
-        .wrapping_sub(BURST_COOLDOWN_CAP)
-        .wrapping_sub(1)
-        .cast_signed()
-        >= 0
-    {
-        *cooldown = FrameWord(BURST_COOLDOWN_CAP);
-    }
+    cooldown.cap_after_missile_burst();
     true
 }
 pub fn encounter_hit(state: &mut State, slot: ShotSlot, missile: &MissileContent) -> bool {
@@ -727,8 +706,7 @@ fn missile_exhaust(
     exhaust: &mut [ExhaustSlot; EXHAUST_POSITIONS],
     missile: &MissileContent,
 ) -> Option<Event> {
-    body.trail.0 = body.trail.0.wrapping_sub(1);
-    if body.trail.0 != 0 {
+    if !body.trail.tick_to_zero() {
         return None;
     }
     body.trail = FrameWord(EXHAUST_INTERVAL);
@@ -963,8 +941,7 @@ fn visit_puff(
     })
 }
 fn age_puff(puff: &mut ExhaustPuff, missile: &MissileContent) -> bool {
-    puff.remaining_hold.0 = puff.remaining_hold.0.wrapping_sub(1);
-    if puff.remaining_hold.0 != 0 {
+    if !puff.remaining_hold.tick_to_zero() {
         return false;
     }
     let Some(frame) = missile

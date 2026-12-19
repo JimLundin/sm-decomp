@@ -8,6 +8,8 @@ use types::supplies::{Ammo, Selectable};
 use types::weapons::UpdateMode;
 
 pub const EXHAUST_POSITIONS: usize = 18;
+const BURST_COOLDOWN_CAP: u16 = 20;
+const BURST_COOLDOWN_LIMIT: u16 = BURST_COOLDOWN_CAP + 1;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]
 pub enum ShotSlot {
@@ -60,6 +62,32 @@ impl Heading {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FrameWord(pub u16);
+impl FrameWord {
+    pub(crate) const fn tick_to_zero(&mut self) -> bool {
+        self.0 = self.0.wrapping_sub(1);
+        self.0 == 0
+    }
+
+    pub(crate) fn run_down_cooldown(&mut self) {
+        self.0 = self
+            .0
+            .cast_signed()
+            .saturating_sub(1)
+            .max(0)
+            .cast_unsigned();
+    }
+
+    pub(crate) const fn cooldown_ready(self) -> bool {
+        let [low, _] = self.0.to_le_bytes();
+        low == 0
+    }
+
+    pub(crate) const fn cap_after_missile_burst(&mut self) {
+        if !types::below(self.0, BURST_COOLDOWN_LIMIT) {
+            *self = Self(BURST_COOLDOWN_CAP);
+        }
+    }
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FixedPosition(pub u32);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -455,16 +483,13 @@ pub struct State {
 impl State {
     #[must_use]
     pub fn newly_created() -> Self {
-        Self::without_shots(EnumMap::from_fn(|_| Pair {
+        Self::reset(EnumMap::from_fn(|_| Pair {
             x: PixelFraction(0),
             y: PixelFraction(0),
         }))
     }
     #[must_use]
     pub fn reset(fractions: EnumMap<ShotSlot, Pair<PixelFraction>>) -> Self {
-        Self::without_shots(fractions)
-    }
-    fn without_shots(fractions: EnumMap<ShotSlot, Pair<PixelFraction>>) -> Self {
         Self {
             cooldown: FrameWord(0),
             count: ShotCount(0),

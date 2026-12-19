@@ -13,6 +13,25 @@ pub struct ProtectionFrames(pub u16);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ShotCount(pub u16);
 
+impl ShotCount {
+    #[must_use]
+    pub const fn below_limit(self, limit: u16) -> bool {
+        types::below(self.0, limit)
+    }
+
+    pub const fn record_shot(&mut self) {
+        self.0 = self.0.wrapping_add(1);
+    }
+
+    pub const fn cancel_reservation(&mut self) {
+        self.0 = self.0.wrapping_sub(1);
+    }
+
+    pub fn end_shot(&mut self) {
+        self.0 = self.0.wrapping_sub(1).cast_signed().max(0).cast_unsigned();
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DoorContact {
     Passable,

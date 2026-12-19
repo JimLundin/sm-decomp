@@ -463,33 +463,40 @@ encounter's burst request.
   - `FlyingBeam` (`Pair`)
 - [clean/types/src/weapons.rs](../../crates/clean/types/src/weapons.rs)
   - `ShotSpacing` (`UpdateMode`)
+- [clean/collision/src/lib.rs](../../crates/clean/collision/src/lib.rs)
+  - `EndingShot` (`ShotCount::end_shot`)
+  - `HoldingShoot` (`ShotCount`, `ShotCount::below_limit`, `ShotCount::cancel_reservation`,
+    `ShotCount::record_shot`)
+  - `MissileRelease` (`ShotCount::below_limit`, `ShotCount::record_shot`)
 - [src/domain.rs](../../crates/clean/projectiles/src/domain.rs)
   - `BeamPictures` (`Clip`, `ClipEnding`, `ClipFrame`, `ClipId`, `ClipLibrary`, `Frame`,
-    `FrameHold`, `PowerBeam`, `WeaponContent`, `WeaponContent::clips`)
-  - `BeamTrail` (`Event`, `TrailAppearanceId`)
+    `FrameHold`, `FrameWord::tick_to_zero`, `PowerBeam`, `WeaponContent`, `WeaponContent::clips`)
+  - `BeamTrail` (`Event`, `FrameWord::tick_to_zero`, `TrailAppearanceId`)
   - `BeamVisibility` (`DrawView`, `FlickerPhase`, `PictureId`, `PictureIntent`, `PictureIntents`,
     `ScreenCentre`, `ScreenOrigin`, `ShotSlot::even`, `ShotState::body`)
   - `CannonOrigin` (`CannonInput`, `Muzzle`, `MuzzleAim`, `Offset`, `SamusCentre`)
-  - `CinematicMissilePictures` (`ExhaustIntent`, `ExhaustPuff`, `IntroPictures`,
-    `IntroPresentation`)
+  - `CinematicMissilePictures` (`ExhaustIntent`, `ExhaustPuff`, `FrameWord::tick_to_zero`,
+    `IntroPictures`, `IntroPresentation`)
   - `EndingShot` (`ShotState`, `State`, `State::consume`)
   - `FlyingBeam` (`BeamSpeed`, `FixedPosition`, `Heading::axes`)
-  - `HoldingShoot` (`CannonInput`, `Damage`, `Event`, `PowerBeam`, `ShotBody`, `ShotCount`,
-    `ShotSlot`, `State`)
+  - `HoldingShoot` (`CannonInput`, `Damage`, `Event`, `FrameWord::cooldown_ready`, `PowerBeam`,
+    `ShotBody`, `ShotSlot`, `State`)
   - `InheritedMotion` (`Heading`, `Inheritance`, `MovementDistance`)
   - `LeavingView` (`ScreenOrigin`)
-  - `MissileBurst` (`MissileContent`, `ShotKind`)
+  - `MissileBurst` (`BURST_COOLDOWN_CAP`, `BURST_COOLDOWN_LIMIT`,
+    `FrameWord::cap_after_missile_burst`, `MissileContent`, `ShotKind`)
   - `MissileExhaust` (`EXHAUST_POSITIONS`, `Event::PuffRequest`, `ExhaustAppearance`,
-    `ExhaustFrame`, `ExhaustPuff`, `ExhaustSlot`, `MissileContent`, `State`)
-  - `MissileRelease` (`Event::ClearSelection`, `Event::MissileDebit`, `IntroFightUpdate`,
-    `MissileContent`, `MissileSupply`)
+    `ExhaustFrame`, `ExhaustPuff`, `ExhaustSlot`, `FrameWord::tick_to_zero`, `MissileContent`,
+    `State`)
+  - `MissileRelease` (`Event::ClearSelection`, `Event::MissileDebit`, `FrameWord::cooldown_ready`,
+    `IntroFightUpdate`, `MissileContent`, `MissileSupply`)
   - `MissileTravel` (`IntroFightUpdate`, `MissileCandidate`, `MissileLaunch`, `ShotKind`,
     `WeaponContent`, `World::contact_point`)
   - `MuzzleContact` (`PixelFraction`)
   - `NewlyCreated` (`State::newly_created`)
   - `ShotContact` (`Axis`, `Contact`, `ContactResponse`, `Event`, `Radius`, `RoomScreens`,
     `ShotSlot::DESCENDING`, `World`)
-  - `ShotSpacing` (`CannonClock`, `FrameWord`, `UpdateInput`)
+  - `ShotSpacing` (`CannonClock`, `FrameWord`, `FrameWord::run_down_cooldown`, `UpdateInput`)
 - [src/lib.rs](../../crates/clean/projectiles/src/lib.rs)
   - `BeamPictures` (`UpdatePass<'a, W>::clips`, `UpdatePass<'a, W>::update_slot`, `update_clip`)
   - `BeamTrail` (`Rules`, `UpdatePass<'a, W>::fly_beam`, `update_trail`)
@@ -505,8 +512,7 @@ encounter's burst request.
   - `InheritedMotion` (`inherited_motion`)
   - `LeavingView` (`UpdatePass<'a, W>::launch_beam`, `UpdatePass<'a, W>::update_slot`,
     `inside_view`, `remove_outside_lifetime_view`, `within_lifetime_view`)
-  - `MissileBurst` (`BURST_COOLDOWN_CAP`, `UpdatePass<'a, W>::fly_missile`, `encounter_hit`,
-    `missile_burst`)
+  - `MissileBurst` (`UpdatePass<'a, W>::fly_missile`, `encounter_hit`, `missile_burst`)
   - `MissileExhaust` (`EXHAUST_INTERVAL`, `UpdatePass<'a, W>::fly_missile`, `missile_exhaust`,
     `offset_word`, `place_puff`)
   - `MissileRelease` (`MISSILE_PROTECTION`, `MISSILE_SPACING`, module, `UpdatePass<'a,

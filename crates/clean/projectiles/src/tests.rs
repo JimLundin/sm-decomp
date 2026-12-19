@@ -2560,6 +2560,29 @@ fn ordinary_zero_content_hold_and_trail_interval() -> Result<(), String> {
 }
 
 #[test]
+fn restored_zero_exhaust_hold_wraps() -> Result<(), String> {
+    let mut state = empty_state();
+    let mut puff = ExhaustPuff {
+        position: Pair { x: 0, y: 0 },
+        appearance: TrailAppearanceId(PLUME.into()),
+        picture: Some(PictureId("Air1".into())),
+        next_frame: ClipFrame::at(1),
+        remaining_hold: FrameWord(0),
+    };
+    state.exhaust[0] = ExhaustSlot::Puff(puff.clone());
+    let mut state = roundtrip(&state)?;
+    let pictures = intro_pictures(
+        &mut state,
+        ScreenOrigin(Pair { x: 0, y: 0 }),
+        &missile_content(),
+    );
+    assert_eq!(pictures.exhaust[0].picture, PictureId("Air1".into()));
+    puff.remaining_hold = FrameWord(u16::MAX);
+    assert_eq!(state.exhaust[0], ExhaustSlot::Puff(puff));
+    Ok(())
+}
+
+#[test]
 fn beam_only_update_holds_a_missile() -> Result<(), String> {
     let mut s = empty_state();
     s.count = ShotCount(2);
