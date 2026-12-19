@@ -492,10 +492,8 @@ impl<'a, W: World> UpdatePass<'a, W> {
             let input = pass.input;
             update_spacing(&mut state.cooldown, input.mode, input.clock);
             match input.mode {
-                UpdateMode::CannonAndShots if input.clock.running() => {
-                    pass.fire_and_move(state, release)
-                }
-                UpdateMode::CannonAndShots => Ok(()),
+                UpdateMode::CannonAndShots if !input.clock.running() => Ok(()),
+                UpdateMode::CannonAndShots => pass.fire_and_move(state, release),
                 UpdateMode::ShotsOnly => pass.update_slots(state),
             }
         })

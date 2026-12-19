@@ -1556,11 +1556,12 @@ impl RefusingWorld {
     fn answer(&mut self, response: ContactResponse) -> Result<ContactResponse, RefusedAt> {
         let index = self.answers.len();
         self.answers.push(response);
-        if let Some(refuse_at) = self.refuse_at {
-            assert!(index <= refuse_at, "query after refusal");
-            if index == refuse_at {
-                return Err(RefusedAt(refuse_at));
-            }
+        assert!(
+            self.refuse_at.is_none_or(|at| index <= at),
+            "query after refusal"
+        );
+        if self.refuse_at == Some(index) {
+            return Err(RefusedAt(index));
         }
         Ok(response)
     }
