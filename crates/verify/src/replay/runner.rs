@@ -23,7 +23,6 @@ fn count(counter: &mut usize, amount: usize) -> Result<(), Outcome> {
 }
 
 pub(crate) struct CutReader<'a> {
-    pub(crate) case: &'a Case,
     pub(crate) inputs: &'a mut InputReader,
     pub(crate) expected: &'a mut ExpectedReader,
 }
@@ -51,7 +50,7 @@ impl CutReader<'_> {
             .map_err(|outcome| at(cut, outcome))?;
         let expected = self
             .expected
-            .read(self.case, cut)
+            .read(cut)
             .map_err(|outcome| at(cut, outcome))?;
         compared(cut, &expected.fields, &observed)?;
         Ok(expected)
@@ -148,6 +147,21 @@ pub(crate) fn run(
     if admitted.schedule.last() != Some(&case.end.cut_inclusive) {
         return Err(data_failure(None, "complete declared comparison schedule"));
     }
+    let origin = origin_checkpoint(
+        case,
+        &admitted.inputs,
+        &admitted.production,
+        &admitted.actual,
+    )?;
+    run_schedule(admitted, case.checkpoints, origin, result)
+}
+
+pub(super) fn run_schedule(
+    admitted: AdmittedCase,
+    policy: Checkpoints,
+    origin: Option<CutCheckpoint>,
+    result: &mut Receipt,
+) -> Result<(), Outcome> {
     let AdmittedCase {
         mut production,
         mut actual,
@@ -155,9 +169,7 @@ pub(crate) fn run(
         expected: mut expectation,
         schedule,
     } = admitted;
-    let origin = origin_checkpoint(case, &inputs, &production, &actual)?;
     let mut reader = CutReader {
-        case,
         inputs: &mut inputs,
         expected: &mut expectation,
     };
@@ -183,7 +195,7 @@ pub(crate) fn run(
             Err(outcome) => return Err(outcome),
         };
         result.record(&expected, &null, *cut)?;
-        if case.checkpoints == Checkpoints::Required {
+        if policy == Checkpoints::Required {
             checkpoints.record(
                 CheckpointPosition {
                     production: &production,

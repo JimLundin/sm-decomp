@@ -16,7 +16,7 @@ mod ceres;
 mod colour_effects;
 mod compare;
 mod departure;
-mod discovery;
+pub mod discovery;
 mod early_map;
 mod explosion;
 mod flashback;

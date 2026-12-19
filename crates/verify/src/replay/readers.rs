@@ -1,5 +1,4 @@
 use super::compare::Observation;
-use super::index::Case;
 use super::result::Outcome;
 use super::{audio, data_failure, movement};
 use crate::cache::Cache;
@@ -35,7 +34,7 @@ pub(crate) enum ExpectedReader {
     NativeSearch(super::native_search::Expected),
     Recorded(Box<super::recorded::Expected>),
     Audio(Box<audio::ExpectedTape>),
-    Movement(Box<Cache>),
+    Movement(Box<movement::Expected>),
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -394,7 +393,7 @@ fn movement_null(production: &Production) -> Result<Vec<Observation>, Outcome> {
 }
 
 impl ExpectedReader {
-    pub fn read(&mut self, case: &Case, cut: u64) -> Result<ExpectedCut, Outcome> {
+    pub fn read(&mut self, cut: u64) -> Result<ExpectedCut, Outcome> {
         match self {
             Self::Intro(expected) => expected.read(cut),
             Self::RecordedCuts(expected) => expected.at(cut).cloned(),
@@ -416,7 +415,7 @@ impl ExpectedReader {
                     fields,
                 })
             }
-            Self::Recorded(reader) => reader.read(case, cut),
+            Self::Recorded(reader) => reader.read(cut),
             Self::Audio(tape) => {
                 let capture = tape
                     .cuts
@@ -437,7 +436,7 @@ impl ExpectedReader {
                     replies: capture.replies,
                 })
             }
-            Self::Movement(cache) => movement::expected_cut(&record(cache, cut)?.wram, case, cut),
+            Self::Movement(expected) => expected.read(cut),
         }
     }
 }

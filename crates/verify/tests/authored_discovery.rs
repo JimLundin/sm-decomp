@@ -1,0 +1,187 @@
+use game::production::played::discovery::{CutEnd, Discovery, DiscoveryRequest, Frame, RoomView};
+use types::Pair;
+use verify::replay::{
+    discovery::{HatchObservation, replay_hatch},
+    result::Outcome,
+};
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Hatch {
+    clip: scenes::discovery::scene::PictureShow,
+    last: u64,
+    expected: Vec<HatchObservation>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Hatches {
+    shell: scenes::discovery::scene::SpriteRef,
+    sound: scenes::discovery::scene::SoundOffer,
+    baby: scenes::discovery::scene::PictureShow,
+    quick: Hatch,
+    slow: Hatch,
+}
+
+impl Hatches {
+    fn scene(
+        &self,
+        hatch: scenes::discovery::scene::PictureShow,
+    ) -> Result<Discovery, &'static str> {
+        use data::assets::discovery::Scene;
+        use data::spritemap::{Spritemap, SpritemapEntry};
+        use scenes::discovery::scene::{DiscoveryScene, ShellPictures};
+        use scenes::discovery::state::Coord;
+        use types::program::{Program, Step};
+
+        Discovery::new(Scene {
+            drawings: vec![Spritemap {
+                entries: vec![SpritemapEntry::default()],
+            }],
+            content: DiscoveryScene {
+                home: Pair {
+                    x: Coord(0),
+                    y: Coord(0),
+                },
+                shell: ShellPictures {
+                    closed: self.shell,
+                    hatch,
+                    spent: self.shell,
+                    scatter_at: 3,
+                    release_at: 3,
+                },
+                baby: self.baby.clone(),
+                fragments: Vec::new(),
+                droplets: Vec::new(),
+                splash: Program(vec![Step::End]),
+                hatch_sound: self.sound,
+                cry_sound: self.sound,
+            },
+        })
+    }
+}
+
+const fn frame(cut: u64) -> Frame {
+    let (request, x) = if cut == 1 {
+        (Some(DiscoveryRequest::StartDiscovery), 200)
+    } else {
+        (None, 100)
+    };
+    Frame {
+        cut: CutEnd::Finished,
+        request,
+        room: RoomView {
+            centre: Pair { x, y: 0 },
+            scroll: Pair { x: 0, y: 0 },
+        },
+    }
+}
+
+fn scenes() -> Result<Hatches, toml::de::Error> {
+    toml::from_str(include_str!("../../../scenarios/replay/fixture_hatch.toml"))
+}
+
+#[test]
+fn authored_hatches_share_production_admission_and_replay() {
+    let scenes = scenes().unwrap();
+    for (hatch, last) in [(&scenes.quick, 3), (&scenes.slow, 4)] {
+        assert_eq!(hatch.last, last);
+        let inputs: Vec<_> = (1..=last).map(frame).collect();
+        let run = |inputs, expected: &[HatchObservation]| {
+            replay_hatch(
+                scenes.scene(hatch.clip.clone()).unwrap(),
+                last,
+                inputs,
+                expected,
+            )
+        };
+        let counts = run(inputs.clone(), &hatch.expected).unwrap();
+        let count = usize::try_from(last).unwrap();
+        assert_eq!(counts.cuts, count);
+        assert_eq!(counts.fields, count);
+        assert_eq!(counts.outputs, count);
+        assert_eq!(counts.restorations, count);
+
+        let check_error = |inputs, expected: &[HatchObservation], cut, source: &str| {
+            assert_eq!(
+                run(inputs, expected),
+                Err(Outcome::DataFailure {
+                    cut: Some(cut),
+                    source: source.into()
+                }),
+            );
+        };
+        let surplus = last + 1;
+        let mut surplus_inputs = inputs.clone();
+        surplus_inputs.push(frame(surplus));
+        let mut surplus_expected = hatch.expected.clone();
+        surplus_expected.push(*hatch.expected.last().unwrap());
+        check_error(
+            surplus_inputs.clone(),
+            &hatch.expected,
+            surplus,
+            "surplus authored hatch input",
+        );
+        check_error(
+            inputs.clone(),
+            &surplus_expected,
+            surplus,
+            "surplus authored hatch observation",
+        );
+        check_error(
+            inputs[..count - 1].to_vec(),
+            &surplus_expected,
+            last,
+            "cut outside recorded tape",
+        );
+        check_error(
+            surplus_inputs,
+            &hatch.expected[..count - 1],
+            last,
+            "cut outside recorded tape",
+        );
+    }
+}
+
+#[test]
+fn the_program_cannot_shorten_or_rewrite_the_expected_window() {
+    let scenes = scenes().unwrap();
+    let quick = &scenes.quick;
+    let mut wrong_reply = quick.expected.clone();
+    wrong_reply.last_mut().unwrap().reply = scenes::discovery::DiscoveryReply::Playing;
+    assert_eq!(
+        replay_hatch(
+            scenes.scene(quick.clip.clone()).unwrap(),
+            quick.last,
+            (1..=quick.last).map(frame).collect(),
+            &wrong_reply,
+        ),
+        Err(Outcome::Difference {
+            cut: 3,
+            field: "discovery.page-three".into()
+        }),
+    );
+    let run = |last, clip| {
+        replay_hatch(
+            scenes.scene(clip).unwrap(),
+            last,
+            (1..=quick.last).map(frame).collect(),
+            &quick.expected,
+        )
+    };
+    assert_eq!(
+        run(quick.last, scenes.slow.clip.clone()),
+        Err(Outcome::Difference {
+            cut: 3,
+            field: "discovery.egg".into()
+        }),
+    );
+    assert!(matches!(
+        run(0, quick.clip.clone()),
+        Err(Outcome::DataFailure { cut: None, .. })
+    ));
+    assert!(matches!(
+        run(u64::MAX, quick.clip.clone()),
+        Err(Outcome::DataFailure { cut: Some(4), .. }),
+    ));
+}

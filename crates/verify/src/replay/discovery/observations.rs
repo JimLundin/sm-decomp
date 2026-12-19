@@ -1,4 +1,7 @@
-use super::{DiscoveryOrder, DiscoveryState, ExpectedCut, FrameRecord, Observation, Pair, word};
+use super::{
+    DiscoveryOrder, DiscoveryState, EggStage, ExpectedCut, FrameRecord, HatchObservation,
+    Observation, Pair, word,
+};
 use actors::clock::Participation;
 use game::state::video::NmiBatch;
 use render::budget::Placing;
@@ -71,7 +74,7 @@ impl Native {
         if offers.iter().any(|(id, _)| *id == 0x0323) {
             self.slime = Slime::Shed;
         }
-        let egg = self.egg(r)?;
+        let egg = self.egg(r)?.bytes();
         let [baby, pulse] = if word(r, 0x1b37) == 0 {
             [Vec::new(), Vec::new()]
         } else {
@@ -89,19 +92,43 @@ impl Native {
             order,
         ))
     }
-    fn egg(&mut self, r: &FrameRecord) -> Option<Vec<u8>> {
+    fn egg(&mut self, r: &FrameRecord) -> Option<EggStage> {
         if word(r, 0x1b39) == 0 {
-            return Some(Vec::from([0]));
+            return Some(EggStage::Absent);
         }
         match word(r, 0x1b59) {
-            0xa8e8 => Some(Vec::from([1])),
+            0xa8e8 => Some(EggStage::Waiting),
             0x93d9 => {
                 let completed = word(r, 0x05b6);
                 let start = *self.hatch_start.get_or_insert(completed);
-                Some(hatching(completed.wrapping_sub(start)))
+                Some(EggStage::Hatching(completed.wrapping_sub(start)))
             }
-            0xa903 => Some(Vec::from([3])),
+            0xa903 => Some(EggStage::Spent),
             _ => None,
+        }
+    }
+}
+
+impl EggStage {
+    fn bytes(self) -> Vec<u8> {
+        match self {
+            Self::Absent => vec![0],
+            Self::Waiting => vec![1],
+            Self::Hatching(age) => hatching(age),
+            Self::Spent => vec![3],
+        }
+    }
+}
+
+impl HatchObservation {
+    pub(super) fn cut(self) -> ExpectedCut {
+        let egg = field("egg", self.egg.bytes());
+        ExpectedCut {
+            fields: vec![egg.clone(), page_three(self.reply)],
+            semantics: vec![egg],
+            semantic_count: 1,
+            output_count: 1,
+            replies: 0,
         }
     }
 }
@@ -351,6 +378,13 @@ fn semantic_fields(bytes: [Vec<u8>; 5], order: DiscoveryOrder) -> Vec<Observatio
         .collect()
 }
 
+fn page_three(reply: DiscoveryReply) -> Observation {
+    field(
+        "page-three",
+        vec![u8::from(reply == DiscoveryReply::ReadyForPageThree)],
+    )
+}
+
 pub(crate) fn effects(
     sounds: impl Iterator<Item = (u16, u16)>,
     reply: DiscoveryReply,
@@ -363,10 +397,7 @@ pub(crate) fn effects(
     }
     [
         field("sounds", offers),
-        field(
-            "page-three",
-            Vec::from([u8::from(reply == DiscoveryReply::ReadyForPageThree)]),
-        ),
+        page_three(reply),
         field(
             "room-turn",
             Vec::from([u8::from(room == Participation::Ran)]),
