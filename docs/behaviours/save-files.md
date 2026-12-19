@@ -49,7 +49,7 @@ Cells: quantities and readers at the save boundary.
 | cartridge | `Cartridge` with three `SlotRecord` values, `RememberedSelection`, `CompletionMark` and `RetainedCartridgeData` | BootFiles, MenuFiles, ChooseFile, WriteFile, output |
 | slot record | `EncodedRun`, 814 unsigned 16-bit words, and two independent `CheckPair` values, each two unsigned 16-bit words | ReadSlot, WriteFile, output |
 | remembered selection | two unsigned 16-bit words, including unrecognized values | MenuFiles, ChooseFile, output |
-| completion mark | `CompletionMark`, 12 opaque bytes | BootFiles, output |
+| completion mark | `save_files::CompletionMark`, 12 opaque bytes | BootFiles, output |
 | retained cartridge data | 3,260 opaque bytes and four spare unsigned 16-bit words | output |
 | active slot | optional `FileSlot`, one of the three labelled slots | ChooseFile, WriteFile, scene handoffs |
 | run data | `RunSnapshot` with `PlayerProfile`, `Progress`, `RememberedMaps`, `RestartPoint` and `RetainedRunData` | ReadSlot, ChooseFile, WriteFile, options and gameplay owners |

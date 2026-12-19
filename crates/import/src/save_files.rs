@@ -1,6 +1,7 @@
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
-use data::save_files::{CompletionMark, Layout, MAP_AREAS, MARK_BYTES, PACKED_BYTES};
+use ::save_files::{CompletionMark, MARK_BYTES};
+use data::save_files::{Layout, MAP_AREAS, PACKED_BYTES};
 
 pub fn load(rom: Lorom<'_>) -> Result<Layout, Refused> {
     let read = Reader::new(rom, "save completion marks");

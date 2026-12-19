@@ -2,14 +2,13 @@ mod run;
 pub(crate) use run::visited_stations;
 
 use ::save_files::{
-    BatteryImage, Cartridge, CheckPair, EncodedRun, RememberedSelection, RetainedBytes,
-    RetainedCartridgeData, RunSnapshot, SlotRecord,
+    BatteryImage, Cartridge, CheckPair, CompletionMark, EncodedRun, MARK_BYTES,
+    RememberedSelection, RetainedBytes, RetainedCartridgeData, RunSnapshot, SlotRecord,
 };
 use data::save_files::Layout;
 use enum_map::EnumMap;
 use save_files::SaveFormat;
 use types::file_select::Slot::{First, Second, Third};
-use types::save_files::{CompletionMark, MARK_BYTES};
 
 use crate::state::sram::{Check, Checks, SaveFile, SaveRam, Unused};
 
