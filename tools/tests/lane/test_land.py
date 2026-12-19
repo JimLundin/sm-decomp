@@ -1,6 +1,7 @@
+from fcntl import LOCK_EX, flock
 from json import dumps
 from sys import executable
-from typing import Final, final
+from typing import Final, Literal, final
 lazy from pathlib import Path
 
 import pytest
@@ -19,7 +20,7 @@ from sm_tools.lane.core.land import (
 )
 from sm_tools.lane.core.worktree import LANE_MAX, Limits
 from sm_tools.lane.shell.github import ci_run
-from sm_tools.lane.shell.land import Landing, Revision, land, pick
+from sm_tools.lane.shell.land import Landing, Revision, land, pick, remove_local
 from sm_tools.lane.shell.worktree import BuildResources
 from sm_tools.shell.git import git
 
@@ -637,6 +638,117 @@ def test_ignored_files_outside_target_keep_a_worktree(fixture: Fixture) -> None:
     assert f"kept {kept}: it has ignored files outside target/: game.sfc" in out
     assert (kept / "game.sfc").exists()
     assert not removed.exists()
+
+
+def nested_checkout(
+    fixture: Fixture, *, lane: Path, kind: Literal["ordinary", "linked"]
+) -> tuple[Path, Path]:
+    _ = (fixture.repo / ".git/info/exclude").write_text(
+        "/target\n", encoding="utf-8"
+    )
+    nested = lane / "target/proofs/nested checkout"
+    nested.parent.mkdir(parents=True)
+    repository = fixture.root / "foreign" if kind == "linked" else nested
+    _ = output(fixture.repo, "clone", "-q", str(fixture.repo), str(repository))
+    if kind == "linked":
+        _ = output(repository, "worktree", "add", "-q", "--detach", str(nested))
+    _ = (nested / "notes.txt").write_text("uncommitted\n", encoding="utf-8")
+    assert not output(lane, "status", "--porcelain")
+    return nested, repository
+
+
+@pytest.mark.parametrize("kind", FrozenList(("ordinary", "linked")))
+def test_landing_keeps_nested_git_checkout_until_moved(
+    fixture: Fixture, kind: Literal["ordinary", "linked"]
+) -> None:
+    lane = fixture.lane("lane/a", "main", "a.txt")
+    nested, repository = nested_checkout(fixture, lane=lane, kind=kind)
+
+    github = FakeGitHub(fixture.repo)
+    dry_status, planned = fixture.run_land(
+        "nested", ("lane/a",), github, Options(dry_run=True)
+    )
+    code, out = fixture.run_land("nested", ("lane/a",), github)
+
+    assert (dry_status, code) == (0, 0), planned + out
+    assert (nested / "notes.txt").read_text("utf-8") == "uncommitted\n"
+    assert output(nested, "rev-parse", "--show-toplevel") == str(nested)
+    assert str(nested) in planned
+    assert str(nested) in out
+    assert output(fixture.repo, "rev-parse", "lane/a") == output(
+        fixture.origin, "rev-parse", "lane/a"
+    )
+
+    moved = fixture.root / "moved checkout"
+    if kind == "linked":
+        _ = output(repository, "worktree", "move", str(nested), str(moved))
+    else:
+        _ = nested.rename(moved)
+    retired, report = fixture.run_land("nested", ("lane/a",), github)
+    assert retired == 0, report
+    assert not lane.exists()
+    assert (moved / "notes.txt").read_text("utf-8") == "uncommitted\n"
+
+
+def test_landing_keeps_checkout_held_by_gate(fixture: Fixture) -> None:
+    lane = fixture.lane("lane/a", "main", "a.txt")
+    gate = Path(output(lane, "rev-parse", "--absolute-git-dir")) / "gate.pid"
+    github = FakeGitHub(fixture.repo)
+    with gate.open("a+b") as held:
+        flock(held, LOCK_EX)
+        code, out = fixture.run_land("held", ("lane/a",), github)
+        assert code == 0, out
+        assert f"kept {lane}: a gate holds its lock" in out
+        assert lane.is_dir()
+
+    retired, report = fixture.run_land("held", ("lane/a",), github)
+    assert retired == 0, report
+    assert not lane.exists()
+
+
+def test_landing_keeps_git_locked_worktree_and_build(fixture: Fixture) -> None:
+    lane = fixture.lane("lane/a", "main", "a.txt")
+    _ = (fixture.repo / ".git/info/exclude").write_text(
+        "/target\n", encoding="utf-8"
+    )
+    artifact = lane / "target/build"
+    artifact.parent.mkdir()
+    _ = artifact.write_text("build\n", encoding="utf-8")
+    _ = output(fixture.repo, "worktree", "lock", str(lane))
+    github = FakeGitHub(fixture.repo)
+    dry_status, planned = fixture.run_land(
+        "locked", ("lane/a",), github, Options(dry_run=True)
+    )
+    code, out = fixture.run_land("locked", ("lane/a",), github)
+    assert (dry_status, code) == (0, 0), planned + out
+    reason = f"kept {lane}: Git has locked the worktree"
+    assert reason in planned
+    assert reason in out
+    assert artifact.read_text("utf-8") == "build\n"
+    assert output(fixture.repo, "rev-parse", "lane/a") == output(
+        fixture.origin, "rev-parse", "lane/a"
+    )
+
+
+@pytest.mark.parametrize("change", FrozenList(("head", "branch")))
+def test_cleanup_keeps_a_worktree_whose_checkout_changed(
+    fixture: Fixture, change: Literal["head", "branch"]
+) -> None:
+    lane = fixture.lane("lane/a", "main", "a.txt")
+    local = output(lane, "rev-parse", "HEAD")
+    if change == "head":
+        _ = commit(lane, "b.txt")
+    else:
+        _ = output(lane, "switch", "-q", "--detach")
+    current = output(lane, "rev-parse", "HEAD")
+
+    assert not remove_local(
+        fixture.repo, branch="lane/a", path=lane, local=local, dry_run=False
+    )
+    assert (
+        f"kept {lane}: its {change} changed" in fixture.capsys.readouterr().out
+    )
+    assert output(lane, "rev-parse", "HEAD") == current
 
 
 def test_the_checks_notes_are_pushed_before_the_pr_opens(

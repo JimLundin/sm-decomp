@@ -4,7 +4,7 @@ from fcntl import LOCK_EX, flock
 from os import environ, getpid, link, pathsep
 from shutil import which
 from sys import executable
-from typing import Final, final
+from typing import Final, Literal, final
 lazy from pathlib import Path
 
 import pytest
@@ -497,6 +497,39 @@ def test_target_size_counts_each_linked_file_once(fixture: Fixture) -> None:
     assert size - reclaimable == shared.stat().st_blocks * 512
 
 
+@pytest.mark.parametrize("kind", FrozenList(("ordinary", "linked")))
+def test_prune_keeps_nested_git_checkout(
+    fixture: Fixture, kind: Literal["ordinary", "linked"]
+) -> None:
+    landed = landed_lane(fixture, "landed")
+    nested = landed / "target/proofs/nested checkout"
+    nested.parent.mkdir()
+    repository = fixture.tmp / "foreign" if kind == "linked" else nested
+    _ = fixture.git("clone", "-q", str(fixture.repo), str(repository))
+    if kind == "linked":
+        _ = fixture.git(
+            "worktree", "add", "-q", "--detach", str(nested), cwd=repository
+        )
+    note = nested / "notes.txt"
+    _ = note.write_text("uncommitted\n", encoding="utf-8")
+    assert not fixture.git("status", "--porcelain", cwd=landed)
+
+    usage = succeeded(fixture.run("usage"))
+    planned = succeeded(fixture.run("prune", "--dry-run"))
+    pruned = succeeded(fixture.run("prune"))
+
+    assert note.read_text("utf-8") == "uncommitted\n"
+    assert fixture.git("rev-parse", "--show-toplevel", cwd=nested) == str(
+        nested
+    )
+    row = next(
+        line for line in usage.splitlines() if line.endswith(str(landed))
+    )
+    assert row.split()[2:4] == ["yes", "-"]
+    assert str(nested) in planned
+    assert str(nested) in pruned
+
+
 def test_prune_keeps_a_landed_build_while_the_gate_holds_its_lock(
     fixture: Fixture,
 ) -> None:
@@ -511,6 +544,28 @@ def test_prune_keeps_a_landed_build_while_the_gate_holds_its_lock(
         assert str(landed) in held_prune
     assert fixture.run("prune").status == 0
     assert not (landed / "target").exists()
+
+
+def test_prune_keeps_a_git_locked_worktree_build(fixture: Fixture) -> None:
+    landed = landed_lane(fixture, "landed")
+    target = landed / "target"
+    _ = fixture.git("worktree", "lock", str(landed))
+
+    usage = succeeded(fixture.run("usage"))
+    dry_run = succeeded(fixture.run("prune", "--dry-run"))
+    pruned = succeeded(fixture.run("prune"))
+
+    row = next(
+        line for line in usage.splitlines() if line.endswith(str(landed))
+    )
+    assert row.split()[2:4] == ["yes", "-"]
+    reason = f"kept {target}: Git has locked the worktree"
+    assert reason in dry_run
+    assert reason in pruned
+    assert target.is_dir()
+    _ = fixture.git("worktree", "unlock", str(landed))
+    _ = succeeded(fixture.run("prune"))
+    assert not target.exists()
 
 
 def test_prune_keeps_the_build_during_failed_ci_checks(
@@ -612,6 +667,9 @@ def test_prune_removes_a_build_after_its_tracked_origin_branch_is_deleted(
 
 def test_prune_deletes_only_landed_unheld_builds(fixture: Fixture) -> None:
     landed = landed_lane(fixture, "landed")
+    (landed / "target/external").symlink_to(
+        fixture.repo, target_is_directory=True
+    )
     fresh = lane_with_target(fixture, "fresh")
     ahead = lane_with_target(fixture, "ahead")
     commit(fixture, ahead, "new.rs")
@@ -624,6 +682,7 @@ def test_prune_deletes_only_landed_unheld_builds(fixture: Fixture) -> None:
     assert (landed / "target").is_dir()
     out = succeeded(fixture.run("prune")).splitlines()
     assert not (landed / "target").exists()
+    assert (fixture.repo / ".git").is_dir()
     assert f"kept {fresh}/target: it has not landed" in out
     assert f"kept {ahead}/target: it has not landed" in out
     assert f"kept {dirty}/target: it has uncommitted changes" in out
