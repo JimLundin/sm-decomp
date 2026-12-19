@@ -60,7 +60,7 @@ impl Samus {
         let moment = Moment {
             pad: frame.pad,
             pressed: start.jump_held.pressed(frame.pressed, t.rules),
-            items: frame.items,
+            items: *frame.items.switched_on(),
             animation_ends: frame.animation_ends,
             speed: start.run.speed,
             support: self.airborne_after(contact).into(),
@@ -179,7 +179,9 @@ impl Samus {
         {
             return Ok((chosen, Fitted::Taken));
         }
-        let fitted = if chosen.pose.action == Action::Morphing && !t.frame.items[Item::MorphBall] {
+        let fitted = if chosen.pose.action == Action::Morphing
+            && !t.frame.items.switched_on()[Item::MorphBall]
+        {
             Fitted::Refused
         } else {
             self.fit(chosen.pose, t)?

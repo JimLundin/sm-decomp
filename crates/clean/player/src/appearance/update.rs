@@ -65,6 +65,7 @@ const fn played_palette(hurt: Option<PulseObservations>) -> PaletteOpportunity {
         return PaletteOpportunity::Absent;
     };
     PaletteOpportunity::Observed(PaletteObservations {
+        completed_suit: Reading::Unreadable,
         pulse,
         room_colours: Reading::Unreadable,
         levels: Reading::Unreadable,

@@ -7,7 +7,7 @@ use player::movement::{
     MovementRules, Outcome, Phase, Push, PushFrames, Question, Refused, Run, Samus, Seat, SpeedCap,
     TravelDistance, TravelKind, TravelledDistances, Unmoved, Vertical, WallTest,
 };
-use player::pose::{Action, Aim, Body, ClipEnd, Gun, LandedFrom, Legs, Pose, Turn};
+use player::pose::{Action, Aim, Body, ClipEnd, Gun, LandedFrom, Legs, Pose, Sprite, Turn};
 use serde::Deserialize;
 use types::{
     Block, Buttons, Cell, Facing, Fixed, GridCell, Heading, Hitbox, Item, Pair, Parity, Parts,
@@ -23,25 +23,8 @@ fn receipt(vector: &Vector) -> (Samus, Outcome) {
     known.extend(end);
     known.extend(ending(vector));
     let mut body = |pose| body_size(pose, step, end, &known).unwrap();
-    let headings = |_| None;
     let world = room(&vector.world);
-    let frame = MovementFrame {
-        view_left: Wrapping(0),
-        getaway_slowdown: player::movement::GetawaySlowdown::NONE,
-        getaway_carry: ZERO,
-        sprite_before_movement: vector
-            .sprite_before_movement
-            .unwrap_or(player::pose::Sprite::Plain),
-        cinematic: vector.cinematic_active,
-        pad: step.pad,
-        pressed: step.pressed,
-        items: vector.items.iter().map(|i| (i.model(), true)).collect(),
-        spin_turn: step.spin_turned_far,
-        elevator: vector.world.elevator_moving,
-        parity: vector.frame.model(),
-        animation_ends: step.animation_ends,
-        cannon_heading: &headings,
-    };
+    let frame = vector.movement_frame(step);
     let mut samus = start(&vector.before, step.pose);
     let rules = applied_rules(vector);
     let moves = samus
@@ -51,6 +34,41 @@ fn receipt(vector: &Vector) -> (Samus, Outcome) {
         .unwrap();
     let outcome = samus.react(moves, step.hit).unwrap();
     (samus, outcome)
+}
+
+#[test]
+fn equipped_suits_choose_the_front_facing_figure() {
+    let mut elevator = file()
+        .vector
+        .into_iter()
+        .find(|vector| vector.id == "C-elevator")
+        .unwrap();
+    let (baseline, plain) = receipt(&elevator);
+    assert_eq!(baseline.pose.facing, Facing::Screen);
+    assert_eq!(plain.sprite, Sprite::Plain);
+
+    for (items, sprite) in [
+        (vec![ItemName::SpaceJump], Sprite::Plain),
+        (
+            vec![ItemName::VariaSuit, ItemName::ScrewAttack],
+            Sprite::OtherSuit,
+        ),
+        (
+            vec![ItemName::GravitySuit, ItemName::SpaceJump],
+            Sprite::OtherSuit,
+        ),
+    ] {
+        elevator.items = items;
+        let (samus, outcome) = receipt(&elevator);
+        assert_eq!(samus, baseline);
+        assert_eq!(
+            outcome,
+            Outcome {
+                sprite,
+                ..plain.clone()
+            }
+        );
+    }
 }
 
 #[test]
@@ -321,6 +339,25 @@ struct Vector {
 }
 
 impl Vector {
+    fn movement_frame(&self, step: Step) -> MovementFrame<'_> {
+        let items: Set<Item> = self.items.iter().map(|item| (item.model(), true)).collect();
+        MovementFrame {
+            view_left: Wrapping(0),
+            getaway_slowdown: player::movement::GetawaySlowdown::NONE,
+            getaway_carry: ZERO,
+            sprite_before_movement: self.sprite_before_movement.unwrap_or(Sprite::Plain),
+            cinematic: self.cinematic_active,
+            pad: step.pad,
+            pressed: step.pressed,
+            items: items.into(),
+            spin_turn: step.spin_turned_far,
+            elevator: self.world.elevator_moving,
+            parity: self.frame.model(),
+            animation_ends: step.animation_ends,
+            cannon_heading: &|_| None,
+        }
+    }
+
     fn checked(&self) -> FrameTable {
         FrameTable {
             pose: self.pose.clone(),
@@ -2018,7 +2055,6 @@ fn given_heading(
 fn run(vector: &Vector) -> Vec<String> {
     let name = format!("{} ({})", vector.id, vector.source);
     let rules = applied_rules(vector);
-    let items: Set<Item> = vector.items.iter().map(|i| (i.model(), true)).collect();
     let room = room(&vector.world);
     let checked = vector.checked();
     let frames: Vec<Step> = vector
@@ -2057,21 +2093,9 @@ fn run(vector: &Vector) -> Vec<String> {
         let content = if last { &checked } else { &vector.lead_in[n] };
         let cannon_heading = |p: Pose| given_heading(p, step, end, content);
         let frame = MovementFrame {
-            view_left: Wrapping(0),
-            getaway_slowdown: player::movement::GetawaySlowdown::NONE,
-            getaway_carry: ZERO,
-            sprite_before_movement: vector
-                .sprite_before_movement
-                .unwrap_or(player::pose::Sprite::Plain),
-            cinematic: vector.cinematic_active,
-            pad: step.pad,
-            pressed: step.pressed,
-            items,
-            spin_turn: step.spin_turned_far,
-            elevator: vector.world.elevator_moving,
             parity,
-            animation_ends: step.animation_ends,
             cannon_heading: &cannon_heading,
+            ..vector.movement_frame(step)
         };
         parity = other(parity);
         let stepped = samus
@@ -3129,7 +3153,7 @@ fn ordinary_call_delivers_outputs_and_comparison_checks_transport_fields() {
         cinematic: player::movement::MovementCinematic::Inactive,
         pad: step.pad,
         pressed: step.pressed,
-        items: Set::default(),
+        items: Set::default().into(),
         spin_turn: step.spin_turned_far,
         elevator: player::movement::ElevatorMotion::Held,
         parity: Parity::Even,
@@ -3497,7 +3521,7 @@ fn getaway_frame() -> MovementFrame<'static> {
         cinematic: player::movement::MovementCinematic::Inactive,
         pad: Buttons(0),
         pressed: Buttons(0),
-        items: Set::default(),
+        items: Set::default().into(),
         spin_turn: player::appearance::SpinTurn::NotFarEnough,
         elevator: player::movement::ElevatorMotion::Held,
         parity: Parity::Even,

@@ -3,6 +3,7 @@ use effects::haze::HazeColour;
 use render::{Colour, ColourOwner, OwnerSets, Palette, Palettes};
 use session::progress::Progress;
 use shared_random::{RandomNumber, RandomSequence, advance_random, work_start_draw};
+use types::suit::Suit;
 
 use crate::doors::{DoorRule, RoomLoadCompletion};
 use crate::landing_load::LoadPhase;
@@ -65,16 +66,13 @@ impl<'c> LoadTurn<'c> {
             random: self.drawn_from(random),
         };
         let (placed, reply) = families(&population).ok_or(RoomLoadRefusal::FamilyUnsupported)?;
-        let suit = self
-            .content
-            .her
-            .suits
-            .worn(&self.run.inventory.items_switched_on);
+        let suit = Suit::of(&self.run.inventory.items_switched_on);
+        let suit_colours = self.content.her.suits.for_suit(suit);
         let families_then_suit = reply
             .colours
             .iter()
             .map(|run| (run.over, run.colours.as_slice()))
-            .chain([(ColourOwner::Suit, suit.0.as_slice())]);
+            .chain([(ColourOwner::Suit, suit_colours.0.as_slice())]);
         let target = self.with_colours_laid(&before_families.target, families_then_suit)?;
 
         for _ in 0..reply.draws {

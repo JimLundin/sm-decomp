@@ -1,6 +1,7 @@
 use crate::appearance::{
     AppearanceMoves, DashReport, DrawVerticalHeading, Figure, MoveEvent, TouchdownGraphics,
 };
+use crate::equipment::{Equipment, Spin};
 use crate::movement::chart::{Choice, Moment};
 use crate::movement::collide::{Bounds, Moved, Probe, Stop};
 use crate::movement::getaway::{DeferredMotion, Getaway};
@@ -13,6 +14,7 @@ use crate::movement::situation::UnknownPose;
 use crate::movement::tick::{MovementFrame, MovementTurn};
 use crate::movement::vertical::Vertical;
 use crate::pose::{Action, Aim, Body, Pose, Sprite};
+use types::suit::Suit;
 use types::{Buttons, Cell, Facing, Fixed, Hit, Item, Parts, Position};
 use types::{Set, Touch, World, ZERO, button::SHOOT};
 
@@ -80,17 +82,12 @@ impl StandingAnimation {
 }
 
 #[must_use]
-pub fn sprite(pose: Pose, items: &Set<Item>) -> Sprite {
-    let spin = pose.action.spins();
-    let suit = items[Item::VariaSuit] || items[Item::GravitySuit];
-    if spin && items[Item::ScrewAttack] {
-        Sprite::ScrewAttack
-    } else if spin && items[Item::SpaceJump] {
-        Sprite::SpaceJump
-    } else if pose.facing == Facing::Screen && suit {
-        Sprite::OtherSuit
-    } else {
-        Sprite::Plain
+pub(crate) fn sprite(pose: Pose, equipment: &Equipment) -> Sprite {
+    match (pose.action.spins(), equipment.spin()) {
+        (true, Spin::ScrewAttack) => Sprite::ScrewAttack,
+        (true, Spin::SpaceJump) => Sprite::SpaceJump,
+        _ if pose.facing == Facing::Screen && equipment.suit() != Suit::Power => Sprite::OtherSuit,
+        _ => Sprite::Plain,
     }
 }
 

@@ -7,7 +7,8 @@ use render::{ColourOwner, SeenColours, TileColours};
 use serde::{Deserialize, Serialize};
 use session::progress::{Condition, Version};
 use tilemap::{PackedSlopes, Placement, RoomCells, RoomContent, ScreensAtStart, SlopeShapes};
-use types::{Area, Beam, Cell, DoorwayId, Item, Pair, Position, Set};
+use types::suit::Suit;
+use types::{Area, Beam, Cell, DoorwayId, Pair, Position, Set};
 
 use crate::doors::{DoorRule, ItemVisibility, RoomMusic};
 use crate::intro_rooms::state::{CollisionGrid, RoomStart};
@@ -184,13 +185,11 @@ impl HerColours {
 
 impl EachSuitColours {
     #[must_use]
-    pub fn worn(&self, switched_on: &Set<Item>) -> &SeenColours {
-        if switched_on[Item::GravitySuit] {
-            &self.gravity
-        } else if switched_on[Item::VariaSuit] {
-            &self.varia
-        } else {
-            &self.power
+    pub const fn for_suit(&self, suit: Suit) -> &SeenColours {
+        match suit {
+            Suit::Power => &self.power,
+            Suit::Varia => &self.varia,
+            Suit::Gravity => &self.gravity,
         }
     }
 }

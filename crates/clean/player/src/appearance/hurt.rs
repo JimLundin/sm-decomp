@@ -3,7 +3,7 @@ use types::WholeEnergy;
 
 use crate::appearance::colours::{HurtCount, PulseObservations, Reading, Unrecognized};
 use crate::appearance::inputs::{Activity, GrappleActivity, Inputs, MoveEvent, PulseColours};
-use crate::appearance::sounds::{Sound, Spin};
+use crate::appearance::sounds::{Sound, spin_sound};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum PulseTint {
@@ -91,7 +91,7 @@ fn spin_again(
     let again =
         grapple.read()? == GrappleActivity::Dormant && inputs.figure_after.pose.action.spins();
     Ok(if again {
-        Some(Spin::of(&inputs.items).sound())
+        Some(spin_sound(inputs.items.spin()))
     } else {
         None
     })

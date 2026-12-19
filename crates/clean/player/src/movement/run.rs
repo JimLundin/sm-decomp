@@ -124,7 +124,7 @@ impl Run {
         match moves {
             Moves::Build(run) if running_with_run_held(run.gait, t.frame.pad) => {
                 self.dashing = Dashing::On;
-                self.grow_dash(t.rules.dash_cap.of(&t.frame.items), t.rules);
+                self.grow_dash(t.rules.dash_cap.of(t.frame.items.switched_on()), t.rules);
                 return RunButtonDash::Gained;
             }
             Moves::Build(..) | Moves::Leap => self.lose_dash(),

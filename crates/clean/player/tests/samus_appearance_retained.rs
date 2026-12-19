@@ -1,5 +1,6 @@
 #![cfg(test)]
 
+use core::num::Wrapping;
 use enum_map::EnumMap;
 use player::appearance::{
     Activity, Animation, AppearanceContent, AppearanceFrame, AppearanceRules, AppearanceState,
@@ -7,11 +8,13 @@ use player::appearance::{
     Figure, FrameOutputs, FramePart, Frames, GrappleActivity, Hold, HurtCount, Inputs, Instruction,
     Laps, LapsLeft, Liquid, MoveEvent, Pace, Paces, PaletteObservations, PaletteOpportunity,
     Playhead, PulseColours, PulseObservations, Reading, RoomColours, ShownFrames, Sound,
-    SoundQueue, SoundsWaiting, Step, Suit, VisorDelay, VisorStep, update,
+    SoundQueue, SoundsWaiting, Step, Unrecognized, VisorDelay, VisorStep, update,
 };
+use player::equipment::{Equipment, Spin};
 use player::pose::{Action, Aim, Body, Gun, Legs, Pose, Sprite};
 use render::{Colour, RowColours};
 use types::item_controls::{ItemControlAnswer, ItemControlOutcome, ItemSwitchEligibility};
+use types::suit::Suit;
 use types::{Facing, Item, QueueAllowance, Set, WholeEnergy, ZERO, set_of};
 
 const fn upright(action: Action) -> Figure {
@@ -116,7 +119,7 @@ fn inputs(figure: Figure, figure_after: Figure) -> Inputs {
         heading_down: player::appearance::DrawVerticalHeading::UpOrStill,
         vertical_speed: ZERO,
         energy: energy(),
-        items: Set::default(),
+        items: Set::default().into(),
         liquid: Liquid::NONE,
         sounds_waiting: SoundsWaiting::new(0).expect("expected 0 sounds waiting in range"),
         activities: Set::default(),
@@ -274,9 +277,11 @@ fn frames_shown_are_checked_and_counted_as_shown() {
     );
 }
 
-struct OpenFloor;
+struct Floor {
+    solid_from_row: Option<u16>,
+}
 
-impl player::HerPoses for OpenFloor {
+impl player::HerPoses for Floor {
     fn radius(&self, _: Pose) -> Option<types::Radius> {
         Some(types::Pair {
             x: core::num::Wrapping(5),
@@ -289,11 +294,20 @@ impl player::HerPoses for OpenFloor {
     }
 }
 
-impl types::World for OpenFloor {
+impl types::World for Floor {
     type Reason = core::convert::Infallible;
 
-    fn span(&self, _: types::Span) -> impl FnMut() -> Result<types::Block, Self::Reason> {
-        || Ok(types::Block::Air)
+    fn span(&self, span: types::Span) -> impl FnMut() -> Result<types::Block, Self::Reason> {
+        let mut row = span.first.y();
+        let step = u16::from(span.way == types::SpanWay::Down);
+        move || {
+            let block = match self.solid_from_row {
+                Some(first) if row >= first => types::Block::Solid,
+                _ => types::Block::Air,
+            };
+            row = row.wrapping_add(step);
+            Ok(block)
+        }
     }
 
     fn lets_through(&self, _: types::Cell, _: types::Way) -> Result<bool, Self::Reason> {
@@ -302,6 +316,29 @@ impl types::World for OpenFloor {
 
     fn solid_enemies(&self) -> &[types::Hitbox] {
         &[]
+    }
+}
+
+fn player_frame(given: Inputs) -> player::PlayerFrame {
+    player::PlayerFrame {
+        held: types::button::RIGHT,
+        pressed: types::Buttons::default(),
+        items: given.items,
+        parity: types::Parity::Even,
+        liquid: given.liquid,
+        sounds_waiting: given.sounds_waiting,
+        activities: given.activities,
+        charge: given.charge,
+        hurt: PulseObservations {
+            suit: Reading::Unreadable,
+            grapple: Reading::Unreadable,
+        },
+        item_controls: ItemControlOutcome::Skipped,
+        view_left: Wrapping(0),
+        getaway_slowdown: player::movement::GetawaySlowdown::NONE,
+        getaway_carry: ZERO,
+        hit: None,
+        energy: given.energy,
     }
 }
 
@@ -314,30 +351,17 @@ fn played_frame_reports_the_graphical_contact_from_its_start() {
     state.movement.pose = running.pose;
     state.appearance = appearance(on_contact(BoostStage::Stage0, LapsLeft::WithoutBooster));
     let given = inputs(running, running);
+    let floor = Floor {
+        solid_from_row: None,
+    };
     let frame = player::PlayerFrame {
-        held: types::button::RIGHT,
-        pressed: types::Buttons::default(),
-        items: given.items,
-        parity: types::Parity::Even,
-        liquid: given.liquid,
-        sounds_waiting: given.sounds_waiting,
         activities: set_of([Activity::Boss]),
-        charge: given.charge,
-        hurt: PulseObservations {
-            suit: Reading::Unreadable,
-            grapple: Reading::Unreadable,
-        },
-        item_controls: ItemControlOutcome::Skipped,
-        view_left: core::num::Wrapping(0),
-        getaway_slowdown: player::movement::GetawaySlowdown::NONE,
-        getaway_carry: ZERO,
-        hit: None,
-        energy: given.energy,
+        ..player_frame(given)
     };
     let clip = OneClip::of(stride_clip());
     let rules = player::movement::MovementRules::default();
     let content = player::PlayerContent {
-        movement: &OpenFloor,
+        movement: &floor,
         appearance: &clip,
         movement_rules: &rules,
         appearance_rules: &AppearanceRules::VANILLA,
@@ -346,11 +370,146 @@ fn played_frame_reports_the_graphical_contact_from_its_start() {
         figure: state.figure,
         playhead: state.appearance.animation.playhead,
     };
-    let played = state.frame(&frame, &OpenFloor, content).unwrap();
+    let played = state.frame(&frame, &floor, content).unwrap();
 
     assert_eq!(played.contact, Some(expected));
     assert!(!played.sounds.contains(&Sound::Footstep.offer()));
     assert_eq!(state.held().contact, None);
+}
+
+#[test]
+fn a_player_turn_uses_the_same_spin_for_its_figure_and_offer() {
+    let centre = types::Pair {
+        x: types::fixed(Wrapping(100), 0),
+        y: types::fixed(Wrapping(139), u16::MAX),
+    };
+    let running = upright(Action::Running);
+    let mut state = player::State::appears(centre, Facing::Right, energy());
+    state.figure = running;
+    state.movement.pose = running.pose;
+    state.movement.run.speed = types::fixed(Wrapping(2), 0xc000);
+    let frame = player::PlayerFrame {
+        held: types::Buttons(types::button::RIGHT.0 | types::button::JUMP.0),
+        pressed: types::button::JUMP,
+        ..player_frame(inputs(running, running))
+    };
+    let floor = Floor {
+        solid_from_row: Some(10),
+    };
+    let clip = OneClip::of(stride_clip());
+    let rules = player::movement::MovementRules::default();
+    let content = player::PlayerContent {
+        movement: &floor,
+        appearance: &clip,
+        movement_rules: &rules,
+        appearance_rules: &AppearanceRules::VANILLA,
+    };
+    for (items, sprite, sound) in [
+        (Set::default(), Sprite::Plain, Sound::PlainSpin),
+        (
+            set_of([Item::SpaceJump]),
+            Sprite::SpaceJump,
+            Sound::SpaceJump,
+        ),
+        (
+            set_of([Item::SpaceJump, Item::ScrewAttack]),
+            Sprite::ScrewAttack,
+            Sound::ScrewAttack,
+        ),
+    ] {
+        let frame = player::PlayerFrame {
+            items: items.into(),
+            ..frame
+        };
+        let played = state.frame(&frame, &floor, content).unwrap();
+        assert_eq!(played.figure.pose.action, Action::Spinning);
+        assert_eq!(played.figure.sprite, sprite);
+        assert_eq!(played.sounds, [sound.offer()]);
+    }
+}
+
+#[test]
+fn ordinary_play_uses_the_pulse_suit_with_no_completed_selection() {
+    let running = upright(Action::Running);
+    let given = Inputs {
+        items: set_of([Item::GravitySuit]).into(),
+        ..inputs(running, running)
+    };
+    let pulse = PulseObservations {
+        suit: Reading::Read(Suit::Varia),
+        grapple: Reading::Read(GrappleActivity::Dormant),
+    };
+    let frame = AppearanceFrame::of_play(given, Some(pulse));
+    let PaletteOpportunity::Observed(observed) = frame.palette else {
+        panic!("expected a palette opportunity");
+    };
+    assert_eq!(frame.inputs.items.suit(), Suit::Gravity);
+    assert_eq!(observed.completed_suit, Reading::Unreadable);
+    assert_eq!(observed.pulse, pulse);
+
+    let mut content = OneClip::of(stride_clip());
+    let varia = RowColours([Colour::from_channels([0, 1, 0]); render::ROW_COLOURS]);
+    content.pulse_colours.suits[Suit::Varia] = varia;
+    let before = AppearanceState {
+        hurt_count: HurtCount::new(2).unwrap(),
+        ..AppearanceState::initialized(given.energy)
+    };
+    let (after, shown) = update(before, &frame, &content, &AppearanceRules::VANILLA).unwrap();
+    assert_eq!(shown.dry_colours, Some(Err(Unrecognized)));
+    assert_eq!(shown.her_colours, Some(varia));
+    assert_eq!(after.hurt_count, HurtCount::new(3).unwrap());
+}
+
+#[test]
+fn appearance_inputs_select_suit_and_spin_from_the_saved_items() {
+    #[derive(serde::Serialize)]
+    struct ConflictingSpin {
+        spin: Spin,
+        #[serde(flatten)]
+        inputs: Inputs,
+    }
+
+    let running = upright(Action::Running);
+    let switched_on = set_of([
+        Item::VariaSuit,
+        Item::GravitySuit,
+        Item::SpaceJump,
+        Item::ScrewAttack,
+        Item::SpeedBooster,
+    ]);
+    let given = Inputs {
+        items: switched_on.into(),
+        ..inputs(running, running)
+    };
+    let saved = toml::to_string(&given).unwrap();
+    let restored: Inputs = toml::from_str(&saved).unwrap();
+    assert_eq!(restored, given);
+    assert_eq!(restored.items.switched_on(), &switched_on);
+    assert_eq!(restored.items.suit(), Suit::Gravity);
+    assert_eq!(restored.items.spin(), Spin::ScrewAttack);
+
+    assert_eq!(
+        toml::to_string(&given.items).unwrap(),
+        toml::to_string(&switched_on).unwrap()
+    );
+    let mut changed_items = switched_on;
+    changed_items[Item::ScrewAttack] = false;
+    changed_items[Item::GravitySuit] = false;
+    let saved_items = toml::to_string(&changed_items).unwrap();
+    let reloaded: Equipment = toml::from_str(&saved_items).unwrap();
+    assert_eq!(reloaded.switched_on(), &changed_items);
+    assert_eq!(reloaded.suit(), Suit::Varia);
+    assert_eq!(reloaded.spin(), Spin::SpaceJump);
+
+    let conflicting = ConflictingSpin {
+        spin: given.items.spin(),
+        inputs: Inputs {
+            items: reloaded,
+            ..given
+        },
+    };
+    let saved = toml::to_string(&conflicting).unwrap();
+    assert!(toml::from_str::<Inputs>(&saved).is_err());
 }
 
 #[test]
@@ -560,7 +719,7 @@ fn the_frames_sounds_come_in_the_frames_order() {
     let given = Inputs {
         dash: Dash::On,
         run_held: player::appearance::ButtonHold::Held,
-        items: set_of([Item::SpeedBooster]),
+        items: set_of([Item::SpeedBooster]).into(),
         ..inputs(running, spinning)
     };
     let frame = frame(given, [FramePart::Movement, FramePart::PassageEntry]);
@@ -597,6 +756,7 @@ fn the_frames_sounds_come_in_the_frames_order() {
 #[test]
 fn the_pushs_poses_start_their_clips_as_any_pose_does() {
     let palette = PaletteOpportunity::Observed(PaletteObservations {
+        completed_suit: Reading::Read(Suit::Power),
         pulse: PulseObservations {
             suit: Reading::Read(Suit::Power),
             grapple: Reading::Read(GrappleActivity::Dormant),

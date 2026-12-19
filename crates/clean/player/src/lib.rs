@@ -1,6 +1,7 @@
 #![cfg(not(doctest))]
 
 pub mod appearance;
+pub mod equipment;
 mod frame;
 pub mod health;
 pub mod intro_entry;

@@ -1,9 +1,10 @@
 use crate::appearance::SpinTurn;
+use crate::equipment::Equipment;
 use crate::movement::getaway::GetawaySlowdown;
 use crate::movement::rules::MovementRules;
 use crate::pose::{ClipEnd, Pose};
 use serde::{Deserialize, Serialize};
-use types::{Buttons, Fixed, Item, Parity, Radius, Set, Touch, World};
+use types::{Buttons, Fixed, Parity, Radius, Touch, World};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "bool", into = "bool")]
@@ -40,7 +41,7 @@ pub struct MovementFrame<'a> {
     pub cinematic: MovementCinematic,
     pub pad: Buttons,
     pub pressed: Buttons,
-    pub items: Set<Item>,
+    pub items: Equipment,
     pub spin_turn: SpinTurn,
     pub elevator: ElevatorMotion,
     pub parity: Parity,

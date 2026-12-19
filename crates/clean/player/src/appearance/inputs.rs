@@ -1,8 +1,10 @@
+use crate::equipment::Equipment;
 use crate::pose::{Pose, Sprite};
 use enum_map::{Enum, EnumMap};
 use render::RowColours;
 use serde::{Deserialize, Serialize};
-use types::{Fixed, Item, Set, WholeEnergy, bounded_quantity};
+use types::suit::Suit;
+use types::{Fixed, Set, WholeEnergy, bounded_quantity};
 
 use crate::appearance::clip::{Clip, ClipSlowdown, Paces};
 
@@ -10,13 +12,6 @@ use crate::appearance::clip::{Clip, ClipSlowdown, Paces};
 pub struct Figure {
     pub pose: Pose,
     pub sprite: Sprite,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]
-pub enum Suit {
-    Power,
-    Varia,
-    Gravity,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -208,6 +203,7 @@ impl Charge {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Inputs {
     pub figure: Figure,
     pub figure_after: Figure,
@@ -217,7 +213,7 @@ pub struct Inputs {
     pub heading_down: DrawVerticalHeading,
     pub vertical_speed: Fixed,
     pub energy: WholeEnergy,
-    pub items: Set<Item>,
+    pub items: Equipment,
     pub liquid: Liquid,
     pub sounds_waiting: SoundsWaiting,
     pub activities: Set<Activity>,
