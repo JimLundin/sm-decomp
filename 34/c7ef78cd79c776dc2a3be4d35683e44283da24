@@ -1,0 +1,1 @@
+{"path":"tools/tests/test_discovery.py","body":"e3b0c44298fc1c14","symbols":["tools/tests/test_discovery.py::<toplevel>","tools/tests/test_discovery.py::TESTS","tools/tests/test_discovery.py::test_every_test_file_is_in_a_package"],"opened":[]}

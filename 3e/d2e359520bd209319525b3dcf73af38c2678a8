@@ -1,0 +1,1 @@
+{"path":"tools/tests/cleanroom/test_commands.py","body":"e3b0c44298fc1c14","symbols":["tools/tests/cleanroom/test_commands.py::<toplevel>","tools/tests/cleanroom/test_commands.py::LEXICON_RUN","tools/tests/cleanroom/test_commands.py::test_lexicon_writes_salted_inputs_for_the_scanner"],"opened":[]}
