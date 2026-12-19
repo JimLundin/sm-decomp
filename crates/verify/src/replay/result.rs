@@ -22,6 +22,16 @@ pub enum Outcome {
     },
 }
 
+pub(super) fn at(current: u64, mut outcome: Outcome) -> Outcome {
+    match &mut outcome {
+        Outcome::Unsupported { cut, .. } | Outcome::DataFailure { cut, .. } => {
+            *cut = cut.or(Some(current));
+        }
+        Outcome::Pass | Outcome::Difference { .. } | Outcome::CheckpointFailure { .. } => {}
+    }
+    outcome
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Counts {

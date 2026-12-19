@@ -48,6 +48,18 @@ impl Listed {
     }
 
     #[cfg(test)]
+    pub(super) fn test_run(run: Listing, admitted: Vec<Admitted>) -> Self {
+        Self {
+            movie: "any".to_owned(),
+            run: Vec::from([run]),
+            admitted,
+            _stretches: None,
+        }
+        .validated()
+        .unwrap()
+    }
+
+    #[cfg(test)]
     pub(crate) fn unowned<'a>(&self, kind: Admits, items: &[&'a str]) -> Vec<&'a str> {
         items
             .iter()

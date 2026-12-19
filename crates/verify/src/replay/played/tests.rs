@@ -263,122 +263,299 @@ fn warning_defeat_is_carried_by_production() {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "kebab-case")]
 enum Verdict {
     Held,
     Deviated,
 }
 
-#[derive(serde::Serialize)]
-struct ReviewedRun<'a> {
-    row: &'a str,
+#[derive(serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+struct ReviewedRun {
+    row: String,
     start: u64,
     end: u64,
     reviewed_held: u64,
-    reviewed_outcome: &'a super::Outcome,
+    reviewed_outcome: super::Outcome,
     observed_held: Option<u64>,
     observed_outcome: super::Outcome,
     first_deviation: Option<u64>,
-    unowned: Vec<&'static str>,
-    seed_held: &'static [&'static str],
+    unowned: Vec<String>,
+    seed_held: Vec<String>,
+    borrowed: Option<Vec<String>>,
+    masked: Option<Vec<String>>,
     verdict: Verdict,
 }
 
-fn review_run<'a>(
+#[derive(serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+struct Receipt {
+    format: u16,
+    run: Vec<ReviewedRun>,
+}
+
+fn first_deviation(
+    run: &super::declarations::Listing,
+    held: Option<u64>,
+    outcome: &super::Outcome,
+) -> Option<u64> {
+    use super::Outcome;
+    let reported = match outcome {
+        Outcome::Difference { cut, .. } | Outcome::CheckpointFailure { cut } => Some(*cut),
+        Outcome::DataFailure { cut, .. } | Outcome::Unsupported { cut, .. } => *cut,
+        Outcome::Pass => None,
+    };
+    let boundary = held
+        .and_then(|count| run.start.checked_add(run.held.min(count)))
+        .and_then(|last| last.checked_add(1))
+        .filter(|cut| *cut <= run.end);
+    reported.into_iter().chain(boundary).min()
+}
+
+fn review_run(
     listed: &super::declarations::Listed,
-    run: &'a super::declarations::Listing,
-    sources: &super::Sources,
-) -> ReviewedRun<'a> {
+    run: &super::declarations::Listing,
+    played: Result<super::Report, super::Outcome>,
+) -> ReviewedRun {
     use super::declarations::{Admits, Origin};
     use super::{Outcome, Stop};
-
+    let report = played.as_ref().ok();
+    let observed_held = report.map(|report| report.held);
+    let borrowed = report.map(|report| report.borrowed);
+    let masked = report.map(|report| report.masked);
+    let seed_held = report.map(|report| report.seed_held).unwrap_or_default();
+    let unowned = [
+        listed.unowned(Admits::Borrowed, borrowed.unwrap_or_default()),
+        listed.unowned(Admits::SeedHeld, seed_held),
+        listed.unowned(Admits::Masked, masked.unwrap_or_default()),
+    ]
+    .concat();
     let expected = if run.outcome == Outcome::Pass {
         Stop::End
     } else {
         Stop::At(run.outcome.clone())
     };
-    let played = super::play(sources, &run.row, run.start, run.end);
-    let (observed_held, observed_outcome, unowned, seed_held, first_deviation, verdict) =
-        match played {
-            Ok(report) => {
-                let unowned = [
-                    listed.unowned(Admits::Borrowed, report.borrowed),
-                    listed.unowned(Admits::SeedHeld, report.seed_held),
-                    listed.unowned(Admits::Masked, report.masked),
-                ]
-                .concat();
-                let at_boundary = report.held == run.held && report.stop == expected;
-                let first_deviation = if at_boundary {
-                    None
-                } else {
-                    run.start
-                        .checked_add(run.held.min(report.held))
-                        .and_then(|held| held.checked_add(1))
-                };
-                let holds = at_boundary
-                    && unowned.is_empty()
-                    && (run.origin != Origin::PowerOn || report.seed_held.is_empty());
-                let outcome = match report.stop {
-                    Stop::End => Outcome::Pass,
-                    Stop::At(outcome) => outcome,
-                };
-                (
-                    Some(report.held),
-                    outcome,
-                    unowned,
-                    report.seed_held,
-                    first_deviation,
-                    if holds {
-                        Verdict::Held
-                    } else {
-                        Verdict::Deviated
-                    },
-                )
-            }
-            Err(outcome) => {
-                let first_deviation = match &outcome {
-                    Outcome::Difference { cut, .. } | Outcome::CheckpointFailure { cut } => {
-                        Some(*cut)
-                    }
-                    Outcome::DataFailure { cut, .. } | Outcome::Unsupported { cut, .. } => *cut,
-                    Outcome::Pass => None,
-                };
-                (
-                    None,
-                    outcome,
-                    Vec::new(),
-                    [].as_slice(),
-                    first_deviation,
-                    Verdict::Deviated,
-                )
-            }
-        };
+    let boundary = match report {
+        Some(report) if report.held == run.held && report.stop == expected => Verdict::Held,
+        Some(_) | None => Verdict::Deviated,
+    };
+    let observed_outcome = match played {
+        Ok(super::Report {
+            stop: Stop::End, ..
+        }) => Outcome::Pass,
+        Ok(super::Report {
+            stop: Stop::At(outcome),
+            ..
+        })
+        | Err(outcome) => outcome,
+    };
+    let verdict = if unowned.is_empty() && (run.origin != Origin::PowerOn || seed_held.is_empty()) {
+        boundary
+    } else {
+        Verdict::Deviated
+    };
+    let labels = |items: &[&str]| items.iter().copied().map(str::to_owned).collect::<Vec<_>>();
     ReviewedRun {
-        row: &run.row,
+        row: run.row.clone(),
         start: run.start,
         end: run.end,
         reviewed_held: run.held,
-        reviewed_outcome: &run.outcome,
+        reviewed_outcome: run.outcome.clone(),
         observed_held,
+        first_deviation: match boundary {
+            Verdict::Held => None,
+            Verdict::Deviated => first_deviation(run, observed_held, &observed_outcome),
+        },
         observed_outcome,
-        first_deviation,
-        unowned,
-        seed_held,
+        unowned: labels(&unowned),
+        seed_held: labels(seed_held),
+        borrowed: borrowed.map(labels),
+        masked: masked.map(labels),
         verdict,
     }
+}
+
+fn serialized_run(reviewed: ReviewedRun) -> ReviewedRun {
+    let receipt = Receipt {
+        format: 1,
+        run: Vec::from([reviewed]),
+    };
+    let text = toml::to_string(&receipt).unwrap();
+    let decoded: Receipt = toml::from_str(&text).unwrap();
+    assert_eq!(decoded.run.len(), 1);
+    decoded.run.into_iter().next().unwrap()
+}
+
+fn test_listing(held: u64, outcome: super::Outcome) -> super::declarations::Listing {
+    use super::declarations::{Listing, Origin};
+
+    Listing {
+        row: "test-run".to_owned(),
+        start: 7,
+        end: 9,
+        held,
+        outcome,
+        seed_frame: 7,
+        frames: Some([8, 9]),
+        origin: Origin::Seeded,
+    }
+}
+
+#[test]
+fn playback_errors_keep_their_coordinate_without_claiming_a_held_count() {
+    use super::{Outcome, declarations::Listed};
+    let listed = Listed::test_run(test_listing(2, Outcome::Pass), Vec::new());
+    let run = listed.run.first().unwrap();
+    for cut in [Some(0), Some(8), None] {
+        let error = Outcome::DataFailure {
+            cut,
+            source: "missing record".into(),
+        };
+        let reviewed = review_run(&listed, run, Err(error.clone()));
+        assert_eq!(reviewed.verdict, Verdict::Deviated);
+        let wire = serialized_run(reviewed);
+        assert_eq!(wire.observed_outcome, error);
+        assert_eq!(wire.first_deviation, cut);
+        assert_eq!(wire.observed_held, None);
+        assert_eq!(wire.borrowed, None);
+        assert_eq!(wire.masked, None);
+    }
+}
+
+#[test]
+fn a_stop_at_the_seed_precedes_the_first_unplayed_cut() {
+    use super::{Outcome, Report, Stop, declarations::Listed};
+    let listed = Listed::test_run(test_listing(2, Outcome::Pass), Vec::new());
+    let run = listed.run.first().unwrap();
+    let played = Report {
+        row: run.row.clone(),
+        start: 7,
+        held: 0,
+        stop: Stop::At(Outcome::Unsupported {
+            cut: Some(7),
+            dependency: "a power-on run from a later cut".into(),
+        }),
+        seed_held: &[],
+        borrowed: &[],
+        masked: &[],
+    };
+    let reviewed = review_run(&listed, run, Ok(played));
+    let wire = serialized_run(reviewed);
+    assert_eq!(wire.observed_held, Some(0));
+    assert_eq!(wire.first_deviation, Some(7));
+    assert_eq!(wire.borrowed, Some(Vec::new()));
+    assert_eq!(wire.masked, Some(Vec::new()));
+}
+
+#[test]
+fn the_first_changed_boundary_precedes_a_later_stop() {
+    use super::{Outcome, Report, Stop, declarations::Listed};
+    let stop = Outcome::Unsupported {
+        cut: Some(8),
+        dependency: "wait".into(),
+    };
+    let listed = Listed::test_run(test_listing(0, stop), Vec::new());
+    let run = listed.run.first().unwrap();
+    let mut played = Report {
+        row: run.row.clone(),
+        start: 7,
+        held: run.held,
+        stop: Stop::At(run.outcome.clone()),
+        seed_held: &[],
+        borrowed: &[],
+        masked: &[],
+    };
+    let same = review_run(&listed, run, Ok(played.clone()));
+    assert_eq!(same.verdict, Verdict::Held);
+    assert_eq!(same.first_deviation, None);
+    played.held = 1;
+    played.stop = Stop::At(Outcome::Unsupported {
+        cut: Some(9),
+        dependency: "wait".into(),
+    });
+    let later = review_run(&listed, run, Ok(played.clone()));
+    assert_eq!(later.verdict, Verdict::Deviated);
+    assert_eq!(later.first_deviation, Some(8));
+    played.held = 2;
+    played.stop = Stop::End;
+    let passed = review_run(&listed, run, Ok(played));
+    assert_eq!(passed.verdict, Verdict::Deviated);
+    assert_eq!(passed.first_deviation, Some(8));
+}
+
+#[test]
+fn the_receipt_names_only_the_inputs_reported_by_this_run() {
+    use super::declarations::{Admits, Admitted, Listed};
+    use super::{Outcome, Report, Stop};
+    let listed = Listed::test_run(
+        test_listing(2, Outcome::Pass),
+        Vec::from([
+            Admitted {
+                kind: Admits::Borrowed,
+                item: "finish".to_owned(),
+                issues: Vec::from([1049]),
+                tags: Vec::new(),
+            },
+            Admitted {
+                kind: Admits::Borrowed,
+                item: "reply".to_owned(),
+                issues: Vec::from([1050]),
+                tags: Vec::new(),
+            },
+            Admitted {
+                kind: Admits::Masked,
+                item: "palette".to_owned(),
+                issues: Vec::new(),
+                tags: Vec::from(["E1".to_owned()]),
+            },
+        ]),
+    );
+    let run = listed.run.first().unwrap();
+    let mut played = Report {
+        row: run.row.clone(),
+        start: run.start,
+        held: run.held,
+        stop: Stop::End,
+        seed_held: &[],
+        borrowed: &["reply"],
+        masked: &["palette"],
+    };
+    let admitted = review_run(&listed, run, Ok(played.clone()));
+    assert_eq!(admitted.verdict, Verdict::Held);
+    let wire = serialized_run(admitted);
+    assert_eq!(wire.borrowed.unwrap(), ["reply"]);
+    assert_eq!(wire.masked.unwrap(), ["palette"]);
+    played.borrowed = &["unknown"];
+    let other = review_run(&listed, run, Ok(played));
+    assert_eq!(other.verdict, Verdict::Deviated);
+    assert_eq!(other.unowned, ["unknown"]);
+    assert_eq!(other.first_deviation, None);
+}
+
+#[test]
+fn a_stop_with_no_error_is_still_different_from_reaching_the_end() {
+    use super::{Outcome, Report, Stop, declarations::Listed};
+    let listed = Listed::test_run(test_listing(2, Outcome::Pass), Vec::new());
+    let run = listed.run.first().unwrap();
+    let played = Report {
+        row: run.row.clone(),
+        start: run.start,
+        held: run.held,
+        stop: Stop::At(Outcome::Pass),
+        seed_held: &[],
+        borrowed: &[],
+        masked: &[],
+    };
+    let observed = review_run(&listed, run, Ok(played));
+    assert_eq!(observed.verdict, Verdict::Deviated);
+    assert_eq!(observed.first_deviation, None);
 }
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn reviewed_runs_hold() {
     use super::declarations::{Listed, Listing, PATH};
-
-    #[derive(serde::Serialize)]
-    struct Receipt<'a> {
-        format: u16,
-        run: Vec<ReviewedRun<'a>>,
-    }
 
     let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
     let listed = Listed::read(root).unwrap();
@@ -404,7 +581,8 @@ fn reviewed_runs_hold() {
         if !asked.is_empty() && !asked.iter().any(|asked| selects(asked, run)) {
             continue;
         }
-        let observed = review_run(&listed, run, &sources);
+        let played = super::play(&sources, &run.row, run.start, run.end);
+        let observed = review_run(&listed, run, played);
         let name = run.name();
         diagnostic(format_args!(
             "PLAYED {name} held={:?} outcome={:?} reviewed held={} outcome={:?} first_deviation={:?} {}",

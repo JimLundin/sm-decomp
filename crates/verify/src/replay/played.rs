@@ -50,7 +50,7 @@ pub(crate) mod witnesses;
 mod zebes;
 
 use super::compare::{CompareFault, Observation, compare};
-use super::result::Outcome;
+use super::result::{Outcome, at};
 use super::{
     Sources, appearance, camera, data_failure, health_tail, movement, ordinary, read_lock,
 };
@@ -155,27 +155,6 @@ fn warning_vram(seed: &FrameRecord) -> Result<Vec<u16>, Outcome> {
         return Err(data_failure(None, "warning admitted drawing"));
     }
     Ok(seed.vram.to_vec())
-}
-
-fn at(cut: u64, outcome: Outcome) -> Outcome {
-    match outcome {
-        Outcome::Unsupported {
-            cut: None,
-            dependency,
-        } => Outcome::Unsupported {
-            cut: Some(cut),
-            dependency,
-        },
-        Outcome::DataFailure { cut: None, source } => Outcome::DataFailure {
-            cut: Some(cut),
-            source,
-        },
-        other @ (Outcome::Pass
-        | Outcome::Difference { .. }
-        | Outcome::Unsupported { .. }
-        | Outcome::DataFailure { .. }
-        | Outcome::CheckpointFailure { .. }) => other,
-    }
 }
 
 pub(crate) fn open_rows<'a>(
