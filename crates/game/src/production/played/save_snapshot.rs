@@ -12,6 +12,17 @@ pub struct Capture {
     pub location: (Area, StationId),
 }
 
+pub(in crate::production) const fn equipped(
+    inventory: &session::progress::Inventory,
+    unnamed: ::save_files::UnnamedParts,
+) -> Gear {
+    Gear {
+        items: inventory.items_switched_on,
+        beams: inventory.beams_switched_on,
+        unnamed,
+    }
+}
+
 #[must_use]
 pub fn capture(
     selected: &RunSnapshot,
@@ -26,11 +37,7 @@ pub fn capture(
         beams: inventory.beams,
         unnamed: selected.profile.owned.unnamed,
     };
-    run.profile.in_use = Gear {
-        items: inventory.items_switched_on,
-        beams: inventory.beams_switched_on,
-        unnamed: selected.profile.in_use.unnamed,
-    };
+    run.profile.in_use = equipped(inventory, selected.profile.in_use.unnamed);
     run.profile.energy = Stock {
         count: room.health.energy.whole.get(),
         capacity: supplies.energy_capacity.get(),

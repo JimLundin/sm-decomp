@@ -40,6 +40,15 @@ impl TailWitness {
     }
 }
 
+pub(super) fn compare(
+    wram: &[u8],
+    actual: &player::health::State,
+    cut: u64,
+) -> Result<(), Outcome> {
+    let expected = health_tail::decode(wram, Some(cut))?;
+    crate::replay::compared(cut, &parts(&expected), &parts(actual))
+}
+
 pub(crate) fn parts(health: &player::health::State) -> [Observation; 6] {
     [
         ("health.energy.whole", health.energy.whole.get()),

@@ -37,6 +37,26 @@ fn phase_and_wait(phase: BlackoutPhase) -> (u16, u16) {
     }
 }
 
+pub(crate) fn check_entry(
+    previous: &FrameRecord,
+    actual: &scenes::blackout::OrdinaryHudInputs,
+    cut: u64,
+) -> Result<(), Outcome> {
+    let (stock, room) = super::seed::stock_and_room(previous)
+        .map_err(|_| data_failure(Some(cut), "Blackout entry stock and room"))?;
+    let differs = |field: &str| Outcome::Difference {
+        cut,
+        field: field.into(),
+    };
+    if actual.stock != stock {
+        return Err(differs("blackout.entry.stock"));
+    }
+    if actual.room != room {
+        return Err(differs("blackout.entry.room"));
+    }
+    Ok(())
+}
+
 pub(crate) fn live_scene(
     r: &FrameRecord,
     (scene, clock): (

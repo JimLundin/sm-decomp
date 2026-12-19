@@ -1,20 +1,18 @@
 use super::{PictureScope, Selection, check_hall_publication, picture};
+use crate::replay::played::room;
 use crate::replay::{
     data_failure,
     played::{Run, ordinary, read_lock, rows::Turn, seed_controller, tests, witnesses},
     result::Outcome,
 };
-use game::production::{RoomAdmission, RoomCut, SceneFrame, SceneOutputs, played};
+use game::production::{Production, RoomCut, SceneFrame, SceneOutputs, played};
 use game::state::video::Scroll;
 use rooms::doors::Doors;
 use session::progress::Progress;
 
 #[derive(Clone)]
 pub(in crate::replay::played) struct Witness {
-    right: played::State,
-    right_clock: played::frame::State,
-    right_video: Box<played::room_video::RoomVideo>,
-    right_progress: Progress,
+    right: Production,
     ordinary_turns: u64,
     dust_changes: u64,
     sinks: played::PictureSinks,
@@ -61,13 +59,30 @@ impl FrontScrollEvidence {
     }
 }
 
-type ArrivalInput<'a> = (&'a oracle_record::FrameRecord, types::options::Language);
-
 impl Witness {
+    fn new(run: &Run<'_>, cut: u64, front: Option<FrontScrollEvidence>) -> Result<Self, Outcome> {
+        if run.production.state().cartridge.is_some() {
+            return Err(Outcome::CheckpointFailure { cut });
+        }
+        let right = run.production.clone();
+        Ok(Self {
+            right,
+            ordinary_turns: 0,
+            dust_changes: 0,
+            sinks: played::PictureSinks {
+                display: played::RoomDisplay::Discard,
+                shaft: played::ShaftPictureSink::Discard,
+                front_scroll: played::FrontScrollSink::Discard,
+                ridley_body: played::RidleyBodySink::Discard,
+            },
+            front,
+        })
+    }
+
     pub(in crate::replay::played) fn advance(
         &mut self,
         cut: u64,
-        (frame, room, arrival): (played::Frame<'_>, &RoomAdmission, ArrivalInput<'_>),
+        (frame, language): (played::Frame<'_>, types::options::Language),
         (left, left_video, left_clock, progress, output, expected_blackout): (
             &played::State,
             &played::room_video::RoomVideo,
@@ -77,33 +92,36 @@ impl Witness {
             Option<game::production::blackout::ReadyForBlank>,
         ),
     ) -> Result<(), Outcome> {
-        let route = if self.right.passage.doors == Doors::Play && !self.right.arrival.preparing() {
+        let prior = room(&self.right)?;
+        let route = if prior.state.passage.doors == Doors::Play && !prior.state.arrival.preparing()
+        {
             self.ordinary_turns = self.ordinary_turns.saturating_add(1);
             RoomRoute::Ordinary
         } else {
             RoomRoute::Passage
         };
-        let previous_dust = self.right.samus.appearance.dust;
-        let before = self.right_video.video.batch.oam;
-        let used = self.right_video.video.batch.sprites;
-        let before_scroll = self.right_video.video.batch.registers.scroll[0];
-        let prior_palette = self.right_video.video.batch.cgram;
-        let prior_published_oam = self.right_video.video.memory.oam;
-        let (right_output, blackout) = self.advance_production(cut, frame, (room, arrival))?;
-        if blackout != expected_blackout || self.right.blackout != left.blackout {
+        let previous_dust = prior.state.samus.appearance.dust;
+        let before = prior.video.video.batch.oam;
+        let used = prior.video.video.batch.sprites;
+        let before_scroll = prior.video.video.batch.registers.scroll[0];
+        let prior_palette = prior.video.video.batch.cgram;
+        let prior_published_oam = prior.video.video.memory.oam;
+        let (right_output, blackout) = self.advance_production(cut, frame, language)?;
+        let right = room(&self.right)?;
+        if blackout != expected_blackout || right.state.blackout != left.blackout {
             return Err(data_failure(Some(cut), "paired live Blackout fact"));
         }
-        assert_eq!(self.right_clock, left_clock, "frame clock at {cut}");
-        if self.right.samus.appearance.dust != previous_dust {
+        assert_eq!(right.clock, left_clock, "frame clock at {cut}");
+        if right.state.samus.appearance.dust != previous_dust {
             self.dust_changes = self.dust_changes.saturating_add(1);
         }
-        if self.right_progress != *progress {
+        if right.progress != progress {
             return Err(Outcome::Difference {
                 cut,
                 field: "paired.state.progress".into(),
             });
         }
-        let video = &self.right_video;
+        let video = right.video;
         if matches!(self.sinks.display, played::RoomDisplay::Discard)
             && (video.video.batch.cgram != prior_palette
                 || video.video.memory.oam != prior_published_oam)
@@ -145,14 +163,14 @@ impl Witness {
                 "enabled shaft picture did not write the batch",
             ));
         }
-        compare(cut, (left, &self.right), (output, &right_output))
+        compare(cut, (left, right.state), (output, &right_output))
     }
 
     fn advance_production(
         &mut self,
         cut: u64,
         frame: played::Frame<'_>,
-        (room, (previous, language)): (&RoomAdmission, ArrivalInput<'_>),
+        language: types::options::Language,
     ) -> Result<
         (
             played::Outputs,
@@ -161,22 +179,13 @@ impl Witness {
         Outcome,
     > {
         let failure = || Outcome::CheckpointFailure { cut };
-        let mut production = room
-            .admit((
-                self.right.clone(),
-                self.right_video.clone(),
-                None,
-                self.right_clock,
-                self.right_progress.clone(),
-            ))
-            .map_err(|_| failure())?;
-        let arrival = crate::replay::blackout::seed::unproduced(previous).ok();
-        let output = production
+        let output = self
+            .right
             .advance(
                 SceneFrame::Played(RoomCut {
                     frame,
                     pictures: self.sinks,
-                    arrival: arrival.as_ref().map(|hud| (hud, language)),
+                    language: Some(language),
                 })
                 .into(),
             )
@@ -190,15 +199,6 @@ impl Witness {
         let Some(SceneOutputs::Played(output)) = output.scene else {
             return Err(failure());
         };
-        let (state, video, cartridge, clock, progress) =
-            RoomAdmission::into_room(production).map_err(|_| failure())?;
-        if cartridge.is_some() {
-            return Err(failure());
-        }
-        self.right = state;
-        self.right_video = video;
-        self.right_clock = clock;
-        self.right_progress = progress;
         Ok((output.room, output.blackout))
     }
 }
@@ -267,40 +267,29 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
             cut,
             place: (&row, local),
         };
-        let prior = if cut > 224 { Some(run.clone()) } else { None };
+        let prior = if cut > 224 {
+            Some((
+                Box::new(run.view()?.video.clone()),
+                run.view()?.state.station.escape_shaft.clone(),
+            ))
+        } else {
+            None
+        };
         turn.fields(&mut run)?;
-        if let Some(prior) = prior {
+        if let Some((video, shaft)) = prior {
             let selected = Selection::at(&witnesses, &turn)?;
-            check_hall_publication(&prior, &run, cut, selected.writer)?;
+            check_hall_publication((&video, shaft.as_ref()), &run, cut, selected.writer)?;
             let retained = usize::from(witnesses.shaft()?.locked_prefix);
-            let (physical, _) = picture(
-                (&run.room_video, &prior.room_video),
-                &turn,
-                &selected,
-                retained,
-            )?;
+            let (physical, _) = picture((run.view()?.video, &video), &turn, &selected, retained)?;
             checked_pictures = checked_pictures.saturating_add(physical.len());
         }
         if cut == 224 {
-            run.paired_gameplay = Some(Witness {
-                right: run.state.clone(),
-                right_video: run.room_video.clone(),
-                right_clock: run.clock,
-                right_progress: run.progress.clone(),
-                ordinary_turns: 0,
-                dust_changes: 0,
-                sinks: played::PictureSinks {
-                    display: played::RoomDisplay::Discard,
-                    shaft: played::ShaftPictureSink::Discard,
-                    front_scroll: played::FrontScrollSink::Discard,
-                    ridley_body: played::RidleyBodySink::Discard,
-                },
-                front: Some(FrontScrollEvidence {
-                    scope: run.picture_scope,
-                    enabled: run.room_video.video.batch.registers.scroll[0],
-                    ..FrontScrollEvidence::default()
-                }),
-            });
+            let front = FrontScrollEvidence {
+                scope: run.picture_scope,
+                enabled: run.view()?.video.video.batch.registers.scroll[0],
+                ..FrontScrollEvidence::default()
+            };
+            run.paired_gameplay = Some(Witness::new(&run, cut, Some(front))?);
         }
         controller = controller.read(&current);
         previous = current;
@@ -339,24 +328,11 @@ fn carried_passage_jump_history_without_front_scroll_writes() -> Result<(), Outc
     };
     let witnesses = witnesses::indexed()?;
     let mut run = Run::from_record(&previous, &content, &witnesses)?;
-    run.paired_gameplay = Some(Witness {
-        right: run.state.clone(),
-        right_video: run.room_video.clone(),
-        right_clock: run.clock,
-        right_progress: run.progress.clone(),
-        ordinary_turns: 0,
-        dust_changes: 0,
-        sinks: played::PictureSinks {
-            display: played::RoomDisplay::Discard,
-            shaft: played::ShaftPictureSink::Discard,
-            front_scroll: played::FrontScrollSink::Discard,
-            ridley_body: played::RidleyBodySink::Discard,
-        },
-        front: Some(FrontScrollEvidence {
-            enabled: run.room_video.video.batch.registers.scroll[0],
-            ..FrontScrollEvidence::default()
-        }),
-    });
+    let front = FrontScrollEvidence {
+        enabled: run.view()?.video.video.batch.registers.scroll[0],
+        ..FrontScrollEvidence::default()
+    };
+    run.paired_gameplay = Some(Witness::new(&run, 0, Some(front))?);
     let mut history_checks = 0_usize;
     for cut in 1..=331 {
         let current = rows.record(cut)?;
@@ -405,31 +381,13 @@ fn resumed_ordinary(run: &Run<'_>) -> Option<u64> {
 fn restore_front_pair(run: &mut Run<'_>, cut: u64) -> Result<(), Outcome> {
     let failure = || Outcome::CheckpointFailure { cut };
     let mut pair = run.paired_gameplay.take().ok_or_else(failure)?;
-    let saved = run
-        .played
-        .save((
-            &pair.right,
-            &pair.right_video,
-            None,
-            pair.right_clock,
-            &pair.right_progress,
-        ))
-        .map_err(|_| failure())?;
-    let (state, room_video, cartridge, clock, progress) =
-        run.played.restore(&saved).map_err(|_| failure())?;
-    if state != pair.right
-        || room_video != pair.right_video
-        || cartridge.is_some()
-        || clock != pair.right_clock
-        || progress != pair.right_progress
-    {
+    let saved = pair.right.save().map_err(|_| failure())?;
+    let restored = pair.right.restore_from(&saved).map_err(|_| failure())?;
+    if restored != pair.right {
         return Err(failure());
     }
+    pair.right = restored;
     let mut resumed = run.restore_room(cut)?;
-    pair.right = state;
-    pair.right_video = room_video;
-    pair.right_clock = clock;
-    pair.right_progress = progress;
     resumed.paired_gameplay = Some(pair);
     *run = resumed;
     Ok(())
@@ -452,7 +410,7 @@ fn check_jump(
             .into_iter()
             .filter(keep)
             .collect();
-    let actual: Vec<_> = samus::actual(&run.state.samus, &content.appearance)?
+    let actual: Vec<_> = samus::actual(&run.view()?.state.samus, &content.appearance)?
         .into_iter()
         .filter(keep)
         .collect();
@@ -475,24 +433,10 @@ fn fresh_arrival_keeps_transfer_progress_with_display_discarded() -> Result<(), 
     };
     let witnesses = witnesses::indexed()?;
     let mut run = Run::from_record(&previous, &content, &witnesses)?;
-    assert!(run.state.arrival.preparing());
-    run.paired_gameplay = Some(Witness {
-        right: run.state.clone(),
-        right_video: run.room_video.clone(),
-        right_clock: run.clock,
-        right_progress: run.progress.clone(),
-        ordinary_turns: 0,
-        dust_changes: 0,
-        sinks: played::PictureSinks {
-            display: played::RoomDisplay::Discard,
-            shaft: played::ShaftPictureSink::Discard,
-            front_scroll: played::FrontScrollSink::Discard,
-            ridley_body: played::RidleyBodySink::Discard,
-        },
-        front: None,
-    });
-    let initial = run.room_video.video.memory.clone();
-    let initial_light = run.room_video.video.committed.brightness;
+    assert!(run.view()?.state.arrival.preparing());
+    run.paired_gameplay = Some(Witness::new(&run, 0, None)?);
+    let initial = run.view()?.video.video.memory.clone();
+    let initial_light = run.view()?.video.video.committed.brightness;
     for cut in 1..=222 {
         let current = rows.record(cut)?;
         let (row, local) = rows.place(cut)?;
@@ -505,33 +449,34 @@ fn fresh_arrival_keeps_transfer_progress_with_display_discarded() -> Result<(), 
         }
         .fields(&mut run)?;
         let pair = run.paired_gameplay.as_ref().expect("fresh Arrival pair");
+        let right = room(&pair.right)?;
         assert_eq!(
-            pair.right_video.standard_objects(),
-            run.room_video.standard_objects()
+            right.video.standard_objects(),
+            run.view()?.video.standard_objects()
         );
         assert!(
-            pair.right_video.video.memory == initial,
+            right.video.video.memory == initial,
             "discarded Arrival picture at {cut}"
         );
         if cut < 192 {
             assert_eq!(
-                pair.right_video.staged_enemy_tiles(),
-                run.room_video.staged_enemy_tiles()
+                right.video.staged_enemy_tiles(),
+                run.view()?.video.staged_enemy_tiles()
             );
             assert_eq!(
-                pair.right_video.video.dma()[1],
-                run.room_video.video.dma()[1],
+                right.video.video.dma()[1],
+                run.view()?.video.video.dma()[1],
                 "Arrival transfer channel at {cut}"
             );
         }
         controller = controller.read(&current);
         previous = current;
     }
-    assert!(!run.state.arrival.preparing());
-    assert!(run.room_video.standard_objects().is_some());
-    let published_tiles = run.room_video.video.memory.vram != initial.vram;
+    assert!(!run.view()?.state.arrival.preparing());
+    assert!(run.view()?.video.standard_objects().is_some());
+    let published_tiles = run.view()?.video.video.memory.vram != initial.vram;
     assert!(published_tiles);
-    assert_ne!(run.room_video.video.committed.brightness, initial_light);
+    assert_ne!(run.view()?.video.video.committed.brightness, initial_light);
     Ok(())
 }
 
@@ -568,22 +513,8 @@ fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(
         controller = controller.read(&current);
         previous = current;
     }
-    run.paired_gameplay = Some(Witness {
-        right: run.state.clone(),
-        right_video: run.room_video.clone(),
-        right_clock: run.clock,
-        right_progress: run.progress.clone(),
-        ordinary_turns: 0,
-        dust_changes: 0,
-        sinks: played::PictureSinks {
-            display: played::RoomDisplay::Discard,
-            shaft: played::ShaftPictureSink::Discard,
-            front_scroll: played::FrontScrollSink::Discard,
-            ridley_body: played::RidleyBodySink::Discard,
-        },
-        front: None,
-    });
-    let initial_light = run.room_video.video.committed.brightness;
+    run.paired_gameplay = Some(Witness::new(&run, 442, None)?);
+    let initial_light = run.view()?.video.video.committed.brightness;
     for cut in 443..=518 {
         let current = rows.record(cut)?;
         let (row, local) = rows.place(cut)?;
@@ -604,16 +535,20 @@ fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(
             restore_front_pair(&mut run, cut)?;
         }
         let pair = run.paired_gameplay.as_ref().expect("live Blackout pair");
+        let right = room(&pair.right)?;
         assert_eq!(
-            pair.right_video.video.committed.brightness, initial_light,
+            right.video.video.committed.brightness, initial_light,
             "discarded Blackout brightness at {cut}"
         );
         controller = controller.read(&current);
         previous = current;
     }
-    let pair = run.paired_gameplay.expect("live Blackout pair");
-    assert!(run.state.blackout.is_some());
-    assert_eq!(pair.right.blackout, run.state.blackout);
-    assert_ne!(run.room_video.video.committed.brightness, initial_light);
+    let pair = run.paired_gameplay.as_ref().expect("live Blackout pair");
+    assert!(run.view()?.state.blackout.is_some());
+    assert_eq!(
+        room(&pair.right)?.state.blackout,
+        run.view()?.state.blackout
+    );
+    assert_ne!(run.view()?.video.video.committed.brightness, initial_light);
     Ok(())
 }

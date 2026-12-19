@@ -997,7 +997,7 @@ fn selected_population_commits_the_supplementary_turn_once() {
         hud: &hud,
     };
     let admit = |room, video, content| {
-        crate::production::RoomAdmission::new((&room, &video), content, rules.clone())
+        crate::production::RoomAdmission::new(content, rules.clone())
             .unwrap()
             .admit((room, Box::new(video), None, clock, progress.clone()))
             .unwrap()

@@ -38,10 +38,11 @@ pub(crate) fn play(
     } else {
         let (production, assets) = admit_seed(path, &previous)?;
         let (held, stop) = through(
-            production,
+            (production, &assets, Checkpoints::Omitted),
             rows,
             (previous, start.saturating_add(1)..=end),
-            (&assets, Checkpoints::Omitted),
+            #[cfg(test)]
+            None,
         )?;
         (held, stop, STATION_SEED)
     };
@@ -67,27 +68,35 @@ pub(crate) fn through_shaft(
 ) -> Result<(u64, Stop), Outcome> {
     let departure = assets.departure.clone();
     let production = shaft::admit_owned(shaft, assets, window.1.start().saturating_sub(1))?;
-    through_admitted_shaft((production, departure), rows, window)
+    through_admitted_shaft(
+        (production, departure),
+        rows,
+        window,
+        #[cfg(test)]
+        None,
+    )
 }
 
 pub(super) fn through_admitted_shaft(
     (production, departure): (Production, Content),
     rows: &mut Rows<'_>,
     window: (FrameRecord, core::ops::RangeInclusive<u64>),
+    #[cfg(test)] carried: Option<Production>,
 ) -> Result<(u64, Stop), Outcome> {
     through(
-        production,
+        (production, &departure, Checkpoints::Required),
         rows,
         window,
-        (&departure, Checkpoints::Required),
+        #[cfg(test)]
+        carried,
     )
 }
 
 fn through(
-    mut production: Production,
+    (mut production, assets, checkpoints): (Production, &Content, Checkpoints),
     rows: &mut Rows<'_>,
     (mut previous, cuts): (FrameRecord, core::ops::RangeInclusive<u64>),
-    (assets, checkpoints): (&Content, Checkpoints),
+    #[cfg(test)] mut carried: Option<Production>,
 ) -> Result<(u64, Stop), Outcome> {
     let mut station = StationWitness::default();
     let mut held = 0_u64;
@@ -97,20 +106,7 @@ fn through(
             return Err(data_failure(Some(cut), "departure row join"));
         }
         let timing = explosion::timing(&previous, &current)?;
-        let input = match production.departure() {
-            Some(run) if run.loading() => {
-                Input::Loader(landing_work(run, &current, &assets.landing)?)
-            }
-            Some(_) => Input::Scene(timing.clone()),
-            None => Input::Shaft {
-                work: crate::replay::blackout::work(
-                    &previous,
-                    &current,
-                    crate::replay::blackout::Elevator::Continuing,
-                )?,
-                station: timing.clone(),
-            },
-        };
+        let input = departure_input(&production, (&previous, &current), assets, timing.clone())?;
         let restore = rows.proving_checkpoints() || checks_shaft_cut(checkpoints, &input);
         let restored = if restore {
             Some(shaft_checkpoint(&production, cut)?)
@@ -122,6 +118,21 @@ fn through(
             tests::check_native_publication_rollback(&production, &input, cut)?;
         }
         let direct = production.advance(SceneFrame::Departure(&input).into());
+        #[cfg(test)]
+        if let Some(mut carried) = carried.take() {
+            let audio = carried.transport().cloned();
+            assert!(
+                carried.advance(SceneFrame::Departure(&input).into()) == direct,
+                "shaft cut {cut} changed its output after restoring held owners"
+            );
+            assert!(
+                carried.transport() == audio.as_ref(),
+                "shaft cut {cut} changed held audio"
+            );
+            super::tests::diagnostic(format_args!(
+                "SHAFT_OWNERS cut {cut} preserved its queued audio after restore"
+            ));
+        }
         let resumed = restored.map(|mut saved| {
             let replayed = saved.advance(SceneFrame::Departure(&input).into());
             replayed == direct && saved == production
@@ -179,6 +190,26 @@ fn through(
         previous = current;
     }
     Ok((held, Stop::End))
+}
+
+fn departure_input(
+    production: &Production,
+    (previous, current): (&FrameRecord, &FrameRecord),
+    assets: &Content,
+    timing: game::production::played::explosion::Cut,
+) -> Result<Input, Outcome> {
+    Ok(match production.departure() {
+        Some(run) if run.loading() => Input::Loader(landing_work(run, current, &assets.landing)?),
+        Some(_) => Input::Scene(timing),
+        None => Input::Shaft {
+            work: crate::replay::blackout::work(
+                previous,
+                current,
+                crate::replay::blackout::Elevator::Continuing,
+            )?,
+            station: timing,
+        },
+    })
 }
 
 fn check_carried(
@@ -244,14 +275,9 @@ fn checks_shaft_cut(checkpoints: Checkpoints, input: &Input) -> bool {
 }
 
 fn shaft_checkpoint(production: &Production, cut: u64) -> Result<Production, Outcome> {
-    let fail = |_| Outcome::CheckpointFailure { cut };
-    let saved = production.save().map_err(fail)?;
-    let restored = Production::restore(
-        &saved,
-        production.content().clone(),
-        game::production::Rules::default(),
-    )
-    .map_err(|_| Outcome::CheckpointFailure { cut })?;
+    let fail = || Outcome::CheckpointFailure { cut };
+    let saved = production.save().map_err(|_| fail())?;
+    let restored = production.restore_from(&saved).map_err(|_| fail())?;
     if restored != *production {
         return Err(Outcome::CheckpointFailure { cut });
     }

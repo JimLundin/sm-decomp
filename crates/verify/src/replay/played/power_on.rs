@@ -8,16 +8,15 @@ use crate::replay::{data_failure, result::Outcome, unencodable};
 use crate::source;
 use crate::source::{NUM_DEMO_SETS, SAMUS_PROFILE};
 use ::save_files::{BatteryImage, RunSnapshot};
-use front_end::{Cartridge, CheckpointContent, Content, Continuation, FrameInput, Rules};
+use front_end::{Cartridge, CheckpointContent, Content, FrameInput, Rules};
 use game::exact::save_files::{Format, profile_bytes};
-use game::production::FrontEndAdmission;
-use game::production::played::{
-    discovery::CutEnd, flight::Journey, frame::State as FrameClock, front_end,
-};
-use game::state::video::{DMA_CHANNELS, DmaChannel, Registers, Video};
+use game::production::Production;
+use game::production::played::{discovery::CutEnd, frame::State as FrameClock, front_end};
+use game::state::video::{DmaChannel, Registers};
 use oracle_record::{ApuAccess, ApuAccessKind, FrameRecord};
 use render::light::ScreenLight;
 use scenes::boot::{DriverUpload, PowerOnStage, PowerOnState};
+use std::sync::Arc;
 use std::{ops::RangeInclusive, path::Path};
 use types::file_select::Slot;
 
@@ -45,6 +44,11 @@ pub(crate) const BORROWED: &[&str] = &[
     "Intro work, room advance and picture publication opportunities from the indexed cut declarations",
     "the initial platform battery; its startup scan finishes when the boot hands over to the title",
     "flight and Ceres: NMI work boundaries, audio queue replies, room setup readiness and passage fetch timing",
+    "Intro exit: retained camera screens for the first room",
+    "sound queue occupancy at Intro exit, held for Ceres room turns",
+    super::start::ARRIVAL_PALETTES,
+    super::ROOM_APPEARANCE,
+    super::ROOM_CAMERA,
     "lag: completed shaft background work during the interrupted contents fetch",
     "room passages: the random number at frame start",
     "shaft departure: vblank end, staged save and publication timing",
@@ -95,7 +99,7 @@ pub(crate) fn play(
         if current.video_frame != previous.video_frame.wrapping_add(1) {
             return Err(data_failure(Some(cut), "played rows join"));
         }
-        let boundary = run.boundary();
+        let boundary = run.boundary()?;
         let observed = ObservedCut::new(&previous, &current, cut);
         let (owner, journey, work) = match run.step(&began, observed, rows.checkpoint_before(cut)) {
             Ok(output) => output,
@@ -114,33 +118,36 @@ pub(crate) fn play(
             ));
         }
         rows.checked_checkpoint(cut.saturating_sub(1))?;
-        if (!rows.proving_checkpoints() && (owner != previous_mode || run.boundary() != boundary))
+        if (!rows.proving_checkpoints() && (owner != previous_mode || run.boundary()? != boundary))
             || (rows.proving_checkpoints() && journey.is_some())
         {
             run.restore(cut)?;
         }
         previous_mode = expected;
         held = held.saturating_add(1);
-        if cut < end
-            && let Some(journey) = journey
-        {
-            let (continuation, live) = run.into_flight(&journey, &current, cut)?;
-            let (more, stop) = super::flight::through(
-                continuation,
-                rows,
-                rom,
-                super::flight::ContinueCuts {
-                    previous: current,
-                    cuts: cut.saturating_add(1)..=end,
-                    cartridge: Some(live),
-                },
-            )?;
-            return Ok(report(held.saturating_add(more), stop));
-        }
         if observed.finished() {
             began = current.clone();
         }
-        previous = current;
+        let Some(journey) = journey else {
+            previous = current;
+            continue;
+        };
+        let (flight, playback) = run.into_flight(rom, &journey, observed)?;
+        if let Err(outcome) =
+            super::health::compare(&current.wram, &flight.owners()?.arrival.health, cut)
+        {
+            return Ok(report(held.saturating_sub(1), Stop::At(outcome)));
+        }
+        if cut == end {
+            return Ok(report(held, Stop::End));
+        }
+        let (more, stop) = super::flight::fly(
+            flight,
+            rows,
+            rom,
+            super::rows::Playback::new(current, playback, cut.saturating_add(1)..=end),
+        )?;
+        return Ok(report(held.saturating_add(more), stop));
     }
     Ok(report(held, Stop::End))
 }
@@ -180,14 +187,11 @@ struct IntroFrame<'a> {
 }
 
 struct Run {
-    owners: Continuation,
-    cartridge: Box<Cartridge>,
-    frame: Option<FrameClock>,
-    video: Box<Video>,
+    production: Production,
     extra_finished: Vec<u64>,
     intro_permissions: super::witnesses::IntroPermissions,
     row: String,
-    admitted: FrontEndAdmission,
+    admitted: Arc<CheckpointContent>,
     scenes: Scenes,
     missile_observations: crate::replay::intro_missiles::Expected,
     discovery_observations: crate::replay::discovery::Played,
@@ -198,34 +202,21 @@ struct Run {
 }
 
 #[derive(Clone)]
-pub(crate) struct LiveCartridge {
-    pub(crate) cartridge: Cartridge,
-    pub(crate) format: Format,
-    pub(crate) witness: CartridgeWitness,
-}
-
-#[derive(Clone)]
 pub(crate) struct CartridgeWitness {
     selected: Option<Slot>,
     started: RunSnapshot,
 }
 
-impl LiveCartridge {
-    fn new(cartridge: Cartridge, format: Format) -> Result<Self, Outcome> {
+impl CartridgeWitness {
+    fn new(cartridge: &Cartridge) -> Result<Self, Outcome> {
         let selected = cartridge.state.active;
         let started = cartridge
             .started()
             .cloned()
             .ok_or_else(|| data_failure(None, "Ceres flight requires the selected file"))?;
-        Ok(Self {
-            cartridge,
-            format,
-            witness: CartridgeWitness { selected, started },
-        })
+        Ok(Self { selected, started })
     }
-}
 
-impl CartridgeWitness {
     pub(crate) fn compare(
         &self,
         (cartridge, format): (&Cartridge, &Format),
@@ -281,8 +272,22 @@ enum Boundary {
 }
 
 impl Run {
-    fn boundary(&self) -> Boundary {
-        match &self.owners.state {
+    fn state(&self) -> Result<&front_end::State, Outcome> {
+        self.production
+            .front_end()
+            .ok_or_else(|| data_failure(None, "expected the front end"))
+    }
+
+    fn cartridge(&self) -> Result<&Cartridge, Outcome> {
+        self.production
+            .world()
+            .cartridge
+            .as_deref()
+            .ok_or_else(|| data_failure(None, "expected a front end cartridge"))
+    }
+
+    fn boundary(&self) -> Result<Boundary, Outcome> {
+        Ok(match self.state()? {
             front_end::State::PowerOn(boot) => Boundary::Boot(boot.model.stage),
             front_end::State::Screens(front_end::Screens {
                 screen: front_end::Screen::Intro(intro),
@@ -292,30 +297,11 @@ impl Run {
                 intro.has_pending(),
             ),
             front_end::State::Screens(_) => Boundary::Menu,
-        }
-    }
-
-    fn decoded(&self, cut: u64) -> Result<game::production::FrontEndSnapshot, Outcome> {
-        let saved = self
-            .admitted
-            .save(&self.owners, (&self.video, &self.cartridge, self.frame))
-            .map_err(|_| Outcome::CheckpointFailure { cut })?;
-        let (owners, video, cartridge, frame) = self
-            .admitted
-            .restore(&saved)
-            .map_err(|_| Outcome::CheckpointFailure { cut })?;
-        if owners != self.owners
-            || video != self.video
-            || cartridge != self.cartridge
-            || frame != self.frame
-        {
-            return Err(Outcome::CheckpointFailure { cut });
-        }
-        Ok((owners, video, cartridge, frame))
+        })
     }
 
     fn restore(&mut self, cut: u64) -> Result<(), Outcome> {
-        (self.owners, self.video, self.cartridge, self.frame) = self.decoded(cut)?;
+        self.production = super::restored_production(&self.production, cut)?;
         #[cfg(test)]
         super::tests::diagnostic(format_args!("FRONT END CHECKPOINT {cut}"));
         Ok(())
@@ -323,12 +309,8 @@ impl Run {
 
     #[cfg(test)]
     fn fork(&self, cut: u64) -> Result<Self, Outcome> {
-        let (owners, video, cartridge, frame) = self.decoded(cut)?;
         Ok(Self {
-            owners,
-            video,
-            cartridge,
-            frame,
+            production: super::restored_production(&self.production, cut)?,
             extra_finished: self.extra_finished.clone(),
             intro_permissions: self.intro_permissions.clone(),
             row: self.row.clone(),
@@ -356,50 +338,39 @@ impl Run {
         let assets = crate::replay::cartridge::from_rom(&rom)?;
         let scenes = Scenes::from_rom(&rom, Part::Opening)?;
         let format = Format(assets.save.clone());
-        let cartridge = Cartridge::power_on(&format, &battery);
-        let admitted = FrontEndAdmission::new(
-            CheckpointContent {
-                format,
-                scenes: Content {
-                    intro: scenes.content.clone(),
-                    actors: Some(front_end::ActorsContent {
-                        room: crate::replay::intro_rooms::room_content(path, &rom)?.0,
-                        rules: game::production::played::intro_rooms::ScopedRules {
-                            movement: player::movement::MovementRules::default(),
-                            appearance: player::appearance::AppearanceRules::VANILLA,
-                        },
-                        encounter: assets.scenes.flashback.clone(),
-                        discovery: Some(
-                            game::production::played::discovery::Discovery::new(
-                                assets.scenes.discovery.clone(),
-                            )
-                            .map_err(|_| data_failure(None, "intro discovery scene"))?,
-                        ),
-                        missiles: game::production::played::intro_missiles::Content::new(
-                            assets.intro_missile.clone(),
-                            game::weapons_projectiles_bridge::PowerContent::new(
-                                assets.projectiles.clone(),
-                            )
-                            .map_err(|_| data_failure(None, "ordinary weapon content"))?,
+        let admitted = Arc::new(CheckpointContent {
+            format,
+            scenes: Content {
+                intro: scenes.content.clone(),
+                actors: Some(front_end::ActorsContent {
+                    room: crate::replay::intro_rooms::room_content(path, &rom)?.0,
+                    rules: game::production::played::intro_rooms::ScopedRules {
+                        movement: player::movement::MovementRules::default(),
+                        appearance: player::appearance::AppearanceRules::VANILLA,
+                    },
+                    encounter: assets.scenes.flashback.clone(),
+                    discovery: Some(
+                        game::production::played::discovery::Discovery::new(
+                            assets.scenes.discovery.clone(),
                         )
-                        .map_err(|_| data_failure(None, "intro missile content"))?,
-                        pad: assets.scenes.demo.into(),
-                    }),
-                },
+                        .map_err(|_| data_failure(None, "intro discovery scene"))?,
+                    ),
+                    missiles: game::production::played::intro_missiles::Content::new(
+                        assets.intro_missile.clone(),
+                        game::weapons_projectiles_bridge::PowerContent::new(
+                            assets.projectiles.clone(),
+                        )
+                        .map_err(|_| data_failure(None, "ordinary weapon content"))?,
+                    )
+                    .map_err(|_| data_failure(None, "intro missile content"))?,
+                    pad: assets.scenes.demo.into(),
+                }),
             },
-            RULES,
-        )
-        .map_err(|fault| data_failure(Some(0), &crate::replay::failure_text(&fault)))?;
+        });
+        let production = Production::power_on(&battery, Arc::clone(&admitted), RULES)
+            .map_err(|fault| data_failure(Some(0), &crate::replay::failure_text(&fault)))?;
         Ok(Self {
-            owners: Continuation {
-                state: front_end::State::AT_POWER_ON,
-            },
-            cartridge: Box::new(cartridge),
-            frame: None,
-            video: Box::new(game::exact::encode::dma::with_snapshot(
-                Video::default(),
-                [DmaChannel::AT_POWER_ON; DMA_CHANNELS],
-            )),
+            production,
             extra_finished: rows.extra_finished(row)?,
             intro_permissions: rows.witnesses()?.front_end()?.intro_permissions().clone(),
             row: row.to_owned(),
@@ -426,7 +397,7 @@ impl Run {
             cut,
             ..
         } = observed;
-        let before = self.owners.state.clone();
+        let before = self.state()?.clone();
         let ended = matches!(before, front_end::State::PowerOn(_)) && upload_ended(&record.apu_log);
         let loading = matches!(before, front_end::State::PowerOn(power_on) if power_on.model.stage == PowerOnStage::SoundLoading);
         if ended && !loading {
@@ -477,7 +448,7 @@ impl Run {
         };
         let answers =
             Borrowed::read(began, previous, timing).map_err(|outcome| super::at(cut, outcome))?;
-        let was_started = self.cartridge.started().is_some();
+        let was_started = self.cartridge()?.started().is_some();
         let report = self.advance(
             front_end::Cut {
                 end: frame,
@@ -499,7 +470,7 @@ impl Run {
         if ended {
             self.ended = Some(cut);
         }
-        match (&before, self.owners.state.clone()) {
+        match (&before, self.state()?.clone()) {
             (front_end::State::PowerOn(before), front_end::State::PowerOn(after)) => {
                 self.compare_power_on(before.model, after.model, observed)
             }
@@ -523,28 +494,19 @@ impl Run {
         checkpoint: Option<u64>,
     ) -> Result<front_end::FrameReport, Outcome> {
         let cut = observed.cut;
-        let mut decoded = checkpoint.map(|prior| self.decoded(prior)).transpose()?;
-        let report = self
-            .admitted
-            .advance(
-                (
-                    &mut self.owners,
-                    &mut self.video,
-                    &mut self.cartridge,
-                    &mut self.frame,
-                ),
-                input,
-            )
-            .map_err(|fault| Outcome::Unsupported {
-                cut: Some(cut),
-                dependency: format!("played frame {}", crate::replay::failure_text(&fault)),
-            })?;
-        if let Some((owners, video, cartridge, frame)) = &mut decoded
-            && self
-                .admitted
-                .advance((owners, video, cartridge, frame), input)
-                .as_ref()
-                != Ok(&report)
+        let mut decoded = checkpoint
+            .map(|prior| super::restored_production(&self.production, prior))
+            .transpose()?;
+        let report =
+            self.production
+                .advance_front_end(input)
+                .map_err(|fault| Outcome::Unsupported {
+                    cut: Some(cut),
+                    dependency: format!("played frame {}", crate::replay::failure_text(&fault)),
+                })?;
+        if let Some(restored) = &mut decoded
+            && (restored.advance_front_end(input).as_ref() != Ok(&report)
+                || *restored != self.production)
         {
             return Err(Outcome::CheckpointFailure { cut });
         }
@@ -555,14 +517,6 @@ impl Run {
                 cut,
                 field: "save-files.demos".to_owned(),
             });
-        }
-        if let Some((owners, video, cartridge, frame)) = decoded
-            && (owners != self.owners
-                || video != self.video
-                || cartridge != self.cartridge
-                || frame != self.frame)
-        {
-            return Err(Outcome::CheckpointFailure { cut });
         }
         Ok(report)
     }
@@ -578,7 +532,7 @@ impl Run {
     }
 
     fn compare_working_profile(&self, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
-        let Some(run) = self.cartridge.started() else {
+        let Some(run) = self.cartridge()?.started() else {
             return Ok(());
         };
         let profile = profile_bytes(&run.profile).map_err(unencodable(Some(cut)))?;
@@ -592,82 +546,33 @@ impl Run {
     }
 
     fn compare_carried_hardware(&self, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
-        compare_oam_dma(self.video.dma()[0], record, cut)?;
-        if matches!(self.owners.state, front_end::State::Screens(_)) {
-            compare_battery(&self.cartridge, &self.admitted.format, record, cut)?;
+        let video = self
+            .production
+            .video()
+            .ok_or(Outcome::CheckpointFailure { cut })?;
+        compare_oam_dma(video.dma()[0], record, cut)?;
+        if matches!(self.state()?, front_end::State::Screens(_)) {
+            compare_battery(self.cartridge()?, &self.admitted.format, record, cut)?;
         }
         Ok(())
     }
 
     fn into_flight(
         self,
+        rom: &Path,
         handoff: &flow::modes::HandOn<()>,
-        record: &FrameRecord,
-        cut: u64,
-    ) -> Result<(super::flight::Continuation, LiveCartridge), Outcome> {
-        let front_end::State::Screens(screens) = &self.owners.state else {
-            return Err(data_failure(
-                Some(cut),
-                "flight hand-on outside the screens",
-            ));
-        };
-        let front_end::Screen::Intro(intro) = &screens.screen else {
-            return Err(data_failure(Some(cut), "flight hand-on outside the intro"));
-        };
-        let room = intro
-            .actors
-            .rooms
-            .as_ref()
-            .ok_or_else(|| data_failure(None, "intro actor at flight entry"))?;
-        let [_, _, _, cancel, select, _, _] =
-            game::exact::save_files::control_words(intro.actors.buttons())
-                .map_err(unencodable(Some(cut)))?;
-        let (suit, grapple) = crate::replay::appearance::suit_and_grapple(&record.wram)?;
-        let carry = super::start::Carried {
-            game: game::production::flight_admission::ArrivalCarry {
-                screens: super::start::screens_before(&record.wram)?,
-                play_time: self
-                    .cartridge
-                    .started()
-                    .ok_or_else(|| data_failure(None, "selected play time"))?
-                    .profile
-                    .play_time,
-                language: intro.actors.entry.settings.language,
-                health: room.actor.health,
-                enemy_staging: Some(screens.enemy_staging),
-                quake: effects::quake::State {
-                    phase: effects::quake::QuakePhase(0),
-                    shake: None,
-                },
-            },
-            input: super::start::ArrivalInputs {
-                bindings: crate::replay::hud::Bindings::new(select, cancel),
-                appearance: crate::replay::ordinary::AppearanceInputs {
-                    waiting: crate::replay::appearance::sounds_waiting(&record.wram)?,
-                    charge: player::appearance::Charge::new(0)
-                        .ok_or_else(|| data_failure(None, "intro actor charge"))?,
-                    suit,
-                    grapple,
-                },
-                camera_frame: crate::replay::ordinary::camera_frame(&record.wram, &record.wram)?,
-            },
-        };
-        if handoff.owner != front_end::Mode::FlightToCeres {
-            return Err(Outcome::CheckpointFailure { cut });
-        }
-        let journey =
-            Journey::after_intro(&intro.scene).ok_or(Outcome::CheckpointFailure { cut })?;
-        let live = LiveCartridge::new(*self.cartridge, self.admitted.format.clone())?;
-        Ok((
-            super::flight::Continuation {
-                journey,
-                frame: self.frame.ok_or(Outcome::CheckpointFailure { cut })?,
-                controller: self.controller,
-                carry,
-                video: Some(self.video),
-            },
-            live,
-        ))
+        ObservedCut { record, cut, .. }: ObservedCut<'_>,
+    ) -> Result<(super::flight::Run, Controller), Outcome> {
+        let screens = super::start::screens_before(&record.wram)?;
+        let waiting = crate::replay::appearance::sounds_waiting(&record.wram)?;
+        let witness = CartridgeWitness::new(self.cartridge()?)?;
+        let flight = super::flight::Run::after_intro(
+            rom,
+            (self.production, witness),
+            (handoff, screens, waiting),
+            cut,
+        )?;
+        Ok((flight, self.controller))
     }
 
     fn compare_power_on(
@@ -747,7 +652,11 @@ impl Run {
             }
             (false, _) | (true, None) => None,
         };
-        let frame = self.frame.ok_or(Outcome::CheckpointFailure { cut })?;
+        let frame = self
+            .production
+            .world()
+            .frame_clock
+            .ok_or(Outcome::CheckpointFailure { cut })?;
         let mut pairs = screens::compared(record, (after, frame), asked)
             .map_err(|outcome| super::at(cut, outcome))?;
         if let front_end::Screen::Intro(intro) = &after.screen {

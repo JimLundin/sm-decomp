@@ -178,7 +178,7 @@ const ROOM_OUTPUTS: &[OutputReader] = &[
         field: "room-video.shaft-bg2-scroll-mirrors",
         recorded: |field, turn| prepared_scroll(field, turn.current),
         actual: |field, run, _| {
-            let scroll = run.room_video.video.batch.registers.scroll[1];
+            let scroll = run.view()?.video.video.batch.registers.scroll[1];
             Observation::encoded(field, &[scroll.x, scroll.y])
         },
         quiet: prepared_scroll,
@@ -187,7 +187,7 @@ const ROOM_OUTPUTS: &[OutputReader] = &[
         field: "room-video.shaft-bg2-scroll",
         recorded: |field, turn| latched_scroll(field, turn.current),
         actual: |field, run, _| {
-            let scroll = run.room_video.video.committed.scroll[1];
+            let scroll = run.view()?.video.video.committed.scroll[1];
             Observation::encoded(field, &[scroll.x, scroll.y])
         },
         quiet: latched_scroll,
@@ -282,7 +282,7 @@ fn room_outputs(
 }
 
 fn restore_passage<'a>(live: &Run<'a>, cut: u64) -> Result<Run<'a>, Outcome> {
-    if live.state.passage.held().is_none() {
+    if live.view()?.state.passage.held().is_none() {
         return Err(Outcome::CheckpointFailure { cut });
     }
     live.restore_room(cut)
@@ -342,12 +342,13 @@ fn tail(
 }
 
 fn tail_held(run: &Run<'_>, retreat: TailCoverage) -> Result<Vec<Observation>, Outcome> {
-    let mut held = super::samus::actual(&run.state.samus, &run.content.appearance)?;
-    held.extend(super::health::parts(&run.state.health));
-    held.extend(ridley::actual(&run.state.station));
+    let mut held = super::samus::actual(&run.view()?.state.samus, &run.content.appearance)?;
+    held.extend(super::health::parts(&run.view()?.state.health));
+    held.extend(ridley::actual(&run.view()?.state.station));
     held.push(contact::actual("ridley.tail.hit", None));
     held.push(ridley::swish(None));
     if let Some(tail) = run
+        .view()?
         .state
         .station
         .ridley
@@ -356,7 +357,7 @@ fn tail_held(run: &Run<'_>, retreat: TailCoverage) -> Result<Vec<Observation>, O
         held.extend(ridley::places(&tail.places()));
     }
     if retreat == TailCoverage::Retreat {
-        held.extend(ridley::retreat::actual(&run.state, None));
+        held.extend(ridley::retreat::actual(run.view()?.state, None));
     }
     Ok(held)
 }
@@ -421,9 +422,12 @@ fn warning(
     }
     room.replay(case, |run, turn, _| {
         let cut = turn.cut;
-        let held =
-            run.warning_picture
-                .held((&run.state, &run.room_video, run.clock, &run.progress))?;
+        let held = run.warning_picture.held((
+            run.view()?.state,
+            run.view()?.video,
+            run.view()?.clock,
+            run.view()?.progress,
+        ))?;
         let mut restored = run.restore_room(cut)?;
         let fields = turn.fields(run)?;
         let replayed = turn.fields(&mut restored);

@@ -186,11 +186,13 @@ fn restore_stopped_station(sources: &super::Sources, row: &str) {
             .unwrap(),
         (1, Stop::End)
     );
-    let carried = run.state.clone();
+    let carried = run.view().unwrap().state.clone();
     let boxes = movement::enemy_roster(&stopped.wram).unwrap();
     let (doors, _) = ceres_doors::seed_with_roster(&stopped.wram, &boxes, None).unwrap();
-    run.state.station = station::seed(&stopped.wram, doors, carried.station.stage).unwrap();
-    assert_eq!(run.state.station, carried.station);
+    run.edit_room(|(state, ..)| {
+        state.station = station::seed(&stopped.wram, doors, carried.station.stage).unwrap();
+    });
+    assert_eq!(run.view().unwrap().state.station, carried.station);
     let controller = super::seed_controller(&stopped).unwrap();
     assert_eq!(
         run.through(&mut rows, Playback::new(stopped, controller, 1158..=1261))
@@ -268,7 +270,7 @@ fn warning_defeat_is_carried_by_production() {
         let ready = rows.record(ready_cut).unwrap();
         let active = rows.record(COUNTDOWN_START_CUT).unwrap();
         let next = rows.record(COUNTDOWN_START_CUT + 1).unwrap();
-        let before = run.progress.clone();
+        let before = run.view().unwrap().progress.clone();
         let native_before = crate::replay::progress::decode(&ready.wram).unwrap();
         let native_after = crate::replay::progress::decode(&active.wram).unwrap();
         assert!(!native_before.defeated[Area::Ceres][BossKind::MainBoss]);
@@ -277,7 +279,10 @@ fn warning_defeat_is_carried_by_production() {
         let mut expected = before;
         expected.defeated[Area::Ceres][BossKind::MainBoss] = true;
 
-        assert_eq!(run.state.hud.countdown, ::hud::Countdown::Dormant);
+        assert_eq!(
+            run.view().unwrap().state.hud.countdown,
+            ::hud::Countdown::Dormant
+        );
         assert_eq!(
             crate::replay::hud::expected_countdown_start(&ready.wram, &active.wram).unwrap(),
             ::hud::StartTime::new(1, 0),
@@ -293,8 +298,16 @@ fn warning_defeat_is_carried_by_production() {
                 &mut rows,
                 Playback::new(ready, controller, COUNTDOWN_START_CUT..=end),
                 |played, cut, _| {
-                    assert!(played.progress == expected, "{row} {cut} carried MainBoss");
-                    check_escape_clock(played.state.hud.countdown, cut, row, &mut before_passage);
+                    assert!(
+                        *played.view()?.progress == expected,
+                        "{row} {cut} carried MainBoss"
+                    );
+                    check_escape_clock(
+                        played.view()?.state.hud.countdown,
+                        cut,
+                        row,
+                        &mut before_passage,
+                    );
                     Ok(())
                 },
             )
@@ -687,6 +700,112 @@ fn reviewed_runs_hold() {
     );
 }
 
+fn room_with_queue(
+    run: &super::Run<'_>,
+) -> (
+    game::State,
+    game::production::Content,
+    game::production::Rules,
+) {
+    use game::production::Rules;
+    let (world, content) = queued_audio(&run.production);
+    let mut rules = Rules {
+        played: Some(std::sync::Arc::new(run.played.rules().clone())),
+        ..Rules::default()
+    };
+    assert_ne!(rules.camera.margin, rules.camera.ahead.left);
+    rules.camera.margin = rules.camera.ahead.left;
+    (world, content, rules)
+}
+
+pub(super) fn queued_audio(
+    room: &game::production::Production,
+) -> (game::State, game::production::Content) {
+    use sound::{CueId, CueQueue, SenderProgress, SenderState, SoundGroup};
+
+    let mut queue = CueQueue::default();
+    queue.push(CueId::Land);
+    let audio = crate::replay::sender_offer::silent_transport(
+        SoundGroup::Contact,
+        SenderState {
+            queue,
+            progress: SenderProgress::Ready,
+        },
+    );
+    let mut world = room.state().clone();
+    world.audio = Some(Box::new(audio));
+    let mut content = room.content().clone();
+    content.audio = Some(Box::new(game::production::audio::Content::silent()));
+    (world, content)
+}
+
+pub(super) fn restored_shaft(
+    run: &super::Run<'_>,
+    controller: super::Controller,
+    shaft: &game::production::Production,
+    cut: u64,
+) -> game::production::Production {
+    use game::production::played::{departure, front_end::Cartridge};
+    use game::production::{Production, SceneContent, Selection, ShaftAdmissionFault, System};
+
+    let Some(SceneContent::Escape(assets)) = &shaft.content().scene else {
+        panic!("missing shaft context at cut {cut}");
+    };
+    let (hud, _) = run.view().unwrap().state.locked_hud(
+        &run.played,
+        run.played.rules(),
+        &super::hud::frame(&run.room.hud, controller),
+    );
+    let (world, mut content, mut rules) = room_with_queue(run);
+    let admit = |selection| {
+        Production::admit_world(world.clone(), selection, content.clone(), rules.clone()).unwrap()
+    };
+    let enter = |production: &mut Production| {
+        production.enter_shaft(hud.clone(), *assets.clone(), departure::Rules::REFERENCE)
+    };
+    let mut selected_audio = admit(Selection::from_fn(|system| {
+        matches!(system, System::Scene | System::Audio)
+    }));
+    let before = selected_audio.save().unwrap();
+    assert_eq!(enter(&mut selected_audio), Err(ShaftAdmissionFault::Scope));
+    assert_eq!(selected_audio.save().unwrap(), before);
+
+    let mut carried = admit(Selection::from_fn(|system| system == System::Scene));
+    let mut restored = carried.restore_from(&carried.save().unwrap()).unwrap();
+    enter(&mut carried).unwrap();
+    enter(&mut restored).unwrap();
+    assert!(
+        carried == restored,
+        "a restored room must enter the same shaft"
+    );
+    assert!(
+        carried.transport() == world.audio.as_deref(),
+        "shaft lost audio at cut {cut}"
+    );
+    let controls = |production: &Production| {
+        production
+            .state()
+            .cartridge
+            .as_deref()
+            .and_then(Cartridge::started)
+            .unwrap()
+            .profile
+            .controls
+    };
+    assert_eq!(
+        controls(&carried),
+        controls(&run.production),
+        "shaft controls at cut {cut}"
+    );
+
+    content.scene = Some(SceneContent::Escape(assets.clone()));
+    rules.played = None;
+    let resumed = Production::restore(&carried.save().unwrap(), content, rules)
+        .expect("shaft lost the expected audio content or camera rule");
+    assert!(carried == resumed, "saved shaft changed at cut {cut}");
+    resumed
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn m0_room_three_played_alone() {
@@ -722,6 +841,7 @@ fn every_masked_field_names_its_owner() {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn ordinary_running_carries_contact_and_first_wrap() {
+    use game::production::{Production, Selection, System};
     use player::appearance::{GraphicalContact, Sound};
     let sources = sources();
     let lock = super::read_lock(&sources).unwrap();
@@ -733,10 +853,26 @@ fn ordinary_running_carries_contact_and_first_wrap() {
     };
     let witnesses = rows.witnesses().unwrap();
     let mut run = super::Run::from_record(&seed, &content, &witnesses).unwrap();
+    let (world, content, rules) = room_with_queue(&run);
+    let queue = world.audio.clone().unwrap();
+    run.production = Production::admit_world(
+        world,
+        Selection::from_fn(|system| system == System::Scene),
+        content.clone(),
+        rules.clone(),
+    )
+    .unwrap();
     let controller = super::seed_controller(&seed).unwrap();
     let mut contact = GraphicalContact {
-        figure: run.state.samus.figure,
-        playhead: run.state.samus.appearance.animation.playhead,
+        figure: run.view().unwrap().state.samus.figure,
+        playhead: run
+            .view()
+            .unwrap()
+            .state
+            .samus
+            .appearance
+            .animation
+            .playhead,
     };
     let mut holds = 0;
     let mut advances = 0;
@@ -745,12 +881,27 @@ fn ordinary_running_carries_contact_and_first_wrap() {
         Playback::new(seed, controller, 7..=15),
         (),
         |(), turn, _| {
-            let (_, output) = turn.advance(&mut run)?;
+            let mut restored = run.restore_room(turn.cut.saturating_sub(1))?;
+            let direct = turn.advance(&mut run)?;
+            turn.check_continuation(&mut restored, &run, &direct)?;
+            assert!(
+                run.production.transport() == Some(&queue),
+                "lost queued sound at cut {}",
+                turn.cut
+            );
+            let (_, output) = direct;
             let expected_contact = if turn.cut == 10 { Some(contact) } else { None };
             assert_eq!(output.contact, expected_contact);
             let expected_sound = expected_contact.map(|_| Sound::Footstep.offer());
             assert!(output.sounds.into_iter().eq(expected_sound));
-            let next = run.state.samus.appearance.animation.playhead;
+            let next = run
+                .view()
+                .unwrap()
+                .state
+                .samus
+                .appearance
+                .animation
+                .playhead;
             if next.step == contact.playhead.step {
                 holds += 1;
             } else {
@@ -760,7 +911,7 @@ fn ordinary_running_carries_contact_and_first_wrap() {
                 wraps.push(turn.cut);
             }
             contact = GraphicalContact {
-                figure: run.state.samus.figure,
+                figure: run.view().unwrap().state.samus.figure,
                 playhead: next,
             };
             Ok(())
@@ -769,6 +920,9 @@ fn ordinary_running_carries_contact_and_first_wrap() {
     .unwrap();
     assert_eq!((holds, advances), (5, 4));
     assert_eq!(wraps, [14]);
+    let resumed = Production::restore(&run.production.save().unwrap(), content, rules)
+        .expect("ordinary play changed audio content or camera rules");
+    assert_eq!(resumed, run.production);
 }
 
 #[test]
@@ -893,7 +1047,7 @@ fn check_passage_turn(
         turn.place.0,
         turn.cut
     );
-    compare_passage_fade((&run.state, run.clock), turn)
+    compare_passage_fade((run.view().unwrap().state, run.view().unwrap().clock), turn)
 }
 
 fn replay_passage_turns(cases: &[(&str, &[std::ops::RangeInclusive<u64>])]) {

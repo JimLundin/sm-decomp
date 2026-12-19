@@ -261,9 +261,9 @@ fn exercise(
 ) -> (types::file_select::Slot, ::save_files::RunSnapshot) {
     let mut production = boot(content, opening_scenes, (battery, language));
     let saved = selected(&production, content, (battery, language));
-    let input = &borrowed.room.inputs;
+    let input = borrowed.room.inputs.at_seed(&native.wram).unwrap();
     let hud = super::hud::frame(&borrowed.room.hud, super::seed_controller(native).unwrap());
-    let owners = (input, &hud);
+    let owners = (&input, &hud);
     let restored = first_room(&mut production, (content, rules), owners, &saved);
     continue_in_rooms((&mut production, restored), owners, content, &saved);
     (saved.slot, saved.original)

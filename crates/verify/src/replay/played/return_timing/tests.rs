@@ -148,7 +148,7 @@ fn the_room_set_checkpoint_keeps_population_placement_pending() {
                 179 => {
                     let replayed = live.restore_room(turn.cut)?;
                     assert!(matches!(
-                        replayed.state.passage.doors,
+                        replayed.view().unwrap().state.passage.doors,
                         Doors::Passing(Passage {
                             contents: ContentsProgress::RoomSet,
                             ..
@@ -158,7 +158,7 @@ fn the_room_set_checkpoint_keeps_population_placement_pending() {
                 }
                 186 => {
                     assert!(matches!(
-                        live.state.passage.doors,
+                        live.view().unwrap().state.passage.doors,
                         Doors::Passing(Passage {
                             phase: Phase::Arriving {
                                 n: rooms::doors::WorkFrames::HIGHEST,

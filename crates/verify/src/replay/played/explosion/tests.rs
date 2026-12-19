@@ -29,7 +29,7 @@ fn shaft_bg2_scroll_reaches_the_station_and_flight() {
         ("chain-any-0011-DF45".into(), 239)
     );
     let prepared = rows.record(518).unwrap();
-    let video = &room.room_video.video;
+    let video = &room.view().unwrap().video.video;
     super::super::room_video::compare_shaft_bg2_scroll(video, &prepared, 13_311).unwrap();
 
     let (mut shaft, assets) = super::shaft::seed(&sources.rom, &prepared).unwrap();

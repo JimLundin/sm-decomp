@@ -23,6 +23,27 @@ pub(crate) struct Picture {
 }
 
 impl Picture {
+    pub(super) fn at_entry(
+        origin: &super::Start<'_>,
+        assets: &data::assets::Content,
+        video: &mut played::room_video::RoomVideo,
+    ) -> Result<Self, Outcome> {
+        let plane = match origin {
+            super::Start::Room(seed) if native::is_warning_room(seed) => {
+                video.video.memory.vram = super::warning_vram(seed)?;
+                WarningPlane::Admitted
+            }
+            super::Start::Room(_) | super::Start::Fight(_) | super::Start::Preparing(..) => {
+                WarningPlane::Unadmitted
+            }
+        };
+        Ok(Self::new(
+            assets.looks.clock.clone(),
+            Some(&assets.ceres.warning),
+            plane,
+        ))
+    }
+
     pub(crate) fn new(
         timer: data::assets::countdown::Figures,
         art: Option<&Art>,

@@ -10,7 +10,7 @@ use game::production::played::Outputs;
 fn walls_and_warning_keep_their_slots_across_live_station_turns() {
     for row in ["chain-any-0006-E0B5", "samus-ceres-push"] {
         carry(row, 1157..=1271, |run, outputs, turn| match turn.cut {
-            1157 | 1158 => wall_slots(&run.state.station.actors, turn),
+            1157 | 1158 => wall_slots(&run.view().unwrap().state.station.actors, turn),
             1270 | 1271 => warning_changes_head(run, outputs, turn),
             _ => Ok(()),
         });
@@ -22,7 +22,7 @@ fn walls_and_warning_keep_their_slots_across_live_station_turns() {
 fn room_load_replaces_the_carried_ceres_population_in_order() {
     for (row, change) in [("chain-any-0005-E06B", 184), ("chain-any-0009-DFD7", 247)] {
         carry(row, 1..=change, |run, _, turn| {
-            room_population(&run.state.station.actors, turn, change)
+            room_population(&run.view().unwrap().state.station.actors, turn, change)
         });
     }
 }
@@ -172,12 +172,9 @@ fn the_added_shutter_opens_once_during_ordinary_replay() {
                 },
             });
             content.loader = plans.prepare();
-            run.played = RoomAdmission::new(
-                (&run.state, &run.room_video),
-                content,
-                run.played.rules().clone(),
-            )
-            .unwrap();
+            run.played = RoomAdmission::new(content, run.played.rules().clone()).unwrap();
+            let initial = RoomAdmission::into_room(run.production).unwrap();
+            run.production = run.played.admit(initial).unwrap();
             records
                 .replay(playback, (), |(), turn, _| shutter_turn(&mut run, turn))
                 .expect("a single door offer on the first ordinary turn");
@@ -195,7 +192,7 @@ fn shutter_turn(run: &mut Run<'_>, turn: rows::Turn<'_>) -> Result<(), Outcome> 
         turn.check_continuation(&mut resumed, run, &direct)?;
         *run = resumed;
     }
-    room_population(&run.state.station.actors, turn, 184)?;
+    room_population(&run.view().unwrap().state.station.actors, turn, 184)?;
     check_shutter(run, &direct.1, turn.cut)
 }
 
@@ -212,7 +209,7 @@ fn check_shutter(run: &Run<'_>, output: &Outputs, cut: u64) -> Result<(), Outcom
             field: "ceres.shutter.door-offer".into(),
         });
     }
-    let added = &run.state.station.supplementary;
+    let added = &run.view().unwrap().state.station.supplementary;
     if added.occupants().count() != usize::from(cut >= 146)
         || added.blocking().len() != usize::from((146..=320).contains(&cut))
     {
@@ -228,7 +225,7 @@ fn restore_roster<'c>(run: &Run<'c>, cut: u64) -> Option<Run<'c>> {
     if !matches!(cut, 1158 | 1271) {
         return None;
     }
-    let actors = &run.state.station.actors;
+    let actors = &run.view().unwrap().state.station.actors;
     let head = match actors.get(Slot::FIRST) {
         Some(StationActor::Head(head)) => Some(*head),
         Some(StationActor::Room(_)) | None => None,
@@ -242,7 +239,7 @@ fn restore_roster<'c>(run: &Run<'c>, cut: u64) -> Option<Run<'c>> {
         .collect();
     let bytes = canonical::try_to_bytes(&LegacyRoster { head, rest }).unwrap();
     let mut restored = run.clone();
-    restored.state.station.actors = canonical::from_bytes(&bytes).unwrap();
+    restored.edit_room(|(state, ..)| state.station.actors = canonical::from_bytes(&bytes).unwrap());
     Some(restored)
 }
 
@@ -313,7 +310,7 @@ fn warning_changes_head(
     turn: rows::Turn<'_>,
 ) -> Result<(), Outcome> {
     let native = ridley_warning_native::state(turn.current)?;
-    let station = &run.state.station;
+    let station = &run.view().unwrap().state.station;
     let first = station.actors.get(Slot::FIRST);
     let agrees = match native.phase {
         ridley_warning_native::Phase::Ready => {

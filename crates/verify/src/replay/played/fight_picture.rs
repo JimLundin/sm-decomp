@@ -83,14 +83,13 @@ fn restored<'a>(run: &super::Run<'a>, cut: u64) -> Result<super::Run<'a>, Outcom
 }
 
 pub(crate) fn run(
-    mut room: crate::replay::played::indexed::AdmittedRoom<'_, '_>,
+    room: crate::replay::played::indexed::AdmittedRoom<'_, '_>,
     case: &crate::replay::index::Case,
     result: &mut crate::replay::runner::Receipt,
 ) -> Result<(), Outcome> {
     let Some(PlayedWindow::FightPicture { appends }) = &case.expectations.played else {
         return Err(data_failure(None, "ordinary fight picture witnesses"));
     };
-    admit(&mut room.run.room_video.video, &room.seed)?;
     let mut continuation = None;
     room.replay(case, |run, turn, _| {
         let cut = turn.cut;
@@ -100,8 +99,8 @@ pub(crate) fn run(
             run.picture_scope = scope.unwrap_or(super::PictureScope::Room);
             turn.fields(run)
         };
+        let video = &run.view()?.video.video;
         let held = append.map(|_| {
-            let video = &run.room_video.video;
             [
                 Observation::quantity(DOOR_CURSOR, -1),
                 image(PREPARED, packed(&video.batch.oam)),
@@ -116,12 +115,20 @@ pub(crate) fn run(
         let fields = frame(run)?;
         if let Some(mut checkpoint) = checkpoint {
             let rerun = frame(&mut checkpoint).map_err(|_| Outcome::CheckpointFailure { cut })?;
-            compare_checkpoint(cut, (&rerun, &fields), (&checkpoint.state, &run.state))?;
+            compare_checkpoint(
+                cut,
+                (&rerun, &fields),
+                (checkpoint.view()?.state, run.view()?.state),
+            )?;
             result.restored(1)?;
         }
         if let Some(checkpoint) = &mut continuation {
             let rerun = frame(checkpoint).map_err(|_| Outcome::CheckpointFailure { cut })?;
-            compare_checkpoint(cut, (&rerun, &fields), (&checkpoint.state, &run.state))?;
+            compare_checkpoint(
+                cut,
+                (&rerun, &fields),
+                (checkpoint.view()?.state, run.view()?.state),
+            )?;
         }
         if matches!(appends.first(), Some(first) if first.cut == cut) {
             continuation = Some(restored(run, cut)?);

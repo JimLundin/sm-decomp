@@ -58,6 +58,7 @@ const LAST_PAGES_HELD: &[&str] = &[
     "the last pages' stage, scripts, colours, brightness, and options language",
     "the pad latch, both frame counts and the random sequence",
     "Samus's health, the player's saved item bindings, shot charge, sound occupancy and room quake",
+    super::start::ARRIVAL_SCREENS,
 ];
 
 const BORROWED: &[&str] = &[
@@ -409,7 +410,8 @@ fn through(
     let mut last_pages = if part == Part::LastPages {
         Some((
             super::frame::seed(&seed.wram)?,
-            super::start::Carried::last_pages(&seed.wram)?,
+            super::start::arrival(&seed.wram)?,
+            super::start::ArrivalInputs::last_pages(&seed.wram)?,
         ))
     } else {
         None
@@ -443,7 +445,7 @@ fn through(
         }
         let fields = last_pages
             .as_mut()
-            .map(|(frame, _)| advance_last_pages(frame, &current))
+            .map(|(frame, ..)| advance_last_pages(frame, &current))
             .transpose()?;
         if let Some((expected, actual)) = fields
             && let Err(outcome) = crate::replay::compared(cut, &expected, &actual)
@@ -451,7 +453,7 @@ fn through(
             return Ok((held, Stop::At(outcome)));
         }
         if cut < end
-            && let Some((frame, carry)) = last_pages
+            && let Some((frame, arrival, input)) = last_pages
             && let Some(journey) =
                 game::production::played::flight::Journey::after_intro(run.intro(cut)?)
         {
@@ -459,19 +461,12 @@ fn through(
                 intro: run.intro(cut)?.clone(),
                 frame,
                 controller,
-                carry,
+                arrival,
+                input,
             };
             let next = checkpoint.continue_flight(journey, cut)?;
-            let (more, stop) = super::flight::through(
-                next,
-                rows,
-                rom,
-                super::flight::ContinueCuts {
-                    previous: current,
-                    cuts: cut.saturating_add(1)..=end,
-                    cartridge: None,
-                },
-            )?;
+            let (more, stop) =
+                super::flight::through(next, rows, rom, (current, cut.saturating_add(1)..=end))?;
             return Ok((held.saturating_add(1).saturating_add(more), stop));
         }
         held = held.saturating_add(1);
@@ -506,7 +501,8 @@ pub(crate) struct Departure {
     pub(crate) intro: intro::State,
     pub(crate) frame: game::production::played::frame::State,
     pub(crate) controller: Controller,
-    pub(crate) carry: super::start::Carried,
+    pub(crate) arrival: game::production::flight_admission::ArrivalCarry,
+    pub(crate) input: super::start::ArrivalInputs,
 }
 
 impl Departure {
@@ -516,14 +512,17 @@ impl Departure {
         cut: u64,
     ) -> Result<super::flight::Continuation, Outcome> {
         let restored = super::flight::restored(&self, cut, "intro departure checkpoint")?;
+        let journey = game::production::played::flight::Journey::after_intro(&restored.intro)
+            .filter(|after| *after == journey)
+            .ok_or(Outcome::CheckpointFailure { cut })?;
         Ok(super::flight::Continuation {
-            journey: game::production::played::flight::Journey::after_intro(&restored.intro)
-                .filter(|after| *after == journey)
-                .ok_or(Outcome::CheckpointFailure { cut })?,
+            owners: game::production::flight_admission::Continuation {
+                journey,
+                arrival: restored.arrival,
+            },
             frame: restored.frame,
             controller: restored.controller,
-            carry: restored.carry,
-            video: None,
+            input: restored.input,
         })
     }
 }

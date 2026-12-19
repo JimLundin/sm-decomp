@@ -1,53 +1,41 @@
 use super::passage::Room;
 use super::{Fault, State, arrival, frame};
 use camera::{Camera, RememberedPosition, ViewPosition};
-use data::assets::start::NewGame;
 use render::Palettes;
 use rooms::doors::Doors;
 use types::{Pair, fixed};
 
 impl State {
-    pub fn new_game(
-        begins: NewGameBegins<'_>,
+    pub(in crate::production) fn new_game(
+        content: &super::Content,
+        (arrival, brightness): (
+            crate::production::flight_admission::ArrivalCarry,
+            render::light::ScreenLight,
+        ),
+        colours: Palettes,
         clock: &mut frame::State,
-        quake: effects::quake::State,
-        staging: Option<super::room_video::EnemyStaging>,
-    ) -> Result<(Self, (hud::Room, types::Area), super::room_video::RoomVideo), Fault> {
-        let NewGameBegins {
-            start,
-            loader,
-            colours,
-            hud,
-            screens,
-            energy,
-            brightness,
-        } = begins;
-        let rooms = loader.rooms;
-        let place = rooms.starts.station_start().ok_or(Fault::NewGame)?;
-        let (arrival_state, handed_on) = scenes::arrival::a_new_game_begins(
-            brightness,
-            colours.target.clone(),
-            &arrival::start(start, place),
-        );
+    ) -> Result<(Self, super::room_video::RoomVideo), Fault> {
+        let (arrival_state, handed_on) =
+            scenes::arrival::a_new_game_begins(brightness, colours.target.clone(), &content.start);
         Self::start_at(
             StartRoom {
-                loader,
+                content,
                 palettes: Palettes {
                     current: colours.current,
                     target: handed_on.goal.clone(),
                 },
-                hud,
-                screens,
-                energy,
+                hud: hud::HudState::before_new_file(),
+                screens: arrival.screens,
+                energy: arrival.health.energy.whole,
                 arrival: arrival_state,
                 start: handed_on,
                 load: rooms::RoomLoadRequest::Named(rooms::NamedStart::StationStart),
                 progress: &session::progress::Progress::default(),
-                play_time: ::save_files::NO_PLAY_TIME,
+                play_time: arrival.play_time,
             },
             clock,
-            quake,
-            staging,
+            arrival.quake,
+            arrival.enemy_staging,
         )
     }
 
@@ -56,9 +44,9 @@ impl State {
         clock: &mut frame::State,
         quake: effects::quake::State,
         staging: Option<super::room_video::EnemyStaging>,
-    ) -> Result<(Self, (hud::Room, types::Area), super::room_video::RoomVideo), Fault> {
+    ) -> Result<(Self, super::room_video::RoomVideo), Fault> {
         let StartRoom {
-            loader,
+            content,
             mut palettes,
             hud,
             screens,
@@ -69,10 +57,10 @@ impl State {
             progress,
             play_time,
         } = initial;
-        let rooms = loader.rooms;
+        let rooms = &content.rooms;
         let mut random = clock.random;
         let mut started = Started::load(
-            &loader,
+            content,
             Room::before_start(screens).ok_or(Fault::NewGame)?,
             (&mut palettes, &mut random),
             (load, progress),
@@ -89,7 +77,6 @@ impl State {
             .starting_enemy_tiles
             .clone();
         room_video.offer_enemy_tiles(staging, enemy_tiles);
-        let map = (started.map, started.room.area);
         clock.random = random;
         Ok((
             Self {
@@ -110,7 +97,7 @@ impl State {
                     doors: Doors::Play,
                     room: started.room,
                     station: start.station,
-                    map_room: map.0,
+                    map_room: started.map,
                 },
                 palette: palettes,
                 station: super::station::State {
@@ -127,14 +114,13 @@ impl State {
                 quake,
                 arrival: arrival::State::after_flight(arrival),
             },
-            map,
             room_video,
         ))
     }
 }
 
 struct StartRoom<'a> {
-    loader: StartContent<'a>,
+    content: &'a super::Content,
     palettes: Palettes,
     hud: hud::HudState,
     screens: [types::ScreenKind; tilemap::SCREEN_COUNT],
@@ -144,16 +130,6 @@ struct StartRoom<'a> {
     load: rooms::RoomLoadRequest,
     progress: &'a session::progress::Progress,
     play_time: types::PlayTime,
-}
-
-pub struct NewGameBegins<'a> {
-    pub start: &'a NewGame,
-    pub loader: StartContent<'a>,
-    pub colours: Palettes,
-    pub hud: hud::HudState,
-    pub screens: [types::ScreenKind; tilemap::SCREEN_COUNT],
-    pub energy: types::WholeEnergy,
-    pub brightness: render::light::ScreenLight,
 }
 
 fn whole(place: Pair<types::Px>) -> Pair<types::Fixed> {
@@ -176,14 +152,6 @@ pub(super) fn new_file_health(energy: u16) -> Result<player::health::State, Faul
     Ok(player::health::State::start_of_play(energy))
 }
 
-#[derive(Clone, Copy)]
-pub struct StartContent<'a> {
-    pub content: &'a rooms::loader::LoaderContent,
-    pub owner_sets: &'a render::OwnerSets,
-    pub ceres_colours: &'a actors::population::placing::PopulationColourSets,
-    pub rooms: &'a crate::production::room_loading::Rooms,
-}
-
 struct Started {
     room: Room,
     map: hud::Room,
@@ -195,7 +163,7 @@ struct Started {
 
 impl Started {
     fn load(
-        content: &StartContent<'_>,
+        content: &super::Content,
         mut room: Room,
         (palette, random): (&mut Palettes, &mut shared_random::RandomSequence),
         (request, progress): (rooms::RoomLoadRequest, &session::progress::Progress),
@@ -209,15 +177,15 @@ impl Started {
                 request,
                 preface: rooms::landing_load::LoadPhase::Ready,
             },
-            content: content.content,
-            owner_sets: content.owner_sets,
+            content: &content.loader,
+            owner_sets: &content.owner_sets,
             run: progress,
         };
         let taken = super::passage::load(
             &turn,
             ((&mut room, &mut map), (palette, random)),
             (
-                content.ceres_colours,
+                &content.ceres_colours,
                 actors::population::stage::Stage::Calm,
             ),
             |_, _| Ok(()),
@@ -242,14 +210,9 @@ impl State {
         (current, hud, energy): (render::Palette, hud::HudState, types::WholeEnergy),
         (clock, staging): (&mut frame::State, Option<super::room_video::EnemyStaging>),
     ) -> Result<(Self, super::room_video::RoomVideo), Fault> {
-        let (state, _, video) = Self::start_at(
+        Self::start_at(
             StartRoom {
-                loader: StartContent {
-                    content: &content.loader,
-                    owner_sets: &content.owner_sets,
-                    ceres_colours: &content.ceres_colours,
-                    rooms: &content.rooms,
-                },
+                content,
                 palettes: Palettes {
                     current,
                     target: entry.start.goal.clone(),
@@ -264,12 +227,8 @@ impl State {
                 play_time: entry.run.run.profile.play_time,
             },
             clock,
-            effects::quake::State {
-                phase: effects::quake::QuakePhase(0),
-                shake: None,
-            },
+            super::quake::AT_ARRIVAL,
             staging,
-        )?;
-        Ok((state, video))
+        )
     }
 }

@@ -53,7 +53,7 @@ fn ridley_body_and_door_take_the_native_slots() {
             Playback::new(seed, controller, 1..=LAST),
             |run, cut, _| {
                 if wanted(cut) {
-                    let video = &run.room_video.video;
+                    let video = &run.view().unwrap().video.video;
                     pictures.push((cut, video.batch.oam, video.memory.oam));
                 }
                 Ok(())

@@ -82,67 +82,79 @@ pub(crate) fn seed_inputs(
     items: types::Set<types::Item>,
     geometry: game::production::world::MovementWorld,
 ) -> Result<Inputs, Outcome> {
-    dry_and_bound(seed, seed, seed)?;
-    let activities = appearance::activities(seed)?;
-    Ok(AppearanceInputs::seed(seed)?.inputs(HeldTurn {
-        energy: appearance::energy(seed)?,
-        items,
-        activities,
-        geometry,
-        camera_frame: camera_frame(seed, seed)?,
-    }))
+    HeldTurn::seed(seed, items, geometry)?.at_seed(seed)
 }
 
+#[derive(Clone)]
 pub(crate) struct HeldTurn {
     pub energy: types::WholeEnergy,
     pub items: types::Set<types::Item>,
     pub activities: types::Set<player::appearance::Activity>,
     pub geometry: game::production::world::MovementWorld,
-    pub camera_frame: CameraFrame,
+    pub appearance: AppearanceInputs,
+}
+
+impl HeldTurn {
+    pub(crate) fn seed(
+        seed: &[u8],
+        items: types::Set<types::Item>,
+        geometry: game::production::world::MovementWorld,
+    ) -> Result<Self, Outcome> {
+        dry_and_bound(seed, seed, seed)?;
+        Ok(Self {
+            energy: appearance::energy(seed)?,
+            items,
+            activities: appearance::activities(seed)?,
+            geometry,
+            appearance: AppearanceInputs::seed(seed)?,
+        })
+    }
+
+    pub(crate) fn at_seed(&self, seed: &[u8]) -> Result<Inputs, Outcome> {
+        Ok(self.for_turn(
+            appearance::suit_and_grapple(seed)?,
+            camera_frame(seed, seed)?,
+        ))
+    }
+
+    pub(crate) fn for_turn(
+        &self,
+        (suit, grapple): (
+            player::appearance::Suit,
+            player::appearance::GrappleActivity,
+        ),
+        camera_frame: CameraFrame,
+    ) -> Inputs {
+        Inputs {
+            held: types::Buttons::default(),
+            pressed: types::Buttons::default(),
+            items: self.items,
+            parity: types::Parity::Even,
+            energy: self.energy,
+            liquid: player::appearance::Liquid::NONE,
+            sounds_waiting: self.appearance.waiting,
+            activities: self.activities,
+            charge: self.appearance.charge,
+            suit,
+            grapple,
+            geometry: self.geometry.clone(),
+            camera_frame,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct AppearanceInputs {
     pub(crate) waiting: player::appearance::SoundsWaiting,
     pub(crate) charge: player::appearance::Charge,
-    pub(crate) suit: player::appearance::Suit,
-    pub(crate) grapple: player::appearance::GrappleActivity,
 }
 
 impl AppearanceInputs {
     pub(crate) fn seed(wram: &[u8]) -> Result<Self, Outcome> {
-        let (suit, grapple) = appearance::suit_and_grapple(wram)?;
         Ok(Self {
             waiting: appearance::sounds_waiting(wram)?,
             charge: appearance::charge(wram)?,
-            suit,
-            grapple,
         })
-    }
-
-    pub(crate) fn inputs(self, held: HeldTurn) -> Inputs {
-        let HeldTurn {
-            energy,
-            items,
-            activities,
-            geometry,
-            camera_frame,
-        } = held;
-        Inputs {
-            held: types::Buttons::default(),
-            pressed: types::Buttons::default(),
-            items,
-            parity: types::Parity::Even,
-            energy,
-            liquid: player::appearance::Liquid::NONE,
-            sounds_waiting: self.waiting,
-            activities,
-            charge: self.charge,
-            suit: self.suit,
-            grapple: self.grapple,
-            geometry,
-            camera_frame,
-        }
     }
 }
 

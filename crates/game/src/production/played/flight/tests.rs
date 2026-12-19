@@ -143,7 +143,6 @@ fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
         AdmissionFault, Production, ProductionContent, ProductionRules, SceneContent, SceneFrame,
         SceneOutputs, System, flight_admission as checkpoint,
     };
-    use crate::state::video::Video;
 
     let initial = crate::production::played::tests::state(Vec::new());
     let art = scene();
@@ -152,9 +151,7 @@ fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
         scene: Rules::REFERENCE,
         sprites: budget::Rules::REFERENCE,
     };
-    let admit = |art, rules| checkpoint::Admission::new(art, format.clone(), rules).unwrap();
-    let admitted = admit(art.clone(), rules);
-    let mut live = checkpoint::Continuation {
+    let owners = checkpoint::Continuation {
         journey: Journey::start(),
         arrival: checkpoint::ArrivalCarry {
             screens: [types::ScreenKind::Open; tilemap::SCREEN_COUNT],
@@ -165,41 +162,53 @@ fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
             enemy_staging: Some(crate::production::played::room_video::EnemyStaging::Cleared),
         },
     };
-    let mut video = Video::default();
-    let mut clock = crate::production::played::tests::clock();
+    let clock = crate::production::played::tests::clock();
+    let arrival = owners.arrival;
+    let admit = |art, rules| {
+        Production::seed_flight(
+            owners.clone(),
+            clock,
+            std::sync::Arc::new(checkpoint::CheckpointContent::new(
+                art,
+                format.clone(),
+                rules,
+            )),
+        )
+        .unwrap()
+    };
+    let mut live = admit(art.clone(), rules);
     for _ in 0..1000 {
-        let report = admitted
-            .advance(
-                (&mut live, &mut video, None, &mut clock),
-                Some(WorkStart),
-                &CLEAR,
-            )
+        let report = live
+            .advance_flight(checkpoint::Cut {
+                work: Some(WorkStart),
+                end: &CLEAR,
+            })
             .unwrap()
             .unwrap();
         if report.arrived() {
             break;
         }
     }
-    assert!(live.journey.arrival_waiting());
-    let saved = admitted.save(&live, (&video, None, clock)).unwrap();
-    let arrival = live.arrival;
+    assert!(live.flight().unwrap().journey.arrival_waiting());
+    let saved = live.save().unwrap();
+    assert_eq!(live.restore_from(&saved).unwrap(), live);
 
     let mut different_art = art.clone();
     different_art.origin.x = 1;
     assert_eq!(
-        admit(different_art, rules).restore(&saved),
+        admit(different_art, rules).restore_from(&saved),
         Err(AdmissionFault::ContentChanged)
     );
     let mut different_rules = rules;
     different_rules.scene.rhythm = render::light::FadeCount::constant::<2>();
     assert_eq!(
-        admit(art.clone(), different_rules).restore(&saved),
+        admit(art.clone(), different_rules).restore_from(&saved),
         Err(AdmissionFault::RulesChanged)
     );
     let mut unselected = saved.clone();
     unselected.selection[System::Scene] = false;
     assert_eq!(
-        admitted.restore(&unselected),
+        live.restore_from(&unselected),
         Err(AdmissionFault::WrongScope)
     );
 

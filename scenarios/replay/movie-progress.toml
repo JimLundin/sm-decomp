@@ -512,6 +512,31 @@ issues = [1049, 1050]
 
 [[admitted]]
 kind = "borrowed"
+item = "Intro exit: retained camera screens for the first room"
+issues = [1153]
+
+[[admitted]]
+kind = "borrowed"
+item = "sound queue occupancy at Intro exit, held for Ceres room turns"
+issues = [1050, 1153]
+
+[[admitted]]
+kind = "borrowed"
+item = "Arrival entry: current and target palettes"
+issues = [1153]
+
+[[admitted]]
+kind = "borrowed"
+item = "Ceres room turns: suit, grapple activity and special colour time"
+issues = [1153, 1172]
+
+[[admitted]]
+kind = "borrowed"
+item = "Ceres room turns: stopped time and camera lead changes"
+issues = [1153]
+
+[[admitted]]
+kind = "borrowed"
 item = "station and flight: T1 work completion and post-service music queue reply"
 issues = [1049, 1050]
 
@@ -577,7 +602,7 @@ issues = [1153]
 
 [[admitted]]
 kind = "seed-held"
-item = "the owners active at her stride: a cinematic, a boss, special colour time"
+item = "the owners active at her stride: a cinematic and a boss"
 issues = [1153]
 
 [[admitted]]
@@ -598,6 +623,16 @@ issues = [1153]
 [[admitted]]
 kind = "seed-held"
 item = "the seed room's camera screens, size, scrollers and lead"
+issues = [1153]
+
+[[admitted]]
+kind = "seed-held"
+item = "the seed room's current and target palettes"
+issues = [1153]
+
+[[admitted]]
+kind = "seed-held"
+item = "retained camera screens for the first room from the seed"
 issues = [1153]
 
 [[admitted]]

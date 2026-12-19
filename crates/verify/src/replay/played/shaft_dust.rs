@@ -65,7 +65,7 @@ fn expected(
 }
 
 fn actual(run: &Run<'_>, looks: &[SpriteAttributes; 4]) -> Result<[Observation; 3], Outcome> {
-    let state = run.state.samus.appearance.dust.map(|dust| {
+    let state = run.view()?.state.samus.appearance.dust.map(|dust| {
         (
             dust.centre.x.0,
             dust.centre.y.0,
@@ -73,7 +73,7 @@ fn actual(run: &Run<'_>, looks: &[SpriteAttributes; 4]) -> Result<[Observation; 
             dust.visits_left.get(),
         )
     });
-    let video = &run.room_video.video;
+    let video = &run.view()?.video.video;
     let prepared = picture(PREPARED, &oam_bytes(&video.batch.oam), looks)
         .ok_or_else(|| data_failure(None, "produced prepared dust OAM"))?;
     let published = picture(PUBLISHED, &oam_bytes(&video.memory.oam), looks)
@@ -130,7 +130,7 @@ pub(crate) fn observations(
             .following_vent(frame.place)
             .filter(|_| run.picture_scope != PictureScope::ShaftActors)
         {
-            let video = &run.room_video.video;
+            let video = &run.view()?.video.video;
             let prepared = match frame.current.wram.get(PREPARED_OAM) {
                 Some(bytes) => bytes,
                 None => &[],

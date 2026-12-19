@@ -6,6 +6,10 @@ use crate::state::video::{
 use data::assets::countdown::IndirectHdmaStart;
 use data::dma::DirectHdmaProgram;
 
+pub(crate) fn power_on() -> Video {
+    with_snapshot(Video::default(), [DmaChannel::AT_POWER_ON; DMA_CHANNELS])
+}
+
 #[must_use]
 pub fn seeded(
     memory: VideoMemory,
