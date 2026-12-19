@@ -1,5 +1,5 @@
 use super::index::{Case, FixtureFile, InputProvider};
-use super::readers::Tape;
+use super::readers::CutTape;
 use super::{compare::Observation, data_failure, result::Outcome, weapons};
 use collision::{ContactConditions, DoorContact, ProtectionFrames};
 use game::{
@@ -28,7 +28,7 @@ fn load<T: serde::de::DeserializeOwned>(
     root: &Path,
     file: &FixtureFile,
     number: impl Fn(&T) -> u64,
-) -> Result<Tape<T>, Outcome> {
+) -> Result<CutTape<T>, Outcome> {
     let window = case.cache_window()?;
     let tape: Capture<T> = file.read(root)?;
     let first = tape
@@ -48,7 +48,7 @@ fn load<T: serde::de::DeserializeOwned>(
     if !covers || tape.row != window.row || !tape.cut.iter().map(number).eq(first..=end) {
         return Err(data_failure(None, "scoped shot fixture"));
     }
-    Ok(Tape::new(first, tape.cut))
+    Ok(CutTape::new(first, tape.cut))
 }
 
 #[derive(Deserialize)]
@@ -133,7 +133,7 @@ impl InputCut {
         root: &Path,
         file: &FixtureFile,
         slots: &[u8],
-    ) -> Result<Tape<Self>, Outcome> {
+    ) -> Result<CutTape<Self>, Outcome> {
         let tape = load(case, root, file, |input: &Self| input.cut)?;
         for cut in case.cache_window()?.cuts {
             tape.at(cut)?.require_slots(slots)?;
@@ -273,12 +273,12 @@ impl ExpectedCut {
         case: &Case,
         root: &Path,
         file: &FixtureFile,
-    ) -> Result<Tape<Self>, Outcome> {
+    ) -> Result<CutTape<Self>, Outcome> {
         load(case, root, file, |record: &Self| record.number)
     }
 
     pub(crate) fn read(
-        tape: &Tape<Self>,
+        tape: &CutTape<Self>,
         wram: &[u8],
         content: &weapons::Content,
         cut: u64,

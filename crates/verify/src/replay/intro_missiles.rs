@@ -85,10 +85,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
         production,
         schedule,
         inputs: readers::InputReader::IntroMissiles(inputs),
-        expected: readers::ExpectedReader::RecordedCuts(readers::CutTape {
-            first,
-            values: expected,
-        }),
+        expected: readers::ExpectedReader::RecordedCuts(readers::CutTape::new(first, expected)),
         actual: readers::ActualReader::IntroMissiles,
     })
 }

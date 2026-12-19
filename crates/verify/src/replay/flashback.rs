@@ -73,10 +73,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     Ok(readers::AdmittedCase {
         production,
         inputs: readers::InputReader::Flashback(stimuli),
-        expected: readers::ExpectedReader::RecordedCuts(readers::CutTape {
-            first,
-            values: expected,
-        }),
+        expected: readers::ExpectedReader::RecordedCuts(readers::CutTape::new(first, expected)),
         actual: readers::ActualReader::Flashback,
         schedule: cuts.collect(),
     })

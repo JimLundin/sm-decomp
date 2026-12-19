@@ -5,27 +5,17 @@ use super::readers::{
     ActualReader, AdmittedCase, CutTape, ExpectedCut, ExpectedReader, InputReader,
 };
 use super::result::Outcome;
-use super::{Sources, data_failure, production_failure};
+use super::{Sources, data_failure};
 use game::production::playback::{
     Authority, CrossfadeCount, Cut, CutReport, Handoff, ScenePhase, SceneStart, WholeX, buttons,
 };
-use game::production::{Production, ProductionOutputs, Rules, SceneContent, SceneFrame};
+use game::production::{Production, Rules, SceneContent};
 
 use game::{IntroState, ModeState};
 use import::rom::{Lorom, RomAddress};
 use types::playback::{PadSample, TimelinePlace};
 
 const SAMUS_POSE_UPDATE: u32 = 0x91_eb88;
-
-pub(crate) fn advance(
-    production: &mut Production,
-    inputs: &CutTape<Cut>,
-    cut: u64,
-) -> Result<ProductionOutputs, Outcome> {
-    production
-        .advance(SceneFrame::Playback(*inputs.at(cut)?).into())
-        .map_err(|fault| production_failure(cut, fault))
-}
 
 pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     let Some(Join::Playback { segments }) = &case.intro_join else {
@@ -66,14 +56,8 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     )?;
     Ok(AdmittedCase {
         production,
-        inputs: InputReader::Playback(CutTape {
-            first,
-            values: inputs,
-        }),
-        expected: ExpectedReader::RecordedCuts(CutTape {
-            first,
-            values: expected,
-        }),
+        inputs: InputReader::Playback(CutTape::new(first, inputs)),
+        expected: ExpectedReader::RecordedCuts(CutTape::new(first, expected)),
         actual: ActualReader::Playback,
         schedule: window.cuts.collect(),
     })
@@ -538,16 +522,12 @@ fn holding_a_started_scene_keeps_its_phase_without_reissuing_the_handoff() {
         start: Some(SceneStart::Battle),
         actor: None,
     };
-    let output = production
-        .advance(SceneFrame::Playback(cut).into())
-        .unwrap();
+    let mut inputs = InputReader::Playback(CutTape::new(1, vec![cut]));
+    let output = inputs.advance(&mut production, 1).unwrap();
     let mut reader = ActualReader::Playback;
     let started = reader
         .accept(
-            &InputReader::Playback(CutTape {
-                first: 1,
-                values: Vec::from([cut]),
-            }),
+            &inputs,
             super::readers::Projection {
                 production: &production,
                 outputs: output,

@@ -3,7 +3,7 @@ use super::index::{
     Case, Checkpoints, ExpectedProvider, FixtureFile, InputProvider, Responsibility, Start,
 };
 use super::readers::{
-    ActualReader, AdmittedCase, ExpectedCut, ExpectedReader, InputReader, Tape, record,
+    ActualReader, AdmittedCase, CutTape, ExpectedCut, ExpectedReader, InputReader, record,
 };
 use super::result::Outcome;
 use super::{Sources, appearance, camera, data_failure, production_failure, progress, weapons};
@@ -103,14 +103,14 @@ const fn projectable_cell(touch: types::Touch) -> bool {
 #[derive(Clone)]
 enum Context {
     Weapons(Arc<weapons::Content>),
-    DoorInputs(Arc<weapons::Content>, Arc<Tape<weapons::Input>>),
+    DoorInputs(Arc<weapons::Content>, Arc<CutTape<weapons::Input>>),
     ShotInputs(
         Arc<weapons::Content>,
-        Arc<Tape<super::shot_drawing::InputCut>>,
+        Arc<CutTape<super::shot_drawing::InputCut>>,
     ),
     ShotExpected(
         Arc<weapons::Content>,
-        Arc<Tape<super::shot_drawing::ExpectedCut>>,
+        Arc<CutTape<super::shot_drawing::ExpectedCut>>,
     ),
     Camera,
     Appearance(Arc<appearance::Content>),
@@ -223,7 +223,7 @@ fn weapons_recipe(
             })
             .collect::<Result<_, _>>()?;
         (
-            Context::DoorInputs(content, Arc::new(Tape::new(first, visits))),
+            Context::DoorInputs(content, Arc::new(CutTape::new(first, visits))),
             Actual::Weapons,
         )
     };

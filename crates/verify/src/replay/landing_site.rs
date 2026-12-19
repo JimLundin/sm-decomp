@@ -128,14 +128,8 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     .map_err(|_| data_failure(Some(window.origin), "landing production admission"))?;
     Ok(AdmittedCase {
         production,
-        inputs: InputReader::LandingSite(CutTape {
-            first,
-            values: inputs,
-        }),
-        expected: ExpectedReader::RecordedCuts(CutTape {
-            first,
-            values: observations,
-        }),
+        inputs: InputReader::LandingSite(CutTape::new(first, inputs)),
+        expected: ExpectedReader::RecordedCuts(CutTape::new(first, observations)),
         actual: ActualReader::LandingSite,
         schedule: window.cuts.collect(),
     })

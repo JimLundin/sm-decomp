@@ -7,27 +7,10 @@ use crate::lock::Frame;
 use crate::replay::cache_failure;
 use game::production::{Production, ProductionOutputs};
 
-pub(crate) struct Tape<T> {
-    first: u64,
-    values: Vec<T>,
-}
-impl<T> Tape<T> {
-    pub(crate) const fn new(first: u64, values: Vec<T>) -> Self {
-        Self { first, values }
-    }
-
-    pub(crate) fn at(&self, cut: u64) -> Result<&T, Outcome> {
-        cut.checked_sub(self.first)
-            .and_then(|n| usize::try_from(n).ok())
-            .and_then(|n| self.values.get(n))
-            .ok_or_else(|| data_failure(Some(cut), "cut outside recorded tape"))
-    }
-}
-
 pub(crate) enum InputReader {
-    Blackout(Tape<game::production::blackout::Cut>),
+    Blackout(CutTape<game::production::blackout::Cut>),
     Intro(super::played::intro::indexed::Inputs),
-    IntroRooms(super::intro_rooms::Inputs),
+    IntroRooms(CutTape<game::production::played::intro_rooms::Opportunity>),
     Flashback(super::flashback::Inputs),
     Playback(CutTape<game::production::playback::Cut>),
     IntroMissiles(super::intro_missiles::Inputs),
@@ -45,7 +28,6 @@ pub(crate) enum InputReader {
 }
 
 pub(crate) enum ExpectedReader {
-    Blackout(Tape<ExpectedCut>),
     Intro(super::played::intro::indexed::Expected),
     RecordedCuts(CutTape<ExpectedCut>),
     SenderOffer(Vec<Observation>),
@@ -114,16 +96,24 @@ impl ExpectedCut {
 }
 
 pub(crate) struct CutTape<T> {
-    pub first: u64,
-    pub values: Vec<T>,
+    first: u64,
+    values: Vec<T>,
 }
 
 impl<T> CutTape<T> {
+    pub(crate) const fn new(first: u64, values: Vec<T>) -> Self {
+        Self { first, values }
+    }
+
+    pub(crate) fn push(&mut self, value: T) {
+        self.values.push(value);
+    }
+
     pub(crate) fn at(&self, cut: u64) -> Result<&T, Outcome> {
         cut.checked_sub(self.first)
             .and_then(|offset| usize::try_from(offset).ok())
             .and_then(|index| self.values.get(index))
-            .ok_or_else(|| data_failure(Some(cut), "recorded sequence cut"))
+            .ok_or_else(|| data_failure(Some(cut), "cut outside recorded tape"))
     }
 }
 
@@ -156,19 +146,21 @@ impl InputReader {
         production: &mut Production,
         cut: u64,
     ) -> Result<ProductionOutputs, Outcome> {
+        use game::production::SceneFrame;
+        let mut scene = |frame: SceneFrame<'_>| {
+            production
+                .advance(frame.into())
+                .map_err(|fault| super::production_failure(cut, fault))
+        };
         match self {
-            Self::Blackout(tape) => tape.advance(production, cut),
+            Self::Blackout(inputs) => scene(SceneFrame::Blackout(*inputs.at(cut)?)),
+            Self::IntroRooms(inputs) => scene(SceneFrame::IntroRooms(*inputs.at(cut)?)),
+            Self::Playback(inputs) => scene(SceneFrame::Playback(*inputs.at(cut)?)),
+            Self::Discovery(inputs) => scene(SceneFrame::Discovery(*inputs.at(cut)?)),
+            Self::LandingSite(inputs) => scene(SceneFrame::LandingSite(*inputs.at(cut)?)),
             Self::Intro(inputs) => inputs.advance(production, cut),
             Self::Flashback(inputs) => inputs.advance(production, cut),
-            Self::Playback(inputs) => super::playback::advance(production, inputs, cut),
             Self::IntroMissiles(inputs) => inputs.advance(production, cut),
-            Self::Discovery(inputs) => production
-                .advance(game::production::SceneFrame::Discovery(*inputs.at(cut)?).into())
-                .map_err(|fault| super::production_failure(cut, fault)),
-            Self::LandingSite(inputs) => production
-                .advance(game::production::SceneFrame::LandingSite(*inputs.at(cut)?).into())
-                .map_err(|fault| super::production_failure(cut, fault)),
-            Self::IntroRooms(inputs) => inputs.advance(production, cut),
             Self::MovementTouchdown(inputs) => inputs.advance(production, cut),
             Self::SenderOffer(offers) => super::sender_offer::advance(production, offers, cut),
             Self::NativeSearch(inputs) => inputs.advance(production, cut),
@@ -405,7 +397,6 @@ impl ExpectedReader {
     pub fn read(&mut self, case: &Case, cut: u64) -> Result<ExpectedCut, Outcome> {
         match self {
             Self::Intro(expected) => expected.read(cut),
-            Self::Blackout(tape) => tape.at(cut).cloned(),
             Self::RecordedCuts(expected) => expected.at(cut).cloned(),
             Self::MovementTouchdown(expected) => expected.read(cut),
             Self::SenderOffer(fields) => Ok(ExpectedCut {
@@ -449,4 +440,20 @@ impl ExpectedReader {
             Self::Movement(cache) => movement::expected_cut(&record(cache, cut)?.wram, case, cut),
         }
     }
+}
+
+#[test]
+fn recorded_cuts_preserve_the_requested_position_on_both_sides_of_the_tape() {
+    let tape = CutTape::new(8, vec![23, 42]);
+    for cut in [7, 10, u64::MAX] {
+        assert_eq!(
+            tape.at(cut),
+            Err(Outcome::DataFailure {
+                cut: Some(cut),
+                source: "cut outside recorded tape".into(),
+            })
+        );
+    }
+    assert_eq!(tape.at(9), Ok(&42));
+    assert_eq!(tape.at(8), Ok(&23));
 }
