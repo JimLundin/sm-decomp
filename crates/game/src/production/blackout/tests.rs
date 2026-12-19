@@ -460,3 +460,5 @@ fn unsupported_standing_looks_leave_the_room_unchanged() {
         assert_eq!(state, before);
     }
 }
+
+mod standing;

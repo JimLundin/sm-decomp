@@ -5,4 +5,5 @@ pub mod light;
 pub mod plane;
 pub(crate) mod room;
 pub mod sprites;
+pub(crate) mod standing;
 pub mod tiles;
