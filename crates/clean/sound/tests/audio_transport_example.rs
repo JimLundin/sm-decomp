@@ -274,6 +274,8 @@ fn restore_musical_pitch_at_saved_boundaries() {
 #[test]
 fn restore_effect_pitch_at_saved_boundaries() {
     assert_eq!(EffectPitch::new(72), None);
+    assert_eq!(ep(70).carry(1), ep(71));
+    assert_eq!(ep(71).carry(u8::MAX), ep(71));
     let one_effect_turn = FrameCadence {
         effects: EffectCadence::WithoutService(TurnCount::ONE),
         music: TurnCount::ZERO,
