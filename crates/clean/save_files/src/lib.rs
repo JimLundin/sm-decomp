@@ -24,10 +24,11 @@ pub use read::{
 pub use route::{SavedStart, file_begins};
 pub use selection::{initial_cursor, selection_of, slot_number};
 pub use state::{
-    BatteryImage, Cartridge, CheckPair, ContentFlags, DemoCount, Destination, DirectionBindings,
-    EncodedRun, Gear, IMAGE_BYTES, MenuInspection, MoveDirection, NO_PLAY_TIME, PAYLOAD_WORDS,
-    PendingAction, PlayerProfile, Progress, RETAINED_BYTES, RememberedMaps, RememberedSelection,
-    RestartPoint, RetainedBytes, RetainedCartridgeData, RetainedWords, RunSnapshot, SPARE_WORDS,
-    SaveFilesState, SlotRecord, Stored, StoredArea, UnnamedParts, WorkingRun, blank_maps,
+    BatteryImage, Cartridge, CheckPair, CompletionMark, ContentFlags, DemoCount, Destination,
+    DirectionBindings, EncodedRun, Gear, IMAGE_BYTES, MARK_BYTES, MenuInspection, MoveDirection,
+    NO_PLAY_TIME, PAYLOAD_WORDS, PendingAction, PlayerProfile, Progress, RETAINED_BYTES,
+    RememberedMaps, RememberedSelection, RestartPoint, RetainedBytes, RetainedCartridgeData,
+    RetainedWords, RunSnapshot, SPARE_WORDS, SaveFilesState, SlotRecord, Stored, StoredArea,
+    UnnamedParts, WorkingRun, blank_maps,
 };
 pub use write::{LiveRun, SaveCut, WriteStage};

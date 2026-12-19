@@ -3,8 +3,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::ControllerButton;
 
-pub const MARK_BYTES: usize = 12;
-
 pub const MAP_BYTES: usize = 256;
 
 #[macro_export]
@@ -64,9 +62,6 @@ fixed_length!(
     "One area's explored cells, the saved grid: 256 bytes, each covering eight cells. Zeroed, \
      it is blank."
 );
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct CompletionMark(pub [u8; MARK_BYTES]);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum OpaqueValue {

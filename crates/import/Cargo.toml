@@ -13,6 +13,7 @@ path = "src/lib.rs"
 [dependencies]
 data = { path = "../data" }
 player = { path = "../clean/player" }
+save_files = { path = "../clean/save_files" }
 types = { path = "../clean/types" }
 scenes = { path = "../clean/scenes" }
 tilemap = { path = "../clean/tilemap" }

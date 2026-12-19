@@ -1,14 +1,14 @@
 use enum_map::{Enum, EnumMap};
 use save_files::SaveFormat;
 use save_files::{
-    BatteryImage, Cartridge, CheckPair, ContentFlags, Destination, EncodedRun, Gear, NO_PLAY_TIME,
-    PlayerProfile, Progress, RememberedSelection, RestartPoint, RetainedBytes,
-    RetainedCartridgeData, RetainedWords, RunSnapshot, SPARE_WORDS, SlotRecord, Stored, StoredArea,
-    UnnamedParts, blank_maps,
+    BatteryImage, Cartridge, CheckPair, CompletionMark, ContentFlags, Destination, EncodedRun,
+    Gear, MARK_BYTES, NO_PLAY_TIME, PlayerProfile, Progress, RememberedSelection, RestartPoint,
+    RetainedBytes, RetainedCartridgeData, RetainedWords, RunSnapshot, SPARE_WORDS, SlotRecord,
+    Stored, StoredArea, UnnamedParts, blank_maps,
 };
 use types::file_select::Slot;
 use types::options::{Language, Settings};
-use types::save_files::{Binding, CompletionMark, ExploredCells, MARK_BYTES, OpaqueValue};
+use types::save_files::{Binding, ExploredCells, OpaqueValue};
 use types::supplies::{Selectable, Stock};
 use types::{Area, BossKind, Event, Set, StationId};
 

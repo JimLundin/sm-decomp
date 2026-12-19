@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use types::file_select::Slot;
 use types::fixed_length;
 use types::options::Settings;
-use types::save_files::{Binding, CompletionMark, ControlBindings, ExploredCells, OpaqueValue};
+use types::save_files::{Binding, ControlBindings, ExploredCells, OpaqueValue};
 use types::supplies::{Ammo, ReserveMode, Selectable, Stock};
 use types::{
     Area, Beam, BossKind, Event, Item, PlayFrames, PlayHours, PlayMinutes, PlaySeconds, PlayTime,
@@ -17,6 +17,11 @@ pub const PAYLOAD_WORDS: usize = 814;
 pub const RETAINED_BYTES: usize = 3_260;
 
 pub const SPARE_WORDS: usize = 4;
+
+pub const MARK_BYTES: usize = 12;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CompletionMark(pub [u8; MARK_BYTES]);
 
 pub const IMAGE_BYTES: usize = 8_192;
 

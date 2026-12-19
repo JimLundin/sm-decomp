@@ -1,5 +1,5 @@
+use ::save_files::CompletionMark;
 use serde::{Deserialize, Serialize};
-pub use types::save_files::{CompletionMark, MARK_BYTES};
 
 pub const MAP_AREAS: usize = 6;
 pub const PACKED_BYTES: usize = 327;
