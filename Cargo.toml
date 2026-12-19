@@ -12,6 +12,7 @@ publish = false
 
 [workspace.dependencies]
 enum-map = "=3.1.0"
+rayon = "=1.12.0"
 serde = "=1.0.229"
 serde-big-array = "=0.5.1"
 sha2 = { version = "=0.11.0", default-features = false }
@@ -68,6 +69,12 @@ codegen-units = 1
 
 # player::movement's chart test checks every tie exhaustively: 45 s unoptimised, 5 s at level 1.
 [profile.test.package.player]
+opt-level = 1
+
+[profile.test.package.canonical]
+opt-level = 1
+
+[profile.test.package.game]
 opt-level = 1
 
 # The verifiers, their tests and the benchmarks: `--profile verify`, built into target/verify/.

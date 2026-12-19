@@ -37,5 +37,8 @@ oracle_record = { path = "../oracle_record" }
 serde = { workspace = true, features = ["derive"] }
 toml.workspace = true
 
+[dev-dependencies]
+rayon.workspace = true
+
 [lints]
 workspace = true

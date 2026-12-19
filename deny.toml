@@ -51,5 +51,9 @@ deny = [
 
 # Only these versions may run a build script; a workspace crate's is refused.
 [bans.build]
-allow-build-scripts = ["libc@0.2.191", "proc-macro2@1.0.107", "quote@1.0.47", "serde@1.0.229", "serde_core@1.0.229"]
+allow-build-scripts = [
+    "crossbeam-deque@0.8.8", "crossbeam-epoch@0.9.21", "crossbeam-utils@0.8.23",
+    "libc@0.2.191", "proc-macro2@1.0.107", "quote@1.0.47", "rayon-core@1.13.0",
+    "serde@1.0.229", "serde_core@1.0.229",
+]
 include-workspace = true

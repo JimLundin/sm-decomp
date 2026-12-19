@@ -1,3 +1,12 @@
 [[profile.default.overrides]]
 filter = "package(verify) & test(=replay::played::declarations::lock::tests::the_committed_runs_agree_with_the_lock)"
 priority = 100
+
+[[profile.default.overrides]]
+filter = "package(verify) & (test(=replay::played::tests::every_any_power_on_cut_resumes) | test(=replay::played::power_on::tests::power_on_resumes_after_opening_and_battle_setup))"
+priority = 100
+
+[[profile.default.overrides]]
+filter = "package(verify) & test(=replay::played::tests::reviewed_runs_hold)"
+priority = 99
+threads-required = 4
