@@ -461,6 +461,7 @@ encounter's burst request.
 
 - [clean/types/src/lib.rs](../../crates/clean/types/src/lib.rs)
   - `FlyingBeam` (`Pair`)
+  - `HoldingShoot`, `MissileBurst`, `MissileRelease`, `MissileTravel`, `ShotContact` (`below`)
 - [clean/types/src/weapons.rs](../../crates/clean/types/src/weapons.rs)
   - `ShotSpacing` (`UpdateMode`)
 - [clean/collision/src/lib.rs](../../crates/clean/collision/src/lib.rs)
@@ -470,13 +471,14 @@ encounter's burst request.
   - `MissileRelease` (`ShotCount::below_limit`, `ShotCount::record_shot`)
 - [src/domain.rs](../../crates/clean/projectiles/src/domain.rs)
   - `BeamPictures` (`Clip`, `ClipEnding`, `ClipFrame`, `ClipId`, `ClipLibrary`, `Frame`,
-    `FrameHold`, `FrameWord::tick_to_zero`, `PowerBeam`, `WeaponContent`, `WeaponContent::clips`)
+    `ClipFrame::following`, `FrameHold`, `FrameWord::tick_to_zero`, `PowerBeam`, `WeaponContent`,
+    `WeaponContent::clips`)
   - `BeamTrail` (`Event`, `FrameWord::tick_to_zero`, `TrailAppearanceId`)
   - `BeamVisibility` (`DrawView`, `FlickerPhase`, `PictureId`, `PictureIntent`, `PictureIntents`,
     `ScreenCentre`, `ScreenOrigin`, `ShotSlot::even`, `ShotState::body`)
   - `CannonOrigin` (`CannonInput`, `Muzzle`, `MuzzleAim`, `Offset`, `SamusCentre`)
-  - `CinematicMissilePictures` (`ExhaustIntent`, `ExhaustPuff`, `FrameWord::tick_to_zero`,
-    `IntroPictures`, `IntroPresentation`)
+  - `CinematicMissilePictures` (`ClipFrame::following`, `ExhaustIntent`, `ExhaustPuff`,
+    `FrameWord::tick_to_zero`, `IntroPictures`, `IntroPresentation`)
   - `EndingShot` (`ShotState`, `State`, `State::consume`)
   - `FlyingBeam` (`BeamSpeed`, `FixedPosition`, `Heading::axes`)
   - `HoldingShoot` (`CannonInput`, `Damage`, `Event`, `FrameWord::cooldown_ready`, `PowerBeam`,
@@ -500,32 +502,38 @@ encounter's burst request.
 - [src/lib.rs](../../crates/clean/projectiles/src/lib.rs)
   - `BeamPictures` (`UpdatePass<'a, W>::clips`, `UpdatePass<'a, W>::update_slot`, `update_clip`)
   - `BeamTrail` (`Rules`, `UpdatePass<'a, W>::fly_beam`, `update_trail`)
-  - `BeamVisibility` (`pictures`, `screen_centre`)
-  - `CannonOrigin` (`cannon_origin`, `offset_word`, `prepare_shot`)
-  - `CinematicMissilePictures` (`VISIBLE_SCREEN_END`, `age_puff`, `intro_pictures`,
-    `intro_presentation`)
+  - `BeamVisibility` (`ScreenCentre::within_impact_width`, `ScreenOrigin::relative_centre`,
+    `pictures`)
+  - `CannonOrigin` (`Offset::applied_to`, `SamusCentre::cannon_at`, `cannon_origin`, `pixel_word`,
+    `prepare_shot`)
+  - `CinematicMissilePictures` (`SCREEN_WIDTH`, `SCREEN_HEIGHT`, `ScreenOrigin::relative_centre`,
+    `age_puff`, `intro_pictures`, `intro_presentation`)
   - `EndingShot` (`UpdatePass<'a, W>::update_slot`, `remove_shot`)
-  - `FlyingBeam` (`FixedPosition::integer`, `FixedPosition::move_by`, `Rules`, `UpdatePass<'a,
-    W>::fly_beam`, `accelerate`)
+  - `FlyingBeam` (`BeamSpeed::accelerated`, `FixedPosition::integer`, `FixedPosition::move_by`,
+    `Rules`, `UpdatePass<'a, W>::fly_beam`, `accelerate`)
   - `HoldingShoot` (`UpdatePass<'a, W>::launch_beam`, `cannon_available`, `first_radius`,
     `first_zero_damage_slot`, `prepare_shot`, `prepared_body`, `reserve_shot`)
-  - `InheritedMotion` (`inherited_motion`)
-  - `LeavingView` (`UpdatePass<'a, W>::launch_beam`, `UpdatePass<'a, W>::update_slot`,
-    `inside_view`, `remove_outside_lifetime_view`, `within_lifetime_view`)
+  - `InheritedMotion` (`BeamSpeed::with_inheritance`, `BeamSpeed::with_upward_inheritance`,
+    `MovementDistance::inherited_word`, `inherited_motion`)
+  - `LeavingView` (`ScreenCentre::within_lifetime_view`, `ScreenOrigin::relative_centre`,
+    `UpdatePass<'a, W>::launch_beam`, `UpdatePass<'a, W>::update_slot`, `inside_view`,
+    `remove_outside_lifetime_view`, `within_lifetime_view`)
   - `MissileBurst` (`UpdatePass<'a, W>::fly_missile`, `encounter_hit`, `missile_burst`)
-  - `MissileExhaust` (`EXHAUST_INTERVAL`, `UpdatePass<'a, W>::fly_missile`, `missile_exhaust`,
-    `offset_word`, `place_puff`)
+  - `MissileExhaust` (`EXHAUST_INTERVAL`, `Offset::applied_to`, `UpdatePass<'a, W>::fly_missile`,
+    `missile_exhaust`, `pixel_word`, `place_puff`)
   - `MissileRelease` (`MISSILE_PROTECTION`, `MISSILE_SPACING`, module, `UpdatePass<'a,
     W>::release_missile`, `cannon_available`, `first_radius`, `first_zero_damage_slot`,
     `missile_body`, `IntroFightTurn::update`)
-  - `MissileTravel` (`LEFT_SPEED_GAIN`, `MISSILE_LAUNCH_BASE`, `UpdatePass<'a, W>::fly_missile`,
-    `missile_candidates`, `missile_travel`, `width_admits_contact`)
+  - `MissileTravel` (`BeamSpeed::accelerated`, `BeamSpeed::with_inheritance`, `LEFT_SPEED_GAIN`,
+    `MISSILE_LAUNCH_BASE`, `MovementDistance::inherited_word`, `UpdatePass<'a, W>::fly_missile`,
+    `missile_candidates`, `missile_travel`, `within_room_screens`)
   - `MuzzleContact` (`FixedPosition::fraction`, `UpdatePass::launch_beam`,
     `UpdatePass::muzzle_contact`, `prepared_body`)
   - `NewlyCreated`
-  - `ShotContact` (`EdgeGeometry`, `ShotBody::centre`, `UpdatePass`, `UpdatePass<'a, W>::fly_beam`,
-    `UpdatePass<'a, W>::update_slots`, `burst`, `ShotBody::contact`, `Contact::blocked`,
-    `edge_geometry`)
+  - `ShotContact` (`EdgeGeometry::from_motion`, `EdgeGeometry::requested`,
+    `FixedPosition::shift_integer`, `Radius::along`, `Radius::far_edge`, `ShotBody::centre`,
+    `UpdatePass`, `UpdatePass<'a, W>::fly_beam`, `UpdatePass<'a, W>::update_slots`, `burst`,
+    `ShotBody::contact`, `Contact::blocked`, `edge_geometry`, `within_room_screens`)
   - `ShotSpacing` (`UpdatePass<'a, W>::run`, `BeamTurn::update`, `update_spacing`,
     `space_discovery_release`, `SpacedWeaponsTurn`)
   - `MissileRelease` (`SpacedWeaponsTurn::continue_release`, `UpdatePass::fire_and_move`)

@@ -158,6 +158,10 @@ impl ClipFrame {
     pub(crate) const fn at(index: usize) -> Self {
         Self(index)
     }
+
+    pub(crate) const fn following(self) -> Self {
+        Self(self.0.saturating_add(1))
+    }
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Frame {

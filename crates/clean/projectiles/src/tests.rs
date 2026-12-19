@@ -2560,6 +2560,53 @@ fn ordinary_zero_content_hold_and_trail_interval() -> Result<(), String> {
 }
 
 #[test]
+fn zero_radius_edge_and_signed_room_limit() {
+    let edge = edge_geometry(
+        Pair { x: 0, y: 1 },
+        radius([0, 1]),
+        BeamSpeed(0),
+        Axis::Horizontal,
+    );
+    assert_eq!(edge.leading, u16::MAX);
+    assert_eq!(edge.start, 0);
+    assert_eq!(edge.span_minus_one, 0);
+    assert!(!edge.requested(255));
+    assert!(edge.requested(256));
+    assert!(edge.requested(33_023));
+    assert!(!edge.requested(33_024));
+}
+
+#[test]
+fn missile_speed_and_position_wrap_together() -> Result<(), String> {
+    let mut shot = body(&BodyRecord::default())?;
+    shot.kind = ShotKind::Missile(MissileLaunch::Launched);
+    shot.position.x = FixedPosition(0xffff_ff00);
+    shot.speed.x = BeamSpeed(i16::MIN);
+    missile_travel(&mut shot, Inheritance::stationary());
+    assert_eq!(shot.speed.x, BeamSpeed(32_688));
+    assert_eq!(shot.position.x, FixedPosition(8_367_872));
+    Ok(())
+}
+
+#[test]
+fn missile_burst_caps_the_signed_difference() -> Result<(), String> {
+    let mut shot = body(&BodyRecord::default())?;
+    shot.kind = ShotKind::Missile(MissileLaunch::Launched);
+    let missile = missile_content();
+    for (before, after) in [(20, 20), (21, 20), (32_788, 20), (32_789, 32_789)] {
+        let mut state = flying_alone(shot.clone());
+        state.cooldown = FrameWord(before);
+        assert!(encounter_hit(&mut state, ShotSlot::Slot0, &missile));
+        assert_eq!(
+            state.cooldown,
+            FrameWord(after),
+            "initial cooldown {before}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
 fn restored_zero_exhaust_hold_wraps() -> Result<(), String> {
     let mut state = empty_state();
     let mut puff = ExhaustPuff {
@@ -2576,7 +2623,14 @@ fn restored_zero_exhaust_hold_wraps() -> Result<(), String> {
         ScreenOrigin(Pair { x: 0, y: 0 }),
         &missile_content(),
     );
-    assert_eq!(pictures.exhaust[0].picture, PictureId("Air1".into()));
+    assert_eq!(
+        pictures.exhaust,
+        vec![ExhaustIntent {
+            position: 0,
+            picture: PictureId("Air1".into()),
+            screen: ScreenCentre(puff.position),
+        }]
+    );
     puff.remaining_hold = FrameWord(u16::MAX);
     assert_eq!(state.exhaust[0], ExhaustSlot::Puff(puff));
     Ok(())
