@@ -326,7 +326,7 @@ fn integration_admission_metadata_is_not_model_coverage() -> TestResult {
 fn independent_state(whole: u16, fraction: u16, warning: Warning) -> Result<State, &'static str> {
     Ok(State {
         energy: EnergyAmount {
-            whole: WholeEnergy::try_from(whole)?,
+            whole: WholeEnergy::new(whole).ok_or("independent energy is out of range")?,
             fraction,
         },
         pending_loss: EnergyAmount::ZERO,
@@ -339,7 +339,7 @@ fn check_independent_loss(mut state: State, pending: u16, fraction: u16) -> Test
     let energy = state.energy;
     let warning = state.warning;
     state.pending_loss = EnergyAmount {
-        whole: WholeEnergy::try_from(pending)?,
+        whole: WholeEnergy::new(pending).ok_or("pending loss is out of range")?,
         fraction,
     };
     assert_eq!(state.energy, energy);
@@ -348,7 +348,8 @@ fn check_independent_loss(mut state: State, pending: u16, fraction: u16) -> Test
     assert_eq!(fresh, state);
     for threshold in [0, 30, 32767] {
         let rules = HealthRules {
-            warning_threshold: WholeEnergy::try_from(threshold)?,
+            warning_threshold: WholeEnergy::new(threshold)
+                .ok_or("warning threshold is out of range")?,
         };
         fresh = restored(state)?;
         let played = state.play_frame(Impact::Absent, &rules);

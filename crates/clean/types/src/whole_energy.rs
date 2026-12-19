@@ -1,53 +1,28 @@
-use serde::{Deserialize, Serialize};
+use crate::bounded::Bounded;
 
 const MOST_WHOLE_ENERGY: u16 = 32767;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(try_from = "u16", into = "u16")]
-pub struct WholeEnergy(u16);
+bounded_quantity! {
+    pub struct WholeEnergy(Bounded<u16, 0, MOST_WHOLE_ENERGY>) as u16;
+}
 
 impl WholeEnergy {
-    pub const ZERO: Self = Self(0);
-    pub const MAX: Self = Self(MOST_WHOLE_ENERGY);
-
-    #[must_use]
-    pub const fn new(count: u16) -> Option<Self> {
-        if count <= MOST_WHOLE_ENERGY {
-            Some(Self(count))
-        } else {
-            None
-        }
-    }
-
-    #[must_use]
-    pub const fn get(self) -> u16 {
-        self.0
-    }
+    pub const ZERO: Self = Self(Bounded::LOWEST);
+    pub const MAX: Self = Self(Bounded::HIGHEST);
 
     #[must_use]
     pub const fn checked_sub(self, other: Self) -> Option<Self> {
-        match self.0.checked_sub(other.0) {
-            Some(count) => Some(Self(count)),
+        match self.get().checked_sub(other.get()) {
+            Some(count) => Self::new(count),
             None => None,
         }
     }
 
     #[must_use]
     pub const fn saturating_sub(self, other: Self) -> Self {
-        Self(self.0.saturating_sub(other.0))
-    }
-}
-
-impl TryFrom<u16> for WholeEnergy {
-    type Error = &'static str;
-
-    fn try_from(count: u16) -> Result<Self, Self::Error> {
-        Self::new(count).ok_or("whole energy exceeds 32767")
-    }
-}
-
-impl From<WholeEnergy> for u16 {
-    fn from(count: WholeEnergy) -> Self {
-        count.0
+        match self.checked_sub(other) {
+            Some(energy) => energy,
+            None => Self::ZERO,
+        }
     }
 }
