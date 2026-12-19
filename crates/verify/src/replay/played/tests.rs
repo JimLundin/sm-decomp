@@ -607,6 +607,8 @@ fn a_stop_with_no_error_is_still_different_from_reaching_the_end() {
 #[ignore = "pinned record cache and player ROM"]
 fn reviewed_runs_hold() {
     use super::declarations::{Listed, Listing, PATH};
+    use rayon::prelude::*;
+    use std::time::Instant;
 
     let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
     let listed = Listed::read(root).unwrap();
@@ -623,18 +625,41 @@ fn reviewed_runs_hold() {
         "SM_PLAYED names no run of {PATH}: {unknown:?}"
     );
     let sources = sources();
+    let workers = std::env::var("NEXTEST_TEST_THREADS")
+        .ok()
+        .and_then(|n| n.parse::<usize>().ok())
+        .unwrap_or_default()
+        .min(4);
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(workers)
+        .build()
+        .unwrap();
+    let reviewed: Vec<_> = pool.install(|| {
+        listed
+            .run
+            .par_iter()
+            .filter(|run| asked.is_empty() || asked.iter().any(|asked| selects(asked, run)))
+            .map(|run| {
+                let start = Instant::now();
+                let played = super::play(&sources, &run.row, run.start, run.end);
+                (
+                    run.name(),
+                    review_run(&listed, run, played),
+                    start.elapsed(),
+                )
+            })
+            .collect()
+    });
     let mut receipt = Receipt {
         format: 1,
-        run: Vec::new(),
+        run: Vec::with_capacity(reviewed.len()),
     };
     let mut wrong = Vec::new();
-    for run in &listed.run {
-        if !asked.is_empty() && !asked.iter().any(|asked| selects(asked, run)) {
-            continue;
-        }
-        let played = super::play(&sources, &run.row, run.start, run.end);
-        let observed = review_run(&listed, run, played);
-        let name = run.name();
+    for (name, observed, elapsed) in reviewed {
+        diagnostic(format_args!(
+            "TIMING played case={name} seconds={:.6}",
+            elapsed.as_secs_f64()
+        ));
         diagnostic(format_args!(
             "PLAYED {name} held={:?} outcome={:?} reviewed held={} outcome={:?} first_deviation={:?} {}",
             observed.observed_held,
