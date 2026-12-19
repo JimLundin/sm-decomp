@@ -11,14 +11,14 @@ fn nmi_return() -> Cut {
     })
 }
 
-fn trace(log: &Path, dangling: bool) -> Trace {
+fn trace(log: &Path, start: TraceStart) -> Trace {
     Trace {
         log: log.to_owned(),
         read: 0,
         rti: RTI,
-        peek: false,
+        detail: TraceDetail::Beam,
         carried: Vec::new(),
-        dangling,
+        start,
     }
 }
 
@@ -28,11 +28,13 @@ fn pcs(hits: &[Hit]) -> Vec<u32> {
 
 #[test]
 fn measurements_read_the_trace_peek_in_wram_order() {
-    let Some(TraceLine::Hit(hit)) = Trace::parse("pc 900000 10 0 a10b0c0d", true, RTI) else {
+    let Some(TraceLine::Hit(hit)) =
+        Trace::parse("pc 900000 10 0 a10b0c0d", TraceDetail::Memory, RTI)
+    else {
         panic!("expected a watched instruction hit");
     };
     assert_eq!(hit.peek, [0xa1, 0x0b, 0x0c, 0x0d]);
-    assert!(Trace::parse("pc 900000 10 0", true, RTI).is_none());
+    assert!(Trace::parse("pc 900000 10 0", TraceDetail::Memory, RTI).is_none());
 }
 
 #[test]
@@ -51,7 +53,7 @@ fn the_trace_splits_its_hits_at_each_cut() {
     let early = "pc 900003 30 0\npc 809601 235 0\npc 900004 238 0\ncut 3\npc 900005 50 0\ncut 4\n";
     let written = std::fs::write(&log, format!("{owed}{early}"));
     assert!(written.is_ok());
-    let mut resumed = trace(&log, true);
+    let mut resumed = trace(&log, TraceStart::DiscardUntilReturn);
     let steps: Vec<Option<Vec<u32>>> = [
         nmi_return(),
         nmi_return(),
@@ -74,8 +76,57 @@ fn the_trace_splits_its_hits_at_each_cut() {
     std::fs::write(&log, "").unwrap();
     assert!(matches!(
         resumed.take(nmi_return()),
-        Err(Cause::Record(reason)) if reason == "trace: no cut line"
+        Err(Cause::Record(reason)) if reason.contains("no cut line")
     ));
     assert_eq!(resumed.read, cursor);
     let _ = std::fs::remove_dir_all(&directory);
+}
+
+#[test]
+fn a_watch_outside_the_bus_is_refused_before_starting_the_emulator() {
+    assert!(matches!(
+        Lsnes::open_watching(&[], Start::PowerOn, &[0xff_ffff, 0x100_0000]),
+        Err(OracleError::Watch)
+    ));
+}
+
+#[test]
+fn only_a_complete_trace_cut_advances_the_byte_cursor() {
+    let log = std::env::temp_dir().join(format!("trace-append-{}.log", std::process::id()));
+    let mut reading = trace(&log, TraceStart::FirstCut);
+    std::fs::write(&log, "pc 900000 10 0\r\ncut 1\r\n").unwrap();
+    assert_eq!(pcs(&reading.take(nmi_return()).unwrap()), [0x90_0000]);
+    assert_eq!(reading.read, std::fs::metadata(&log).unwrap().len());
+    let mut reading = trace(&log, TraceStart::FirstCut);
+    for invalid in [
+        b"cut \xff\ncut\n".as_slice(),
+        b"cut 1",
+        b"cut wrong\n",
+        b"cut 1 extra\n",
+        b"pc 900000 10 0 a10b0c0d extra\ncut 1\n",
+    ] {
+        std::fs::write(&log, invalid).unwrap();
+        assert!(reading.take(nmi_return()).is_err());
+        assert_eq!(reading.read, 0);
+    }
+    let mut writer = std::fs::File::create(&log).unwrap();
+    writer
+        .write_all(b"pc 900000 10 0\npc 809601 235 0\npc 900002 238 0\ncut 1\npc 900001 20 0\ncut ")
+        .unwrap();
+    assert_eq!(pcs(&reading.take(nmi_return()).unwrap()), [0x90_0000]);
+    let first_end = reading.read;
+    let Err(Cause::Record(reason)) = reading.take(nmi_return()) else {
+        panic!("an incomplete cut must fail");
+    };
+    assert!(reason.contains(&format!("line 2 of the cut starting at byte {first_end}")));
+    assert_eq!(reading.read, first_end);
+    assert_eq!(pcs(&reading.carried), [0x90_0002]);
+    writer.write_all(b"2\n").unwrap();
+    drop(writer);
+    assert_eq!(
+        pcs(&reading.take(nmi_return()).unwrap()),
+        [0x90_0002, 0x90_0001]
+    );
+    assert_eq!(reading.read, std::fs::metadata(&log).unwrap().len());
+    std::fs::remove_file(log).unwrap();
 }

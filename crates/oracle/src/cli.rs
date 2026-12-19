@@ -1,6 +1,7 @@
 mod lag_log;
 mod movie_report;
 mod requests;
+pub use requests::watch_pc;
 #[cfg(test)]
 mod tests;
 

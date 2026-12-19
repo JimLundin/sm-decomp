@@ -12,6 +12,7 @@ description = "The oracle harness: the unmodified ROM on an emulator, recorded p
 data = { path = "../data" }
 oracle_record = { path = "../oracle_record" }
 sha2.workspace = true
+winnow.workspace = true
 
 [[bin]]
 name = "oracle"
