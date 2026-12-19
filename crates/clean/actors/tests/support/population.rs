@@ -92,17 +92,19 @@ struct EntryRow {
 }
 
 impl EntryRow {
+    fn door_entry(&self, door: DoorName) -> ActorFamily {
+        match door {
+            DoorName::Door => ActorFamily::Door(self.facing.expect("a door's facing")),
+            DoorName::RidleyDoor => ActorFamily::RidleyDoor,
+            DoorName::ShaftDoor => ActorFamily::ShaftDoor,
+            DoorName::GetawayWall => ActorFamily::GetawayWall(self.side.expect("a wall's side")),
+            DoorName::Overlay => ActorFamily::ShaftOverlay,
+        }
+    }
+
     fn entry(&self) -> ActorFamily {
         if let Some(door) = self.door {
-            return match door {
-                DoorName::Door => ActorFamily::Door(self.facing.expect("a door's facing")),
-                DoorName::RidleyDoor => ActorFamily::RidleyDoor,
-                DoorName::ShaftDoor => ActorFamily::ShaftDoor,
-                DoorName::GetawayWall => {
-                    ActorFamily::GetawayWall(self.side.expect("a wall's side"))
-                }
-                DoorName::Overlay => ActorFamily::ShaftOverlay,
-            };
+            return self.door_entry(door);
         }
         if let Some(vent) = self.vent {
             let mount = match vent {

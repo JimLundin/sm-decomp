@@ -186,8 +186,9 @@ assembly in `crates/game/src/production/played/intro_rooms.rs` (`Room::new`), th
 load cues it hands the loader), the new game's
 room start in `crates/game/src/production/played/start.rs` (the station start, through
 `room_loading::start`), and the load choices in `crates/game/src/production/played/room_video.rs`,
-`room_bg1.rs`, `room_tiles.rs` and `room_palette.rs`. Their byte work (uploads, tilemap words,
-scroll registers) stays game's encoder. The haze row replaces the room setup's presence and
+`room_bg1.rs` and `room_palette.rs`. Game encodes uploads, tilemap words and scroll registers.
+`crates/game/src/exact/encode/room/shaft.rs` owns the shaft background uploads.
+The haze row replaces the room setup's presence and
 colour selection in `crates/game/src/production/shaft_entry.rs` (`State::fetched`).
 `crates/game/src/production/played/landing_site.rs` runs only the landing load's preface
 (world-landing-load), so the `LandingSite` start replaces no game code.
