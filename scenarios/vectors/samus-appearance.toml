@@ -57,6 +57,25 @@
 #   record's step, time left, stage and laps, with an invented clip the frame never reads.
 #   Recorded frames that read a clip are the harness's
 #   cases.
+# - [[program_look]] gives an initial before and a list of cuts.
+#   Each cut gives the parts and inputs, then the expected ahead, after and sounds. As in
+#   [[vector]], current and selected figures use named clips. Compare the two read-ahead
+#   facts before each frame and check that repeating the query leaves the State unchanged.
+#   Carry the actual Appearance State. At every cut, including before the first frame,
+#   restore a save of the actual State and replay the remaining cuts. Compare the initial
+#   selected position and exact time left again before resuming.
+#   The base and replacement art tables are independent. The key of
+#   each table is the clip name in that fixture, uniquely bound to the named figure. Its
+#   art rows name the runtime frames the cut selects, including the art used at a rest.
+#   Replacement rows name steps already mounted in the base art table.
+#   Run the base and alternate look separately,
+#   making the usual separate body and tile queries at each applicable cut, including the
+#   first or restored cut. Each cut's base and look values are the expected body and tiles.
+#   At each cut, use the same actual carried Appearance State under both mounted looks.
+#   Check each lookup and the identical read-ahead and saved progress before advancing.
+#   This compares model-level lookup using the same held position.
+#   Use "MissingLook" and "SamusTiles" for the corresponding missing-art results when a
+#   carried step has no mounted row. Compare those independently of the animation update.
 
 [initialization]
 step = 0
@@ -3761,3 +3780,358 @@ written_slots = ["beyond:7"]
 refusal = "PastTheReach"
 next = 136
 span = "NoResult"
+
+# Zero on a shown step is also admitted, and differs from one for RisingHold.
+[[vector]]
+id = "C-program-zero-count"
+source = "constructed"
+entries = ["ClipPlays", "RisingHold", "AppearanceProgram"]
+before = { step = 1, left = 0 }
+inputs = { pose = "Upright Jumping Right Forward", clip = "jump" }
+after = { step = 2, left = 12, stage = 0, laps = 0 }
+
+# The last allowed saved position keeps its exact time when there is no successor.
+[[vector]]
+id = "C-program-position-limit"
+source = "constructed"
+entries = ["ClipPlays", "AppearanceProgram"]
+before = { step = 255, left = 0 }
+ahead = { end = "None", turned_far = false }
+inputs = { pose = "Upright Falling Right Forward", clip = "blink" }
+after = { step = 255, left = 0, stage = 0, laps = 0 }
+
+[clips.program_handover]
+steps = ["127", "again 0"]
+
+# Both slowdowns can make the started time greater than its content hold's bound.
+[[vector]]
+id = "C-program-long-start"
+source = "constructed"
+entries = ["AppearanceProgram", "HandOverSlowdown", "ClipEnds", "StartingClip"]
+before = { step = 3, left = 1 }
+ahead = { end = "End" }
+inputs = { pose = "Crouched Crouching Right Forward", clip = "fold", pose_after = "Crouched Still Right Forward", clip_after = "program_handover", step_slowdown = 3, start_slowdown = 3, handed_over = true }
+after = { step = 0, left = 133, stage = 0, laps = 0 }
+
+# The backward jump, wait, rest, held frame and next show use the selected position.
+[[program_look]]
+id = "C-program-look"
+source = "constructed"
+entries = ["AppearanceClipLook", "AppearanceProgram"]
+before = { step = 2, left = 1, stage = 0, laps = 0 }
+initial_base = { body = "raised", tiles = "arm" }
+initial_look = { body = "raised", tiles = "arm" }
+
+[program_look.clips.blink]
+steps = ["2", "rest", "1", "again 0"]
+[program_look.base.blink]
+step_0 = { body = "lowered", tiles = "legs" }
+step_1 = { body = "paused", tiles = "boot" }
+step_2 = { body = "raised", tiles = "arm" }
+[program_look.replacement.blink]
+step_0 = { body = "kneeling", tiles = "knees" }
+step_1 = { body = "stationary", tiles = "heels" }
+
+[[program_look.cut]]
+parts = ["movement"]
+inputs = { pose = "Upright Falling Right Forward", clip = "blink" }
+ahead = { end = "None", turned_far = false }
+after = { step = 0, left = 2, stage = 0, laps = 0 }
+sounds = []
+base = { body = "lowered", tiles = "legs" }
+look = { body = "kneeling", tiles = "knees" }
+
+[[program_look.cut]]
+parts = ["movement"]
+inputs = { pose = "Upright Falling Right Forward", clip = "blink" }
+ahead = { end = "None", turned_far = false }
+after = { step = 0, left = 1, stage = 0, laps = 0 }
+sounds = []
+base = { body = "lowered", tiles = "legs" }
+look = { body = "kneeling", tiles = "knees" }
+
+[[program_look.cut]]
+parts = ["movement"]
+inputs = { pose = "Upright Falling Right Forward", clip = "blink", step_slowdown = 3 }
+ahead = { end = "None", turned_far = false }
+after = { step = 1, left = 0, stage = 0, laps = 0 }
+sounds = []
+base = { body = "paused", tiles = "boot" }
+look = { body = "stationary", tiles = "heels" }
+
+[[program_look.cut]]
+parts = []
+inputs = { pose = "Upright Falling Right Forward", clip = "blink" }
+ahead = { end = "None", turned_far = false }
+after = { step = 1, left = 0, stage = 0, laps = 0 }
+sounds = []
+base = { body = "paused", tiles = "boot" }
+look = { body = "stationary", tiles = "heels" }
+
+[[program_look.cut]]
+parts = ["movement"]
+inputs = { pose = "Upright Falling Right Forward", clip = "blink" }
+ahead = { end = "None", turned_far = false }
+after = { step = 2, left = 1, stage = 0, laps = 0 }
+sounds = []
+base = { body = "raised", tiles = "arm" }
+look = { body = "raised", tiles = "arm" }
+
+# The zero-time show can still be drawn. The branch offers the equipped spin once.
+[[program_look]]
+id = "C-program-look-branch"
+source = "constructed"
+entries = ["AppearanceClipLook", "AppearanceProgram", "WallJumpBranch", "SpinTurnedFar", "SpinEnds"]
+before = { step = 0, left = 0, stage = 0, laps = 0 }
+initial_base = { body = "coiled", tiles = "boots" }
+initial_look = { body = "coiled", tiles = "boots" }
+
+[program_look.clips.vault]
+steps = ["3", "branch 2 4 6", "2", "again 0", "2", "again 0", "2", "again 0"]
+kick = 6
+[program_look.base.vault]
+step_0 = { body = "coiled", tiles = "boots" }
+step_6 = { body = "spinning", tiles = "shoulders" }
+[program_look.replacement.vault]
+step_6 = { body = "somersaulting", tiles = "sleeves" }
+
+[program_look.base.fall]
+step_0 = { body = "falling", tiles = "arms" }
+[program_look.replacement.fall]
+step_0 = { body = "uncoiling", tiles = "elbows" }
+
+[[program_look.cut]]
+parts = ["movement"]
+inputs = { pose = "Upright WallJumping Right Forward", clip = "vault", items = ["ScrewAttack", "SpaceJump"] }
+ahead = { end = "None", turned_far = false }
+after = { step = 6, left = 2, stage = 0, laps = 0 }
+sounds = ["ScrewAttack"]
+base = { body = "spinning", tiles = "shoulders" }
+look = { body = "somersaulting", tiles = "sleeves" }
+
+[[program_look.cut]]
+parts = ["movement"]
+inputs = { pose = "Upright WallJumping Right Forward", clip = "vault", items = ["ScrewAttack", "SpaceJump"] }
+ahead = { end = "None", turned_far = true }
+after = { step = 6, left = 1, stage = 0, laps = 0 }
+sounds = []
+base = { body = "spinning", tiles = "shoulders" }
+look = { body = "somersaulting", tiles = "sleeves" }
+
+[[program_look.cut]]
+parts = ["movement"]
+inputs = { pose = "Upright WallJumping Right Forward", clip = "vault", items = ["ScrewAttack", "SpaceJump"] }
+ahead = { end = "None", turned_far = true }
+after = { step = 0, left = 3, stage = 0, laps = 0 }
+sounds = []
+base = { body = "coiled", tiles = "boots" }
+look = { body = "coiled", tiles = "boots" }
+
+[[program_look.cut]]
+parts = ["movement"]
+inputs = { pose = "Upright WallJumping Right Forward", clip = "vault", items = ["ScrewAttack", "SpaceJump"] }
+ahead = { end = "None", turned_far = false }
+after = { step = 0, left = 2, stage = 0, laps = 0 }
+sounds = []
+base = { body = "coiled", tiles = "boots" }
+look = { body = "coiled", tiles = "boots" }
+
+[[program_look.cut]]
+parts = ["movement"]
+inputs = { pose = "Upright WallJumping Right Forward", clip = "vault", items = ["ScrewAttack", "SpaceJump"] }
+ahead = { end = "None", turned_far = false }
+after = { step = 0, left = 1, stage = 0, laps = 0 }
+sounds = []
+base = { body = "coiled", tiles = "boots" }
+look = { body = "coiled", tiles = "boots" }
+
+# The clip offers the branch sound before drawing offers the spin's end.
+[[program_look.cut]]
+parts = ["preparation", "movement", "drawing"]
+inputs = { pose = "Upright WallJumping Right Forward", clip = "vault", pose_after = "Upright Falling Right Forward", clip_after = "fall", items = ["ScrewAttack", "SpaceJump"] }
+ahead = { end = "None", turned_far = false }
+after = { step = 0, left = 9, stage = 0, laps = 0, kept = "WallJumping" }
+sounds = ["ScrewAttack", "SpinEnded"]
+base = { body = "falling", tiles = "arms" }
+look = { body = "uncoiling", tiles = "elbows" }
+
+# At the end of the turn, the pad's jump gives the new figure and its own frame and hold.
+[[program_look]]
+id = "C-program-look-end"
+source = "constructed"
+entries = ["AppearanceClipLook", "AppearanceProgram", "ClipEnds", "StartingClip"]
+before = { step = 0, left = 2, stage = 0, laps = 0 }
+initial_base = { body = "turning", tiles = "legs" }
+initial_look = { body = "pivoting", tiles = "knees" }
+
+[program_look.clips.turn]
+steps = ["3", "end-unless-jump"]
+[program_look.clips.jump]
+steps = ["5", "again 0"]
+[program_look.base.turn]
+step_0 = { body = "turning", tiles = "legs" }
+[program_look.base.jump]
+step_0 = { body = "lifting", tiles = "boots" }
+[program_look.replacement.turn]
+step_0 = { body = "pivoting", tiles = "knees" }
+[program_look.replacement.jump]
+step_0 = { body = "leaping", tiles = "heels" }
+
+[[program_look.cut]]
+parts = ["movement"]
+inputs = { pose = "Upright Turning(Ground) Left Forward", clip = "turn" }
+ahead = { end = "None", turned_far = false }
+after = { step = 0, left = 1, stage = 0, laps = 0 }
+sounds = []
+base = { body = "turning", tiles = "legs" }
+look = { body = "pivoting", tiles = "knees" }
+
+[[program_look.cut]]
+parts = ["movement"]
+inputs = { pose = "Upright Turning(Ground) Left Forward", clip = "turn", pose_after = "Upright TakingOff Left Forward", clip_after = "jump", step_slowdown = 2, start_slowdown = 3 }
+ahead = { end = "EndUnlessJump", turned_far = false }
+after = { step = 0, left = 8, stage = 0, laps = 0 }
+sounds = []
+base = { body = "lifting", tiles = "boots" }
+look = { body = "leaping", tiles = "heels" }
+
+# The kept step still has time left when that position in the new figure is a rest.
+[[program_look]]
+id = "C-program-look-kept"
+source = "constructed"
+entries = ["AppearanceClipLook", "AppearanceProgram", "StartingClip"]
+before = { step = 1, left = 1, stage = 0, laps = 0 }
+initial_base = { body = "striding", tiles = "legs" }
+initial_look = { body = "striding", tiles = "legs" }
+
+[program_look.clips.run]
+steps = ["7", "8", "2", "again 0"]
+[program_look.clips.aimed]
+steps = ["6", "4", "rest", "9", "again 0"]
+[program_look.base.run]
+step_1 = { body = "striding", tiles = "legs" }
+step_2 = { body = "running", tiles = "boots" }
+[program_look.base.aimed]
+step_2 = { body = "aiming", tiles = "arm" }
+step_3 = { body = "lowering", tiles = "sleeves" }
+[program_look.replacement.run]
+step_2 = { body = "sprinting", tiles = "heels" }
+[program_look.replacement.aimed]
+step_2 = { body = "pointing", tiles = "sleeve" }
+
+[[program_look.cut]]
+parts = ["movement"]
+inputs = { pose = "Upright Running Right Forward", clip = "run", pose_after = "Upright Running Right UpForward", clip_after = "aimed" }
+ahead = { end = "None", turned_far = false }
+after = { step = 2, left = 2, stage = 0, laps = 0 }
+sounds = []
+base = { body = "aiming", tiles = "arm" }
+look = { body = "pointing", tiles = "sleeve" }
+
+[[program_look.cut]]
+parts = ["movement"]
+inputs = { pose = "Upright Running Right UpForward", clip = "aimed" }
+ahead = { end = "None", turned_far = false }
+after = { step = 2, left = 1, stage = 0, laps = 0 }
+sounds = []
+base = { body = "aiming", tiles = "arm" }
+look = { body = "pointing", tiles = "sleeve" }
+
+[[program_look.cut]]
+parts = ["movement"]
+inputs = { pose = "Upright Running Right UpForward", clip = "aimed" }
+ahead = { end = "None", turned_far = false }
+after = { step = 3, left = 9, stage = 0, laps = 0 }
+sounds = []
+base = { body = "lowering", tiles = "sleeves" }
+look = { body = "lowering", tiles = "sleeves" }
+
+# A kept step can fall outside a shorter clip. Its two art requests remain missing.
+[[program_look]]
+id = "C-program-look-missing-kept"
+source = "constructed"
+entries = ["AppearanceClipLook", "AppearanceProgram", "StartingClip"]
+before = { step = 1, left = 1, stage = 0, laps = 0 }
+initial_base = { body = "striding", tiles = "legs" }
+initial_look = { body = "striding", tiles = "legs" }
+
+[program_look.clips.run]
+steps = ["7", "8", "2", "again 0"]
+[program_look.clips.short]
+steps = ["6", "again 0"]
+[program_look.base.run]
+step_1 = { body = "striding", tiles = "legs" }
+[program_look.base.short]
+step_0 = { body = "aiming", tiles = "arm" }
+[program_look.base.stand]
+step_0 = { body = "standing", tiles = "shoulders" }
+[program_look.replacement.short]
+step_0 = { body = "pointing", tiles = "sleeve" }
+
+[[program_look.cut]]
+parts = ["movement"]
+inputs = { pose = "Upright Running Right Forward", clip = "run", pose_after = "Upright Running Right UpForward", clip_after = "short" }
+ahead = { end = "None", turned_far = false }
+after = { step = 2, left = 2, stage = 0, laps = 0 }
+sounds = []
+base = { body = "MissingLook", tiles = "SamusTiles" }
+look = { body = "MissingLook", tiles = "SamusTiles" }
+
+[[program_look.cut]]
+parts = ["movement"]
+inputs = { pose = "Upright Running Right UpForward", clip = "short" }
+ahead = { end = "None", turned_far = false }
+after = { step = 2, left = 1, stage = 0, laps = 0 }
+sounds = []
+base = { body = "MissingLook", tiles = "SamusTiles" }
+look = { body = "MissingLook", tiles = "SamusTiles" }
+
+[[program_look.cut]]
+parts = ["movement"]
+inputs = { pose = "Upright Running Right UpForward", clip = "short" }
+ahead = { end = "None", turned_far = false }
+after = { step = 2, left = 1, stage = 0, laps = 0 }
+sounds = []
+base = { body = "MissingLook", tiles = "SamusTiles" }
+look = { body = "MissingLook", tiles = "SamusTiles" }
+
+[[program_look.cut]]
+parts = ["movement"]
+inputs = { pose = "Upright Running Right UpForward", clip = "short", pose_after = "Upright Still Right Forward", clip_after = "stand" }
+ahead = { end = "None", turned_far = false }
+after = { step = 0, left = 7, stage = 0, laps = 0 }
+sounds = []
+base = { body = "standing", tiles = "shoulders" }
+look = { body = "standing", tiles = "shoulders" }
+
+# A caller may restore a final terminator and draw its mounted frame.
+[[program_look]]
+id = "C-program-terminator"
+source = "constructed"
+entries = ["AppearanceProgram", "AppearanceClipLook"]
+before = { step = 4, left = 0, stage = 0, laps = 0 }
+initial_base = { body = "folded", tiles = "arms" }
+initial_look = { body = "crouched", tiles = "elbows" }
+
+[program_look.base.fold]
+step_4 = { body = "folded", tiles = "arms" }
+[program_look.replacement.fold]
+step_4 = { body = "crouched", tiles = "elbows" }
+
+[[program_look.cut]]
+parts = []
+inputs = { pose = "Crouched Crouching Right Forward", clip = "fold" }
+ahead = { end = "None", turned_far = false }
+after = { step = 4, left = 0, stage = 0, laps = 0 }
+sounds = []
+base = { body = "folded", tiles = "arms" }
+look = { body = "crouched", tiles = "elbows" }
+
+[[program_look.cut]]
+parts = ["movement"]
+inputs = { pose = "Crouched Crouching Right Forward", clip = "fold" }
+ahead = { end = "None", turned_far = false }
+after = { step = 4, left = 0, stage = 0, laps = 0 }
+sounds = []
+base = { body = "folded", tiles = "arms" }
+look = { body = "crouched", tiles = "elbows" }

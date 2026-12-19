@@ -1,6 +1,6 @@
 # How Samus looks: behaviour spec
 
-Mechanisms: render::palette, render::budget, types::supplies, types::whole_energy, types::suit
+Mechanisms: render::palette, render::budget, types::supplies, types::whole_energy, types::suit, types::program
 
 What the player sees of Samus's animation from one frame to the next: which step of her pose's
 clip shows and for how long, how a clip loops, branches and ends, where the clip of the pose she
@@ -35,6 +35,14 @@ items switched on (progress); the pad's run and shoot buttons; the two slowdowns
 submerged (the liquids); how many sounds are waiting (the sound domain); whether a cinematic or
 a boss is active; her charge (weapons).
 
+**Clip playback and exchanges.** The clip family follows
+[TheScriptsRun](world-blocks.md#thescriptsrun). Appearance takes
+`player::appearance::Figure` and `player::appearance::MoveEvent` from Movement. The read-ahead
+gives Movement `player::pose::ClipEnd` when an end is due and `player::appearance::SpinTurn` for
+the turn. `player::PlayerReport` carries the ordered `player::appearance::SoundOffer`
+values from §9. Sound transport owns queue admission. Body drawing reads `player::appearance::BodyLook` and `player::appearance::StepPicture` (§16).
+Video takes `game::state::video::SamusTileUploads` for the chosen frame.
+
 **Palette neighbours.** Movement supplies her pose as the frame ends (§1.3). Equipment,
 room effects, Environment, Grapple and the charge and effect owners supply current facts
 (§11). Appearance owns the ordinary visor and charge-glow reset. Room palette objects
@@ -54,7 +62,12 @@ room's other sprites (each scene's picture order); her gun's own picture, her ec
 other dust (remaining part 2, §7); the poses other domains drive (§7); whether a
 sound it asks for is heard (the sound domain).
 
-**Replaces.** For the energy her drawing keeps (§1.6, §12): game's supply of her energy before the
+**Replaces.** For clips (§22), the separate clip list and its countdown and walk in
+`player::appearance` (`clip.rs`, `state.rs`, `play.rs`). The appearance importer supplies the
+program content. Game carries the saved progress with the rest of Appearance State and delivers
+the body picture and tile material.
+
+For the energy her drawing keeps (§1.6, §12): game's supply of her energy before the
 frame as the frame's current energy (`previous_energy: inputs.energy` in
 `crates/game/src/production/played/samus.rs`), and her fixed initial State for a newly created
 Samus (`AppearanceState::INITIAL` in `fresh`, `crates/game/src/production/played/start.rs`,
@@ -72,19 +85,19 @@ after the one it is on. A hold is a number of frames.
 
 | Quantity | Units | Why the player can tell | Read by |
 | --- | --- | --- | --- |
-| her step | a step of her clip, from 0 | the picture she shows (part 2) | `ClipPlays`, `StartingClip`, `SpinTurnedFar`, `FastFall`, `RisingHold`; output (her sprite) |
-| the time left | frames, 0 to 255: how long her step still shows | when the picture changes | `ClipPlays`, `RisingHold`, `StartingClip` |
+| her step | her clip position, 0 to 255 (§1.5) | the picture she shows (§16) | `ClipPlays`, `StartingClip`, `ClipEnds`, `SpinTurnedFar`, `FastFall`, `RisingHold`, `FootContact`; output (her sprite) |
+| the time left | 0 to 255 frames at that position (§1.5) | when the picture changes | `ClipPlays`, `ClipEnds`, `RisingHold`, `StartingClip`, `FootContact` |
 | the boost stage | 0 to 4; 4 is boosting | her run's pace, and once boosting her glow and echoes | `RunPace`, `BoostStages`; output (the shinespark, the echoes, her glow, the blocks a boost breaks, her contact with enemies) |
 | the laps left | 0 to the most laps a stage lasts (2 in the game): the laps of her run the stage still lasts, the lap she is running included, so at 1 that lap is the stage's last | when the pace next quickens | `BoostStages` |
 
-These four, with the cannon delay (§10), the three colour-sequence quantities (§11.1), her
-kept action (§9.1), the hurt count and the energy her drawing keeps (§12) and her wall-jump puff
-(§15), are her appearance State: all she remembers from one frame to the next. Each is State a
-caller can set to any value the spec allows and read back. A caller keeps the State from one
-frame to the next and gives it back as it was left: nothing else carries over,
-since the end, whether her spin has turned far, where the clip of the pose she takes starts, the
-slowdowns and what her moves did are each worked out within the frame. §1.6 gives the State she
-starts with. A vector gives it as `before` and compares it as `after`.
+Her step and time left are the observations of the saved shared clip progress (§22).
+Appearance carries that progress with the boost stage and laps left, the cannon delay (§10),
+the three colour-sequence quantities (§11.1), her kept action (§9.1), the hurt count and energy
+her drawing keeps (§12), and her wall-jump puff (§15). A caller can set and read each quantity at
+any value the spec allows. The caller carries and restores Appearance State as the frame left
+it. The end, whether her spin has turned far, the start of a newly taken pose, the slowdowns and
+what her moves did are each worked out within the frame. §1.6 gives her starting values.
+Vectors describe the observed values as `before` and `after`.
 
 ### 1.1 Outputs
 
@@ -182,9 +195,9 @@ Which parts the frame has is an input too. A frame may have any of them, each at
 ### 1.4 Her clips and the run's paces
 
 Clips and paces are content: the importer supplies them in this format, and the vectors use
-invented ones in the same format. A clip is a list of steps. A shown step has a hold, 1 frame or
-more; every other step is a control, which the clip passes through in the frame it reaches
-it, unless it says it rests there.
+invented ones in the same format. A clip is a shared program (§22). A shown step has a hold of
+1 frame or more. Every other step is a control, which the clip passes through in the frame it
+reaches it, unless it says it rests there.
 
 Cells: show, rest, again, breathe, end, end unless a jump, branch
 
@@ -211,8 +224,19 @@ by step number: its hold `n` is for step `n`, which her running clips number ali
 The spec defines her animation on these inputs; outside them the game's behaviour is outside
 this spec (stated simplifications, docs/behaviours/samus-appearance.gaps.md):
 
-- An `again` or a `branch` goes to a shown step, a `rest` is followed by a shown step, and no
-  clip's last step is a shown step, so a clip never moves on past its end.
+- A clip has 2 to 256 steps numbered from 0 in order. Her selected position is 0 to 255,
+  the range of her existing saved appearance position. At 255 there is no next position.
+  She can keep a position from a longer clip when she takes a new figure (§3, §22)
+  [C-program-position-limit, C-program-look-missing-kept].
+- A clip supplies a shown step with its hold at position 0. A figure that can start on step 1
+  under `StartingClip` supplies a shown step and its hold there too
+  [C-start, C-spin-from-spin, C-stand-up-from-up].
+- An `again` or a `branch` goes to a shown step. A `rest` or `breathe` has a following shown
+  step, and a `breathe` can also go to step 0. A clip's last step is a control
+  [C-again, C-branch-screw, C-after-rest, C-breathe-on, C-breathe-loop].
+- A kick mark names a shown step or an `again` at an existing position with a predecessor.
+  The fast fall, rising and stride contact marks name shown steps
+  [C-ready, C-ready-walljump, C-fast-fall, C-rising, C-contact].
 - **Whether her clip ends depends only on the frame's start.** No clip with an `end` or an
   `end-unless-jump` has a kick, fast fall or rising step, or belongs to her run, to her standing
   unaimed (the standing restart's), or to a "kept" row of `StartingClip`. So
@@ -220,9 +244,10 @@ this spec (stated simplifications, docs/behaviours/samus-appearance.gaps.md):
   frame changes it (§6).
 - When her clip ends (`ClipEnds`) she takes another pose that frame, and when a turn's or a
   landing's end gives way, she takes the jump the pad asked for.
-- A hold is at most 127 frames (the game's are at most 80), so a hold with both slowdowns stays
-  within the time left's 0 to 255. The restart's, the fast fall's and the rising frames (§4) are
-  1 to 126.
+- A content hold is 1 to 127 frames (the game's are at most 80). A handed-over start can put
+  133 frames in the carried time left after adding both slowdowns. The time left admits 0 to
+  255 frames. The restart's, the fast fall's and the rising frames (§4) are 1 to 126
+  [C-program-long-start].
 - Not 5 sounds waiting when she starts boosting (`BoostingLap`): with 5 the game's behaviour is
   outside this spec (the domain gap notes).
 - The laps left are 1 to the stage's laps with the speed booster, 0 without it or before her
@@ -1285,8 +1310,8 @@ The body pieces are no State.
 
 Positions are worked in room pixels with subtraction wrapping at 65,536, and a screen position
 is the signed result, -32,768 to 32,767. Each piece keeps its tile, palette, size, priority and
-flips. Drawing reads her step without advancing its hold. The step picture is the same for
-every drawing of that figure and step, so a figure's picture changes only with her step.
+flips. Drawing reads her step without advancing its hold. With the same mounted look (§22),
+each drawing of that figure and step uses the same picture.
 
 Draw list: her body's draws are rows of [the sprite draw list](sprite-draw-list.md), in `Samus` and
 `HeldSamus`.
@@ -1553,6 +1578,108 @@ time left it gives is the cut's [R-place-room-start, R-place-discovery-start]. T
 comes inside her turn, before her animation: her clip then moves on as §2 says, so the turn
 leaves the time left one lower [R-place-handoff]. samus-intro-turns records the placement in her
 pose history after this comparison.
+
+## 22. Her clip in the shared program
+
+`player::appearance` owns her clip family. Clips are rows of `types::program::Program`.
+Appearance State saves their progress in the shared `types::program::Cursor`. It gives her
+selected step and exact time left. Each step of the clip (§1.4) has one program position,
+including controls. Playback uses the countdown and same-frame redirects of
+[TheScriptsRun](world-blocks.md#thescriptsrun).
+The boost lap is Appearance State under §5.
+
+### AppearanceProgram
+
+- kind: mechanic.
+- summary: her current figure's clip plays through the shared program and resumes from its
+  saved position with its exact time left.
+- params: none.
+- switch: none.
+- A saved clip position → the shared progress gives both the selected step and its exact time
+  left. A shown step can have 0 or 1 left. Both are due to advance during ordinary playback,
+  and only 1 can renew a rising hold or give a stride contact
+  [C-program-zero-count, C-rising, C-contact-zero, C-contact].
+- A movement update → the program plays from the position her movement has prepared under
+  §4, §6 and §18. An ordinary show uses the clip hold or running pace for its position, with
+  the step slowdown (§2, §5). Redirects reach their destination that frame. The family supplies
+  the energy and spin branch decisions of §2 and the running control decisions of §5.
+  A counted lap or a lap ending after she lets go of run takes the destination's clip hold.
+  Restarted laps take the applicable pace. Sound offers follow §9.2
+  [C-count, C-next, C-again, C-breathe-loop, C-breathe-on, C-branch-screw,
+  C-lap-not-held, C-lap-count, C-boost-quirk-0, C-branch-and-end].
+- A rest reached → select it with 0 left. It can show its picture on that frame and resumes
+  at the following show [C-rest, C-after-rest, C-program-look].
+- A terminator reached during play → Movement's chosen pose shows in the same frame under
+  `ClipEnds` and `StartingClip`
+  [C-end, C-end-unless-jump, C-end-gives-way, C-program-look-end].
+- Read-ahead with 0 or 1 left → inspect just the immediate successor in the starting figure's
+  clip, if there is one. An `end` or `end-unless-jump` there gives its own kind. With no such
+  successor, or with more than 1 frame left, the answer is no end. The turned-far answer reads
+  the current step and kick mark independently of time left. Read-ahead issues no offers and
+  leaves the same saved progress for playback
+  [C-again, C-end-later, C-far-leaving, C-program-terminator, C-program-position-limit,
+  C-program-look-branch, C-program-look-end].
+- A frame without a movement update → keep the clip position and time left, subject to
+  initialization and the placement and reach rules (§1.6, §18, §21). When a pose change keeps
+  her clip under `StartingClip`, keep the position and time after playing the old figure's
+  clip and take the picture from the figure she actually shows. The countdown keeps its
+  exact time even when the new figure uses that position for a rest
+  [C-kept-run-advance, C-kept-ball, C-place-slowed, C-program-look, C-program-look-kept,
+  C-program-terminator].
+- A carried position with no successor in the starting figure's clip → the ordinary countdown
+  still reduces a time above 1. At 0 or 1, keep the selected position and its exact time.
+  This holds at a final terminator and when a kept pose leaves the position beyond its
+  clip's last row. A start for a new pose still follows §3
+  [C-program-terminator, C-program-position-limit, C-program-look-missing-kept].
+- Restore a saved cut → use its selected position and exact time left for the same read-ahead,
+  drawing and tile selection results, sound offers and subsequent updates as uninterrupted
+  play
+  [C-program-look, C-program-look-branch, C-program-look-end, C-program-terminator,
+  C-program-look-missing-kept].
+- checked: constructed (C-program-zero-count, C-program-look, C-program-look-branch,
+  C-program-look-end, C-program-look-kept, C-program-terminator, C-program-position-limit,
+  C-program-long-start, C-program-look-missing-kept); oracle (appearance/standing-clip for carried playback).
+
+Each show names the family's runtime frame. `player::appearance::BodyLook` gives the figure
+and step used to select that frame's picture and matching tile material. When a carried
+rest, terminator or other control has mounted art, use that art for the same lookup. Its
+control rule stays with the program. Drawing and ordinary tile delivery select the frame at
+their existing opportunities from the figure and step the turn leaves. The same selection
+works during a hold and after restore. The locked elevator's drawing follows §13.
+
+Start a new pose at its selected step using the start rule of §3. The importer checks the
+content relationships in §1.5 and that the paces cover every shown position in a running clip.
+Holds keep the bounds in §1.5.
+
+### AppearanceClipLook
+
+- kind: mechanic.
+- summary: a look pack replaces the runtime art at a named figure and step.
+- params: none.
+- switch: none.
+- A replacement at the selected figure and step → body drawing and tile delivery resolve the
+  same replacement payload. A look pack replaces an existing mounted frame. It supplies that
+  frame's picture and matching tile material. A rest or
+  terminator uses the same rule when it has mounted art. All program rows, including family
+  controls, keep their timing, read-ahead, ordered sound offers and saved progress
+  [C-program-look, C-program-look-branch, C-program-look-end, C-program-look-kept,
+  C-program-terminator].
+- The mounted look changes while Appearance keeps a position → the same held State selects
+  its picture and matching tiles from the current look. The saved progress carries the
+  selected position and time left. The frame's art and the mounted look live in content.
+  The two lookups keep the same read-ahead and animation progress
+  [C-program-look, C-program-terminator].
+- No replacement for that figure and step → the consumers use its mounted base frame.
+  Each run resumes from a save with the selected frame under its mounted look
+  [C-program-look, C-program-look-branch, C-program-look-end, C-program-look-kept,
+  C-program-terminator].
+- A selected figure and position without its mounted art → use the existing drawing and
+  upload results for missing content. With no clip row at a kept position, body drawing
+  reports `player::appearance::MissingLook` for that figure and step, and ordinary tile
+  delivery reports the existing `SamusTiles` fault when it requests the material
+  [C-body-missing-step, C-program-look-missing-kept].
+- checked: constructed (C-program-look, C-program-look-branch, C-program-look-end,
+  C-program-look-kept, C-program-terminator, C-program-look-missing-kept).
 
 ## Source references
 

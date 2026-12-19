@@ -1473,3 +1473,128 @@ $TEMP/collab/samus-appearance-1064/placement.py. It agrees with the 7 `[[intro_p
 vectors (do-nothing 4/7) and, read from RAM, with the three recorded placements: the fight's
 room start's step 0 with 10 left (do-nothing: 0, wrong), the handoff's 14 after the turn's tick
 and the discovery start's kept 3 (do-nothing agrees with both, as the clip is kept).
+
+## Appearance program and mounted frames (#1178, spec §22)
+
+### Sources and comparison
+
+| Entry | Source |
+| --- | --- |
+| AppearanceProgram | [Bank 90](https://patrickjohnston.org/bank/90/) `$90:8011..8065` gives the exact rising check and countdown. `$90:82DC..8323` selects the step reached. `$90:8344..8345` leaves a rest's timer alone. `$90:84B6..84E2` preserves the reached end until the later pose change, or changes to the redirect's destination before its hold is read. The running controls and sound calls are listed in Sources per entry. |
+| AppearanceClipLook | The original selects the drawing and tile material from the displayed figure and frame. See OrdinaryBodyPicture above and [Bank 92](https://patrickjohnston.org/bank/92/), `$92:8000..808C`. The appearance importer projects picture and tile selection together for every compact position in `crates/import/src/samus/body.rs`. The alternate look itself is a #1178 content rule and uses invented frames. |
+
+Compare `0A96` as her compact position, `0A94` as time left, and `0B3E` as boost stage and
+laps, using the existing mapping in State, The importer and The harness above. The program row
+position uses the same mapping already used in `crates/verify/src/replay/appearance.rs` and the
+imported body frame. The original's stored frame numbers can skip an operand after a loop or
+end. Compact positions keep every control that is itself a step. Preserve the existing step
+mapping for art, paces, marks and control destinations. No field masks are added.
+
+### Carried progress
+
+The shared cursor has positive holds. The borrowed facts remain distinguishable without
+extending the shared interpreter. A positive time can be represented on its selected step
+with that hold. Time zero can be represented with a one-frame wait before the successor.
+That also preserves a final terminator even if its successor is just beyond the last row.
+Neither representation borrows the program's repeat counter. Movement, drawing and stride
+contact read the selected step and exact time through the Appearance projection.
+
+A newly reached rest leaves zero in the appearance observation. A shared ordinary
+hold of one can stop its walk at that row, with the resulting saved progress representing
+the selected row with zero. Distinguish arriving at a rest from counting down a carried
+position. A held pose change can select a rest in the new figure with a positive
+time left from the old clip. At the last carried terminator with no successor, the observed
+position and time remain available even when there is no row to play. The ordinary played
+handoff starts the pose Movement chose and writes its start's time that frame.
+
+The native 16-bit countdown can go below zero before the selected step is read. With 0 on
+a rising show, the exact test for 1 fails and the next ordinary show's hold replaces that
+temporary value. A rest reached from 1 leaves zero, as in the records. A forced zero on a
+show immediately before a rest exposes a pre-existing constructed-case difference. The
+original's rest would preserve the temporary value of 65,535 there, while the existing
+`C-contact-zero` vector preserves the model's admitted zero result. No such transition was
+found on the installed ordinary records. This round carries the existing vector and does
+not broaden the timer past §1.5. Record the boundary in the gap notes when landing.
+
+At restore, read the saved figure and progress against their mounted content. For the
+ordinary body and tiles, query both consumers with the position the turn leaves, even when
+that turn advanced the previous figure's clip or held a rest. The locked elevator's standing
+picture keeps its own §13 route. Existing pending video work and its source identity continue
+through publication. Compare ordinary sprite maps at their existing draw boundary, and
+the transfer selection and published strips where the current cases already observe them.
+The invented vectors compare the selected body and tile material on every cut and each restored suffix
+within that run's mounted look. They also query both mounted art choices from the same
+carried model State without an update between lookups. Game's full checkpoints still
+admit content and rules by their existing identities.
+
+### What the mounted content supplies
+
+`crates/import/src/samus/rom_tables/animation.rs` bounds the search for delay lists to 256
+starting positions. The compact map in `crates/import/src/samus/clips.rs` numbers only
+steps, and the existing Appearance state represents positions 0 through 255. The 168
+figures admitted by `data::assets::samus::map::MAP` have 2 to 46 compact steps. Every
+first position has a hold. All 14 figures that can use the step-one rows of §3 supply a
+shown step with a hold there. The starts use those holds at `$91:FB08..FB8C`. The current
+clean `starting.rs` asks for the selected hold. The supplied cartridge content never
+uses the old missing-hold fallback. The constructed `C-program-long-start` adds both
+three-frame slowdowns to a 127-frame hold and saves 133 as the exact time.
+
+The existing mark census found six shown kicks and two kicks on `again`. The latter
+are the wall-jump figure's loop positions already covered by `C-ready-walljump`. All
+four fast fall and both rising marks are shown steps. Every kick position has a
+predecessor, as required for the readying rule. Stride contact reads a marked shown
+step as described above.
+
+The 142 distinct kept figure pairs in the current catalogue share their compact
+positions within each of Running, Ball and Spring Ball. That covers 56, 30 and 56 pairs
+respectively. A shorter figure's missing row is an invented-content case. The current
+clean countdown in `player/src/appearance/state.rs` still decreases positive time above
+one, and gives the unchanged position and time when the next row is absent and the
+time is at most one. `starting.rs` keeps that result on a kept pose. The existing clean
+body query gives `MissingLook` and the ordinary upload bridge gives `SamusTiles` at the
+position with no row. The record reader's native seed still requires a mapped compact
+step. Its refusal for an unmapped frame stays distinct from restoring an already
+admitted Appearance state.
+
+`crates/import/src/samus/body.rs` builds art for each compact position. All 78 native
+terminator rows have an upper tile definition in the source. This establishes a
+possible mounted tile choice at the saved terminal position. The declared ordinary
+handoff still normally displays the next figure in the frame that reached the end.
+Drawing and tile selection from a saved terminator use an invented mounted frame in
+`C-program-terminator`. The constructed alternate-look wall-jump case keeps the order
+of the animation's offer and the later spin-end offer at the drawing opportunity.
+
+### Witnesses and falsifications
+
+| Row and cuts | What the current locked records show |
+| --- | --- |
+| `samus-input-poses` 434–450 | `appearance/standing-clip` seeds once and witnesses 16 dry standing updates. The next show begins on cut 443. A one-frame longer hold first changes `appearance.time-left` at that cut. |
+| `chain-0057-9FBA` 232–239, 241–249, 251–255 | Each interval enters a rest with zero left on its first update and takes the next shown step on its second. The rest remains the selected position at the cut. Restoring before the current position rather than its successor first changes `appearance.step` at cut 233. |
+| `boss-phantoon` 570–586 | Six rises renew on the last frame of their hold, from one. Zero on that rising step is constructed. |
+| `area-maridia` 195–200, 297–298 and 391–392 | A backward redirect takes its destination on cut 198. Each kind of end gives the next figure on the same cut, at 298 and 392. A constructed jump gives way under the existing Movement rule. |
+| `samus-screw-attack` 73–76 | The Screw Attack branch changes its shown position on cut 74. Its cue follows the separate bank and vector proof. This comparison checks the carried animation quantities. |
+
+The independent reference carries the four animation observations for 59 consecutive
+transitions across the seven intervals above, with 66 saved states and 308 suffix transitions
+checked after restoring. Holding the preceding appearance state matches none of the 59.
+The two ending observations separately confirm the immediate following row's kind and the
+new figure's same-cut display. The comparison admits unchanged figures and producer inputs
+where they can be read independently. It does not use the record's next animation state
+as input. The bounded countdown probe distinguishes 0 from 1 with invented inputs and
+confirms the rest and end windows. The 0/1 rising boundary and the final restored terminator have constructed cases.
+
+The queued upper and lower tile definitions match the source selection on all 59 carried
+cuts, including all three rest cuts. Twelve cuts change at least one queued definition.
+Using the compact ordinal as an original frame number first changes the queued tile
+identity on `samus-screw-attack` cut 74 and differs again on the next two cuts. Compare
+tile identities only where the selected half has a definition. A missing lower half has
+no new lower transfer, so its prior identity is not a current output.
+
+The round should retain indexed outcomes, observation digests, field counts and
+restorations. In addition to the standing case, retain `ridley/ordinary-picture`, the
+getaway cases that compare step and time, `appearance/elevator-standing-picture` and
+`appearance/elevator-standing-suspended` at their existing comparison boundaries. Test a
+changed imported hold on a step an indexed animation walk reaches, and then repeat the
+proof with the unaltered content. The constructed faults separately detect time spent
+while held, missing branch sound, early read-ahead, retiming a kept clip, old-figure art,
+independent picture and tile replacement, and lost rest and terminator progress.
