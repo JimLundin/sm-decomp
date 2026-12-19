@@ -268,11 +268,23 @@ def check_part(standards: str, part: str, *, pins: Pins = PINS) -> int:
 
 class SourcePart(TypedDict, extra_items=TomlValue):
     language: str
-    checks: FrozenList[str]
+    checks: NotRequired[FrozenList[str]]
 
 
 class SourceConfig(TypedDict, extra_items=TomlValue):
     part: FrozenList[SourcePart]
+
+
+def rust_source_checks(part: SourcePart) -> FrozenList[str]:
+    selected = FrozenList(
+        check for check in part.get("checks", ()) if check != "test"
+    )
+    if not selected:
+        message = (
+            "checks.toml: source-only Rust needs explicit checks beyond test"
+        )
+        raise SystemExit(message)
+    return selected
 
 
 def fork_checks(
@@ -287,9 +299,7 @@ def fork_checks(
     parts = FrozenList(
         FrozenOrderedDict.of({
             **part,
-            "checks": FrozenList(
-                check for check in part.get("checks") if check != "test"
-            ),
+            "checks": rust_source_checks(part),
         })
         if part.get("language") == "rust"
         else part
