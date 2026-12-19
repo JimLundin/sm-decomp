@@ -10,7 +10,6 @@ const BLOCKS_PER_SCREEN: u16 = 16;
 const MAX_GRID_DIMENSION: u16 = 255;
 const MAX_SAFE_RADIUS: u8 = 120;
 const SPEED_UNITS_PER_PIXEL: u32 = 256;
-const MAX_SPEED_MAGNITUDE: u32 = 32768;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ActorSlotIdentity(pub u8);
@@ -74,10 +73,9 @@ impl QuietBeamWorld {
         cells: &[data::level::BlockKind],
     ) -> Result<Self, ProductionFault> {
         let expected = usize::from(width).checked_mul(usize::from(height));
-        if width == 0
-            || height == 0
-            || width > MAX_GRID_DIMENSION
-            || height > MAX_GRID_DIMENSION
+        let dimensions = 1..=MAX_GRID_DIMENSION;
+        if !dimensions.contains(&width)
+            || !dimensions.contains(&height)
             || expected != Some(cells.len())
         {
             return Err(unsupported(Unsupported::BeamWorld));
@@ -136,115 +134,53 @@ impl QuietBeamWorld {
         Ok(())
     }
 
-    fn envelope(
+    fn check_clearance(
         &self,
         centre: types::Pair<u16>,
         radius: types::Pair<beam::Radius>,
-        travel: types::Pair<u32>,
+        (speed, acceleration): (types::Pair<beam::BeamSpeed>, beam::BeamSpeed),
     ) -> Result<(), ProductionFault> {
-        if radius.x.0 > MAX_SAFE_RADIUS || radius.y.0 > MAX_SAFE_RADIUS {
+        if radius.x.0.max(radius.y.0) > MAX_SAFE_RADIUS {
             return Err(unsupported(Unsupported::BeamSpan));
         }
         let axes = [
-            (centre.x, radius.x, travel.x, self.width),
-            (centre.y, radius.y, travel.y, self.height),
+            (centre.x, radius.x, speed.x, self.width),
+            (centre.y, radius.y, speed.y, self.height),
         ];
-        for (position, radius, travel, blocks) in axes {
-            let margin = u32::from(radius.0).saturating_add(travel).max(1);
-            let position = u32::from(position);
-            let end = u32::from(blocks)
-                .checked_mul(u32::from(BLOCK_PIXELS))
-                .ok_or_else(|| unsupported(Unsupported::BeamWorld))?;
-            let low = position.checked_sub(margin);
-            let high = position.checked_add(margin).filter(|&high| high < end);
-            low.zip(high)
-                .ok_or_else(|| unsupported(Unsupported::BeamContinuation))?;
+        let fits = axes.into_iter().all(|(position, radius, speed, blocks)| {
+            let travel = u32::from(speed.0.unsigned_abs())
+                .saturating_add(u32::from(acceleration.0.unsigned_abs()))
+                .min(u32::from(i16::MIN.unsigned_abs()))
+                .div_ceil(SPEED_UNITS_PER_PIXEL);
+            let margin = u32::from(radius.0).saturating_add(travel).saturating_add(1);
+            let end = u32::from(blocks).saturating_mul(u32::from(BLOCK_PIXELS));
+            (margin..end.saturating_sub(margin)).contains(&u32::from(position))
+        });
+        if !fits {
+            return Err(unsupported(Unsupported::BeamContinuation));
+        }
+        Ok(())
+    }
+
+    fn check_shots(
+        &self,
+        state: &beam::State,
+        largest: types::Pair<beam::Radius>,
+        acceleration: beam::BeamSpeed,
+    ) -> Result<(), ProductionFault> {
+        for body in state.slots.values().filter_map(beam::ShotState::body) {
+            let radius = types::Pair {
+                x: beam::Radius(largest.x.0.max(body.radius.x.0)),
+                y: beam::Radius(largest.y.0.max(body.radius.y.0)),
+            };
+            self.check_clearance(body.centre(), radius, (body.speed, acceleration))?;
         }
         Ok(())
     }
 }
 
-fn travel(speed: types::Pair<beam::BeamSpeed>, acceleration: beam::BeamSpeed) -> types::Pair<u32> {
-    let pixels = |axis: beam::BeamSpeed| {
-        u32::from(axis.0.unsigned_abs())
-            .saturating_add(u32::from(acceleration.0.unsigned_abs()))
-            .min(MAX_SPEED_MAGNITUDE)
-            .div_ceil(SPEED_UNITS_PER_PIXEL)
-            .saturating_add(1)
-    };
-    types::Pair {
-        x: pixels(speed.x),
-        y: pixels(speed.y),
-    }
-}
-
 const fn unsupported(reason: Unsupported) -> ProductionFault {
     ProductionFault::Unsupported(reason)
-}
-
-fn largest_radius(content: &PowerContent) -> types::Pair<beam::Radius> {
-    content
-        .model()
-        .clips
-        .values()
-        .flat_map(|clip| &clip.frames)
-        .fold(
-            types::Pair {
-                x: beam::Radius(0),
-                y: beam::Radius(0),
-            },
-            |largest, frame| types::Pair {
-                x: beam::Radius(largest.x.0.max(frame.radius.x.0)),
-                y: beam::Radius(largest.y.0.max(frame.radius.y.0)),
-            },
-        )
-}
-
-fn validate_coverage(
-    state: &beam::State,
-    world: &QuietBeamWorld,
-    coverage: BeamCoverage,
-) -> Result<(), ProductionFault> {
-    let BeamCoverage {
-        largest,
-        acceleration,
-    } = coverage;
-    for body in state.slots.values().filter_map(beam::ShotState::body) {
-        let radius = types::Pair {
-            x: beam::Radius(largest.x.0.max(body.radius.x.0)),
-            y: beam::Radius(largest.y.0.max(body.radius.y.0)),
-        };
-        world.envelope(body.centre(), radius, travel(body.speed, acceleration))?;
-    }
-    Ok(())
-}
-
-fn validate_muzzle(
-    input: &beam::UpdateInput,
-    world: &QuietBeamWorld,
-    coverage: BeamCoverage,
-) -> Result<(), ProductionFault> {
-    if input.mode == types::weapons::UpdateMode::CannonAndShots
-        && input.clock.running()
-        && input.cannon.is_firing()
-        && let Some((heading, centre)) = beam::cannon_origin(&input.cannon)
-    {
-        world.envelope(
-            centre.0,
-            coverage.largest,
-            travel(
-                beam::inherited_motion(heading, input.inheritance),
-                coverage.acceleration,
-            ),
-        )?;
-    }
-    Ok(())
-}
-
-#[derive(Clone, Copy)]
-struct BeamCoverage {
-    largest: types::Pair<beam::Radius>,
-    acceleration: beam::BeamSpeed,
 }
 
 impl beam::World for &QuietBeamWorld {
@@ -344,23 +280,27 @@ fn update(
     let Opportunity {
         input, mut world, ..
     } = shot;
-    let coverage = BeamCoverage {
-        largest: largest_radius(content),
-        acceleration: rules.acceleration,
-    };
+    let largest = content.largest_radius();
     content
         .validate_state(state)
         .map_err(ProductionFault::Weapons)?;
     world.validate_room(input.room)?;
-    validate_coverage(state, world, coverage)?;
-    validate_muzzle(input, world, coverage)?;
+    world.check_shots(state, largest, rules.acceleration)?;
+    if input.mode == types::weapons::UpdateMode::CannonAndShots
+        && input.clock.running()
+        && input.cannon.is_firing()
+        && let Some((heading, centre)) = beam::cannon_origin(&input.cannon)
+    {
+        let speed = beam::inherited_motion(heading, input.inheritance);
+        world.check_clearance(centre.0, largest, (speed, rules.acceleration))?;
+    }
     let events = beam::BeamTurn::new(input, content.model(), rules, &mut world)
         .update(state)
         .map_err(beam::ContactRefusal::into_reason)?;
     content
         .validate_state(state)
         .map_err(ProductionFault::Weapons)?;
-    validate_coverage(state, world, coverage)?;
+    world.check_shots(state, largest, rules.acceleration)?;
     Ok(events)
 }
 

@@ -9,11 +9,15 @@ use std::num::Wrapping;
 use types::weapons::FiringDirection;
 
 fn content() -> PowerContent {
+    PowerContent::new(assets()).unwrap()
+}
+
+fn assets() -> asset::Content {
     let clip = clip(beam::ClipEnding::RepeatFrom(
         beam::ClipFrame::new(0, 1).unwrap(),
     ));
     let flight = enum_map::EnumMap::from_fn(|_| clip.clone());
-    PowerContent::new(asset::Content {
+    asset::Content {
         power: asset::PowerBeam {
             sheet: sheet(),
             flight,
@@ -26,8 +30,56 @@ fn content() -> PowerContent {
             trail_presentation: asset::TrailPresentation::EndsImmediately,
         },
         muzzles: vec![],
-    })
-    .unwrap()
+    }
+}
+
+#[test]
+fn clearance_covers_flight_and_impact_frames_on_each_axis() {
+    let mut source = assets();
+    let clip = &mut source.power.flight[FiringDirection::Left];
+    clip.frames.first_mut().unwrap().radius.x = beam::Radius(7);
+    let impact = &mut source.power.impact.frames;
+    impact.push(asset::Frame {
+        radius: types::Pair {
+            x: beam::Radius(1),
+            y: beam::Radius(11),
+        },
+        ..*impact.first().unwrap()
+    });
+    let content = PowerContent::new(source.clone()).unwrap();
+    assert_eq!(
+        content.largest_radius(),
+        types::Pair {
+            x: beam::Radius(7),
+            y: beam::Radius(11)
+        }
+    );
+    assert_eq!(
+        canonical::try_to_bytes(&content).unwrap(),
+        canonical::try_to_bytes(&source).unwrap()
+    );
+}
+
+#[test]
+fn the_quiet_grid_accepts_exactly_the_declared_cells_in_each_supported_dimension() {
+    let row = vec![data::level::BlockKind::default(); 255];
+    for (width, height) in [(1, 255), (255, 1)] {
+        assert!(QuietBeamWorld::new(width, height, &row).is_ok());
+    }
+    for (width, height, count) in [
+        (0, 1, 0),
+        (1, 0, 0),
+        (256, 1, 256),
+        (1, 256, 256),
+        (1, 1, 2),
+        (2, 1, 1),
+    ] {
+        let cells = vec![data::level::BlockKind::default(); count];
+        assert_eq!(
+            QuietBeamWorld::new(width, height, &cells),
+            Err(ProductionFault::Unsupported(Unsupported::BeamWorld))
+        );
+    }
 }
 
 fn clip(end: beam::ClipEnding) -> asset::Clip {
