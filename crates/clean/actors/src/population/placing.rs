@@ -115,11 +115,7 @@ impl Placing {
     fn shaft(&mut self, place: Pair<Px>, sets: &PopulationColourSets) {
         let overlay = place_shaft_overlay(self.station.stage, place);
         self.lay_door_colours(overlay.door_colours, sets);
-        let head = if self.station.stage == Stage::Escape {
-            HeadActor::Overlay(overlay.overlay)
-        } else {
-            HeadActor::Lights
-        };
+        let head = HeadActor::Overlay(overlay.overlay);
         self.shaft_placement = Some(overlay);
         self.roster.push(StationActor::Head(Box::new(head)));
     }

@@ -217,7 +217,7 @@ fn name_of(debug: &str) -> String {
         .to_owned()
 }
 
-fn placed_row(actor: &StationActor, placement: &PopulationPlacement) -> PlacedRow {
+fn placed_row(actor: &StationActor, placement: &PopulationPlacement, id: &str) -> PlacedRow {
     match actor {
         StationActor::Room(RoomActor::Door(door)) => {
             let wait = if let actors::door::phase::Phase::Placed { wait } = door.phase {
@@ -239,18 +239,16 @@ fn placed_row(actor: &StationActor, placement: &PopulationPlacement) -> PlacedRo
             vent_row(mounted.vent, RecordedFlag::Set)
         }
         StationActor::Head(head) => match **head {
-            HeadActor::Lights | HeadActor::Overlay(_) => {
+            HeadActor::Overlay(overlay) => {
                 let shaft = placement
                     .shaft_placement
                     .expect("shaft placement gives upload evidence");
                 let actors::shaft::overlay::OverlaySpriteUpload = shaft.upload;
-                if let HeadActor::Overlay(overlay) = **head {
-                    assert_eq!(shaft.overlay, overlay);
-                }
+                assert_eq!(shaft.overlay, overlay);
                 PlacedRow {
                     actor: "Overlay".to_owned(),
                     facing: None,
-                    phase: name_of(&format!("{:?}", shaft.overlay.phase)),
+                    phase: name_of(&format!("{:?}", overlay.phase)),
                     wait: None,
                     mounted: None,
                     upload: Some(true),
@@ -274,6 +272,9 @@ fn placed_row(actor: &StationActor, placement: &PopulationPlacement) -> PlacedRo
                     upload: None,
                 }
             }
+            HeadActor::Lights => panic!(
+                "{id}: an authored overlay must occupy its slot with an anchor and phase, found Lights"
+            ),
             HeadActor::Warning { .. } => panic!("placement cannot produce an active warning"),
         },
     }
@@ -339,7 +340,7 @@ impl PopulationVector {
                 placement
                     .actors
                     .occupied()
-                    .map(|(_, actor)| placed_row(actor, &placement))
+                    .map(|(_, actor)| placed_row(actor, &placement, &self.id))
                     .collect::<Vec<_>>(),
                 placement.station.stage,
                 reply.draws,

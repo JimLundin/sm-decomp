@@ -36,10 +36,14 @@ impl ActorClock {
             return 0;
         }
         self.shake = self.shake.saturating_sub(1);
-        if self.count % SHAKE_PERIOD < SHAKE_LEFT_PHASE {
-            1
-        } else {
-            -1
-        }
+        shake_offset(self.count)
+    }
+}
+
+pub(crate) const fn shake_offset(count: u16) -> i16 {
+    if count % SHAKE_PERIOD < SHAKE_LEFT_PHASE {
+        1
+    } else {
+        -1
     }
 }

@@ -7,9 +7,7 @@ use actors::bosses::ridley::art::{
     TIP_LOOKS, WING_BEATS, WingFigures,
 };
 use actors::bosses::ridley::baby::BabyLook;
-use actors::bosses::ridley::picture::{
-    BodyShake, BodyShakeFrames, HisPicture, PictureDraw, RoomAsDrawn,
-};
+use actors::bosses::ridley::picture::{HisPicture, PictureDraw, RoomAsDrawn};
 use actors::bosses::ridley::roar::RidleyLook;
 use actors::population::roster::{RoomActor, StationActors};
 use data::assets::ridley_picture::Art;
@@ -276,27 +274,16 @@ impl State {
             .and_then(StationActors::ridley_mut)
             .ok_or(Fault::Actor(ActorFault::STATION_STATE))?
             .clock;
-        let shake = BodyShake {
-            frames_left: u8::try_from(clock.shake)
-                .ok()
-                .and_then(BodyShakeFrames::new)
-                .ok_or(Fault::Actor(ActorFault::RIDLEY_PICTURE))?,
-            runs: clock.count,
-        };
-        let (early, body, late) = figures.with_art(|art| {
-            (
-                picture.early_draws(art, early),
-                picture.body_draw(art, late.view, shake),
-                picture.late_draws(art, late),
-            )
-        });
-        clock.shake = u16::from(body.frames_left.get());
-
-        Ok(Some(OrdinaryActorDraws {
-            early,
-            body: body.draw,
-            late,
-        }))
+        figures.with_art(|art| {
+            Ok(Some(OrdinaryActorDraws {
+                early: picture.early_draws(art, early),
+                body: picture
+                    .body_draw_with_clock(art, late.view, clock)
+                    .ok_or(Fault::Actor(ActorFault::RIDLEY_PICTURE))?
+                    .draw,
+                late: picture.late_draws(art, late),
+            }))
+        })
     }
 
     pub(super) fn write_ordinary_sprites(

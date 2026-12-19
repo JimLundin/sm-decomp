@@ -2487,8 +2487,8 @@ after = '''        let mut population = population;
 case = "enemy-interactions/shaft-actor-picture"
 
 [[fault]]
-name = "shaft-mounted-vent-participation-skipped"
-rule = "boss-ceres-ridley/MountedVentParticipation"
+name = "shaft-mounted-vent-clock-stalls"
+rule = "enemy-interactions/ActorShake"
 responsibility = "shaft-picture"
 file = "crates/game/src/production/played/station.rs"
 before = "        let frame = &population.station;"
@@ -2497,6 +2497,23 @@ after = '''        let mut population = population;
             if let Some(vent) = population.actors.mounted_vent_mut(slot)
                 && vent.clock != before.clock {
                 vent.clock = before.clock;
+                break;
+            }
+        }
+        let frame = &population.station;'''
+case = "enemy-interactions/shaft-actor-picture"
+
+[[fault]]
+name = "shaft-mounted-vent-participation-skipped"
+rule = "boss-ceres-ridley/MountedVentParticipation"
+responsibility = "shaft-picture"
+file = "crates/game/src/production/played/station.rs"
+before = "        let frame = &population.station;"
+after = '''        let mut population = population;
+        for turn in &mut population.station.turns {
+            use actors::vent::{MountedVentParticipation, VentTurn};
+            if matches!(turn.vent, Some(VentTurn::Mounted(MountedVentParticipation::Ran { .. }))) {
+                turn.vent = Some(VentTurn::Mounted(MountedVentParticipation::Skipped));
                 break;
             }
         }

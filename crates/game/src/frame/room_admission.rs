@@ -418,7 +418,7 @@ pub(super) fn validate(
     if !video.video.has_vram() {
         return Err(AdmissionFault::Played(Fault::VideoMemory));
     }
-    if state.station.actors.overlay().is_some() != state.station.escape_shaft.is_some() {
+    if !state.station.accepts_shaft() {
         return Err(AdmissionFault::Played(Fault::Actor(
             ActorFault::STATION_STATE,
         )));

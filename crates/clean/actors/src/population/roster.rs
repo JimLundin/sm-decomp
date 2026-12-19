@@ -14,6 +14,7 @@ use crate::population::inputs::Inputs;
 use crate::population::rules::Rules;
 use crate::population::stage::{DoorColours, ShakeStart, Stage};
 use crate::shaft::overlay::{OverlayTurn, ShaftOverlay};
+use crate::shaft::rotation::ShaftRotation;
 use crate::slots::{self, Placement, Slot, Slots, TurnOrder, Turned};
 use crate::vent::{MountedVent, Vent, VentTurn};
 use crate::warning::state::WarningState;
@@ -471,8 +472,14 @@ impl StationActors {
     }
 
     #[must_use]
-    pub fn accepts_shaft(&self, stage: Stage) -> bool {
-        stage != Stage::Escape || !matches!(self.head(), Some(HeadActor::Lights))
+    pub fn accepts_shaft(&self, stage: Stage, rotation: Option<&ShaftRotation>) -> bool {
+        if self.mounted_vents().next().is_some() && (stage != Stage::Escape || rotation.is_none()) {
+            return false;
+        }
+        match rotation {
+            Some(_) => self.overlay().is_some(),
+            None => stage != Stage::Escape || !self.has_lights(),
+        }
     }
 
     #[must_use]
@@ -549,6 +556,17 @@ impl StationActors {
     }
 
     pub fn take_turns_with(
+        &self,
+        start: &FrameStart,
+        rules: &Rules,
+        mut turn_actor: impl FnMut(Slot, &StationActor, u16) -> Option<ActorTurn>,
+    ) -> Option<(Self, ActorsFrame)> {
+        self.take_turns(start, rules, |at, actor, random| {
+            turn_actor(at, actor, random)
+        })
+    }
+
+    pub(super) fn take_turns(
         &self,
         start: &FrameStart,
         rules: &Rules,

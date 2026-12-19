@@ -340,6 +340,13 @@ impl State {
         self.actors.has_lights()
     }
 
+    pub(in crate::production) fn accepts_shaft(&self) -> bool {
+        self.actors.accepts_shaft(
+            self.stage,
+            self.escape_shaft.as_ref().map(|shaft| &shaft.rotation),
+        )
+    }
+
     pub(super) fn ran(&mut self, enemies: &mut Enemies) {
         if let Some(actors) = enemies.actors.take() {
             self.actors = actors;
