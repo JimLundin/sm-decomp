@@ -288,11 +288,11 @@ pub(crate) fn run(case: &DoorCase) {
     let (mut source, clock, mut content, rules, mut input, hud) =
         crate::replay::played::authored_play();
     source.station.actors.leave();
-    source.station.vents.clear();
-    source.station.warning = None;
+    assert!(source.station.actors.vents().next().is_none());
+    assert_eq!(source.station.actors.warning(), None);
     assert!(!source.arrival.preparing());
     assert!(source.station.escape_shaft.is_none());
-    assert!(source.station.ridley.is_none());
+    assert!(source.station.actors.last_ridley().is_none());
     source.passage.doors = Doors::Play;
     input.held = button::RIGHT;
     input.pressed = button::RIGHT;

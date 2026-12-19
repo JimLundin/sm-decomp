@@ -150,8 +150,7 @@ fn live_bursts_restore_pending_fade_and_ordinary_room_effects() -> Result<(), Ou
                 "restored effect observations at {cut}"
             );
             assert!(
-                run.view()?.state.station.escape_shaft
-                    == resumed.view()?.state.station.escape_shaft,
+                run.view()?.state.station == resumed.view()?.state.station,
                 "restored shaft owners at {cut}"
             );
             assert!(
@@ -191,15 +190,7 @@ fn restore_effects<'a>(run: &super::super::Run<'a>, cut: u64) -> super::super::R
     );
     let bytes = canonical::try_to_bytes(&shaft.effects).unwrap();
     let mut snapshot = game::production::RoomAdmission::into_room(run.production.clone()).unwrap();
-    snapshot
-        .0
-        .station
-        .escape_shaft
-        .as_mut()
-        .unwrap()
-        .vents
-        .pop()
-        .unwrap();
+    snapshot.0.station.actors.leave();
     assert!(matches!(
         run.played.admit(snapshot),
         Err(game::production::AdmissionFault::Played(Fault::Actor(

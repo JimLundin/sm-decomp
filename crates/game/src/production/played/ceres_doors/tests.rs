@@ -96,7 +96,7 @@ fn the_escape_refuses_the_shafts_overlay_and_leaves_state_as_it_was() {
     escaping.station.stage = Stage::Escape;
     crate::production::played::tests::set_station_head(
         &mut escaping.station.actors,
-        actors::population::roster::HeadActor::Overlay,
+        actors::population::roster::HeadActor::Lights,
     );
     let before = escaping.clone();
     assert_eq!(

@@ -2,7 +2,8 @@
 
 use core::num::Wrapping;
 
-use actors::population::placing::{PaletteOwners, PopulationColourSets, RidleyRoomColours};
+use actors::colour::PaletteOwners;
+use actors::population::placing::{PopulationColourSets, RidleyRoomColours};
 use actors::population::roster::{HerPresence, StationActors, StationProgress};
 use actors::population::stage::{ColourSet, Stage};
 use actors::shutter::ShutterState;
@@ -354,7 +355,8 @@ fn a_shutter_leaves_the_ceres_entries_their_order_and_capacity() {
         answer_population(&without, CALM, &sets).expect("the Ceres entries are admitted");
     let (ceres_with, reply_with) =
         answer_population(&with, CALM, &sets).expect("the mixed population is admitted");
-    assert_eq!(ceres_with.placed, ceres_without.placed);
+    assert_eq!(ceres_with.ridley, ceres_without.ridley);
+    assert_eq!(ceres_with.shaft_placement, ceres_without.shaft_placement);
     assert_eq!(ceres_with.station, ceres_without.station);
     assert_eq!(reply_with, reply_without);
     assert_eq!(ceres_with.actors.occupied().count(), STATION_SLOTS);

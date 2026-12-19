@@ -1,22 +1,19 @@
 use super::passage::{Passing, Timing};
 use super::{Content, Fault, Rules, ceres_doors, ridley, shaft, warning};
 use actors::bosses::ridley::outcome::CeresDefeat;
-use actors::bosses::ridley::{CeresRidley, RidleyPlacing, RidleyRun};
+use actors::bosses::ridley::{RidleyPlacing, RidleyRun};
 use actors::clock::Participation;
 use actors::door::CeresDoor;
+use actors::population::TurnInputs;
 use actors::population::contact::Her;
 use actors::population::roster::{
-    ActorsFrame, FlybyRequests, FrameStart, HeadActor, HerPresence, OwnTurns, PlacedWalls,
-    RidleyTurn, ShownColours, StationActor, StationActors, StationProgress, VentOrdinal,
-    WarningTurn,
+    ActorsFrame, FlybyRequests, FrameStart, HerPresence, ShownColours, StationActors,
+    StationProgress,
 };
 use actors::population::stage::Stage;
 use actors::shaft::lights::Lights;
 use actors::shaft::overlay::OverlayTurn;
 use actors::shaft::pad::PadAndCover;
-use actors::slots::Slot;
-use actors::vent::{Vent, VentTurn};
-use actors::warning::state::WarningState;
 use actors::{PopulationFrame, PopulationScope, take_population_turn};
 pub(super) use play::PopulationHit as Contact;
 use play::{
@@ -149,21 +146,18 @@ impl Report {
 pub struct State {
     pub actors: StationActors,
     pub supplementary: actors::SupplementaryActors,
-    pub vents: Vec<Vent>,
     pub pad_and_cover: PadAndCover,
     pub escape_shaft: Option<shaft::EscapeShaft>,
-    pub ridley: Option<CeresRidley>,
-    pub warning: Option<WarningState>,
     pub stage: Stage,
 }
 
 #[derive(Clone, Copy)]
-struct Running<'a> {
+struct Running {
     presence: PlayerPresence,
-    contact: Option<&'a Her>,
+    contact: Option<Her>,
 }
 
-impl Running<'_> {
+impl Running {
     const fn her_presence(self) -> HerPresence {
         match self.presence {
             PlayerPresence::Ordinary(_) => HerPresence::InTheRoom,
@@ -189,7 +183,6 @@ pub(super) struct Enemies {
     pub(super) frame: Option<ActorsFrame>,
     pub(super) ridley: Option<RidleyRun>,
     pub(super) warning: Option<warning::Output>,
-    pub(super) vents: Option<Vec<Vent>>,
     pub(super) deferred: Deferred,
     pub(super) shaft: Option<shaft::EscapeShaft>,
     pub(super) shaft_actors: Option<OverlayTurn>,
@@ -235,7 +228,7 @@ impl PopulationTurn for Population<'_> {
             .enemy_contact(position, offer.contact_geometry(), self.content)?;
         let running = Running {
             presence: offer.view.presence,
-            contact: contact.as_ref(),
+            contact,
         };
         self.state.enemies(
             (
@@ -253,15 +246,15 @@ impl PopulationTurn for Population<'_> {
 impl Enemies {
     fn receipt(
         self,
-        actors: StationActors,
         population: PopulationFrame,
-        lights: Option<Lights>,
     ) -> Result<PopulationReceipt<Self, Deferred>, Fault> {
         let PopulationFrame {
+            actors,
             station: frame,
             supplementary,
             blocking,
             sounds,
+            overlay,
         } = population;
         let hit = frame
             .hit
@@ -277,7 +270,7 @@ impl Enemies {
         let deferred = Deferred {
             doors: frame.door_runs(&actors),
             population_sounds: sounds,
-            lights,
+            lights: overlay.and_then(|turn| turn.lights),
             steam_hit: frame.steam_hit(&actors),
         };
         Ok(PopulationReceipt {
@@ -311,8 +304,10 @@ impl Enemies {
     }
 
     pub(super) fn shake_ridley(&mut self, actors_asked: effects::quake::ActorShake) {
-        if let Some(run) = self.ridley.as_mut().filter(|_| actors_asked.asked()) {
-            run.ridley.clock.refresh(Participation::Ran);
+        if actors_asked.asked()
+            && let Some(ridley) = self.actors.as_mut().and_then(StationActors::ridley_mut)
+        {
+            ridley.clock.refresh(Participation::Ran);
         }
     }
 
@@ -327,7 +322,6 @@ impl Enemies {
             frame: None,
             ridley: None,
             warning: None,
-            vents: None,
             deferred: Deferred::default(),
             shaft: None,
             shaft_actors: None,
@@ -337,21 +331,13 @@ impl Enemies {
 }
 
 impl State {
-    #[must_use]
-    pub const fn ridley_warning_ready(&self) -> bool {
-        let Some(ridley) = self.ridley else {
-            return false;
-        };
-        ridley.phase.warning_ready()
-    }
-
     pub fn doors(&self) -> impl Iterator<Item = &CeresDoor> {
         self.actors.doors()
     }
 
     #[must_use]
     pub fn shaft_overlay(&self) -> bool {
-        self.actors.get(Slot::FIRST) == Some(&StationActor::Head(HeadActor::Overlay))
+        self.actors.has_lights()
     }
 
     pub(super) fn ran(&mut self, enemies: &mut Enemies) {
@@ -362,29 +348,19 @@ impl State {
         if let Some(frame) = &enemies.frame {
             self.stage = frame.progress.stage;
         }
-        if let Some(output) = &enemies.warning {
-            self.warning = Some(output.state);
-        } else if let Some(run) = &enemies.ridley {
-            self.ridley = Some(run.ridley);
-        }
         if let Some(shaft) = enemies.shaft.take() {
             self.escape_shaft = Some(shaft);
-        }
-        if let Some(vents) = enemies.vents.take() {
-            self.vents = vents;
         }
     }
 
     pub(super) fn passed(&mut self, enemies: &mut Enemies, taken: Option<super::passage::Taken>) {
         self.ran(enemies);
-        if let Some(placed) = taken.map(|taken| taken.placed) {
+        if let Some(taken) = taken {
+            let placed = taken.placed;
             self.actors = placed.actors;
             self.supplementary = placed.supplementary;
             self.stage = placed.station.stage;
-            self.vents = placed.vents;
-            self.ridley = placed.ridley.map(|placing| placing.ridley);
-            self.warning = None;
-            self.escape_shaft = placed.shaft;
+            self.escape_shaft = taken.shaft;
         }
     }
 }
@@ -396,11 +372,7 @@ impl super::State {
         geometry: ContactGeometry,
         content: &Content,
     ) -> Result<Option<Her>, Fault> {
-        if matches!(geometry, ContactGeometry::Withheld)
-            || (self.station.ridley.is_none()
-                && self.station.vents.is_empty()
-                && self.station.escape_shaft.is_none())
-        {
+        if matches!(geometry, ContactGeometry::Withheld) || !self.station.actors.needs_contact() {
             return Ok(None);
         }
         let samus = &self.samus.movement;
@@ -426,10 +398,42 @@ impl super::State {
         }
     }
 
+    fn ridley_turn(
+        &self,
+        (running, clock): (Running, super::frame::State),
+        random: shared_random::RandomSequence,
+        (content, rules): (&Content, &Rules),
+    ) -> Result<Option<RidleyRun>, Fault> {
+        self.station
+            .actors
+            .ridley_for_turn()
+            .map(|&ridley| {
+                ridley::run(
+                    ridley,
+                    actors::bosses::ridley::RidleyFrame {
+                        passage: running.ridley_passage(),
+                        finished: actors::population::inputs::GameFrames(clock.finished_frames),
+                        picture:
+                            actors::bosses::ridley::fight::picture::FightPictureInputs::LEFT_UNHURT,
+                    },
+                    (
+                        random,
+                        running.contact.as_ref(),
+                        actors::bosses::ridley::flight::Fight {
+                            her_energy: self.health.energy.whole.get(),
+                            hits_taken: 0,
+                        },
+                    ),
+                    (content, rules),
+                )
+            })
+            .transpose()
+    }
+
     fn enemies(
         &self,
         ((running, timing, position), clock, progress, scope): (
-            (Running<'_>, Timing, Position),
+            (Running, Timing, Position),
             super::frame::State,
             &session::progress::Progress,
             PopulationScope,
@@ -438,8 +442,6 @@ impl super::State {
         (random, palette): (&mut shared_random::RandomSequence, &mut Palettes),
     ) -> Result<PopulationReceipt<Enemies, Deferred>, Fault> {
         let station = &self.station;
-        let mut actors = station.actors.clone();
-        let warning_ready = station.ridley_warning_ready();
         let start = FrameStart {
             her: Pair {
                 x: position.x.pixel(),
@@ -449,69 +451,80 @@ impl super::State {
             progress: progress_at(station.stage, progress),
             shake_frames_left: self.quake.remaining().0,
             random: random.number.0,
-            warning: warning_ready.into(),
         };
-        let drawn = next_random(random.number.0);
-        let mut turns = Turns {
-            state: self,
-            clock,
-            running,
-            timing,
-            random: *random,
-            drawn,
-            content,
-            rules,
-            ridley: None,
-            warning: None,
-            shaft: station.escape_shaft.clone(),
-            overlay: None,
-            lights: None,
-            vents: station.vents.clone(),
-            fault: None,
+        let ridley = self.ridley_turn((running, clock), *random, (content, rules))?;
+        let warning = station
+            .actors
+            .warning_for_turn()
+            .map(|state| {
+                let content = content
+                    .warning
+                    .as_ref()
+                    .ok_or(Fault::Actor(ActorFault::WARNING_STATE))?;
+                warning::run(
+                    state,
+                    content,
+                    (clock, running.warning_mode(timing)),
+                    (&self.passage.doors, &self.palette),
+                )
+            })
+            .transpose()?;
+        let inputs = TurnInputs {
+            ridley: ridley.as_ref(),
+            ridley_content: &content.ridley,
+            owners: content.ceres_colours.owners,
+            warning: warning.as_ref().map(|output| {
+                (
+                    output.state,
+                    output.activation.map(|activation| activation.defeat),
+                    (!output.glow.is_empty()).into(),
+                )
+            }),
+            lights: self.shaft_lights(clock)?,
+            camera: self.vent_camera(),
+            contact: running.contact,
+            view: station
+                .escape_shaft
+                .as_ref()
+                .map(|shaft| shaft.rotation.view),
+            drawn: next_random(start.random),
         };
         let population = take_population_turn(
-            (&mut actors, &station.supplementary),
+            (&station.actors, &station.supplementary),
             (&start, scope),
-            &mut turns,
-            (|_| drawn, &rules.ceres),
-        );
-        if let Some(fault) = turns.fault {
-            return Err(fault);
-        }
+            inputs,
+            &rules.ceres,
+        )
+        .ok_or(Fault::Actor(ActorFault::STATION_STATE))?;
         let frame = &population.station;
         random.number = shared_random::RandomNumber(frame.random);
         let mut quake = self.quake;
         if let Some(under_way) = frame.shake {
             effects::quake::start_or_stop(&mut quake, ceres_doors::order(under_way.start)?);
         }
-        if let Some(shaft) = &mut turns.shaft {
+        let mut shaft = station.escape_shaft.clone();
+        let overlay = population.overlay;
+        if let Some(shaft) = &mut shaft {
             shaft.advance_effects(
-                turns.overlay.and_then(|turn| turn.burst),
+                overlay.and_then(|turn| turn.burst),
                 self.vent_camera(),
                 content.shaft_burst_art.as_ref(),
             )?;
         }
-        show_colours(frame, &turns, content, palette)?;
-        if let Some(colours) = frame.goal {
-            let ceres = &content.ceres_colours;
-            palette
-                .target
-                .lay(
-                    &content.owner_sets,
-                    ceres.owners.of(colours.over),
-                    &ceres.doors[colours.colours].0,
-                )
-                .map_err(|_| Fault::Actor(ActorFault::STATION_STATE))?;
-        }
+        show_colours(
+            frame,
+            (overlay.and_then(|turn| turn.lights), warning.as_ref()),
+            content,
+            palette,
+        )?;
         Enemies {
-            ridley: turns.ridley,
-            warning: turns.warning,
-            vents: Some(turns.vents),
-            shaft: turns.shaft,
-            shaft_actors: turns.overlay.filter(|_| station.escape_shaft.is_some()),
+            ridley,
+            warning,
+            shaft,
+            shaft_actors: overlay.filter(|_| station.escape_shaft.is_some()),
             ..Enemies::none(quake)
         }
-        .receipt(actors, population, turns.lights)
+        .receipt(population)
     }
 }
 
@@ -525,7 +538,7 @@ fn next_random(number: u16) -> u16 {
 
 fn show_colours(
     frame: &ActorsFrame,
-    turns: &Turns<'_>,
+    (lights, warning): (Option<Lights>, Option<&warning::Output>),
     content: &Content,
     palette: &mut Palettes,
 ) -> Result<(), Fault> {
@@ -533,193 +546,28 @@ fn show_colours(
         match shown {
             ShownColours::Ridley(_, run) => ridley::show(run, content, palette)?,
             ShownColours::Beacon => {
-                let lights = turns
-                    .lights
-                    .ok_or(Fault::Actor(ActorFault::STATION_STATE))?;
+                let lights = lights.ok_or(Fault::Actor(ActorFault::STATION_STATE))?;
                 crate::production::shaft::show(lights, &content.rooms.actors.beacon, palette)
                     .map_err(Fault::Lights)?;
             }
             ShownColours::Glow => {
-                let output = turns
-                    .warning
-                    .as_ref()
-                    .ok_or(Fault::Actor(ActorFault::STATION_STATE))?;
+                let output = warning.ok_or(Fault::Actor(ActorFault::STATION_STATE))?;
                 warning::show_glow(output, palette)?;
             }
         }
     }
+    if let Some(colours) = frame.goal {
+        let ceres = &content.ceres_colours;
+        palette
+            .target
+            .lay(
+                &content.owner_sets,
+                ceres.owners.of(colours.over),
+                &ceres.doors[colours.colours].0,
+            )
+            .map_err(|_| Fault::Actor(ActorFault::STATION_STATE))?;
+    }
     Ok(())
-}
-
-struct Turns<'a> {
-    state: &'a super::State,
-    clock: super::frame::State,
-    running: Running<'a>,
-    timing: Timing,
-    random: shared_random::RandomSequence,
-    drawn: u16,
-    content: &'a Content,
-    rules: &'a Rules,
-    ridley: Option<RidleyRun>,
-    warning: Option<warning::Output>,
-    shaft: Option<shaft::EscapeShaft>,
-    overlay: Option<OverlayTurn>,
-    lights: Option<Lights>,
-    vents: Vec<Vent>,
-    fault: Option<Fault>,
-}
-
-impl Turns<'_> {
-    fn refuse(&mut self, fault: Fault) {
-        self.fault = self.fault.or(Some(fault));
-    }
-
-    const fn her(&self) -> Option<&Her> {
-        self.running.contact
-    }
-}
-
-impl OwnTurns for Turns<'_> {
-    fn ridley(&mut self) -> RidleyTurn {
-        let quiet = RidleyTurn {
-            shake: None,
-            touch: None,
-            stage: None,
-            walls: None,
-            colours: Vec::new(),
-            flyby: None,
-        };
-        let Some(ridley) = self.state.station.ridley else {
-            self.refuse(Fault::Actor(ActorFault::STATION_STATE));
-            return quiet;
-        };
-        let run = match ridley::run(
-            ridley,
-            actors::bosses::ridley::RidleyFrame {
-                passage: self.running.ridley_passage(),
-                finished: actors::population::inputs::GameFrames(self.clock.finished_frames),
-                picture: actors::bosses::ridley::fight::picture::FightPictureInputs::LEFT_UNHURT,
-            },
-            (
-                self.random,
-                self.her(),
-                actors::bosses::ridley::flight::Fight {
-                    her_energy: self.state.health.energy.whole.get(),
-                    hits_taken: 0,
-                },
-            ),
-            (self.content, self.rules),
-        ) {
-            Ok(run) => run,
-            Err(fault) => {
-                self.refuse(fault);
-                return quiet;
-            }
-        };
-        let turn = ridley::turn(&run, self.content);
-        self.ridley = Some(run);
-        turn
-    }
-
-    fn warning(&mut self) -> WarningTurn {
-        let quiet = WarningTurn {
-            defeat: None,
-            glow: actors::population::roster::WarningGlowUpdate::Keep,
-        };
-        let station = &self.state.station;
-        let state = station.warning.unwrap_or(WarningState::ready());
-        let Some(content) = self.content.warning.as_ref() else {
-            self.refuse(Fault::Actor(ActorFault::WARNING_STATE));
-            return quiet;
-        };
-        match warning::run(
-            state,
-            content,
-            (self.clock, self.running.warning_mode(self.timing)),
-            (&self.state.passage.doors, &self.state.palette),
-        ) {
-            Ok(output) => {
-                let turn = WarningTurn {
-                    defeat: output.activation.map(|activation| activation.defeat),
-                    glow: (!output.glow.is_empty()).into(),
-                };
-                self.warning = Some(output);
-                turn
-            }
-            Err(fault) => {
-                self.refuse(fault);
-                quiet
-            }
-        }
-    }
-
-    fn overlay(&mut self) -> OverlayTurn {
-        let quiet = OverlayTurn {
-            figure: None,
-            lights: None,
-            burst: None,
-            start_rotation: None,
-        };
-        let turn = match &mut self.shaft {
-            Some(shaft) => shaft.overlay_turn((self.state, self.clock), self.drawn, self.rules),
-            None => self.state.calm_overlay(self.clock, self.rules),
-        };
-        match turn {
-            Ok(turn) => {
-                self.overlay = Some(turn);
-                self.lights = turn.lights;
-                turn
-            }
-            Err(fault) => {
-                self.refuse(fault);
-                quiet
-            }
-        }
-    }
-
-    fn vent(&mut self, _at: Slot, ordinal: VentOrdinal) -> VentTurn {
-        let index = usize::from(ordinal.get());
-        let camera = self.state.vent_camera();
-        let her = self.her().copied();
-        if self.shaft.is_some() {
-            return self.mounted_vent(index, camera, her.as_ref());
-        }
-        VentTurn::Unmounted {
-            touch: self.unmounted_vent(index, camera, her.as_ref()),
-        }
-    }
-}
-
-impl Turns<'_> {
-    fn mounted_vent(
-        &mut self,
-        index: usize,
-        camera: Pair<types::Px>,
-        her: Option<&Her>,
-    ) -> VentTurn {
-        let run = self
-            .shaft
-            .as_mut()
-            .and_then(|shaft| shaft.run_vent(index, (camera, her), self.rules));
-        let Some(turn) = run else {
-            self.refuse(Fault::Actor(ActorFault::STATION_STATE));
-            return VentTurn::Unmounted { touch: None };
-        };
-        VentTurn::Mounted(turn)
-    }
-
-    fn unmounted_vent(
-        &mut self,
-        index: usize,
-        camera: Pair<types::Px>,
-        her: Option<&Her>,
-    ) -> Option<Hit> {
-        let Some(vent) = self.vents.get_mut(index..=index) else {
-            self.refuse(Fault::Actor(ActorFault::STATION_STATE));
-            return None;
-        };
-        actors::vent::run_vents(vent, camera, her, &self.rules.ceres)
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -784,15 +632,6 @@ impl super::State {
             picture,
             quake: offsets,
         })
-    }
-}
-
-pub(super) const fn placed_walls(
-    backdrop: &actors::bosses::ridley::getaway::GetawayBackdrop,
-) -> PlacedWalls {
-    PlacedWalls {
-        left: backdrop.left_wall.door,
-        right: backdrop.right_wall.door,
     }
 }
 

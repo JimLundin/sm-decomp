@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 
 use actors::Species;
-use actors::population::placing::{PaletteOwners, PopulationColourSets, RidleyRoomColours};
+use actors::colour::PaletteOwners;
+use actors::population::placing::{PopulationColourSets, RidleyRoomColours};
 use data::assets::Rooms;
 use data::assets::actors::{Actors, FLYBY_TILE_ROW, GETAWAY_WALLS_TILE_ROW, SpriteRow};
 use data::assets::intro::RoomCells as IntroRooms;

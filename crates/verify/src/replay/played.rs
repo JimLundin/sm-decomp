@@ -675,7 +675,7 @@ impl<'a> Run<'a> {
         }
         let mut room_video = played::room_video::RoomVideo::default();
         let station = station::seed(&seed.wram, ceres_doors, room.ceres)?;
-        if station.ridley.is_some() {
+        if station.actors.ridley().is_some() {
             ridley_ribs::admit(&mut room_video.video, seed)?;
         }
         seed::room_picture(seed, &mut room_video, &seeded, station.stage)?;
@@ -815,7 +815,7 @@ impl<'a> Run<'a> {
                 room_load_requested: outputs.doors.load.is_some(),
                 contents_steps: outputs.doors.contents.len(),
                 doors_stepped: outputs.station.ceres_doors.len(),
-                vents_live: self.view()?.state.station.vents.len(),
+                vents_live: self.view()?.state.station.actors.vents().count(),
             },
         );
         Ok((fields, room_progress))
@@ -1080,7 +1080,8 @@ impl<'a> Run<'a> {
         let inputs = self.room_inputs(turn, &doors)?;
         let vent_draws = if fetch_under_way(&doors)
             && !fetching_contents(&doors)
-            && (!before.station.vents.is_empty() || before.station.escape_shaft.is_some())
+            && (before.station.actors.vents().next().is_some()
+                || before.station.escape_shaft.is_some())
             && !finished(previous)
         {
             VentDraws::Room
@@ -1462,7 +1463,8 @@ impl<'a> Run<'a> {
             actual.push(hud::expiry_actual(hud.countdown.expiry));
         }
         if outputs.hud.is_some()
-            && (!live.state.station.vents.is_empty() || live.state.station.escape_shaft.is_some())
+            && (live.state.station.actors.vents().next().is_some()
+                || live.state.station.escape_shaft.is_some())
         {
             expected.insert(0, steam::expected_hit(&previous.wram, &current.wram)?);
             actual.push(steam::actual_hit(outputs.station.steam_hit));
@@ -1513,7 +1515,7 @@ impl<'a> Run<'a> {
             expected.extend(ridley::retreat::expected(current)?);
             expected.extend(ridley::flyby::expected(previous, current)?);
         }
-        if live.state.station.warning.is_some() {
+        if live.state.station.actors.warning().is_some() {
             actual.push(contact::actual("ridley.tail.hit", None));
             actual.push(ridley::swish(None));
         }
@@ -1556,7 +1558,7 @@ impl<'a> Run<'a> {
         }
         if retiring_return {
             expected.push(ridley::placement(&current.wram)?);
-            actual.push(ridley::placed(live.state.station.ridley.as_ref()));
+            actual.push(ridley::placed(live.state.station.actors.last_ridley()));
         }
         let shaft = frame.witnesses.shaft()?;
         if !shaft.entry.contains(frame.place) {
@@ -1629,7 +1631,8 @@ impl<'a> Run<'a> {
                     ..
                 })
         );
-        if live.state.station.warning.is_some() && finished(frame.current) && warning_turn {
+        if live.state.station.actors.warning().is_some() && finished(frame.current) && warning_turn
+        {
             let (warning_expected, warning_actual) = self.warning_picture.checked(
                 frame,
                 (live.state, &live.video.video, live.progress),
@@ -1638,7 +1641,7 @@ impl<'a> Run<'a> {
             expected.extend(warning_expected);
             actual.extend(warning_actual);
         }
-        if live.state.station.warning.is_some() {
+        if live.state.station.actors.warning().is_some() {
             let (clock_expected, clock_actual) = self
                 .warning_picture
                 .clock(frame, &live.video.clock_picture)?;

@@ -66,48 +66,43 @@ exhaustion of the native store do not occur in the Ceres records.
 
 `actors::population::roster::StationActors` owns ordered turns, room replacement,
 warning replacement and paired wall arrivals in `crates/clean/actors/src/population/roster.rs`.
-Use a bounded
-pre-pass mutation of the occupied slot 0 for the warning. Change only that occupant, then
-take the offer snapshot. This extends the store with a same-place update and preserves every
-other occupant and ordinal.
+Before an advancing pass, a ready Ridley gives slot 0 to the warning. The warning keeps
+his final returned pose for comparisons. It is the only active occupant of that slot.
 
-The current serde layout is `head: Option<HeadActor>` followed by `rest: Vec<RoomActor>`.
-A present head must decode as Ridley, Warning or Overlay with at most 31 ordinary entries.
-An absent head permits at most 32 ordinary entries, including an empty roster. Each rest entry
-must decode as a Door or Vent. Refuse incompatible tags, invalid actor states and lengths
-above the applicable bound at decode, without truncation. Test round-trip byte equality and
-continuation for empty, headless and headed legacy rosters. Add negative coverage for malformed
-tags and bounds. The played passage checkpoint carries the passage room and door state and
-does not establish compatibility of the station roster by itself.
+The played checkpoint format changed with the move to actor-owned state. Older captures
+are kept separately. Restoring this format reads the station's actors directly, with a
+`head: Option<HeadActor>` followed by `rest: Vec<RoomActor>`. The head holds the lights,
+shaft overlay, Ridley or warning. Each ordinary slot holds a door, vent or mounted vent.
+The actor carries its clock wherever it moves. A head leaves room for 31 ordinary actors.
+A headless roster may have 0 to 32. The reader rejects invalid tags, excess occupants,
+a mounted vent without its overlay and a warning before Ridley returns the room. Tests
+check canonical bytes and continuation for empty, headless and headed rosters.
 
 Reject a population stream with a late or duplicate head or over 32 occupants using the
 existing family Unsupported reply. A rejected stream publishes no partial placements. The
 native two-wall placement evidence at 1157 has both places available. The all-or-none guard
 for insufficient places is a model admission decision, with no Ceres overflow record.
 
-This stage replaces the roster and pass producer. Retain `OwnTurns` and its Ridley, Warning,
-Overlay and Vent family replies at the temporary played adapter. Retain `ActorsFrame` and the
-existing ordinal meaning for its consumers. Game supplies the frame-start input, callback-owned
-subactor State and content, including the once-only shared random draw. Later offers see the
-Ceres fold's updated progress, random and shake. `ActorsFrame` reports ordered turn results.
-`Slots::Turned` carries retention and arrivals inside the store. Replace direct field accesses
-and fixture literals with the equivalent dense projection and construction at the adapter.
-The common offer/reply round and #1478 caller migration follow separately.
+Game supplies the frame start, content and the supported Ridley or warning result.
+Actors takes the ordered pass over the actual occupants. Each `ActorTurn` contributes
+to the frame's hit, progress, random number, shake, colours and arrivals. Later doors
+read those values as the earlier actors left them. The frame reports the turns in order.
+The supplementary population follows the station pass and holds during Ridley's flyby.
 
-The mounted callback keeps the actor's participation and contact with the offered slot for the
-played picture adapter. The drawing owner uses that result for its actor clock. Post-draw
-refresh remains at the room quake opportunity. Ceres-owned colour runs accompany the ordered
-turn results and the played adapter lays them on that turn. Its Doors fade goal goes to the
-passage fade, and the staged flyby effects take effect after movement.
+Mounted vents publish participation and contact at their own slots. Their clocks advance
+with participation. The post-draw shake refresh remains at the room quake opportunity.
+Game applies the ordered colour runs and sends the Doors goal to the passage fade.
+The flyby effects take effect after movement. The separate pool of 18 shaft effects
+admits individual arrivals and defers their first turn.
 
-### Indexed checks and missing comparisons
+### Recorded checks
 
-| Indexed case | Scope of existing evidence and required extension |
+The [carried room checks](../../crates/verify/src/replay/played/tests/station_slots.rs)
+extend the indexed windows without reseeding the room at each transition.
+
+| Indexed case | Carried comparison |
 | --- | --- |
-| doors/placement-music | Carries `chain-any-0005-E06B` from cut 178 across the load at 184 and compares music. Add the per-slot population before and after a carried load. Compare committed populations at 184 and at vent-before-door placement in `chain-any-0009-DFD7` 247. At `chain-any-0006-E0B5` 1690 the native empty roster corresponds to a transfer with no production actor offers. Production still retains the old private roster until the next population commits. |
-| ridley/alternate-offscreen-retreat and ridley/alternate-flyby | Extend ridley/alternate-offscreen-retreat through cut 1158 from its pre-spawn origin. Compare carried wall ordinals 2 and 3, `Placed` and unadvanced at 1157, then `Standing` on their first turn at 1158. The current retreat ends at 1157, and flyby boss and door comparisons begin at 1158. |
-| ridley/alternate-warning | Starts at cut 1270 with the warning-ready room, carries the warning on cut 1271 and checks later state, picture, audio and handoff. Extend the carried ridley/alternate-flyby path through 1271 without reseeding from the warning fixture. Observe slot 0 on return at 1270 and before and after the advancing offer at 1271, then compare the first warning palette output at 1271. The native AI installs at 1270, with no warning turn then. The model carries ready Ridley until the pre-offer replacement. `S-warning-head` constructs the replacement. |
-| enemy-interactions/shaft-actor-picture | Carries the hall from cut 224. Clocks and selected sprite entries distinguish advancement from no advancement for mounted vents at hall cuts 239 and 240. Compare the ordered offers and actor-owned participation to distinguish an offered but outside vent from a held pass. Use the independent mount identity mapping in the Ceres decode notes. The `mounted_vent_turn` vectors already check the actor result. |
-
-The gate needs a fixture-backed run against the adopted producer. These amendments reuse the
-recorded and constructed vectors with their existing evidence classifications.
+| doors/placement-music | Check the ordered population across the load at `chain-any-0005-E06B` 184 and the vent before the door at `chain-any-0009-DFD7` 247. At `chain-any-0006-E0B5` 1690 the empty native roster corresponds to a transfer with no production actor offers. The previous roster stays private until the load commits. |
+| ridley/alternate-offscreen-retreat and ridley/alternate-flyby | Check both walls in slots 2 and 3, placed at 1157 and standing after their first turn at 1158. |
+| ridley/alternate-warning | Carry the room through ready Ridley at 1270 and the warning's first turn in slot 0 at 1271 on both routes. The original installs the warning at 1270, with no warning turn then. |
+| enemy-interactions/shaft-actor-picture | Check each mounted vent's participation against the recorded counter and slot at 239 and 241. The held pass at 240 offers no actors. The picture case compares the clocks and sprite entries. |

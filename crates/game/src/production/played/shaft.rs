@@ -4,14 +4,14 @@ pub mod vent;
 
 use super::{Fault, Rules, station};
 use crate::production::shaft;
-use actors::shaft::overlay::{OverlayTurn, ShaftOverlay, StartShaftRotation, turn_shaft_overlay};
+use actors::shaft::lights::LightsInputs;
+use actors::shaft::overlay::StartShaftRotation;
 use actors::shaft::pad::PadAndCover;
 use actors::shaft::picture::ElevatorAtStart;
 use actors::shaft::rotation::{
     EarlierShaftPose, ElevatorLock, ShaftPlacement, ShaftRotation, ShaftRotationMode, TiltSample,
     TiltTrack, turn_shaft,
 };
-use actors::vent::{MountedVent, MountedVentParticipation};
 use core::num::Wrapping;
 use types::ceres_shaft::ShaftView;
 use types::{Pair, Parts as _, Side, VerticalSpeed};
@@ -24,10 +24,8 @@ pub use burst::{BurstArt, BurstArtEncoding, ShaftEffects, burst_picture};
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EscapeShaft {
-    pub overlay: ShaftOverlay,
     pub effects: ShaftEffects,
     pub rotation: ShaftRotation,
-    pub vents: Vec<MountedVent>,
     pub locked: ElevatorAtStart,
 }
 
@@ -45,11 +43,7 @@ pub fn track(shaft: &data::assets::shaft::Shaft) -> Track {
 impl EscapeShaft {
     const CENTRE_SAMPLE: usize = data::assets::shaft::ROTATION_SAMPLES / 2;
 
-    pub(super) fn place(
-        entry: &crate::production::shaft_entry::View,
-        overlay: ShaftOverlay,
-        vents: Vec<MountedVent>,
-    ) -> Result<Self, Fault> {
+    pub(super) fn place(entry: &crate::production::shaft_entry::View) -> Result<Self, Fault> {
         let transform = entry.transform();
         let [x, y] = transform.centre;
         let next = Self::CENTRE_SAMPLE
@@ -57,7 +51,6 @@ impl EscapeShaft {
             .filter(|&index| index < data::assets::shaft::ROTATION_SAMPLES)
             .ok_or(Fault::Escape)?;
         Ok(Self {
-            overlay,
             effects: ShaftEffects::default(),
             rotation: ShaftRotation {
                 mode: ShaftRotationMode::Still,
@@ -72,40 +65,8 @@ impl EscapeShaft {
                     },
                 },
             },
-            vents,
             locked: ElevatorAtStart::Unlocked,
         })
-    }
-
-    pub(super) fn overlay_turn(
-        &mut self,
-        (state, clock): (&super::State, super::frame::State),
-        drawn: u16,
-        rules: &Rules,
-    ) -> Result<OverlayTurn, Fault> {
-        let inputs = shaft::light_inputs(
-            clock.finished_frames,
-            &state.passage.doors,
-            state.station.stage,
-        )
-        .map_err(Fault::Lights)?;
-        Ok(turn_shaft_overlay(
-            &mut self.overlay,
-            inputs,
-            || drawn,
-            &rules.ceres,
-        ))
-    }
-
-    pub(super) fn run_vent(
-        &mut self,
-        index: usize,
-        (camera, her): (Pair<types::Px>, Option<&actors::population::contact::Her>),
-        rules: &Rules,
-    ) -> Option<MountedVentParticipation> {
-        let view = self.rotation.view;
-        let vent = self.vents.get_mut(index)?;
-        Some(vent.run((camera, view), her, &rules.ceres))
     }
 
     pub(super) fn late_turn(
@@ -169,27 +130,23 @@ impl station::State {
 }
 
 impl super::State {
-    pub(super) fn calm_overlay(
+    pub(super) fn shaft_lights(
         &self,
         clock: super::frame::State,
-        rules: &Rules,
-    ) -> Result<OverlayTurn, Fault> {
-        if self.station.stage == actors::population::stage::Stage::Escape {
+    ) -> Result<Option<LightsInputs>, Fault> {
+        if !self.station.shaft_overlay() {
+            return Ok(None);
+        }
+        if !self.station.actors.accepts_shaft(self.station.stage) {
             return Err(Fault::Escape);
         }
-        let lights = shaft::lights(
+        shaft::light_inputs(
             clock.finished_frames,
             &self.passage.doors,
             self.station.stage,
-            &rules.ceres,
         )
-        .map_err(Fault::Lights)?;
-        Ok(OverlayTurn {
-            figure: None,
-            lights: Some(lights),
-            burst: None,
-            start_rotation: None,
-        })
+        .map(Some)
+        .map_err(Fault::Lights)
     }
 }
 

@@ -136,6 +136,11 @@ fn discarding_the_body_writer_still_spends_ridleys_retained_shake() {
             .ridley
     };
     let mut enabled = Enemies::none(room.quake);
+    crate::production::played::tests::set_station_head(
+        &mut room.station.actors,
+        actors::population::roster::HeadActor::Ridley(ridley),
+    );
+    enabled.actors = Some(room.station.actors.clone());
     enabled.ridley = Some(RidleyRun {
         ridley,
         cry: None,
@@ -157,6 +162,7 @@ fn discarding_the_body_writer_still_spends_ridleys_retained_shake() {
     });
     let mut disabled = Enemies::none(room.quake);
     disabled.ridley = enabled.ridley.clone();
+    disabled.actors = enabled.actors.clone();
     let mut enabled_video = RoomVideo::default();
     let mut disabled_video = enabled_video.clone();
     let unchanged = disabled_video.video.batch.oam;
@@ -187,7 +193,7 @@ fn discarding_the_body_writer_still_spends_ridleys_retained_shake() {
         )
         .unwrap();
     }
-    let clock = |enemies: &Enemies| enemies.ridley.as_ref().unwrap().ridley.clock;
+    let clock = |enemies: &Enemies| enemies.actors.as_ref().unwrap().ridley().unwrap().clock;
     assert_eq!(clock(&enabled), ActorClock { count: 1, shake: 1 });
     assert_eq!(clock(&disabled), clock(&enabled));
     assert_ne!(enabled_video.video.batch.oam, unchanged);
@@ -195,5 +201,5 @@ fn discarding_the_body_writer_still_spends_ridleys_retained_shake() {
     assert_eq!(usize::from(enabled_video.video.batch.sprites.0), 1);
     assert_eq!(usize::from(disabled_video.video.batch.sprites.0), 0);
     room.station.ran(&mut disabled);
-    assert_eq!(room.station.ridley.unwrap().clock.shake, 1);
+    assert_eq!(room.station.actors.ridley().unwrap().clock.shake, 1);
 }

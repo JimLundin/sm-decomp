@@ -86,6 +86,7 @@ id = "enemy-interactions/ActorShake"
 targets = [
   { role = "model", path = "crates/clean/actors/src/clock.rs" },
   { role = "model", path = "crates/clean/actors/src/shaft.rs" },
+  { role = "model", path = "crates/clean/actors/src/population/roster.rs" },
   { role = "adapter", path = "crates/game/src/production/played/shaft.rs" },
   { role = "adapter", path = "crates/game/src/production/played/shaft/composition.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/shaft_native.rs" },
@@ -158,6 +159,7 @@ targets = [
 id = "boss-ceres-ridley/MountedVentParticipation"
 targets = [
   { role = "model", path = "crates/clean/actors/src/vent.rs" },
+  { role = "model", path = "crates/clean/actors/src/population.rs" },
   { role = "adapter", path = "crates/game/src/production/played/shaft.rs" },
   { role = "adapter", path = "crates/game/src/production/played/shaft/composition.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/shaft_native/indexed.rs" },
@@ -656,6 +658,7 @@ targets = [
 id = "boss-ceres-ridley/GetawayBackdrop"
 targets = [
   { role = "model", path = "crates/clean/actors/src/bosses/ridley/getaway.rs" },
+  { role = "model", path = "crates/clean/actors/src/population/roster.rs" },
   { role = "adapter", path = "crates/game/src/production/played/station.rs" },
   { role = "adapter", path = "crates/game/src/production/ridley.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/ridley/retreat.rs" },
@@ -972,6 +975,7 @@ targets = [
 id = "boss-ceres-ridley/WarningEnds"
 targets = [
   { role = "model", path = "crates/clean/actors/src/warning.rs" },
+  { role = "model", path = "crates/clean/actors/src/population.rs" },
   { role = "adapter", path = "crates/game/src/production/played/station.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/warning.rs" },
 ]
@@ -991,6 +995,7 @@ targets = [
 id = "boss-ceres-ridley/OverlayRumbles"
 targets = [
   { role = "model", path = "crates/clean/actors/src/shaft/overlay.rs" },
+  { role = "model", path = "crates/clean/actors/src/population.rs" },
   { role = "adapter", path = "crates/game/src/production/played/shaft.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/shaft_native/effects.rs" },
 ]

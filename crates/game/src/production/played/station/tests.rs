@@ -31,10 +31,9 @@ fn flying(phase: FlightPhase, position: Pair<i16>, speed: Pair<i16>) -> CeresRid
 
 fn his_room(ridley: CeresRidley, energy: u16, doors: Vec<CeresDoor>) -> State {
     let mut room = state(doors);
-    room.station.ridley = Some(ridley);
     crate::production::played::tests::set_station_head(
         &mut room.station.actors,
-        actors::population::roster::HeadActor::Ridley,
+        actors::population::roster::HeadActor::Ridley(ridley),
     );
     room.health.energy.whole = types::WholeEnergy::new(energy).unwrap();
     room
@@ -72,14 +71,14 @@ fn her_energy_as_the_frame_starts_reaches_his_hover() {
     );
     let mut room = his_room(hovering, 29, Vec::new());
     play(&mut room, types::Buttons::default(), Stage::Calm).unwrap();
-    let retreating = room.station.ridley.unwrap();
+    let retreating = room.station.actors.ridley().unwrap();
     assert_eq!(retreating.phase, RidleyPhase::Retreating);
     assert_ne!(retreating.speed, hovering.speed);
 
     let mut room = his_room(hovering, 30, Vec::new());
     play(&mut room, types::Buttons::default(), Stage::Calm).unwrap();
     assert_eq!(
-        room.station.ridley.map(|ridley| ridley.phase),
+        room.station.actors.ridley().map(|ridley| ridley.phase),
         Some(hovering.phase)
     );
 }
@@ -88,7 +87,7 @@ fn her_energy_as_the_frame_starts_reaches_his_hover() {
 fn his_sideways_shake_reaches_the_rooms_quake() {
     let mut room = his_room(into_the_left_side(), 99, Vec::new());
     play(&mut room, types::Buttons::default(), Stage::Calm).unwrap();
-    let ridley = room.station.ridley.unwrap();
+    let ridley = room.station.actors.ridley().unwrap();
     assert_eq!(ridley.position.x, Wrapping(40));
     assert_eq!(ridley.speed.x, Wrapping(0));
     let shake = room.quake.shake.expect("his shake runs");
@@ -114,16 +113,7 @@ fn a_locked_player_has_no_movement_receipt_but_the_population_runs_once() {
         99,
         vec![far_door()],
     );
-    let mut shaft = super::shaft::EscapeShaft::place(
-        &room.passage.room.entry.view,
-        actors::shaft::overlay::ShaftOverlay {
-            clock: actors::clock::ActorClock::PLACED,
-            anchor: far_door().position,
-            phase: actors::shaft::overlay::ShaftOverlayPhase::Hidden,
-        },
-        Vec::new(),
-    )
-    .unwrap();
+    let mut shaft = super::shaft::EscapeShaft::place(&room.passage.room.entry.view).unwrap();
     shaft.locked = ElevatorAtStart::Locked;
     room.station.escape_shaft = Some(shaft);
     let position = room.samus.movement.position;
@@ -165,10 +155,7 @@ fn the_shaft_door_reads_the_overlay_bursts_draw() {
     room.station.stage = Stage::Escape;
     crate::production::played::tests::set_station_head(
         &mut room.station.actors,
-        actors::population::roster::HeadActor::Overlay,
-    );
-    room.station.escape_shaft = Some(super::shaft::EscapeShaft {
-        overlay: ShaftOverlay {
+        actors::population::roster::HeadActor::Overlay(ShaftOverlay {
             clock: actors::clock::ActorClock::PLACED,
             anchor: door.position,
             phase: ShaftOverlayPhase::Rumbling {
@@ -176,7 +163,9 @@ fn the_shaft_door_reads_the_overlay_bursts_draw() {
                 wait: BurstWait::ZERO,
                 point: BurstPoint::First,
             },
-        },
+        }),
+    );
+    room.station.escape_shaft = Some(super::shaft::EscapeShaft {
         rotation: ShaftRotation {
             mode: ShaftRotationMode::Still,
             next: 34,
@@ -187,7 +176,6 @@ fn the_shaft_door_reads_the_overlay_bursts_draw() {
                 matrix: [256, 0, 0, 256],
             },
         },
-        vents: Vec::new(),
         effects: super::shaft::ShaftEffects::default(),
         locked: actors::shaft::picture::ElevatorAtStart::Unlocked,
     });

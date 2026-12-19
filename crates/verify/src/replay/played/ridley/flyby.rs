@@ -59,7 +59,8 @@ impl Drawing {
         effects: GetawayEffects,
     ) -> Result<Vec<Observation>, Outcome> {
         let bad = || data_failure(None, "Ridley flyby publication");
-        let RidleyPhase::Getaway(state) = room.station.ridley.ok_or_else(bad)?.phase else {
+        let RidleyPhase::Getaway(state) = room.station.actors.last_ridley().ok_or_else(bad)?.phase
+        else {
             return Err(bad());
         };
         let mut fields = native::owned(owned(state));
@@ -106,7 +107,9 @@ impl Drawing {
 
     pub(crate) fn origin(&self, room: &played::State) -> Result<Vec<Observation>, Outcome> {
         let mut fields = self.published()?;
-        if let Some(RidleyPhase::Getaway(state)) = room.station.ridley.map(|ridley| ridley.phase) {
+        if let Some(RidleyPhase::Getaway(state)) =
+            room.station.actors.last_ridley().map(|ridley| ridley.phase)
+        {
             fields.extend(native::owned(owned(state)));
         }
         Ok(fields)

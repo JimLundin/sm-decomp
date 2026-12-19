@@ -351,7 +351,8 @@ fn tail_held(run: &Run<'_>, retreat: TailCoverage) -> Result<Vec<Observation>, O
         .view()?
         .state
         .station
-        .ridley
+        .actors
+        .last_ridley()
         .and_then(|ridley| ridley.flight_tail)
     {
         held.extend(ridley::places(&tail.places()));

@@ -1,7 +1,7 @@
 mod angle;
 pub mod art;
 pub mod baby;
-mod colours;
+pub mod colours;
 pub mod fight;
 pub mod flight;
 pub mod flyby;

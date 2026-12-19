@@ -2509,18 +2509,12 @@ order. Left to others: which frames the actors run and where those frames fall a
 work (the frame's order and the door passage); what each actor's own turn does (§§2 to 20); how
 the quake counts its frames down (R3); what the next room places (R2).
 
-**Who runs the turns.** This domain orders the station's actors for this part: the turn order,
-the one hit, the solid boxes, the walls joining and the actors leaving and arriving are stated
-here, not by the enemy framework (C1) (§5). The station runs each door's turn itself, by parts 1
-and 3. Every other actor's turn is handed to it as a result: the caller runs that actor's own
-entries and gives what they return (22.2), and the station places the result among the turns.
-
-**Turns that read nothing from another actor.** Ridley's turn, the warning's, the overlay's and
-a vent's read only their own state and what the frame gives every actor alike (her as the frame
-starts, the camera, the frame's random number). Their own entries decide them, and this part
-reads their results. A door's turn reads the shake's frames left, the random number, the stage
-and whether Ridley is beaten as earlier actors leave them, so a vector states each door in full,
-in part 1's form.
+**Who runs the turns.** The station visits the occupied slots in order. Each occupant
+leaves one `ActorTurn`. The first touch, solid boxes, walls joining and room replacement
+follow this part's rules. The caller supplies Ridley's or the warning's result from its
+own entry. The station runs the overlay, lights, vents and doors from the actors held in
+the slots. Each door reads the shake, random number, stage and defeat as the earlier
+actors left them, so a vector states each door in full, in part 1's form.
 
 **Actor-slot rows.** This family uses [actor slots](actor-slots.md#ceres-station-actors) for room
 replacement and ordered turns. A room load places the supplied population in order in adjacent
@@ -2530,7 +2524,7 @@ slots starting at 0. Each actor is identified by its slot ordinal.
 
 | Quantity | Type and units | Read by |
 | --- | --- | --- |
-| the room's actors | `StationActors`, the occupied actor slots in ascending order. Each is one of `Ridley` (§§12 to 17), `Warning` (part 4c-4), `Overlay` (§§9 and 18), `Door` (§1, the walls included) or `Vent` (§16, §20). At most one `Ridley`, `Warning` or `Overlay`, and only at the head | `ActorsTakeTurns`, `WallsJoin`, `ActorsLeave`, `ActorsArrive` |
+| the room's actors | `StationActors`, the occupied actor slots in ascending order. Only the first slot can hold `Ridley` (§§12 to 17), `Warning` (part 4c-4), `Lights` or `Overlay` (§§9 and 18). Ordinary actors are `Door` (§1, the walls included), `Vent` and `MountedVent` (§16, §20) | `ActorsTakeTurns`, `WallsJoin`, `ActorsLeave`, `ActorsArrive` |
 
 A caller can construct the dense population with actors in the states their entries allow, and
 read the occupied slots back. [The Ceres slot row](actor-slots.md#ceres-station-actors)
@@ -2545,8 +2539,8 @@ states population admission and the capacity bound.
 | the stage and Ridley beaten | `Stage` and `bool`, as the frame starts (P1) | `StageAsLeft` |
 | her as the frame starts | her position, body and protection (§14.3), or none during a door's passage | `FirstTouchWins` |
 | his getaway | his state as the frame starts: whether he is `WarningReady` (§15, part 4c-3's table) | `WarningTakesHisPlace` |
-| his turn | `RidleyTurn`, for Ridley at the head: none, or any of the shake he starts (`Flies`), his tail's touch on her with its side and push (`TailHits`), the stage his getaway sets (`GetawayPass`), the walls placed as his coast ends (`GetawayBackdrop`), the colour sets he shows (`BabyCries`, `EyeFadesIn`, `BodyFadesIn`, `GetawayBackdrop`), and a flyby turn's push, shake and picture colours (`GetawayPass`, `GetawayPicture`) | `ShakesInOrder`, `StageAsLeft`, `FirstTouchWins`, `WallsJoin`, `ColoursTogether`, `FlybyEffects` |
-| the warning's turn | `WarningTurn`: whether it starts the escape (`WarningEnds`), and the glow's colours if it shows them (`WarningGlow`) | `StageAsLeft`, `ColoursTogether` |
+| his turn | `ActorTurn` for Ridley at the head gives none, or any of the shake he starts (`Flies`), his tail's touch on her with its side and push (`TailHits`), the stage his getaway sets (`GetawayPass`), the walls placed as his coast ends (`GetawayBackdrop`), the colour sets he shows (`BabyCries`, `EyeFadesIn`, `BodyFadesIn`, `GetawayBackdrop`), and a flyby turn's push, shake and picture colours (`GetawayPass`, `GetawayPicture`) | `ShakesInOrder`, `StageAsLeft`, `FirstTouchWins`, `WallsJoin`, `ColoursTogether`, `FlybyEffects` |
+| the warning's turn | `ActorTurn` for the warning gives whether it starts the escape (`WarningEnds`), and the glow's colours if it shows them (`WarningGlow`) | `StageAsLeft`, `ColoursTogether` |
 | the overlay's turn | `OverlayTurn`: whether it draws for a burst (`OverlayRumbles`), and the beacon's colour set if it shows one (`BeaconCycles`). The burst reads the number the frame's draw returns, the next after the frame's number; the station makes that draw, once (`BurstDrawsFirst`), and the caller doesn't advance the sequence for it | `BurstDrawsFirst`, `ColoursTogether` |
 | a vent's turn | `VentTurn`, per vent: optional puff touch with side and push (`PuffTouches`); a mounted vent also reports `MountedVentParticipation` | `FirstTouchWins`, output |
 | the next room's actors | a `StationActors` list, during a door's passage, on the passage's one load, as the loader gives the next room's population (world-room-loader's `RoomLoadPlacesActors`): the actors the family's answer to the next room's population places, in the population's order, with the stage Ridley's placing sets when it places him (`RidleyPlaced`). They are `actors`' own State (§22.5's `PopulationPlaced`), not a list a caller assembles; part 6's vectors state them as that answer leaves them | `ActorsLeave`, `ActorsArrive` |

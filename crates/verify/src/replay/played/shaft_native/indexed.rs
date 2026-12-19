@@ -13,7 +13,7 @@ use crate::replay::{
     result::Outcome,
     runner,
 };
-use game::production::played::{room_video::RoomVideo, shaft::EscapeShaft};
+use game::production::played::{room_video::RoomVideo, station};
 
 fn c1_field(field: &Observation) -> bool {
     field.field.starts_with("shaft-effects.slot-") || field.field.starts_with("shaft-actors.clock.")
@@ -234,7 +234,7 @@ pub(crate) fn restore<'a>(run: &Run<'a>, cut: u64) -> Result<Run<'a>, Outcome> {
 }
 
 fn check_hall_publication(
-    (before, prior_shaft): (&RoomVideo, Option<&EscapeShaft>),
+    (before, previous_station): (&RoomVideo, &station::State),
     after: &Run<'_>,
     cut: u64,
     writer: Option<&Picture>,
@@ -261,19 +261,17 @@ fn check_hall_publication(
             "shaft-picture.publish-held-batch",
             batch.oam == published.oam,
         )?;
-        let prior =
-            prior_shaft.ok_or_else(|| data_failure(Some(cut), "shaft publication owners"))?;
-        let continued = after
-            .view()?
-            .state
-            .station
-            .escape_shaft
-            .as_ref()
-            .ok_or_else(|| data_failure(Some(cut), "shaft publication owners"))?;
+        let current_station = &after.view()?.state.station;
+        let (Some(prior), Some(continued)) = (
+            &previous_station.escape_shaft,
+            &current_station.escape_shaft,
+        ) else {
+            return Err(data_failure(Some(cut), "shaft publication owners"));
+        };
         held!(
             cut,
             "shaft-picture.hold-actor-clocks",
-            super::clocks(prior).eq(super::clocks(continued)),
+            super::clocks(&previous_station.actors).eq(super::clocks(&current_station.actors)),
         )?;
         held!(
             cut,
@@ -310,10 +308,7 @@ pub(crate) fn run(
         };
         let selected = Selection::at(run.witnesses, &turn)?;
         check_hall_publication(
-            (
-                restored.view()?.video,
-                restored.view()?.state.station.escape_shaft.as_ref(),
-            ),
+            (restored.view()?.video, &restored.view()?.state.station),
             run,
             cut,
             selected.writer,
@@ -342,7 +337,7 @@ pub(crate) fn run(
         let replayed = turn.fields(restored);
         if replayed.as_ref() != Ok(&matched)
             || restored.view()?.video != run.view()?.video
-            || restored.view()?.state.station.escape_shaft != run.view()?.state.station.escape_shaft
+            || restored.view()?.state.station != run.view()?.state.station
         {
             return Err(Outcome::CheckpointFailure { cut: prior });
         }

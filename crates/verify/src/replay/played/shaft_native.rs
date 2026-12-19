@@ -7,6 +7,7 @@ use super::Frame;
 #[cfg(test)]
 use super::{Sources, open_rows, read_lock};
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
+use actors::population::roster::StationActors;
 use actors::shaft::overlay::{BurstPoint, ShaftOverlayPhase};
 use actors::shaft::rotation::TiltDirection;
 use game::production::played::{Outputs, State};
@@ -262,7 +263,11 @@ pub(crate) fn actual(
     let Some(shaft) = &state.station.escape_shaft else {
         return Ok(Vec::new());
     };
-    let overlay = match shaft.overlay.phase {
+    let actors = &state.station.actors;
+    let head = actors
+        .overlay()
+        .ok_or_else(|| data_failure(None, "shaft overlay slot"))?;
+    let overlay = match head.phase {
         ShaftOverlayPhase::Opening => Overlay::Opening,
         ShaftOverlayPhase::Hidden => Overlay::Hidden,
         ShaftOverlayPhase::Rumbling {
@@ -290,11 +295,8 @@ pub(crate) fn actual(
             hold: rotation.hold,
             matrix: rotation.view.matrix,
         },
-        state
-            .station
-            .actors
-            .vent_slots()
-            .zip(&shaft.vents)
+        actors
+            .mounted_vents()
             .map(|(slot, vent)| (u16::from(slot.ordinal()), vent.offset.0.x, vent.offset.0.y)),
         Events {
             placement: if matches!(outputs, Some(out) if out.station.shaft_overlay_placement.is_some())
@@ -321,20 +323,22 @@ pub(crate) fn actual(
         outputs.and_then(|out| out.station.shaft_actors),
     )?);
     observations.extend(effect_pool::actual(shaft.effects.slots()));
-    let slots =
-        core::iter::once(0).chain(state.station.actors.vent_slots().map(|slot| slot.index()));
-    observations.extend(
-        slots
-            .zip(clocks(shaft))
-            .map(|(slot, actor)| clock(slot, actor.count, actor.shake)),
-    );
+    observations.extend(clocks(actors).map(|(slot, actor)| clock(slot, actor.count, actor.shake)));
     Ok(observations)
 }
 
 pub(super) fn clocks(
-    shaft: &game::production::played::shaft::EscapeShaft,
-) -> impl Iterator<Item = actors::clock::ActorClock> {
-    core::iter::once(shaft.overlay.clock).chain(shaft.vents.iter().map(|vent| vent.clock))
+    actors: &StationActors,
+) -> impl Iterator<Item = (usize, actors::clock::ActorClock)> {
+    actors
+        .overlay()
+        .map(|head| (0, head.clock))
+        .into_iter()
+        .chain(
+            actors
+                .mounted_vents()
+                .map(|(slot, vent)| (slot.index(), vent.clock)),
+        )
 }
 
 fn clock(slot: usize, count: u16, shake: u16) -> Observation {
@@ -401,19 +405,19 @@ fn check_placement(
     for _ in 0..reply.draws {
         shared_random::advance_random(&mut placed_random);
     }
-    let mut mounted = Vec::new();
-    let mut anchor = None;
-    for placed in &placing.placed {
-        match placed {
-            actors::population::placing::PlacedActor::MountedVent(vent) => mounted.push(vent.vent),
-            actors::population::placing::PlacedActor::Overlay(placement) => {
-                anchor = Some(placement.overlay.anchor);
-            }
-            actors::population::placing::PlacedActor::Door(_)
-            | actors::population::placing::PlacedActor::Vent(_)
-            | actors::population::placing::PlacedActor::Ridley(_) => {}
-        }
-    }
+    let mounted: Vec<_> = placing
+        .actors
+        .mounted_vents()
+        .map(|(_, vent)| vent.vent)
+        .collect();
+    let anchor = placing.actors.overlay().map(|head| head.anchor);
+    assert!(
+        placing
+            .actors
+            .mounted_vents()
+            .map(|(slot, _)| u16::from(slot.ordinal()))
+            .eq(native_slots.iter().copied())
+    );
     assert_eq!(mounted, vents);
     for (&slot, vent) in native_slots.iter().zip(&mounted) {
         use crate::source::{ENEMY_DATA, ENEMY_PARAMETER_1};

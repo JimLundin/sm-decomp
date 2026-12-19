@@ -75,7 +75,7 @@ impl State {
                 actors::population::stage::Stage::Calm,
             ),
         )?;
-        let placed = super::passage::Placed::build(started.placing, &started.room.entry.view)?;
+        let placed = started.placing;
         let samus = fresh(whole(start.place), start.facing, energy);
         started.room.entry.view.hud = crate::state::video::BgMode::TILED;
         let mut room_video = super::room_video::RoomVideo::default();
@@ -111,11 +111,8 @@ impl State {
                 station: super::station::State {
                     actors: placed.actors,
                     supplementary: placed.supplementary,
-                    vents: placed.vents,
                     pad_and_cover: crate::production::shaft::GONE,
                     escape_shaft: None,
-                    ridley: None,
-                    warning: None,
                     stage: actors::population::stage::Stage::Calm,
                 },
                 quake,

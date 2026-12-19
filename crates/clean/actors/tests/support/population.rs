@@ -1,9 +1,8 @@
 use crate::support::source::Source;
 use crate::{ActorName, actor_names};
-use actors::population::placing::{
-    PaletteOwners, PlacedActor, PopulationColourSets, RidleyRoomColours,
-};
-use actors::population::roster::StationProgress;
+use actors::colour::PaletteOwners;
+use actors::population::placing::{PopulationColourSets, PopulationPlacement, RidleyRoomColours};
+use actors::population::roster::{HeadActor, RoomActor, StationActor, StationProgress};
 use actors::population::stage::{ColourSet, Stage};
 use actors::vent::VentMount;
 use actors::vent::puff::VentFacing;
@@ -218,9 +217,9 @@ fn name_of(debug: &str) -> String {
         .to_owned()
 }
 
-fn placed_row(actor: &PlacedActor) -> PlacedRow {
+fn placed_row(actor: &StationActor, placement: &PopulationPlacement) -> PlacedRow {
     match actor {
-        PlacedActor::Door(door) => {
+        StationActor::Room(RoomActor::Door(door)) => {
             let wait = if let actors::door::phase::Phase::Placed { wait } = door.phase {
                 Some(wait.get())
             } else {
@@ -235,23 +234,47 @@ fn placed_row(actor: &PlacedActor) -> PlacedRow {
                 upload: None,
             }
         }
-        PlacedActor::Vent(vent) => vent_row(*vent, RecordedFlag::Clear),
-        PlacedActor::MountedVent(mounted) => vent_row(mounted.vent, RecordedFlag::Set),
-        PlacedActor::Overlay(overlay) => PlacedRow {
-            actor: "Overlay".to_owned(),
-            facing: None,
-            phase: name_of(&format!("{:?}", overlay.overlay.phase)),
-            wait: None,
-            mounted: None,
-            upload: Some(true),
-        },
-        PlacedActor::Ridley(placing) => PlacedRow {
-            actor: "Ridley".to_owned(),
-            facing: None,
-            phase: name_of(&format!("{:?}", placing.ridley.phase)),
-            wait: None,
-            mounted: None,
-            upload: None,
+        StationActor::Room(RoomActor::Vent(vent)) => vent_row(*vent, RecordedFlag::Clear),
+        StationActor::Room(RoomActor::MountedVent(mounted)) => {
+            vent_row(mounted.vent, RecordedFlag::Set)
+        }
+        StationActor::Head(head) => match **head {
+            HeadActor::Lights | HeadActor::Overlay(_) => {
+                let shaft = placement
+                    .shaft_placement
+                    .expect("shaft placement gives upload evidence");
+                let actors::shaft::overlay::OverlaySpriteUpload = shaft.upload;
+                if let HeadActor::Overlay(overlay) = **head {
+                    assert_eq!(shaft.overlay, overlay);
+                }
+                PlacedRow {
+                    actor: "Overlay".to_owned(),
+                    facing: None,
+                    phase: name_of(&format!("{:?}", shaft.overlay.phase)),
+                    wait: None,
+                    mounted: None,
+                    upload: Some(true),
+                }
+            }
+            HeadActor::Ridley(ridley) => {
+                assert_eq!(
+                    placement
+                        .ridley
+                        .as_ref()
+                        .expect("Ridley placement evidence")
+                        .ridley,
+                    ridley
+                );
+                PlacedRow {
+                    actor: "Ridley".to_owned(),
+                    facing: None,
+                    phase: name_of(&format!("{:?}", ridley.phase)),
+                    wait: None,
+                    mounted: None,
+                    upload: None,
+                }
+            }
+            HeadActor::Warning { .. } => panic!("placement cannot produce an active warning"),
         },
     }
 }
@@ -313,7 +336,11 @@ impl PopulationVector {
         let unsupported = placing.is_none();
         let (placed, stage, draws, held, colours) = match placing {
             Some((placement, reply)) => (
-                placement.placed.iter().map(placed_row).collect::<Vec<_>>(),
+                placement
+                    .actors
+                    .occupied()
+                    .map(|(_, actor)| placed_row(actor, &placement))
+                    .collect::<Vec<_>>(),
                 placement.station.stage,
                 reply.draws,
                 actor_names(&placement.actors),
