@@ -2,25 +2,16 @@ use crate::audio::{Content, EffectVoiceId, SoundGroup, State};
 use crate::sender::{self, Offer};
 use crate::{effects, music};
 use std::collections::BTreeSet;
-const MOST_TURNS: u8 = 2;
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TurnCount(u8);
+use types::{bounded::Bounded, bounded_quantity};
+
+bounded_quantity! {
+    pub struct TurnCount(Bounded<u8, 0, 2>) as u8;
+}
+
 impl TurnCount {
-    pub const ZERO: Self = Self(0);
-    pub const ONE: Self = Self(1);
-    pub const TWO: Self = Self(MOST_TURNS);
-    #[must_use]
-    pub const fn new(turns: u8) -> Option<Self> {
-        if turns <= MOST_TURNS {
-            Some(Self(turns))
-        } else {
-            None
-        }
-    }
-    #[must_use]
-    pub const fn get(self) -> u8 {
-        self.0
-    }
+    pub const ZERO: Self = Self(Bounded::LOWEST);
+    pub const ONE: Self = Self(Bounded::constant::<1>());
+    pub const TWO: Self = Self(Bounded::HIGHEST);
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EffectCadence {
