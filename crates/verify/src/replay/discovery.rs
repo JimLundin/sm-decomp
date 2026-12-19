@@ -111,6 +111,16 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
             Ok(())
         },
     )?;
+    admit_cuts(scene, window.cuts, inputs, expected)
+}
+
+pub(super) fn admit_cuts(
+    scene: Discovery,
+    cuts: std::ops::RangeInclusive<u64>,
+    inputs: Vec<Frame>,
+    expected: Vec<ExpectedCut>,
+) -> Result<readers::AdmittedCase, Outcome> {
+    let first = *cuts.start();
     let production = Production::admit_scene(
         ModeState::Intro(IntroState::Discovery(Box::new(DiscoveryState::dormant()))),
         SceneContent::Discovery(Box::new(scene)),
@@ -122,7 +132,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
         inputs: readers::InputReader::Discovery(CutTape::new(first, inputs)),
         expected: readers::ExpectedReader::RecordedCuts(CutTape::new(first, expected)),
         actual: readers::ActualReader::Discovery,
-        schedule: window.cuts.collect(),
+        schedule: cuts.collect(),
     })
 }
 
