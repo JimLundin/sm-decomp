@@ -1277,7 +1277,8 @@ fn ridley_doorway_publishes_the_selected_enemy_sheets() {
     let same = published.memory.vram[0x6d00..] == current.vram[0x6d00..];
     assert!(same, "the doorway publishes both sheets");
 
-    let restored: Box<Video> = canonical::from_bytes(&canonical::to_bytes(published)).unwrap();
+    let restored: Box<Video> =
+        canonical::from_bytes(&canonical::try_to_bytes(published).unwrap()).unwrap();
     let same = restored.as_ref() == published.as_ref();
     assert!(same, "the physical video checkpoint preserves both sheets");
     run.room_video.video = restored;
@@ -1319,7 +1320,8 @@ fn warning_object_upload_restores_the_live_video() {
     let same = published.memory.vram[0x7e00..0x7f00] == previous.vram[0x7e00..0x7f00];
     assert!(same, "the first warning sheet reaches carried VRAM");
     let mut restored = run.clone();
-    restored.room_video.video = canonical::from_bytes(&canonical::to_bytes(published)).unwrap();
+    restored.room_video.video =
+        canonical::from_bytes(&canonical::try_to_bytes(published).unwrap()).unwrap();
     let controller = seed_controller(&previous).unwrap();
     for run in [&mut run, &mut restored] {
         assert_eq!(

@@ -6,10 +6,6 @@ use serde::de::DeserializeOwned;
 mod decode;
 mod encode;
 
-pub fn to_bytes<T: Serialize>(value: &T) -> Vec<u8> {
-    try_to_bytes(value).unwrap_or_default()
-}
-
 pub fn try_to_bytes<T: Serialize + ?Sized>(value: &T) -> Result<Vec<u8>, EncodeError> {
     encode::to_bytes(value, encode::Format::Checkpoint).map_err(EncodeError)
 }

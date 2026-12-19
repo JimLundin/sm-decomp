@@ -190,8 +190,8 @@ fn tile_and_slope_encodings_preserve_boolean_fields() {
             x_flip: set.into(),
             y_flip: (!set).into(),
         };
-        let old_tile = canonical::to_bytes(&(3_u16, set, !set));
-        assert_eq!(canonical::to_bytes(&tile), old_tile);
+        let old_tile = canonical::try_to_bytes(&(3_u16, set, !set)).unwrap();
+        assert_eq!(canonical::try_to_bytes(&tile).unwrap(), old_tile);
         assert_eq!(canonical::from_bytes(&old_tile), Ok(tile));
 
         let slope = Slope {
@@ -200,8 +200,8 @@ fn tile_and_slope_encodings_preserve_boolean_fields() {
             x_flip: (!set).into(),
             y_flip: set.into(),
         };
-        let old_slope = canonical::to_bytes(&(400_u16, set, !set, set));
-        assert_eq!(canonical::to_bytes(&slope), old_slope);
+        let old_slope = canonical::try_to_bytes(&(400_u16, set, !set, set)).unwrap();
+        assert_eq!(canonical::try_to_bytes(&slope).unwrap(), old_slope);
         assert_eq!(canonical::from_bytes(&old_slope), Ok(slope));
     }
 }

@@ -124,8 +124,9 @@ mod tests {
             byte: 1,
         };
         let aliases = CueAliases::from([(cue_name(CueId::Land).to_owned(), alias)]);
-        let decoded =
-            canonical::from_bytes::<BTreeMap<String, CueAlias>>(&canonical::to_bytes(&aliases));
+        let decoded = canonical::from_bytes::<BTreeMap<String, CueAlias>>(
+            &canonical::try_to_bytes(&aliases).unwrap(),
+        );
         assert_eq!(
             decoded.unwrap(),
             BTreeMap::from([("Land".to_owned(), alias)])

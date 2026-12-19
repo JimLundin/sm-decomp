@@ -7,11 +7,10 @@ use crate::digest::Digest;
 pub struct ContentFingerprint(pub u64);
 
 impl ContentFingerprint {
-    #[must_use]
-    pub fn of<T: serde::Serialize>(content: &T) -> Self {
+    pub fn of<T: Serialize + ?Sized>(content: &T) -> Result<Self, canonical::EncodeError> {
         let mut digest = Digest::default();
-        digest.write(&canonical::to_bytes(content));
-        Self(digest.finish())
+        digest.write(&canonical::try_to_bytes(content)?);
+        Ok(Self(digest.finish()))
     }
 }
 

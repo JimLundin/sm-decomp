@@ -181,12 +181,12 @@ fn restore_effects<'a>(run: &super::super::Run<'a>, cut: u64) -> super::super::R
         shaft.effects.slots().places().iter().any(Option::is_some),
         "occupied checkpoint at {cut}"
     );
-    let bytes = canonical::to_bytes(&shaft.effects);
+    let bytes = canonical::try_to_bytes(&shaft.effects).unwrap();
     let mut continuation = run.clone();
     let restored = continuation.state.station.escape_shaft.as_mut().unwrap();
     restored.effects = game::production::played::shaft::ShaftEffects::default();
     restored.actor_clocks =
-        canonical::from_bytes(&canonical::to_bytes(&shaft.actor_clocks)).unwrap();
+        canonical::from_bytes(&canonical::try_to_bytes(&shaft.actor_clocks).unwrap()).unwrap();
     let picture = || Picture {
         hold: NonZeroU16::MIN,
         sprites: Spritemap::default(),
@@ -194,7 +194,8 @@ fn restore_effects<'a>(run: &super::super::Run<'a>, cut: u64) -> super::super::R
     let foreign = BurstArt::new(ShaftBurst {
         smoke: core::array::from_fn(|_| picture()),
         small_explosion: core::array::from_fn(|_| picture()),
-    });
+    })
+    .unwrap();
     for rejected in [None, Some(&foreign)] {
         assert_eq!(
             restored.restore_effects(&bytes, rejected),
@@ -208,7 +209,7 @@ fn restore_effects<'a>(run: &super::super::Run<'a>, cut: u64) -> super::super::R
         .unwrap();
     assert_eq!(restored.effects, shaft.effects, "restored pool at {cut}");
     let video = &mut continuation.room_video.video;
-    *video = canonical::from_bytes(&canonical::to_bytes(video)).unwrap();
+    *video = canonical::from_bytes(&canonical::try_to_bytes(video).unwrap()).unwrap();
     if cut == 241 {
         assert!(
             video.batch.sprites.0 != 0,

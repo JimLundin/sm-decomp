@@ -206,12 +206,12 @@ fn advance_movement(
         })
 }
 
-fn movement_state_fields(state: &player::movement::Samus) -> Vec<Observation> {
+fn movement_state_fields(state: &player::movement::Samus) -> Result<Vec<Observation>, Outcome> {
     use types::Parts;
 
-    Vec::from([
-        movement::landing_pose(state.pose),
-        movement::movement_pose(state.pose),
+    Ok(Vec::from([
+        movement::landing_pose(state.pose)?,
+        movement::movement_pose(state.pose)?,
         movement::jump_part(state.jump_held),
         Observation::quantity("movement.base-speed", i64::from(state.run.speed.0)),
         Observation::quantity("movement.position.x", i64::from(state.position.x.0)),
@@ -220,7 +220,7 @@ fn movement_state_fields(state: &player::movement::Samus) -> Vec<Observation> {
             "movement.vertical_speed",
             i64::from(state.vertical.speed.size().0),
         ),
-    ])
+    ]))
 }
 
 fn movement_actual(
@@ -231,7 +231,7 @@ fn movement_actual(
     let Some(state) = production.world().movement.as_ref() else {
         return Err(data_failure(Some(cut), "movement owned scope"));
     };
-    let mut actual = movement_state_fields(state);
+    let mut actual = movement_state_fields(state)?;
     actual.extend(outputs.travelled.iter().map(|(direction, travel)| {
         Observation::quantity(movement::travel_field(direction), i64::from(travel.0.0))
     }));
@@ -390,7 +390,7 @@ fn movement_null(production: &Production) -> Result<Vec<Observation>, Outcome> {
     let Some(state) = production.world().movement.as_ref() else {
         return Err(data_failure(None, "movement null scope"));
     };
-    let mut null = movement_state_fields(state);
+    let mut null = movement_state_fields(state)?;
     null.extend(movement::TRAVELS.map(|field| Observation::quantity(field, 0)));
     null.push(Observation::quantity("movement.landing.floor", 0));
     null.push(Observation::quantity("movement.wall_test", 0));

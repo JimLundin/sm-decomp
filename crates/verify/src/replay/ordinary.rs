@@ -1,4 +1,4 @@
-use super::compare::{Observation, framed};
+use super::compare::Observation;
 use super::{appearance, camera, data_failure, movement, result::Outcome};
 use game::production::played::{CameraFrame, Inputs};
 use serde::Deserialize;
@@ -190,45 +190,49 @@ struct OrdinaryMovement {
     knockback: player::movement::Knockback,
 }
 
-pub(crate) fn state_observation(state: &player::movement::Samus) -> Observation {
-    let bytes = if state.getaway == player::movement::Getaway::Idle
-        && state.getaway_release_speed.is_none()
-    {
-        framed(&OrdinaryMovement {
-            position: state.position,
-            run: state.run,
-            vertical: state.vertical,
-            pose: state.pose,
-            choices: state.choices.into(),
-            seat: state.seat,
-            jump_held: state.jump_held,
-            knockback: state.knockback,
-        })
+pub(crate) fn state_observation(
+    field: &str,
+    state: &player::movement::Samus,
+) -> Result<Observation, Outcome> {
+    if state.getaway == player::movement::Getaway::Idle && state.getaway_release_speed.is_none() {
+        Observation::encoded(
+            field,
+            &OrdinaryMovement {
+                position: state.position,
+                run: state.run,
+                vertical: state.vertical,
+                pose: state.pose,
+                choices: state.choices.into(),
+                seat: state.seat,
+                jump_held: state.jump_held,
+                knockback: state.knockback,
+            },
+        )
     } else {
-        framed(state)
-    };
-    Observation {
-        field: "movement.state.complete".into(),
-        bytes,
+        Observation::encoded(field, state)
     }
 }
 
-pub(crate) fn playing_observation(figure: player::appearance::Figure) -> Observation {
-    Observation {
-        field: "appearance.playing".into(),
-        bytes: framed(&figure),
-    }
+const COMPLETE_MOVEMENT: &str = "movement.state.complete";
+
+pub(crate) fn playing_observation(
+    figure: player::appearance::Figure,
+) -> Result<Observation, Outcome> {
+    Observation::encoded("appearance.playing", &figure)
 }
 
 pub(crate) fn expected(
     bytes: &[u8],
     content: &appearance::Content,
 ) -> Result<Vec<Observation>, Outcome> {
-    let mut fields = Vec::from([state_observation(&movement::seed(bytes)?)]);
+    let mut fields = Vec::from([state_observation(
+        COMPLETE_MOVEMENT,
+        &movement::seed(bytes)?,
+    )?]);
     fields.extend(movement::expected(bytes, &movement::POSITION)?);
     let (state, playing) = appearance::running_animation(bytes, content)?;
     fields.extend(appearance::initial(state, content));
-    fields.push(playing_observation(playing));
+    fields.push(playing_observation(playing)?);
     fields.extend(camera::expected(bytes)?);
     fields.extend(movement::expected(bytes, &movement::TRAVELS)?);
     Ok(fields)
@@ -238,15 +242,15 @@ pub(crate) fn played_observations(
     state: &game::production::played::State,
     content: &appearance::Content,
     movement: Option<&player::movement::Outcome>,
-) -> Vec<Observation> {
+) -> Result<Vec<Observation>, Outcome> {
     let samus = &state.samus.movement;
     let mut fields = Vec::from([
-        state_observation(samus),
+        state_observation(COMPLETE_MOVEMENT, samus)?,
         Observation::quantity("movement.position.x", i64::from(samus.position.x.0)),
         Observation::quantity("movement.position.y", i64::from(samus.position.y.0)),
     ]);
     fields.extend(appearance::actual(&state.samus.appearance, content));
-    fields.push(playing_observation(state.samus.figure));
+    fields.push(playing_observation(state.samus.figure)?);
     fields.extend(camera::initial(&state.camera));
     fields.extend(
         [
@@ -262,7 +266,7 @@ pub(crate) fn played_observations(
             )
         }),
     );
-    fields
+    Ok(fields)
 }
 
 fn travelled(

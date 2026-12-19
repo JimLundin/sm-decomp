@@ -5,7 +5,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 fn round_trips<T: Serialize + DeserializeOwned + PartialEq + Debug>(value: &T) {
-    let bytes = canonical::to_bytes(value);
+    let bytes = canonical::try_to_bytes(value).unwrap();
     assert_eq!(canonical::from_bytes::<T>(&bytes).as_ref(), Ok(value));
 }
 
@@ -107,7 +107,8 @@ fn held_clean_states_round_trip() {
 #[test]
 fn work_frames_past_the_last_frame_are_refused() {
     let past_the_slide =
-        canonical::to_bytes(&u8::try_from(rooms::doors::LAST_BEFORE_THE_SLIDE + 1).unwrap());
+        canonical::try_to_bytes(&u8::try_from(rooms::doors::LAST_BEFORE_THE_SLIDE + 1).unwrap())
+            .unwrap();
     assert!(
         canonical::from_bytes::<rooms::doors::WorkFrames<{ rooms::doors::LAST_BEFORE_THE_SLIDE }>>(
             &past_the_slide
@@ -130,14 +131,14 @@ fn departure_choices_keep_their_boolean_checkpoint_encoding() {
         ),
         (true, SubtitleChoice::WithJapanese, MapAvailability::Mapped),
     ] {
-        let bytes = canonical::to_bytes(&legacy);
+        let bytes = canonical::try_to_bytes(&legacy).unwrap();
         let subtitles = StoredSubtitles(subtitles);
-        assert_eq!(canonical::to_bytes(&subtitles), bytes);
+        assert_eq!(canonical::try_to_bytes(&subtitles).unwrap(), bytes);
         assert_eq!(
             canonical::from_bytes::<StoredSubtitles>(&bytes),
             Ok(subtitles)
         );
-        assert_eq!(canonical::to_bytes(&map), bytes);
+        assert_eq!(canonical::try_to_bytes(&map).unwrap(), bytes);
         assert_eq!(canonical::from_bytes::<MapAvailability>(&bytes), Ok(map));
     }
 }
@@ -158,7 +159,7 @@ fn departure_entry_door_keeps_the_prior_checkpoint_tags() {
         ),
         (DepartureState::dispatched(None), &[0, 0, 0, 1][..]),
     ] {
-        assert_eq!(canonical::to_bytes(&Saved(state)), bytes);
+        assert_eq!(canonical::try_to_bytes(&Saved(state)).unwrap(), bytes);
         assert_eq!(canonical::from_bytes::<Saved>(bytes), Ok(Saved(state)));
     }
 }

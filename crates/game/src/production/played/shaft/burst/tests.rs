@@ -17,7 +17,8 @@ fn the_pool_codec_retains_waiting_and_showing_slots_and_rejects_stale_frames() {
     let art = BurstArt::new(ShaftBurst {
         smoke: core::array::from_fn(|_| picture()),
         small_explosion: core::array::from_fn(|_| picture()),
-    });
+    })
+    .unwrap();
     let burst = Burst {
         kind: BurstKind::Smoke,
         centre: RoomPoint { x: 20, y: 30 },
@@ -39,13 +40,14 @@ fn the_pool_codec_retains_waiting_and_showing_slots_and_rejects_stale_frames() {
         },
     });
     saved.slots = places.into();
-    let legacy = canonical::to_bytes(&LegacyEffectSlots(places));
-    assert_eq!(canonical::to_bytes(&saved.slots), legacy);
+    let legacy = canonical::try_to_bytes(&LegacyEffectSlots(places)).unwrap();
+    assert_eq!(canonical::try_to_bytes(&saved.slots).unwrap(), legacy);
     assert_eq!(
         canonical::from_bytes::<EffectSlots>(&legacy),
         Ok(saved.slots.clone())
     );
-    let restored: ShaftEffects = canonical::from_bytes(&canonical::to_bytes(&saved)).unwrap();
+    let restored: ShaftEffects =
+        canonical::from_bytes(&canonical::try_to_bytes(&saved).unwrap()).unwrap();
     assert_eq!(restored, saved);
     assert_eq!(restored.validate(Some(&art)), Ok(()));
 

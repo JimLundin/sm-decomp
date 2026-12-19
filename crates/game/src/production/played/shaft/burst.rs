@@ -29,9 +29,11 @@ pub struct BurstArt {
     fingerprint: ContentFingerprint,
 }
 
+#[derive(Debug)]
+pub struct BurstArtEncoding;
+
 impl BurstArt {
-    #[must_use]
-    pub fn new(art: ShaftBurst) -> Self {
+    pub fn new(art: ShaftBurst) -> Result<Self, BurstArtEncoding> {
         let [smoke, smoke_rest @ ..] = &art.smoke;
         let [explosion, explosion_rest @ ..] = &art.small_explosion;
         let explosion_start = u16::try_from(art.smoke.len()).unwrap_or(u16::MAX);
@@ -39,12 +41,12 @@ impl BurstArt {
             BurstKind::Smoke => effect_clip(0, smoke, smoke_rest),
             BurstKind::SmallExplosion => effect_clip(explosion_start, explosion, explosion_rest),
         };
-        let fingerprint = fingerprint(&art);
-        Self {
+        let fingerprint = fingerprint(&art)?;
+        Ok(Self {
             art,
             clips,
             fingerprint,
-        }
+        })
     }
 
     pub fn draw(&self, batch: &mut NmiBatch, figure: FigureRequest) -> Result<(), Fault> {
@@ -89,15 +91,12 @@ fn effect_clip(mut next: u16, first: &Picture, rest: &[Picture]) -> EffectClip {
     EffectClip::showing(show(first), rest.iter().map(show))
 }
 
-fn fingerprint(art: &ShaftBurst) -> ContentFingerprint {
+fn fingerprint(art: &ShaftBurst) -> Result<ContentFingerprint, BurstArtEncoding> {
     let mut bytes = Vec::new();
     for picture in art.smoke.iter().chain(&art.small_explosion) {
         bytes.extend(picture.hold.get().to_le_bytes());
-        bytes.extend(
-            u64::try_from(picture.sprites.entries.len())
-                .unwrap_or(u64::MAX)
-                .to_le_bytes(),
-        );
+        let len = u64::try_from(picture.sprites.entries.len()).map_err(|_| BurstArtEncoding)?;
+        bytes.extend(len.to_le_bytes());
         for entry in &picture.sprites.entries {
             bytes.extend(entry.x.to_le_bytes());
             bytes.push(entry.y);
@@ -112,7 +111,7 @@ fn fingerprint(art: &ShaftBurst) -> ContentFingerprint {
             ]);
         }
     }
-    ContentFingerprint::of(&bytes)
+    ContentFingerprint::of(&bytes).map_err(|_| BurstArtEncoding)
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]

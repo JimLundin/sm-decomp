@@ -477,7 +477,7 @@ impl TerrainReplay {
             self.live_cut = Some(movement(rule.frame.unwrap(), &super::geometry(&self.room)));
         }
         if matches!(save, SaveCheck::Saved) {
-            self.checkpoint = Some(self.room.checkpoint());
+            self.checkpoint = Some(self.room.checkpoint().unwrap());
         }
     }
 

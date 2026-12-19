@@ -71,7 +71,7 @@ impl Expectations {
                 appearance: state.samus.appearance.animation,
                 playing: state.samus.figure,
                 camera: state.camera,
-            }));
+            })?);
         }
         Ok(fields)
     }
@@ -124,7 +124,7 @@ impl Expectations {
             appearance: state,
             playing,
             camera,
-        });
+        })?;
         Ok(Self { captured, carry })
     }
 
@@ -210,21 +210,18 @@ fn carry(
         playing,
         camera,
     }: CompletedOwners<'_>,
-) -> Vec<Observation> {
-    let movement = ordinary::state_observation(movement).bytes;
-    let appearance = canonical::to_bytes(&Vec::from([framed(&appearance), framed(&playing)]));
-    let camera = framed(&camera);
-    [
-        ("movement.ordinary-completion", movement),
-        ("appearance.ordinary-completion", appearance),
-        ("camera.ordinary-completion", camera),
-    ]
-    .into_iter()
-    .map(|(field, bytes)| Observation {
-        field: field.to_owned(),
-        bytes,
-    })
-    .collect()
+) -> Result<Vec<Observation>, Outcome> {
+    let movement = ordinary::state_observation("movement.ordinary-completion", movement)?;
+    let appearance_field = "appearance.ordinary-completion";
+    let appearance = Observation::unframed(
+        appearance_field,
+        &Vec::from([
+            framed(appearance_field, &appearance)?,
+            framed(appearance_field, &playing)?,
+        ]),
+    )?;
+    let camera = Observation::encoded("camera.ordinary-completion", &camera)?;
+    Ok(vec![movement, appearance, camera])
 }
 
 fn map_actual(

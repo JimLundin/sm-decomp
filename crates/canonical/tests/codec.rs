@@ -1,4 +1,4 @@
-use canonical::{DecodeError, from_bytes, to_bytes, try_identity_bytes, try_to_bytes};
+use canonical::{DecodeError, from_bytes, try_identity_bytes, try_to_bytes};
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,21 +71,23 @@ fn sample() -> State {
 fn round_trip_is_identity() {
     let state = sample();
     let encoded = try_to_bytes(&state).unwrap();
-    assert_eq!(encoded, to_bytes(&state));
     assert_eq!(from_bytes::<State>(&encoded), Ok(state));
 }
 
 #[test]
 fn a_box_is_transparent() {
     let state = sample();
-    let restored: Box<State> = from_bytes(&to_bytes(&state)).unwrap();
-    assert_eq!(to_bytes(&restored), to_bytes(&state));
+    let restored: Box<State> = from_bytes(&try_to_bytes(&state).unwrap()).unwrap();
+    assert_eq!(
+        try_to_bytes(&restored).unwrap(),
+        try_to_bytes(&state).unwrap()
+    );
     assert_eq!(*restored, state);
 }
 
 #[test]
 fn a_boxed_state_rejects_invalid_or_incomplete_bytes() {
-    let mut bytes = to_bytes(&sample());
+    let mut bytes = try_to_bytes(&sample()).unwrap();
     bytes.pop();
     assert_eq!(
         from_bytes::<Box<State>>(&bytes),
@@ -109,14 +111,19 @@ fn encoding_is_byte_exact() {
             since: 4,
         },
     };
-    assert_eq!(to_bytes(&samus), [0xfe, 0xff, 2, 0x23, 0x01, 4]);
     assert_eq!(
-        to_bytes(&Vec::from([Some(true), None])),
+        try_to_bytes(&samus).unwrap(),
+        [0xfe, 0xff, 2, 0x23, 0x01, 4]
+    );
+    assert_eq!(
+        try_to_bytes(&Vec::from([Some(true), None])).unwrap(),
         [2, 0, 0, 0, 1, 1, 0]
     );
-    assert_eq!(to_bytes(&Marker), [0u8; 0]);
     assert_eq!(try_to_bytes(&Marker).unwrap(), [0u8; 0]);
-    assert_eq!(to_bytes(&std::marker::PhantomData::<u16>), [0u8; 0]);
+    assert_eq!(
+        try_to_bytes(&std::marker::PhantomData::<u16>).unwrap(),
+        [0u8; 0]
+    );
 }
 
 #[test]
@@ -142,10 +149,34 @@ fn identity_keeps_high_variant_indices_distinct() {
 
     let lower = Variant(255);
     let higher = Variant(256);
-    assert_eq!(to_bytes(&lower), [255]);
-    assert_eq!(to_bytes(&higher), [255]);
+    assert_eq!(try_to_bytes(&lower).unwrap(), [255]);
+    assert!(try_to_bytes(&higher).is_err());
     assert_eq!(try_identity_bytes(&lower).unwrap(), [255, 0, 0, 0]);
     assert_eq!(try_identity_bytes(&higher).unwrap(), [0, 1, 0, 0]);
+}
+
+#[cfg(target_pointer_width = "64")]
+#[test]
+fn checkpoint_refuses_overwide_collection_lengths() {
+    use serde::ser::{SerializeMap, SerializeSeq};
+
+    enum Collection {
+        Sequence,
+        Map,
+    }
+
+    impl Serialize for Collection {
+        fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            let len = Some(0x1_0000_0000);
+            match self {
+                Self::Sequence => serializer.serialize_seq(len)?.end(),
+                Self::Map => serializer.serialize_map(len)?.end(),
+            }
+        }
+    }
+
+    assert!(try_to_bytes(&Collection::Sequence).is_err());
+    assert!(try_to_bytes(&Collection::Map).is_err());
 }
 
 #[test]
@@ -233,7 +264,7 @@ fn busy() -> Lift {
 
 #[test]
 fn every_form_of_a_state_encodes_by_the_rules_and_decodes_back() {
-    let encoding = to_bytes(&busy());
+    let encoding = try_to_bytes(&busy()).unwrap();
     let fields: &[&[u8]] = &[
         &[3],
         &[2, 1, 0x34, 0x12],
@@ -246,12 +277,12 @@ fn every_form_of_a_state_encodes_by_the_rules_and_decodes_back() {
     assert_eq!(encoding, expected);
     assert_eq!(from_bytes::<Lift>(&encoding), Ok(busy()));
     let parked = Lift::default();
-    assert_eq!(from_bytes(&to_bytes(&parked)), Ok(parked));
+    assert_eq!(from_bytes(&try_to_bytes(&parked).unwrap()), Ok(parked));
 }
 
 #[test]
 fn bytes_that_dont_hold_the_state_are_refused_by_the_codecs_errors() {
-    let mut encoding = to_bytes(&busy());
+    let mut encoding = try_to_bytes(&busy()).unwrap();
     encoding[1] = 7;
     assert_eq!(
         from_bytes::<Lift>(&encoding),
@@ -293,12 +324,7 @@ fn a_skipped_field_is_refused_by_the_fallible_encoder() {
     };
     assert!(try_to_bytes(&skipped).is_err());
     assert!(try_identity_bytes(&skipped).is_err());
-    let encoding = to_bytes(&skipped);
-    assert_eq!(encoding, [0u8; 0]);
-    assert!(matches!(
-        from_bytes::<Skips>(&encoding),
-        Err(DecodeError::UnexpectedEnd)
-    ));
+    assert_eq!(try_to_bytes(&()).unwrap(), []);
 }
 
 #[test]
@@ -313,7 +339,7 @@ fn a_table_by_enum_is_its_entries_in_variant_order() {
     #[derive(Serialize, Deserialize, Debug, Default, PartialEq, Eq)]
     struct Shafts(EnumMap<Shaft, u16>);
     let shafts = Shafts(enum_map! { Shaft::East => 0x0102, Shaft::West => 0x0304 });
-    let encoding = to_bytes(&shafts);
+    let encoding = try_to_bytes(&shafts).unwrap();
     assert_eq!(encoding, [2, 1, 4, 3]);
     assert_eq!(
         from_bytes::<Shafts>(&encoding),
@@ -327,8 +353,8 @@ fn a_table_by_enum_is_its_entries_in_variant_order() {
 fn a_constrained_integer_keeps_its_encoding_and_refuses_what_it_cant_hold() {
     use core::num::{NonZeroI16, NonZeroU8};
     let value = (NonZeroU8::new(7).unwrap(), NonZeroI16::new(-3).unwrap());
-    assert_eq!(to_bytes(&value), [7, 0xfd, 0xff]);
-    assert_eq!(from_bytes(&to_bytes(&value)), Ok(value));
+    assert_eq!(try_to_bytes(&value).unwrap(), [7, 0xfd, 0xff]);
+    assert_eq!(from_bytes(&try_to_bytes(&value).unwrap()), Ok(value));
     assert_eq!(
         from_bytes::<(NonZeroU8, NonZeroI16)>(&[0, 0xfd, 0xff]),
         Err(DecodeError::Refused)
@@ -343,7 +369,7 @@ fn a_big_array_is_its_elements_with_no_length() {
         cells: [u8; N],
     }
     let wide = Wide { cells: [5; 40] };
-    assert_eq!(to_bytes(&wide), [5; 40]);
+    assert_eq!(try_to_bytes(&wide).unwrap(), [5; 40]);
     assert_eq!(from_bytes(&[5; 40]), Ok(wide));
     assert_eq!(
         from_bytes::<Wide<40>>(&[5; 39]),

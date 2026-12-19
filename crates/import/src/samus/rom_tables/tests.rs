@@ -47,7 +47,7 @@ fn pose_shot_bytes_decode_to_shared_checkpoint_directions() {
         let shot = poses.get(PoseId(0)).unwrap().shot;
         assert_eq!(shot, Shot::Fires(direction));
         assert_eq!(u8::from(shot), byte);
-        assert_eq!(canonical::to_bytes(&direction), [tag]);
+        assert_eq!(canonical::try_to_bytes(&direction).unwrap(), [tag]);
         assert_eq!(canonical::from_bytes(&[tag]), Ok(direction));
     }
 }

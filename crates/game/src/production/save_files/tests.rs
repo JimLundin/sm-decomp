@@ -79,7 +79,7 @@ fn checkpoint_wire_preserves_the_save_state() {
         state.cartridge.run = Some(run.clone());
         state.cartridge.pending = pending;
         let model = Box::new(state.clone());
-        let bytes = canonical::to_bytes(&model);
+        let bytes = canonical::try_to_bytes(&model).unwrap();
         assert_eq!(
             canonical::from_bytes::<Box<crate::production::save_files::State>>(&bytes).unwrap(),
             model

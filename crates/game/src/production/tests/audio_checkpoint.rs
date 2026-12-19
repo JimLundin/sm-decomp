@@ -91,8 +91,8 @@ fn check_rejected_pitch(
 #[test]
 fn echo_writes_use_the_saved_boolean_encoding() {
     for (enabled, writes) in [(false, EchoWrites::Disabled), (true, EchoWrites::Enabled)] {
-        let saved = canonical::to_bytes(&enabled);
-        assert_eq!(canonical::to_bytes(&writes), saved);
+        let saved = canonical::try_to_bytes(&enabled).unwrap();
+        assert_eq!(canonical::try_to_bytes(&writes).unwrap(), saved);
         assert_eq!(canonical::from_bytes::<EchoWrites>(&saved), Ok(writes));
     }
     assert_eq!(

@@ -68,7 +68,7 @@ fn passage_checkpoint_keeps_the_last_serviced_blocks() {
     let mut played = state(Vec::new());
     let serviced = Pair { x: 1, y: -2 };
     played.exposure.serviced = serviced;
-    let saved = played.passage_checkpoint();
+    let saved = played.passage_checkpoint().unwrap();
     played.exposure = ::camera::ExposureState::filled(ViewPosition(played.camera.position()));
     played.restore_passage(&saved).unwrap();
     assert_eq!(played.exposure.serviced, serviced);
@@ -929,7 +929,7 @@ fn checkpoint_keeps_semantic_light_independent_of_held_registers() {
         )
         .unwrap()
     };
-    let decoded = restore(&canonical::to_bytes(&legacy));
+    let decoded = restore(&canonical::try_to_bytes(&legacy).unwrap());
     assert_eq!(
         decoded
             .video

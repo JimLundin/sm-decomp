@@ -93,7 +93,8 @@ fn handoff_refill_brings_energy_above_capacity_down_and_keeps_the_rest() {
     flight.scene.stage = scenes::zebes::ZebesStage::Leaving;
     let content = bare_content();
     let capacity = WholeEnergy::new(99).unwrap();
-    let restored: State = canonical::from_bytes(&canonical::to_bytes(&flight)).unwrap();
+    let restored: State =
+        canonical::from_bytes(&canonical::try_to_bytes(&flight).unwrap()).unwrap();
     for mut live in [flight, restored] {
         let mut clock = crate::production::played::tests::clock();
         assert_eq!(live.validate(&content), Ok(()));
@@ -138,7 +139,7 @@ fn distinct_seed_contexts_survive_checkpoint_encoding() {
             },
             destination,
         );
-        let encoded = canonical::to_bytes(&seeded);
+        let encoded = canonical::try_to_bytes(&seeded).unwrap();
         let restored: State = canonical::from_bytes(&encoded).unwrap();
         assert_eq!(restored, seeded);
         assert_eq!(restored.flow, Flow::Flight(destination));

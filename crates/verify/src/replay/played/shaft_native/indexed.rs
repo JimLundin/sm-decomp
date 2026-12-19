@@ -326,7 +326,7 @@ pub(crate) fn run(
                 previous, current, art,
             )?);
         }
-        let mut frozen = super::actual(&restored.state, None);
+        let mut frozen = super::actual(&restored.state, None)?;
         let (outputs, held_picture) = picture(
             (&run.room_video, &restored.room_video),
             &turn,

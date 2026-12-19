@@ -489,7 +489,7 @@ pub(crate) fn run(case: &DoorCase) {
             );
         }
         if stage.save == CheckpointStep::Requested {
-            checkpoint = Some(live.checkpoint());
+            checkpoint = Some(live.checkpoint().unwrap());
         }
         if stage.restore == CheckpointStep::Requested {
             let mut fresh = super::load(&rooms).unwrap();

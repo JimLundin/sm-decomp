@@ -134,7 +134,7 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
             .unwrap();
         assert!(report.dispatch.is_none());
         assert!(state.validate((Some(&video), &cartridge), &content).is_ok());
-        let bytes = canonical::to_bytes(&state);
+        let bytes = canonical::try_to_bytes(&state).unwrap();
         assert_eq!(canonical::from_bytes::<State>(&bytes).unwrap(), state);
     }
     let run = &state.owners.run;
@@ -225,7 +225,7 @@ fn a_checkpoint_restores_the_scene_and_the_carried_owners() {
 
 fn assert_restores(owners: &crate::production::blackout::Owners) {
     assert_eq!(
-        canonical::from_bytes(&canonical::to_bytes(owners)).as_ref(),
+        canonical::from_bytes(&canonical::try_to_bytes(owners).unwrap()).as_ref(),
         Ok(owners)
     );
 }
@@ -234,7 +234,7 @@ fn assert_restores(owners: &crate::production::blackout::Owners) {
 fn stored_shaft_and_fade_tags_restore_distinct_room_phases() {
     let (mut state, _, _, _, _) = pending();
     lit_room(&mut state, BlackoutPhase::Shaft);
-    let mut wire = canonical::to_bytes(&state.owners);
+    let mut wire = canonical::try_to_bytes(&state.owners).unwrap();
     for (stored_tag, phase) in [(0, BlackoutPhase::Shaft), (2, BlackoutPhase::Fade)] {
         wire[0] = stored_tag;
         let restored = canonical::from_bytes::<crate::production::blackout::Owners>(&wire).unwrap();
@@ -369,7 +369,7 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
         .unwrap();
     assert_eq!(video.memory, live);
     assert_eq!(prepared.standing_publication, StandingStrips::default());
-    let saved = canonical::to_bytes(&(&state, &video, &cartridge, &clock));
+    let saved = canonical::try_to_bytes(&(&state, &video, &cartridge, &clock)).unwrap();
     let restored: (State, Video, Cartridge, Clock) = canonical::from_bytes(&saved).unwrap();
     assert_eq!(restored, (state, video, cartridge, clock));
     let (mut state, mut video, mut cartridge, mut clock) = restored;

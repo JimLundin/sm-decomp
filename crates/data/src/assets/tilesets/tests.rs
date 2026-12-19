@@ -48,8 +48,8 @@ fn tileset_and_cell_encodings_preserve_boolean_fields() {
             flip_x: (!set).into(),
             flip_y: set.into(),
         };
-        let old_cell = canonical::to_bytes(&(42_u16, 3_u8, set, !set, set));
-        assert_eq!(canonical::to_bytes(&cell), old_cell);
+        let old_cell = canonical::try_to_bytes(&(42_u16, 3_u8, set, !set, set)).unwrap();
+        assert_eq!(canonical::try_to_bytes(&cell).unwrap(), old_cell);
         assert_eq!(canonical::from_bytes(&old_cell), Ok(cell));
 
         let tileset = Tileset {
@@ -57,14 +57,15 @@ fn tileset_and_cell_encodings_preserve_boolean_fields() {
             block_source: set.into(),
             ..Tileset::default()
         };
-        let old_tileset = canonical::to_bytes(&(
+        let old_tileset = canonical::try_to_bytes(&(
             tileset.id,
             &tileset.sheet,
             &tileset.looks,
             &tileset.palettes,
             set,
-        ));
-        assert_eq!(canonical::to_bytes(&tileset), old_tileset);
+        ))
+        .unwrap();
+        assert_eq!(canonical::try_to_bytes(&tileset).unwrap(), old_tileset);
         assert_eq!(canonical::from_bytes(&old_tileset), Ok(tileset));
     }
 }

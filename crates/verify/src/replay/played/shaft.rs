@@ -7,11 +7,9 @@ pub(crate) fn expected(
     wram: &[u8],
     elevator: shaft::ElevatorHold,
 ) -> Result<[Observation; 2], Outcome> {
-    Ok(shaft::observations(&shaft::pad_cover_with_elevator(
-        wram, elevator,
-    )?))
+    shaft::observations(&shaft::pad_cover_with_elevator(wram, elevator)?)
 }
 
-pub(crate) fn actual(station: &played::station::State) -> [Observation; 2] {
+pub(crate) fn actual(station: &played::station::State) -> Result<[Observation; 2], Outcome> {
     shaft::observations(&station.pad_and_cover)
 }

@@ -150,7 +150,7 @@ fn run(
 struct OutputReader {
     field: &'static str,
     recorded: fn(&str, super::rows::Turn<'_>) -> Result<Observation, Outcome>,
-    actual: fn(&str, &Run<'_>, &game::production::played::Outputs) -> Observation,
+    actual: fn(&str, &Run<'_>, &game::production::played::Outputs) -> Result<Observation, Outcome>,
     quiet: fn(&str, &oracle_record::FrameRecord) -> Result<Observation, Outcome>,
 }
 
@@ -159,7 +159,7 @@ const ROOM_OUTPUTS: &[OutputReader] = &[
         field: "passage.music",
         recorded: |field, turn| {
             music_request::queued_room_changes(&turn.previous.wram, &turn.current.wram)
-                .map(|requests| Observation::encoded(field, &requests))
+                .and_then(|requests| Observation::encoded(field, &requests))
         },
         actual: |field, _, outputs| {
             Observation::encoded(
@@ -172,12 +172,7 @@ const ROOM_OUTPUTS: &[OutputReader] = &[
                     .collect::<Vec<_>>(),
             )
         },
-        quiet: |field, _| {
-            Ok(Observation::encoded(
-                field,
-                &Vec::<sound::MusicChange>::new(),
-            ))
-        },
+        quiet: |field, _| Observation::encoded(field, &Vec::<sound::MusicChange>::new()),
     },
     OutputReader {
         field: "room-video.shaft-bg2-scroll-mirrors",
@@ -190,12 +185,12 @@ const ROOM_OUTPUTS: &[OutputReader] = &[
     },
     OutputReader {
         field: "room-video.shaft-bg2-scroll",
-        recorded: |field, turn| Ok(latched_scroll(field, turn.current)),
+        recorded: |field, turn| latched_scroll(field, turn.current),
         actual: |field, run, _| {
             let scroll = run.room_video.video.committed.scroll[1];
             Observation::encoded(field, &[scroll.x, scroll.y])
         },
-        quiet: |field, seed| Ok(latched_scroll(field, seed)),
+        quiet: latched_scroll,
     },
 ];
 
@@ -204,10 +199,13 @@ fn prepared_scroll(
     record: &oracle_record::FrameRecord,
 ) -> Result<Observation, Outcome> {
     super::room_video::prepared_back_scroll(record)
-        .map(|scroll| Observation::encoded(field, &scroll))
+        .and_then(|scroll| Observation::encoded(field, &scroll))
 }
 
-fn latched_scroll(field: &str, record: &oracle_record::FrameRecord) -> Observation {
+fn latched_scroll(
+    field: &str,
+    record: &oracle_record::FrameRecord,
+) -> Result<Observation, Outcome> {
     Observation::encoded(field, &record.ppu.bg_scroll[1])
 }
 
@@ -268,7 +266,7 @@ fn room_outputs(
         let actual = readers
             .iter()
             .map(|reader| (reader.actual)(reader.field, live, &step.1))
-            .collect::<Vec<_>>();
+            .collect::<Result<Vec<_>, _>>()?;
         compare(&recorded, &actual).map_err(|fault| super::comparison_failure(cut, fault))?;
         let expected = ExpectedCut::select(recorded, |_| Some(FieldRole::Output));
         result.record(&expected, &quiet, cut)?;
@@ -315,7 +313,7 @@ fn tail(
     } else {
         TailCoverage::TailOnly
     };
-    let mut held = tail_held(&room.run, retreat);
+    let mut held = tail_held(&room.run, retreat)?;
     let played = room.run.witness_through(
         &mut room.rows,
         Playback::new(
@@ -332,7 +330,7 @@ fn tail(
             }
             let observed = ExpectedCut::select(fields, |field| selection(field, retreat));
             result.record(&observed, &held, cut)?;
-            held = tail_held(run, retreat);
+            held = tail_held(run, retreat)?;
             result.restored(1)
         },
     );
@@ -343,8 +341,8 @@ fn tail(
     }
 }
 
-fn tail_held(run: &Run<'_>, retreat: TailCoverage) -> Vec<Observation> {
-    let mut held = super::samus::actual(&run.state.samus, &run.content.appearance);
+fn tail_held(run: &Run<'_>, retreat: TailCoverage) -> Result<Vec<Observation>, Outcome> {
+    let mut held = super::samus::actual(&run.state.samus, &run.content.appearance)?;
     held.extend(super::health::parts(&run.state.health));
     held.extend(ridley::actual(&run.state.station));
     held.push(contact::actual("ridley.tail.hit", None));
@@ -360,7 +358,7 @@ fn tail_held(run: &Run<'_>, retreat: TailCoverage) -> Vec<Observation> {
     if retreat == TailCoverage::Retreat {
         held.extend(ridley::retreat::actual(&run.state, None));
     }
-    held
+    Ok(held)
 }
 
 fn flyby(

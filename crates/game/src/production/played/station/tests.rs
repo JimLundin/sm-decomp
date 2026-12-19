@@ -195,12 +195,13 @@ fn the_shaft_door_reads_the_overlay_bursts_draw() {
         hold: core::num::NonZeroU16::MIN,
         sprites: data::spritemap::Spritemap::default(),
     };
-    content.shaft_burst_art = Some(super::shaft::BurstArt::new(
-        data::assets::room_effects::ShaftBurst {
+    content.shaft_burst_art = Some(
+        super::shaft::BurstArt::new(data::assets::room_effects::ShaftBurst {
             smoke: core::array::from_fn(|_| picture()),
             small_explosion: core::array::from_fn(|_| picture()),
-        },
-    ));
+        })
+        .unwrap(),
+    );
     let actors = room
         .enemies(
             (

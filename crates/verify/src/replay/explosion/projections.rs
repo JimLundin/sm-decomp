@@ -122,10 +122,10 @@ impl Observed {
             ),
             bytes(
                 "health",
-                framed(&super::super::health_tail::decode(
-                    &now.wram,
-                    Some(now.index),
-                )?),
+                framed(
+                    "explosion.health",
+                    &super::super::health_tail::decode(&now.wram, Some(now.index))?,
+                )?,
             ),
         ]);
         if stage == 0 {

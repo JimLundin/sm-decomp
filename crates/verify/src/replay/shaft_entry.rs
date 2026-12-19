@@ -1,4 +1,8 @@
-use super::{compare::Observation, data_failure, result::Outcome};
+use super::{
+    compare::{Observation, encode},
+    data_failure,
+    result::Outcome,
+};
 use crate::source;
 use core::num::Wrapping;
 use data::level::{Block, Slope, cell};
@@ -147,12 +151,12 @@ fn observed_haze(wram: &[u8]) -> Result<Haze, Outcome> {
     })
 }
 
-pub(crate) fn haze_field(haze: Haze) -> Observation {
-    part("haze", canonical::to_bytes(&haze))
+pub(crate) fn haze_field(haze: Haze) -> Result<Observation, Outcome> {
+    Observation::unframed("shaft-entry.haze", &haze)
 }
 
 pub(crate) fn expected_haze(record: &FrameRecord) -> Result<Observation, Outcome> {
-    observed_haze(&record.wram).map(haze_field)
+    haze_field(observed_haze(&record.wram)?)
 }
 
 fn part(name: &str, bytes: Vec<u8>) -> Observation {
@@ -167,14 +171,14 @@ fn view_bytes(
     room: BgMode,
     split: ViewSplit,
     (affine, transform): (u8, &Mode7),
-) -> Vec<u8> {
+) -> Result<Vec<u8>, Outcome> {
     let lines = match split {
         ViewSplit::HudAbove(ScreenLines(lines)) => u8::try_from(lines).unwrap_or(u8::MAX),
         ViewSplit::Unsplit => 0,
     };
     let mut software = Vec::from([hud.0, room.0, lines, affine]);
-    software.extend(canonical::to_bytes(transform));
-    software
+    software.extend(encode("shaft-entry.view", transform)?);
+    Ok(software)
 }
 
 pub(crate) fn seeded(record: &FrameRecord) -> Result<State, Outcome> {
@@ -292,16 +296,13 @@ pub(crate) fn fields(
                 view.mode(),
                 view.room.split,
                 (u8::from(view.affine()), &view.transform()),
-            ),
+            )?,
         ),
-        part("affine-registers", canonical::to_bytes(&state.displayed)),
-        part("rotation", canonical::to_bytes(&view.rotation)),
+        Observation::unframed("shaft-entry.affine-registers", &state.displayed)?,
+        Observation::unframed("shaft-entry.rotation", &view.rotation)?,
         part("cells", live_grid(state, cells, slopes)?),
-        part(
-            "placement",
-            canonical::to_bytes(&placement(state.placement)),
-        ),
-        haze_field(state.haze),
+        Observation::unframed("shaft-entry.placement", &placement(state.placement))?,
+        haze_field(state.haze)?,
     ]))
 }
 
@@ -317,16 +318,13 @@ pub(crate) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome
                 view.room,
                 view.split,
                 (view.affine, &view.transform),
-            ),
+            )?,
         ),
-        part("affine-registers", canonical::to_bytes(&state.displayed)),
-        part("rotation", canonical::to_bytes(&view.rotation)),
+        Observation::unframed("shaft-entry.affine-registers", &state.displayed)?,
+        Observation::unframed("shaft-entry.rotation", &view.rotation)?,
         part("cells", grid(width, cells)),
-        part(
-            "placement",
-            canonical::to_bytes(&placement(state.placement)),
-        ),
-        haze_field(state.haze),
+        Observation::unframed("shaft-entry.placement", &placement(state.placement))?,
+        haze_field(state.haze)?,
     ]))
 }
 

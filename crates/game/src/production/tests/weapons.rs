@@ -115,12 +115,12 @@ fn flying_shot_retains_the_saved_consumption_byte() {
     let state = state(128, 2);
     let body = state.slots[beam::ShotSlot::Slot0].body().unwrap();
     for consumed in [false, true] {
-        let saved = canonical::to_bytes(&SavedShot::Flying { body, consumed });
+        let saved = canonical::try_to_bytes(&SavedShot::Flying { body, consumed }).unwrap();
         let flying = beam::ShotState::Flying {
             body: body.clone(),
             consumed: beam::ShotConsumption::from(consumed),
         };
-        assert_eq!(canonical::to_bytes(&flying), saved);
+        assert_eq!(canonical::try_to_bytes(&flying).unwrap(), saved);
         assert_eq!(canonical::from_bytes(&saved), Ok(flying));
     }
 }

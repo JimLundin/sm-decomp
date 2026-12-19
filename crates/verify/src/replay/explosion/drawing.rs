@@ -119,7 +119,10 @@ pub(crate) fn actual(
                 u16::from(scene.stage == ExplosionStage::Complete),
             ],
         ),
-        bytes("health", framed(&state.model.carried.health)),
+        bytes(
+            "health",
+            framed("explosion.health", &state.model.carried.health)?,
+        ),
     ]);
     if let ExplosionStage::Pending(dark) = scene.stage {
         fields.push(quantity("dark", dark.get()));

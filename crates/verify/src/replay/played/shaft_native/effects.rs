@@ -107,18 +107,21 @@ fn lights(before: &FrameRecord) -> Result<Lights, Outcome> {
     })
 }
 
-fn observations(burst: Option<RumbleBurst>, lights: Option<Lights>) -> [Observation; 3] {
-    [
+fn observations(
+    burst: Option<RumbleBurst>,
+    lights: Option<Lights>,
+) -> Result<[Observation; 3], Outcome> {
+    Ok([
         Observation::encoded(
             "shaft-actors.burst-particle",
             &burst.map(|b| (b.particle, b.centre)),
-        ),
+        )?,
         Observation::encoded(
             "shaft-actors.burst-sound-limit",
             &burst.map(|b| b.sound_limit),
-        ),
-        Observation::encoded("shaft-actors.lights", &lights),
-    ]
+        )?,
+        Observation::encoded("shaft-actors.lights", &lights)?,
+    ])
 }
 
 pub(crate) fn expected(
@@ -142,10 +145,10 @@ pub(crate) fn expected(
     } else {
         None
     };
-    Ok(observations(burst(frame, before, after)?, lights))
+    observations(burst(frame, before, after)?, lights)
 }
 
-pub(crate) fn actual(turn: Option<OverlayTurn>) -> [Observation; 3] {
+pub(crate) fn actual(turn: Option<OverlayTurn>) -> Result<[Observation; 3], Outcome> {
     observations(turn.and_then(|t| t.burst), turn.and_then(|t| t.lights))
 }
 

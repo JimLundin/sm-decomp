@@ -1,4 +1,4 @@
-use crate::replay::compare::{Observation, framed};
+use crate::replay::compare::{Observation, encode, framed};
 use crate::replay::{
     data_failure,
     explosion::word,
@@ -62,11 +62,14 @@ fn room(
         .flat_map(u16::to_le_bytes)
         .collect();
     data.push(u8::from(area));
-    data.extend(canonical::to_bytes(maps));
-    data.extend(canonical::to_bytes(shadow));
+    data.extend(encode("departure.room", maps)?);
+    data.extend(encode("departure.room", shadow)?);
     Ok(bytes("room", data))
 }
-fn progress_fields(progress: &session::progress::Progress, energy: u16) -> Observation {
+fn progress_fields(
+    progress: &session::progress::Progress,
+    energy: u16,
+) -> Result<Observation, Outcome> {
     let inventory = &progress.inventory;
     let supplies = &inventory.supplies;
     let reserve = supplies.reserve;
@@ -102,9 +105,9 @@ fn progress_fields(progress: &session::progress::Progress, energy: u16) -> Obser
         .map(|found| found.iter().map(|station| station.0).collect::<Vec<_>>());
     let emptied: Vec<_> = progress.emptied.0.iter().map(|place| place.0).collect();
     let opened: Vec<_> = progress.opened.0.iter().map(|door| door.0).collect();
-    bytes(
-        "progress",
-        canonical::to_bytes(&(
+    Observation::unframed(
+        "departure.progress",
+        &(
             inventory.items.into_array(),
             inventory.items_switched_on.into_array(),
             inventory.beams.into_array(),
@@ -123,7 +126,7 @@ fn progress_fields(progress: &session::progress::Progress, energy: u16) -> Obser
             maps,
             stations,
             progress.items_placed.0,
-        )),
+        ),
     )
 }
 
@@ -267,9 +270,9 @@ pub(crate) fn native(
             "schedule",
             [phase, w(0x05b6)?, w(0xd914)?, w(0x09c4)?, w(0x09e2)?],
         ),
-        bytes("health", framed(&health)),
+        bytes("health", framed("departure.health", &health)?),
         words("random", [w(0x05e5)?]),
-        progress_fields(&progress, health.energy.whole.get()),
+        progress_fields(&progress, health.energy.whole.get())?,
         room(
             placement,
             door,
@@ -295,7 +298,7 @@ pub(crate) fn native(
     } else {
         None
     };
-    outputs.push(bytes("pipeline", canonical::to_bytes(&transfer)));
+    outputs.push(Observation::unframed("departure.pipeline", &transfer)?);
     if receiving
         || crate::replay::played::platform::finished(record) && !matches!(w(0x1f51)?, 0xc11b)
     {
@@ -308,14 +311,8 @@ pub(crate) fn native(
     }
     if receiving {
         outputs.extend([
-            bytes(
-                "display",
-                canonical::to_bytes(&crate::ppu::registers(&record.ppu)),
-            ),
-            bytes(
-                "published",
-                canonical::to_bytes(&crate::ppu::registers(&previous.ppu)),
-            ),
+            Observation::unframed("departure.display", &crate::ppu::registers(&record.ppu))?,
+            Observation::unframed("departure.published", &crate::ppu::registers(&previous.ppu))?,
             bytes("mirrors", landing_site::observed_mirrors(record)?),
             channels(record.ppu.dma.map(landing_site::channel)),
         ]);
@@ -375,9 +372,9 @@ pub(crate) fn actual(production: &Production, cut: u64) -> Result<Vec<Observatio
                 u16::from(japanese),
             ],
         ),
-        bytes("health", framed(health)),
+        bytes("health", framed("departure.health", health)?),
         words("random", [clock.random.number.0]),
-        progress_fields(progress, health.energy.whole.get()),
+        progress_fields(progress, health.energy.whole.get())?,
         room(
             carry.room.clone(),
             run.departure.entry_door,
@@ -391,13 +388,13 @@ pub(crate) fn actual(production: &Production, cut: u64) -> Result<Vec<Observatio
                 entrance: carry.landing.entrance(),
             },
         )?,
-        bytes(
-            "pipeline",
-            canonical::to_bytes(&match carry.landing.phase() {
+        Observation::unframed(
+            "departure.pipeline",
+            &match carry.landing.phase() {
                 Phase::Sprites(t) => Some(t),
                 Phase::Pending | Phase::Ready => None,
-            }),
-        ),
+            },
+        )?,
         words("vram", video.memory.vram.iter().copied()),
         bytes(
             "oam",
@@ -412,8 +409,8 @@ pub(crate) fn actual(production: &Production, cut: u64) -> Result<Vec<Observatio
         ),
         palette(video.memory.cgram.iter().map(|c| c.0)),
         plane(&video.committed),
-        bytes("display", canonical::to_bytes(&video.committed)),
-        bytes("published", canonical::to_bytes(&video.published)),
+        Observation::unframed("departure.display", &video.committed)?,
+        Observation::unframed("departure.published", &video.published)?,
         bytes(
             "mirrors",
             landing_site::display_mirrors(&video.batch, carry.landing.control()),

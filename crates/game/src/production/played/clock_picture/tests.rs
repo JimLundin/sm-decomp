@@ -28,7 +28,7 @@ fn a_saved_ready_picture_publishes_without_drawing_it_again() {
     direct.publish();
     direct.prepare(&figures, picture(58)).unwrap();
     assert_ne!(direct.prepared, direct.published);
-    let saved = canonical::to_bytes(&direct);
+    let saved = canonical::try_to_bytes(&direct).unwrap();
     let mut restored: ClockPicture = canonical::from_bytes(&saved).unwrap();
     direct.publish();
     restored.publish();

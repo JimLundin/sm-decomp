@@ -70,6 +70,7 @@ fn her_way_is_compared_only_while_she_carries_on() {
             dash: ZERO,
             dashing: Dashing::Off,
         })
+        .unwrap()
     };
     assert_eq!(
         run(Side::Left, Carry::FollowsPad),

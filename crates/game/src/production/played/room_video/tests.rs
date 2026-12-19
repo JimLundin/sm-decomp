@@ -6,7 +6,7 @@ use data::assets::art::{TILE_SIDE, Tile};
 use data::assets::landing_site::Fills;
 
 fn restore(room: RoomVideo) -> RoomVideo {
-    let bytes = canonical::to_bytes(&room);
+    let bytes = canonical::try_to_bytes(&room).unwrap();
     drop(room);
     canonical::from_bytes(&bytes).unwrap()
 }
