@@ -226,7 +226,7 @@ fn samus_health_vectors() -> TestResult {
     let data = vectors()?;
     let modelled: Vec<_> = data.iter().filter(|v| v.evidence_kind.is_none()).collect();
     assert_eq!(modelled.len() + 3, data.len());
-    assert_eq!(modelled.len(), 45);
+    assert_eq!(modelled.len(), 46);
     assert_eq!(
         modelled
             .iter()
@@ -261,7 +261,7 @@ fn samus_health_vectors() -> TestResult {
             .iter()
             .filter(|v| v.source == Source::Constructed)
             .count(),
-        35
+        36
     );
     for vector in &modelled {
         if let Some(inputs) = &vector.inputs {
