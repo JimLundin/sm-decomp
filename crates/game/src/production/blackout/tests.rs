@@ -312,8 +312,9 @@ fn standing_art() -> crate::samus_appearance_bridge::elevator::Art {
 
 fn standing_frame() -> StandingFrame {
     use player::appearance::{ElevatorProjection, ShaftView, Step};
+    use player::pose::Body;
     use player::pose::{Action, Aim, Gun, Legs, Pose};
-    use types::{Body, Facing, Pair};
+    use types::{Facing, Pair};
 
     StandingFrame {
         pose: Pose {

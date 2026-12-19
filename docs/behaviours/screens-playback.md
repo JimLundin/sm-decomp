@@ -18,6 +18,8 @@ the discovery room. Content supplies the pad holds in our format.
 
 **Hands on.** During a played turn, Samus and her weapons receive the recorded pad for this
 turn and for the preceding turn. A finish also gives them the scene's handoff. The intro continues to read the movie pad.
+`scenes::playback::ScenePhase::entry_lock` gives Samus's turn its `player::intro_turns::EntryLock`
+from the phase at the start of the turn. Only Battle Locked supplies `Locked`.
 
 **Leaves.** The intro owns opening and closing the room actor window, the cutscenes and dissolves,
 and the lending and return of equipment and standard bindings. Samus owns position, motion, bodily

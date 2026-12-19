@@ -12,6 +12,7 @@ serde = { workspace = true, features = ["derive"] }
 enum-map = { workspace = true, features = ["serde"] }
 
 [dev-dependencies]
+player = { path = "../player" }
 toml.workspace = true
 vector_file = { path = "../../vector_file" }
 

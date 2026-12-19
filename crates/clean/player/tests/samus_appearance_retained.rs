@@ -9,10 +9,10 @@ use player::appearance::{
     Playhead, PulseColours, PulseObservations, Reading, RoomColours, ShownFrames, Sound,
     SoundQueue, SoundsWaiting, Step, Suit, VisorDelay, VisorStep, update,
 };
-use player::pose::{Action, Aim, Gun, Legs, Pose, Sprite};
+use player::pose::{Action, Aim, Body, Gun, Legs, Pose, Sprite};
 use render::{Colour, RowColours};
 use types::item_controls::{ItemControlAnswer, ItemControlOutcome, ItemSwitchEligibility};
-use types::{Body, Facing, Item, QueueAllowance, Set, WholeEnergy, ZERO, set_of};
+use types::{Facing, Item, QueueAllowance, Set, WholeEnergy, ZERO, set_of};
 
 const fn upright(action: Action) -> Figure {
     Figure {

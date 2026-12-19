@@ -3,15 +3,15 @@ use crate::movement::collide::{Moved, Probe, Stop, vertical_heading};
 use crate::movement::getaway::{Getaway, displacement};
 use crate::movement::knockback::Push;
 use crate::movement::refused::Asked;
-use crate::movement::rows::{Doing, Footing, Met, Moves, Situation};
+use crate::movement::rows::{Doing, Footing, Met, Moves, SIDES, Situation};
 use crate::movement::run::{Dashing, RunButtonDash, Stride};
 use crate::movement::samus::{Samus, Seat, WallTest};
 use crate::movement::tick::MovementTurn;
 use crate::movement::touchdown::FloorResponse;
 use crate::movement::travel::{DirectionalTravels, TravelDistance, TravelledDistances};
 use crate::movement::vertical::{Course, VerticalTravel};
-use crate::pose::Action;
-use types::button::{JUMP, LEFT, SIDES};
+use crate::pose::{Action, Body};
+use types::button::{JUMP, LEFT};
 use types::{Facing, Fixed, Heading, Parts, Side, World, ZERO, px};
 
 pub struct MovesMade {
@@ -337,7 +337,7 @@ impl Samus {
     ) -> Asked<(Option<Met>, Option<FloorResponse>), W> {
         let footing = motion.footing;
         if self.getaway_release_speed.is_some()
-            && self.pose.body == types::Body::Upright
+            && self.pose.body == Body::Upright
             && self.pose.action == Action::Falling
             && self.vertical.on_ground()
             && !self.vertical.has_motion()

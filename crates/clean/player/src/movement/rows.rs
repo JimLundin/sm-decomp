@@ -1,11 +1,14 @@
 use crate::movement::knockback::Push;
 use crate::movement::rules::{Gait, Lowers};
-use crate::pose::{Action, Aim, Gun, Legs, Part, Pose, PoseSet};
-use types::button::{self, LEFT, PAD, RIGHT};
-use types::{Body, Buttons, Facing, Item, Side};
+use crate::pose::{Action, Aim, Body, Gun, Legs, Part, Pose, PoseSet, Turn};
+use types::button::{self, AIM_DOWN, AIM_UP, DOWN, JUMP, LEFT, RIGHT, RUN, SHOOT, UP};
+use types::{Buttons, Facing, Item, Side};
 
 pub const FORWARD: Buttons = Buttons(0x200);
 pub const BACK: Buttons = Buttons(0x400);
+pub const SIDES: Buttons = Buttons(LEFT.0 | RIGHT.0);
+pub const PAD: Buttons =
+    Buttons(RUN.0 | JUMP.0 | SHOOT.0 | LEFT.0 | RIGHT.0 | UP.0 | DOWN.0 | AIM_UP.0 | AIM_DOWN.0);
 
 #[must_use]
 pub const fn seen(pad: Buttons, facing: Facing) -> Buttons {
@@ -383,7 +386,7 @@ pub const TO_MORPHING: Next = Next {
     ..TO_STILL
 };
 pub const TO_TURNING: Next = Next {
-    action: Some(Action::Turning(types::Turn::Ground)),
+    action: Some(Action::Turning(Turn::Ground)),
     facing: NextFacing::Back,
     aim: &[],
     ..TO_STILL

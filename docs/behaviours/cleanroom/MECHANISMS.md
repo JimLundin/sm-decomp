@@ -191,7 +191,7 @@ of `actors`. `actor` becomes a row of the actor turn when its mechanism spec lan
 
 ## Domain modules
 
-These hold one domain's State or content in `types` because another domain reads it. Where one
+These hold one domain's State or content in `types` because another area crate reads it. Where one
 repeats a mechanism, the last column names it; the next round of that domain builds with the
 mechanism and removes the copy.
 
@@ -199,8 +199,7 @@ mechanism and removes the copy.
 | --- | --- | --- | --- |
 | `types::ceres_shaft` | boss-ceres-ridley: `ShaftView`, the shaft's turned view | world-shaft-entry, the engine | |
 | `types::file_select` | screens-file-select: `Slot` and the load step | save-files | |
-| `types::item_controls` | samus-intro-turns | the engine | |
-| `types::options` | screens-options: the settings, their language and how a file begins | boss-ceres-ridley, save-files, screens-blackout | |
-| `types::playback` | screens-playback | samus-intro-turns | |
-| `types::save_files` | save-files: the control bindings, a map's explored cells and the completion mark | samus-intro-entry, world-intro-rooms, the content data | |
+| `types::item_controls` | samus-intro-turns: item control decisions and outcomes | interface-hud, samus-appearance | |
+| `types::options` | screens-options: the settings, their language and how a file begins | boss-ceres-ridley, save-files, samus-intro-entry, scene flow | |
+| `types::save_files` | save-files: control bindings and a map's explored cells | samus-intro-entry, screens-blackout | |
 | `types::weapons` | weapons-projectiles | samus-intro-turns | |

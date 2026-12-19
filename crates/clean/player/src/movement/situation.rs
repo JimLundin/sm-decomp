@@ -6,9 +6,9 @@ use crate::movement::rows::{
     TO_RUNNING, TO_SPINNING, TO_STILL, TO_TAKING_OFF, TO_TURNING, Test, UDA, UP_AIM, UP_DOWN,
 };
 use crate::movement::rules::Gait;
-use crate::pose::{Action, Aim, Gun, Legs, Part, Pose, PoseSet};
+use crate::pose::{Action, Aim, Body, Gun, LandedFrom, Legs, Part, Pose, PoseSet, Turn};
 use types::button::{self as key, AIM_DOWN, AIM_UP, DOWN, LEFT, RIGHT, SHOOT, UP};
-use types::{Body, Buttons, Facing, Item, LandedFrom, Side, Turn};
+use types::{Buttons, Facing, Item, Side};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct UnknownPose(pub Pose);

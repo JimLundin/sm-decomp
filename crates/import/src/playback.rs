@@ -1,7 +1,8 @@
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
 use core::num::NonZeroU16;
-use data::assets::playback::{PadAction, PadHold, PadSample, ScenePad};
+use data::assets::playback::{PadHold, ScenePad};
+use scenes::playback::{PadAction, PadSample};
 
 pub fn import(rom: Lorom<'_>) -> Result<ScenePad, Refused> {
     let read = Reader::new(rom, "intro battle input");

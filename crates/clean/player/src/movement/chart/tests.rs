@@ -1,13 +1,13 @@
 use super::{Moment, Reading, table};
-use crate::movement::rows::{BACK, FORWARD, Met, Next, Row, RowId, Situation, Test};
+use crate::movement::rows::{BACK, FORWARD, Met, Next, PAD, Row, RowId, SIDES, Situation, Test};
 use crate::movement::rules::MovementRules;
 use crate::movement::situation::{CLASSES, UnknownPose, classify};
 use crate::pose::Action::{Crouching, Morphing, Rolling, StandingUp, Unmorphing};
 use crate::pose::tests::every_pose;
-use crate::pose::{Aim, Gun, Legs, Pose};
+use crate::pose::{Aim, Body, Gun, Legs, Pose};
 use core::num::Wrapping;
-use types::button::{DOWN, PAD, SIDES, UP};
-use types::{Body, Buttons, Facing, Fixed, Item, Set, ZERO, px};
+use types::button::{DOWN, UP};
+use types::{Buttons, Facing, Fixed, Item, Set, ZERO, px};
 
 fn situations() -> Vec<&'static Situation> {
     CLASSES

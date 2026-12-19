@@ -5,10 +5,10 @@ use core::num::Wrapping;
 use data::assets::{Rooms, world};
 use data::id::RoomId;
 use game::production::{played::passage, room_loading, world::MovementWorld};
-use player::pose::Action;
+use player::pose::{Action, Body};
 use serde::Deserialize;
 use types::DoorwayId;
-use types::{Body, Cell, Facing, Heading, Pair, Parts, Position, Touch};
+use types::{Cell, Facing, Heading, Pair, Parts, Position, Touch};
 
 #[derive(Deserialize)]
 pub(crate) struct DoorCase {

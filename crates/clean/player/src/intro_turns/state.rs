@@ -1,5 +1,4 @@
 use crate::pose::Pose;
-use types::playback::ScenePhase;
 use types::serde::{Deserialize, Serialize};
 use types::{Position, Radius};
 
@@ -51,11 +50,10 @@ impl IntroTurnsState {
 
     pub fn enter_turn(
         &mut self,
-        phase: ScenePhase,
+        lock: EntryLock,
         entry_pose: Pose,
         bodies: &impl PoseBodies,
     ) -> Result<ControlTurn, MissingBody> {
-        let lock = EntryLock::of(phase);
         if lock == EntryLock::Unlocked {
             self.radius = bodies
                 .radius(entry_pose)

@@ -507,6 +507,7 @@ name = "tilemap"
 version = "0.1.0"
 dependencies = [
  "enum-map",
+ "player",
  "serde",
  "toml",
  "types",

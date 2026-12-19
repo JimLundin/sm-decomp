@@ -1,7 +1,7 @@
 use enum_map::Enum;
+use player::intro_turns::EntryLock;
 use serde::{Deserialize, Serialize};
-
-use crate::{Set, set_of};
+use types::{Set, set_of};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]
 pub enum PadAction {
@@ -79,4 +79,16 @@ pub enum ScenePhase {
     Watch(TimelinePlace),
     BattleLocked,
     Released,
+}
+
+impl ScenePhase {
+    #[must_use]
+    pub const fn entry_lock(self) -> EntryLock {
+        match self {
+            Self::Off | Self::Battle(_) | Self::Approach(_) | Self::Watch(_) | Self::Released => {
+                EntryLock::Unlocked
+            }
+            Self::BattleLocked => EntryLock::Locked,
+        }
+    }
 }

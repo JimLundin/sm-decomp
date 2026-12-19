@@ -2,14 +2,12 @@
 
 use std::collections::HashMap;
 
+use scenes::playback::{
+    CrossfadeCount, DemoPad, Handoff, PadAction, PadHold, PadSample, ScenePad, ScenePhase,
+    SceneStart, TimelinePlace, TimelineProgress, TurnReadings, WholeX, play_turn,
+};
 use serde::Deserialize;
 use types::Set;
-use types::playback::{PadAction, PadSample, ScenePhase, TimelinePlace, TimelineProgress};
-
-use scenes::playback::{
-    CrossfadeCount, DemoPad, Handoff, PadHold, ScenePad, SceneStart, TurnReadings, WholeX,
-    play_turn,
-};
 
 const INVENTED: &str = r#"
 [default]

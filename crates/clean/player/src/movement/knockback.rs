@@ -1,5 +1,5 @@
-use crate::pose::{Action, Aim, Gun, Legs, Pose};
-use types::{Body, Facing, Hit, PushFrames, Side};
+use crate::pose::{Action, Aim, Body, Gun, Legs, Pose};
+use types::{Facing, Hit, PushFrames, Side};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(from = "bool", into = "bool")]

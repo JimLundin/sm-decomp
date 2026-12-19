@@ -1,5 +1,5 @@
 use core::num::Wrapping;
-use player::pose::Pose;
+use player::pose::{Body, Pose};
 use sound::frame::{EffectCadence, FrameCadence, TurnCount};
 use sound::*;
 use std::collections::{BTreeMap, BTreeSet};
@@ -8,7 +8,7 @@ use types::Pair;
 
 pub(in crate::production) fn samus() -> player::movement::Samus {
     let pose = Pose {
-        body: types::Body::Upright,
+        body: Body::Upright,
         action: player::pose::Action::Falling,
         facing: types::Facing::Right,
         aim: player::pose::Aim::Forward,

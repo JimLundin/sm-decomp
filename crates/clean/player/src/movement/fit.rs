@@ -2,9 +2,9 @@ use crate::movement::collide::{Axis, Bounds, Probe};
 use crate::movement::refused::Asked;
 use crate::movement::samus::Samus;
 use crate::movement::tick::MovementTurn;
-use crate::pose::{Action, Aim, Gun, Legs, Pose};
+use crate::pose::{Action, Aim, Body, Gun, Legs, Pose};
 use core::num::Wrapping;
-use types::{Body, Facing, Px, World, px};
+use types::{Facing, Px, World, px};
 
 pub const fn crouched(facing: Facing) -> Pose {
     Pose {

@@ -1,5 +1,6 @@
-use super::key::{Action, Aim, Body, Facing, Gun, Legs, SpinSprite, Suit, Turn};
+use super::key::{Action, Aim, Facing, Gun, Legs, SpinSprite, Suit};
 use super::*;
+use player::pose::{Body, Turn};
 
 fn key(body: Body, action: Action, aim: Aim) -> Pose {
     Pose {

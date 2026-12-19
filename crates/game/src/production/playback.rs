@@ -2,9 +2,7 @@ use data::assets::playback as asset;
 pub use scenes::playback::{
     ActorTurn as TurnReport, Authority, CrossfadeCount, DemoPad, Handoff, SceneStart, WholeX,
 };
-use scenes::playback::{PadHold, ScenePad, TurnReadings};
-use types::playback::PadAction;
-pub use types::playback::ScenePhase;
+use scenes::playback::{PadAction, PadHold, ScenePad, ScenePhase, TurnReadings};
 use types::{Buttons, Set, button};
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]

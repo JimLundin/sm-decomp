@@ -7,12 +7,12 @@ use player::movement::{
     MovementRules, Outcome, Phase, Push, PushFrames, Question, Refused, Run, Samus, Seat, SpeedCap,
     TravelDistance, TravelKind, TravelledDistances, Unmoved, Vertical, WallTest,
 };
-use player::pose::{Action, Aim, ClipEnd, Gun, Legs, Pose};
+use player::pose::{Action, Aim, Body, ClipEnd, Gun, LandedFrom, Legs, Pose, Turn};
 use serde::Deserialize;
 use types::{
-    Block, Body, Buttons, Cell, Facing, Fixed, GridCell, Heading, Hitbox, Item, LandedFrom, Pair,
-    Parity, Parts, Position, Px, Radius, Set, Side, Slope, SlopeFaces, Span, SpanWay, Touch, Turn,
-    Way, World, ZERO, button, fixed,
+    Block, Buttons, Cell, Facing, Fixed, GridCell, Heading, Hitbox, Item, Pair, Parity, Parts,
+    Position, Px, Radius, Set, Side, Slope, SlopeFaces, Span, SpanWay, Touch, Way, World, ZERO,
+    button, fixed,
 };
 
 fn receipt(vector: &Vector) -> (Samus, Outcome) {

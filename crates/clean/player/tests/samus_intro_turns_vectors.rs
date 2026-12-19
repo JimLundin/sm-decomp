@@ -2,13 +2,12 @@
 
 use core::num::Wrapping;
 
-use player::intro_turns::{IntroTurnsState, MissingBody, PoseBodies, PoseHistory};
-use player::pose::{Action, Aim, Gun, Legs, Pose};
+use player::intro_turns::{EntryLock, IntroTurnsState, MissingBody, PoseBodies, PoseHistory};
+use player::pose::{Action, Aim, Body, Gun, Legs, Pose};
 use serde::Deserialize;
 use types::item_controls::ItemControls;
-use types::playback::{ScenePhase, TimelinePlace};
 use types::weapons::UpdateMode;
-use types::{Body, Facing, Pair, Position, Radius, fixed};
+use types::{Facing, Pair, Position, Radius, fixed};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -127,14 +126,12 @@ enum Phase {
 }
 
 impl Phase {
-    fn scene(self) -> ScenePhase {
+    fn entry_lock(self) -> EntryLock {
         match self {
-            Self::Off => ScenePhase::Off,
-            Self::Battle => ScenePhase::Battle(TimelinePlace::at_start()),
-            Self::Approach => ScenePhase::Approach(TimelinePlace::at_start()),
-            Self::Watch => ScenePhase::Watch(TimelinePlace::at_start()),
-            Self::BattleLocked => ScenePhase::BattleLocked,
-            Self::Released => ScenePhase::Released,
+            Self::Off | Self::Battle | Self::Approach | Self::Watch | Self::Released => {
+                EntryLock::Unlocked
+            }
+            Self::BattleLocked => EntryLock::Locked,
         }
     }
 }
@@ -206,7 +203,7 @@ fn turn(state: &mut IntroTurnsState, operation: &Turn, vector: &Vector) {
         pose: entry_pose,
         radius: operation.entry_body,
     };
-    let entered = state.enter_turn(operation.phase.scene(), entry_pose, &body);
+    let entered = state.enter_turn(operation.phase.entry_lock(), entry_pose, &body);
     let output = vector.output.as_ref();
     let expected_missing = output
         .and_then(|o| o.missing_body)

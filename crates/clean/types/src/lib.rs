@@ -12,7 +12,6 @@ pub mod ceres_shaft;
 pub mod file_select;
 pub mod item_controls;
 pub mod options;
-pub mod playback;
 pub mod program;
 pub mod quake;
 pub mod room_cell;
@@ -203,28 +202,6 @@ impl Facing {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub enum Body {
-    Upright,
-    Crouched,
-    Ball,
-    SpringBall,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub enum Turn {
-    Fall,
-    Ground,
-    Jump,
-    MoonwalkJump,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub enum LandedFrom {
-    Jump,
-    Spin,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct VerticalSpeed(pub Fixed);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
@@ -286,10 +263,6 @@ pub mod button {
     pub const DOWN: Buttons = Buttons(64);
     pub const AIM_UP: Buttons = Buttons(128);
     pub const AIM_DOWN: Buttons = Buttons(256);
-    pub const SIDES: Buttons = Buttons(LEFT.0 | RIGHT.0);
-    pub const PAD: Buttons = Buttons(
-        RUN.0 | JUMP.0 | SHOOT.0 | LEFT.0 | RIGHT.0 | UP.0 | DOWN.0 | AIM_UP.0 | AIM_DOWN.0,
-    );
 }
 
 impl Buttons {

@@ -6,15 +6,15 @@ use data::level::{Block, cell};
 use hud::{CancelButton, Controls, MovedBy, SelectButton, Selection, StockAtStart};
 use player::appearance::Figure;
 use player::intro_turns::{ControlTurn, IntroTurnsState, PoseBodies};
-use player::pose::Pose;
+use player::pose::{Body, Pose};
 use rooms::intro_rooms::RoomCue;
 pub use rooms::intro_rooms::state::RoomStart as Start;
 use rooms::intro_rooms::state::{CollisionGrid, IntroActor};
 use rooms::loader::{FlashbackLoad, FlashbackRooms, LoaderContent};
+use scenes::playback::ScenePhase;
 use serde::{Deserialize, Serialize};
 use tilemap::SlopeShapes;
 use types::item_controls::{ItemControlOutcome, ItemControls};
-use types::playback::ScenePhase;
 use types::supplies::{self, Selectable};
 use types::{Buttons, Parity};
 
@@ -64,7 +64,7 @@ impl Content {
 }
 
 const STANDING_LEFT: Pose = Pose {
-    body: types::Body::Upright,
+    body: Body::Upright,
     action: player::pose::Action::Still,
     facing: types::Facing::Left,
     aim: player::pose::Aim::Forward,
@@ -108,7 +108,7 @@ impl<Shots> Actor<Shots> {
         content: &super::MovementContent,
     ) -> Result<ControlTurn, Fault> {
         self.turns
-            .enter_turn(phase, self.samus.movement.pose, content)
+            .enter_turn(phase.entry_lock(), self.samus.movement.pose, content)
             .map_err(|missing| Fault::Samus(super::Fault::Body(missing.pose)))
     }
 

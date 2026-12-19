@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use crate::{
     MetRow, SlopeRow, SquareRow, SurfaceRow, True, cell, differ, flip, met, plain, slope_shape,
 };
+use player::pose::{Body, LandedFrom, Turn};
 use serde::{Deserialize, Serialize};
 use tilemap::{
     DoorContact, DoorExit, DoorLeads, DoorRefusal, MissingShape, MotionRefusal, PackedSlope,
@@ -151,7 +152,7 @@ impl ContactRow {
 struct ApproachRow {
     name: String,
     position: At,
-    body: types::Body,
+    body: Body,
     action: DoorAction,
     radius: At,
 }
@@ -392,8 +393,8 @@ impl DoorsRow {
         assert_eq!(movement.pad, ["right"]);
         assert_eq!(movement.jump_pressed, JumpPress::Absent);
         match approach.action {
-            DoorAction::Rolling => assert_eq!(approach.body, types::Body::SpringBall),
-            DoorAction::Running => assert_eq!(approach.body, types::Body::Upright),
+            DoorAction::Rolling => assert_eq!(approach.body, Body::SpringBall),
+            DoorAction::Running => assert_eq!(approach.body, Body::Upright),
         }
         let ((x, y), (wide, high)) = (approach.position, approach.radius);
         let edge = (types::px(num::Wrapping(x) + num::Wrapping(wide))
@@ -734,12 +735,12 @@ struct BeforeMove {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct TerrainPose {
-    body: types::Body,
+    body: Body,
     action: TerrainAction,
     facing: types::Facing,
     radius: At,
-    turn: Option<types::Turn>,
-    landed_from: Option<types::LandedFrom>,
+    turn: Option<Turn>,
+    landed_from: Option<LandedFrom>,
 }
 
 #[derive(Deserialize, PartialEq, Eq, Debug)]
@@ -887,10 +888,10 @@ impl ProbeRow {
             .each_ref()
             .map(|value| fixed_value(value));
         assert_eq!(self.jump_pressed, JumpPress::Absent);
-        assert_eq!(self.pose.body, types::Body::Upright);
+        assert_eq!(self.pose.body, Body::Upright);
         match &self.pose.action {
             TerrainAction::Turning => {
-                assert_eq!(self.pose.turn, Some(types::Turn::Ground));
+                assert_eq!(self.pose.turn, Some(Turn::Ground));
                 assert_eq!(self.pose.facing, types::Facing::Right);
                 assert_eq!(self.pad, ["run", "right", "aim_down"]);
                 assert_eq!(self.pressed, ["aim_down"]);
@@ -931,7 +932,7 @@ impl TerrainMove {
     fn check(&self, room: &RoomCells, content: &RoomContent) {
         assert_eq!(self.pose.action, TerrainAction::Falling);
         assert_eq!(self.next_pose.action, TerrainAction::Landing);
-        assert_eq!(self.next_pose.landed_from, Some(types::LandedFrom::Jump));
+        assert_eq!(self.next_pose.landed_from, Some(LandedFrom::Jump));
         assert_eq!(self.pad, <[String; 0]>::default());
         assert_eq!(self.jump_pressed, JumpPress::Absent);
         let [x, y] = self
