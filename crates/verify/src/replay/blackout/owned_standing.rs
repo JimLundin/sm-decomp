@@ -119,7 +119,6 @@ fn carried_hud(
     let ordinary = played::hud::frame(
         &played::hud::held(wram)?,
         played::platform::Controller::seeded(wram)?,
-        None,
     );
     let (model, assets) = blackout::LockedHud::from_ordinary(
         &crate::replay::hud::decode_state(wram)?,

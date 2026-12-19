@@ -46,7 +46,7 @@ pub(crate) const BORROWED: &[&str] = &[
     "the initial platform battery; its startup scan finishes when the boot hands over to the title",
     "flight and Ceres: NMI work boundaries, audio queue replies, room setup readiness and passage fetch timing",
     "lag: completed shaft background work during the interrupted contents fetch",
-    "room passages: the random number at frame start; escape countdown initiation until the boss owns the start",
+    "room passages: the random number at frame start",
     "shaft departure: vblank end, staged save and publication timing",
     "station and flight: T1 work completion and post-service music queue reply",
     "Landing Site: accepted and selected bytes during direct DMA",

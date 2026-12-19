@@ -111,7 +111,6 @@ pub const BORROWED: &[&str] = &[
     "audio: whether every sound request has been sent as the frame of work begins",
     "the beginning of the prepared room's final music service (R2 and C1's loading, T1's lag)",
     "the start ready: the frame a new game's start is made ready (R2 and C1's loading, T1's lag)",
-    "the escape countdown's start: the timer set between two records, at the time the second holds, until the station's boss raises it",
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
@@ -815,7 +814,7 @@ impl<'a> Run<'a> {
         let (locked_hud, hud_content) = self.state.locked_hud(
             &self.played,
             self.played.rules(),
-            &hud::frame(&self.room.hud, controller, None),
+            &hud::frame(&self.room.hud, controller),
         );
         let scene = self.state.blackout.as_ref().ok_or_else(|| {
             data_failure(Some(next), "live shaft departure lost the pending blackout")
@@ -987,12 +986,7 @@ impl<'a> Run<'a> {
             VentDraws::Unowned
         };
         let passing = self.room_work(turn, vent_draws)?;
-        let start = if warning::selected(&self.state.station) {
-            None
-        } else {
-            super::hud::countdown_start(&previous.wram, &current.wram)?
-        };
-        let hud_frame = hud::frame(&self.room.hud, controller, start);
+        let hud_frame = hud::frame(&self.room.hud, controller);
         let previous_shown = self.state.hud.shown.energy;
         let admitted = played::Frame {
             inputs: &inputs,
@@ -1626,7 +1620,7 @@ pub(crate) fn authored_play() -> (
     let seed = rows.record(0).unwrap();
     let witnesses = witnesses::indexed().unwrap();
     let run = Run::from_record(&seed, &content, &witnesses).unwrap();
-    let hud = hud::frame(&run.room.hud, seed_controller(&seed).unwrap(), None);
+    let hud = hud::frame(&run.room.hud, seed_controller(&seed).unwrap());
     (
         run.state,
         run.clock,

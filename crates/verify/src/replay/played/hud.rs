@@ -3,7 +3,7 @@ use crate::replay::compare::Observation;
 use crate::replay::hud;
 use crate::replay::result::Outcome;
 use crate::source;
-use ::hud::{Countdown, CountdownExpiry, StartTime};
+use ::hud::{Countdown, CountdownExpiry};
 use game::production::played;
 
 #[derive(Clone)]
@@ -53,17 +53,12 @@ pub(crate) fn video_observations(vram: &[u16]) -> Result<[Observation; 2], Outco
     ])
 }
 
-pub(crate) const fn frame(
-    held: &Held,
-    controller: Controller,
-    countdown_starts: Option<StartTime>,
-) -> played::HudFrame {
+pub(crate) const fn frame(held: &Held, controller: Controller) -> played::HudFrame {
     played::HudFrame {
         buttons: held.bindings.buttons(controller.pressed, controller.held),
         stock_at_start: held.stock_at_start,
         map_collected: held.map_collected,
         countdown: hud::MAIN_GAMEPLAY_COUNTDOWN,
-        countdown_starts,
     }
 }
 

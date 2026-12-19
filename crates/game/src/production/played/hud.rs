@@ -15,7 +15,6 @@ pub struct HudFrame {
     pub stock_at_start: StockAtStart,
     pub map_collected: hud::AreaMap,
     pub countdown: CountdownRuns,
-    pub countdown_starts: Option<StartTime>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,6 +48,7 @@ pub(super) struct PostMoveHud {
     pub(super) pose: player::pose::Pose,
     pub(super) position_before_pose_fit: types::Position,
     pub(super) energy: types::WholeEnergy,
+    pub(super) countdown_start: Option<StartTime>,
 }
 
 impl super::State {
@@ -160,6 +160,7 @@ fn hud_inputs(
         pose,
         position_before_pose_fit: after_moves,
         energy,
+        countdown_start,
     }: PostMoveHud,
 ) -> FrameInputs {
     let (select, cancel) = hud.buttons;
@@ -195,7 +196,7 @@ fn hud_inputs(
         dropped_after_status_bar: Dropped::Nothing,
         countdown: CountdownInputs {
             runs: hud.countdown,
-            start: hud.countdown_starts,
+            start: countdown_start,
             finished: FinishedFrames(clock.finished_frames),
         },
     }

@@ -31,25 +31,22 @@ fn frame_of_play(
 }
 
 #[test]
-fn the_scenes_start_begins_the_countdown_the_doors_then_read() {
-    let mut played = state(Vec::new());
+fn the_doors_read_the_countdown_started_by_the_hud() {
+    let played = state(Vec::new());
     assert_eq!(
         countdown_begun(&played.hud),
         rooms::doors::PassageTimer::Dormant
     );
-    let start = StartTime::new(1, 0);
-    frame_of_play(
-        &mut played,
-        clock(),
-        &HudFrame {
-            countdown_starts: start,
-            ..hud_frame()
-        },
-    );
-    assert_eq!(
-        countdown_begun(&played.hud),
-        rooms::doors::PassageTimer::Running
-    );
+    let mut after = post_move(&played, &played.samus.movement);
+    after.countdown_start = StartTime::new(1, 0);
+    let (hud, _) = played
+        .hud_frame(
+            (clock(), &session::progress::Progress::default()),
+            (&hud_frame(), after),
+            (&content(), &rules()),
+        )
+        .unwrap();
+    assert_eq!(countdown_begun(&hud), rooms::doors::PassageTimer::Running);
 }
 
 #[test]
@@ -76,15 +73,20 @@ fn a_running_countdown_takes_the_rhythm_of_the_count_of_finished_frames_state_ca
     }
 }
 
+fn post_move(played: &State, after: &player::movement::Samus) -> super::PostMoveHud {
+    super::PostMoveHud {
+        pose: after.pose,
+        position_before_pose_fit: after.position,
+        energy: played.health.energy.whole,
+        countdown_start: None,
+    }
+}
+
 fn inputs_after(played: &State, after: &player::movement::Samus) -> hud::FrameInputs {
     super::hud_inputs(
         &hud_frame(),
         (played, clock(), &session::progress::Progress::default()),
-        super::PostMoveHud {
-            pose: after.pose,
-            position_before_pose_fit: after.position,
-            energy: played.health.energy.whole,
-        },
+        post_move(played, after),
     )
 }
 
@@ -152,14 +154,7 @@ fn hud_frame_of(played: &State, hud: &HudFrame) -> Result<(), super::super::Faul
     played
         .hud_frame(
             (clock(), &session::progress::Progress::default()),
-            (
-                hud,
-                super::PostMoveHud {
-                    pose: samus.pose,
-                    position_before_pose_fit: samus.position,
-                    energy: played.health.energy.whole,
-                },
-            ),
+            (hud, post_move(played, &samus)),
             (&content(), &rules()),
         )
         .map(|_| ())

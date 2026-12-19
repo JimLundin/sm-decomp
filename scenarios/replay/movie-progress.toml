@@ -517,13 +517,8 @@ issues = [1049, 1050]
 
 [[admitted]]
 kind = "borrowed"
-item = "room passages: the random number at frame start; escape countdown initiation until the boss owns the start"
+item = "room passages: the random number at frame start"
 issues = [1049, 1153]
-
-[[admitted]]
-kind = "borrowed"
-item = "the escape countdown's start: the timer set between two records, at the time the second holds, until the station's boss raises it"
-issues = [1153]
 
 [[admitted]]
 kind = "borrowed"

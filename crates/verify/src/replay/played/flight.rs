@@ -47,7 +47,6 @@ pub(crate) const BORROWED: &[&str] = &[
     "audio: whether every sound request has been sent as the frame of work begins",
     "lag: the contents' fetch done on its first frame, within the slide",
     "the random number as a passage's frame begins: no owner here draws it through a passage",
-    "the escape countdown's start: the timer set between two records, at the time the second holds, until the station's boss raises it",
 ];
 
 const RULES: Rules = Rules::REFERENCE;

@@ -8,10 +8,6 @@ use game::production::played::warning_drawing::TextColours;
 use session::progress::Progress;
 use std::ops::Range;
 
-pub(crate) const fn selected(station: &played::station::State) -> bool {
-    station.warning.is_some() || station.ridley_warning_ready()
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum WarningPlane {
     Admitted,
@@ -224,7 +220,7 @@ const fn admitted_state(
     if let Some(state) = station.warning {
         return Some(state);
     }
-    if selected(station) {
+    if station.ridley_warning_ready() {
         return Some(actors::ceres::ceres_warning::WarningState::ready());
     }
     None

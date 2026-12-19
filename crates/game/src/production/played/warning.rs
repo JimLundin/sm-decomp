@@ -1,4 +1,4 @@
-use super::{Fault, HudFrame, frame};
+use super::{Fault, frame};
 use crate::production::played::station::ActorFault;
 use actors::ceres::GameFrames;
 use actors::ceres::ceres_progress::CeresDefeat;
@@ -83,20 +83,6 @@ impl Output {
             None => None,
         }
     }
-
-    pub(super) fn countdown_start(&self) -> Result<Option<hud::StartTime>, Fault> {
-        let Some(activation) = self.activation else {
-            return Ok(None);
-        };
-        let time = activation.countdown;
-        if time.hundredths != 0 {
-            return Err(Fault::Actor(ActorFault::WARNING_STATE));
-        }
-        Ok(Some(
-            hud::StartTime::new(time.minutes, time.seconds)
-                .ok_or(Fault::Actor(ActorFault::WARNING_STATE))?,
-        ))
-    }
 }
 
 impl super::State {
@@ -128,14 +114,17 @@ impl super::State {
     }
 }
 
-pub(super) fn countdown_input(hud: &HudFrame, output: Option<&Output>) -> Result<HudFrame, Fault> {
-    let Some(output) = output else {
-        return Ok(*hud);
+pub(super) fn countdown_start(output: Option<&Output>) -> Result<Option<hud::StartTime>, Fault> {
+    let Some(activation) = output.and_then(|report| report.activation) else {
+        return Ok(None);
     };
-    Ok(HudFrame {
-        countdown_starts: output.countdown_start()?,
-        ..*hud
-    })
+    let time = activation.countdown;
+    if time.hundredths != 0 {
+        return Err(Fault::Actor(ActorFault::WARNING_STATE));
+    }
+    hud::StartTime::new(time.minutes, time.seconds)
+        .map(Some)
+        .ok_or(Fault::Actor(ActorFault::WARNING_STATE))
 }
 
 pub(super) fn run(
