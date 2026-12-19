@@ -1,7 +1,8 @@
 #![cfg(test)]
 
 mod fixture;
-mod sha256;
+
+use core::fmt::Write as _;
 
 use enum_map::EnumMap;
 use save_files::{
@@ -16,6 +17,7 @@ use save_files::{
     selection_of,
 };
 use serde::Deserialize;
+use sha2::{Digest, Sha256};
 use types::file_select::{LoadStep, Slot};
 use types::options::{FileBegins, Language, Settings};
 use types::save_files::{Binding, ExploredCells, OpaqueValue};
@@ -498,7 +500,12 @@ fn cut_for(run: &RunSnapshot) -> SaveCut {
 }
 
 fn digest(cartridge: &Cartridge) -> String {
-    sha256::hex_digest(Fixture.image(cartridge).as_slice())
+    let bytes = Sha256::digest(Fixture.image(cartridge).as_slice());
+    let mut hex = String::new();
+    for byte in bytes {
+        write!(hex, "{byte:02x}").unwrap();
+    }
+    hex
 }
 
 fn raw_code(value: OpaqueValue) -> Code {
