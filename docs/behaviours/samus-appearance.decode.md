@@ -108,7 +108,7 @@ record N to the next `R` record):
 | --- | --- |
 | her pose, her pose after | `0A1C` at N and N+1, through the pose map (key and dress) |
 | her clips, the paces | the importer (§The importer) |
-| energy | `09C2` at N: the animation reads it before the frame's damage (the periodic damage `$90:E74D` follows `Animate Samus` in `$90:E725`, and the enemies' contact damage comes later in the frame). 4 cuts cross 30 within a frame, none at a breathe step |
+| energy | `09C2` at animation, after the main enemy routine's contact damage and before periodic damage. The cached comparison uses `09C2` at N when the cuts hold energy steady. See [Health's frame order](samus-health.decode.md#the-frames-order). |
 | items switched on | `09A2` at N+1: bits 2000h, 0200h, 0008h |
 | submerged | `$90:841D`'s test: gravity suit `09A2` & 20h clear, and the FX surface `195E` (non-negative, below the top boundary from `$90:EC58`, liquid physics on: `197E` & 4 clear) or the lava/acid surface `1962`. Never true in the cache |
 | the step slowdown | `0A9C` at N+1, the animation's own buffer: `$90:8078` the X speed divisor `0A66` (0 out of liquids); `$90:80B8` water: 3 (`$90:80CB`) with no gravity suit test; acid 2 (`$90:8219` → `$90:824C`, `$90:9E95`) with no gravity suit test either; lava (`$90:81C0`) 2, and 0 with the gravity suit (`$90:81DB` → `$90:820F`). FX types 8, Ah and Ch run `$90:8077` (RTS) and leave it as it was: the liquids' domain must carry it |
@@ -149,6 +149,20 @@ Which inputs samus-movement's model doesn't yet report is §Requests to samus-mo
 | BoostingLap | `$90:85A6`..`$90:85B6`: the `JSL $80:914D` returns A from `$80:9155`, whose high byte (after `XBA` at `$90:85AA`) is library 3's queue count before the sound (`$80:9158`..`$80:9161`), or 3 when 6 or more wait (the early return keeps the sound in the high byte); that index picks both `$91:B61F` and `$91:B5DE` |
 
 `cleanroom mirror` on the spec and these notes: 0 of 15 entries single-routine (§Scan).
+
+### Breathing at 29, 30 and 31
+
+The signed comparison at `$90:8349..834C` goes to the next shown step at 29 and
+loops at 30 and 31. Both branches take the chosen step's hold plus slowdown at
+`$90:8315..831E`. A bounded run of that source with invented holds 7 and 9 and
+slowdown 2 gave 11 frames on the following step at 29, and 9 on step 0 at 30 and 31.
+Fractions 0 and 65535 gave the same result. The warning's separate comparison reads
+energy later in the frame. [Bank 90](https://patrickjohnston.org/bank/90/)
+
+The installed `area-maridia` intervals ending at cuts 248 and 338 loop at 804
+whole, and `samus-ceres-push` intervals ending at cuts 1086 and 1317 go on at 24.
+None of the installed breathing steps reaches 29, 30 or 31 at both cuts. The
+three boundary cases are from source execution.
 
 ## The importer: clips from the delay lists
 
@@ -465,6 +479,18 @@ Her pose as the frame starts cannot substitute for it on a frame without prepara
 is a pure semantic decision, with no acknowledgement, animation update or motion step.
 Drawing can repeat this decision if remembered movement remains unspun; the sender retry
 itself never invokes it. The engine must call it on each real normal drawing opportunity.
+
+The draw call is at `$90:EB45`. The offer at `$90:F5CB` reaches the library-1
+entry `$80:9021` with allowance 15. The queue computes its length from the wrapped write
+and read indices, then rejects length at least the allowance at `$80:905D..9060`.
+Independent source execution with the same invented queue for both end occasions
+appended the drawing request at lengths 6 through 14 and left length 15 unchanged.
+[Bank 90](https://patrickjohnston.org/bank/90/) · [Bank 80](https://patrickjohnston.org/bank/80/)
+
+In `chain-0106-AD5E` at cuts 278 → 279, Samus changes from spinning to aiming in
+the air and keeps falling. The Samus queue grows from six to seven, with its read
+index unchanged and one `SpinEnded` appended. Cuts 291, 332 and 385 end the same
+kind of interval with the same queue change.
 
 `AtTheDoor`: `$90:F471..F4A1`, invoked by `$84:8250` on first Quieting entry.
 Current movement `0A1F` spin/wall asks 32 regardless of pad/charge. Otherwise shoot

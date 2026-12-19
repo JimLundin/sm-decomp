@@ -118,7 +118,7 @@ the two (§9.2). On a frame she doesn't move, her pose after is her pose.
 | her pose after | §1.2: the pose she ends the frame in (samus-movement's choice) | `StartingClip`; `SpinStarts` (the pose selected); `SpinEnds` and `AtTheDoor` (her action); `OrdinaryDryColours` (her body and action) |
 | her clips | content, by pose (§1.4) | every entry of §2 to §5, `FootContact` |
 | the run's paces | content (§1.4) | `RunPace`, `BoostStages` |
-| energy | a count | `Breathing`; `HurtColours`, at her normal drawing, as the frame leaves Health (§12) |
+| energy | whole energy, with both reads in [Health's frame order](samus-health.md#order-that-matters) | `Breathing` at animation and `HurtColours` as the frame leaves Health (§12) |
 | items switched on | `SpeedBooster`, `SpaceJump`, `ScrewAttack`: progress's own output | `RunPace`, `BoostStages`, `WallJumpBranch`, `SpinStarts`, `OrdinaryDryColours` |
 | submerged | `Submersion`: she is under a liquid's surface, the liquid slows her, and she lacks the gravity suit (the liquids) | `WallJumpBranch`, `SpinStarts` |
 | the step slowdown | frames, 0 to 3: added to the hold of each step her clip moves on to: 3 in water, whatever her suit; 2 in acid, whatever her suit; 2 in lava without the gravity suit, 0 with it; 0 out of a liquid (the liquids) | `ClipPlays`, `ClipControls`, `Breathing`, `WallJumpBranch`, `HandOverSlowdown`, `RunPace`, `BoostStages` |
@@ -301,6 +301,10 @@ play on from this State. The vector file's `[initialization]` table holds it.
   hold plus the step slowdown [C-breathe-on, C-breathe-adjusted]
 - checked: oracle (31 loops and 2 on to breathe hard, on record); constructed (C-breathe-loop,
   C-breathe-on); adjusted, the threshold at 50 (C-breathe-adjusted).
+
+For a `breathe` step with step 0 held for 7 frames, the following step held for 9
+and a slowdown of 2, whole energy 29 advances to that following step for 11 frames.
+Whole energy 30 or 31 loops to step 0 for 9 frames.
 
 ### ClipEnds
 - kind: output.
@@ -733,6 +737,10 @@ a spin that goes on:
   C-end-prepared-replaces]
 - checked: constructed (the cases above); recorded (R-unspin).
 
+An airborne end's request joins six waiting Samus sounds as the seventh when sound
+is permitted. It joins fourteen as the fifteenth. At fifteen waiting, sound transport
+keeps the queue as it was.
+
 ### AtTheDoor
 - kind: output.
 - summary: on first entering a passage, Samus stops her spin sound or her quiet uncharged
@@ -957,11 +965,11 @@ count runs out. The second frame asks for the hurt sound. The push's two poses, 
 `Leaping`, are ordinary poses here: their clips are content, and they start and play as every
 clip does (§2, §3).
 
-**What it reads.** Her current energy as the frame leaves Health (`EnergyAmount`, whole energy;
-samus-health's output, as `Breathing` reads it), against the energy her drawing keeps; whether a
-push started this frame (samus-movement §12's output "push started"); whether a cinematic is
-active; the current suit selection (§11.2); her pose after, and whether she spins (§1.2); and
-whether the grapple is busy. Content (the importer): her
+**What it reads.** The pulse compares her current whole energy as the frame leaves Health
+(`EnergyAmount`) with the energy her drawing keeps. It also reads whether a push started this
+frame (samus-movement §12's "push started" output), whether a cinematic is active, the current
+suit selection (§11.2), her pose after, whether she spins (§1.2) and whether the grapple is
+busy. Content (the importer): her
 hurt colours, each suit's colours and the cinematic's grey colours, 16 colours each, the colours
 of her own row of colours (the fifth of the eight sixteen-colour rows sprites draw from).
 

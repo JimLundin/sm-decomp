@@ -254,6 +254,9 @@ the capacity comes down to it. The warning stays On after a refill from low ener
 
 The warning uses whole energy alone: a fraction just below the next whole count does
 not move its threshold. Warning state records the request even if audio rejects it.
+Without a hit or loss, an Off warning requests Start at 29 or 30 whole energy. An On
+warning requests Stop at 31. At 30 the warning can be On while Samus still takes her
+ordinary [breathing loop](samus-appearance.md#breathing).
 
 ### PlayStarts
 

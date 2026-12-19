@@ -1310,6 +1310,11 @@ axis. These are named choices, not angles rounded to a movement direction.
   drawing's allowance. The caller preserves their order and any repeated identity.
 - checked: constructed.
 
+With sound permitted and six Samus sounds waiting, the touchdown's spin-ending
+offer leaves six in the queue. If normal drawing also offers a spin end on that
+frame, its request becomes the seventh. With five waiting and both offers, the
+queue takes the touchdown request first and the drawing request second.
+
 ### Landing
 - kind: mechanic.
 - summary: what touching down does to her speeds, by what she is doing, and the ball's bounces.
