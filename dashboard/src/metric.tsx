@@ -8,6 +8,7 @@ interface Measure {
   readonly total: number;
   readonly percent: string | null;
   readonly description: string;
+  readonly awaiting: string;
   readonly borrowed?: Replay["borrowed"];
 }
 const empty = 0;
@@ -18,6 +19,7 @@ export const Metric = ({
   total,
   percent,
   description,
+  awaiting,
   borrowed,
 }: Measure): ReactElement => (
   <article>
@@ -26,7 +28,7 @@ export const Metric = ({
     {held !== null && total > empty && <progress aria-label={title} value={held} max={total} />}
     <p>
       {held === null
-        ? "Awaiting a power-on measurement"
+        ? awaiting
         : `${held.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} frames`}
     </p>
     <p className="caption">{description}</p>

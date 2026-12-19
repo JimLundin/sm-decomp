@@ -166,6 +166,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v7
         with:
@@ -177,7 +178,41 @@ jobs:
         env:
           DESIGN_BASE: ${{ github.event.pull_request.base.sha }}
         run: uv run --locked --project tools design "$DESIGN_BASE"
+      - name: Find played evidence for this revision
+        id: played-artifact
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh api --paginate --method GET "repos/$GITHUB_REPOSITORY/actions/artifacts"
+          -f name=played-receipts -f per_page=100
+          --jq 'first(.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main"
+          and .workflow_run.head_repository_id == .workflow_run.repository_id
+          and .workflow_run.head_sha == env.GITHUB_SHA)) | "run_id=\(.workflow_run.id)"'
+          >>"$GITHUB_OUTPUT"
+      - name: Check the workflow that produced played evidence
+        id: played-source
+        if: steps.played-artifact.outputs.run_id != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLAYED_RUN: ${{ steps.played-artifact.outputs.run_id }}
+        run: >-
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PLAYED_RUN"
+          --jq 'select(.path == ".github/workflows/ci.yml"
+          and (.event == "schedule" or .event == "workflow_dispatch")) | "run_id=\(.id)"'
+          >>"$GITHUB_OUTPUT"
+      - name: Download played evidence
+        if: steps.played-source.outputs.run_id != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLAYED_RUN: ${{ steps.played-source.outputs.run_id }}
+        run: gh run download "$PLAYED_RUN" --name played-receipts --dir "$RUNNER_TEMP/played-receipts"
       - name: Build the project dashboard
+        env:
+          SM_RUN_RECEIPTS: ${{ runner.temp }}/played-receipts
         run: |
           npm ci --ignore-scripts --prefix dashboard
           uv run --project tools --locked codebase-report "$RUNNER_TEMP/site"

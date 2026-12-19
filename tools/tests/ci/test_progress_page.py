@@ -1,22 +1,28 @@
-from typing import TypedDict
+from hashlib import sha256
+from typing import Final, TypedDict, Unpack
+lazy from pathlib import Path
 
 import pytest
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedDict
 from std.decode import decoded_json
 from std.result import Ok
 from std.schema import JsonValue
 lazy from std.collections import ReadableSequence
 
 from sm_tools.ci.core.codebase import percent
+from sm_tools.ci.core.replay_data import PINS
 from sm_tools.ci.shell.codebase import snapshot
+from sm_tools.core.engine_runner import Receipt, Result
 from sm_tools.repository.core.data import Stretch
 from sm_tools.repository.core.progress import stretch_gap
 from sm_tools.repository.shell.progress import (
-    read_admitted,
+    MOVIE_PROGRESS,
     read_movie,
     read_progress,
 )
 from sm_tools.shell.checkout import ROOT
+from sm_tools.shell.git import git
+from sm_tools.shell.run_context import source_identity
 
 
 @pytest.mark.parametrize(
@@ -69,19 +75,292 @@ class Measurement(TypedDict, extra_items=JsonValue):
     milestoneFrames: int
     reach: int | None
     alone: int | None
+    borrowed: Borrowed | None
 
 
-def test_snapshot_measures_reviewed_frames() -> None:
+class Borrowed(TypedDict):
+    item: str
+    issues: FrozenList[int]
+
+
+def measurement(root: Path, receipt: Path) -> Measurement:
+    data = decoded_json(snapshot(root, receipt=receipt), Measurement)
+    assert isinstance(data, Ok)
+    return data.value
+
+
+def test_snapshot_measures_reviewed_frames_without_claiming_credit(
+    tmp_path: Path,
+) -> None:
     measured = read_progress(ROOT)
     movie = read_movie(ROOT, measured.movie)
-    data = decoded_json(snapshot(ROOT), Measurement)
-    assert isinstance(data, Ok)
-    assert data.value.get("movieFrames") == movie.get("frames")
-    assert data.value.get("milestoneFrames") == measured.total
-    assert data.value.get("reach") == measured.consecutive_frames
-    borrowed = any(row.kind == "borrowed" for row in read_admitted(ROOT))
-    reach = measured.consecutive_frames
-    assert reach is not None
-    assert data.value.get("alone") == (
-        0 if borrowed else min(measured.total, reach)
+    data = measurement(ROOT, tmp_path / "missing.toml")
+    assert data["movieFrames"] == movie["frames"]
+    assert data["milestoneFrames"] == measured.total
+    assert data["reach"] == measured.consecutive_frames
+    assert data["alone"] is data["borrowed"] is None
+
+
+RUN: Final = """row = "power"
+start = 0
+end = 5
+"""
+REACH: Final = 5
+MILESTONE: Final = 4
+POWER_ON: Final = (
+    """movie = "trial"
+[[run]]
+"""
+    + RUN
+    + """held = 5
+seed_frame = 0
+origin = "power-on"
+outcome = { status = "pass" }
+
+[[stretch]]
+name = "First"
+frames = [1, 4]
+issue = 1
+"""
+)
+POWER_LOAN: Final = """
+[[admitted]]
+kind = "borrowed"
+item = "wait"
+issues = [10]
+"""
+SEEDED_LOAN: Final = """
+[[admitted]]
+kind = "borrowed"
+item = "reply"
+issues = [20]
+"""
+OBSERVED: Final = (
+    """[[run]]
+"""
+    + RUN
+    + """reviewed_held = 5
+observed_held = 5
+reviewed_outcome = { status = "pass" }
+observed_outcome = { status = "pass" }
+seed_held = []
+unowned = []
+borrowed = ["wait"]
+masked = []
+verdict = "held"
+"""
+)
+DETAIL: Final = (
+    "format = 1\n"
+    + OBSERVED
+    + OBSERVED.replace('row = "power"', 'row = "seeded"').replace(
+        'borrowed = ["wait"]', 'borrowed = ["reply"]'
     )
+)
+
+
+def git_ok(root: Path, *args: str) -> None:
+    git(str(root), *args).check_returncode()
+
+
+@pytest.fixture
+def checkout(tmp_path: Path) -> Path:
+    root = tmp_path / "checkout"
+    files = FrozenOrderedDict.of({
+        "docs/architecture/domains.toml": """[milestone]
+name = "Trial"
+movie = "trial"
+ends = "trial:1"
+""",
+        "movies/manifest.toml": '[[movies]]\nid = "trial"\nframes = 9\n',
+        "movies/room-seeds-trial.toml": """[[seed]]
+room = "0000"
+movie_frame = 4
+capture.trial = { room_index = 1 }
+""",
+        MOVIE_PROGRESS: POWER_ON + SEEDED_LOAN + POWER_LOAN,
+    })
+    for name, contents in files.items():
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        _ = path.write_text(contents, encoding="utf-8")
+    git_ok(root, "init", "-q")
+    git_ok(root, "add", ".")
+    git_ok(
+        root,
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.com",
+        "commit",
+        "-qm",
+        "Setup",
+        "--no-gpg-sign",
+    )
+    return root
+
+
+class ReceiptOptions(TypedDict, total=False):
+    movie: str
+    revision: str
+    job: str
+    digest: str
+
+
+def write_receipt(
+    path: Path, root: Path, detail: str, **options: Unpack[ReceiptOptions]
+) -> None:
+    source = source_identity(root)
+    assert source is not None
+    digest = sha256(detail.encode()).hexdigest()
+    details = path.with_name(f"{path.name}.details")
+    details.mkdir(exist_ok=True)
+    _ = (details / f"{digest}.toml").write_text(detail, encoding="utf-8")
+    receipt = Receipt(
+        revision=options.get("revision", source.revision),
+        selection="played",
+        inputs=FrozenOrderedDict.of({
+            "mode": "reviewed",
+            "movie": options.get("movie", "trial"),
+            "tree": source.tree,
+            "rom_sha256": PINS.rom,
+            "asset_sha256": PINS.asset,
+        }),
+        builds=FrozenList((Result(name="build", outcome="passed"),)),
+        jobs=FrozenList((
+            Result(
+                name=options.get("job", "reviewed"),
+                outcome="passed",
+                receipts=FrozenList((options.get("digest", digest),)),
+            ),
+        )),
+    )
+    _ = path.write_text(receipt.toml(), encoding="utf-8")
+
+
+def test_selected_power_on_run_supplies_credit_and_owner(
+    checkout: Path, tmp_path: Path
+) -> None:
+    receipt = tmp_path / "played.toml"
+    write_receipt(receipt, checkout, DETAIL)
+    data = measurement(checkout, receipt)
+    assert data["reach"] == REACH
+    assert data["alone"] == 0
+    assert data["borrowed"] == {"item": "wait", "issues": FrozenList((10,))}
+    _ = (checkout / MOVIE_PROGRESS).write_text(
+        POWER_ON + POWER_LOAN + SEEDED_LOAN, encoding="utf-8"
+    )
+    git_ok(checkout, "add", MOVIE_PROGRESS)
+    write_receipt(receipt, checkout, DETAIL)
+    assert measurement(checkout, receipt) == data
+    write_receipt(
+        receipt,
+        checkout,
+        DETAIL.replace('borrowed = ["wait"]', "borrowed = []"),
+    )
+    independent = measurement(checkout, receipt)
+    assert independent["alone"] == MILESTONE
+    assert independent["borrowed"] is None
+
+
+def test_staged_receipts_bind_the_tree_and_reject_further_edits(
+    checkout: Path, tmp_path: Path
+) -> None:
+    progress = checkout / MOVIE_PROGRESS
+    first = tmp_path / "first.toml"
+    second = tmp_path / "second.toml"
+    _ = progress.write_text(
+        POWER_ON + POWER_LOAN + SEEDED_LOAN, encoding="utf-8"
+    )
+    git_ok(checkout, "add", MOVIE_PROGRESS)
+    write_receipt(first, checkout, DETAIL)
+    _ = progress.write_text(
+        POWER_ON + SEEDED_LOAN + POWER_LOAN + "\n# Second tree\n",
+        encoding="utf-8",
+    )
+    git_ok(checkout, "add", MOVIE_PROGRESS)
+    write_receipt(
+        second, checkout, DETAIL.replace('borrowed = ["wait"]', "borrowed = []")
+    )
+    assert measurement(checkout, second)["alone"] == MILESTONE
+    assert measurement(checkout, first)["alone"] is None
+    _ = progress.write_text(
+        POWER_ON + POWER_LOAN + SEEDED_LOAN, encoding="utf-8"
+    )
+    assert measurement(checkout, second)["alone"] is None
+    git_ok(checkout, "add", MOVIE_PROGRESS)
+    assert measurement(checkout, second)["alone"] is None
+    assert measurement(checkout, first)["alone"] == 0
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    FrozenList((
+        ('row = "power"', 'row = "other"'),
+        ("start = 0", "start = 1"),
+        ("end = 5", "end = 6"),
+        ("reviewed_held = 5", "reviewed_held = 4"),
+        ("observed_held = 5", "observed_held = 4"),
+        (
+            'reviewed_outcome = { status = "pass" }',
+            'reviewed_outcome = { status = "unsupported" }',
+        ),
+        (
+            'observed_outcome = { status = "pass" }',
+            'observed_outcome = { status = "unsupported" }',
+        ),
+        ('verdict = "held"', 'verdict = "deviated"'),
+        ("seed_held = []", 'seed_held = ["seed"]'),
+        ("unowned = []", 'unowned = ["unexpected"]'),
+        ('borrowed = ["wait"]', ""),
+        ('borrowed = ["wait"]', 'borrowed = ["unknown"]'),
+        ("masked = []", ""),
+        ("masked = []", 'masked = ["wait"]'),
+        (OBSERVED, OBSERVED + OBSERVED),
+    )),
+)
+def test_mismatched_reviewed_run_gives_unknown(
+    checkout: Path, tmp_path: Path, before: str, after: str
+) -> None:
+    path = tmp_path / "played.toml"
+    write_receipt(path, checkout, DETAIL.replace(before, after, 1))
+    data = measurement(checkout, path)
+    assert data["reach"] == REACH
+    assert data["alone"] is data["borrowed"] is None
+
+
+def test_missing_or_mismatched_job_evidence_gives_unknown(
+    checkout: Path, tmp_path: Path
+) -> None:
+    path = tmp_path / "played.toml"
+    for options in FrozenList[ReceiptOptions]((
+        {"movie": "other"},
+        {"revision": "previous"},
+        {"job": "diagnostic"},
+        {"digest": "0" * 64},
+    )):
+        write_receipt(path, checkout, DETAIL, **options)
+        assert measurement(checkout, path)["alone"] is None
+    write_receipt(path, checkout, DETAIL)
+    digest = sha256(DETAIL.encode()).hexdigest()
+    detail = tmp_path / "played.toml.details" / f"{digest}.toml"
+    _ = detail.write_text(
+        DETAIL.replace('borrowed = ["wait"]', "borrowed = []"), encoding="utf-8"
+    )
+    assert measurement(checkout, path)["alone"] is None
+
+
+def test_seeded_runs_alone_supply_neither_reach_nor_credit(
+    checkout: Path, tmp_path: Path
+) -> None:
+    _ = (checkout / MOVIE_PROGRESS).write_text(
+        (POWER_ON + SEEDED_LOAN + POWER_LOAN).replace(
+            'origin = "power-on"', 'origin = "seeded"'
+        ),
+        encoding="utf-8",
+    )
+    git_ok(checkout, "add", MOVIE_PROGRESS)
+    path = tmp_path / "played.toml"
+    write_receipt(path, checkout, DETAIL)
+    data = measurement(checkout, path)
+    assert data["reach"] is data["alone"] is data["borrowed"] is None

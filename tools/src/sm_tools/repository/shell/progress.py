@@ -85,7 +85,9 @@ def read_progress(root: Path) -> Progress:
         milestone,
         total=total,
         stretches=stretches,
-        runs=FrozenList(map(run_of, movie.get("run"))),
+        runs=FrozenList(map(run_of, movie["run"]))
+        if movie["movie"] == milestone.movie
+        else FrozenList(),
     )
 
 

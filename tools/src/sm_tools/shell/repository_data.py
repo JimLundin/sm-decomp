@@ -107,7 +107,7 @@ class StretchRow:
     issue: int
 
 
-class RunOutcomeRow(TypedDict, extra_items=TomlValue):
+class RunOutcomeRow(TypedDict, closed=True):
     status: RunStatus
     cut: NotRequired[Frame]
     field: NotRequired[str]
@@ -144,6 +144,7 @@ class MovieManifest(TypedDict, extra_items=TomlValue):
 
 
 class MovieProgress(TypedDict, extra_items=TomlValue):
+    movie: Named
     run: FrozenList[RunRow]
     stretch: FrozenList[StretchRow]
     admitted: NotRequired[FrozenList[AdmittedRow]]
@@ -160,19 +161,23 @@ def stretch_of(row: StretchRow) -> Stretch:
 
 
 def run_of(row: RunRow) -> PlayedRun:
-    outcome = row.get("outcome")
     return PlayedRun(
+        row=row.get("row"),
         start=row.get("start"),
         end=row.get("end"),
         held=row.get("held"),
-        outcome=RunOutcome(
-            status=outcome.get("status"),
-            cut=outcome.get("cut"),
-            field=outcome.get("field"),
-            dependency=outcome.get("dependency"),
-        ),
+        outcome=run_outcome_of(row.get("outcome")),
         seed_frame=row.get("seed_frame"),
         origin=row.get("origin"),
+    )
+
+
+def run_outcome_of(row: RunOutcomeRow) -> RunOutcome:
+    return RunOutcome(
+        status=row.get("status"),
+        cut=row.get("cut"),
+        field=row.get("field"),
+        dependency=row.get("dependency"),
     )
 
 
