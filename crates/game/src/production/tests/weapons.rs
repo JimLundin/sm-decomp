@@ -9,15 +9,7 @@ use projectiles as beam;
 use std::num::Wrapping;
 
 fn content() -> PowerContent {
-    let clip = asset::Clip {
-        frames: vec![asset::Frame {
-            hold: asset::Hold::try_from(3).unwrap(),
-            picture: samus::SpriteId(0),
-            radius: asset::Radius { x: 2, y: 2 },
-            trail_appearance: asset::TrailAppearanceId(0),
-        }],
-        end: asset::ClipEnd::RepeatFrom(samus::FrameNumber(0)),
-    };
+    let clip = clip(asset::ClipEnd::RepeatFrom(samus::FrameNumber(0)));
     let flight = asset::Headings {
         up_facing_right: clip.clone(),
         up_right: clip.clone(),
@@ -32,12 +24,7 @@ fn content() -> PowerContent {
     };
     PowerContent::new(asset::Content {
         power: asset::PowerBeam {
-            sheet: samus::SpriteSheet {
-                sprites: vec![data::spritemap::Spritemap {
-                    entries: vec![data::spritemap::SpritemapEntry::default()],
-                }],
-                ..Default::default()
-            },
+            sheet: sheet(),
             flight,
             impact: asset::Clip {
                 end: asset::ClipEnd::Remove,
@@ -50,6 +37,27 @@ fn content() -> PowerContent {
         muzzles: vec![],
     })
     .unwrap()
+}
+
+fn clip(end: asset::ClipEnd) -> asset::Clip {
+    asset::Clip {
+        frames: vec![asset::Frame {
+            hold: asset::Hold::try_from(3).unwrap(),
+            picture: samus::SpriteId(0),
+            radius: asset::Radius { x: 2, y: 2 },
+            trail_appearance: asset::TrailAppearanceId(0),
+        }],
+        end,
+    }
+}
+
+fn sheet() -> samus::SpriteSheet {
+    samus::SpriteSheet {
+        sprites: vec![data::spritemap::Spritemap {
+            entries: vec![data::spritemap::SpritemapEntry::default()],
+        }],
+        ..Default::default()
+    }
 }
 
 #[test]
@@ -216,23 +224,182 @@ fn actual_solid_cells_block_only_when_every_contact_cell_blocks() {
 }
 
 #[test]
-fn reached_unsupported_cell_discards_prior_query_motion_and_trail() {
-    let world = ordinary_world(data::level::BlockKind::new(0x9, 0));
-    let input = input();
-    let (mut production, _, _) = admit(state(128, 2));
-    let saved = production.save().unwrap();
-    assert_eq!(
+fn terrain_refusal_rolls_back_firing_and_a_staged_muzzle_impact_before_retry() {
+    use data::level::{BlockKind, Bts};
+
+    let mut input = input();
+    input.mode = types::weapons::UpdateMode::CannonAndShots;
+    input.cannon.shoot = beam::ShootButton::Held;
+    input.cannon.pending_aim = Some(beam::Heading::Right);
+    input.cannon.centre.0.x = 160;
+    let contacts = [opportunity(0, door(132))];
+    let advance = |production: &mut Production, world: &QuietBeamWorld| {
         production.advance(
             Opportunity {
                 input: &input,
-                world: &world,
-                contacts: &[]
+                world,
+                contacts: &contacts,
             }
-            .into()
+            .into(),
+        )
+    };
+    let mut cells = [BlockKind::default(); 256];
+    let muzzle_top = 7 * 16 + 10;
+    let muzzle_bottom = 8 * 16 + 10;
+    let flight_bottom = 8 * 16 + 8;
+    cells[muzzle_top] = BlockKind::Solid(Bts(0));
+    cells[muzzle_bottom] = BlockKind::Solid(Bts(0));
+    let accepted_world = QuietBeamWorld::new(16, 16, &cells).unwrap();
+
+    for refused_cell in [muzzle_top, flight_bottom] {
+        let mut refused = cells;
+        refused[refused_cell] = BlockKind::SpecialAir(Bts(0));
+        let refused_world = QuietBeamWorld::new(16, 16, &refused).unwrap();
+        let mut initial = state(128, 2);
+        initial.cooldown = beam::FrameWord(1);
+        let (mut production, content, rules) = admit(initial);
+        let before = production.state().clone();
+        let saved = production.save().unwrap();
+        assert_eq!(
+            advance(&mut production, &refused_world),
+            Err(ProductionFault::Unsupported(Unsupported::ReactiveBeamWorld))
+        );
+        assert_eq!(*production.state(), before);
+        assert_eq!(production.save().unwrap(), saved);
+
+        let mut restored = Production::restore(&saved, content, rules).unwrap();
+        let retry = advance(&mut production, &accepted_world).unwrap();
+        assert_eq!(advance(&mut restored, &accepted_world), Ok(retry.clone()));
+        assert_eq!(production.state(), restored.state());
+        assert_eq!(production.save().unwrap(), restored.save().unwrap());
+        let Some(ProjectileOutputs::Contact(output)) = retry.projectiles else {
+            panic!("projectile contact");
+        };
+        assert!(matches!(
+            output.events.as_slice(),
+            [
+                beam::Event::FireSound(beam::ShotSlot::Slot1),
+                beam::Event::Protection(collision::ProtectionFrames(10)),
+                beam::Event::PendingAimConsumed,
+                beam::Event::ImpactSound(beam::ShotSlot::Slot1),
+                beam::Event::Trail {
+                    slot: beam::ShotSlot::Slot0,
+                    ..
+                }
+            ]
+        ));
+        assert_eq!(output.contacts.len(), 1);
+        assert_eq!(output.contacts[0].consumed, Some(beam::ShotSlot::Slot0));
+        let held = production.world().projectiles.as_deref().unwrap();
+        assert_eq!(held.count, beam::ShotCount(2));
+        assert_eq!(held.cooldown, beam::FrameWord(25));
+        assert!(matches!(
+            held.slots[beam::ShotSlot::Slot1],
+            beam::ShotState::Impact { .. }
+        ));
+    }
+}
+
+#[test]
+fn intro_missile_point_refusal_keeps_stock_protection_and_picture_until_retry() {
+    use crate::production::{intro_missile_scope as scope, played::intro_missiles};
+    use crate::{IntroState, ModeState};
+    use data::level::{BlockKind, Bts};
+    use types::supplies::Stock;
+
+    let art = asset::IntroMissile {
+        sheet: sheet(),
+        flight: clip(asset::ClipEnd::RepeatFrom(samus::FrameNumber(0))),
+        impact: clip(asset::ClipEnd::Remove),
+        damage: asset::Damage::try_from(37).unwrap(),
+        exhaust_offset: asset::Offset { x: 0, y: 0 },
+        exhaust: vec![asset::ExhaustFrame {
+            hold: 1.try_into().unwrap(),
+            look: data::spritemap::SpriteAttributes::default(),
+        }],
+    };
+    let content = Content {
+        projectiles: Some(ProjectileContent::IntroMissiles(Box::new(
+            intro_missiles::Content::new(art, content()).unwrap(),
+        ))),
+        ..Content::default()
+    };
+    let rules = ProductionRules::default();
+    let start = State {
+        projectiles: Some(Box::new(beam::State::newly_created())),
+        mode: Some(ModeState::Intro(IntroState::Missiles(Box::new(
+            scope::State {
+                stock: Stock {
+                    count: 1,
+                    capacity: 3,
+                },
+                selection: ::hud::Selection::OneShot(intro_missiles::ITEM),
+                protection: 2,
+                pending: Some(crate::state::video::Oam::default()),
+            },
+        )))),
+        ..State::default()
+    };
+    let mut production = Production::admit(
+        (
+            Box::new(start.clone()),
+            Selection::from_fn(|system| system == System::Projectiles),
         ),
+        content.clone(),
+        rules.clone(),
+    )
+    .unwrap();
+    let mut input = input();
+    input.mode = types::weapons::UpdateMode::CannonAndShots;
+    input.cannon.shoot = beam::ShootButton::Held;
+    input.cannon.new_press = beam::ShootPress::New;
+    input.cannon.muzzle.aim = beam::MuzzleAim::Aimed(beam::Heading::Left);
+    let mut cells = [BlockKind::default(); 256];
+    cells[8 * 16 + 7] = BlockKind::SpecialAir(Bts(0));
+    let refused_world = QuietBeamWorld::new(16, 16, &cells).unwrap();
+    let turn = scope::Turn {
+        update: &input,
+        release: beam::MissileRelease::Allowed,
+        world: &refused_world,
+        contact: &|_| panic!("encounter contact after refused terrain"),
+    };
+    let attempt = scope::Input {
+        turn: Some(turn),
+        presentation: scope::Presentation::DrawAndPublish(input.camera),
+    };
+    let saved = production.save().unwrap();
+    assert_eq!(
+        production.advance(attempt.into()),
         Err(ProductionFault::Unsupported(Unsupported::ReactiveBeamWorld))
     );
+    assert_eq!(*production.state(), start);
     assert_eq!(production.save().unwrap(), saved);
+
+    let good_world = world();
+    let retry = scope::Input {
+        turn: Some(scope::Turn {
+            world: &good_world,
+            contact: &|_| None,
+            ..turn
+        }),
+        ..attempt
+    };
+    let mut restored = Production::restore(&saved, content, rules).unwrap();
+    let output = production.advance(retry.into()).unwrap();
+    assert_eq!(restored.advance(retry.into()), Ok(output.clone()));
+    assert_eq!(production.state(), restored.state());
+    let Some(ProjectileOutputs::IntroMissiles(report)) = output.projectiles else {
+        panic!("intro missile turn");
+    };
+    assert_eq!(report.point_contacts, 1);
+    assert!(report.sprites.is_some());
+    let Some(ModeState::Intro(IntroState::Missiles(held))) = &production.state().mode else {
+        panic!("intro missile state");
+    };
+    assert_eq!(held.stock.count, 0);
+    assert_eq!(held.selection, ::hud::Selection::None);
+    assert_eq!(held.protection, 20);
+    assert_eq!(held.pending, None);
 }
 
 fn admit(state: beam::State) -> (Production, ProductionContent, ProductionRules) {

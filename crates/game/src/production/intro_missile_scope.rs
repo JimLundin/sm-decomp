@@ -57,28 +57,31 @@ pub struct Output {
     pub sprites: Option<Oam>,
 }
 
+#[derive(Clone)]
 struct Terrain<'a> {
     grid: &'a QuietBeamWorld,
-    fault: Option<ProductionFault>,
     point_contacts: usize,
 }
 
 impl w1::World for Terrain<'_> {
-    fn contact_cell(&mut self, _: &w1::Contact, _: u16) -> w1::ContactResponse {
-        self.fault
-            .get_or_insert(ProductionFault::Unsupported(Unsupported::BeamContinuation));
-        w1::ContactResponse::Passes
+    type Refusal = ProductionFault;
+
+    fn contact_cell(
+        &mut self,
+        _: &w1::Contact,
+        _: u16,
+    ) -> Result<w1::ContactResponse, ProductionFault> {
+        Err(ProductionFault::Unsupported(Unsupported::BeamContinuation))
     }
 
-    fn contact_point(&mut self, _: w1::ShotSlot, centre: types::Pair<u16>) -> w1::ContactResponse {
+    fn contact_point(
+        &mut self,
+        _: w1::ShotSlot,
+        centre: types::Pair<u16>,
+    ) -> Result<w1::ContactResponse, ProductionFault> {
+        let response = self.grid.missile_point(centre)?;
         self.point_contacts = self.point_contacts.saturating_add(1);
-        match self.grid.missile_point(centre) {
-            Ok(response) => response,
-            Err(fault) => {
-                self.fault.get_or_insert(fault);
-                w1::ContactResponse::Passes
-            }
-        }
+        Ok(response)
     }
 }
 
@@ -97,17 +100,13 @@ pub(super) fn advance(
     if let Some(turn) = input.turn {
         let mut terrain = Terrain {
             grid: turn.world,
-            fault: None,
             point_contacts: 0,
         };
         let prepared = intro_missiles::prepare(
             content.turn(turn.update, rules, &mut terrain),
             weapons,
             intro_missiles::missile_supply(state.stock, state.selection, turn.release),
-        );
-        if let Some(fault) = terrain.fault {
-            return Err(fault);
-        }
+        )?;
         let result = prepared
             .commit(
                 weapons,

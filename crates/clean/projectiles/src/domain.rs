@@ -528,7 +528,7 @@ pub enum Axis {
     Horizontal,
     Vertical,
 }
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Contact {
     pub slot: ShotSlot,
     pub heading: Heading,
@@ -551,9 +551,42 @@ impl From<bool> for ContactResponse {
         if blocked { Self::Blocks } else { Self::Passes }
     }
 }
-pub trait World {
-    fn contact_cell(&mut self, contact: &Contact, cell: u16) -> ContactResponse;
-    fn contact_point(&mut self, slot: ShotSlot, centre: Pair<u16>) -> ContactResponse;
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ContactRefusal<R> {
+    Cell {
+        contact: Contact,
+        ordinal: u16,
+        reason: R,
+    },
+    Point {
+        slot: ShotSlot,
+        centre: Pair<u16>,
+        reason: R,
+    },
+}
+
+impl<R> ContactRefusal<R> {
+    pub fn into_reason(self) -> R {
+        match self {
+            Self::Cell { reason, .. } | Self::Point { reason, .. } => reason,
+        }
+    }
+}
+
+/// Queries run on a clone whose mutable reaction state is independent of the original.
+pub trait World: Clone {
+    type Refusal;
+
+    fn contact_cell(
+        &mut self,
+        contact: &Contact,
+        cell: u16,
+    ) -> Result<ContactResponse, Self::Refusal>;
+    fn contact_point(
+        &mut self,
+        slot: ShotSlot,
+        centre: Pair<u16>,
+    ) -> Result<ContactResponse, Self::Refusal>;
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Event {
