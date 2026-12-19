@@ -1,4 +1,3 @@
-use actors::ceres::{Stage, StationProgress};
 use actors::{FamiliesAnswer, Population};
 use camera::ViewPosition;
 use effects::haze::HazeColour;
@@ -8,12 +7,12 @@ use serde::Deserialize;
 use session::progress::Progress;
 use shared_random::{RandomNumber, RandomSequence, advance_random, work_start_draw};
 use tilemap::{PackedSlopes, Places, RoomContent};
-use types::{Area, BossKind, DoorwayId, Pair, Position};
+use types::{Area, DoorwayId, Pair, Position};
 
 use crate::doors::{DoorCell, RoomLoadCompletion, RoomMusic};
 use crate::landing_load::LoadPhase;
 use crate::loader::content::{
-    HazePlacement, LoaderContent, RoomPlan, TilePatchId, TilesetId, VersionPlan, VersionSetup,
+    HazePlacement, LoaderContent, RoomPlan, TilePatchId, TilesetId, VersionSetup,
 };
 use crate::loader::request::{RoomLoad, RoomLoadRefusal, RoomVersion};
 use crate::loader::resolve::{Chosen, RoomAndEntrance};
@@ -42,7 +41,6 @@ pub struct LoadTurn<'c> {
     pub content: &'c LoaderContent,
     pub owner_sets: &'c OwnerSets,
     pub run: &'c Progress,
-    pub stage: Stage,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Deserialize)]
@@ -89,12 +87,12 @@ pub struct RoomLoadOutput {
 
 const HUD_MAP_ROW_SHIFT: i32 = 1;
 const BLOCKS_PER_SCREEN: u16 = 16;
-const CERES_RIDLEY: (Area, BossKind) = (Area::Ceres, BossKind::MainBoss);
 
 impl LoadTurn<'_> {
     pub fn run(
         &self,
         room: &mut PlayRoom<'_>,
+        haze_colour: HazeColour,
         families: impl FnOnce(&Population) -> FamiliesAnswer,
     ) -> Result<RoomLoadOutput, RoomLoadRefusal> {
         let entering = match self.load {
@@ -109,7 +107,6 @@ impl LoadTurn<'_> {
         let before_families = self.colours_before_families(room.palettes, &chosen)?;
         let population = Population {
             entries: chosen.plan.population.clone(),
-            station: self.station_progress(),
             random: self.drawn_from(*room.random),
         };
         let FamiliesAnswer::Reply(reply) = families(&population) else {
@@ -127,9 +124,11 @@ impl LoadTurn<'_> {
             .chain([(ColourOwner::Suit, suit.0.as_slice())]);
         let target = self.with_colours_laid(&before_families.target, families_then_suit)?;
 
-        let haze = self.ceres_haze(chosen.plan);
+        let haze = chosen.plan.haze;
         let mut events = self.make_ready(room, &entering, chosen);
-        events.extend(haze.map(RoomLoadEvent::Haze));
+        if haze == HazePlacement::Place {
+            events.push(RoomLoadEvent::Haze(haze_colour));
+        }
         if let RoomLoad::Passage { doorway, .. } = self.load {
             events.push(RoomLoadEvent::CapBehindHer(doorway));
         }
@@ -157,26 +156,6 @@ impl LoadTurn<'_> {
             work_start_draw(&mut random);
         }
         random.number
-    }
-
-    fn ridley_beaten(&self) -> bool {
-        let (area, boss) = CERES_RIDLEY;
-        self.run.defeated[area][boss]
-    }
-
-    fn station_progress(&self) -> StationProgress {
-        StationProgress {
-            stage: self.stage,
-            ridley: self.ridley_beaten().into(),
-        }
-    }
-
-    fn ceres_haze(&self, plan: &VersionPlan) -> Option<HazeColour> {
-        match plan.haze {
-            HazePlacement::None => None,
-            HazePlacement::Ceres if self.ridley_beaten() => Some(HazeColour::Red),
-            HazePlacement::Ceres => Some(HazeColour::Blue),
-        }
     }
 
     fn colours_before_families(

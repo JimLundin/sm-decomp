@@ -164,7 +164,6 @@ fn population(entries: impl IntoIterator<Item = CeresEntry>) -> Population {
                 place: PLACE,
             })
             .collect(),
-        station: CALM,
         random: RandomNumber(0),
     }
 }
@@ -192,7 +191,7 @@ fn the_family_refuses_an_unadmitted_population_and_keeps_the_held_roster() {
     let before = StationActors::new(vec![RIDLEY, ordinary_door(), VENT]).expect("admitted");
     for (name, entries) in refused {
         let mut held = before.clone();
-        let placing = answer_population(&population(entries), &mut held, &colour_sets());
+        let placing = answer_population(&population(entries), CALM, &mut held, &colour_sets());
         assert_eq!(placing.answer, FamiliesAnswer::Unsupported, "{name}");
         assert!(placing.placed.is_empty(), "{name}");
         assert_eq!(placing.station, CALM, "{name}");
@@ -215,7 +214,7 @@ fn the_family_admits_a_full_dense_population() {
     for (name, entries) in admitted {
         let count = entries.len();
         let mut held = StationActors::new(vec![RIDLEY]).expect("admitted");
-        let placing = answer_population(&population(entries), &mut held, &colour_sets());
+        let placing = answer_population(&population(entries), CALM, &mut held, &colour_sets());
         assert!(matches!(placing.answer, FamiliesAnswer::Reply(_)), "{name}");
         let slots: Vec<Slot> = held.occupied().map(|(at, _)| at).collect();
         assert_eq!(

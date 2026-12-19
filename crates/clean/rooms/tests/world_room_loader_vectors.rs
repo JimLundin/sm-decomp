@@ -4,7 +4,8 @@ use core::num::Wrapping;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
-use actors::ceres::{CeresEntry, DoorEntry, Stage, VentFacing, VentMount};
+use actors::ceres::ceres_progress::CeresDefeat;
+use actors::ceres::{CeresEntry, DoorEntry, VentFacing, VentMount};
 use actors::{
     ActorFamily, ColourRun, FamiliesAnswer, Population, PopulationEntry, PopulationReply, Species,
 };
@@ -1317,10 +1318,10 @@ fn run(vector: &Vector, content: &LoaderContent) -> Outcome {
         content,
         owner_sets: &sets,
         run: &run,
-        stage: Stage::Calm,
     };
     let music = placement_requests(before.family_placement_requests.as_deref());
-    match turn.run(&mut outcome.owners.play_room(), |population| {
+    let haze_colour = rooms::ceres_setup::haze_colour(CeresDefeat::MainBoss.outcome(&run.defeated));
+    match turn.run(&mut outcome.owners.play_room(), haze_colour, |population| {
         families_answer(population, music)
     }) {
         Ok(RoomLoadOutput { events, completion }) => {

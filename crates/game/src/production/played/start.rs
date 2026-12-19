@@ -212,12 +212,11 @@ impl Started {
             content: content.content,
             owner_sets: content.owner_sets,
             run: progress,
-            stage: actors::ceres::Stage::Calm,
         };
         let taken = super::passage::load(
             &turn,
             ((&mut room, &mut map), (palette, random)),
-            content.ceres_colours,
+            (content.ceres_colours, actors::ceres::Stage::Calm),
             |_, _| Ok(()),
         )?;
         room.tileset = taken.uploads;

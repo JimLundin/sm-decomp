@@ -5,7 +5,6 @@ use shared_random::RandomNumber;
 use sound::MusicRequest;
 use types::{Pair, Px};
 
-use crate::ceres::actors::StationProgress;
 use crate::ceres::entry::CeresEntry;
 use crate::colour::ColourRun;
 
@@ -66,7 +65,6 @@ pub struct PopulationEntry {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Population {
     pub entries: Vec<PopulationEntry>,
-    pub station: StationProgress,
     pub random: RandomNumber,
 }
 
