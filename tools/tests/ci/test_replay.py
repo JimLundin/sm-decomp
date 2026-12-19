@@ -40,6 +40,7 @@ if role == "cargo":
     package = "verify"
     if args[0] == "metadata":
         print(json.dumps({{"packages": [{{
+            "name": "verify",
             "manifest_path": str(Path.cwd() / "crates/verify/Cargo.toml"),
             "id": package,
         }}]}}))

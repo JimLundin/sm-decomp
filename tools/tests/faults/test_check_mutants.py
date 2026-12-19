@@ -118,7 +118,7 @@ def test_rule_credit_requires_its_assigned_fault_and_complete_receipt() -> None:
         file=SourceKey(PLAYED_RUNNER),
         before="old",
         after="new",
-        case="played steam 0 200",
+        case="steam/0-200",
         rule="PuffTouches",
     )
     placement = replace(fault, name="placement", rule="VentPlaced")
@@ -132,7 +132,7 @@ def test_rule_credit_requires_its_assigned_fault_and_complete_receipt() -> None:
         )
 
     contact = kill_block(fault)
-    other = kill_block(replace(placement, case="played other 0 200"))
+    other = kill_block(replace(placement, case="other/0-200"))
     (other_restoration,) = other[2:3]
     (other_resumed,) = other[5:6]
     *_, contact_pass = contact
@@ -295,6 +295,7 @@ def test_fault_selection_builds_the_whole_roster_and_runs_one_switch(
         == 0
     )
     assert not calls.exists()
+    assert "TIMING selectable build" in capsys.readouterr().out
 
     def run(*args: str) -> int:
         parsed = check_mutants.faults_parser().parse_args(
@@ -314,9 +315,22 @@ def test_fault_selection_builds_the_whole_roster_and_runs_one_switch(
         FrozenList(calls.read_text(encoding="utf-8").splitlines())
         == ("", "2", "") * 2
     )
+    assert_focused_output(capsys.readouterr().out)
+
+
+def assert_focused_output(log: str) -> None:
+    assert log.count("BASELINE PASS audio/example") == 2
     assert (
-        "KILLED zero: audio/example difference at cut 3 on audio.reply0"
-        in capsys.readouterr().out
+        log.count(
+            "KILLED zero: audio/example difference at cut 3 on audio.reply0"
+        )
+        == 2
+    )
+    assert log.count("RESTORED PASS audio/example") == 2
+    assert log.count("1 fault detected and restored") == 2
+    assert all(
+        detail not in log
+        for detail in ("TIMING ", "RECEIPTS ", "SELECTOR OFF ")
     )
 
 
@@ -335,12 +349,54 @@ def test_list_needs_only_the_index_and_faults(
         "audio/unassigned\tno assigned faults",
         "run played --diagnostic row-1/0-9\tstale",
     ]
+    selector = "row-1/0-9"
+    assert check_mutants.list_cases((selector,), root=tmp_path) == 0
+    assert (
+        capsys.readouterr().out
+        == f"run played --diagnostic {selector}\tstale\n"
+    )
+    loaded = fault_manifest((tmp_path / MANIFEST).read_text())
+    _, played = loaded.faults
+    assert FrozenList(loaded.select(case=selector).items()) == ((2, played),)
+    assert not loaded.select(case="row-1/0-8")
     for query in ("example", "Sample", "zero"):
         assert check_mutants.list_cases((query,), root=tmp_path) == 0
         assert capsys.readouterr().out == "audio/example\tzero\n"
     with pytest.raises(SystemExit) as stopped:
         _ = check_mutants.list_cases(("missing",), root=tmp_path)
     assert stopped.value.code == 2
+
+
+def test_played_witnesses_use_unambiguous_ordered_movie_cuts(
+    tmp_path: Path,
+) -> None:
+    fabricated_repository(tmp_path)
+    loaded = fault_manifest((tmp_path / MANIFEST).read_text())
+    indexed, played = loaded.faults
+    known = coverage_inputs(tmp_path)
+    assert validate_coverage(known, faults=loaded.faults) == Ok(None)
+    for selector in (
+        "row-1/9-1",
+        "row-1/0-",
+        "row-1/0-18446744073709551616",
+        "played row-1 0 9",
+        "../row-1/0-9",
+    ):
+        invalid = (indexed, replace(played, case=selector))
+        assert isinstance(validate_coverage(known, faults=invalid), Err)
+    write(
+        tmp_path / INDEX,
+        FABRICATED_INDEX.replace("audio/example", played.case),
+    )
+    write(
+        tmp_path / BASELINE,
+        FABRICATED_BASELINE.replace("audio/example", played.case),
+    )
+    ambiguous = validate_coverage(
+        coverage_inputs(tmp_path), faults=(played, indexed)
+    )
+    assert isinstance(ambiguous, Err)
+    assert "ambiguous replay ID" in str(ambiguous.error)
 
 
 def test_the_runner_supplies_replay_data_to_faults_but_not_to_its_build(
@@ -403,6 +459,7 @@ def finishing(
     metadata = FrozenOrderedDict.of({
         "packages": FrozenList((
             FrozenOrderedDict.of({
+                "name": "verify",
                 "manifest_path": str(package / "Cargo.toml"),
                 "id": f"path+{package.as_uri()}#0.1.0",
             }),
@@ -859,7 +916,7 @@ def fabricated_repository(root: Path) -> None:
             f'file = "{PLAYED_RUNNER}"',
             'before = "pad"',
             'after = "stale"',
-            'case = "played row-1 0 9"',
+            'case = "row-1/0-9"',
             "",
         )),
     )
@@ -999,7 +1056,7 @@ def played_report(stop: str, row: str = "row-1") -> str:
 
 
 def test_a_played_run_kills_on_any_difference_or_data_failure() -> None:
-    case = "played row-1 0 9"
+    case = "row-1/0-9"
     stopped = played_report('At(Difference { cut: 5, field: "camera.x" })')
     ended = receipt(played_report("End"), case=case)
     assert ended is not None
@@ -1010,7 +1067,7 @@ def test_a_played_run_kills_on_any_difference_or_data_failure() -> None:
         "outcome": FrozenOrderedDict.of({"status": "difference"}),
     })
     assert receipt(stopped, case=case) == receipt_of(
-        observed, status="difference"
+        observed, status="difference", location=" at cut 5 on camera.x"
     )
     for printed in (
         played_report("End", row="row-2"),
@@ -1073,7 +1130,7 @@ def test_a_played_startup_result_other_than_a_data_failure_is_invalid() -> None:
         file=SourceKey(PLAYED_RUNNER),
         before="controller.held",
         after="stale.held",
-        case="played row-1 0 9",
+        case="row-1/0-9",
     )
     startup = 'replay: played: Unsupported { cut: None, dependency: "pad" }'
     found = detected(

@@ -77,7 +77,7 @@ from sm_tools.core.engine_runner import (
 from sm_tools.shell import engine_runner, repository_data, run_context
 from sm_tools.shell.decoding import decoded
 from sm_tools.shell.engine_runner import Job, JobResult
-from sm_tools.shell.io import perform_io
+from sm_tools.shell.io import file_task, is_file
 from sm_tools.shell.process import output
 
 RULES_TABLE: Final = "[vector.rules]"
@@ -524,9 +524,7 @@ def file_runs(
 
 def text_if_file(path: Path) -> str | None:
     return (
-        perform_io(path.read_text, encoding="utf-8")
-        if perform_io(path.is_file)
-        else None
+        file_task(path.read_text, encoding="utf-8") if is_file(path) else None
     )
 
 
@@ -575,7 +573,7 @@ def verdicts_of(
     root: Path, *, name: str, cwd: Path, executable: Path, scratch: Path
 ) -> FrozenList[tuple[str, Verdict]]:
     loaded = load(root, name=name)
-    perform_io(scratch.mkdir)
+    file_task(scratch.mkdir)
     run = file_runs(
         executable, cwd=cwd, selection=loaded.selected, scratch=scratch
     )
@@ -799,7 +797,7 @@ class Verification:
 def check_domains(root: Path, *, names: ReadableSequence[str]) -> int:
     if not names:
         return 0
-    resolved = perform_io(root.resolve)
+    resolved = file_task(root.resolve)
     loaded = FrozenList(load(resolved, name=name) for name in names)
     planned = build_requests(resolved, loaded=loaded)
     verification = Verification(planned, root=resolved)
@@ -852,14 +850,14 @@ def check_domain_owners(root: Path, *, name: str) -> None:
 
 def missing_in(root: Path, *, name: str) -> int:
     spec = root / SPECS / f"{name}.md"
-    if not spec.is_file():
+    if not is_file(spec):
         message = f"no spec {spec}"
         raise CannotProbeError(message)
     path = root / VECTORS / f"{name}.toml"
     text = text_if_file(path) or ""
     found = missing(
         name,
-        spec=spec.read_text(encoding="utf-8"),
+        spec=file_task(spec.read_text, encoding="utf-8"),
         candidates=vector_candidates(text, path=path),
     )
     return shown(found)

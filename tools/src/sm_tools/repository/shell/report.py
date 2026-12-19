@@ -53,7 +53,7 @@ from sm_tools.shell.engine_runner import (
     build_and_pin,
     report_build_failure,
 )
-from sm_tools.shell.io import perform_io, temporary_directory
+from sm_tools.shell.io import file_task, resolved, temporary_directory
 from sm_tools.shell.process import output
 from sm_tools.shell.replay_binary import replay_build, verify_package
 lazy from sm_tools.core.engine_runner import BuildGroup
@@ -205,7 +205,7 @@ def report_toml(report: Report) -> FrozenOrderedDict[str, TomlValue]:
 
 @catching(OSError, ValueError)
 def resolve_path(path: Path) -> Path:
-    return perform_io(path.resolve, strict=True)
+    return resolved(path, strict=True)
 
 
 def resolve_root(root: str) -> Path:
@@ -239,7 +239,7 @@ def valid_paths(root: Path, *, mapping: CodeMap) -> OrderedSet[MapPath]:
 
 @catching(OSError, ValueError)
 def mapping_text(path: str) -> str:
-    return perform_io(Path(path).read_text, encoding="utf-8", newline="")
+    return file_task(Path(path).read_text, encoding="utf-8", newline="")
 
 
 @catching(ValueError)

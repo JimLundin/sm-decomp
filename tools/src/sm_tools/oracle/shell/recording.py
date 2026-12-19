@@ -2,10 +2,10 @@ import tarfile
 from os import environ
 from pathlib import Path
 from shutil import which
-from subprocess import DEVNULL, run
+from subprocess import DEVNULL
 from sys import stdout
 from tempfile import mkdtemp
-from typing import Final, Literal, NotRequired, TypedDict, final
+from typing import BinaryIO, Final, Literal, NotRequired, TypedDict, final
 
 from std.collections import (
     FrozenList,
@@ -19,17 +19,22 @@ from std.result import catching, raised
 from std.schema import TomlValue
 from tomli_w import dumps
 
-from sm_tools.ci.core.replay_data import decrypting
+from sm_tools.ci.core.replay_data import ROW, decrypting
 from sm_tools.ci.shell.replay_data import (
     cipher_env,
     sha256,
 )
-from sm_tools.oracle.core.record_caches import ROW, Recording, corpus_command
+from sm_tools.oracle.core.record_caches import Recording, corpus_command
 from sm_tools.oracle.core.relock import BUNDLE
 from sm_tools.repository.shell.report import query_catalog
 from sm_tools.shell.checkout import ROOT
-from sm_tools.shell.io import perform_io, temporary_directory
-from sm_tools.shell.process import streamed
+from sm_tools.shell.io import (
+    ensure_directory,
+    file_task,
+    resolved,
+    temporary_directory,
+)
+from sm_tools.shell.process import foreground, streamed
 from sm_tools.shell.repository_data import LockRowId, ReplayLock, read
 
 
@@ -49,8 +54,8 @@ def pinned_archive(lock: Path, store: Path) -> Path:
         message = "Invalid recording bundle name"
         raise ValueError(message)
     archive = store / name
-    perform_io(store.mkdir, mode=0o700, parents=True, exist_ok=True)
-    if not archive.exists():
+    file_task(store.mkdir, mode=0o700, parents=True, exist_ok=True)
+    if not file_task(archive.exists):
         with temporary_directory(parent=store) as directory:
             fresh = directory / name
             _ = streamed(
@@ -69,7 +74,7 @@ def pinned_archive(lock: Path, store: Path) -> Path:
             if sha256(fresh) != pin.get("sha256"):
                 message = "Downloaded recording bundle differs from the lock"
                 raise ValueError(message)
-            _ = fresh.replace(archive)
+            _ = file_task(fresh.replace, archive)
     elif sha256(archive) != pin.get("sha256"):
         message = "Cached recording bundle differs from the lock"
         raise ValueError(message)
@@ -83,9 +88,13 @@ def inputs(lock: Path, *, folder: Path, rom: Path) -> Path:
     _ = streamed(
         *decrypting(str(archive), str(plain)), env=cipher_env(rom), check=True
     )
+    file_task(unpack, plain, folder=folder)
+    return folder / BUNDLE
+
+
+def unpack(plain: Path, *, folder: Path) -> None:
     with tarfile.open(plain, "r:gz") as tar:
         tar.extractall(folder, filter="data")
-    return folder / BUNDLE
 
 
 INDEX: Final = ROOT / "scenarios/replay/index.toml"
@@ -115,41 +124,41 @@ def write_lock(
         ),
         ("row", FrozenList(rows)),
     ))
-    output.parent.mkdir(parents=True, exist_ok=True)
+    ensure_directory(output.parent)
     raised(write_toml(output, document))
     return output
 
 
 def private_run(row: str) -> Path:
     out = ROOT / "target/recordings"
-    out.mkdir(parents=True, exist_ok=True)
-    return Path(perform_io(mkdtemp, prefix=f"{row}-", dir=out))
+    ensure_directory(out)
+    return Path(file_task(mkdtemp, prefix=f"{row}-", dir=out))
 
 
 @catching(OSError, TypeError, ValueError)
 def write_toml(path: Path, document: OrderedMapping[str, TomlValue]) -> None:
-    _ = perform_io(
+    _ = file_task(
         path.write_text, dumps(FrozenOrderedDict.of(document)), encoding="utf-8"
     )
 
 
 def build(
-    *, targets: Literal["oracle", "oracle-and-replay"] = "oracle-and-replay"
+    *,
+    targets: Literal["oracle", "oracle-and-replay"] = "oracle-and-replay",
+    oracle_example: str | None = None,
 ) -> Path:
     cargo = which(environ.get("CARGO") or "cargo")
     if cargo is None:
         message = "Cargo is required to build the recording tools"
         raise ValueError(message)
-    target = perform_io(
-        Path(environ.get("CARGO_TARGET_DIR") or ROOT / "target").resolve
-    )
+    target = resolved(Path(environ.get("CARGO_TARGET_DIR") or ROOT / "target"))
     verify = (
         ("-p", "verify", "--bin", "replay")
         if targets == "oracle-and-replay"
         else ()
     )
-    _ = perform_io(
-        run,
+    example = ("--example", oracle_example) if oracle_example else ()
+    _ = foreground(
         (
             cargo,
             "build",
@@ -162,6 +171,7 @@ def build(
             "oracle",
             "--bin",
             "oracle",
+            *example,
             *verify,
         ),
         cwd=ROOT,
@@ -193,9 +203,9 @@ def selected(tools: Path, cases: ReadableSequence[str]) -> tuple[str, Path]:
 
 
 def watch_sites(path: Path) -> str:
-    if not perform_io(path.exists):
+    if not path.exists():
         return ""
-    with perform_io(path.open, encoding="ascii") as stream:
+    with path.open(encoding="ascii") as stream:
         header = stream.readline().split()
     if header[:2] != ["#", "watched"]:
         message = f"Invalid capture watch header: {path}"
@@ -203,16 +213,21 @@ def watch_sites(path: Path) -> str:
     return ",".join(header[2:])
 
 
-def capture(command: ReadableSequence[str], *, temp: Path, row: str) -> None:
+def capture(
+    command: ReadableSequence[str],
+    *,
+    temp: Path,
+    row: str,
+    log: BinaryIO | None = None,
+) -> None:
     lsnes = which(environ.get("SM_LSNES") or "lsnes")
     if lsnes is None:
         message = "Install lsnes rr2-beta23 or set SM_LSNES"
         raise ValueError(message)
     prefix = () if environ.get("DISPLAY") else ("xvfb-run", "-a")
-    result = perform_io(
-        run,
+    result = foreground(
         (*prefix, *command),
-        stdout=DEVNULL,
+        stdout=log if log is not None else DEVNULL,
         stderr=DEVNULL,
         check=False,
         env=FrozenOrderedDict((
@@ -269,7 +284,9 @@ class Segment:
             ),
             cache=str(self.cache),
             row=row,
-            watches=watch_sites(self.data / "cache" / row / "hits.txt"),
+            watches=file_task(
+                watch_sites, self.data / "cache" / row / "hits.txt"
+            ),
         )
         _ = stdout.write(f"Recording {row} in {self.folder}\n")
         _ = stdout.flush()
@@ -287,8 +304,7 @@ class Segment:
         destination = self.folder / receipt
         baseline = catalogue.baseline
         floor = ("--baseline", baseline) if baseline is not None else ()
-        result = perform_io(
-            run,
+        result = foreground(
             (
                 self.tools / "replay",
                 "check" if baseline is not None else "run",
@@ -309,6 +325,6 @@ class Segment:
             cwd=catalogue.cwd,
             check=False,
         )
-        if destination.exists():
+        if file_task(destination.exists):
             _ = stdout.write(f"Receipt: {destination}\n")
         return result.returncode

@@ -1,13 +1,13 @@
 from pathlib import PurePosixPath
 from typing import NotRequired, TypedDict, assert_never, final, override
-lazy from collections.abc import Iterator
+lazy from collections.abc import Callable, Iterator
 
 from standards_rust.rules.cargo import relative
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import decoded_json
 from std.record import error, record
 from std.result import Err, Ok, collected
-from std.schema import JsonValue
+from std.schema import FrozenJsonValue, JsonValue
 lazy from std.collections import ReadableMapping
 lazy from std.result import Result
 
@@ -39,17 +39,40 @@ class ResolvePayload(TypedDict, extra_items=JsonValue):
     nodes: NotRequired[FrozenList[NodePayload]]
 
 
-class PackagePayload(TypedDict, extra_items=JsonValue):
+class CargoTargetRow(TypedDict, extra_items=JsonValue):
+    name: NotRequired[str | None]
+    src_path: PurePosixPath
+    kind: NotRequired[FrozenList[str]]
+
+
+class CargoDependencyRow(TypedDict, extra_items=JsonValue):
+    path: NotRequired[PurePosixPath | None]
+
+
+class StandardsRow(TypedDict, extra_items=JsonValue):
+    layer: NotRequired[FrozenJsonValue]
+
+
+class PackageMetadataRow(TypedDict, extra_items=JsonValue):
+    standards: NotRequired[StandardsRow]
+
+
+class CargoPackageRow(TypedDict, extra_items=JsonValue):
     id: CargoPackageId
     name: str
     version: NotRequired[str]
     source: NotRequired[str | None]
     manifest_path: NotRequired[PurePosixPath | None]
+    targets: NotRequired[FrozenList[CargoTargetRow]]
+    dependencies: NotRequired[FrozenList[CargoDependencyRow]]
+    metadata: NotRequired[PackageMetadataRow | None]
+    publish: NotRequired[FrozenList[str] | None]
 
 
 class MetadataPayload(TypedDict, extra_items=JsonValue):
     workspace_root: NotRequired[str]
-    packages: NotRequired[FrozenList[PackagePayload]]
+    target_directory: NotRequired[str | None]
+    packages: NotRequired[FrozenList[CargoPackageRow]]
     workspace_members: NotRequired[FrozenList[CargoPackageId]]
     resolve: NotRequired[ResolvePayload | None]
 
@@ -60,11 +83,29 @@ class Unlisted:
     node: str
 
 
+def manifest_path(package: CargoPackageRow) -> PurePosixPath:
+    if path := package.get("manifest_path"):
+        return path
+    message = f"cargo metadata omitted the manifest for {package.get('id')}"
+    raise ValueError(message)
+
+
+def read_metadata(
+    source: str,
+    *,
+    origin: str = "cargo metadata",
+    refusal: Callable[[str], Exception | SystemExit] = ValueError,
+) -> MetadataPayload:
+    return decoded(
+        decoded_json(source, MetadataPayload), origin, refusal=refusal
+    )
+
+
 def edge_kinds(edge: EdgePayload) -> Iterator[str]:
     return (kind.get("kind") or "normal" for kind in edge.get("dep_kinds", ()))
 
 
-def local_path(package: PackagePayload, *, root: str) -> CargoPath | None:
+def local_path(package: CargoPackageRow, *, root: str) -> CargoPath | None:
     if package.get("source") is not None:
         return None
     match package.get("manifest_path"):
@@ -77,7 +118,7 @@ def local_path(package: PackagePayload, *, root: str) -> CargoPath | None:
 def resolved_of(
     node: NodePayload,
     *,
-    packages: ReadableMapping[CargoPackageId, PackagePayload],
+    packages: ReadableMapping[CargoPackageId, CargoPackageRow],
     root: str,
 ) -> Result[Resolved, Unlisted]:
     match packages.get(node.get("id")):
@@ -137,8 +178,7 @@ class IncompleteGraphError(ValueError):
 
 
 def read_graph(source: str) -> Graph:
-    found = decoded_json(source, MetadataPayload)
-    match resolved := graph_of(decoded(found, "cargo metadata")):
+    match resolved := graph_of(read_metadata(source)):
         case Ok(graph):
             return graph
         case Err(unlisted):

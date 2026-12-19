@@ -46,7 +46,13 @@ from sm_tools.ci.shell.replay_data import (
 )
 from sm_tools.lane.core.worktree import GH_SECONDS
 from sm_tools.shell.decoding import decoded, json_bytes
-from sm_tools.shell.io import perform_io, temporary_directory
+from sm_tools.shell.io import (
+    file_task,
+    read_bytes,
+    resolved,
+    temporary_directory,
+    text_output,
+)
 from sm_tools.shell.process import output, streamed, timed
 from sm_tools.shell.tool_pins.cli import standalone_version
 from sm_tools.shell.worktree_lock import build_lock
@@ -72,7 +78,11 @@ def variable(name: str) -> str:
 
 
 def appended(name: str, text: str) -> None:
-    with perform_io(Path(variable(name)).open, "a", encoding="utf-8") as file:
+    file_task(append_text, Path(variable(name)), text)
+
+
+def append_text(path: Path, text: str) -> None:
+    with text_output(path, append=True) as file:
         _ = file.write(text)
 
 
@@ -171,7 +181,7 @@ def fixture_checks(
         return command(
             FrozenOrderedDict.of({
                 **leased,
-                "SM_LOCK": str(perform_io(checkout.resolve) / LOCK),
+                "SM_LOCK": str(resolved(checkout) / LOCK),
             })
         )
 
@@ -293,7 +303,7 @@ def fork_checks(
 ) -> int:
     config = checkout / "checks.toml"
     document = decoded(
-        decoded_toml(perform_io(config.read_bytes), SourceConfig),
+        decoded_toml(read_bytes(config), SourceConfig),
         "checks.toml",
         refusal=SystemExit,
     )
@@ -306,7 +316,7 @@ def fork_checks(
         else part
         for part in document.get("part")
     )
-    _ = perform_io(
+    _ = file_task(
         config.write_text,
         dumps(FrozenOrderedDict.of({**document, "part": parts})),
         encoding="utf-8",

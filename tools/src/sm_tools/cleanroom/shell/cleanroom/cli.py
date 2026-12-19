@@ -16,10 +16,11 @@ from sm_tools.cleanroom.shell.rules import (
     files,
     load_lexicon,
     load_policy,
+    read,
     scan_path,
 )
 from sm_tools.repository.core.rust import typed_tokens
-from sm_tools.shell.io import perform_io
+from sm_tools.shell.io import file_task
 
 SALT_BYTES: Final = 8
 USAGE: Final = (
@@ -28,11 +29,6 @@ USAGE: Final = (
     "       cleanroom check [ROOT]\n"
     "       cleanroom scan [--lexicon DIR] PATH..."
 )
-
-
-def read(path: Path) -> str:
-    source = sys.stdin.buffer.read if path == Path("-") else path.read_bytes
-    return perform_io(source).decode("utf-8")
 
 
 def add_routes(plain: Plain, routes: str) -> None:
@@ -55,14 +51,14 @@ def observe_sources(plain: Plain) -> None:
 
 
 def build_lexicon(
-    logs: ReadableSequence[str], *, routes: Path, salt: str
+    logs: ReadableSequence[str], *, routes: str, salt: str
 ) -> str:
     plain = Plain()
     bank_logs(plain, logs)
     observe_sources(plain)
-    for path in sorted(perform_io(Path("docs/behaviours").glob, "*.decode.md")):
+    for path in sorted(Path("docs/behaviours").glob("*.decode.md")):
         plain.decode_notes(read(path))
-    add_routes(plain, read(routes))
+    add_routes(plain, routes)
     outputs, summary = plain.contents(salt)
     LEXICON.mkdir(parents=True, exist_ok=True)
     for name, body in outputs.items():
@@ -71,20 +67,24 @@ def build_lexicon(
 
 
 def run_check(root: Path) -> tuple[str, bool]:
-    found = check(root, load_policy(Path()))
+    found = file_task(check, root, load_policy(Path()))
     listed = "".join(f"{finding.text()}\n" for finding in found)
     return f"{listed}rules: {len(found)} findings\n", bool(found)
 
 
 def run_scan(lexicon: Path, paths: ReadableSequence[str]) -> tuple[str, bool]:
-    vocabulary = load_lexicon(lexicon)
+    vocabulary = file_task(load_lexicon, lexicon)
     found = FrozenList(
         finding
         for path in paths
         for finding in (
-            scan(vocabulary, path="-", src=read(Path(path)))
+            scan(
+                vocabulary,
+                path="-",
+                src=sys.stdin.buffer.read().decode("utf-8"),
+            )
             if path == "-"
-            else scan_path(vocabulary, Path(path))
+            else file_task(FrozenList, scan_path(vocabulary, Path(path)))
         )
     )
     return report(found), bool(found)
@@ -115,9 +115,12 @@ def run(
         ):
             return run_scan(LEXICON, paths)
         case ["lexicon", *logs, "--", routes] if "--" not in logs:
-            return build_lexicon(
+            return file_task(
+                build_lexicon,
                 logs,
-                routes=Path(routes),
+                routes=sys.stdin.buffer.read().decode("utf-8")
+                if routes == "-"
+                else file_task(read, Path(routes)),
                 salt=salt or SystemRandom().randbytes(SALT_BYTES).hex(),
             ), False
         case _:

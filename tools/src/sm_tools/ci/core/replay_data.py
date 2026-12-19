@@ -1,3 +1,4 @@
+import re
 from hashlib import sha256
 from pathlib import PurePath, PurePosixPath
 from shlex import join
@@ -8,6 +9,7 @@ from std.record import record
 from std.result import Err, Ok, Result
 lazy from std.collections import ReadableSequence
 
+ROW: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 DEFAULT_ROM: Final = "rom/sm.smc"
 ASSET: Final = "replay-data-48dbc7ccc1f9a605.tar.xz.enc"
 ASSET_SHA256: Final = (
@@ -23,7 +25,9 @@ CACHE_FORMAT: Final = "# sm-decomp record cache lean 2"
 RELEASE: Final = (
     "https://github.com/JimLundin/sm-decomp/releases/download/ci-data/"
 )
-PARTS: Final = FrozenList(("cache", "native"))
+CACHE_FOLDER: Final = "cache"
+NATIVE_FOLDER: Final = "native"
+PARTS: Final = FrozenList((CACHE_FOLDER, NATIVE_FOLDER))
 PLAIN: Final = "replay-data.tar.xz"
 SEED_SALT: Final = b"sm-decomp-seeds-v1"
 CIPHER: Final = FrozenList((
@@ -62,9 +66,9 @@ ROM_LINK: Final = "sm.smc"
 LOCK: Final = "scenarios/locks/lsnes.toml"
 WITNESS: Final = FrozenOrderedDict.of({
     "SM_ROM": ROM_LINK,
-    "SM_CACHE": "cache",
-    "SM_AUDIO_NATIVE": "native",
-    "SM_CONNECTED_SOURCE": "native",
+    "SM_CACHE": CACHE_FOLDER,
+    "SM_AUDIO_NATIVE": NATIVE_FOLDER,
+    "SM_CONNECTED_SOURCE": NATIVE_FOLDER,
     "SM_SEARCH_PACKET": "native/native-search-inputs-v1",
     "SM_TOUCH_PACKET": "native/native-search-order-v1",
 })

@@ -1,8 +1,8 @@
 from csv import DictReader
 from io import StringIO
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from shutil import which
-from typing import Final, NotRequired, TypedDict, final
+from typing import Final, final
 
 from msgspec import ValidationError, convert
 from standards_rust.rules.cargo import (
@@ -17,10 +17,8 @@ from standards_rust.rules.cargo import (
     workspace,
 )
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.decode import decoded_json
 from std.record import record
 from std.result import Err, catching, raised
-from std.schema import FrozenJsonValue, JsonValue
 lazy from standards_rust.rules.cargo import CargoMetadata
 lazy from std.collections import (
     OrderedSequence,
@@ -36,12 +34,20 @@ from sm_tools.repository.core.files import (
     tagged,
     wrong_scc,
 )
-from sm_tools.repository.shell.cargo_graph import read_graph
-from sm_tools.shell.decoding import command_text, decoded
-from sm_tools.shell.io import perform_io, temporary_directory
+from sm_tools.repository.shell.cargo_graph import (
+    manifest_path,
+    read_graph,
+    read_metadata,
+)
+from sm_tools.shell.decoding import command_text
+from sm_tools.shell.io import file_task, read_bytes, temporary_directory
 from sm_tools.shell.process import output
 from sm_tools.shell.tool_pins.cli import standalone_version
 lazy from sm_tools.repository.core.cargo_graph import Graph
+lazy from sm_tools.repository.shell.cargo_graph import (
+    CargoPackageRow,
+    PackageMetadataRow,
+)
 
 CARGO_LOCK: Final = "Cargo.lock"
 SCC_OPTIONS: Final = FrozenList((
@@ -98,7 +104,7 @@ def scc_row(line: ReadableMapping[str, str]) -> SccRow:
 
 
 def worktree_paths(root: Path) -> OrderedSequence[str]:
-    resolved = perform_io(root.resolve)
+    resolved = file_task(root.resolve)
     listed = output(
         "git",
         "ls-files",
@@ -109,7 +115,7 @@ def worktree_paths(root: Path) -> OrderedSequence[str]:
         cwd=str(resolved),
     )
     listing = command_text(listed, "git", root=resolved)
-    return perform_io(listed_worktree_files, listing, root=resolved)
+    return file_task(listed_worktree_files, listing, root=resolved)
 
 
 def listed_worktree_files(listing: str, *, root: Path) -> OrderedSequence[str]:
@@ -122,7 +128,7 @@ def listed_worktree_files(listing: str, *, root: Path) -> OrderedSequence[str]:
 
 def worktree_file(file: Path) -> bool:
     return file.parent.resolve() == file.parent and (
-        perform_io(file.is_symlink) or perform_io(file.is_file)
+        file.is_symlink() or file.is_file()
     )
 
 
@@ -155,8 +161,8 @@ def scc_csv(
         countable_lockfile if path == CARGO_LOCK else path for path in paths
     )
     if CARGO_LOCK in paths:
-        data = perform_io((root / CARGO_LOCK).read_bytes)
-        _ = perform_io(Path(countable_lockfile).write_bytes, data)
+        data = read_bytes(root / CARGO_LOCK)
+        _ = file_task(Path(countable_lockfile).write_bytes, data)
     counted = output(scc, *SCC_OPTIONS, "--", *arguments, cwd=str(root))
     return command_text(counted, scc, root=root)
 
@@ -188,39 +194,6 @@ def cargo_metadata(root: Path, *options: str) -> str:
     return command_text(metadata, "cargo", root=root)
 
 
-class CargoTargetRow(TypedDict, extra_items=JsonValue):
-    name: NotRequired[str | None]
-    src_path: PurePosixPath
-    kind: NotRequired[FrozenList[str]]
-
-
-class CargoDependencyRow(TypedDict, extra_items=JsonValue):
-    path: NotRequired[PurePosixPath | None]
-
-
-class StandardsRow(TypedDict, extra_items=JsonValue):
-    layer: NotRequired[FrozenJsonValue]
-
-
-class PackageMetadataRow(TypedDict, extra_items=JsonValue):
-    standards: NotRequired[StandardsRow]
-
-
-class CargoPackageRow(TypedDict, extra_items=JsonValue):
-    name: str
-    manifest_path: PurePosixPath
-    targets: NotRequired[FrozenList[CargoTargetRow]]
-    dependencies: NotRequired[FrozenList[CargoDependencyRow]]
-    metadata: NotRequired[PackageMetadataRow | None]
-    publish: NotRequired[FrozenList[str] | None]
-
-
-class CargoMetadataRow(TypedDict, extra_items=JsonValue):
-    workspace_root: NotRequired[str]
-    target_directory: NotRequired[str | None]
-    packages: NotRequired[FrozenList[CargoPackageRow]]
-
-
 def package_metadata(row: PackageMetadataRow | None) -> PackageMetadata | None:
     if row is None:
         return None
@@ -232,7 +205,7 @@ def package_metadata(row: PackageMetadataRow | None) -> PackageMetadata | None:
 def package_payload(row: CargoPackageRow) -> PackagePayload:
     return PackagePayload(
         name=row.get("name"),
-        manifest_path=row.get("manifest_path"),
+        manifest_path=manifest_path(row),
         targets=FrozenList(
             TargetPayload(
                 name=target.get("name"),
@@ -251,8 +224,11 @@ def package_payload(row: CargoPackageRow) -> PackagePayload:
 
 
 def metadata(root: Path, *options: str) -> CargoMetadata:
-    payload = decoded_json(cargo_metadata(root, *options), CargoMetadataRow)
-    row = decoded(payload, f"cargo metadata in {root}", refusal=SystemExit)
+    row = read_metadata(
+        cargo_metadata(root, *options),
+        origin=f"cargo metadata in {root}",
+        refusal=SystemExit,
+    )
     return metadata_from(
         MetadataPayload(
             workspace_root=row.get("workspace_root", ""),

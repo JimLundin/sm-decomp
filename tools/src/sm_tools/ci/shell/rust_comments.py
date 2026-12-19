@@ -28,6 +28,7 @@ lazy from checks.base.comments import Source
 lazy from checks.base.exceptions import ExceptionEntry, Exceptions
 lazy from std.collections import (
     Membership,
+    OrderedMapping,
     OrderedSet,
     ReadableMapping,
     ReadableSequence,
@@ -35,7 +36,7 @@ lazy from std.collections import (
 
 from sm_tools.repository.core import rust
 from sm_tools.shell.git import git
-from sm_tools.shell.io import perform_io
+from sm_tools.shell.io import file_task
 from sm_tools.shell.repository_data import crate_domains
 
 CLEAN: Final = Path("crates/clean")
@@ -250,6 +251,14 @@ def lint_count_issues(
         yield from fixture_count_issues(found)
 
 
+def read_sources(listing: str) -> OrderedMapping[str, Source]:
+    return FrozenOrderedDict(
+        (file, rust_source(path.read_text(encoding="utf-8")))
+        for file in FrozenOrderedSet(listing.split("\0"))
+        if (path := Path(file)).is_file()
+    )
+
+
 def main(
     *,
     markers: OrderedSet[str] | None = None,
@@ -268,11 +277,7 @@ def main(
         "*.rs",
     )
     listed.check_returncode()
-    sources = FrozenOrderedDict(
-        (file, rust_source(perform_io(path.read_text, encoding="utf-8")))
-        for file in FrozenOrderedSet(listed.stdout.split("\0"))
-        if (path := Path(file)).is_file()
-    )
+    sources = file_task(read_sources, listed.stdout)
     exceptions = exceptions_at(".")
     if issues := FrozenList((
         *exceptions.problems,

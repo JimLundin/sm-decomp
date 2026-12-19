@@ -9,6 +9,7 @@ from collections.abc import (
 )
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+from contextvars import ContextVar
 from fcntl import LOCK_EX, flock
 from functools import partial
 from json import dumps
@@ -33,7 +34,7 @@ from std.record import record, stateful
 from std.result import Ok, Result, catching
 from std.schema import TomlValue
 
-from sm_tools.ci.core.replay_selection import BASELINE, INDEX
+from sm_tools.ci.core.replay_selection import BASELINE, INDEX, played_window
 from sm_tools.ci.shell.replay_data import check_cache, supplied
 from sm_tools.core.engine_runner import BuildError, CargoTarget, failed_line
 from sm_tools.faults.core.check_mutants import (
@@ -42,7 +43,6 @@ from sm_tools.faults.core.check_mutants import (
     DOMAINS,
     MANIFEST,
     OWNER_FOLDERS,
-    PLAYED,
     RUST_PANIC,
     SELECTABLE,
     Coverage,
@@ -87,8 +87,15 @@ from sm_tools.shell.engine_runner import (
     reported_executable,
     workspace_packages,
 )
-from sm_tools.shell.io import perform_io
+from sm_tools.shell.io import (
+    ensure_directory,
+    file_task,
+    is_file,
+    read_bytes,
+    resolved,
+)
 from sm_tools.shell.process import output
+lazy from sm_tools.ci.core.replay_selection import PlayedWindow
 lazy from sm_tools.repository.core.cargo_graph import Resolved
 
 REPLAY_PACKAGES: Final = FrozenOrderedSet[str](("verify",))
@@ -102,6 +109,9 @@ SELECTOR_VARIABLES: Final = ("GAMMA_ACTIVE", "GAMMA_REACH")
 REPLAY_SOURCES: Final = ("SM_ROM", "SM_CACHE", "SM_AUDIO_NATIVE", "SM_BUNDLE")
 RECEIPT_PREFIXES: Final = ("format = 1", "replay: format = 1")
 PASSED: Final = FrozenOrderedDict.of({"status": "pass"})
+
+FOCUSED: Final = ContextVar("focused", default=False)
+DETAILS: Final = ("TIMING ", "SELECTOR OFF ", "RECEIPTS ")
 
 type Listing = Callable[[Path], Iterator[Path]]
 
@@ -137,6 +147,9 @@ class ReplayReceipt(TypedDict, extra_items=TomlValue):
 
 
 PLAYED_STATUS: Final = re.compile(r"(?: stop=At\(|^replay: played: )(\w+) ")
+PLAYED_DIFFERENCE: Final = re.compile(
+    r' stop=At\(Difference \{ cut: ([0-9]+), field: "([^"\n]+)"'
+)
 WORD_START: Final = re.compile(r"(?<!^)(?=[A-Z])")
 
 
@@ -153,6 +166,8 @@ def settled[T](found: Result[T, ValueError], *, origin: str = "") -> T:
 
 
 def shown(line: str) -> None:
+    if FOCUSED.get() and line.startswith(DETAILS):
+        return
     _ = sys.stdout.write(f"{line}\n")
     _ = sys.stdout.flush()
 
@@ -188,13 +203,14 @@ def played_status(line: str) -> str:
     return "other"
 
 
-def played_receipt(output: str, *, case: str) -> Receipt | None:
-    _, row, start, end = case.split()
+def played_receipt(
+    output: str, *, case: str, window: PlayedWindow
+) -> Receipt | None:
     lines = FrozenList(
         line
         for line in output.splitlines()
         if line.startswith((
-            f"PLAYED_ALONE row={row} start={start} ",
+            f"PLAYED_ALONE row={window.row} start={window.start} ",
             "replay: played: ",
         ))
     )
@@ -204,9 +220,10 @@ def played_receipt(output: str, *, case: str) -> Receipt | None:
     status = played_status(line)
     if (
         status == "pass"
-        and f" held={int(end) - int(start)} stop=End " not in line
+        and f" held={window.end - window.start} stop=End " not in line
     ):
         return None
+    difference = PLAYED_DIFFERENCE.search(line)
     return receipt_of(
         FrozenOrderedDict.of({
             "id": case,
@@ -214,6 +231,11 @@ def played_receipt(output: str, *, case: str) -> Receipt | None:
             "outcome": FrozenOrderedDict.of({"status": status}),
         }),
         status=status,
+        location=(
+            f" at cut {difference.group(1)} on {difference.group(2)}"
+            if difference
+            else ""
+        ),
     )
 
 
@@ -245,8 +267,8 @@ def receipt_at(output: str, *, prefix: str, case: str) -> Receipt | None:
 
 
 def receipt(output: str, *, case: str) -> Receipt | None:
-    if case.startswith(PLAYED):
-        return played_receipt(output, case=case)
+    if window := played_window(case):
+        return played_receipt(output, case=case, window=window)
     return next(
         (
             found
@@ -284,34 +306,30 @@ def tracked_inputs(root: Path) -> Iterator[Path]:
 
 
 def scratch_files(tree: Path) -> Iterator[Path]:
-    entries = perform_io(walk, tree)
-    return (
-        Path(directory, name)
-        for directory, _, names in entries
-        for name in names
-    )
+    for directory, _, names in walk(tree):
+        for name in names:
+            yield Path(directory, name)
 
 
-def read_inputs(paths: Iterable[Path]) -> FrozenOrderedDict[Path, bytes | None]:
+def read_inputs(paths: Iterable[Path]) -> OrderedMapping[Path, bytes | None]:
     return FrozenOrderedDict(
-        (path, perform_io(path.read_bytes) if perform_io(path.exists) else None)
-        for path in paths
+        (path, path.read_bytes() if path.exists() else None) for path in paths
     )
 
 
 @final
 @stateful
 class FrozenInputs:
-    files: FrozenOrderedDict[Path, bytes | None]
+    files: OrderedMapping[Path, bytes | None]
     listing: Listing = tracked_inputs
 
     def check(self, root: Path) -> str:
         started = perf_counter()
-        current = read_inputs(self.files)
+        current = file_task(read_inputs, self.files)
         settled(
             check_inputs(
                 self.files,
-                listed=FrozenOrderedSet(self.listing(root)),
+                listed=file_task(FrozenOrderedSet[Path], self.listing(root)),
                 current=current,
             )
         )
@@ -319,7 +337,9 @@ class FrozenInputs:
 
 
 def capture(root: Path, *, listing: Listing = tracked_inputs) -> FrozenInputs:
-    return FrozenInputs(files=read_inputs(listing(root)), listing=listing)
+    return FrozenInputs(
+        files=file_task(read_inputs, listing(root)), listing=listing
+    )
 
 
 def inherited(
@@ -364,9 +384,9 @@ def build_executable(
             row for row in report if isinstance(row, BuildError)
         )
         sources = FrozenOrderedDict(
-            (error.file, (root / error.file).read_bytes())
+            (error.file, read_bytes(root / error.file))
             for error in errors
-            if error.file and (root / error.file).is_file()
+            if error.file and is_file(root / error.file)
         )
         _ = sys.stderr.writelines(
             f"{named_error(error, sources=sources, faults=faults)}\n"
@@ -374,7 +394,7 @@ def build_executable(
         )
         raise CargoBuildError(command, built, errors=errors)
     packages = workspace_packages(root, cargo)
-    match packages.get(perform_io(root.resolve) / "crates/verify"):
+    match packages.get(resolved(root) / "crates/verify"):
         case str() as verify:
             requested = CargoTarget(
                 package_id=verify, name="replay", kind="bin", test=False
@@ -493,14 +513,14 @@ def selectable_files(
 def remove_stale(
     tree: Path, *, files: ReadableMapping[PurePosixPath, bytes]
 ) -> None:
-    for directory, _, names in perform_io(walk, tree, topdown=False):
+    for directory, _, names in walk(tree, topdown=False):
         folder = Path(directory)
         for name in names:
             path = folder / name
             if PurePosixPath(path.relative_to(tree)) not in files:
-                perform_io(path.unlink)
-        if folder != tree and not any(perform_io(folder.iterdir)):
-            perform_io(folder.rmdir)
+                path.unlink()
+        if folder != tree and not any(folder.iterdir()):
+            folder.rmdir()
 
 
 def sync_tree(
@@ -545,9 +565,9 @@ class Build:
         )
         environment = (
             self.environment
-            if ordinal is None
-            else self.environment
             | FrozenOrderedDict.of({"GAMMA_ACTIVE": str(ordinal)})
+            if ordinal is not None
+            else self.environment
         )
         started = perf_counter()
         done = output(*command, cwd=str(self.tree), env=environment)
@@ -676,11 +696,12 @@ def selectable_build[V](
         replay_environment(root, environment=environment)
     )
     scratch = root / SELECTABLE
-    scratch.mkdir(parents=True, exist_ok=True)
+    ensure_directory(scratch)
     with (scratch / "lock").open("w") as lock:
         flock(lock, LOCK_EX)
         tree = scratch / "source"
-        sync_tree(
+        file_task(
+            sync_tree,
             root,
             tree=tree,
             files=selectable_files(root, inputs=inputs, loaded=loaded),
@@ -749,12 +770,33 @@ def run_selectable(
             workers=len(sched_getaffinity(0)),
         )
 
-    failures = builder(root, inputs=inputs, loaded=loaded, use=replay)
-    elapsed = perf_counter() - started
-    shown(timing(f"selectable faults={len(selected)}", seconds=elapsed))
+    focused = options.case is not None or options.name is not None
+    with FOCUSED.set(focused):
+        failures = builder(root, inputs=inputs, loaded=loaded, use=replay)
+    return show_results(
+        failures,
+        count=len(selected),
+        elapsed=perf_counter() - started,
+        focused=focused,
+    )
+
+
+def show_results(
+    failures: ReadableSequence[str],
+    *,
+    count: int,
+    elapsed: float,
+    focused: bool,
+) -> int:
+    if not focused:
+        shown(timing(f"selectable faults={count}", seconds=elapsed))
     if failures:
         shown(failed_line(failures))
-    return 1 if failures else 0
+        return 1
+    if focused:
+        noun = "fault" if count == 1 else "faults"
+        shown(f"{count} {noun} detected and restored in {elapsed:.2f}s")
+    return 0
 
 
 def built(_selectable: SelectableTree) -> int:
@@ -800,7 +842,9 @@ def faults_parser() -> ArgumentParser:
     )
     modes = made.add_mutually_exclusive_group()
     _ = modes.add_argument(
-        "--case", metavar="ID", help="check every fault assigned to this case"
+        "--case",
+        metavar="ID",
+        help="check the faults for an indexed ID or a ROW/START-END window",
     )
     _ = modes.add_argument("--name", help="check one named fault")
     _ = modes.add_argument(
@@ -816,18 +860,18 @@ def validated(root: Path, *, raw: bytes) -> tuple[Manifest, Coverage]:
     loaded = fault_manifest(raw.decode())
     known = coverage_inputs(root)
     settled(validate_coverage(known, faults=loaded.faults))
-    anchored = sources(root, loaded=loaded)
+    anchored = file_task(sources, root, loaded=loaded)
     _ = settled(validate_anchors(loaded.faults, sources=anchored))
     return loaded, known
 
 
 def run(arguments: ReadableSequence[str], *, root: Path) -> int:
     parsed = parser().parse_args(arguments, namespace=Arguments())
-    raw = (root / MANIFEST).read_bytes()
+    raw = read_bytes(root / MANIFEST)
     loaded, known = validated(root, raw=raw)
     if parsed.command == "rule-coverage":
         logs = FrozenList(
-            log.read_text(encoding="utf-8") for log in parsed.logs
+            file_task(log.read_text, encoding="utf-8") for log in parsed.logs
         )
         coverage_lines = rule_coverage(
             known.rules, faults=loaded.faults, logs=logs
@@ -837,7 +881,7 @@ def run(arguments: ReadableSequence[str], *, root: Path) -> int:
 
 
 def prepared(root: Path) -> tuple[FrozenInputs, Manifest]:
-    raw = (root / MANIFEST).read_bytes()
+    raw = read_bytes(root / MANIFEST)
     loaded, _ = validated(root, raw=raw)
     inputs = capture(root)
     if inputs.files.get(root / MANIFEST) != raw:
@@ -876,7 +920,7 @@ def list_cases(arguments: ReadableSequence[str], *, root: Path = ROOT) -> int:
         help="part of a case ID, rule or fault name",
     )
     options = parser.parse_args(arguments, namespace=Arguments())
-    loaded = fault_manifest((root / MANIFEST).read_text(encoding="utf-8"))
+    loaded = fault_manifest(read_bytes(root / MANIFEST).decode())
     matches = FrozenList(
         scenarios(
             repository_data.index(root / INDEX),

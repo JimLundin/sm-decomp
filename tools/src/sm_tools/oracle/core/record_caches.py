@@ -20,7 +20,6 @@ The default cache reader is target/verify/cache-check, built first. SM_TOOLS sup
 command that accepts cache-check as its first argument. ORACLE defaults to target/verify/oracle
 and SM_LOCK defaults to scenarios/locks/lsnes.toml. SM_LSNES selects the lsnes executable.
 WATCH_PCS supplies comma-separated addresses for --watch-pcs to write hits.txt for each row."""
-ROW: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 POSITIVE: Final = re.compile(r"[1-9][0-9]*")
 DEFAULT_JOBS: Final = "8"
 JOBS_ARGUMENT: Final = 4

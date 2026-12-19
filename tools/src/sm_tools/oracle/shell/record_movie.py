@@ -1,5 +1,4 @@
 import hashlib
-import subprocess
 from argparse import ArgumentParser
 from pathlib import Path
 from shutil import copyfile
@@ -13,6 +12,7 @@ from std.record import record
 from std.result import Err, catching, raised
 from std.schema import TomlValue
 
+from sm_tools.ci.core.replay_data import ROW
 from sm_tools.ci.shell.replay_data import (
     cipher_env,
     held_installation,
@@ -20,7 +20,6 @@ from sm_tools.ci.shell.replay_data import (
     sha256,
 )
 from sm_tools.oracle.core.movie_inputs import inputs_text
-from sm_tools.oracle.core.record_caches import ROW
 from sm_tools.oracle.shell.movie_inputs import load
 from sm_tools.oracle.shell.recording import (
     INDEX,
@@ -31,7 +30,12 @@ from sm_tools.oracle.shell.recording import (
     write_toml,
 )
 from sm_tools.shell.checkout import ROOT
-from sm_tools.shell.io import perform_io, temporary_directory
+from sm_tools.shell.io import (
+    ensure_directory,
+    file_task,
+    temporary_directory,
+)
+from sm_tools.shell.process import foreground
 from sm_tools.shell.repository_data import read
 
 
@@ -54,11 +58,10 @@ class Played(TypedDict, extra_items=TomlValue):
 
 def check_window(segment: Segment, through: int, *, pin: str | None) -> int:
     index = segment.folder / INDEX.relative_to(ROOT)
-    index.parent.mkdir(parents=True, exist_ok=True)
-    _ = perform_io(copyfile, INDEX, index)
+    ensure_directory(index.parent)
+    _ = file_task(copyfile, INDEX, index)
     receipt = segment.folder / "played.toml"
-    result = perform_io(
-        subprocess.run,
+    result = foreground(
         (
             segment.tools / "replay",
             "played",

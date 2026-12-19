@@ -4,7 +4,9 @@ from subprocess import CalledProcessError
 from typing import Final
 
 from std.collections import FrozenList
-from std.result import Err, catching
+from std.files import file_size
+from std.result import Err, catching, raised
+from std.runtime import run
 
 from sm_tools.ci.core.engine_size import (
     Elf,
@@ -16,7 +18,7 @@ from sm_tools.ci.core.engine_size import (
     with_rust_names,
 )
 from sm_tools.shell.decoding import decoded, toml_bytes
-from sm_tools.shell.io import perform_io
+from sm_tools.shell.io import file_task, read_bytes
 from sm_tools.shell.process import output
 
 BUILD: Final = ("cargo", "build", "--locked", "-q", "--release", "-p", "app")
@@ -37,7 +39,7 @@ def read_elf(binary: Path) -> Elf:
     demangled = output(*DEMANGLE, stdin=names, check=True)
     shown = demangled.stdout.decode("utf-8", errors="replace")
     return Elf(
-        file_size=perform_io(binary.stat).st_size,
+        file_size=raised(run(file_size(binary), core_limit=1)),
         sections=FrozenList(
             readelf_sections(listed("--section-headers", binary))
         ),
@@ -47,9 +49,9 @@ def read_elf(binary: Path) -> Elf:
 
 def recorded(baseline: Path, current: Sizes, *, write: bool) -> Sizes:
     if write:
-        _ = perform_io(baseline.write_text, current.toml(), encoding="utf-8")
+        _ = file_task(baseline.write_text, current.toml(), encoding="utf-8")
         return current
-    found = toml_bytes(perform_io(baseline.read_bytes), schema=Sizes)
+    found = toml_bytes(read_bytes(baseline), schema=Sizes)
     return decoded(found, str(baseline))
 
 

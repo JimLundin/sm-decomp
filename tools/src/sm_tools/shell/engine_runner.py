@@ -1,12 +1,11 @@
 from errno import EXDEV
 from fcntl import LOCK_EX, flock
 from hashlib import sha256
-from json import loads
 from pathlib import Path, PurePosixPath
 from shutil import copy2
 from subprocess import CalledProcessError, CompletedProcess
 from time import perf_counter
-from typing import Final, assert_never, cast, final, override
+from typing import Final, NotRequired, TypedDict, assert_never, final, override
 lazy from collections.abc import Callable, Iterator
 
 from std.collections import (
@@ -16,8 +15,10 @@ from std.collections import (
     ReadableMapping,
     ReadableSequence,
 )
+from std.decode import decoded_json
 from std.record import error, record
 from std.result import Err, Ok, catching
+from std.schema import JsonValue
 
 from sm_tools.core.engine_runner import (
     Artifact,
@@ -33,20 +34,17 @@ from sm_tools.core.engine_runner import (
     executable,
     is_cargo_kind,
 )
-from sm_tools.shell.io import perform_io, temporary_directory
+from sm_tools.repository.shell.cargo_graph import manifest_path, read_metadata
+from sm_tools.shell.decoding import decoded
+from sm_tools.shell.io import (
+    ensure_directory,
+    file_task,
+    is_file,
+    resolved,
+    temporary_directory,
+)
 from sm_tools.shell.process import output
-
-
-def fields(value: object) -> ReadableMapping[str, object]:
-    return (
-        cast("ReadableMapping[str, object]", value)
-        if isinstance(value, dict)
-        else FrozenOrderedDict[str, object]()
-    )
-
-
-def elements(value: object) -> ReadableSequence[object]:
-    return cast("list[object]", value) if isinstance(value, list) else ()
+lazy from sm_tools.repository.shell.cargo_graph import CargoPackageRow
 
 
 def workspace_packages(
@@ -61,95 +59,100 @@ def workspace_packages(
         "1",
     )
     finished = output(*command, cwd=str(checkout), check=True)
-    metadata = fields(cast("object", loads(finished.stdout)))
+    metadata = read_metadata(finished.stdout.decode())
+    return file_task(package_directories, metadata.get("packages", ()))
+
+
+def package_directories(
+    rows: ReadableSequence[CargoPackageRow],
+) -> OrderedMapping[Path, CargoPackageId]:
     return FrozenOrderedDict(
-        package_directory(value) for value in elements(metadata.get("packages"))
+        (Path(manifest_path(row)).parent.resolve(), row.get("id"))
+        for row in rows
     )
 
 
-def package_directory(value: object) -> tuple[Path, CargoPackageId]:
-    package = fields(value)
-    match (package.get("manifest_path"), package.get("id")):
-        case str() as path, str() as identity:
-            return Path(path).parent.resolve(), CargoPackageId(identity)
-        case _:
-            message = (
-                "cargo metadata reported a package without its manifest or ID"
-            )
-            raise TypeError(message)
+class CompilerSpan(TypedDict, extra_items=JsonValue):
+    is_primary: bool
+    file_name: PurePosixPath
+    byte_start: NotRequired[int]
+    line_start: NotRequired[int]
 
 
-def diagnostic(value: object) -> BuildError | None:
-    message = fields(value)
-    description = message.get("message")
-    if message.get("level") != "error" or not isinstance(description, str):
+class Diagnostic(TypedDict, extra_items=JsonValue):
+    level: str
+    message: NotRequired[str]
+    spans: NotRequired[FrozenList[CompilerSpan]]
+
+
+class Profile(TypedDict, extra_items=JsonValue):
+    test: bool
+
+
+class CompilerTarget(TypedDict, extra_items=JsonValue):
+    name: str
+    kind: FrozenList[str]
+
+
+class BuildRecord(TypedDict, extra_items=JsonValue):
+    reason: str
+    package_id: NotRequired[CargoPackageId]
+    target: NotRequired[CompilerTarget]
+    profile: NotRequired[Profile]
+    executable: NotRequired[str | None]
+    message: NotRequired[Diagnostic]
+
+
+def diagnostic(row: Diagnostic) -> BuildError | None:
+    description = row.get("message")
+    if row.get("level") != "error" or description is None:
         return None
-    no_span = FrozenOrderedDict[str, object]()
-    span = next(
-        (
-            candidate
-            for item in elements(message.get("spans"))
-            if (candidate := fields(item)).get("is_primary") is True
-        ),
-        no_span,
-    )
-    file = span.get("file_name")
-    start = span.get("byte_start")
-    line = span.get("line_start")
-    return BuildError(
-        message=description,
-        file=PurePosixPath(file) if isinstance(file, str) else None,
-        start=start if type(start) is int else None,
-        line=line if type(line) is int else None,
-    )
+    for span in row.get("spans", ()):
+        if span.get("is_primary"):
+            return BuildError(
+                message=description,
+                file=span.get("file_name"),
+                start=span.get("byte_start"),
+                line=span.get("line_start"),
+            )
+    return BuildError(message=description)
 
 
-def artifact(row: ReadableMapping[str, object]) -> Artifact | None:
-    executable_path = row.get("executable")
-    package_id = row.get("package_id")
-    target = fields(row.get("target"))
-    match (
-        executable_path,
-        package_id,
-        target.get("name"),
-        FrozenList(elements(target.get("kind"))),
-        fields(row.get("profile")).get("test"),
-    ):
-        case (
-            str(),
-            str(),
-            str() as name,
-            (str() as kind,),
-            bool() as test,
-        ) if is_cargo_kind(kind):
+def artifact(row: BuildRecord) -> Artifact | None:
+    match row:
+        case {
+            "package_id": package,
+            "executable": str() as path,
+            "profile": {"test": test},
+            "target": {"name": name, "kind": [kind]},
+        } if is_cargo_kind(kind):
             return Artifact(
                 target=CargoTarget(
-                    package_id=CargoPackageId(package_id),
-                    name=name,
-                    kind=kind,
-                    test=test,
+                    package_id=package, name=name, kind=kind, test=test
                 ),
-                executable=executable_path,
+                executable=path,
             )
         case _:
             return None
 
 
 def messages(output: str) -> FrozenList[Artifact | BuildError]:
-    return FrozenList(decoded(output))
+    return FrozenList(build_records(output))
 
 
-def decoded(output: str) -> Iterator[Artifact | BuildError]:
+def build_records(output: str) -> Iterator[Artifact | BuildError]:
     for line in output.splitlines():
         if not line.startswith("{"):
             continue
-        row = fields(cast("object", loads(line)))
+        row = decoded(decoded_json(line, BuildRecord), "cargo build")
         match row.get("reason"):
             case "compiler-artifact":
                 if built := artifact(row):
                     yield built
             case "compiler-message":
-                if error := diagnostic(row.get("message")):
+                if (message := row.get("message")) and (
+                    error := diagnostic(message)
+                ):
                     yield error
             case _:
                 pass
@@ -179,10 +182,10 @@ def reported_executable(
             raise ArtifactSelectionError(reason=message)
         case _:
             assert_never(selected)
-    if not path.is_file():
+    if not is_file(path):
         message = f"reported executable for {target.name} is missing"
         raise ArtifactSelectionError(reason=message)
-    return path.resolve()
+    return resolved(path)
 
 
 @final
@@ -237,7 +240,7 @@ def build(
 
 
 def snapshot(binary: Path, *, destination: Path) -> Path:
-    perform_io(destination.mkdir, parents=True)
+    destination.mkdir(parents=True)
     saved = destination / binary.name
     match linked := catching(OSError)(saved.hardlink_to)(binary):
         case Ok():
@@ -251,7 +254,7 @@ def snapshot(binary: Path, *, destination: Path) -> Path:
 def copied(error: OSError, *, binary: Path, saved: Path) -> Path:
     if error.errno != EXDEV:
         raise error
-    _ = perform_io(copy2, binary, saved)
+    _ = copy2(binary, saved)
     return saved
 
 
@@ -259,13 +262,16 @@ def build_and_pin(
     group: BuildGroup, *, environment: ReadableMapping[str, str], scratch: Path
 ) -> FrozenOrderedDict[CargoTarget, Path]:
     target_dir = Path(group.context.checkout, group.context.target_dir)
-    perform_io(target_dir.mkdir, parents=True, exist_ok=True)
+    ensure_directory(target_dir)
     with (target_dir / ".engine-runner.lock").open(
         "a", encoding="utf-8"
     ) as lock:
         flock(lock, LOCK_EX)
         return FrozenOrderedDict(
-            (target, snapshot(binary, destination=scratch / str(index)))
+            (
+                target,
+                file_task(snapshot, binary, destination=scratch / str(index)),
+            )
             for index, (target, binary) in enumerate(
                 build(group, environment=environment).items()
             )
@@ -310,9 +316,9 @@ class Selection:
 
 
 def store_receipt(path: Path, *, details: Path) -> str:
-    data = perform_io(path.read_bytes)
+    data = path.read_bytes()
     digest = sha256(data).hexdigest()
-    perform_io(details.mkdir, exist_ok=True)
+    details.mkdir(exist_ok=True)
     publish(details / f"{digest}.toml", data=data)
     return digest
 
@@ -347,7 +353,7 @@ def run_job(
     scratch: Path,
     details: Path,
 ) -> Result:
-    perform_io(scratch.mkdir)
+    file_task(scratch.mkdir)
     outcome = job.run(
         FrozenOrderedDict(
             (request, path)
@@ -360,7 +366,7 @@ def run_job(
         name=job.name,
         outcome=outcome.outcome,
         receipts=FrozenList(
-            store_receipt(receipt, details=details)
+            file_task(store_receipt, receipt, details=details)
             for receipt in outcome.receipts
         ),
     )

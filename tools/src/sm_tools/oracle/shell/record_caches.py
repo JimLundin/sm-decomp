@@ -8,7 +8,7 @@ from os import devnull, fsencode, strerror
 from pathlib import Path
 from shlex import split
 from shutil import which
-from subprocess import PIPE, STDOUT, run
+from subprocess import PIPE, STDOUT
 from time import monotonic
 from typing import Final, final
 lazy from typing import TextIO
@@ -18,12 +18,12 @@ from std.record import record
 from std.result import Err, catching
 lazy from std.collections import ReadableMapping, ReadableSequence
 
+from sm_tools.ci.core.replay_data import ROW
 from sm_tools.oracle.core.record_caches import (
     BUNDLE_PARTS,
     JOBS_ARGUMENT,
     JOBS_REFUSAL,
     POSITIVE,
-    ROW,
     STANDARD_INPUT,
     USAGE,
     Recording,
@@ -48,8 +48,13 @@ from sm_tools.oracle.core.record_caches import (
     waits,
 )
 from sm_tools.shell.checkout import ROOT
-from sm_tools.shell.io import perform_io, temporary_directory
-from sm_tools.shell.process import streamed
+from sm_tools.shell.io import (
+    file_task,
+    is_file,
+    temporary_directory,
+    text_output,
+)
+from sm_tools.shell.process import foreground, streamed
 
 RENAME_EXCHANGE: Final = 2
 AT_FDCWD: Final = -100
@@ -87,17 +92,11 @@ class Batch:
             row=row,
             watches=watches,
         )
-        with (
-            perform_io(log.open, "a", encoding="utf-8")
-            if log
-            else perform_io(Path(devnull).open, "w", encoding="utf-8")
-        ) as errors:
-            done = perform_io(
-                run,
+        with text_output(log or Path(devnull), append=True) as errors:
+            done = foreground(
                 command,
                 stdout=PIPE,
                 stderr=errors,
-                text=True,
                 check=False,
                 env=self.environment,
             )
@@ -118,10 +117,10 @@ def exchange(source: Path, *, target: Path) -> None:
 
 
 def publish(source: Path, *, target: Path) -> None:
-    if perform_io(target.exists) or perform_io(target.is_symlink):
-        perform_io(exchange, source, target=target)
+    if target.exists() or target.is_symlink():
+        exchange(source, target=target)
     else:
-        _ = perform_io(source.rename, target)
+        _ = source.rename(target)
 
 
 def said(text: str) -> None:
@@ -159,20 +158,20 @@ def record_valid(batch: Batch, *, row: str) -> bool:
 
 
 def record_locked(batch: Batch, *, row: str) -> bool:
-    if (batch.bundle / "pads" / f"{row}.pads").is_file():
+    if is_file(batch.bundle / "pads" / f"{row}.pads"):
         return record_padded(batch, row=row)
     said(no_pads(row))
     return False
 
 
 def held_frames(batch: Batch, *, row: str, requested: str) -> str | None:
-    if not (batch.cache / row / "lean.txt").is_file():
+    if not is_file(batch.cache / row / "lean.txt"):
         return None
     return batch.cache_check(batch.cache, row=row, watches=(requested,))
 
 
 def carried_watches(batch: Batch, *, row: str, requested: str) -> str:
-    if not (batch.cache / row / "lean.txt").is_file():
+    if not is_file(batch.cache / row / "lean.txt"):
         return requested
     combined = batch.cache_check(
         batch.cache, row=row, watches=("--carry-watches", requested)
@@ -207,9 +206,8 @@ def record_fresh(batch: Batch, *, row: str, requested: str) -> bool:
             row=row,
             watches=requested,
         )
-        with perform_io(log.open, "w", encoding="utf-8") as output:
-            status = perform_io(
-                run,
+        with text_output(log) as output:
+            status = foreground(
                 command,
                 stdout=output,
                 stderr=STDOUT,
@@ -226,7 +224,7 @@ def record_fresh(batch: Batch, *, row: str, requested: str) -> bool:
         )
         published = frames is not None
         if published:
-            publish(staged / row, target=target)
+            file_task(publish, staged / row, target=target)
             said(recorded(row, frames=frames, seconds=seconds))
     if not published:
         said(failed(row, seconds=seconds, log=str(log)))
@@ -249,7 +247,7 @@ def missing_input(bundle: Path, *, rom: Path) -> str | None:
     for part in BUNDLE_PARTS:
         if not (bundle / part).is_dir():
             return missing_bundle_part(str(bundle / part))
-    return None if perform_io(rom.is_file) else missing_rom(str(rom))
+    return None if is_file(rom) else missing_rom(str(rom))
 
 
 def reader_refusal(
@@ -261,11 +259,9 @@ def reader_refusal(
     executable, *_ = checker
     if not which(executable, path=environment.get("PATH")):
         return reader_unavailable(executable)
-    listed = perform_io(
-        run,
+    listed = foreground(
         lock_rows_command(checker, lock=str(lock)),
         stdout=PIPE,
-        text=True,
         check=False,
         env=FrozenOrderedDict(environment.items()),
     )
@@ -328,7 +324,7 @@ def batch(
     source = (
         stdin.read()
         if rows_file == STANDARD_INPUT
-        else perform_io(Path(rows_file).read_text, encoding="utf-8")
+        else file_task(Path(rows_file).read_text, encoding="utf-8")
     )
     rows = rows_of(source)
     if not rows:

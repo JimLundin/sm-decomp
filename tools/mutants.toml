@@ -52,7 +52,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
 before = '''&hud_inputs(hud, (self, clock, progress), after)'''
 after = '''&hud::FrameInputs { frame: hud::FrameCount(hud_inputs(hud, (self, clock, progress), after).frame.0.wrapping_add(8)), ..hud_inputs(hud, (self, clock, progress), after) }'''
-case = "played chain-any-0001-DF45 0 41"
+case = "chain-any-0001-DF45/0-41"
 
 [[fault]]
 name = "appearance-double-update"
@@ -81,7 +81,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/station.rs"
 before = "        let population = take_population_turn(\n            (&mut actors, &station.supplementary),\n            (&start, scope),\n            &mut turns,\n            (|_| drawn, &rules.ceres),\n        );"
 after = "        let _ = take_population_turn(\n            (&mut actors, &station.supplementary),\n            (&start, scope),\n            &mut turns,\n            (|_| drawn, &rules.ceres),\n        );\n        let population = take_population_turn(\n            (&mut actors, &station.supplementary),\n            (&start, scope),\n            &mut turns,\n            (|_| drawn, &rules.ceres),\n        );"
-case = "played chain-any-0003-DFD7 0 41"
+case = "chain-any-0003-DFD7/0-41"
 
 [[fault]]
 name = "audio-music-turns-dropped"
@@ -131,7 +131,7 @@ after = '''        let mut reseeded = self.samus.clone();
         reseeded.appearance.animation.playhead = player::appearance::Playhead { step: player::appearance::Step::FIRST, time_left: player::appearance::Frames::NONE };
         let player = play::Player {
             state: &reseeded,'''
-case = "played chain-any-0003-DFD7 0 15"
+case = "chain-any-0003-DFD7/0-15"
 
 [[fault]]
 name = "early-map-reads-end-position"
@@ -139,7 +139,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/samus.rs"
 before = "let early_map_position = turn.mini_map().ok_or(Fault::Hud)?;"
 after = "let early_map_position = turn.mini_map().map(|_| turn.camera().samus.position).ok_or(Fault::Hud)?;"
-case = "played chain-any-0003-DFD7 0 80"
+case = "chain-any-0003-DFD7/0-80"
 
 [[fault]]
 name = "running-camera-reads-carried-position"
@@ -154,7 +154,7 @@ after = '''        let subject = camera::Samus {
         };
         let frame =
             super::super::camera_semantic::frame(subject, self.room, self.turn.inputs.camera_frame);'''
-case = "played chain-any-0003-DFD7 6 15"
+case = "chain-any-0003-DFD7/6-15"
 
 [[fault]]
 name = "connected-wrap-omitted"
@@ -164,7 +164,7 @@ file = "crates/game/src/production/played.rs"
 before = '''self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
 after = '''if her.appearance.animation.playhead.step < self.samus.appearance.animation.playhead.step { her.appearance.animation.playhead.step = self.samus.appearance.animation.playhead.step; }
         self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
-case = "played chain-any-0003-DFD7 0 15"
+case = "chain-any-0003-DFD7/0-15"
 
 [[fault]]
 name = "connected-camera-omitted"
@@ -173,7 +173,7 @@ responsibility = "played"
 file = "crates/game/src/frame.rs"
 before = "camera: selected(System::Camera),"
 after = "camera: None,"
-case = "played chain-any-0003-DFD7 0 15"
+case = "chain-any-0003-DFD7/0-15"
 
 [[fault]]
 name = "connected-motion-placement-omitted"
@@ -184,7 +184,7 @@ before = '''self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
 after = '''let mut samus = samus;
         samus.position = self.samus.movement.position;
         self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
-case = "played chain-any-0003-DFD7 0 15"
+case = "chain-any-0003-DFD7/0-15"
 
 [[fault]]
 name = "connected-playing-publication-omitted"
@@ -193,7 +193,7 @@ file = "crates/game/src/production/played.rs"
 before = '''self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
 after = '''her.figure = self.samus.figure;
         self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
-case = "played chain-any-0003-DFD7 0 15"
+case = "chain-any-0003-DFD7/0-15"
 
 [[fault]]
 name = "connected-camera-view-reset"
@@ -201,7 +201,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/camera.rs"
 before = "FrameWork::camera(camera, rules, frame)"
 after = "FrameWork::camera(camera.with_view(::camera::ViewPosition(types::Pair { x: types::ZERO, y: types::ZERO })), rules, frame)"
-case = "played chain-any-0003-DFD7 0 15"
+case = "chain-any-0003-DFD7/0-15"
 
 [[fault]]
 name = "connected-stale-run"
@@ -211,7 +211,7 @@ file = "crates/game/src/production/played/samus.rs"
 before = '''view_left: self.camera.position().x.pixel(),'''
 after = '''view_left: self.camera.position().x.pixel(),
                     held: types::Buttons(inputs.held.0 | types::button::RUN.0),'''
-case = "played chain-any-0003-DFD7 0 142"
+case = "chain-any-0003-DFD7/0-142"
 
 [[fault]]
 name = "camera-centre-follow-omitted"
@@ -256,7 +256,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/health.rs"
 before = '''self.health.play_frame(impact(hit), &rules.health)'''
 after = '''self.health.play_frame(Impact::Absent, &rules.health)'''
-case = "played chain-any-0006-E0B5 992 994"
+case = "chain-any-0006-E0B5/992-994"
 
 [[fault]]
 name = "health-tail-stale-history-commit"
@@ -265,7 +265,7 @@ file = "crates/game/src/production/played.rs"
 before = '''self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
 after = '''her.appearance.drawn_energy = self.samus.appearance.drawn_energy;
         self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
-case = "played chain-any-0006-E0B5 992 994"
+case = "chain-any-0006-E0B5/992-994"
 
 [[fault]]
 name = "health-tail-gauge-reads-energy-before-the-frame"
@@ -274,7 +274,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
 before = '''&hud_inputs(hud, (self, clock, progress), after)'''
 after = '''&hud_inputs(hud, (self, clock, progress), PostMoveHud { energy: self.health.energy.whole, ..after })'''
-case = "played chain-any-0006-E0B5 992 994"
+case = "chain-any-0006-E0B5/992-994"
 
 [[fault]]
 name = "health-tail-warning-request-dropped"
@@ -283,7 +283,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/health.rs"
 before = '''self.health.play_frame(impact(hit), &rules.health)'''
 after = '''player::health::PlayedFrame { warning_sound: player::health::WarningSound::None, ..self.health.play_frame(impact(hit), &rules.health) }'''
-case = "played chain-any-0006-E0B5 992 994"
+case = "chain-any-0006-E0B5/992-994"
 
 [[fault]]
 name = "health-ridley-hover-hit-costs-nothing"
@@ -299,7 +299,7 @@ responsibility = "played"
 file = "crates/verify/src/replay/played.rs"
 before = "controller = controller.read(&current);"
 after = "controller = controller.read(&previous);"
-case = "played chain-any-0003-DFD7 0 41"
+case = "chain-any-0003-DFD7/0-41"
 
 [[fault]]
 name = "played-seed-buttons-pressed"
@@ -307,7 +307,7 @@ responsibility = "played"
 file = "crates/verify/src/replay/played/platform.rs"
 before = "pressed: word(wram, source::JOYPAD1_NEWKEYS)?,"
 after = "pressed: word(wram, source::JOYPAD1_LASTKEYS)?,"
-case = "played chain-any-0003-DFD7 16 41"
+case = "chain-any-0003-DFD7/16-41"
 
 [[fault]]
 name = "played-camera-state-held"
@@ -316,7 +316,7 @@ responsibility = "played"
 file = "crates/game/src/production/played.rs"
 before = "self.camera = camera;"
 after = "self.camera = self.camera;"
-case = "played chain-any-0003-DFD7 0 41"
+case = "chain-any-0003-DFD7/0-41"
 
 [[fault]]
 name = "played-door-goal-owner"
@@ -325,7 +325,7 @@ responsibility = "played"
 file = "crates/game/src/content/loader.rs"
 before = "doors: actor_number(SpriteRow::CERES_DOORS),"
 after = "doors: actor_number(SpriteRow::RIDLEY_DOOR),"
-case = "played chain-any-0003-DFD7 0 301"
+case = "chain-any-0003-DFD7/0-301"
 
 [[fault]]
 name = "played-contents-doors-escape-set"
@@ -334,7 +334,7 @@ responsibility = "played"
 file = "crates/game/src/content/loader.rs"
 before = "SeenColours(actors.ceres_doors.calm),"
 after = "SeenColours(actors.ceres_doors.escape),"
-case = "played chain-any-0003-DFD7 0 301"
+case = "chain-any-0003-DFD7/0-301"
 
 [[fault]]
 name = "played-contents-flash-is-common"
@@ -342,7 +342,7 @@ responsibility = "played"
 file = "crates/game/src/content/loader.rs"
 before = "flashing: set(SpriteRow::FLASH)?,"
 after = "flashing: set(SpriteRow::COMMON)?,"
-case = "played chain-any-0003-DFD7 0 301"
+case = "chain-any-0003-DFD7/0-301"
 
 [[fault]]
 name = "played-contents-common-is-flash"
@@ -350,7 +350,7 @@ responsibility = "played"
 file = "crates/game/src/content/loader.rs"
 before = "common: set(SpriteRow::COMMON)?,"
 after = "common: set(SpriteRow::FLASH)?,"
-case = "played chain-any-0003-DFD7 0 301"
+case = "chain-any-0003-DFD7/0-301"
 
 [[fault]]
 name = "played-contents-beam-not-shown"
@@ -358,7 +358,7 @@ responsibility = "played"
 file = "crates/game/src/content/loader.rs"
 before = "beam: set(SpriteRow::BEAM)?,"
 after = "beam: set(SpriteRow::SUIT)?,"
-case = "played chain-any-0003-DFD7 0 300"
+case = "chain-any-0003-DFD7/0-300"
 
 [[fault]]
 name = "played-contents-species-wrong-row"
@@ -366,7 +366,7 @@ responsibility = "played"
 file = "crates/game/src/content/loader.rs"
 before = "owner: actor_owner(loaded.row),"
 after = "owner: actor_owner(SpriteRow::COMMON),"
-case = "played chain-any-0003-DFD7 0 301"
+case = "chain-any-0003-DFD7/0-301"
 
 [[fault]]
 name = "played-contents-suit-varia"
@@ -374,7 +374,7 @@ responsibility = "played"
 file = "crates/game/src/content/loader.rs"
 before = "power: samus.suits.power.seen(),"
 after = "power: samus.suits.varia.seen(),"
-case = "played chain-any-0003-DFD7 0 301"
+case = "chain-any-0003-DFD7/0-301"
 
 [[fault]]
 name = "played-ridley-room-baby-wears-door-colours"
@@ -382,7 +382,7 @@ responsibility = "played"
 file = "crates/game/src/content/loader.rs"
 before = "baby: actors.ceres_ridley.baby.seen(),"
 after = "baby: actors.ceres_ridley.door.seen(),"
-case = "played chain-any-0005-E06B 0 320"
+case = "chain-any-0005-E06B/0-320"
 
 [[fault]]
 name = "played-room-tileset-colours-shifted"
@@ -390,7 +390,7 @@ responsibility = "played"
 file = "crates/game/src/content/loader.rs"
 before = "let rows: Vec<_> = tileset.palettes.rows().copied().collect();"
 after = "let rows: Vec<_> = tileset.palettes.rows().skip(1).chain(tileset.palettes.rows().take(1)).copied().collect();"
-case = "played chain-any-0003-DFD7 0 257"
+case = "chain-any-0003-DFD7/0-257"
 
 [[fault]]
 name = "played-contents-fetch-lag-read"
@@ -398,7 +398,7 @@ responsibility = "played"
 file = "crates/verify/src/replay/played.rs"
 before = "work_done: contents.ready,"
 after = "work_done: platform.ready,"
-case = "played chain-any-0003-DFD7 0 300"
+case = "chain-any-0003-DFD7/0-300"
 
 [[fault]]
 name = "played-health-tail-lands"
@@ -407,7 +407,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/health.rs"
 before = "None => player::health::Impact::Absent,"
 after = "None => player::health::Impact::EligibleHit { worth: types::WholeEnergy::new(actors::bosses::ridley::tail::TAIL_DAMAGE).unwrap_or(types::WholeEnergy::ZERO) },"
-case = "played chain-any-0003-DFD7 0 41"
+case = "chain-any-0003-DFD7/0-41"
 
 [[fault]]
 name = "played-tail-hit-worth-nothing"
@@ -416,7 +416,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/health.rs"
 before = "Some(Contact { worth, .. }) => Impact::EligibleHit { worth },"
 after = "Some(Contact { .. }) => Impact::EligibleHit { worth: types::WholeEnergy::ZERO },"
-case = "played chain-any-0006-E0B5 0 620"
+case = "chain-any-0006-E0B5/0-620"
 
 [[fault]]
 name = "played-hud-state-held"
@@ -424,7 +424,7 @@ responsibility = "played"
 file = "crates/game/src/production/played.rs"
 before = "self.hud = hud_state;"
 after = "self.hud = self.hud.clone();"
-case = "played chain-any-0003-DFD7 0 41"
+case = "chain-any-0003-DFD7/0-41"
 
 [[fault]]
 name = "played-hud-frame-count-late"
@@ -433,7 +433,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
 before = "frame: clock.count,"
 after = "frame: hud::FrameCount(clock.count.0.wrapping_add(1)),"
-case = "played chain-any-0003-DFD7 0 41"
+case = "chain-any-0003-DFD7/0-41"
 
 [[fault]]
 name = "played-hud-energy-not-health"
@@ -442,7 +442,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
 before = "&hud_inputs(hud, (self, clock, progress), after)"
 after = "&hud_inputs(hud, (self, clock, progress), PostMoveHud { energy: after.energy.checked_sub(types::WholeEnergy::new(1).unwrap_or(types::WholeEnergy::ZERO)).unwrap_or(types::WholeEnergy::ZERO), ..after })"
-case = "played chain-any-0003-DFD7 0 41"
+case = "chain-any-0003-DFD7/0-41"
 
 [[fault]]
 name = "played-ceres-doors-held"
@@ -451,7 +451,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/station.rs"
 before = "        if let Some(actors) = enemies.actors.take() {\n            self.actors = actors;\n        }"
 after = "        let _ = enemies.actors.take();"
-case = "played chain-any-0003-DFD7 0 41"
+case = "chain-any-0003-DFD7/0-41"
 
 [[fault]]
 name = "played-ceres-doors-read-her-after-moves"
@@ -484,7 +484,7 @@ after = '''        let health = self.health_frame(turn.encounter.hit, rules);
         )?;
         enemies.actors = moved.owner.candidate.actors;
         Ok(OrdinaryCandidates { player, enemies, health, inputs: turn.inputs })'''
-case = "played chain-any-0003-DFD7 0 41"
+case = "chain-any-0003-DFD7/0-41"
 
 # In flight the adapter drops his upward speed before each run: the lift-off at 879 leaves
 # -352/256 px a run, so his first rise, at 880, moves him from the wrong speed.
@@ -495,7 +495,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/ridley.rs"
 before = "    let run = ridley.run(\n"
 after = "    let ridley = if matches!(ridley.phase, RidleyPhase::InFlight(_)) { CeresRidley { speed: types::Pair { x: ridley.speed.x, y: core::num::Wrapping(0) }, ..ridley } } else { ridley };\n    let run = ridley.run(\n"
-case = "played chain-any-0006-E0B5 0 896"
+case = "chain-any-0006-E0B5/0-896"
 
 [[fault]]
 name = "played-frame-count-not-restarted"
@@ -504,7 +504,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/frame.rs"
 before = "count: counts.frame,"
 after = "count: if matches!(finishing, Finishing::Restarts(_)) { FrameCount(self.count.0.wrapping_add(1)) } else { counts.frame },"
-case = "played chain-any-0003-DFD7 0 344"
+case = "chain-any-0003-DFD7/0-344"
 
 [[fault]]
 name = "played-room-entered-keeps-the-last"
@@ -512,7 +512,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/passage.rs"
 before = "room.id = destination.room;"
 after = "let _ = destination.room;"
-case = "played chain-any-0003-DFD7 0 2541"
+case = "chain-any-0003-DFD7/0-2541"
 
 [[fault]]
 name = "played-pad-carry-dropped"
@@ -521,7 +521,7 @@ responsibility = "played"
 file = "crates/game/src/production/shaft.rs"
 before = "samus.position.y = step.her_y;"
 after = "drop(step.her_y);"
-case = "played chain-any-0001-DF45 0 41"
+case = "chain-any-0001-DF45/0-41"
 
 [[fault]]
 name = "played-beacon-reads-the-count-after-the-frame"
@@ -532,7 +532,7 @@ before = """let lights = shaft::lights(
             clock.finished_frames,"""
 after = """let lights = shaft::lights(
             clock.finished_frames.wrapping_add(1),"""
-case = "played chain-any-0001-DF45 0 41"
+case = "chain-any-0001-DF45/0-41"
 
 [[fault]]
 name = "played-beacon-ignores-the-fade"
@@ -541,7 +541,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/shaft.rs"
 before = "&self.passage.doors,"
 after = "&rooms::doors::Doors::Play,"
-case = "played chain-any-0001-DF45 0 300"
+case = "chain-any-0001-DF45/0-300"
 
 [[fault]]
 name = "played-finished-frames-count-overruns"
@@ -549,7 +549,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/frame.rs"
 before = "finished_frames: counts.finished.0,"
 after = "finished_frames: if matches!(finishing, Finishing::Overrun) { self.finished_frames.wrapping_add(1) } else { counts.finished.0 },"
-case = "played chain-any-0001-DF45 0 300"
+case = "chain-any-0001-DF45/0-300"
 
 [[fault]]
 name = "played-movement-choices-forgotten"
@@ -561,7 +561,7 @@ after = '''        let mut forgetful = self.samus.clone();
         forgetful.movement.choices = player::movement::Choices::starting_in(forgetful.movement.pose);
         let player = play::Player {
             state: &forgetful,'''
-case = "played chain-any-0002-DF8D 0 30"
+case = "chain-any-0002-DF8D/0-30"
 
 [[fault]]
 name = "played-reaction-state-dropped"
@@ -571,7 +571,7 @@ before = '''let candidate = frame::OrdinaryCandidate {'''
 after = '''let mut player = player;
         player.report.samus = self.samus.movement;
         let candidate = frame::OrdinaryCandidate {'''
-case = "played chain-any-0003-DFD7 0 41"
+case = "chain-any-0003-DFD7/0-41"
 
 [[fault]]
 name = "played-start-kept-energy-one-below"
@@ -580,7 +580,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/start.rs"
 before = "let samus = fresh(whole(start.place), start.facing, energy);"
 after = "let samus = fresh(whole(start.place), start.facing, types::WholeEnergy::new(energy.get().wrapping_sub(1)).unwrap_or(energy));"
-case = "played any-power-on 0 8600"
+case = "any-power-on/0-8600"
 
 [[fault]]
 name = "played-tail-hit-not-reacted"
@@ -588,7 +588,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/samus.rs"
 before = "(encounter.hit, energy),"
 after = "(None, energy),"
-case = "played chain-any-0006-E0B5 0 620"
+case = "chain-any-0006-E0B5/0-620"
 
 [[fault]]
 name = "played-tail-hit-kept-from-health"
@@ -597,7 +597,7 @@ responsibility = "played"
 file = "crates/game/src/production/played.rs"
 before = "let health = self.health_frame(turn.encounter.hit, rules);"
 after = "let health = self.health_frame(None, rules);"
-case = "played chain-any-0006-E0B5 0 620"
+case = "chain-any-0006-E0B5/0-620"
 
 [[fault]]
 name = "played-tail-not-compared"
@@ -605,7 +605,7 @@ responsibility = "played"
 file = "crates/verify/src/replay/played/ridley.rs"
 before = "let tail = ridley::modelled_tail_segments(ridley);"
 after = "let tail = vec![None; 7];"
-case = "played chain-any-0006-E0B5 0 620"
+case = "chain-any-0006-E0B5/0-620"
 
 [[fault]]
 name = "played-ridley-slam-hold-one-longer"
@@ -614,7 +614,7 @@ responsibility = "played"
 file = "crates/verify/src/replay/played.rs"
 before = "ceres: actors::population::rules::Rules::default(),"
 after = "ceres: actors::population::rules::Rules { slam: actors::door::phase::Wait::new(3).unwrap_or(actors::population::rules::Rules::default().slam), ..actors::population::rules::Rules::default() },"
-case = "played chain-any-0005-E06B 0 320"
+case = "chain-any-0005-E06B/0-320"
 
 [[fault]]
 name = "played-ridley-waits-in-the-passage"
@@ -622,7 +622,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/station.rs"
 before = "PlayerPresence::Passage => actors::bosses::ridley::phase::RidleyPassage::UnderWay,"
 after = "PlayerPresence::Passage => actors::bosses::ridley::phase::RidleyPassage::Clear,"
-case = "played chain-any-0005-E06B 0 320"
+case = "chain-any-0005-E06B/0-320"
 
 [[fault]]
 name = "played-ridley-met-as-another-boss"
@@ -631,7 +631,7 @@ responsibility = "played"
 file = "crates/game/src/production/ridley.rs"
 before = "Boss::CeresRidley => hud::Boss::RidleyInCeres,"
 after = "Boss::CeresRidley => hud::Boss::RidleyInNorfair,"
-case = "played chain-any-0005-E06B 0 320"
+case = "chain-any-0005-E06B/0-320"
 
 [[fault]]
 name = "played-baby-glow-skipped"
@@ -639,7 +639,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/station.rs"
 before = "for shown in frame.colours() {"
 after = "for shown in frame.colours() {\n        if matches!(shown, ShownColours::Ridley(actors::population::roster::RidleyColours::Baby, _)) { continue; }"
-case = "played chain-any-0006-E0B5 0 300"
+case = "chain-any-0006-E0B5/0-300"
 
 [[fault]]
 name = "played-random-not-drawn"
@@ -648,7 +648,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/frame.rs"
 before = ".opening(timing.work_begun)"
 after = ".opening({ let _ = timing; session::modes::WorkStart::Continues })"
-case = "played chain-any-0006-E0B5 0 300"
+case = "chain-any-0006-E0B5/0-300"
 
 [[fault]]
 name = "passage-population-music-dropped"
@@ -665,7 +665,7 @@ responsibility = "played"
 file = "crates/verify/src/replay/played.rs"
 before = "music: music_reply(&previous.wram)?,"
 after = "music: sound::MusicReply { waiting: sound::MusicWaiting::Ready, ..music_reply(&previous.wram)? },"
-case = "played chain-any-0005-E06B 0 320"
+case = "chain-any-0005-E06B/0-320"
 
 [[fault]]
 name = "played-power-on-upload-end-early"
@@ -674,7 +674,7 @@ responsibility = "played"
 file = "crates/verify/src/replay/played/power_on.rs"
 before = "let ended = matches!(before, front_end::State::PowerOn(_)) && upload_ended(&record.apu_log);"
 after = "let ended = cut == 252;"
-case = "played any-power-on 0 567"
+case = "any-power-on/0-567"
 
 [[fault]]
 name = "played-power-on-hold-short"
@@ -683,7 +683,7 @@ responsibility = "played"
 file = "crates/verify/src/replay/played/power_on.rs"
 before = "            RULES,"
 after = "            Rules { power_on: scenes::boot::Rules { hold: scenes::boot::LogoHoldFrames(119), ..scenes::boot::Rules::REFERENCE }, ..Rules::REFERENCE },"
-case = "played any-power-on 0 567"
+case = "any-power-on/0-567"
 
 [[fault]]
 name = "played-light-level-one-low"
@@ -691,7 +691,7 @@ responsibility = "played"
 file = "crates/game/src/exact/encode/light.rs"
 before = "registers.brightness = Brightness(light.level().get());"
 after = "registers.brightness = Brightness(light.level().get().saturating_sub(1));"
-case = "played any-power-on 0 567"
+case = "any-power-on/0-567"
 
 [[fault]]
 name = "played-title-fast-step-3"
@@ -699,7 +699,7 @@ responsibility = "played"
 file = "crates/verify/src/replay/played/power_on.rs"
 before = "            RULES,"
 after = "            Rules { title: scenes::title::Rules { fast_step: scenes::title::Levels::new(3).unwrap(), ..scenes::title::Rules::REFERENCE }, ..Rules::REFERENCE },"
-case = "played any-power-on 0 567"
+case = "any-power-on/0-567"
 
 [[fault]]
 name = "played-file-select-menu-pace-3"
@@ -708,7 +708,7 @@ responsibility = "played"
 file = "crates/verify/src/replay/played/power_on.rs"
 before = "            RULES,"
 after = "            Rules { file_select: scenes::file_select::Rules { menu_pace: scenes::file_select::MenuPace::new(3).unwrap(), ..scenes::file_select::Rules::REFERENCE }, ..Rules::REFERENCE },"
-case = "played any-power-on 0 567"
+case = "any-power-on/0-567"
 
 [[fault]]
 name = "played-options-up-moves-down"
@@ -717,7 +717,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/front_end/options.rs"
 before = "scenes::options::step(&mut menu, work, begins)"
 after = "scenes::options::step(&mut menu, match work { scenes::menu::FrameEnd::OneFinished(mut pressed) => { pressed[types::ControllerButton::Down] = pressed[types::ControllerButton::Up]; pressed[types::ControllerButton::Up] = false; scenes::menu::FrameEnd::OneFinished(pressed) } other => other }, begins)"
-case = "played any-power-on 0 567"
+case = "any-power-on/0-567"
 
 [[fault]]
 name = "played-options-moonwalk-left-off"
@@ -726,7 +726,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/front_end/options.rs"
 before = "screen: Screen::Options(Options { menu, ..options }),"
 after = "screen: Screen::Options(Options { menu: { let mut kept = menu; kept.settings = options.menu.settings; kept }, ..options }),"
-case = "played any-power-on 0 567"
+case = "any-power-on/0-567"
 
 [[fault]]
 name = "played-file-select-draws-after-going-on"
@@ -735,7 +735,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/front_end/file_select.rs"
 before = "if frame == FrameOfWork::Ends {"
 after = "if frame == FrameOfWork::Ends || frame == FrameOfWork::GoesOn {"
-case = "played any-power-on 0 567"
+case = "any-power-on/0-567"
 
 [[fault]]
 name = "played-file-select-start-as-select"
@@ -744,7 +744,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/front_end/file_select.rs"
 before = "scenes::file_select::frame_end(&mut menu, work, save, &rules)"
 after = "scenes::file_select::frame_end(&mut menu, match work { scenes::menu::FrameEnd::OneFinished(mut pressed) => { pressed[types::ControllerButton::Select] = pressed[types::ControllerButton::Start]; pressed[types::ControllerButton::Start] = false; scenes::menu::FrameEnd::OneFinished(pressed) } other => other }, save, &rules)"
-case = "played any-power-on 0 567"
+case = "any-power-on/0-567"
 
 [[fault]]
 name = "played-file-select-choice-sound-2b"
@@ -752,7 +752,7 @@ responsibility = "played"
 file = "crates/verify/src/replay/played/screens.rs"
 before = "Sound::Menu(MenuSound::ChoiceMade) => code(LIBRARY_ONE.tag, 0x2A),"
 after = "Sound::Menu(MenuSound::ChoiceMade) => code(LIBRARY_ONE.tag, 0x2B),"
-case = "played any-power-on 0 567"
+case = "any-power-on/0-567"
 
 [[fault]]
 name = "played-new-game-energy-lost"
@@ -761,7 +761,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/start.rs"
 before = "health: player::health::State::start_of_play(energy),"
 after = "health: player::health::State::start_of_play(energy.saturating_sub(types::WholeEnergy::MAX)),"
-case = "played any-ceres-arrival 0 222"
+case = "any-ceres-arrival/0-222"
 
 [[fault]]
 name = "played-arrival-fade-rhythm-off-by-one"
@@ -770,7 +770,7 @@ responsibility = "played"
 file = "crates/verify/src/replay/played.rs"
 before = "arrival: scenes::arrival::Rules::REFERENCE,"
 after = "arrival: scenes::arrival::Rules { rhythm: render::light::FadeCount::ZERO },"
-case = "played any-ceres-arrival 0 222"
+case = "any-ceres-arrival/0-222"
 
 [[fault]]
 name = "played-ridley-eye-not-shown"
@@ -779,7 +779,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/station.rs"
 before = "for shown in frame.colours() {"
 after = "for shown in frame.colours() {\n        if matches!(shown, ShownColours::Ridley(actors::population::roster::RidleyColours::Eye, _)) { continue; }"
-case = "played chain-any-0006-E0B5 0 538"
+case = "chain-any-0006-E0B5/0-538"
 
 [[fault]]
 name = "played-flight-lag-stepped"
@@ -793,7 +793,7 @@ after = '''static NONE_WAITS: sound::MusicReply = sound::MusicReply {
     };
     let music = if let FrameEnd::Finished(music) = frame { music } else { &NONE_WAITS };
     if false {'''
-case = "played any-fly-to-ceres 0 802"
+case = "any-fly-to-ceres/0-802"
 
 [[fault]]
 name = "played-flight-music-reversed"
@@ -802,7 +802,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
 before = "Some(scene.step(state, music))"
 after = "let mut report = scene.step(state, music); report.music.reverse(); Some(report)"
-case = "played any-fly-to-ceres 0 802"
+case = "any-fly-to-ceres/0-802"
 
 [[fault]]
 name = "played-flight-label-intent-withheld"
@@ -811,7 +811,7 @@ responsibility = "played"
 file = "crates/verify/src/replay/played/flight.rs"
 before = "let observations = (report.typed, played_music(&report.music));"
 after = "let observations = (None, played_music(&report.music));"
-case = "played any-fly-to-ceres 0 802"
+case = "any-fly-to-ceres/0-802"
 
 [[fault]]
 name = "played-flight-vortex-first-show-held"
@@ -826,7 +826,7 @@ after = '''let mut delayed = scene.clone();
                     }
                 }
                 let report = played(flight, end, &delayed);'''
-case = "played any-fly-to-ceres 0 802"
+case = "any-fly-to-ceres/0-802"
 
 [[fault]]
 name = "played-flight-arrival-waits-for-finished"
@@ -835,7 +835,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
 before = "Stage::Flight(_) if self.arrival_on_next_work.is_some() => {"
 after = "Stage::Flight(_) if self.arrival_on_next_work.is_some() && matches!(end, FrameEnd::Finished(_)) => {"
-case = "played any-fly-to-ceres 0 994"
+case = "any-fly-to-ceres/0-994"
 
 [[fault]]
 name = "played-intro-press-dropped"
@@ -844,7 +844,7 @@ responsibility = "played"
 file = "crates/verify/src/replay/played/intro.rs"
 before = "pressed: controller.pressed != 0,"
 after = "pressed: false,"
-case = "played any-intro-6012 1 1499"
+case = "any-intro-6012/1-1499"
 
 [[fault]]
 name = "played-doors-countdown-always-begun"
@@ -852,7 +852,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/passage.rs"
 before = "super::hud::countdown_begun(&state.hud),"
 after = "rooms::doors::PassageTimer::Running,"
-case = "played chain-any-0003-DFD7 0 300"
+case = "chain-any-0003-DFD7/0-300"
 
 [[fault]]
 name = "played-countdown-start-every-frame"
@@ -861,7 +861,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
 before = "start: countdown_start,"
 after = "start: countdown_start.or_else(|| hud::StartTime::new(1, 0)),"
-case = "played chain-any-0003-DFD7 0 41"
+case = "chain-any-0003-DFD7/0-41"
 
 [[fault]]
 name = "played-countdown-start-one-turn-late"
@@ -878,7 +878,7 @@ after = """start: if countdown_start.is_none()
             } else {
                 None
             },"""
-case = "played chain-any-0006-E0B5 0 1587"
+case = "chain-any-0006-E0B5/0-1587"
 
 [[fault]]
 name = "played-countdown-expiry-inverted"
@@ -887,7 +887,7 @@ responsibility = "played"
 file = "crates/verify/src/replay/played/hud.rs"
 before = "i64::from(answer == CountdownExpiry::Expired)"
 after = "i64::from(answer != CountdownExpiry::Expired)"
-case = "played chain-any-0003-DFD7 0 41"
+case = "chain-any-0003-DFD7/0-41"
 
 [[fault]]
 name = "played-camera-leap-dropped"
@@ -895,7 +895,7 @@ responsibility = "played"
 file = "crates/game/src/production/camera_semantic.rs"
 before = "leap: (current.pose.action == player::pose::Action::Leaping).into(),"
 after = "leap: camera::Travel::WithFacing,"
-case = "played chain-any-0006-E0B5 0 727"
+case = "chain-any-0006-E0B5/0-727"
 
 [[fault]]
 name = "played-leap-letgo-jump-held"
@@ -904,7 +904,7 @@ file = "crates/game/src/production/played/samus.rs"
 before = '''view_left: self.camera.position().x.pixel(),'''
 after = '''view_left: self.camera.position().x.pixel(),
                     held: if self.samus.movement.run.dashing == player::movement::Dashing::On && self.samus.movement.pose.action == player::pose::Action::Leaping { types::Buttons(inputs.held.0 | types::button::JUMP.0) } else { inputs.held },'''
-case = "played chain-any-0006-E0B5 0 867"
+case = "chain-any-0006-E0B5/0-867"
 
 [[fault]]
 name = "played-quake-sign-flipped"
@@ -913,7 +913,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/quake.rs"
 before = "Outcome::Updated(effects) => Ok(effects),"
 after = "Outcome::Updated(effects) => Ok(Effects { front: effects::quake::Offset { x: -effects.front.x, y: -effects.front.y }, back: effects::quake::Offset { x: -effects.back.x, y: -effects.back.y }, ..effects }),"
-case = "played chain-any-0007-E06B 0 258"
+case = "chain-any-0007-E06B/0-258"
 
 [[fault]]
 name = "played-quake-update-before-doors"
@@ -928,7 +928,7 @@ after = '''        let mut earlier = self.state.quake;
         }
         *quake = earlier;
         Ok(shaken)'''
-case = "played chain-any-0007-E06B 0 258"
+case = "chain-any-0007-E06B/0-258"
 
 [[fault]]
 name = "played-quake-phase-held-while-shaking"
@@ -945,7 +945,7 @@ after = '''    let held = quake.shake.map(|_| quake.phase);
             }
             Ok(effects)
         }'''
-case = "played chain-any-0007-E06B 0 258"
+case = "chain-any-0007-E06B/0-258"
 
 [[fault]]
 name = "played-doors-read-no-shake-left"
@@ -954,7 +954,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/station.rs"
 before = "            shake_frames_left: self.quake.remaining().0,"
 after = "            shake_frames_left: 0,"
-case = "played chain-any-0007-E06B 0 258"
+case = "chain-any-0007-E06B/0-258"
 
 [[fault]]
 name = "played-countdown-finished-frames-ahead"
@@ -963,7 +963,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
 before = "finished: FinishedFrames(clock.finished_frames),"
 after = "finished: FinishedFrames(clock.finished_frames.wrapping_add(1)),"
-case = "played chain-any-0007-E06B 0 258"
+case = "chain-any-0007-E06B/0-258"
 
 [[fault]]
 name = "played-return-passage-drops-carried-position"
@@ -1002,7 +1002,7 @@ after = '''        let intended_position = exports.scene.her;
             &exports,
         );
         exports.scene.her = intended_position;'''
-case = "played chain-any-0006-E0B5 1698 1781"
+case = "chain-any-0006-E0B5/1698-1781"
 
 [[fault]]
 name = "played-return-countdown-finished-frames-behind"
@@ -1011,7 +1011,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
 before = "finished: FinishedFrames(clock.finished_frames),"
 after = "finished: FinishedFrames(clock.finished_frames.wrapping_sub(1)),"
-case = "played chain-any-0006-E0B5 1776 1781"
+case = "chain-any-0006-E0B5/1776-1781"
 
 [[fault]]
 name = "played-doors-countdown-dormant-in-passage"
@@ -1019,7 +1019,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/passage.rs"
 before = "super::hud::countdown_begun(&state.hud),"
 after = "rooms::doors::PassageTimer::Dormant,"
-case = "played chain-any-0007-E06B 0 258"
+case = "chain-any-0007-E06B/0-258"
 
 [[fault]]
 name = "played-sounds-always-sent"
@@ -1027,7 +1027,7 @@ responsibility = "played"
 file = "crates/verify/src/replay/played.rs"
 before = "sounds_sent: sounds_sent(&previous.wram)?.into(),"
 after = "sounds_sent: sounds_sent(&previous.wram).map(|_| true)?.into(),"
-case = "played chain-any-0008-E021 0 263"
+case = "chain-any-0008-E021/0-263"
 
 [[fault]]
 name = "played-opening-hud-pause-begins-at-the-enemy-actors"
@@ -1036,7 +1036,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/arrival.rs"
 before = "news[LoadingNews::MusicPauseBegins] = readiness == Readiness::FinalMusicWait;"
 after = "news[LoadingNews::MusicPauseBegins] = readiness == Readiness::EnemyActors;"
-case = "played any-ceres-arrival 0 222"
+case = "any-ceres-arrival/0-222"
 
 [[fault]]
 name = "played-status-bar-leaves-her-block-goal"
@@ -1045,7 +1045,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/arrival.rs"
 before = "            self.palette.target.0 = up.goal.0;"
 after = "            let _ = up;"
-case = "played any-ceres-arrival 0 222"
+case = "any-ceres-arrival/0-222"
 
 [[fault]]
 name = "played-opening-hud-uses-a-later-clock"
@@ -1054,7 +1054,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/arrival.rs"
 before = "                frame: clock.count,"
 after = "                frame: hud::FrameCount(clock.count.0.wrapping_add(8)),"
-case = "played any-fly-to-ceres 0 1437"
+case = "any-fly-to-ceres/0-1437"
 
 [[fault]]
 name = "played-opening-hud-has-no-preview"
@@ -1063,7 +1063,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/arrival.rs"
 before = "                preview,"
 after = "                preview: &[[hud::PreviewCell::Empty; 5]; 3],"
-case = "played any-ceres-arrival 0 222"
+case = "any-ceres-arrival/0-222"
 
 [[fault]]
 name = "intro-drops-zebes-start"
@@ -1101,7 +1101,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/intro_rooms.rs"
 before = "actor.turns.start_room(standing, placed.previous);"
 after = "actor.turns.start_room(standing, actor.turns.previous_centre);"
-case = "played any-power-on 0 2309"
+case = "any-power-on/0-2309"
 
 [[fault]]
 name = "intro-discovery-room-start-delayed"
@@ -1178,7 +1178,7 @@ after = '''owner.state.active = Some(Slot::Second);
                 },
                 stage,
             )?;'''
-case = "played any-power-on 0 15196"
+case = "any-power-on/0-15196"
 
 [[fault]]
 name = "save-files-missing-mirror"
@@ -1191,7 +1191,7 @@ after = '''let pending = owner.state.pending;
             if let ::save_files::PendingAction::Write { slot, .. } = pending {
                 owner.state.cartridge.slots[slot].mirror = state.cartridge.slots[slot].mirror;
             }'''
-case = "played any-power-on 0 15196"
+case = "any-power-on/0-15196"
 
 [[fault]]
 name = "save-files-omitted-route"
@@ -1218,7 +1218,7 @@ after = '''owner.write_file(
                 && let Some(route) = owner.state.cartridge.slots[slot].payload.as_mut_slice().get_mut(170) {
                 *route = 0;
             }'''
-case = "played any-power-on 0 15196"
+case = "any-power-on/0-15196"
 
 [[fault]]
 name = "played-steam-contact-disabled"
@@ -1227,7 +1227,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/station.rs"
 before = "actors::vent::run_vents(vent, camera, her, &self.rules.ceres)"
 after = "actors::vent::run_vents(vent, camera, her.filter(|_| false), &self.rules.ceres)"
-case = "played chain-any-0009-DFD7 0 199"
+case = "chain-any-0009-DFD7/0-199"
 
 [[fault]]
 name = "cinematic-missile-second-draw-omitted"
@@ -1252,7 +1252,7 @@ after = '''        let visit = play::passage_jump_history(
             self.passing.timing.work_done.is_ready().into(),
             report,
         );'''
-case = "played chain-any-0009-DFD7 0 330"
+case = "chain-any-0009-DFD7/0-330"
 
 [[fault]]
 name = "passage-jump-count-held"
@@ -1261,7 +1261,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/passage.rs"
 before = '''drawn.passage_draw(jump);'''
 after = '''drawn.last_draw_jump = jump;'''
-case = "played chain-any-0009-DFD7 0 330"
+case = "chain-any-0009-DFD7/0-330"
 
 [[fault]]
 name = "escape-leap-landing-retains-facing"
@@ -1294,7 +1294,7 @@ after = '''        .and_then(RoomTurn::running)
             turn
         })
     }'''
-case = "played chain-any-0010-DF8D 0 518"
+case = "chain-any-0010-DF8D/0-518"
 
 [[fault]]
 name = "played-active-jump-latch-omitted"
@@ -1302,7 +1302,7 @@ responsibility = "played"
 file = "crates/game/src/production/played.rs"
 before = '''self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
 after = '''self.samus.played(samus, &her, self.samus.last_draw_jump);'''
-case = "played chain-any-0010-DF8D 0 86"
+case = "chain-any-0010-DF8D/0-86"
 
 [[fault]]
 name = "airborne-tail-hit-withheld"
@@ -1316,7 +1316,7 @@ after = """
         run.hit = None;
     }
     if matches!(run.ridley.phase, RidleyPhase::FakeRetreat) {"""
-case = "played chain-any-0006-E0B5 0 3149"
+case = "chain-any-0006-E0B5/0-3149"
 
 [[fault]]
 name = "airborne-tail-swish-withheld"
@@ -1328,7 +1328,7 @@ after = """
     let mut run = run;
     run.swish = None;
     if matches!(run.ridley.phase, RidleyPhase::FakeRetreat) {"""
-case = "played chain-any-0006-E0B5 0 3149"
+case = "chain-any-0006-E0B5/0-3149"
 
 [[fault]]
 name = "intro-caret-show-holds-one-frame-longer"
@@ -1412,7 +1412,7 @@ responsibility = "played"
 file = "crates/game/src/frame/intro_timing.rs"
 before = "self.actors.equip(equipment).map_err(Fault::Intro)?;"
 after = "let _ = equipment;"
-case = "played any-power-on 0 569"
+case = "any-power-on/0-569"
 
 [[fault]]
 name = "played-intro-creation-energy-lost"
@@ -1421,7 +1421,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/intro_rooms.rs"
 before = "new_file_health(creation.energy)"
 after = "new_file_health(creation.energy.saturating_sub(1))"
-case = "played any-power-on 0 569"
+case = "any-power-on/0-569"
 
 [[fault]]
 name = "played-intro-creation-poses-turned-left"
@@ -1430,7 +1430,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/intro_rooms.rs"
 before = """IntroTurnsState::created(Creation::CENTRE, made, Creation::RADIUS)"""
 after = """IntroTurnsState::created(Creation::CENTRE, STANDING_LEFT, Creation::RADIUS)"""
-case = "played any-power-on 0 569"
+case = "any-power-on/0-569"
 
 [[fault]]
 name = "played-intro-creation-keeps-a-fraction"
@@ -1446,7 +1446,7 @@ after = '''Box::new({
                 };
                 made
             })'''
-case = "played any-power-on 0 569"
+case = "any-power-on/0-569"
 
 [[fault]]
 name = "played-intro-debit-not-written-to-the-count"
@@ -1455,7 +1455,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/intro_missiles.rs"
 before = "*owners.stock = stock;"
 after = "let _ = stock;"
-case = "played any-power-on 0 2310"
+case = "any-power-on/0-2310"
 
 [[fault]]
 name = "played-intro-cannon-controls-ineligible"
@@ -1464,7 +1464,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/intro_rooms.rs"
 before = "MovedBy::Demo,"
 after = "MovedBy::SomeoneElse,"
-case = "played any-power-on 0 2220"
+case = "any-power-on/0-2220"
 
 [[fault]]
 name = "played-intro-fight-install-skipped"
@@ -1473,7 +1473,7 @@ responsibility = "played"
 file = "crates/game/src/frame/intro_timing.rs"
 before = "IntroInstallation::Fight { height } => self.actors.start(height, content),"
 after = "IntroInstallation::Fight { .. } => Ok(()),"
-case = "played any-power-on 0 2219"
+case = "any-power-on/0-2219"
 
 [[fault]]
 name = "played-intro-fight-encounter-skipped"
@@ -1482,7 +1482,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro_actor.rs"
 before = "self.battle = Some(Battle {"
 after = "self.battle = false.then_some(Battle {"
-case = "played any-power-on 0 2219"
+case = "any-power-on/0-2219"
 
 [[fault]]
 name = "played-intro-quiet-actor-not-carried"
@@ -1508,7 +1508,7 @@ after = '''        let mut discarded_actor = room.clone();
                 },
                 item_controls,
             )'''
-case = "played any-power-on 0 2309"
+case = "any-power-on/0-2309"
 
 [[fault]]
 name = "played-intro-quiet-encounter-not-carried"
@@ -1525,7 +1525,7 @@ after = '''        let mut discarded_encounter = self.encounter.clone();
         };
         flashback::turn(
             target,'''
-case = "played any-power-on 0 2309"
+case = "any-power-on/0-2309"
 
 [[fault]]
 name = "retreat-handoff-keeps-hovering"
@@ -1539,7 +1539,7 @@ after = """
         run.ridley = ridley;
     }
     if matches!(run.ridley.phase, RidleyPhase::FakeRetreat) {"""
-case = "played chain-any-0006-E0B5 0 3149"
+case = "chain-any-0006-E0B5/0-3149"
 
 [[fault]]
 name = "retreat-wall-placement-withheld"
@@ -1548,7 +1548,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/ridley.rs"
 before = "        walls: run.backdrop.as_ref().map(station::placed_walls),"
 after = "        walls: None,"
-case = "played chain-any-0006-E0B5 0 3149"
+case = "chain-any-0006-E0B5/0-3149"
 
 [[fault]]
 name = "played-intro-missile-release-skipped"
@@ -1557,7 +1557,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro_cannon.rs"
 before = '''new_press: fire.press,'''
 after = '''new_press: w1::ShootPress::None,'''
-case = "played any-power-on 0 2310"
+case = "any-power-on/0-2310"
 
 [[fault]]
 name = "played-intro-missile-flight-state-discarded"
@@ -1588,7 +1588,7 @@ after = '''        let carried_slots = (actor.shots.count.0 != 0).then(|| actor.
         if let Some(slots) = carried_slots {
             actor.shots.slots = slots;
         }'''
-case = "played any-power-on 0 2311"
+case = "any-power-on/0-2311"
 
 [[fault]]
 name = "played-intro-missile-impact-state-discarded"
@@ -1597,7 +1597,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro_actor.rs"
 before = '''apply_impact(&mut room.actor.shots, hit.0, &content.missiles)'''
 after = '''apply_impact(&mut room.actor.shots.clone(), hit.0, &content.missiles)'''
-case = "played any-power-on 0 2329"
+case = "any-power-on/0-2329"
 
 [[fault]]
 name = "played-intro-room-body-sampled-after-motion"
@@ -1692,7 +1692,7 @@ after = '''        let control = room
             .map_err(Fault::IntroRoom)?;
         room.actor.enter_turn(phase, movement_content).map_err(Fault::IntroRoom)?;
 '''
-case = "played any-power-on 0 2474"
+case = "any-power-on/0-2474"
 
 [[fault]]
 name = "played-intro-late-work-repeat-room-turn"
@@ -1700,7 +1700,7 @@ responsibility = "played"
 file = "crates/game/src/frame/intro_timing.rs"
 before = "self.pending = Some(Pending::Timed(Box::new(work)));"
 after = "self.pending = if work.timing.room == Some(scenes::intro::state::IntroRoom::Fight) && matches!(work.timing.work, IntroWork::AwaitingPublication(_)) { Some(Pending::BeforeRoom { pressed: work.pressed, music: work.music }) } else { Some(Pending::Timed(Box::new(work))) };"
-case = "played any-power-on 0 2474"
+case = "any-power-on/0-2474"
 
 [[fault]]
 name = "played-intro-pose-history-shifts-without-choice"
@@ -1712,7 +1712,7 @@ before = '''        actor.turns.resolve_choice(
                 .and_then(|outcome| outcome.recorded_choice),
         );'''
 after = '''        actor.turns.resolve_choice(Some(her.samus.pose));'''
-case = "played any-power-on 0 2475"
+case = "any-power-on/0-2475"
 
 [[fault]]
 name = "played-intro-room-sounds-dropped"
@@ -1720,7 +1720,7 @@ responsibility = "played"
 file = "crates/game/src/frame/intro_timing.rs"
 before = "IntroCutEvent::RoomTurned(_) => output.2.append(room_sounds),"
 after = "IntroCutEvent::RoomTurned(_) => room_sounds.clear(),"
-case = "played any-power-on 0 2614"
+case = "any-power-on/0-2614"
 
 [[fault]]
 name = "played-intro-room-sound-sent-to-wrong-queue"
@@ -1731,7 +1731,7 @@ after = '''                .map(|mut offer| {
                     offer.queue = player::appearance::SoundQueue::Footsteps;
                     super::Sound::Appearance(offer)
                 })'''
-case = "played any-power-on 0 2614"
+case = "any-power-on/0-2614"
 
 [[fault]]
 name = "played-intro-standing-forgets-her-last-pose"
@@ -1739,7 +1739,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/intro_rooms.rs"
 before = "remembered: self.turns.poses.last,"
 after = "remembered: Pose { facing: types::Facing::Right, ..STANDING_LEFT },"
-case = "played any-power-on 0 2866"
+case = "any-power-on/0-2866"
 
 [[fault]]
 name = "played-intro-locked-actor-not-carried"
@@ -1769,7 +1769,7 @@ after = '''        let mut discarded_actor = room.clone();
                 },
                 item_controls,
             )'''
-case = "played any-power-on 0 2866"
+case = "any-power-on/0-2866"
 
 [[fault]]
 name = "discovery-return-skips-final-room-turn"
@@ -1799,7 +1799,7 @@ responsibility = "played"
 file = "crates/game/src/frame/intro_timing.rs"
 before = "IntroInstallation::Discovery => self.actors.start_discovery(content),"
 after = "IntroInstallation::Discovery => Ok(()),"
-case = "played any-power-on 0 3517"
+case = "any-power-on/0-3517"
 
 [[fault]]
 name = "played-ceres-arrival-save-waits-for-finished-cut"
@@ -1809,7 +1809,7 @@ file = "crates/game/src/production/played/front_end/cartridge.rs"
 before = '''        if let SaveWork::Inspected(report) = &work {'''
 after = '''        if work == SaveWork::PayloadWritten { return Ok(SaveWork::Nothing); }
         if let SaveWork::Inspected(report) = &work {'''
-case = "played any-power-on 0 8315"
+case = "any-power-on/0-8315"
 
 [[fault]]
 name = "played-file-choice-waits-for-finished-cut"
@@ -1818,7 +1818,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/front_end/cartridge.rs"
 before = "        } else if reports_at_its_end(self) {"
 after = "        } else if false {"
-case = "played any-power-on 0 432"
+case = "any-power-on/0-432"
 
 [[fault]]
 name = "played-intro-flight-waits-until-shown"
@@ -1827,7 +1827,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
 before = "if intro.intro.stage != scenes::intro::state::IntroStage::Done {"
 after = "if intro.intro.stage != scenes::intro::state::IntroStage::Done || intro.intro.brightness == render::light::ScreenLight::BLACK {"
-case = "played any-intro-6012 1 1532"
+case = "any-intro-6012/1-1532"
 
 [[fault]]
 name = "played-intro-flight-loses-blanking"
@@ -1836,7 +1836,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
 before = "            stage: Stage::Flight(State::begins()),"
 after = "            stage: Stage::Flight(State { brightness: render::light::ScreenLight::Lit(render::light::Level::BLACK), ..State::begins() }),"
-case = "played any-intro-6012 1 1532"
+case = "any-intro-6012/1-1532"
 
 [[fault]]
 name = "played-boot-intro-flight-waits-until-shown"
@@ -1845,7 +1845,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
 before = "if intro.intro.stage != scenes::intro::state::IntroStage::Done {"
 after = "if intro.intro.stage != scenes::intro::state::IntroStage::Done || intro.intro.brightness == render::light::ScreenLight::BLACK {"
-case = "played any-power-on 0 7513"
+case = "any-power-on/0-7513"
 
 [[fault]]
 name = "played-boot-intro-flight-loses-blanking"
@@ -1854,7 +1854,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
 before = "            stage: Stage::Flight(State::begins()),"
 after = "            stage: Stage::Flight(State { brightness: render::light::ScreenLight::Lit(render::light::Level::BLACK), ..State::begins() }),"
-case = "played any-power-on 0 7513"
+case = "any-power-on/0-7513"
 
 # The fault changes both inputs, whether the countdown runs and who moves her: the countdown is
 # held twice, so either change alone leaves the wait's countdown standing still.
@@ -1912,7 +1912,7 @@ responsibility = "played"
 file = "crates/verify/src/replay/played/ridley/flyby.rs"
 before = "        publish_tiles(vram, uploads).ok_or_else(bad)?;"
 after = "        publish_tiles(vram, uploads.get(..0).unwrap_or_default()).ok_or_else(bad)?;"
-case = "played chain-any-0006-E0B5 0 3149"
+case = "chain-any-0006-E0B5/0-3149"
 
 [[fault]]
 name = "station-explosion-ship-map"
@@ -1920,7 +1920,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/explosion.rs"
 before = "Pages::Ship(MapRegion::Upper, content.ship_front.clone())"
 after = "Pages::Ship(MapRegion::Upper, content.ship_back.clone())"
-case = "played chain-any-0011-DF45 239 2124"
+case = "chain-any-0011-DF45/239-2124"
 
 [[fault]]
 name = "zebes-skips-finished-setup"
@@ -1933,7 +1933,7 @@ before = '''            },
 after = '''            },
             Cut::BorrowedLag,
         );'''
-case = "played chain-any-0011-DF45 239 2124"
+case = "chain-any-0011-DF45/239-2124"
 
 
 
@@ -1961,7 +1961,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/zebes.rs"
 before = "ship_map: content.ship_map.clone(),"
 after = "ship_map: Vec::new(),"
-case = "played chain-any-0011-DF45 239 2124"
+case = "chain-any-0011-DF45/239-2124"
 
 
 
@@ -1972,7 +1972,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/zebes.rs"
 before = "self.flow = Flow::Loading(self.flow.destination());"
 after = "self.flow = Flow::Flight(self.flow.destination());"
-case = "played chain-any-0011-DF45 239 2124"
+case = "chain-any-0011-DF45/239-2124"
 
 
 [[fault]]
@@ -1982,7 +1982,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/zebes.rs"
 before = "self.flow = Flow::Loading(self.flow.destination());"
 after = "self.flow = Flow::Loading(NamedStart::StationStart);"
-case = "played chain-any-0011-DF45 239 2124"
+case = "chain-any-0011-DF45/239-2124"
 
 [[fault]]
 name = "zebes-refill-dropped"
@@ -2086,7 +2086,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/departure.rs"
 before = ".advance(content, (frame, clock), capacity)"
 after = ".advance(content, (frame, clock), flight.health.energy.whole)"
-case = "played chain-any-0011-DF45 239 2124"
+case = "chain-any-0011-DF45/239-2124"
 
 
 [[fault]]
@@ -2096,7 +2096,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/explosion.rs"
 before = "finished_frames: frames,"
 after = "finished_frames: frames.min(1),"
-case = "played chain-any-0011-DF45 239 2124"
+case = "chain-any-0011-DF45/239-2124"
 
 [[fault]]
 name = "station-light-never-starts"
@@ -2105,7 +2105,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/explosion.rs"
 before = "SceneEvent::StartColourEffect(effect) => effects.requests.push(Request::Start(*effect)),"
 after = "SceneEvent::StartColourEffect(_) => {}"
-case = "played chain-any-0011-DF45 239 2124"
+case = "chain-any-0011-DF45/239-2124"
 
 [[fault]]
 name = "station-stalled-cut-finishes"
@@ -2156,7 +2156,7 @@ responsibility = "played"
 file = "crates/game/src/exact/encode/display.rs"
 before = "matches!(self, Self::Loading)"
 after = "false"
-case = "played chain-any-0011-DF45 239 2124"
+case = "chain-any-0011-DF45/239-2124"
 
 [[fault]]
 name = "played-shaft-loses-cinematic-work-count"
@@ -2165,7 +2165,7 @@ file = "crates/game/src/production/escape_departure.rs"
 before = "        let mut run = shaft"
 after = """        clock.finished_frames = clock.finished_frames.wrapping_add(1);
         let mut run = shaft"""
-case = "played chain-any-0011-DF45 239 2124"
+case = "chain-any-0011-DF45/239-2124"
 
 
 [[fault]]
@@ -2174,7 +2174,7 @@ responsibility = "played"
 file = "crates/game/src/exact/encode/dma.rs"
 before = "!channel.restart_indirect_hdma(*header)"
 after = "!channel.restart_indirect_hdma(IndirectHdmaStart { lines: 1, ..*header })"
-case = "played chain-any-0011-DF45 239 2124"
+case = "chain-any-0011-DF45/239-2124"
 
 [[fault]]
 name = "ridley-warning-overlap-foreground-withheld"
@@ -2183,7 +2183,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/warning.rs"
 before = "warning_schedule(&sprites, &lettering_and_doors)"
 after = "warning_schedule(&sprites, lettering_and_doors.get(1..).unwrap_or_default())"
-case = "played chain-any-0006-E0B5 0 3149"
+case = "chain-any-0006-E0B5/0-3149"
 
 [[fault]]
 name = "ridley-warning-glow-withheld"
@@ -2192,7 +2192,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/warning.rs"
 before = "        *palette\n            .current\n            .0\n            .get_mut(position)\n            .ok_or(Fault::Actor(ActorFault::WARNING_STATE))? = colour;"
 after = "        if output.glow.len() != 3 {\n            *palette\n                .current\n                .0\n                .get_mut(position)\n                .ok_or(Fault::Actor(ActorFault::WARNING_STATE))? = colour;\n        }"
-case = "played chain-any-0006-E0B5 0 3149"
+case = "chain-any-0006-E0B5/0-3149"
 
 [[fault]]
 name = "ridley-warning-withheld-activation"
@@ -2201,7 +2201,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/warning.rs"
 before = "        activation: effects.activation,"
 after = "        activation: None,"
-case = "played chain-any-0006-E0B5 0 3149"
+case = "chain-any-0006-E0B5/0-3149"
 
 [[fault]]
 name = "ridley-warning-quieting-clock-publication-withheld"
@@ -2210,7 +2210,7 @@ responsibility = "played"
 file = "crates/game/src/production/played.rs"
 before = "room_video.draw_clock(content, countdown, passing.timing)?"
 after = "room_video.draw_clock(content, countdown, Timing { publishes: if matches!(countdown, ::hud::CountdownPicture::Shown { .. }) { passing.timing.publishes } else { rooms::doors::PassagePublication::Held }, ..passing.timing })?"
-case = "played chain-any-0006-E0B5 0 3149"
+case = "chain-any-0006-E0B5/0-3149"
 
 [[fault]]
 name = "shaft-closing-placement-stays-after-first-turn"
@@ -2219,7 +2219,7 @@ responsibility = "played"
 file = "crates/game/src/production/shaft_entry.rs"
 before = "self.placement = door::block_script_turn(self.placement);"
 after = "let _kept = door::block_script_turn(self.placement);"
-case = "played chain-any-0010-DF8D 0 518"
+case = "chain-any-0010-DF8D/0-518"
 
 
 [[fault]]
@@ -2228,7 +2228,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/station.rs"
 before = "            self.ridley = placed.ridley.map(|placing| placing.ridley);"
 after = "            self.ridley = placed.ridley.map(|placing| placing.ridley).or(self.ridley.take());"
-case = "played chain-any-0006-E0B5 1270 2855"
+case = "chain-any-0006-E0B5/1270-2855"
 
 [[fault]]
 name = "played-boot-loses-tiled-shaft-hud-mode"
@@ -2237,7 +2237,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/start.rs"
 before = "        started.room.entry.view.hud = crate::state::video::BgMode::TILED;"
 after = "        started.room.entry.view.hud = crate::state::video::BgMode::default();"
-case = "played any-power-on 0 13017"
+case = "any-power-on/0-13017"
 
 [[fault]]
 name = "played-new-samus-made-facing-left"
@@ -2249,7 +2249,7 @@ after = '''{
         let _ = facing;
         player::State::appears(her, types::Facing::Left, energy)
     }'''
-case = "played any-ceres-arrival 0 222"
+case = "any-ceres-arrival/0-222"
 
 [[fault]]
 name = "played-new-game-start-facing-lost"
@@ -2258,7 +2258,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/start.rs"
 before = "let samus = fresh(whole(start.place), start.facing, energy);"
 after = "let samus = fresh(whole(start.place), types::Facing::Left, energy);"
-case = "played any-ceres-arrival 0 222"
+case = "any-ceres-arrival/0-222"
 
 [[fault]]
 name = "appearance-elevator-body-publishes-before-nmi"
@@ -2311,7 +2311,7 @@ after = '''        if !cut.publication.requested() {
             self.video.batch.vram.clear();
         }
         let (standing_publication, regular_publication) = self.publish(cut, content)?;'''
-case = "played any-power-on 0 15196"
+case = "any-power-on/0-15196"
 
 
 [[fault]]
@@ -2325,7 +2325,7 @@ after = '''        let regular = if matches!(cut.work, Work::SaveCompleted) {
         } else {
             self.video.process_vram_writes(&content.graphics)
         };'''
-case = "played any-power-on 0 15196"
+case = "any-power-on/0-15196"
 
 [[fault]]
 name = "shaft-sound-ignore-room-hold"
@@ -2407,7 +2407,7 @@ after = """            timed_special_colour,
             finished_frame_parity: match parity { Parity::Even => Parity::Odd, Parity::Odd => Parity::Even },
         };
         if !chance.body_drawn() {"""
-case = "played chain-any-0006-E0B5 0 3149"
+case = "chain-any-0006-E0B5/0-3149"
 
 [[fault]]
 name = "shaft-overlay-turn-clock-stalls"
@@ -2487,7 +2487,7 @@ rule = "samus-appearance/WallJumpDustPicture"
 file = "crates/game/src/frame/shaft_picture.rs"
 before = "dust::append(batch, dust, content.wall_jump_dust_art.as_ref())?;"
 after = "let _ = dust;"
-case = "played chain-any-0010-DF8D 0 518"
+case = "chain-any-0010-DF8D/0-518"
 
 [[fault]]
 name = "shaft-wall-jump-dust-ignores-dry-touchdown"
@@ -2502,7 +2502,7 @@ after = '''    let drawing = match her.touchdown_moves() {
         }
         held @ player::appearance::AppearanceMoves::Held => held,
     }'''
-case = "played chain-any-0010-DF8D 0 518"
+case = "chain-any-0010-DF8D/0-518"
 
 [[fault]]
 name = "played-flight-piece-row-moves"
@@ -2510,7 +2510,7 @@ responsibility = "played"
 file = "crates/game/src/exact/encode/sprites.rs"
 before = "            let entry = low_entry(x, piece.row, look);"
 after = "            let entry = low_entry(x, piece.row.wrapping_add(1), look);"
-case = "played any-fly-to-ceres 0 802"
+case = "any-fly-to-ceres/0-802"
 
 [[fault]]
 name = "sprite-budget-flight-table-shrinks"
@@ -2520,7 +2520,7 @@ before = "let report = played(flight, end, scene);"
 after = """let mut reduced = scene.clone();
                 reduced.sprite_budget.slots = render::budget::TableSize::new(64).unwrap_or(scene.sprite_budget.slots);
                 let report = played(flight, end, &reduced);"""
-case = "played any-fly-to-ceres 0 802"
+case = "any-fly-to-ceres/0-802"
 
 [[fault]]
 name = "sprite-budget-finish-hides-nothing"
@@ -2539,7 +2539,7 @@ file = "crates/game/src/frame/intro_timing.rs"
 before = '''    let end = scene_mode::intro_end(published_stage, report.as_ref().map(|(report, _)| report));'''
 after = '''    let _ = scene_mode::intro_end(published_stage, report.as_ref().map(|(report, _)| report));
     let end = (published_stage == scenes::intro::state::IntroStage::Done).then_some(flow::modes::ModeEnd::IntroFinished);'''
-case = "played any-power-on 0 15196"
+case = "any-power-on/0-15196"
 
 [[fault]]
 name = "station-burst-first-show-held"
@@ -2588,7 +2588,7 @@ responsibility = "played"
 file = "crates/game/src/production/blackout.rs"
 before = "capture.profile.energy.count = o.health.energy.whole.get();"
 after = "capture.profile.energy.count = o.health.energy.whole.get().wrapping_sub(1);"
-case = "played any-power-on 0 15196"
+case = "any-power-on/0-15196"
 
 [[fault]]
 name = "played-hud-capacity-not-inventory"
@@ -2597,7 +2597,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/arrival.rs"
 before = "&progress.inventory.supplies,"
 after = "&types::supplies::Supplies { energy_capacity: types::WholeEnergy::new(progress.inventory.supplies.energy_capacity.get().wrapping_add(1)).unwrap_or(types::WholeEnergy::MAX), ..progress.inventory.supplies },"
-case = "played any-power-on 0 9000"
+case = "any-power-on/0-9000"
 
 [[fault]]
 name = "discovery-hatch-repeats-after-end"
@@ -2620,7 +2620,7 @@ responsibility = "played"
 file = "crates/game/src/exact/encode/colours.rs"
 before = "palette.0.map(|colour| CgramWord(colour.bits()))"
 after = "palette.0.map(|colour| CgramWord(colour.bits() ^ 1))"
-case = "played chain-any-0011-DF45 239 2124"
+case = "chain-any-0011-DF45/239-2124"
 
 [[fault]]
 name = "encode-affine-centre-moves"
@@ -2628,7 +2628,7 @@ responsibility = "played"
 file = "crates/game/src/exact/encode/plane.rs"
 before = "    registers.mode7.centre = [origin.x, origin.y];"
 after = "    registers.mode7.centre = [origin.x ^ 1, origin.y];"
-case = "played any-fly-to-ceres 0 802"
+case = "any-fly-to-ceres/0-802"
 
 [[fault]]
 name = "encode-landing-display-changes-mode"
@@ -2704,4 +2704,4 @@ before = """    batch
 after = """    let _ = placement;
     Ok(())
 }"""
-case = "played chain-any-0011-DF45 1004 2123"
+case = "chain-any-0011-DF45/1004-2123"
