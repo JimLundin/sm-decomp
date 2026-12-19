@@ -1,47 +1,18 @@
 use serde::{Deserialize, Serialize};
 
 use render::light::{FadeCount, ScreenLight};
-use types::bounded::Bounded;
+use types::{bounded::Bounded, bounded_quantity};
 
-type PauseRange = Bounded<u8, 1, 20>;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "u8", into = "u8")]
-pub struct PauseFrames(PauseRange);
+bounded_quantity! {
+    pub struct PauseFrames(Bounded<u8, 1, 20>) as u8;
+}
 
 impl PauseFrames {
-    pub const FIRST: Self = Self(PauseRange::LOWEST);
+    pub const FIRST: Self = Self(Bounded::LOWEST);
 
     #[must_use]
-    pub const fn new(frames: u8) -> Option<Self> {
-        match PauseRange::new(frames) {
-            Some(count) => Some(Self(count)),
-            None => None,
-        }
-    }
-
-    #[must_use]
-    pub const fn get(self) -> u8 {
-        self.0.get()
-    }
-
-    #[must_use]
-    pub fn one_more(self) -> Option<Self> {
-        self.get().checked_add(1).and_then(Self::new)
-    }
-}
-
-impl TryFrom<u8> for PauseFrames {
-    type Error = &'static str;
-
-    fn try_from(frames: u8) -> Result<Self, Self::Error> {
-        Self::new(frames).ok_or("pause frames must be 1 to 20")
-    }
-}
-
-impl From<PauseFrames> for u8 {
-    fn from(frames: PauseFrames) -> Self {
-        frames.get()
+    pub const fn one_more(self) -> Option<Self> {
+        Self::admitted(self.0.successor())
     }
 }
 
