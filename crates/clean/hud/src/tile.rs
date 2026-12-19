@@ -1,42 +1,17 @@
-use types::Look;
+use types::{Look, bounded::Bounded, bounded_quantity};
 
 use crate::grid::Grid;
 
-const COLOUR_SETS: u8 = 8;
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-#[serde(try_from = "u8", into = "u8")]
-pub struct ColourSet(u8);
-
-impl TryFrom<u8> for ColourSet {
-    type Error = &'static str;
-
-    fn try_from(number: u8) -> Result<Self, Self::Error> {
-        Self::new(number).ok_or("colour set must be 0 to 7")
-    }
-}
-
-impl From<ColourSet> for u8 {
-    fn from(colours: ColourSet) -> Self {
-        colours.number()
-    }
+bounded_quantity! {
+    pub struct ColourSet(Bounded<u8, 0, 7>) as u8;
 }
 
 impl ColourSet {
-    pub(crate) const UNPUBLISHED: Self = Self(0);
-
-    #[must_use]
-    pub const fn new(number: u8) -> Option<Self> {
-        if number < COLOUR_SETS {
-            Some(Self(number))
-        } else {
-            None
-        }
-    }
+    pub(crate) const UNPUBLISHED: Self = Self(Bounded::LOWEST);
 
     #[must_use]
     pub const fn number(self) -> u8 {
-        self.0
+        self.get()
     }
 }
 
@@ -60,14 +35,20 @@ impl Tile {
 
 pub type HudGrid = Grid<Tile, 32, 3>;
 
-pub const BLANK_COLOURS: ColourSet = ColourSet(3);
-pub const DIGIT_COLOURS: ColourSet = ColourSet(3);
-pub const FULL_TANK_COLOURS: ColourSet = ColourSet(2);
-pub const EMPTY_TANK_COLOURS: ColourSet = ColourSet(5);
-pub const SIGN_LIT: ColourSet = ColourSet(7);
-pub const SIGN_DIM: ColourSet = ColourSet(3);
-pub const PLAIN: ColourSet = ColourSet(5);
-pub const HIGHLIGHTED: ColourSet = ColourSet(4);
-pub const EXPLORED: ColourSet = ColourSet(2);
-pub const CHARTED: ColourSet = ColourSet(3);
-pub const BLINK: ColourSet = ColourSet(7);
+const SET_TWO: u16 = 2;
+const SET_THREE: u16 = 3;
+const SET_FOUR: u16 = 4;
+const SET_FIVE: u16 = 5;
+const SET_SEVEN: u16 = 7;
+
+pub const BLANK_COLOURS: ColourSet = ColourSet(Bounded::constant::<SET_THREE>());
+pub const DIGIT_COLOURS: ColourSet = ColourSet(Bounded::constant::<SET_THREE>());
+pub const FULL_TANK_COLOURS: ColourSet = ColourSet(Bounded::constant::<SET_TWO>());
+pub const EMPTY_TANK_COLOURS: ColourSet = ColourSet(Bounded::constant::<SET_FIVE>());
+pub const SIGN_LIT: ColourSet = ColourSet(Bounded::constant::<SET_SEVEN>());
+pub const SIGN_DIM: ColourSet = ColourSet(Bounded::constant::<SET_THREE>());
+pub const PLAIN: ColourSet = ColourSet(Bounded::constant::<SET_FIVE>());
+pub const HIGHLIGHTED: ColourSet = ColourSet(Bounded::constant::<SET_FOUR>());
+pub const EXPLORED: ColourSet = ColourSet(Bounded::constant::<SET_TWO>());
+pub const CHARTED: ColourSet = ColourSet(Bounded::constant::<SET_THREE>());
+pub const BLINK: ColourSet = ColourSet(Bounded::constant::<SET_SEVEN>());
