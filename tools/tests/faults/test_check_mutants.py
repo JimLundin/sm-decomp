@@ -333,7 +333,7 @@ def test_list_needs_only_the_index_and_faults(
     assert capsys.readouterr().out.splitlines() == [
         "audio/example\tzero",
         "audio/unassigned\tno assigned faults",
-        "played row-1 0 9\tstale",
+        "run played --diagnostic row-1/0-9\tstale",
     ]
     for query in ("example", "Sample", "zero"):
         assert check_mutants.list_cases((query,), root=tmp_path) == 0
@@ -655,6 +655,17 @@ def test_each_failure_is_named_by_its_fault_or_baseline_case(
     assert failures(tmp_path, difference, None, difference) == (
         "BASELINE FAILED audio/example",
     )
+
+
+def test_failed_floor_keeps_the_native_reason_and_reproduction(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    message = "replay baseline: Digest\nReproduce with run case audio/example"
+    killed = (1, outcome("difference"))
+    assert failures(tmp_path, killed, baseline=(1, message))
+    assert message in capsys.readouterr().out
+    assert failures(tmp_path, killed, restored=(1, message))
+    assert message in capsys.readouterr().out
 
 
 def test_a_failed_fault_run_ends_with_the_line_naming_its_failures(
@@ -983,7 +994,8 @@ def test_a_baseline_case_without_an_expected_outcome_stops_validation(
 
 
 def played_report(stop: str, row: str = "row-1") -> str:
-    return f'PLAYED_ALONE row={row} start=0 held=4 stop={stop} seed_held=["energy"]\n'
+    held = 9 if stop == "End" else 4
+    return f'PLAYED_ALONE row={row} start=0 held={held} stop={stop} seed_held=["energy"]\n'
 
 
 def test_a_played_run_kills_on_any_difference_or_data_failure() -> None:
@@ -1002,6 +1014,7 @@ def test_a_played_run_kills_on_any_difference_or_data_failure() -> None:
     )
     for printed in (
         played_report("End", row="row-2"),
+        played_report("End").replace("held=9", "held=1"),
         played_report("End") * 2,
         "",
     ):

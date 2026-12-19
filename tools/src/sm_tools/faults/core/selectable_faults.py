@@ -336,7 +336,7 @@ def change_of(
 ) -> Result[tuple[SourceKey, FrozenList[Replacement]], ValueError]:
     match failure := collected(
         replacement(entry, ordinal=ordinal, files=files)
-        for ordinal, entry in enumerate(loaded.faults, 1)
+        for ordinal, entry in loaded.select().items()
         if entry.file == file
     ):
         case Ok(replacements):

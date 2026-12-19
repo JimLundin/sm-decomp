@@ -23,6 +23,8 @@ uv run --locked --project tools run faults --case camera/unchanged-centre-follow
 The last command checks the reviewed baseline, injects each assigned fault separately and
 checks the original result after each one. Use `run faults --name NAME` to test one fault
 or `run faults` to test them all. Use `run played` for the reviewed movie runs.
+For a shorter movie window, `run list` prints its `run played --diagnostic` command
+and the fault names. These diagnostics check the requested window through its last cut.
 
 See [recording a changed segment](prototype/trick-recording/README.md) to prepare a new case.
 Build the app separately with `cargo build --release -p app`.

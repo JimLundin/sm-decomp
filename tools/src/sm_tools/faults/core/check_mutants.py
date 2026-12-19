@@ -125,7 +125,15 @@ def scenarios(
         )
         if not (whole or names):
             continue
-        yield f"{case}\t{names or 'no assigned faults'}"
+        yield f"{listed_case(case)}\t{names or 'no assigned faults'}"
+
+
+def listed_case(case: str) -> str:
+    match case.split():
+        case ["played", row, start, end]:
+            return f"run played --diagnostic {row}/{start}-{end}"
+        case _:
+            return case
 
 
 @final
@@ -162,6 +170,7 @@ class Replay:
     status: int
     receipt: Receipt | None
     seconds: float = 0.0
+    diagnostics: FrozenList[str] = FrozenList()
 
 
 @final
@@ -580,7 +589,10 @@ def restored_pass(
     ):
         return Logged(
             value=False,
-            lines=FrozenList((f"RESTORED BASELINE FAILED {entry.case}",)),
+            lines=FrozenList((
+                f"RESTORED BASELINE FAILED {entry.case}",
+                *replay.diagnostics,
+            )),
         )
     passed = f"RESTORED PASS {entry.case}"
     if faulty is None:
@@ -597,7 +609,12 @@ def baseline_verdict(case: str, *, replay: Replay) -> Logged[Receipt | None]:
     started = replay_timing(case, replay=replay)
     if replay.status or baseline is None or not baseline.passed:
         return Logged(
-            value=None, lines=FrozenList((started, f"BASELINE FAILED {case}"))
+            value=None,
+            lines=FrozenList((
+                started,
+                f"BASELINE FAILED {case}",
+                *replay.diagnostics,
+            )),
         )
     return Logged(
         value=baseline, lines=FrozenList((started, f"BASELINE PASS {case}"))

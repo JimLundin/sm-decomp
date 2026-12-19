@@ -188,7 +188,7 @@ def played_status(line: str) -> str:
 
 
 def played_receipt(output: str, *, case: str) -> Receipt | None:
-    _, row, start, _ = case.split()
+    _, row, start, end = case.split()
     lines = FrozenList(
         line
         for line in output.splitlines()
@@ -201,6 +201,11 @@ def played_receipt(output: str, *, case: str) -> Receipt | None:
         return None
     [line] = lines
     status = played_status(line)
+    if (
+        status == "pass"
+        and f" held={int(end) - int(start)} stop=End " not in line
+    ):
+        return None
     return receipt_of(
         FrozenOrderedDict.of({
             "id": case,
@@ -386,7 +391,20 @@ def replay_result(
     status: int, *, output: str, case: str, seconds: float
 ) -> Replay:
     return Replay(
-        status=status, receipt=receipt(output, case=case), seconds=seconds
+        status=status,
+        receipt=receipt(output, case=case),
+        seconds=seconds,
+        diagnostics=FrozenList(
+            line
+            for line in output.splitlines()
+            if line.startswith((
+                "replay baseline:",
+                "Reproduce with ",
+                "replay: baseline:",
+            ))
+        )
+        if status
+        else FrozenList(),
     )
 
 
