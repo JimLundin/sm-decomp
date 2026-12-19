@@ -15,14 +15,16 @@ from std.collections import (
     OrderedSet,
     ReadableMapping,
     ReadableSequence,
+    grouped,
 )
 from std.record import record
 from std.result import Err, Ok, Result, collected
 
+from sm_tools.ci.core.replay_data import LOCK
+from sm_tools.ci.core.replay_selection import compare, sources
 lazy from sm_tools.repository.core.data import BaselineCase, IndexCase
 
 PLAYED: Final = "played "
-PLAYED_LOCK: Final = "scenarios/locks/lsnes.toml"
 PLAYED_RUNNER: Final = "crates/verify/src/replay/played.rs"
 PLAYED_RUNNER_OWNERS: Final = PurePosixPath(PLAYED_RUNNER).with_suffix("")
 PRODUCTION: Final = PurePosixPath("crates/game/src/production")
@@ -51,8 +53,6 @@ UNWITNESSED: Final = (
 )
 MANIFEST: Final = "tools/mutants.toml"
 SELECTABLE: Final = "target/selectable-faults"
-INDEX: Final = "scenarios/replay/index.toml"
-BASELINE: Final = "scenarios/replay/baseline.toml"
 DOMAINS: Final = "docs/architecture/domains.toml"
 BEHAVIOURS: Final = "docs/behaviours"
 DETECTIONS: Final = FrozenList((
@@ -91,6 +91,42 @@ class Manifest:
     faults: FrozenList[Fault]
     callers: FrozenOrderedDict[SourceKey, FrozenList[str]]
 
+    def select(
+        self, *, case: str | None = None, name: str | None = None
+    ) -> FrozenOrderedDict[int, Fault]:
+        return FrozenOrderedDict(
+            (number, fault)
+            for number, fault in enumerate(self.faults, 1)
+            if (case is None or fault.case == case)
+            and (name is None or fault.name == name)
+        )
+
+
+def witness(entry: Fault) -> str:
+    return entry.case
+
+
+def scenarios(
+    cases: Iterable[IndexCase], *, faults: ReadableSequence[Fault], query: str
+) -> Iterator[str]:
+    by_case = grouped(faults, by=witness)
+    indexed = FrozenOrderedDict[str, FrozenList[str]](
+        (case.id, case.rules) for case in cases
+    )
+    played = (case for case in by_case if case.startswith(PLAYED))
+    for case in (*indexed, *played):
+        whole = query in case or any(
+            query in rule for rule in indexed.get(case, ())
+        )
+        names = ", ".join(
+            fault.name
+            for fault in by_case.get(case, ())
+            if whole or query in fault.name or query in (fault.rule or "")
+        )
+        if not (whole or names):
+            continue
+        yield f"{case}\t{names or 'no assigned faults'}"
+
 
 @final
 @record
@@ -113,6 +149,7 @@ class Receipt:
     canonical: str
     status: str
     passed: bool
+    location: str = ""
 
     @property
     def digest(self) -> str:
@@ -194,8 +231,9 @@ def manifest(
     *,
     callers: ReadableMapping[SourceKey, ReadableSequence[str]],
 ) -> Result[Manifest, ValueError]:
-    if len(FrozenOrderedSet(entry.name for entry in roster)) != len(roster):
-        return Err(ValueError("fault names must be unique"))
+    names = FrozenOrderedSet(entry.name for entry in roster)
+    if "" in names or len(names) != len(roster):
+        return Err(ValueError("fault names must be unique and nonempty"))
     match failure := collected(
         caller_file(file, functions=functions)
         for file, functions in callers.items()
@@ -455,27 +493,30 @@ def check_inputs[P](
 
 
 def replay_command(
-    case: str, *, executable: str, environment: ReadableMapping[str, str]
+    case: str,
+    *,
+    executable: str,
+    environment: ReadableMapping[str, str],
+    injected: bool,
 ) -> FrozenList[str]:
     if case.startswith(PLAYED):
-        command = (executable, *case.split(), "--lock", PLAYED_LOCK)
-        sources = (("--cache", "SM_CACHE"), ("--rom", "SM_ROM"))
-    else:
-        command = (executable, "run", INDEX, "--case", case)
-        sources = (
-            ("--cache", "SM_CACHE"),
-            ("--rom", "SM_ROM"),
-            ("--native", "SM_AUDIO_NATIVE"),
-        )
-    return FrozenList((
-        *command,
-        *(
-            argument
-            for flag, variable in sources
-            if (value := environment.get(variable))
-            for argument in (flag, value)
-        ),
-    ))
+        return FrozenList((
+            executable,
+            *case.split(),
+            "--lock",
+            LOCK,
+            "--cache",
+            environment.get("SM_CACHE", ""),
+            "--rom",
+            environment.get("SM_ROM", ""),
+        ))
+    return compare(
+        environment,
+        binary=executable,
+        selection=("--case", case),
+        extra=sources(environment) if injected else (),
+        raw=injected,
+    )
 
 
 def replay_timing(case: str, *, replay: Replay) -> str:
@@ -511,10 +552,12 @@ def detected(
                 f"KILLED {entry.name}: {entry.case} crash exit={code}",
             )),
         )
-    if code in REPORTED_EXITS and status in DETECTIONS:
+    if code in REPORTED_EXITS and observed is not None and status in DETECTIONS:
         return Logged(
             value=observed,
-            lines=FrozenList((f"KILLED {entry.name}: {entry.case} {status}",)),
+            lines=FrozenList((
+                f"KILLED {entry.name}: {entry.case} {status}{observed.location}",
+            )),
         )
     verdict = "SURVIVED" if status == "pass" else "INVALID"
     return Logged(
