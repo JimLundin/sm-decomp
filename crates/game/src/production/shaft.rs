@@ -29,18 +29,6 @@ pub fn run_pad(
     step.pad_and_cover
 }
 
-pub fn lights(
-    finished_frames: u16,
-    doors: &Doors,
-    stage: Stage,
-    rules: &actors::population::rules::Rules,
-) -> Result<Lights, LightsFault> {
-    Ok(Lights::step(
-        light_inputs(finished_frames, doors, stage)?,
-        rules,
-    ))
-}
-
 pub(super) fn light_inputs(
     finished_frames: u16,
     doors: &Doors,

@@ -8,11 +8,28 @@ pub mod stage;
 pub mod supplementary;
 
 use sound::Offer;
-use supplementary::SupplementaryActors;
-use types::Hitbox;
+use types::ceres_shaft::ShaftView;
+use types::{Hitbox, Pair, Px};
 
-use crate::population::roster::{ActorsFrame, FrameStart, OwnTurns, StationActors};
+use crate::bosses::ridley::RidleyRun;
+use crate::bosses::ridley::outcome::CeresDefeat;
+use crate::bosses::ridley::tail::TAIL_DAMAGE;
+use crate::bosses::ridley::waking::RidleyContent;
+use crate::colour::PaletteOwners;
+use crate::population::contact::Her;
+use crate::population::roster::{
+    ActorTurn, ActorsFrame, FlybyRequests, FrameHit, FrameStart, HeadActor, HerPresence,
+    PlacedWalls, RoomActor, ShownColours, StationActor, StationActors, WarningGlowUpdate,
+};
 use crate::population::rules::Rules;
+use crate::population::supplementary::SupplementaryActors;
+use crate::shaft::lights::{Lights, LightsInputs};
+use crate::shaft::overlay::{OverlayTurn, turn_shaft_overlay};
+use crate::slots::Slot;
+use crate::vent::VentTurn;
+use crate::warning::state::WarningState;
+
+const PUFF_WORTH: u16 = 0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PopulationScope {
@@ -20,21 +37,43 @@ pub enum PopulationScope {
     RidleyFlyby,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct TurnInputs<'a> {
+    pub ridley: Option<&'a RidleyRun>,
+    pub ridley_content: &'a RidleyContent,
+    pub owners: PaletteOwners,
+    pub warning: Option<(WarningState, Option<CeresDefeat>, WarningGlowUpdate)>,
+    pub lights: Option<LightsInputs>,
+    pub camera: Pair<Px>,
+    pub contact: Option<Her>,
+    pub view: Option<ShaftView>,
+    pub drawn: u16,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PopulationFrame {
+    pub actors: StationActors,
     pub station: ActorsFrame,
     pub supplementary: Option<SupplementaryActors>,
     pub blocking: Vec<Hitbox>,
     pub sounds: Vec<Offer>,
+    pub overlay: Option<OverlayTurn>,
 }
 
+#[must_use]
 pub fn take_population_turn(
-    (station, supplementary): (&mut StationActors, &SupplementaryActors),
+    (actors, supplementary): (&StationActors, &SupplementaryActors),
     (start, scope): (&FrameStart, PopulationScope),
-    own: &mut impl OwnTurns,
-    (next_random, rules): (impl FnOnce(u16) -> u16, &Rules),
-) -> PopulationFrame {
-    let station = station.take_turns(start, own, (next_random, rules));
+    mut inputs: TurnInputs<'_>,
+    rules: &Rules,
+) -> Option<PopulationFrame> {
+    if start.presence == HerPresence::InPassage {
+        inputs.contact = None;
+    }
+    let (actors, station) = actors.take_turns_with(start, rules, |at, actor, _| {
+        actor_turn(at, actor, &inputs, rules)
+    })?;
+    let overlay = station.turns.iter().find_map(|turn| turn.overlay);
     let mut blocking = station.blocking.clone();
     let (supplementary, sounds) = match scope {
         PopulationScope::Room => {
@@ -44,10 +83,128 @@ pub fn take_population_turn(
         }
         PopulationScope::RidleyFlyby => (None, Vec::new()),
     };
-    PopulationFrame {
+    Some(PopulationFrame {
+        actors,
         station,
         supplementary,
         blocking,
         sounds,
+        overlay,
+    })
+}
+
+fn actor_turn(
+    at: Slot,
+    actor: &mut StationActor,
+    inputs: &TurnInputs<'_>,
+    rules: &Rules,
+) -> Option<ActorTurn> {
+    let turn = match actor {
+        StationActor::Head(head) => head_turn(at, head, inputs, rules)?,
+        StationActor::Room(RoomActor::Door(_)) => return None,
+        StationActor::Room(RoomActor::Vent(vent)) => {
+            let touch = vent.run(inputs.camera, inputs.contact.as_ref(), rules);
+            vent_turn(at, VentTurn::Unmounted { touch })
+        }
+        StationActor::Room(RoomActor::MountedVent(mounted)) => {
+            let participation = mounted.run(
+                (inputs.camera, inputs.view?),
+                inputs.contact.as_ref(),
+                rules,
+            );
+            vent_turn(at, VentTurn::Mounted(participation))
+        }
+    };
+    Some(turn)
+}
+
+fn head_turn(
+    at: Slot,
+    head: &mut HeadActor,
+    inputs: &TurnInputs<'_>,
+    rules: &Rules,
+) -> Option<ActorTurn> {
+    let turn = match head {
+        HeadActor::Lights => overlay_turn(
+            at,
+            OverlayTurn {
+                figure: None,
+                lights: Some(Lights::step(inputs.lights?, rules)),
+                burst: None,
+                start_rotation: None,
+            },
+            inputs.drawn,
+        ),
+        HeadActor::Overlay(overlay) => {
+            let out = turn_shaft_overlay(overlay, inputs.lights?, || inputs.drawn, rules);
+            overlay_turn(at, out, inputs.drawn)
+        }
+        HeadActor::Ridley(ridley) => {
+            let run = inputs.ridley?;
+            *ridley = run.ridley;
+            ridley_turn(at, run, inputs)
+        }
+        HeadActor::Warning { state, .. } => {
+            let (next, defeat, glow) = inputs.warning?;
+            *state = next;
+            ActorTurn {
+                defeat,
+                colours: match glow {
+                    WarningGlowUpdate::Keep => Vec::new(),
+                    WarningGlowUpdate::Publish => vec![ShownColours::Glow],
+                },
+                ..ActorTurn::quiet(at)
+            }
+        }
+    };
+    Some(turn)
+}
+
+fn ridley_turn(at: Slot, run: &RidleyRun, inputs: &TurnInputs<'_>) -> ActorTurn {
+    let colours = run.colour_runs(inputs.ridley_content, inputs.owners);
+    ActorTurn {
+        shake: run.shake,
+        hit: run.hit.map(|hit| FrameHit {
+            hit,
+            worth: TAIL_DAMAGE,
+            by: at,
+        }),
+        stage: run.getaway.and_then(|getaway| getaway.stage),
+        placed: run.backdrop.map(|backdrop| PlacedWalls {
+            left: backdrop.left_wall.door,
+            right: backdrop.right_wall.door,
+        }),
+        colours: colours
+            .into_iter()
+            .map(|(set, run)| ShownColours::Ridley(set, run))
+            .collect(),
+        flyby: run.getaway.map(|getaway| FlybyRequests {
+            push: getaway.push,
+            shake: getaway.quake,
+            body_colours: getaway.view.colour_update(),
+        }),
+        ..ActorTurn::quiet(at)
+    }
+}
+
+fn overlay_turn(at: Slot, overlay: OverlayTurn, drawn: u16) -> ActorTurn {
+    let beacon = overlay.lights.and_then(|lights| lights.beacon);
+    ActorTurn {
+        drew: overlay.burst.map(|_| drawn),
+        colours: beacon.map(|_| ShownColours::Beacon).into_iter().collect(),
+        overlay: Some(overlay),
+        ..ActorTurn::quiet(at)
+    }
+}
+
+fn vent_turn(at: Slot, vent: VentTurn) -> ActorTurn {
+    ActorTurn {
+        hit: vent.touch().map(|hit| FrameHit {
+            hit,
+            worth: PUFF_WORTH,
+            by: at,
+        }),
+        vent: Some(vent),
+        ..ActorTurn::quiet(at)
     }
 }

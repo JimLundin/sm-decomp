@@ -418,6 +418,11 @@ pub(super) fn validate(
     if !video.video.has_vram() {
         return Err(AdmissionFault::Played(Fault::VideoMemory));
     }
+    if state.station.actors.overlay().is_some() != state.station.escape_shaft.is_some() {
+        return Err(AdmissionFault::Played(Fault::Actor(
+            ActorFault::STATION_STATE,
+        )));
+    }
     let Some(shaft) = &state.station.escape_shaft else {
         return Ok(());
     };
@@ -429,11 +434,6 @@ pub(super) fn validate(
     {
         return Err(AdmissionFault::Played(Fault::Actor(
             ActorFault::SHAFT_CURSOR,
-        )));
-    }
-    if state.station.actors.vent_slots().count() != shaft.vents.len() {
-        return Err(AdmissionFault::Played(Fault::Actor(
-            ActorFault::STATION_STATE,
         )));
     }
     shaft

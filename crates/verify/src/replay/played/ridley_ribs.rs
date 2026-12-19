@@ -163,7 +163,8 @@ pub(crate) fn compare(
     let native = receipts(record)?;
     let ridley = state
         .station
-        .ridley
+        .actors
+        .last_ridley()
         .ok_or_else(|| data_failure(Some(frame.cut), BEAT_FIELD))?;
     let observed = production_receipts(serviced);
     expected.extend(observations(

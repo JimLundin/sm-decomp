@@ -6,7 +6,8 @@ pub mod picture;
 pub mod rotation;
 
 use crate::clock::{ActorClock, Participation};
-use crate::shaft::overlay::{OverlayTurn, ShaftOverlay};
+use crate::population::roster::{ActorTurn, StationActors};
+use crate::shaft::overlay::OverlayTurn;
 use crate::shaft::picture::{
     Displacement, DrawView, FigureId, FigureRequest, PreScrollView, RoomPoint, ShaftPictureOrder,
 };
@@ -103,13 +104,24 @@ pub struct ActorPictures {
 }
 
 impl ActorPictures {
+    #[must_use]
     pub fn resolve(
-        shaft: (&mut ShaftOverlay, &mut [MountedVent]),
+        actors: &mut StationActors,
         (overlay, radius): (OverlayTurn, u16),
-        turns: impl Iterator<Item = (Slot, Participation)>,
+        turns: &[ActorTurn],
         (before, draw, refresh): (PreScrollView, DrawView, ActorShake),
-    ) -> Self {
-        let (head, vents) = shaft;
+    ) -> Option<Self> {
+        let mounted = turns
+            .iter()
+            .filter_map(|turn| Some((turn.at, turn.vent?.mounted()?.participation())));
+        if !mounted
+            .clone()
+            .map(|(at, _)| at)
+            .eq(actors.mounted_vents().map(|(at, _)| at))
+        {
+            return None;
+        }
+        let head = actors.overlay_mut()?;
         let shown = overlay.figure.map(|centre| {
             (
                 ShaftActor::Overlay {
@@ -124,15 +136,15 @@ impl ActorPictures {
         if refresh.asked() {
             head.clock.refresh(Participation::Ran);
         }
-        let vents = vents
-            .iter_mut()
-            .zip(turns)
-            .filter_map(|(vent, at)| vent_picture(vent, at, (before, draw, refresh)))
-            .collect();
-        Self {
+        let mut vents = Vec::new();
+        for at in mounted {
+            let vent = actors.mounted_vent_mut(at.0)?;
+            vents.extend(vent_picture(vent, at, (before, draw, refresh)));
+        }
+        Some(Self {
             overlay: picture,
             vents,
-        }
+        })
     }
 }
 

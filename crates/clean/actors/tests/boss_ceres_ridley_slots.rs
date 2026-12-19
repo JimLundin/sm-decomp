@@ -2,29 +2,49 @@
 
 use core::num::Wrapping;
 
+use actors::bosses::ridley::fight::picture::FightPictureInputs;
+use actors::bosses::ridley::flight::Fight;
+use actors::bosses::ridley::flyby::{FlybyContent, FlybyFrame, FlybyPath, FlybyZoom};
+use actors::bosses::ridley::getaway::GetawayContent;
+use actors::bosses::ridley::getaway::progress::{
+    FlybyBeats, FlybyProgress, FlybyTurn, GetawayState,
+};
+use actors::bosses::ridley::outcome::RidleyOutcome;
+use actors::bosses::ridley::phase::{CoastRuns, RidleyPassage, RidleyPhase};
+use actors::bosses::ridley::waking::{BodyColours, EyeColours, FadeSets, RidleyContent};
+use actors::bosses::ridley::{CeresRidley, RidleyFrame, RidleyRun};
+use actors::colour::PaletteOwners;
 use actors::door::{CeresDoor, DoorKind};
-use actors::population::placing::{PaletteOwners, PopulationColourSets, RidleyRoomColours};
+use actors::passage_fade::FadeSteps;
+use actors::population::TurnInputs;
+use actors::population::contact::Her;
+use actors::population::inputs::GameFrames;
+use actors::population::placing::{PopulationColourSets, RidleyRoomColours};
 use actors::population::roster::{
-    FrameStart, HeadActor, HerPresence, OwnTurns, PlacedWalls, RidleyTurn, RoomActor,
-    RosterRefused, StationActor, StationActors, StationProgress, VentOrdinal, WarningGlowUpdate,
-    WarningHandoff, WarningTurn,
+    FrameStart, HeadActor, HerPresence, PlacedWalls, RoomActor, RosterRefused, ShownColours,
+    StationActor, StationActors, StationProgress, WarningGlowUpdate,
 };
 use actors::population::rules::Rules;
 use actors::population::stage::{ColourSet, Stage};
-use actors::shaft::overlay::OverlayTurn;
+use actors::shaft::ActorPictures;
+use actors::shaft::lights::LightsInputs;
+use actors::shaft::overlay::place_shaft_overlay;
+use actors::shaft::picture::{DrawView, PreScrollView, ShaftPictureOrder};
 use actors::slots::Slot;
-use actors::vent::VentMount;
-use actors::vent::VentTurn;
-use actors::vent::puff::VentFacing;
+use actors::vent::puff::{Puff, PuffFigure, VentFacing};
+use actors::vent::{FirstPuffWait, MountedVent, Vent, VentMount, VentPhase, VentTurn};
+use actors::warning::state::WarningState;
 use actors::{
-    ActorFamily, Population, PopulationEntry, PopulationScope, answer_population,
-    take_population_turn,
+    ActorFamily, Population, PopulationEntry, PopulationFrame, PopulationScope,
+    SupplementaryActors, answer_population, take_population_turn,
 };
 use enum_map::enum_map;
-use render::{ActorOwner, SeenColours};
+use render::{ActorOwner, Colour, SeenColours};
 use serde::{Deserialize, Serialize};
 use shared_random::RandomNumber;
-use types::{Pair, Px, Side};
+use types::ceres_shaft::ShaftView;
+use types::quake::ActorShake;
+use types::{Pair, Picture, Px, Side};
 
 const STATION_SLOTS: usize = 32;
 const PLACE: Pair<Px> = Pair {
@@ -33,16 +53,27 @@ const PLACE: Pair<Px> = Pair {
 };
 const CALM: StationProgress = StationProgress {
     stage: Stage::Calm,
-    ridley: actors::bosses::ridley::outcome::RidleyOutcome::Undefeated,
+    ridley: RidleyOutcome::Undefeated,
 };
-const RIDLEY: StationActor = StationActor::Head(HeadActor::Ridley);
-const OVERLAY: StationActor = StationActor::Head(HeadActor::Overlay);
-const VENT: StationActor = StationActor::Room(RoomActor::Vent);
+const VENT: Vent = Vent::place(VentFacing::Down, PLACE, 0);
+const MOUNTED: MountedVent = MountedVent::new(VENT);
 
 #[derive(Debug, Serialize, Deserialize)]
-struct LegacyRoster {
+struct SavedRoster {
     head: Option<HeadActor>,
     rest: Vec<RoomActor>,
+}
+
+fn head(actor: HeadActor) -> StationActor {
+    StationActor::Head(Box::new(actor))
+}
+
+fn ridley() -> CeresRidley {
+    CeresRidley::place(CALM.ridley).unwrap().ridley
+}
+
+fn overlay() -> HeadActor {
+    HeadActor::Overlay(place_shaft_overlay(Stage::Escape, PLACE).overlay)
 }
 
 const fn door(kind: DoorKind, side: Side, stage: Stage) -> CeresDoor {
@@ -74,64 +105,129 @@ fn roster(head: Option<StationActor>, doors: usize) -> Vec<StationActor> {
         .collect()
 }
 
-const fn start(warning: WarningHandoff) -> FrameStart {
+const fn start() -> FrameStart {
     FrameStart {
         her: PLACE,
         presence: HerPresence::InPassage,
         progress: CALM,
         shake_frames_left: 0,
         random: 0,
-        warning,
     }
 }
 
-#[derive(Default)]
-struct Offers {
-    walls: Option<PlacedWalls>,
-    heads: Vec<HeadActor>,
-    vents: Vec<(Slot, VentOrdinal)>,
-}
-
-impl OwnTurns for Offers {
-    fn ridley(&mut self) -> RidleyTurn {
-        self.heads.push(HeadActor::Ridley);
-        RidleyTurn {
-            shake: None,
-            touch: None,
-            stage: None,
-            walls: self.walls.take(),
-            colours: Vec::new(),
-            flyby: None,
-        }
-    }
-
-    fn warning(&mut self) -> WarningTurn {
-        self.heads.push(HeadActor::Warning);
-        WarningTurn {
-            defeat: None,
-            glow: WarningGlowUpdate::Keep,
-        }
-    }
-
-    fn overlay(&mut self) -> OverlayTurn {
-        self.heads.push(HeadActor::Overlay);
-        OverlayTurn {
-            figure: None,
-            lights: None,
-            burst: None,
-            start_rotation: None,
-        }
-    }
-
-    fn vent(&mut self, at: Slot, ordinal: VentOrdinal) -> VentTurn {
-        self.vents.push((at, ordinal));
-        VentTurn::Unmounted { touch: None }
+fn content() -> RidleyContent {
+    RidleyContent {
+        baby_sets: enum_map! { _ => SeenColours::BLACK },
+        eye_steps: FadeSets::new(vec![EyeColours([Colour::BLACK; 3])]).unwrap(),
+        body_sets: FadeSets::new(vec![BodyColours::BLACK]).unwrap(),
+        getaway: GetawayContent {
+            left_wall: PLACE,
+            right_wall: PLACE,
+            body_colours: [Colour::BLACK; 15],
+            wall_colours: [Colour::BLACK; 8],
+        },
+        flyby: FlybyContent {
+            path: FlybyPath {
+                first: FlybyFrame {
+                    shift: Pair { x: 0, y: 0 },
+                    zoom: FlybyZoom::new(256).unwrap(),
+                },
+                rest: Vec::new(),
+            },
+            body_shades: [[Colour::BLACK; 15]; 9],
+            baby_looks: enum_map! { _ => Picture::new(0).unwrap() },
+            wing_looks: enum_map! { _ => Picture::new(0).unwrap() },
+        },
     }
 }
 
-fn advance(actors: &mut StationActors, own: &mut Offers, warning: WarningHandoff) -> Vec<Slot> {
-    let frame = actors.take_turns(&start(warning), own, (|number| number, &Rules::default()));
-    frame.turns.iter().map(|turn| turn.at).collect()
+fn ridley_run(ridley: &CeresRidley, content: &RidleyContent, rules: &Rules) -> RidleyRun {
+    ridley.run(
+        RidleyFrame {
+            passage: RidleyPassage::Clear,
+            finished: GameFrames(0),
+            picture: FightPictureInputs::LEFT_UNHURT,
+        },
+        (
+            0,
+            None,
+            Fight {
+                her_energy: 99,
+                hits_taken: 0,
+            },
+        ),
+        (content, rules),
+    )
+}
+
+fn inputs<'a>(
+    actors: &StationActors,
+    ridley: Option<&'a RidleyRun>,
+    content: &'a RidleyContent,
+    stage: Stage,
+) -> TurnInputs<'a> {
+    TurnInputs {
+        ridley,
+        ridley_content: content,
+        owners: colour_sets().owners,
+        warning: actors
+            .warning_for_turn()
+            .map(|state| (state, None, WarningGlowUpdate::Keep)),
+        lights: if actors.has_lights() {
+            Some(LightsInputs {
+                finished_frames: 0,
+                fade_steps_taken: FadeSteps::NONE,
+                stage,
+            })
+        } else {
+            None
+        },
+        camera: PLACE,
+        contact: None,
+        view: Some(ShaftView {
+            pivot: PLACE,
+            matrix: [256, 0, 0, 256],
+        }),
+        drawn: 0,
+    }
+}
+
+fn advance(actors: &mut StationActors, start: &FrameStart) -> PopulationFrame {
+    let content = content();
+    let rules = Rules::default();
+    let ridley = actors
+        .ridley_for_turn()
+        .map(|ridley| ridley_run(ridley, &content, &rules));
+    let inputs = inputs(actors, ridley.as_ref(), &content, start.progress.stage);
+    let frame = take_population_turn(
+        (actors, &SupplementaryActors::empty()),
+        (start, PopulationScope::Room),
+        inputs,
+        &rules,
+    )
+    .unwrap();
+    *actors = frame.actors.clone();
+    frame
+}
+
+fn turns(frame: &PopulationFrame) -> Vec<Slot> {
+    frame.station.turns.iter().map(|turn| turn.at).collect()
+}
+
+fn restore(actors: &StationActors) -> StationActors {
+    toml::from_str(&toml::to_string(actors).unwrap()).unwrap()
+}
+
+fn coasting_roster(count: usize) -> StationActors {
+    let coasting = CeresRidley {
+        phase: RidleyPhase::CoastingAbove(CoastRuns::new(0).unwrap()),
+        ..ridley()
+    };
+    StationActors::new(roster(
+        Some(head(HeadActor::Ridley(coasting))),
+        count.checked_sub(1).unwrap(),
+    ))
+    .unwrap()
 }
 
 fn ascending(count: usize) -> Vec<Slot> {
@@ -139,7 +235,10 @@ fn ascending(count: usize) -> Vec<Slot> {
 }
 
 fn listed(actors: &StationActors) -> Vec<(Slot, StationActor)> {
-    actors.occupied().map(|(at, actor)| (at, *actor)).collect()
+    actors
+        .occupied()
+        .map(|(at, actor)| (at, actor.clone()))
+        .collect()
 }
 
 fn colour_sets() -> PopulationColourSets {
@@ -233,14 +332,21 @@ fn the_family_admits_a_full_dense_population() {
 #[test]
 fn an_unadmitted_roster_is_refused_by_name() {
     let cases = [
-        (vec![ordinary_door(), RIDLEY], RosterRefused::LateHead),
         (
-            vec![RIDLEY, StationActor::Head(HeadActor::Warning)],
+            vec![ordinary_door(), head(HeadActor::Ridley(ridley()))],
+            RosterRefused::LateHead,
+        ),
+        (
+            vec![head(HeadActor::Ridley(ridley())), head(overlay())],
             RosterRefused::SecondHead,
         ),
         (roster(None, STATION_SLOTS + 1), RosterRefused::OverCapacity),
         (
-            roster(Some(RIDLEY), STATION_SLOTS),
+            vec![StationActor::Room(RoomActor::MountedVent(MOUNTED))],
+            RosterRefused::MountedVentWithoutOverlay,
+        ),
+        (
+            roster(Some(head(HeadActor::Ridley(ridley()))), STATION_SLOTS),
             RosterRefused::OverCapacity,
         ),
     ];
@@ -252,16 +358,12 @@ fn an_unadmitted_roster_is_refused_by_name() {
 #[test]
 fn the_walls_join_together_when_two_slots_are_free() {
     let occupants = STATION_SLOTS - 2;
-    let mut actors = StationActors::new(roster(Some(RIDLEY), occupants - 1)).expect("admitted");
-    let mut own = Offers {
-        walls: Some(walls()),
-        ..Offers::default()
-    };
-    let first = advance(&mut actors, &mut own, WarningHandoff::Waiting);
+    let mut actors = coasting_roster(occupants);
+    let first = advance(&mut actors, &start());
     assert_eq!(
-        first,
+        turns(&first),
         ascending(occupants),
-        "the walls take no turn as they join"
+        "new walls wait for the next pass"
     );
     let pair = walls();
     let tail: Vec<_> = listed(&actors).into_iter().skip(occupants).collect();
@@ -272,71 +374,59 @@ fn the_walls_join_together_when_two_slots_are_free() {
             (slot(31), StationActor::Room(RoomActor::Door(pair.right))),
         ]
     );
-    let next = advance(&mut actors, &mut own, WarningHandoff::Waiting);
-    assert_eq!(
-        next,
-        ascending(STATION_SLOTS),
-        "their first turn is the next pass"
-    );
+    let next = advance(&mut actors, &start());
+    assert_eq!(turns(&next), ascending(STATION_SLOTS));
 }
 
 #[test]
 fn neither_wall_joins_when_one_slot_is_free() {
     let occupants = STATION_SLOTS - 1;
-    let mut actors = StationActors::new(roster(Some(RIDLEY), occupants - 1)).expect("admitted");
-    let before = actors.clone();
-    let mut own = Offers {
-        walls: Some(walls()),
-        ..Offers::default()
-    };
-    let frame = actors.take_turns(
-        &start(WarningHandoff::Waiting),
-        &mut own,
-        (|number| number, &Rules::default()),
-    );
+    let mut actors = coasting_roster(occupants);
+    let frame = advance(&mut actors, &start()).station;
     assert_eq!(frame.turns.first().and_then(|turn| turn.placed), None);
     assert_eq!(frame.goal, None);
-    assert_eq!(listed(&actors).len(), occupants);
-    let kinds = |actors: &StationActors| -> Vec<bool> {
-        actors
-            .occupied()
-            .map(|(_, actor)| matches!(actor, StationActor::Room(RoomActor::Door(_))))
-            .collect()
-    };
-    assert_eq!(kinds(&actors), kinds(&before));
+    assert_eq!(actors.occupied().count(), occupants);
+    assert!(actors.doors().all(|door| door.kind == DoorKind::Door));
 }
 
 #[test]
 fn wall_arrival_and_the_next_warning_turn_agree_through_restore() {
     for (count, admitted) in [(30, Some(walls())), (31, None), (32, None)] {
-        let mut live = StationActors::new(roster(Some(RIDLEY), count - 1)).unwrap();
-        let restore = |actors: &StationActors| {
-            toml::from_str::<StationActors>(&toml::to_string(actors).unwrap()).unwrap()
-        };
+        let mut live = coasting_roster(count);
         let mut resumed = restore(&live);
-        let join = |actors: &mut StationActors| {
-            let mut own = Offers {
-                walls: Some(walls()),
-                ..Offers::default()
-            };
-            actors.take_turns(
-                &start(WarningHandoff::Waiting),
-                &mut own,
-                (|number| number, &Rules::default()),
-            )
-        };
-        let frame = join(&mut live);
-        assert_eq!(join(&mut resumed), frame);
+        let frame = advance(&mut live, &start());
+        assert_eq!(advance(&mut resumed, &start()), frame);
         assert_eq!(resumed, live);
-        assert_eq!(frame.turns.len(), count);
-        assert_eq!(frame.turns.first().and_then(|turn| turn.placed), admitted);
-        assert_eq!(frame.goal.is_some(), admitted.is_some());
-        let mut restored = restore(&live);
-        let mut next = Offers::default();
-        let expected = advance(&mut live, &mut next, WarningHandoff::Ready);
-        assert_eq!(next.heads, [HeadActor::Warning]);
+        assert_eq!(frame.station.turns.len(), count);
         assert_eq!(
-            expected,
+            frame.station.turns.first().and_then(|turn| turn.placed),
+            admitted
+        );
+        assert_eq!(frame.station.goal.is_some(), admitted.is_some());
+
+        for actors in [&mut live, &mut resumed] {
+            actors.ridley_mut().unwrap().phase =
+                RidleyPhase::Getaway(GetawayState::FlyingPast(FlybyProgress {
+                    shown: core::num::NonZeroUsize::MIN,
+                    scroll: Pair { x: 0, y: 0 },
+                    turn: FlybyTurn(1),
+                    beats: FlybyBeats::START,
+                }));
+            advance(actors, &start());
+            assert!(actors.ridley().unwrap().phase.warning_ready());
+            assert_eq!(
+                actors.warning(),
+                None,
+                "the returning flyby still owns the slot"
+            );
+        }
+        let mut restored = restore(&live);
+        let last = *live.ridley().unwrap();
+        let expected = advance(&mut live, &start());
+        assert_eq!(live.warning(), Some(WarningState::ready()));
+        assert_eq!(live.last_ridley(), Some(&last));
+        assert_eq!(
+            turns(&expected),
             ascending(if admitted.is_some() {
                 STATION_SLOTS
             } else {
@@ -344,9 +434,7 @@ fn wall_arrival_and_the_next_warning_turn_agree_through_restore() {
             })
         );
         for actors in [&mut resumed, &mut restored] {
-            let mut own = Offers::default();
-            assert_eq!(advance(actors, &mut own, WarningHandoff::Ready), expected);
-            assert_eq!(own.heads, next.heads);
+            assert_eq!(advance(actors, &start()), expected);
             assert_eq!(*actors, live);
         }
     }
@@ -370,16 +458,18 @@ fn a_mixed_population_combines_starting_boxes_only_on_an_ordinary_room_turn() {
         .expect("a door and a Shutter are admitted");
     let ordinary = FrameStart {
         presence: HerPresence::InTheRoom,
-        ..start(WarningHandoff::Waiting)
+        ..start()
     };
-    let passage = start(WarningHandoff::Waiting);
+    let passage = start();
+    let content = content();
     let run = |start, scope| {
         take_population_turn(
-            (&mut placed.actors.clone(), &placed.supplementary),
+            (&placed.actors, &placed.supplementary),
             (start, scope),
-            &mut Offers::default(),
-            (|number| number, &Rules::default()),
+            inputs(&placed.actors, None, &content, Stage::Calm),
+            &Rules::default(),
         )
+        .unwrap()
     };
 
     let room = run(&ordinary, PopulationScope::Room);
@@ -412,147 +502,377 @@ fn a_mixed_population_combines_starting_boxes_only_on_an_ordinary_room_turn() {
 }
 
 #[test]
-fn a_vent_is_offered_its_slot_and_its_ordinal_among_the_vents() {
-    let mut actors =
-        StationActors::new(vec![OVERLAY, ordinary_door(), VENT, ordinary_door(), VENT])
-            .expect("admitted");
-    let mut own = Offers::default();
-    let turns = advance(&mut actors, &mut own, WarningHandoff::Waiting);
-    assert_eq!(turns, ascending(5));
-    let ordinals: Vec<(u8, u8)> = own
-        .vents
+fn vent_turns_use_their_slots_among_other_actors() {
+    let mut actors = StationActors::new(vec![
+        head(overlay()),
+        ordinary_door(),
+        StationActor::Room(RoomActor::Vent(VENT)),
+        ordinary_door(),
+        StationActor::Room(RoomActor::MountedVent(MOUNTED)),
+    ])
+    .unwrap();
+    let frame = advance(&mut actors, &start());
+    assert_eq!(turns(&frame), ascending(5));
+    let slots: Vec<_> = frame
+        .station
+        .turns
         .iter()
-        .map(|(at, ordinal)| (at.ordinal(), ordinal.get()))
+        .filter_map(|turn| {
+            turn.vent
+                .map(|vent| (turn.at.ordinal(), vent.mounted().is_some()))
+        })
         .collect();
-    assert_eq!(ordinals, [(2, 0), (4, 1)]);
+    assert_eq!(slots, [(2, false), (4, true)]);
+    assert_eq!(
+        actors
+            .mounted_vents()
+            .map(|(slot, _)| slot)
+            .collect::<Vec<_>>(),
+        [slot(4)]
+    );
 }
 
 #[test]
 fn the_warning_takes_his_slot_and_its_turn_and_keeps_the_others() {
-    let mut actors = StationActors::new(vec![RIDLEY, ordinary_door(), VENT]).expect("admitted");
-    let before = listed(&actors);
-    let mut own = Offers::default();
-    let turns = advance(&mut actors, &mut own, WarningHandoff::Ready);
-    assert_eq!(turns, ascending(3));
-    assert_eq!(own.heads, [HeadActor::Warning]);
+    let returned = CeresRidley {
+        phase: RidleyPhase::Getaway(GetawayState::WarningReady),
+        ..ridley()
+    };
+    let actors = StationActors::new(vec![
+        head(HeadActor::Ridley(returned)),
+        ordinary_door(),
+        StationActor::Room(RoomActor::Vent(VENT)),
+    ])
+    .unwrap();
+    let content = content();
+    let mut inputs = inputs(&actors, None, &content, Stage::Calm);
+    let next = WarningState {
+        phase: actors::warning::state::WarningPhase::Escape,
+        ..WarningState::ready()
+    };
+    inputs.warning = Some((next, None, WarningGlowUpdate::Publish));
+    let frame = take_population_turn(
+        (&actors, &SupplementaryActors::empty()),
+        (&start(), PopulationScope::Room),
+        inputs,
+        &Rules::default(),
+    )
+    .unwrap();
+    assert_eq!(turns(&frame), ascending(3));
+    let actors = &frame.actors;
+    assert_eq!(actors.warning(), Some(next));
+    assert_eq!(actors.ridley(), None);
+    assert_eq!(actors.last_ridley(), Some(&returned));
     assert_eq!(
-        actors.get(Slot::FIRST),
-        Some(&StationActor::Head(HeadActor::Warning))
+        frame.station.colours().cloned().collect::<Vec<_>>(),
+        [ShownColours::Glow]
     );
-    assert_eq!(actors.get(slot(2)), before.get(2).map(|(_, actor)| actor));
+    let vent = Vent {
+        phase: VentPhase::AwaitingFirstPuff(FirstPuffWait::new(1).unwrap()),
+        ..VENT
+    };
+    assert_eq!(
+        actors.get(slot(2)),
+        Some(&StationActor::Room(RoomActor::Vent(vent)))
+    );
     assert_eq!(actors.get(slot(3)), None);
 }
 
-fn legacy_cases() -> [(StationActors, LegacyRoster); 3] {
+fn saved_cases() -> [(StationActors, SavedRoster); 5] {
     let door = RoomActor::Door(door(DoorKind::Door, Side::Right, Stage::Calm));
-    let headed = vec![RIDLEY, StationActor::Room(door), VENT];
-    let headless = vec![StationActor::Room(door), VENT];
+    let ready = CeresRidley {
+        phase: RidleyPhase::Getaway(GetawayState::WarningReady),
+        ..ridley()
+    };
     [
+        (None, vec![]),
+        (None, vec![door, RoomActor::Vent(VENT)]),
         (
-            StationActors::empty(),
-            LegacyRoster {
-                head: None,
-                rest: Vec::new(),
-            },
+            Some(HeadActor::Ridley(ridley())),
+            vec![door, RoomActor::Vent(VENT)],
         ),
         (
-            StationActors::new(headed).expect("admitted"),
-            LegacyRoster {
-                head: Some(HeadActor::Ridley),
-                rest: vec![door, RoomActor::Vent],
-            },
+            Some(HeadActor::Warning {
+                state: WarningState::ready(),
+                last: ready,
+            }),
+            vec![door],
         ),
         (
-            StationActors::new(headless).expect("admitted"),
-            LegacyRoster {
-                head: None,
-                rest: vec![door, RoomActor::Vent],
-            },
+            Some(overlay()),
+            vec![door, RoomActor::Vent(VENT), RoomActor::MountedVent(MOUNTED)],
         ),
     ]
+    .map(|(head_actor, rest)| {
+        let actors = StationActors::new(
+            head_actor
+                .map(head)
+                .into_iter()
+                .chain(rest.iter().copied().map(StationActor::Room))
+                .collect(),
+        )
+        .unwrap();
+        (
+            actors,
+            SavedRoster {
+                head: head_actor,
+                rest,
+            },
+        )
+    })
 }
 
 #[test]
-fn the_roster_saves_in_the_legacy_head_and_rest_form() {
-    for (actors, legacy) in legacy_cases() {
-        let saved = toml::to_string(&actors).expect("saved");
-        assert_eq!(
-            saved,
-            toml::to_string(&legacy).expect("legacy"),
-            "{legacy:?}"
-        );
-        let restored: StationActors = toml::from_str(&saved).expect("restored");
-        assert_eq!(restored, actors, "{legacy:?}");
+fn the_roster_saves_its_payloads_in_the_head_and_rest_form() {
+    for (actors, roster) in saved_cases() {
+        let saved = toml::to_string(&actors).unwrap();
+        assert_eq!(saved, toml::to_string(&roster).unwrap(), "{roster:?}");
+        assert_eq!(restore(&actors), actors, "{roster:?}");
     }
 }
 
 #[test]
 fn a_restored_roster_continues_as_the_saved_one_would() {
-    for (actors, legacy) in legacy_cases() {
+    for (mut kept, roster) in saved_cases() {
         let mut restored: StationActors =
-            toml::from_str(&toml::to_string(&legacy).expect("legacy")).expect("restored");
-        let mut kept = actors;
-        for warning in [WarningHandoff::Waiting, WarningHandoff::Ready] {
-            let mut own_restored = Offers::default();
-            let mut own_kept = Offers::default();
-            let rules = Rules::default();
-            let restored_frame = restored.take_turns(
-                &start(warning),
-                &mut own_restored,
-                (|number| number, &rules),
+            toml::from_str(&toml::to_string(&roster).unwrap()).unwrap();
+        for _ in 0..2 {
+            assert_eq!(
+                advance(&mut restored, &start()),
+                advance(&mut kept, &start()),
+                "{roster:?}"
             );
-            let kept_frame =
-                kept.take_turns(&start(warning), &mut own_kept, (|number| number, &rules));
-            assert_eq!(restored_frame, kept_frame, "{legacy:?}");
-            assert_eq!(restored, kept, "{legacy:?}");
-            assert_eq!(own_restored.vents, own_kept.vents, "{legacy:?}");
+            assert_eq!(restored, kept, "{roster:?}");
         }
     }
 }
 
 #[test]
-fn a_legacy_roster_the_slots_cannot_hold_is_refused() {
-    let vents = |count: usize| vec![RoomActor::Vent; count];
+fn a_saved_roster_the_slots_cannot_hold_is_refused() {
+    let vents = |count: usize| vec![RoomActor::Vent(VENT); count];
     let refused = [
-        LegacyRoster {
-            head: Some(HeadActor::Overlay),
+        SavedRoster {
+            head: Some(HeadActor::Lights),
             rest: vents(STATION_SLOTS),
         },
-        LegacyRoster {
+        SavedRoster {
             head: None,
             rest: vents(STATION_SLOTS + 1),
         },
+        SavedRoster {
+            head: Some(HeadActor::Lights),
+            rest: vec![RoomActor::MountedVent(MOUNTED)],
+        },
+        SavedRoster {
+            head: Some(HeadActor::Warning {
+                state: WarningState::ready(),
+                last: ridley(),
+            }),
+            rest: Vec::new(),
+        },
     ];
-    for legacy in refused {
-        let saved = toml::to_string(&legacy).expect("legacy");
+    for roster in refused {
+        let saved = toml::to_string(&roster).unwrap();
         assert!(
             toml::from_str::<StationActors>(&saved).is_err(),
-            "{legacy:?}"
+            "{roster:?}"
         );
     }
     let admitted = [
-        LegacyRoster {
-            head: Some(HeadActor::Overlay),
+        SavedRoster {
+            head: Some(HeadActor::Lights),
             rest: vents(STATION_SLOTS - 1),
         },
-        LegacyRoster {
+        SavedRoster {
             head: None,
             rest: vents(STATION_SLOTS),
         },
     ];
-    for legacy in admitted {
-        let saved = toml::to_string(&legacy).expect("legacy");
-        let restored: StationActors = toml::from_str(&saved).expect("restored");
-        assert_eq!(restored.occupied().count(), STATION_SLOTS, "{legacy:?}");
+    for roster in admitted {
+        let saved = toml::to_string(&roster).unwrap();
+        let restored: StationActors = toml::from_str(&saved).unwrap();
+        assert_eq!(restored.occupied().count(), STATION_SLOTS, "{roster:?}");
     }
     for incompatible in [
         "head = \"Door\"\nrest = []\n",
         "rest = [\"Ridley\"]\n",
-        "head = \"Ridley\"\n",
+        "head = \"Ridley\"\nrest = []\n",
+        "head = \"Lights\"\n",
     ] {
         assert!(
             toml::from_str::<StationActors>(incompatible).is_err(),
             "{incompatible}"
         );
     }
+}
+
+#[test]
+fn incomplete_turn_inputs_leave_all_slots_untouched() {
+    let actors = StationActors::new(vec![
+        head(overlay()),
+        ordinary_door(),
+        StationActor::Room(RoomActor::MountedVent(MOUNTED)),
+    ])
+    .unwrap();
+    let before = actors.clone();
+    let content = content();
+    let mut inputs = inputs(&actors, None, &content, Stage::Escape);
+    inputs.view = None;
+    assert!(
+        take_population_turn(
+            (&actors, &SupplementaryActors::empty()),
+            (&start(), PopulationScope::Room),
+            inputs,
+            &Rules::default(),
+        )
+        .is_none()
+    );
+    assert_eq!(actors, before);
+}
+
+#[test]
+fn the_overlay_burst_changes_the_following_door_shake() {
+    let actors = StationActors::new(vec![head(overlay()), ordinary_door()]).unwrap();
+    let start = FrameStart {
+        progress: StationProgress {
+            stage: Stage::Escape,
+            ..CALM
+        },
+        ..start()
+    };
+    let rules = Rules::default();
+    let content = content();
+    let mut inputs = inputs(&actors, None, &content, Stage::Escape);
+    inputs.drawn = 0x100;
+    let run = |actors| {
+        take_population_turn(
+            (actors, &SupplementaryActors::empty()),
+            (&start, PopulationScope::Room),
+            inputs,
+            &rules,
+        )
+        .unwrap()
+    };
+    let opening = run(&actors);
+    assert_eq!(opening.station.random, 0);
+    assert_eq!(
+        opening.station.shake.map(|shake| shake.start.shake),
+        Some(rules.strong)
+    );
+    assert_eq!(opening.overlay.unwrap().burst, None);
+    let rumble = run(&opening.actors);
+    assert_eq!(
+        rumble.station.turns.first().and_then(|turn| turn.drew),
+        Some(0x100)
+    );
+    assert_eq!(rumble.station.random, 0x100);
+    assert_eq!(
+        rumble
+            .station
+            .shake
+            .map(|shake| (shake.by, shake.start.shake)),
+        Some((slot(1), rules.small))
+    );
+    assert!(rumble.overlay.unwrap().burst.is_some());
+}
+
+#[test]
+fn the_first_steam_touch_wins_in_slot_order() {
+    let actors = StationActors::new(vec![
+        StationActor::Room(RoomActor::Vent(VENT)),
+        ordinary_door(),
+        StationActor::Room(RoomActor::Vent(VENT)),
+    ])
+    .unwrap();
+    let start = FrameStart {
+        presence: HerPresence::InTheRoom,
+        ..start()
+    };
+    let content = content();
+    let mut inputs = inputs(&actors, None, &content, Stage::Calm);
+    inputs.contact = Some(Her {
+        position: PLACE,
+        body: Pair {
+            x: Wrapping(1),
+            y: Wrapping(1),
+        },
+        protection: 0,
+    });
+    let frame = take_population_turn(
+        (&actors, &SupplementaryActors::empty()),
+        (&start, PopulationScope::Room),
+        inputs,
+        &Rules::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        frame.station.hit.map(|hit| (hit.by, hit.worth)),
+        Some((slot(0), 0))
+    );
+    assert_eq!(
+        frame
+            .station
+            .steam_hit(&frame.actors)
+            .map(|hit| (hit.side, hit.push.get())),
+        Some((Side::Right, 5))
+    );
+    let later = frame.station.turns.get(2).unwrap();
+    assert!(later.vent.and_then(VentTurn::touch).is_some());
+    assert_eq!(later.hit, None);
+}
+
+#[test]
+fn mounted_vent_pictures_use_the_actual_slot_and_visits() {
+    let puff = Vent {
+        phase: VentPhase::Puffing(Puff::new(PuffFigure::FIRST, 3).unwrap()),
+        ..VENT
+    };
+    let outside = Vent {
+        position: Pair {
+            x: Wrapping(900),
+            ..PLACE
+        },
+        ..puff
+    };
+    let mut actors = StationActors::new(vec![
+        head(overlay()),
+        StationActor::Room(RoomActor::Vent(puff)),
+        StationActor::Room(RoomActor::MountedVent(MountedVent::new(outside))),
+        ordinary_door(),
+        StationActor::Room(RoomActor::MountedVent(MountedVent::new(puff))),
+    ])
+    .unwrap();
+    actors.mounted_vent_mut(slot(2)).unwrap().clock.shake = 1;
+    actors.mounted_vent_mut(slot(4)).unwrap().clock.shake = 2;
+    let mut frame = advance(&mut actors, &start());
+    let overlay = (frame.overlay.unwrap(), 0);
+    let view = (
+        PreScrollView(PLACE.into()),
+        DrawView(PLACE.into()),
+        ActorShake::Unasked,
+    );
+    let mut incomplete = frame.station.turns.clone();
+    incomplete.retain(|turn| turn.at != slot(4));
+    let duplicate = incomplete
+        .iter()
+        .find(|turn| turn.at == slot(2))
+        .unwrap()
+        .clone();
+    let mut duplicated = incomplete.clone();
+    duplicated.push(duplicate);
+    for invalid in [incomplete, duplicated] {
+        assert!(ActorPictures::resolve(&mut frame.actors, overlay, &invalid, view).is_none());
+        assert_eq!(frame.actors, actors);
+    }
+    let pictures =
+        ActorPictures::resolve(&mut actors, overlay, &frame.station.turns, view).unwrap();
+    let [(_, _, picture)] = pictures.vents.as_slice() else {
+        panic!("one visible mounted vent");
+    };
+    assert_eq!(picture.order, ShaftPictureOrder::Vent(slot(4)));
+    assert_eq!(picture.origin.x, 1);
+    assert_eq!(actors.mounted_vent_mut(slot(2)).unwrap().clock.count, 0);
+    assert_eq!(actors.mounted_vent_mut(slot(2)).unwrap().clock.shake, 1);
+    assert_eq!(actors.mounted_vent_mut(slot(4)).unwrap().clock.count, 1);
+    assert_eq!(actors.mounted_vent_mut(slot(4)).unwrap().clock.shake, 1);
 }

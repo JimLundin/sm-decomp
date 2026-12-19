@@ -179,7 +179,7 @@ fn piece(
 fn door_beside(actors: &StationActors) -> Option<Pair<Px>> {
     match actors.room_actors().next()? {
         RoomActor::Door(door) => door.position_beside_ridley(),
-        RoomActor::Vent => None,
+        RoomActor::Vent(_) | RoomActor::MountedVent(_) => None,
     }
 }
 
@@ -247,7 +247,7 @@ impl State {
         view: Position,
         (enemies, content): (&mut Enemies, &Content),
     ) -> Result<Option<OrdinaryActorDraws>, Fault> {
-        let (Some(art), Some(run)) = (content.ridley_picture.as_ref(), enemies.ridley.as_mut())
+        let (Some(art), Some(run)) = (content.ridley_picture.as_ref(), enemies.ridley.as_ref())
         else {
             return Ok(None);
         };
@@ -270,7 +270,12 @@ impl State {
             door: after,
             shaking: enemies.quake.remaining().0,
         };
-        let clock = &mut run.ridley.clock;
+        let clock = &mut enemies
+            .actors
+            .as_mut()
+            .and_then(StationActors::ridley_mut)
+            .ok_or(Fault::Actor(ActorFault::STATION_STATE))?
+            .clock;
         let shake = BodyShake {
             frames_left: u8::try_from(clock.shake)
                 .ok()

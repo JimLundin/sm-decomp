@@ -142,7 +142,12 @@ impl Vent {
         })
     }
 
-    fn run(&mut self, camera: Pair<Px>, her: Option<&Her>, rules: &Rules) -> Option<Hit> {
+    pub(crate) fn run(
+        &mut self,
+        camera: Pair<Px>,
+        her: Option<&Her>,
+        rules: &Rules,
+    ) -> Option<Hit> {
         if !self.in_view(camera) {
             return None;
         }

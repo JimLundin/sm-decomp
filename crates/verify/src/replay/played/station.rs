@@ -17,22 +17,27 @@ pub(crate) fn seed(
             .collect()
     };
     let vent_slots = super::steam::slots(wram)?.into_iter().map(usize::from);
+    let vents = super::steam::decode(wram)?;
     let ridley = ridley::seed(wram)?;
-    let head = match &ridley {
-        Some(_) => Some(HeadActor::Ridley),
-        None if ceres::shaft_overlay(wram)? => Some(HeadActor::Overlay),
+    let head = match ridley {
+        Some(ridley) => Some(HeadActor::Ridley(ridley)),
+        None if ceres::shaft_overlay(wram)? => Some(HeadActor::Lights),
         None => None,
     };
     let mut rest: Vec<_> = door_slots
         .into_iter()
         .zip(doors)
         .map(|(slot, door)| (slot, RoomActor::Door(door)))
-        .chain(vent_slots.map(|slot| (slot, RoomActor::Vent)))
+        .chain(
+            vent_slots
+                .zip(vents)
+                .map(|(slot, vent)| (slot, RoomActor::Vent(vent))),
+        )
         .collect();
     rest.sort_by_key(|&(slot, _)| slot);
     let roster = head
         .into_iter()
-        .map(StationActor::Head)
+        .map(|head| StationActor::Head(Box::new(head)))
         .chain(rest.into_iter().map(|(_, actor)| StationActor::Room(actor)))
         .collect();
     let actors = StationActors::new(roster).map_err(|reason| Outcome::Unsupported {
@@ -42,11 +47,8 @@ pub(crate) fn seed(
     Ok(played::station::State {
         supplementary: actors::SupplementaryActors::empty(),
         actors,
-        vents: super::steam::decode(wram)?,
         pad_and_cover: shaft::pad_and_cover(wram)?,
         escape_shaft: None,
-        ridley,
-        warning: None,
         stage,
     })
 }

@@ -75,7 +75,7 @@ impl State {
         frame: OrdinaryBodyFrame<'_>,
         content: &Content,
     ) -> Result<Option<BodyDraws>, Fault> {
-        let fight = self.station.stage == Stage::Calm && self.station.ridley.is_some();
+        let fight = self.station.stage == Stage::Calm && self.station.actors.ridley().is_some();
         let shaft = shaft_draws_ordinary_body(frame.shaft_picture);
         if !fight && !shaft {
             return Ok(None);

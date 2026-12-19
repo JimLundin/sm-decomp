@@ -183,11 +183,8 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
                     .collect(),
             )
             .unwrap(),
-            vents: Vec::new(),
             pad_and_cover: crate::production::shaft::GONE,
             escape_shaft: None,
-            ridley: None,
-            warning: None,
             stage: Stage::Calm,
         },
         quake: effects::quake::State {
@@ -848,11 +845,8 @@ pub(super) fn set_station_head(
     head: actors::population::roster::HeadActor,
 ) {
     use actors::population::roster::StationActor;
-    let rest = actors.occupied().filter_map(|(_, actor)| match actor {
-        StationActor::Head(_) => None,
-        StationActor::Room(_) => Some(*actor),
-    });
-    let roster = core::iter::once(StationActor::Head(head))
+    let rest = actors.room_actors().copied().map(StationActor::Room);
+    let roster = core::iter::once(StationActor::Head(Box::new(head)))
         .chain(rest)
         .collect();
     actors.replace(roster).unwrap();
@@ -1110,7 +1104,7 @@ fn room_loading_uses_ceres_defeat_before_placing_actors_or_haze() {
     let placed = load(Area::Ceres, HazePlacement::Place, Some(ridley), &progress);
     assert_eq!(placed.passage.room.entry.haze, Haze::Ordinary);
     assert_eq!(placed.station.stage, Stage::Calm);
-    assert!(placed.station.ridley.is_some());
+    assert!(placed.station.actors.last_ridley().is_some());
 
     let escaping = load(Area::Ceres, HazePlacement::Place, None, &progress);
     assert_eq!(escaping.passage.room.entry.haze, Haze::Ordinary);
@@ -1120,7 +1114,7 @@ fn room_loading_uses_ceres_defeat_before_placing_actors_or_haze() {
     defeated.defeated[Area::Ceres][BossKind::MainBoss] = true;
     let cleared = load(Area::Ceres, HazePlacement::Place, Some(ridley), &defeated);
     assert_eq!(cleared.passage.room.entry.haze, Haze::Red);
-    assert!(cleared.station.ridley.is_none());
+    assert!(cleared.station.actors.last_ridley().is_none());
 
     let elsewhere = load(Area::Brinstar, HazePlacement::None, None, &defeated);
     assert_eq!(elsewhere.passage.room.area, Area::Brinstar);

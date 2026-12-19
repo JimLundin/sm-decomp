@@ -1,11 +1,11 @@
 use enum_map::EnumMap;
-use render::{ActorOwner, ColourOwner, SeenColours};
+use render::{ColourOwner, SeenColours};
 use shared_random::{RandomSequence, advance_random};
 use sound::MusicRequest;
 use types::{Pair, Px, Side};
 
 use crate::bosses::ridley::{CeresRidley, RidleyPlacing};
-use crate::colour::ColourRun;
+use crate::colour::{ColourRun, PaletteOwners};
 use crate::door::{CeresDoor, DoorKind};
 use crate::population::exchange::{ActorFamily, Population, PopulationEntry, PopulationReply};
 use crate::population::roster::{
@@ -30,49 +30,22 @@ pub struct RidleyRoomColours {
     pub his_door: SeenColours,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
-pub struct PaletteOwners {
-    pub doors: ActorOwner,
-    pub his_door: ActorOwner,
-    pub baby: ActorOwner,
-    pub ridley: ActorOwner,
-    pub ridley_species: ActorOwner,
-    pub flyby: ActorOwner,
-    pub wall_tiles: ActorOwner,
-}
-
-impl PaletteOwners {
-    #[must_use]
-    pub const fn of(self, door_owner: DoorOwner) -> ColourOwner {
-        ColourOwner::Actor(match door_owner {
-            DoorOwner::Doors => self.doors,
-            DoorOwner::HisDoor => self.his_door,
-        })
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum PlacedActor {
-    Door(CeresDoor),
-    Vent(Vent),
-    MountedVent(MountedVent),
-    Overlay(OverlayPlacement),
-    Ridley(Box<RidleyPlacing>),
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PopulationPlacement {
     pub actors: StationActors,
     pub supplementary: SupplementaryActors,
-    pub placed: Vec<PlacedActor>,
     pub station: StationProgress,
+    pub ridley: Option<RidleyPlacing>,
+    pub shaft_placement: Option<OverlayPlacement>,
 }
 
 struct Placing {
     station: StationProgress,
     random: RandomSequence,
     draws: u16,
-    placed: Vec<PlacedActor>,
+    roster: Vec<StationActor>,
+    ridley: Option<RidleyPlacing>,
+    shaft_placement: Option<OverlayPlacement>,
     colours: Vec<ColourRun>,
     music: Vec<MusicRequest>,
 }
@@ -89,24 +62,21 @@ pub fn answer_population(
             number: population.random,
         },
         draws: 0,
-        placed: Vec::new(),
+        roster: Vec::new(),
+        ridley: None,
+        shaft_placement: None,
         colours: Vec::new(),
         music: Vec::new(),
     };
     for &entry in &population.entries {
         placing.place(entry, sets)?;
     }
-    let roster = placing
-        .placed
-        .iter()
-        .map(PlacedActor::station_actor)
-        .collect();
-    let actors = StationActors::new(roster).ok()?;
     let placement = PopulationPlacement {
-        actors,
+        actors: StationActors::new(placing.roster).ok()?,
         supplementary: SupplementaryActors::admit(population)?,
-        placed: placing.placed,
         station: placing.station,
+        ridley: placing.ridley,
+        shaft_placement: placing.shaft_placement,
     };
     let reply = PopulationReply {
         colours: placing.colours,
@@ -114,17 +84,6 @@ pub fn answer_population(
         music: placing.music,
     };
     Some((placement, reply))
-}
-
-impl PlacedActor {
-    const fn station_actor(&self) -> StationActor {
-        match self {
-            Self::Door(door) => StationActor::Room(RoomActor::Door(*door)),
-            Self::Vent(_) | Self::MountedVent(_) => StationActor::Room(RoomActor::Vent),
-            Self::Overlay(_) => StationActor::Head(HeadActor::Overlay),
-            Self::Ridley(_) => StationActor::Head(HeadActor::Ridley),
-        }
-    }
 }
 
 impl Placing {
@@ -137,9 +96,7 @@ impl Placing {
             ActorFamily::ShaftDoor => door(DoorKind::ShaftDoor, Side::Left),
             ActorFamily::GetawayWall(side) => door(DoorKind::GetawayWall, side),
             ActorFamily::ShaftOverlay => {
-                let overlay = place_shaft_overlay(self.station.stage, place);
-                self.lay_door_colours(overlay.door_colours, sets);
-                self.placed.push(PlacedActor::Overlay(overlay));
+                self.shaft(place, sets);
                 return Some(());
             }
             ActorFamily::Vent(mount) => return self.vent(mount, place),
@@ -149,9 +106,22 @@ impl Placing {
             }
             ActorFamily::Shutter | ActorFamily::Other { .. } => return Some(()),
         };
-        self.placed.push(PlacedActor::Door(placement.door));
+        self.roster
+            .push(StationActor::Room(RoomActor::Door(placement.door)));
         self.lay_door_colours(placement.colours, sets);
         Some(())
+    }
+
+    fn shaft(&mut self, place: Pair<Px>, sets: &PopulationColourSets) {
+        let overlay = place_shaft_overlay(self.station.stage, place);
+        self.lay_door_colours(overlay.door_colours, sets);
+        let head = if self.station.stage == Stage::Escape {
+            HeadActor::Overlay(overlay.overlay)
+        } else {
+            HeadActor::Lights
+        };
+        self.shaft_placement = Some(overlay);
+        self.roster.push(StationActor::Head(Box::new(head)));
     }
 
     fn lay(&mut self, over: ColourOwner, colours: &SeenColours) {
@@ -172,25 +142,25 @@ impl Placing {
 
     fn vent(&mut self, mount: VentMount, place: Pair<Px>) -> Option<()> {
         let actor = match mount {
-            VentMount::Facing(facing) => PlacedActor::Vent(Vent::place(facing, place, self.draw())),
+            VentMount::Facing(facing) => RoomActor::Vent(Vent::place(facing, place, self.draw())),
             VentMount::ShaftLeft => self.mounted(VentFacing::Left, place)?,
             VentMount::ShaftRight => self.mounted(VentFacing::Right, place)?,
         };
-        self.placed.push(actor);
+        self.roster.push(StationActor::Room(actor));
         Some(())
     }
 
     fn mounted_vent_supported(&self) -> bool {
         self.station.stage == Stage::Escape
-            && matches!(self.placed.first(), Some(PlacedActor::Overlay(_)))
+            && matches!(self.roster.first(), Some(StationActor::Head(head)) if matches!(**head, HeadActor::Overlay(_)))
     }
 
-    fn mounted(&mut self, facing: VentFacing, place: Pair<Px>) -> Option<PlacedActor> {
+    fn mounted(&mut self, facing: VentFacing, place: Pair<Px>) -> Option<RoomActor> {
         if !self.mounted_vent_supported() {
             return None;
         }
         let vent = Vent::place(facing, place, self.draw());
-        Some(PlacedActor::MountedVent(MountedVent::new(vent)))
+        Some(RoomActor::MountedVent(MountedVent::new(vent)))
     }
 
     fn ridley(&mut self, sets: &PopulationColourSets) {
@@ -203,6 +173,10 @@ impl Placing {
         self.lay(ColourOwner::Actor(owners.baby), &sets.ridley_room.baby);
         self.lay(owners.of(DoorOwner::HisDoor), &sets.ridley_room.his_door);
         self.lay(owners.of(DoorOwner::Doors), &SeenColours::BLACK);
-        self.placed.push(PlacedActor::Ridley(Box::new(placing)));
+        self.roster
+            .push(StationActor::Head(Box::new(HeadActor::Ridley(
+                placing.ridley,
+            ))));
+        self.ridley = Some(placing);
     }
 }

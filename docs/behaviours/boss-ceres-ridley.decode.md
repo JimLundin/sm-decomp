@@ -2071,11 +2071,11 @@ draw is in the frame. `05E5` at cut 6 is the drawn number `CDA7`, not the frame'
   filling a free slot from appending to the dense tail. A partial room-clear or placement
   cut is evidence of the underlying load sequence. The contract gives the cleared and
   placed populations at the load boundary.
-- **The turns handed in.** The station runs the doors' turns itself and is handed every other
-  actor's result (`RidleyTurn`, `WarningTurn`, `OverlayTurn`, `VentTurn`), because those turns read
-  nothing another actor leaves. Over rows 0005 to 0011 the overlay's bursts and the vents'
-  placing are the only frames where the number takes more than one step, and Ridley and the
-  warning never draw.
+- **The ordered turns.** The station runs the doors, vents and overlay from their slots.
+  The played adapter supplies the supported Ridley or warning result. Each `ActorTurn`
+  updates the values read by later doors. Over rows 0005 to 0011 the overlay's bursts
+  and the vents' placing are the only frames where the number takes more than one step.
+  Ridley and the warning never draw.
 - **Walls and her motion.** The original's walls never block her (Header), and the station's
   answer leaves them out (`SolidAsTheFrameBegan`, `S-solid-walls`), so a wall in `Placed` (the
   frame after his coast ends, `chain-any-0006-E0B5` cut 1158) is not among the boxes `WithDoors`

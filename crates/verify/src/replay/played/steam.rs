@@ -107,14 +107,7 @@ fn puff_figure(figure: u16, first_figure: u16) -> Option<PuffFigure> {
 }
 
 pub(crate) fn station(station: &game::production::played::station::State) -> Observation {
-    state(
-        station.vents.iter().chain(
-            station
-                .escape_shaft
-                .iter()
-                .flat_map(|shaft| shaft.vents.iter().map(|vent| &vent.vent)),
-        ),
-    )
+    state(station.actors.vents())
 }
 
 pub(crate) fn state<'a>(vents: impl Iterator<Item = &'a Vent>) -> Observation {

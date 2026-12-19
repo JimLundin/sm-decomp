@@ -79,8 +79,11 @@ name = "ceres-double-run"
 rule = "boss-ceres-ridley/Waiting"
 responsibility = "played"
 file = "crates/game/src/production/played/station.rs"
-before = "        let population = take_population_turn(\n            (&mut actors, &station.supplementary),\n            (&start, scope),\n            &mut turns,\n            (|_| drawn, &rules.ceres),\n        );"
-after = "        let _ = take_population_turn(\n            (&mut actors, &station.supplementary),\n            (&start, scope),\n            &mut turns,\n            (|_| drawn, &rules.ceres),\n        );\n        let population = take_population_turn(\n            (&mut actors, &station.supplementary),\n            (&start, scope),\n            &mut turns,\n            (|_| drawn, &rules.ceres),\n        );"
+before = "        let frame = &population.station;"
+after = '''        let population = take_population_turn(
+            (&population.actors, &station.supplementary), (&start, scope), inputs, &rules.ceres,
+        ).ok_or(Fault::Actor(ActorFault::STATION_STATE))?;
+        let frame = &population.station;'''
 case = "chain-any-0003-DFD7/0-41"
 
 [[fault]]
@@ -528,9 +531,9 @@ name = "played-beacon-reads-the-count-after-the-frame"
 rule = "boss-ceres-ridley/BeaconCycles"
 responsibility = "played"
 file = "crates/game/src/production/played/shaft.rs"
-before = """let lights = shaft::lights(
+before = """shaft::light_inputs(
             clock.finished_frames,"""
-after = """let lights = shaft::lights(
+after = """shaft::light_inputs(
             clock.finished_frames.wrapping_add(1),"""
 case = "chain-any-0001-DF45/0-41"
 
@@ -638,7 +641,7 @@ name = "played-baby-glow-skipped"
 responsibility = "played"
 file = "crates/game/src/production/played/station.rs"
 before = "for shown in frame.colours() {"
-after = "for shown in frame.colours() {\n        if matches!(shown, ShownColours::Ridley(actors::population::roster::RidleyColours::Baby, _)) { continue; }"
+after = "for shown in frame.colours() {\n        if matches!(shown, ShownColours::Ridley(actors::bosses::ridley::colours::RidleyColours::Baby, _)) { continue; }"
 case = "chain-any-0006-E0B5/0-300"
 
 [[fault]]
@@ -778,7 +781,7 @@ rule = "boss-ceres-ridley/EyeFadesIn"
 responsibility = "played"
 file = "crates/game/src/production/played/station.rs"
 before = "for shown in frame.colours() {"
-after = "for shown in frame.colours() {\n        if matches!(shown, ShownColours::Ridley(actors::population::roster::RidleyColours::Eye, _)) { continue; }"
+after = "for shown in frame.colours() {\n        if matches!(shown, ShownColours::Ridley(actors::bosses::ridley::colours::RidleyColours::Eye, _)) { continue; }"
 case = "chain-any-0006-E0B5/0-538"
 
 [[fault]]
@@ -871,7 +874,7 @@ file = "crates/game/src/production/played/hud.rs"
 before = "start: countdown_start,"
 after = """start: if countdown_start.is_none()
                 && state.hud.countdown == hud::Countdown::Dormant
-                && state.station.warning.is_some_and(|warning|
+                && state.station.actors.warning().is_some_and(|warning|
                     warning.phase == actors::warning::state::WarningPhase::Escape)
             {
                 hud::StartTime::new(1, 0)
@@ -1225,8 +1228,8 @@ name = "played-steam-contact-disabled"
 rule = "boss-ceres-ridley/PuffTouches"
 responsibility = "played"
 file = "crates/game/src/production/played/station.rs"
-before = "actors::vent::run_vents(vent, camera, her, &self.rules.ceres)"
-after = "actors::vent::run_vents(vent, camera, her.filter(|_| false), &self.rules.ceres)"
+before = "            contact: running.contact,"
+after = "            contact: None,"
 case = "chain-any-0009-DFD7/0-199"
 
 [[fault]]
@@ -1545,9 +1548,15 @@ case = "chain-any-0006-E0B5/0-3149"
 name = "retreat-wall-placement-withheld"
 rule = "boss-ceres-ridley/GetawayBackdrop"
 responsibility = "played"
-file = "crates/game/src/production/played/ridley.rs"
-before = "        walls: run.backdrop.as_ref().map(station::placed_walls),"
-after = "        walls: None,"
+file = "crates/game/src/production/played/station.rs"
+before = "        let frame = &population.station;"
+after = '''        let mut population = population;
+        if population.station.goal.is_some() {
+            let keep = population.actors.occupied().count() - 2;
+            let prior = population.actors.occupied().take(keep).map(|(_, actor)| actor.clone()).collect();
+            population.actors.replace(prior).unwrap();
+        }
+        let frame = &population.station;'''
 case = "chain-any-0006-E0B5/0-3149"
 
 [[fault]]
@@ -2273,8 +2282,16 @@ case = "chain-any-0010-DF8D/0-518"
 name = "played-return-retains-ridley-slot"
 responsibility = "played"
 file = "crates/game/src/production/played/station.rs"
-before = "            self.ridley = placed.ridley.map(|placing| placing.ridley);"
-after = "            self.ridley = placed.ridley.map(|placing| placing.ridley).or(self.ridley.take());"
+before = "            self.actors = placed.actors;"
+after = '''            if let Some(last) = self.actors.last_ridley().copied() {
+                use actors::population::roster::{HeadActor, StationActor};
+                let old = StationActor::Head(Box::new(HeadActor::Ridley(last)));
+                self.actors.replace(core::iter::once(old)
+                    .chain(placed.actors.room_actors().copied().map(StationActor::Room)).collect())
+                    .unwrap();
+            } else {
+                self.actors = placed.actors;
+            }'''
 case = "chain-any-0006-E0B5/1270-2855"
 
 [[fault]]
@@ -2460,29 +2477,45 @@ case = "chain-any-0006-E0B5/0-3149"
 name = "shaft-overlay-turn-clock-stalls"
 rule = "enemy-interactions/ActorShake"
 responsibility = "shaft-picture"
-file = "crates/game/src/production/played/shaft.rs"
-before = """        Ok(turn_shaft_overlay(
-            &mut self.overlay,
-            inputs,
-            || drawn,
-            &rules.ceres,
-        ))"""
-after = """        let prior = self.overlay.clock;
-        let turn = turn_shaft_overlay(&mut self.overlay, inputs, || drawn, &rules.ceres);
-        self.overlay.clock = prior;
-        Ok(turn)"""
+file = "crates/game/src/production/played/station.rs"
+before = "        let frame = &population.station;"
+after = '''        let mut population = population;
+        if let (Some(before), Some(overlay)) = (station.actors.overlay(), population.actors.overlay_mut()) {
+            overlay.clock = before.clock;
+        }
+        let frame = &population.station;'''
 case = "enemy-interactions/shaft-actor-picture"
 
 [[fault]]
 name = "shaft-mounted-vent-participation-skipped"
 rule = "boss-ceres-ridley/MountedVentParticipation"
 responsibility = "shaft-picture"
-file = "crates/game/src/production/played/shaft.rs"
-before = "Some(vent.run((camera, view), her, &rules.ceres))"
-after = """let prior = vent.clock;
-        let turn = vent.run((camera, view), her, &rules.ceres);
-        vent.clock = prior;
-        Some(turn)"""
+file = "crates/game/src/production/played/station.rs"
+before = "        let frame = &population.station;"
+after = '''        let mut population = population;
+        for (slot, before) in station.actors.mounted_vents() {
+            if let Some(vent) = population.actors.mounted_vent_mut(slot)
+                && vent.clock != before.clock {
+                vent.clock = before.clock;
+                break;
+            }
+        }
+        let frame = &population.station;'''
+case = "enemy-interactions/shaft-actor-picture"
+
+[[fault]]
+name = "shaft-mounted-vent-placement-shifted"
+rule = "boss-ceres-ridley/MountedVentParticipation"
+responsibility = "shaft-picture"
+file = "crates/game/src/production/played/station.rs"
+before = "            self.actors = placed.actors;"
+after = """            self.actors = placed.actors;
+            let first = self.actors.mounted_vents().next().map(|(at, _)| at);
+            if let Some(slot) = first {
+                let mut shifted: Vec<_> = self.actors.occupied().map(|(_, actor)| actor.clone()).collect();
+                shifted[slot.index()..].rotate_right(1);
+                self.actors.replace(shifted).unwrap();
+            }"""
 case = "enemy-interactions/shaft-actor-picture"
 
 [[fault]]

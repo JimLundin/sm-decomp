@@ -36,7 +36,7 @@ pub(crate) fn expected(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
 }
 
 pub(crate) fn actual(station: &played::station::State) -> Vec<Observation> {
-    let Some(ridley) = station.ridley.as_ref() else {
+    let Some(ridley) = station.actors.last_ridley() else {
         return ridley::observations(None);
     };
     let tail = ridley::modelled_tail_segments(ridley);

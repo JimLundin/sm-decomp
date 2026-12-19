@@ -1,8 +1,9 @@
 use super::at_station;
 use crate::replay::played::{Run, rows};
 use crate::replay::{ceres, result::Outcome, ridley_warning_native};
+use actors::bosses::ridley::CeresRidley;
+use actors::bosses::ridley::outcome::RidleyOutcome;
 use actors::population::roster::{HeadActor, RoomActor, StationActor, StationActors};
-use actors::slots::Slot;
 use game::production::played::Outputs;
 
 #[test]
@@ -76,7 +77,7 @@ fn mounted_vent_offers(
     use actors::vent::MountedVentParticipation::Ran;
 
     let station = &run.view()?.state.station;
-    let shaft = station.escape_shaft.as_ref().unwrap();
+    assert!(station.escape_shaft.is_some());
     let actual = outputs
         .station
         .actor_pass
@@ -87,11 +88,17 @@ fn mounted_vent_offers(
             Some((turn.at.index(), matches!(participation, Ran { .. })))
         });
     let native = crate::replay::played::steam::slots(&turn.current.wram)?;
-    assert_eq!(native.len(), shaft.vents.len());
+    assert_eq!(native.len(), station.actors.mounted_vents().count());
     let expected = native
         .into_iter()
-        .zip(&shaft.vents)
-        .map(|(slot, vent)| {
+        .zip(station.actors.mounted_vents())
+        .map(|(slot, (at, vent))| {
+            assert_eq!(
+                usize::from(slot),
+                at.index(),
+                "mounted slot at cut {}",
+                turn.cut
+            );
             let clock = ENEMY_DATA.word(ENEMY_FRAME_COUNTER, slot).map_err(|_| {
                 crate::replay::data_failure(Some(turn.cut), "mounted vent clock slot")
             })?;
@@ -137,8 +144,10 @@ fn carry(
 
 fn roster_turn(run: &mut Run<'_>, turn: rows::Turn<'_>) -> Result<Outputs, Outcome> {
     let restored = match turn.cut {
-        239..=241 => Some(run.restore_room(turn.cut.saturating_sub(1))?),
-        _ => restore_roster(run, turn.cut),
+        184 | 239..=241 | 247 | 1157 | 1158 | 1270 | 1271 => {
+            Some(run.restore_room(turn.cut.saturating_sub(1))?)
+        }
+        _ => None,
     };
     let direct = turn.advance(run)?;
     if let Some(mut restored) = restored {
@@ -214,28 +223,6 @@ fn check_shutter(run: &Run<'_>, output: &Outputs, cut: u64) -> Result<(), Outcom
     Ok(())
 }
 
-fn restore_roster<'c>(run: &Run<'c>, cut: u64) -> Option<Run<'c>> {
-    if !matches!(cut, 1158 | 1271) {
-        return None;
-    }
-    let actors = &run.view().unwrap().state.station.actors;
-    let head = match actors.get(Slot::FIRST) {
-        Some(StationActor::Head(head)) => Some(*head),
-        Some(StationActor::Room(_)) | None => None,
-    };
-    let rest = actors
-        .occupied()
-        .filter_map(|(_, actor)| match actor {
-            StationActor::Room(room_actor) => Some(*room_actor),
-            StationActor::Head(_) => None,
-        })
-        .collect();
-    let bytes = canonical::try_to_bytes(&LegacyRoster { head, rest }).unwrap();
-    let mut restored = run.clone();
-    restored.edit_room(|(state, ..)| state.station.actors = canonical::from_bytes(&bytes).unwrap());
-    Some(restored)
-}
-
 fn room_population(
     actors: &StationActors,
     turn: rows::Turn<'_>,
@@ -252,25 +239,29 @@ fn room_population(
     expected.extend(
         crate::replay::played::steam::slots(wram)?
             .into_iter()
-            .map(|slot| (slot, RoomActor::Vent)),
+            .zip(crate::replay::played::steam::decode(wram)?)
+            .map(|(slot, vent)| (slot, RoomActor::Vent(vent))),
     );
     expected.sort_by_key(|(slot, _)| *slot);
-    let head = if crate::replay::ridley::seed(wram)?.is_some() {
-        Some(HeadActor::Ridley)
+    let head = if let Some(ridley) = crate::replay::ridley::seed(wram)? {
+        Some(HeadActor::Ridley(ridley))
     } else if ceres::shaft_overlay(wram)? {
-        Some(HeadActor::Overlay)
+        Some(HeadActor::Lights)
     } else {
         None
     };
-    let expected = head.into_iter().map(StationActor::Head).chain(
-        expected
-            .into_iter()
-            .map(|(_, occupant)| StationActor::Room(occupant)),
-    );
+    let expected = head
+        .into_iter()
+        .map(|actor| (0, StationActor::Head(Box::new(actor))))
+        .chain(
+            expected
+                .into_iter()
+                .map(|(slot, occupant)| (usize::from(slot), StationActor::Room(occupant))),
+        );
     if !actors
         .occupied()
-        .map(|(slot, actor)| (slot.index(), *actor))
-        .eq(expected.enumerate())
+        .map(|(slot, actor)| (slot.index(), actor.clone()))
+        .eq(expected)
     {
         return Err(Outcome::Difference {
             cut: turn.cut,
@@ -304,15 +295,15 @@ fn warning_changes_head(
 ) -> Result<(), Outcome> {
     let native = ridley_warning_native::state(turn.current)?;
     let station = &run.view().unwrap().state.station;
-    let first = station.actors.get(Slot::FIRST);
+    let first = station.actors.head();
     let agrees = match native.phase {
         ridley_warning_native::Phase::Ready => {
-            first == Some(&StationActor::Head(HeadActor::Ridley))
-                && station.ridley_warning_ready()
+            matches!(first, Some(HeadActor::Ridley(ridley)) if ridley.phase.warning_ready())
                 && outputs.station.warning.is_none()
         }
         ridley_warning_native::Phase::Art(_) => {
-            first == Some(&StationActor::Head(HeadActor::Warning))
+            matches!(first, Some(HeadActor::Warning { last, .. }) if last.phase.warning_ready())
+                && station.actors.ridley().is_none()
                 && outputs.station.warning.is_some()
         }
         ridley_warning_native::Phase::Heading(_)
@@ -330,35 +321,57 @@ fn warning_changes_head(
     }
 }
 
+fn test_vent(number: u16) -> RoomActor {
+    use actors::vent::{Vent, puff::VentFacing};
+    use core::num::Wrapping;
+    let position = types::Pair {
+        x: Wrapping(number),
+        y: Wrapping(0),
+    };
+    RoomActor::Vent(Vent::place(VentFacing::Down, position, number))
+}
+
 #[derive(serde::Serialize)]
-struct LegacyRoster {
+struct SavedRoster {
     head: Option<HeadActor>,
     rest: Vec<RoomActor>,
 }
 
 #[test]
-fn dense_station_rosters_keep_the_legacy_checkpoint_bytes() {
+fn dense_station_rosters_round_trip_with_the_occupants_in_slot_order() {
+    let mut ridley = CeresRidley::place(RidleyOutcome::Undefeated)
+        .unwrap()
+        .ridley;
+    ridley.phase = actors::bosses::ridley::phase::RidleyPhase::Getaway(
+        actors::bosses::ridley::getaway::progress::GetawayState::WarningReady,
+    );
     for (head, ordinary) in [
         (None, 0),
         (None, 32),
-        (Some(HeadActor::Overlay), 31),
-        (Some(HeadActor::Ridley), 2),
-        (Some(HeadActor::Warning), 2),
+        (Some(HeadActor::Lights), 31),
+        (Some(HeadActor::Ridley(ridley)), 2),
+        (
+            Some(HeadActor::Warning {
+                state: actors::warning::state::WarningState::ready(),
+                last: ridley,
+            }),
+            2,
+        ),
     ] {
-        let roster = LegacyRoster {
+        let roster = SavedRoster {
             head,
-            rest: vec![RoomActor::Vent; ordinary],
+            rest: (0..ordinary).map(test_vent).collect(),
         };
         let bytes = canonical::try_to_bytes(&roster).unwrap();
         let restored: StationActors = canonical::from_bytes(&bytes).unwrap();
         let expected = head
-            .map(StationActor::Head)
+            .map(|head| StationActor::Head(Box::new(head)))
             .into_iter()
             .chain(roster.rest.into_iter().map(StationActor::Room));
         assert!(
             restored
                 .occupied()
-                .map(|(slot, actor)| (slot.index(), *actor))
+                .map(|(slot, actor)| (slot.index(), actor.clone()))
                 .eq(expected.enumerate())
         );
         assert_eq!(canonical::try_to_bytes(&restored).unwrap(), bytes);
@@ -366,18 +379,18 @@ fn dense_station_rosters_keep_the_legacy_checkpoint_bytes() {
 }
 
 #[test]
-fn invalid_legacy_station_checkpoints_are_refused() {
-    for (head, ordinary) in [(None, 33), (Some(HeadActor::Overlay), 32)] {
-        let oversized = canonical::try_to_bytes(&LegacyRoster {
+fn invalid_station_checkpoints_are_refused() {
+    for (head, ordinary) in [(None, 33), (Some(HeadActor::Lights), 32)] {
+        let oversized = canonical::try_to_bytes(&SavedRoster {
             head,
-            rest: vec![RoomActor::Vent; ordinary],
+            rest: (0..ordinary).map(test_vent).collect(),
         })
         .unwrap();
         assert!(canonical::from_bytes::<StationActors>(&oversized).is_err());
     }
 
-    let mut malformed = canonical::try_to_bytes(&LegacyRoster {
-        head: Some(HeadActor::Ridley),
+    let mut malformed = canonical::try_to_bytes(&SavedRoster {
+        head: Some(HeadActor::Lights),
         rest: Vec::new(),
     })
     .unwrap();

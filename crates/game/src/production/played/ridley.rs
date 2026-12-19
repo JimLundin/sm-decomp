@@ -4,7 +4,7 @@ use actors::ColourRun;
 use actors::bosses::ridley::flight::Fight;
 use actors::bosses::ridley::phase::RidleyPhase;
 use actors::bosses::ridley::{CeresRidley, RidleyRun};
-use actors::population::roster::{FlybyRequests, RidleyTurn};
+use actors::population::roster::FlybyRequests;
 use render::Palettes;
 
 pub(super) fn run(
@@ -46,21 +46,6 @@ pub(super) fn run(
         return Err(Fault::Actor(ActorFault::RIDLEY_GIVES_UP));
     }
     Ok(run)
-}
-
-pub(super) fn turn(run: &RidleyRun, content: &Content) -> RidleyTurn {
-    RidleyTurn {
-        shake: run.shake,
-        touch: run.hit,
-        stage: run.getaway.and_then(|getaway| getaway.stage),
-        walls: run.backdrop.as_ref().map(station::placed_walls),
-        colours: run.colour_runs(&content.ridley, content.ceres_colours.owners),
-        flyby: run.getaway.map(|getaway| FlybyRequests {
-            push: getaway.push,
-            shake: getaway.quake,
-            body_colours: getaway.view.colour_update(),
-        }),
-    }
 }
 
 pub(super) fn show(

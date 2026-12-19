@@ -219,9 +219,7 @@ fn compare(
         };
     }
 
-    if let (Some(left), Some(right)) = (&left.station.escape_shaft, &right.station.escape_shaft) {
-        fields!("state.station.escape_shaft", left, right; overlay.clock.shake, overlay.clock.count, vents, effects);
-    }
+    fields!("state.station", left.station, right.station; actors, escape_shaft);
     fields!("state", left, right; samus.movement.jump_held, samus.last_draw_jump);
     fields!("state", left, right;
         samus, health, hud, camera, exposure, passage, station, quake,
@@ -264,15 +262,15 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
         let prior = if cut > 224 {
             Some((
                 Box::new(run.view()?.video.clone()),
-                run.view()?.state.station.escape_shaft.clone(),
+                run.view()?.state.station.clone(),
             ))
         } else {
             None
         };
         turn.fields(&mut run)?;
-        if let Some((video, shaft)) = prior {
+        if let Some((video, station)) = prior {
             let selected = Selection::at(&witnesses, &turn)?;
-            check_hall_publication((&video, shaft.as_ref()), &run, cut, selected.writer)?;
+            check_hall_publication((&video, &station), &run, cut, selected.writer)?;
             let retained = usize::from(witnesses.shaft()?.locked_prefix);
             let (physical, _) = picture((run.view()?.video, &video), &turn, &selected, retained)?;
             checked_pictures = checked_pictures.saturating_add(physical.len());

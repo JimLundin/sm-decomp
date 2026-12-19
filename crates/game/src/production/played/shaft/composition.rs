@@ -152,25 +152,17 @@ impl State {
             x: frame.view.x.pixel(),
             y: frame.view.y.pixel(),
         };
-        let vent_turns = enemies
-            .frame
-            .iter()
-            .flat_map(|frame| &frame.turns)
-            .filter_map(|turn| {
-                turn.vent
-                    .and_then(actors::vent::VentTurn::mounted)
-                    .map(|result| (turn.at, result.participation()))
-            });
         let actors = ActorPictures::resolve(
-            (&mut shaft.overlay, &mut shaft.vents),
+            enemies.actors.as_mut().ok_or(Fault::Escape)?,
             (turn, art.overlay_radius),
-            vent_turns,
+            &enemies.frame.as_ref().ok_or(Fault::Escape)?.turns,
             (
                 PreScrollView(self.vent_camera().into()),
                 DrawView(view.into()),
                 frame.refresh,
             ),
-        );
+        )
+        .ok_or(Fault::Escape)?;
         let stationary = shaft.effect_pictures(effects, view, frame.shake)?;
         let dust = preparation
             .visit(ShaftPictureOrder::Dust, || {

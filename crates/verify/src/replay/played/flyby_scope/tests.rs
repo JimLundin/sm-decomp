@@ -35,7 +35,7 @@ fn flyby_restores_both_native_paths_through_the_warning_handoff() {
         let settled = run.view().unwrap().state.clone();
         let settled_drawing = run.drawing.retained().unwrap();
         assert_eq!(
-            settled.station.ridley.unwrap().phase,
+            settled.station.actors.last_ridley().unwrap().phase,
             actors::bosses::ridley::phase::RidleyPhase::Getaway(GetawayState::WarningReady)
         );
         for cut in [1157, 1170, 1261, 1262, 1269, 1270] {

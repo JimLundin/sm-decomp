@@ -127,9 +127,9 @@ pub(crate) fn actual(own: &played::State, run: Option<&RidleyRun>) -> Vec<Observ
     fields
 }
 
-const fn backdrop(own: &played::State, run: Option<&RidleyRun>) -> bool {
+fn backdrop(own: &played::State, run: Option<&RidleyRun>) -> bool {
     let Some(run) = run else {
-        return matches!(own.station.ridley, Some(ridley) if matches!(ridley.phase, RidleyPhase::Getaway(_)));
+        return matches!(own.station.actors.last_ridley(), Some(ridley) if matches!(ridley.phase, RidleyPhase::Getaway(_)));
     };
     run.backdrop.is_some()
 }

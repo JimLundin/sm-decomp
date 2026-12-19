@@ -71,7 +71,7 @@ impl Picture {
             ..
         } = *frame;
         let bad = || data_failure(Some(cut), "Ceres warning picture");
-        let state = room.station.warning.ok_or_else(bad)?;
+        let state = room.station.actors.warning().ok_or_else(bad)?;
         let expected = native::state(current)?;
         let mut fields = Vec::from([
             phase(expected.phase),
@@ -153,7 +153,10 @@ impl Picture {
             &Progress,
         ),
     ) -> Result<Vec<Observation>, Outcome> {
-        let state = admitted_state(&room.station)
+        let state = room
+            .station
+            .actors
+            .warning_for_turn()
             .ok_or_else(|| data_failure(None, "held warning state"))?;
         let mut fields = self.produced((room, &video.video, progress), state, None)?;
         fields.extend(super::ceres_doors::actual(&room.station));
@@ -233,18 +236,6 @@ fn held_clock(
         )
     })
     .collect())
-}
-
-const fn admitted_state(
-    station: &played::station::State,
-) -> Option<actors::warning::state::WarningState> {
-    if let Some(state) = station.warning {
-        return Some(state);
-    }
-    if station.ridley_warning_ready() {
-        return Some(actors::warning::state::WarningState::ready());
-    }
-    None
 }
 
 fn native_music(music: Option<u16>) -> i64 {

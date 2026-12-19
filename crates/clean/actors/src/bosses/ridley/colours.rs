@@ -3,9 +3,18 @@ use render::{ActorOwner, Colour, ColourOwner};
 use crate::bosses::ridley::RidleyRun;
 use crate::bosses::ridley::flyby::GetawayView;
 use crate::bosses::ridley::waking::{BodyColours, EyeColours, RidleyContent};
-use crate::colour::ColourRun;
-use crate::population::placing::PaletteOwners;
-use crate::population::roster::RidleyColours;
+use crate::colour::{ColourRun, PaletteOwners};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
+pub enum RidleyColours {
+    Baby,
+    Eye,
+    Body,
+    GetawayBody,
+    GetawayWalls,
+    GetawaySpriteWalls,
+    FlybyBody,
+}
 
 impl RidleyRun {
     #[must_use]

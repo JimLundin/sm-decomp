@@ -3,8 +3,6 @@ use crate::production::played::room_video::RoomVideo;
 use crate::production::played::station::ActorFault;
 use crate::production::room_loading::{self, LoadFault};
 use crate::production::shaft_entry;
-use actors::population::placing::PlacedActor;
-use actors::population::roster::StationActors;
 use actors::population::stage::Stage;
 use actors::{PopulationPlacement, answer_population};
 use player::PlayerReport;
@@ -459,7 +457,12 @@ impl State {
         (content, display): (&Content, super::RoomDisplay),
     ) -> Result<(Taken, Palettes, shared_random::RandomSequence), Fault> {
         let loaded = ready.loaded;
-        let placed = Placed::build(loaded.placing, &loaded.room.entry.view)?;
+        let placed = loaded.placing;
+        let shaft = placed
+            .actors
+            .overlay()
+            .map(|_| super::shaft::EscapeShaft::place(&loaded.room.entry.view))
+            .transpose()?;
         if placed.shaft_placement.is_some() {
             let art = &content.graphics.as_deref().ok_or(Fault::Escape)?.shaft;
             super::room_video::ShaftOverlay::install(&mut room_video.video, art, display)
@@ -470,6 +473,7 @@ impl State {
         self.map_room = loaded.map;
         let taken = Taken {
             placed,
+            shaft,
             uploads: loaded.arrival.tileset,
         };
         Ok((taken, loaded.arrival.palettes, loaded.arrival.random))
@@ -526,7 +530,8 @@ pub fn load(
 }
 
 pub(super) struct Taken {
-    pub(super) placed: Placed,
+    pub(super) placed: PopulationPlacement,
+    pub(super) shaft: Option<super::shaft::EscapeShaft>,
     uploads: TilesetId,
 }
 
@@ -539,53 +544,6 @@ pub(super) fn write_jump_history(
         return;
     };
     drawn.passage_draw(jump);
-}
-
-pub(super) struct Placed {
-    pub(super) shaft_placement: Option<actors::shaft::overlay::OverlayPlacement>,
-    pub(super) actors: StationActors,
-    pub(super) supplementary: actors::SupplementaryActors,
-    pub(super) station: actors::population::roster::StationProgress,
-    pub(super) vents: Vec<actors::vent::Vent>,
-    pub(super) ridley: Option<actors::bosses::ridley::RidleyPlacing>,
-    pub(super) shaft: Option<super::shaft::EscapeShaft>,
-}
-
-impl Placed {
-    pub(super) fn build(
-        placing: PopulationPlacement,
-        view: &shaft_entry::View,
-    ) -> Result<Self, Fault> {
-        let mut placed = Self {
-            shaft_placement: None,
-            actors: placing.actors,
-            supplementary: placing.supplementary,
-            station: placing.station,
-            vents: Vec::new(),
-            ridley: None,
-            shaft: None,
-        };
-        let mut overlay = None;
-        let mut mounted = Vec::new();
-        for actor in placing.placed {
-            match actor {
-                PlacedActor::Vent(vent) => placed.vents.push(vent),
-                PlacedActor::MountedVent(vent) => mounted.push(vent),
-                PlacedActor::Overlay(placement) => overlay = Some(placement),
-                PlacedActor::Ridley(ridley) => placed.ridley = Some(*ridley),
-                PlacedActor::Door(_) => (),
-            }
-        }
-        if let Some(placement) = overlay {
-            placed.shaft = Some(super::shaft::EscapeShaft::place(
-                view,
-                placement.overlay,
-                mounted,
-            )?);
-            placed.shaft_placement = Some(placement);
-        }
-        Ok(placed)
-    }
 }
 
 pub(super) fn scene(

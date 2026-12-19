@@ -2,7 +2,7 @@
 
 pub mod bosses;
 pub mod clock;
-mod colour;
+pub mod colour;
 pub mod door;
 pub mod effect;
 pub mod passage_fade;
