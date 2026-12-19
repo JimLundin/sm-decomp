@@ -9,8 +9,8 @@ use render::light::{FadeCount, Level, ScreenLight};
 use render::{Colour, PALETTE_SLOTS, Palette};
 use scenes::intro::state::{
     Baby, BabyScript, Caret, CaretScript, ClickTurn, ColourSet, EyesScript, FadingColours,
-    FightVisibility, Glow, Glows, IntroStage, IntroState, PageScript, Pan, RoomTurnCheckpoint,
-    ScriptPlace, StageWait, TextPlace,
+    FightVisibility, Glow, Glows, Hold, IntroStage, IntroState, PageScript, Pan,
+    RoomTurnCheckpoint, ScriptPlace, StageWait, TextPlace,
 };
 use scenes::intro::{
     DiscoveryReply, DiscoveryRequest, Dissolve, DissolveSets, EncounterReplies, Equipment,
@@ -945,6 +945,36 @@ fn save(state: IntroState, turn: &RoomTurnAwaited) -> String {
 fn load(saved: &str) -> (IntroState, RoomTurnAwaited) {
     let saved: SavedCut = toml::from_str(saved).expect("the saved cut reads");
     (saved.state, RoomTurnAwaited::restore(saved.turn))
+}
+
+#[test]
+fn intro_quantities_keep_their_saved_bounds_and_expired_wait() {
+    #[derive(Serialize, Deserialize)]
+    struct SavedQuantities {
+        pan: Pan,
+        colours: ColourSet,
+        wait: StageWait,
+    }
+
+    let (wait, hold) = StageWait::ZERO.counted_down();
+    assert_eq!(hold, Hold::RanOut);
+    assert_eq!(wait.counted_down(), (wait, Hold::RanOut));
+    assert_eq!(StageWait::new(65_535), Some(wait));
+    assert!(StageWait::new(32_768).is_some());
+    assert_eq!(StageWait::new(32_769), None);
+    assert_eq!(Pan::AT_REST.narrower(), None);
+    assert_eq!(Pan::WIDEST.narrower().map(Pan::px), Some(31));
+    assert_eq!(Pan::new(33), None);
+    let colours = ColourSet::new(3).unwrap();
+    assert_eq!(ColourSet::FIRST.after().map(ColourSet::number), Some(1));
+    assert_eq!(colours.after(), None);
+    assert_eq!(ColourSet::new(4), None);
+    let text = "pan = 32\ncolours = 3\nwait = 65535\n";
+    let saved: SavedQuantities = toml::from_str(text).unwrap();
+    assert_eq!(saved.pan, Pan::WIDEST);
+    assert_eq!(saved.colours, colours);
+    assert_eq!(saved.wait, wait);
+    assert_eq!(toml::to_string(&saved).unwrap(), text);
 }
 
 struct Checkpoint {

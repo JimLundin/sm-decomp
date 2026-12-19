@@ -1,8 +1,9 @@
 use serde::{Deserialize, Serialize};
 
 use render::light::{FadeCount, ScreenLight};
+use types::bounded::Bounded;
 use types::program::{self, At, Cursor, Frames, NoRow, StepIndex};
-use types::{Pair, Px};
+use types::{Pair, Px, bounded_quantity};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum IntroStage {
@@ -244,48 +245,22 @@ pub struct Baby {
 
 const WIDEST_PAN: u16 = 32;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "u16", into = "u16")]
-pub struct Pan(u16);
+bounded_quantity! {
+    pub struct Pan(Bounded<u16, 0, WIDEST_PAN>) as u16;
+}
 
 impl Pan {
-    pub const AT_REST: Self = Self(0);
-    pub const WIDEST: Self = Self(WIDEST_PAN);
-
-    #[must_use]
-    pub const fn new(px: u16) -> Option<Self> {
-        if px <= WIDEST_PAN {
-            Some(Self(px))
-        } else {
-            None
-        }
-    }
+    pub const AT_REST: Self = Self(Bounded::LOWEST);
+    pub const WIDEST: Self = Self(Bounded::HIGHEST);
 
     #[must_use]
     pub const fn px(self) -> u16 {
-        self.0
+        self.get()
     }
 
     #[must_use]
     pub const fn narrower(self) -> Option<Self> {
-        match self.0.checked_sub(1) {
-            Some(px) => Some(Self(px)),
-            None => None,
-        }
-    }
-}
-
-impl TryFrom<u16> for Pan {
-    type Error = &'static str;
-
-    fn try_from(px: u16) -> Result<Self, Self::Error> {
-        Self::new(px).ok_or("the picture's pan is 0 to 32 px")
-    }
-}
-
-impl From<Pan> for u16 {
-    fn from(pan: Pan) -> Self {
-        pan.px()
+        Self::admitted(self.0.predecessor())
     }
 }
 
@@ -301,50 +276,21 @@ pub struct TextPlace {
     pub row: u16,
 }
 
-const LAST_SET: u8 = 3;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "u8", into = "u8")]
-pub struct ColourSet(u8);
+bounded_quantity! {
+    pub struct ColourSet(Bounded<u8, 0, 3>) as u8;
+}
 
 impl ColourSet {
-    pub const FIRST: Self = Self(0);
-
-    #[must_use]
-    pub const fn new(set: u8) -> Option<Self> {
-        if set <= LAST_SET {
-            Some(Self(set))
-        } else {
-            None
-        }
-    }
+    pub const FIRST: Self = Self(Bounded::LOWEST);
 
     #[must_use]
     pub const fn number(self) -> u8 {
-        self.0
+        self.get()
     }
 
     #[must_use]
     pub const fn after(self) -> Option<Self> {
-        if self.0 < LAST_SET {
-            Some(Self(self.0.wrapping_add(1)))
-        } else {
-            None
-        }
-    }
-}
-
-impl TryFrom<u8> for ColourSet {
-    type Error = &'static str;
-
-    fn try_from(set: u8) -> Result<Self, Self::Error> {
-        Self::new(set).ok_or("a colour set is 0 to 3")
-    }
-}
-
-impl From<ColourSet> for u8 {
-    fn from(set: ColourSet) -> Self {
-        set.number()
+        Self::admitted(self.0.successor())
     }
 }
 

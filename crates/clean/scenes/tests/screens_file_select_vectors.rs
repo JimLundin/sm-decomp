@@ -9,7 +9,7 @@ use scenes::file_select::{CopyAndClear, HelmetTurn, MenuItem, MenuPhase, TurnLef
 use scenes::file_select::{FileSelectStage, FileSelectState, MenuPace, MenuState};
 use scenes::menu::FrameEnd;
 use scenes::title::{DemoCountdown, TitleStage, TitleState};
-use serde::{Deserialize, Deserializer};
+use serde::{Deserialize, Deserializer, Serialize};
 use types::file_select::{LoadStep, Slot};
 use types::{ControllerButton, Set};
 
@@ -553,4 +553,25 @@ fn the_cursor_entry_has_a_vector() {
         .iter()
         .any(|vector| vector.entries.iter().any(|name| name == "CursorMoves"));
     assert!(exercised, "CursorMoves has no vector");
+}
+
+#[test]
+fn a_helmet_turn_starts_with_its_full_count_and_expires_at_one() {
+    #[derive(Serialize, Deserialize)]
+    struct SavedTurn {
+        turn: TurnLeft,
+    }
+
+    const FIRST: HelmetTurn = HelmetTurn::new(1).unwrap();
+    const LONGEST: HelmetTurn = HelmetTurn::new(u8::MAX).unwrap();
+    assert_eq!(HelmetTurn::new(0), None);
+    assert_eq!(TurnLeft::new(0), None);
+    assert_eq!(TurnLeft::whole(FIRST).counted_down(), None);
+    let turn = TurnLeft::whole(LONGEST);
+    assert_eq!(turn.counted_down().map(TurnLeft::get), Some(254));
+    let text = toml::to_string(&SavedTurn { turn }).unwrap();
+    assert_eq!(text.trim(), "turn = 255");
+    assert_eq!(toml::from_str::<SavedTurn>(&text).unwrap().turn, turn);
+    assert!(toml::from_str::<SavedTurn>("turn = 0").is_err());
+    assert!(toml::from_str::<SavedTurn>("turn = 256").is_err());
 }
