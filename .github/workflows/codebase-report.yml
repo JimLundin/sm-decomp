@@ -1,0 +1,49 @@
+name: Build the project dashboard
+
+on:
+  workflow_call:
+    inputs:
+      played-artifact:
+        type: string
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/tools
+      - name: Report changes in engine design
+        if: github.event_name == 'pull_request'
+        env:
+          DESIGN_BASE: ${{ github.event.pull_request.base.sha }}
+        run: uv run --locked --project tools design "$DESIGN_BASE"
+      - name: Download this night's played evidence
+        if: github.ref == 'refs/heads/main' && inputs.played-artifact != ''
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ inputs.played-artifact }}
+          path: ${{ runner.temp }}/played-receipts
+      - name: Build the project dashboard
+        env:
+          SM_RUN_RECEIPTS: ${{ runner.temp }}/played-receipts
+        run: |
+          npm ci --ignore-scripts --prefix dashboard
+          uv run --project tools --locked codebase-report "$RUNNER_TEMP/site"
+      - uses: actions/upload-artifact@v7
+        if: github.ref != 'refs/heads/main'
+        with:
+          name: project-dashboard
+          path: ${{ runner.temp }}/site
+          if-no-files-found: error
+      - uses: actions/upload-pages-artifact@v5
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: ${{ runner.temp }}/site

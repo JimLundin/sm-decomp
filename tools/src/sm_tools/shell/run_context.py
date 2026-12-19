@@ -11,7 +11,7 @@ from std.record import record
 
 from sm_tools.ci.core.replay_data import LOCK, PINS, ROM_LINK
 from sm_tools.ci.shell.replay_data import current
-from sm_tools.repository.shell.progress import MOVIE_PROGRESS
+from sm_tools.repository.shell.progress import read_played_movie
 from sm_tools.shell.engine_runner import (
     Job,
     JobResult,
@@ -19,11 +19,7 @@ from sm_tools.shell.engine_runner import (
     run_selection,
 )
 from sm_tools.shell.git import git
-from sm_tools.shell.repository_data import (
-    MovieProgress,
-    RepositoryDataError,
-    read,
-)
+from sm_tools.shell.repository_data import RepositoryDataError
 lazy from sm_tools.core.engine_runner import BuildRequest, Receipt
 
 
@@ -47,12 +43,22 @@ def source_identity(root: Path) -> SourceIdentity | None:
         line[1:2] != " " for line in status.stdout.splitlines()
     ):
         return None
+    if has_hidden_paths(checkout):
+        return None
     head = git(checkout, "rev-parse", "HEAD")
     tree = git(checkout, "write-tree")
     if head.returncode or tree.returncode:
         return None
     return SourceIdentity(
         revision=head.stdout.strip(), tree=tree.stdout.strip()
+    )
+
+
+def has_hidden_paths(checkout: str) -> bool:
+    found = git(checkout, "ls-files", "-v", "-z")
+    return bool(found.returncode) or any(
+        entry.startswith("S ") or entry[:1].islower()
+        for entry in found.stdout.split("\0")
     )
 
 
@@ -100,7 +106,7 @@ def played_movie(
     if lock is None or (root / lock).resolve() != (root / LOCK).resolve():
         return None
     try:
-        return read(root / MOVIE_PROGRESS, schema=MovieProgress)["movie"]
+        return read_played_movie(root)
     except OSError, RepositoryDataError:
         return None
 

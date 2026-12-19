@@ -10,7 +10,7 @@ from std.schema import JsonValue
 lazy from std.collections import ReadableSequence
 
 from sm_tools.ci.core.codebase import percent
-from sm_tools.ci.core.replay_data import PINS
+from sm_tools.ci.core.replay_data import LOCK, PINS
 from sm_tools.ci.shell.codebase import snapshot
 from sm_tools.core.engine_runner import Receipt, Result
 from sm_tools.repository.core.data import Stretch
@@ -101,7 +101,7 @@ def test_snapshot_measures_reviewed_frames_without_claiming_credit(
     assert data["alone"] is data["borrowed"] is None
 
 
-RUN: Final = """row = "power"
+RUN: Final = """row = "trial-power"
 start = 0
 end = 5
 """
@@ -135,6 +135,11 @@ kind = "borrowed"
 item = "reply"
 issues = [20]
 """
+POWER_LOCK: Final = """format = 2
+[[row]]
+id = "trial-power"
+start = "power-on"
+"""
 OBSERVED: Final = (
     """[[run]]
 """
@@ -153,7 +158,7 @@ verdict = "held"
 DETAIL: Final = (
     "format = 1\n"
     + OBSERVED
-    + OBSERVED.replace('row = "power"', 'row = "seeded"').replace(
+    + OBSERVED.replace('row = "trial-power"', 'row = "seeded"').replace(
         'borrowed = ["wait"]', 'borrowed = ["reply"]'
     )
 )
@@ -179,6 +184,7 @@ movie_frame = 4
 capture.trial = { room_index = 1 }
 """,
         MOVIE_PROGRESS: POWER_ON + SEEDED_LOAN + POWER_LOAN,
+        LOCK: POWER_LOCK,
     })
     for name, contents in files.items():
         path = root / name
@@ -293,10 +299,29 @@ def test_staged_receipts_bind_the_tree_and_reject_further_edits(
     assert measurement(checkout, first)["alone"] == 0
 
 
+@pytest.mark.parametrize("flag", ("--assume-unchanged", "--skip-worktree"))
+def test_staged_receipts_reject_paths_hidden_from_status(
+    checkout: Path, tmp_path: Path, flag: str
+) -> None:
+    progress = checkout / MOVIE_PROGRESS
+    staged = POWER_ON + POWER_LOAN + SEEDED_LOAN
+    _ = progress.write_text(staged, encoding="utf-8")
+    git_ok(checkout, "add", MOVIE_PROGRESS)
+    receipt = tmp_path / "played.toml"
+    write_receipt(receipt, checkout, DETAIL)
+    assert measurement(checkout, receipt)["alone"] == 0
+
+    before = git(str(checkout), "status", "--porcelain=v1").stdout
+    git_ok(checkout, "update-index", flag, MOVIE_PROGRESS)
+    _ = progress.write_text(staged + "\n# Hidden edit\n", encoding="utf-8")
+    assert git(str(checkout), "status", "--porcelain=v1").stdout == before
+    assert measurement(checkout, receipt)["alone"] is None
+
+
 @pytest.mark.parametrize(
     ("before", "after"),
     FrozenList((
-        ('row = "power"', 'row = "other"'),
+        ('row = "trial-power"', 'row = "other"'),
         ("start = 0", "start = 1"),
         ("end = 5", "end = 6"),
         ("reviewed_held = 5", "reviewed_held = 4"),
@@ -347,6 +372,49 @@ def test_missing_or_mismatched_job_evidence_gives_unknown(
     _ = detail.write_text(
         DETAIL.replace('borrowed = ["wait"]', "borrowed = []"), encoding="utf-8"
     )
+    assert measurement(checkout, path)["alone"] is None
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    FrozenList((
+        ('"power-on"', '"trial:1"'),
+        ('id = "trial-power"', 'id = "trial-missing"'),
+    )),
+)
+def test_credit_requires_the_real_power_on_lock_row(
+    checkout: Path, tmp_path: Path, before: str, after: str
+) -> None:
+    _ = (checkout / LOCK).write_text(
+        POWER_LOCK.replace(before, after), encoding="utf-8"
+    )
+    git_ok(checkout, "add", LOCK)
+    path = tmp_path / "played.toml"
+    write_receipt(path, checkout, DETAIL)
+    assert measurement(checkout, path)["alone"] is None
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    FrozenList((
+        ("trial-power", "other-power"),
+        ("start = 0", "start = 1"),
+        ("seed_frame = 0", "seed_frame = 1"),
+    )),
+)
+def test_credit_requires_a_run_from_its_movies_power_on(
+    checkout: Path, tmp_path: Path, before: str, after: str
+) -> None:
+    declarations = POWER_ON + SEEDED_LOAN + POWER_LOAN
+    _ = (checkout / MOVIE_PROGRESS).write_text(
+        declarations.replace(before, after), encoding="utf-8"
+    )
+    _ = (checkout / LOCK).write_text(
+        POWER_LOCK.replace(before, after), encoding="utf-8"
+    )
+    git_ok(checkout, "add", MOVIE_PROGRESS, LOCK)
+    path = tmp_path / "played.toml"
+    write_receipt(path, checkout, DETAIL.replace(before, after, 1))
     assert measurement(checkout, path)["alone"] is None
 
 

@@ -6,10 +6,12 @@ lazy from pathlib import Path
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 
+from sm_tools.ci.core.replay_data import LOCK
 from sm_tools.repository.shell.progress import read_admitted
 from sm_tools.shell.repository_data import (
     Frame,
     OutcomeRow,
+    ReplayLock,
     RepositoryDataError,
     RunOutcomeRow,
     decoded,
@@ -111,6 +113,18 @@ def held_as_reviewed(report: ReviewedRun, run: PlayedRun) -> bool:
     )
 
 
+def power_on_locked(root: Path, run: PlayedRun, *, movie: str) -> bool:
+    if (run.start, run.seed_frame, run.row.partition("-")[0]) != (0, 0, movie):
+        return False
+    lock = read(root / LOCK, schema=ReplayLock)
+    starts = tuple(
+        row["start"]
+        for row in lock.get("row", FrozenList())
+        if row["id"] == run.row
+    )
+    return starts == ("power-on",)
+
+
 def credit(
     report: ReviewedRun, catalogue: FrozenList[Admitted], *, frames: int
 ) -> Credit | None:
@@ -153,6 +167,8 @@ def read_credit(
         return None
     try:
         reports = read_evidence(receipt, source=source, movie=progress.movie)
+        if not reports or not power_on_locked(root, run, movie=progress.movie):
+            return None
         match FrozenList(
             report for report in reports if matches_run(report, run)
         ):

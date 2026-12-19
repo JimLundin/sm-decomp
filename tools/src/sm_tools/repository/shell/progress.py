@@ -91,6 +91,10 @@ def read_progress(root: Path) -> Progress:
     )
 
 
+def read_played_movie(root: Path) -> str:
+    return read(root / MOVIE_PROGRESS, schema=MovieProgress)["movie"]
+
+
 def read_admitted(root: Path) -> FrozenList[Admitted]:
     path = root / MOVIE_PROGRESS
     movie = read(path, schema=MovieProgress)
