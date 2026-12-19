@@ -23,38 +23,37 @@ const RECOVERY_X: u16 = 112;
 const GROWTH: u16 = 240;
 const SHRINKAGE: u16 = 128;
 const STRETCH_THRESHOLD: u16 = 3_072;
-const REST_LENGTHS: [u16; TAIL_SEGMENTS] = [512, 2048, 2048, 2048, 2048, 2048, 1280];
-const MAX_LENGTH: u16 = 6144;
-const CAPS: [u16; TAIL_SEGMENTS] = [512, MAX_LENGTH, MAX_LENGTH, 5632, 5632, 4608, 1280];
+const BASE_LENGTH: TailLength = TailLength::constant::<512>();
+const REST_LENGTH: TailLength = TailLength::constant::<2048>();
+const TIP_LENGTH: TailLength = TailLength::constant::<1280>();
+const REST_AND_CAP: [(TailLength, TailLength); TAIL_SEGMENTS] = [
+    (BASE_LENGTH, BASE_LENGTH),
+    (REST_LENGTH, TailLength::MAX),
+    (REST_LENGTH, TailLength::MAX),
+    (REST_LENGTH, TailLength::constant::<5632>()),
+    (REST_LENGTH, TailLength::constant::<5632>()),
+    (REST_LENGTH, TailLength::constant::<4608>()),
+    (TIP_LENGTH, TIP_LENGTH),
+];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct TailAngle(pub u16);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(try_from = "u16")]
-pub struct TailLength(u16);
-
-impl TryFrom<u16> for TailLength {
-    type Error = &'static str;
-
-    fn try_from(value: u16) -> Result<Self, Self::Error> {
-        Self::new(value).ok_or("invalid tail length")
-    }
+bounded_quantity! {
+    pub struct TailLength(Bounded<u16, 0, 6144>) as u16;
 }
 
 impl TailLength {
-    #[must_use]
-    pub const fn new(subpixels: u16) -> Option<Self> {
-        if subpixels <= MAX_LENGTH {
-            Some(Self(subpixels))
-        } else {
-            None
-        }
+    const MAX: Self = Self(Bounded::HIGHEST);
+    const ZERO: Self = Self(Bounded::LOWEST);
+
+    const fn constant<const SUBPIXELS: u16>() -> Self {
+        Self(Bounded::constant::<SUBPIXELS>())
     }
 
     #[must_use]
     pub const fn subpixels(self) -> u16 {
-        self.0
+        self.get()
     }
 }
 
@@ -215,13 +214,13 @@ impl FlightTail {
             pace: SwingPace::Slow,
             mark: None,
             swish: SwishRuns(Bounded::LOWEST),
-            segments: REST_LENGTHS.map(|length| {
+            segments: REST_AND_CAP.map(|(length, _)| {
                 let segment = TailSegment {
                     swing: TailSwing::Swinging,
                     lag: SwingLag::Counting(LagCount(Bounded::constant::<INITIAL_LAG>())),
                     way: SwingWay::Ahead,
                     angle: TailAngle(angle),
-                    length: TailLength(length),
+                    length,
                     stretch: TailStretch::Restoring,
                     offset: Pair { x: 0, y: 0 },
                     place: place_at_rest(position),
@@ -252,7 +251,7 @@ impl FlightTail {
         let mut preceding = None;
         let mut passed_way = None;
         let mut parent_place = place_at_rest(position);
-        for ((segment, rest), cap) in self.segments.iter_mut().zip(REST_LENGTHS).zip(CAPS) {
+        for (segment, (rest, cap)) in self.segments.iter_mut().zip(REST_AND_CAP) {
             step_segment(
                 segment,
                 (&mut passed_way, preceding),
@@ -295,7 +294,7 @@ fn step_segment(
     segment: &mut TailSegment,
     (passed_way, preceding): (&mut Option<SwingWay>, Option<TailSegment>),
     (phase, curl, pace, mark): (RidleyPhase, TailCurl, SwingPace, Option<TailMark>),
-    (parent_place, rest, cap): (Pair<Px>, u16, u16),
+    (parent_place, rest, cap): (Pair<Px>, TailLength, TailLength),
 ) {
     if let Some(way) = passed_way.take() {
         segment.swing = TailSwing::Swinging;
@@ -378,7 +377,7 @@ impl TailSegment {
         if let Some(parent) = preceding {
             angle = angle.wrapping_add(parent.angle.0);
         }
-        let length = self.length.0 / PIXEL;
+        let length = self.length.subpixels() / PIXEL;
         self.offset = Pair {
             x: projected(angle, length),
             y: projected(angle.wrapping_add(QUARTER_TURN), length),
@@ -392,12 +391,16 @@ impl TailSegment {
         };
     }
 
-    fn resize(&mut self, rest: u16, cap: u16) {
+    fn resize(&mut self, rest: TailLength, cap: TailLength) {
+        let length = self.length.subpixels();
         if self.stretch == TailStretch::Growing {
-            self.stretch = (self.length.0 <= STRETCH_THRESHOLD).into();
-            self.length.0 = self.length.0.saturating_add(GROWTH).min(cap);
-        } else if self.length.0 > rest {
-            self.length.0 = self.length.0.saturating_sub(SHRINKAGE);
+            self.stretch = (length <= STRETCH_THRESHOLD).into();
+            self.length = TailLength::new(length.saturating_add(GROWTH))
+                .unwrap_or(cap)
+                .min(cap);
+        } else if self.length > rest {
+            self.length =
+                TailLength::new(length.saturating_sub(SHRINKAGE)).unwrap_or(TailLength::ZERO);
         }
     }
 }

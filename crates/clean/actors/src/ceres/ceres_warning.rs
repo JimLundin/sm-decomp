@@ -1,6 +1,7 @@
 use core::num;
 
 use serde::{Deserialize, Serialize};
+use types::{bounded::Bounded, bounded_quantity};
 
 pub const WARNING_GLOW_LOOKS: usize = 16;
 const HEADING_RUNS: u8 = 128;
@@ -142,44 +143,16 @@ pub enum WarningPhase {
     Escape,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "u8", into = "u8")]
-pub struct WarningGlow(u8);
+bounded_quantity! {
+    pub struct WarningGlow(Bounded<u8, 0, 15>) as u8;
+}
 
 impl WarningGlow {
-    pub const FIRST: Self = Self(0);
-
-    #[must_use]
-    pub fn new(look: u8) -> Option<Self> {
-        if usize::from(look) < WARNING_GLOW_LOOKS {
-            Some(Self(look))
-        } else {
-            None
-        }
-    }
-
-    #[must_use]
-    pub const fn get(self) -> u8 {
-        self.0
-    }
+    pub const FIRST: Self = Self(Bounded::LOWEST);
 
     #[must_use]
     pub fn advance(self) -> Self {
-        Self::new(self.0.saturating_add(1)).unwrap_or(Self::FIRST)
-    }
-}
-
-impl TryFrom<u8> for WarningGlow {
-    type Error = &'static str;
-
-    fn try_from(look: u8) -> Result<Self, Self::Error> {
-        Self::new(look).ok_or("warning glow must be 0 through 15")
-    }
-}
-
-impl From<WarningGlow> for u8 {
-    fn from(look: WarningGlow) -> Self {
-        look.get()
+        Self(self.0.successor().unwrap_or(Bounded::LOWEST))
     }
 }
 

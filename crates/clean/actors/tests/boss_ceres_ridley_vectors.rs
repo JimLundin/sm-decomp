@@ -62,7 +62,7 @@ use actors::ceres::{
     FlybyBabyBeat, FlybyBabyLook, FlybyBeats, FlybyContent, FlybyFrame, FlybyPath, FlybyProgress,
     FlybyTurn, FlybyWingBeat, FlybyZoom, GetawaySound, GetawayState, GetawayView, OutOfTheWay,
 };
-use actors::ceres::{GameFrames, QuakeRequest};
+use actors::ceres::{GameFrames, QuakeRequest, WarningGlow};
 use actors::slots::Slot;
 use enum_map::{Enum, enum_map};
 use render::{Colour, SeenColours};
@@ -3167,6 +3167,31 @@ fn wing_save_rejects_out_of_range_or_incomplete_clocks() {
         "remaining = 32",
     ] {
         assert!(toml::from_str::<FightWings>(invalid).is_err(), "{invalid}");
+    }
+}
+
+#[test]
+fn warning_tail_and_puff_load_and_save_their_checked_numbers() {
+    #[derive(serde::Deserialize, serde::Serialize)]
+    struct Stored {
+        glow: WarningGlow,
+        length: TailLength,
+        puff: Puff,
+    }
+
+    let saved = "glow = 15\nlength = 6144\n\n[puff]\nfigure = 7\nremaining_hold = 1\n";
+    let stored = toml::from_str::<Stored>(saved).unwrap();
+    assert_eq!(stored.glow.advance(), WarningGlow::FIRST);
+    assert_eq!(stored.length.subpixels(), 6144);
+    assert_eq!(stored.puff.remaining_hold(), 1);
+    assert_eq!(toml::to_string(&stored).unwrap(), saved);
+    for (valid, invalid) in [
+        ("glow = 15", "glow = 16"),
+        ("length = 6144", "length = 6145"),
+        ("remaining_hold = 1", "remaining_hold = 0"),
+        ("remaining_hold = 1", "remaining_hold = 4"),
+    ] {
+        assert!(toml::from_str::<Stored>(&saved.replace(valid, invalid)).is_err());
     }
 }
 

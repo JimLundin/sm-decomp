@@ -3,7 +3,8 @@ use types::bounded::Bounded;
 use types::bounded_quantity;
 
 const FIGURES: u16 = 7;
-const FIGURE_HOLD: u8 = 3;
+const FIGURE_HOLD: u16 = 3;
+type FigureHold = Bounded<u8, 1, FIGURE_HOLD>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum VentFacing {
@@ -26,41 +27,25 @@ impl PuffFigure {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(try_from = "StoredPuff")]
 pub struct Puff {
     figure: PuffFigure,
-    remaining_hold: u8,
-}
-
-#[derive(Deserialize)]
-struct StoredPuff {
-    figure: PuffFigure,
-    remaining_hold: u8,
-}
-
-impl TryFrom<StoredPuff> for Puff {
-    type Error = &'static str;
-
-    fn try_from(saved: StoredPuff) -> Result<Self, Self::Error> {
-        Self::new(saved.figure, saved.remaining_hold).ok_or("invalid puff hold")
-    }
+    remaining_hold: FigureHold,
 }
 
 impl Puff {
     pub(crate) const COMES: Self = Self {
         figure: PuffFigure::FIRST,
-        remaining_hold: FIGURE_HOLD,
+        remaining_hold: Bounded::HIGHEST,
     };
 
     #[must_use]
     pub const fn new(figure: PuffFigure, remaining_hold: u8) -> Option<Self> {
-        if remaining_hold >= 1 && remaining_hold <= FIGURE_HOLD {
-            Some(Self {
+        match FigureHold::new(remaining_hold) {
+            Some(remaining_hold) => Some(Self {
                 figure,
                 remaining_hold,
-            })
-        } else {
-            None
+            }),
+            None => None,
         }
     }
 
@@ -71,12 +56,11 @@ impl Puff {
 
     #[must_use]
     pub const fn remaining_hold(self) -> u8 {
-        self.remaining_hold
+        self.remaining_hold.get()
     }
 
     pub(crate) const fn ran(self) -> Option<Self> {
-        let remaining_hold = self.remaining_hold.saturating_sub(1);
-        if remaining_hold >= 1 {
+        if let Some(remaining_hold) = self.remaining_hold.predecessor() {
             return Some(Self {
                 remaining_hold,
                 ..self
@@ -85,7 +69,7 @@ impl Puff {
         match self.figure.next() {
             Some(figure) => Some(Self {
                 figure,
-                remaining_hold: FIGURE_HOLD,
+                remaining_hold: Bounded::HIGHEST,
             }),
             None => None,
         }
