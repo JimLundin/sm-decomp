@@ -2,7 +2,6 @@ use crate::content::loader;
 use data::assets::world::{self, ItemLighting, World};
 use rooms::doors::{DoorCell, ItemVisibility, Unlisted};
 use rooms::loader::{DoorwayPlan, LoaderContent, RoomId, RoomVersion};
-use session::progress::Version;
 use types::DoorwayId;
 
 pub use data::assets::Rooms;
@@ -69,10 +68,5 @@ pub fn arrival(world: &World, through: DoorwayId) -> Result<rooms::doors::Arriva
 
 #[must_use]
 pub fn version(world: &World, destination: RoomVersion) -> Option<&world::Version> {
-    let room = world.room(destination.room)?;
-    let place = match destination.version {
-        Version::Conditional(place) => place,
-        Version::Default => room.conditional.len(),
-    };
-    room.version(place)
+    world.room(destination.room)?.selected(destination.version)
 }

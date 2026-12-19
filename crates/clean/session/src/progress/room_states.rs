@@ -38,25 +38,20 @@ impl Condition {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct RoomStates<'a> {
-    pub conditional: &'a [Condition],
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Version {
     Conditional(usize),
     Default,
 }
 
-impl RoomStates<'_> {
+impl EnteredRoom {
     #[must_use]
-    pub fn choose(&self, progress: &Progress, room: EnteredRoom) -> Version {
-        let first_holding = self
-            .conditional
-            .iter()
-            .position(|&condition| condition.holds(progress, room));
-        let Some(index) = first_holding else {
+    pub fn choose(
+        self,
+        progress: &Progress,
+        mut conditions: impl Iterator<Item = Condition>,
+    ) -> Version {
+        let Some(index) = conditions.position(|condition| condition.holds(progress, self)) else {
             return Version::Default;
         };
         Version::Conditional(index)

@@ -134,7 +134,7 @@ decisions = 15
 decisions = 44
 
 ["crates/game/src/production/played/passage.rs"]
-decisions = 35
+decisions = 28
 
 ["crates/game/src/production/played/quake.rs"]
 decisions = 2
@@ -206,7 +206,7 @@ decisions = 18
 decisions = 6
 
 ["crates/game/src/production/room_loading.rs"]
-decisions = 5
+decisions = 3
 
 ["crates/game/src/production/save_files.rs"]
 decisions = 9

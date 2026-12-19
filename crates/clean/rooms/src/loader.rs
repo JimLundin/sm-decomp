@@ -11,9 +11,9 @@ pub use content::{
     Tileset, TilesetId, VersionPlan, VersionSetup,
 };
 pub use flashback::{FlashbackLoad, FlashbackLoadProgress};
-pub use geometry::LoaderContent;
+pub use geometry::{BuiltRoom, LoaderContent};
 pub use request::{
     Entrance, PopulationWorkStarts, RoomId, RoomLoad, RoomLoadRefusal, RoomLoadRequest,
     RoomVersion, StartPlace,
 };
-pub use turn::{Belonging, LoadTurn, PlayRoom, RoomLoadEvent, RoomLoadOutput};
+pub use turn::{LoadTurn, RoomArrival, RoomParts};

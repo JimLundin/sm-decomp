@@ -1179,3 +1179,57 @@ fn supplementary_fixture(
     room.station.stage = Stage::Calm;
     (room, super::room_video::RoomVideo::default(), content)
 }
+
+#[test]
+fn a_late_seed_refusal_keeps_the_previous_room_and_video_for_retry() {
+    let vent = actors::PopulationEntry {
+        family: actors::ActorFamily::Vent(actors::vent::VentMount::Facing(
+            actors::vent::puff::VentFacing::Up,
+        )),
+        place: Pair {
+            x: Wrapping(80),
+            y: Wrapping(108),
+        },
+    };
+    let (mut state, mut video, rejected) = supplementary_fixture(Some(vent));
+    state.passage.map_room.cell.y = 93;
+    state.passage.room.enemies.push(types::Hitbox {
+        centre: Pair {
+            x: Wrapping(10),
+            y: Wrapping(20),
+        },
+        radius: Pair {
+            x: Wrapping(2),
+            y: Wrapping(3),
+        },
+    });
+    let before = state.clone();
+    let original_video = video.clone();
+    let load = |state: &mut State, video: &mut super::room_video::RoomVideo, content| {
+        state.load_whole_at_seed(
+            (video, clock(), &Progress::default()),
+            types::DoorwayId(0),
+            (content, &rules()),
+        )
+    };
+    assert!(matches!(
+        load(&mut state, &mut video, &rejected),
+        Err(Fault::FamiliesDrawAtSeed)
+    ));
+    assert_eq!(state, before);
+    assert_eq!(video, original_video);
+    let (_, _, accepted) = supplementary_fixture(None);
+    let mut control = before;
+    let mut control_video = original_video;
+    load(&mut control, &mut control_video, &accepted).unwrap();
+    load(&mut state, &mut video, &accepted).unwrap();
+    assert_eq!(state, control);
+    assert_eq!(video, control_video);
+    assert_eq!(state.passage.map_room.cell, Pair { x: 0, y: 1 });
+    assert_eq!(state.passage.map_room.blocks, Pair { x: 16, y: 16 });
+    assert_eq!(
+        state.passage.room.entered_through,
+        Some(types::DoorwayId(0))
+    );
+    assert_eq!(state.passage.room.enemies, []);
+}

@@ -170,7 +170,7 @@ pub(crate) fn room(
     let inputs = ordinary::HeldTurn::seed(seed, items, geometry)?;
     let area = types::Area::try_from(room.place.area)
         .map_err(|_| data_failure(None, "played room area"))?;
-    let map = (map_room(room), area);
+    let map = (game::content::loader::room_map(room), area);
     let progress = progress::decode(seed)?;
     let entrance = word(
         seed,
@@ -347,49 +347,17 @@ pub(crate) fn return_fetch(
     }))
 }
 
-fn map_room(room: &world::Room) -> hud::Room {
-    hud::Room {
-        cell: types::Pair {
-            x: i32::from(room.place.x),
-            y: i32::from(room.place.y).saturating_add(1),
-        },
-        blocks: types::Pair {
-            x: room.size.blocks_across(),
-            y: u16::from(room.size.height).wrapping_mul(16),
-        },
-    }
-}
-
 pub(crate) fn version_of<'a>(
     room: &'a world::Room,
     entered_by: Option<types::DoorwayId>,
     progress: &session::progress::Progress,
 ) -> Option<&'a world::Version> {
-    let place = match chosen_version(room, entered_by, progress)? {
-        session::progress::Version::Conditional(place) => place,
-        session::progress::Version::Default => room.conditional.len(),
-    };
-    room.version(place)
-}
-
-fn chosen_version(
-    room: &world::Room,
-    entered_by: Option<types::DoorwayId>,
-    progress: &session::progress::Progress,
-) -> Option<session::progress::Version> {
-    let conditions: Vec<_> = room
-        .conditional
-        .iter()
-        .map(|entry| entry.condition)
-        .collect();
     let entered = session::progress::EnteredRoom {
         area: types::Area::try_from(room.place.area).ok()?,
         entered_by,
     };
-    Some(
-        session::progress::RoomStates {
-            conditional: &conditions,
-        }
-        .choose(progress, entered),
-    )
+    room.selected(entered.choose(
+        progress,
+        room.conditional.iter().map(|entry| entry.condition),
+    ))
 }

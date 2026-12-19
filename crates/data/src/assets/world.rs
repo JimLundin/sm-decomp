@@ -146,6 +146,15 @@ pub struct Room {
 
 impl Room {
     #[must_use]
+    pub fn selected(&self, choice: session::progress::Version) -> Option<&Version> {
+        let place = match choice {
+            session::progress::Version::Conditional(index) => index,
+            session::progress::Version::Default => self.conditional.len(),
+        };
+        self.version(place)
+    }
+
+    #[must_use]
     pub fn version(&self, place: usize) -> Option<&Version> {
         if place == self.conditional.len() {
             return Some(&self.default);

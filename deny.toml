@@ -30,10 +30,10 @@ deny = [
   # The clean crates: each model's callers are listed below. A model depends on `types` and on
   # a model whose types it reads; `data` and `import` depend on a model whose content they hold.
   { crate = "types", wrappers = ["data", "game", "import", "verify", "player", "tilemap", "camera", "hud", "actors", "rooms", "projectiles", "effects", "scenes", "sound", "save_files", "render", "session", "collision", "flow", "play"], reason = "MODEL §5: the clean room's shared types" },
-  { crate = "play", wrappers = ["game", "flow"], reason = "MODEL decision 47: game runs the frame adapter, and flow orders play and scene opportunities" },
+  { crate = "play", wrappers = ["game", "flow", "rooms"], reason = "MODEL decision 47: game runs the frame adapter, flow orders play and scenes, and the Rooms vector tests exercise room assembly" },
   { crate = "player", wrappers = ["data", "game", "hud", "import", "verify", "play", "scenes", "tilemap"], reason = "the importer writes appearance inputs, the HUD reads the player action, play orders the player turn, Intro readies the selected player, and tilemap's authored vector tests read player poses" },
-  { crate = "tilemap", wrappers = ["game", "verify", "data", "import", "rooms"], reason = "data holds the model's content in the model's own types; the importer writes the model's content types; rooms writes a room's cells" },
-  { crate = "camera", wrappers = ["game", "verify", "rooms"], reason = "MODEL decision 43: clean crates read the model's types; game runs the model and verify checks it" },
+  { crate = "tilemap", wrappers = ["game", "verify", "data", "import", "rooms", "play"], reason = "data holds the model's content in the model's own types; the importer writes the model's content types; rooms prepares geometry and play lays out a room's cells" },
+  { crate = "camera", wrappers = ["game", "verify", "rooms", "play"], reason = "MODEL decision 43: clean crates read the model's types; game runs the model and verify checks it" },
   { crate = "hud", wrappers = ["game", "verify", "rooms", "scenes", "play"], reason = "MODEL decision 43: scenes carries the mini-map power and turn in HUD's types; game runs the model and verify checks it" },
   { crate = "actors", wrappers = ["game", "verify", "rooms", "data"], reason = "MODEL decision 43: clean crates read the model's types; game runs the models and verify checks them; data holds the model's content in the model's own types" },
   { crate = "rooms", wrappers = ["game", "verify", "data", "import", "flow", "play"], reason = "MODEL decision 43: the importer and data use the loader’s room and tileset IDs, clean crates use the room model, and verify checks its state" },

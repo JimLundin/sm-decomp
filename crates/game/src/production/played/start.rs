@@ -1,4 +1,3 @@
-use super::passage::Room;
 use super::{Fault, State, arrival, frame};
 use camera::{Camera, RememberedPosition, ViewPosition};
 use render::Palettes;
@@ -47,7 +46,7 @@ impl State {
     ) -> Result<(Self, super::room_video::RoomVideo), Fault> {
         let StartRoom {
             content,
-            mut palettes,
+            palettes,
             hud,
             screens,
             energy,
@@ -58,26 +57,35 @@ impl State {
             play_time,
         } = initial;
         let rooms = &content.rooms;
-        let mut random = clock.random;
-        let mut started = Started::load(
-            content,
-            Room::before_start(screens).ok_or(Fault::NewGame)?,
-            (&mut palettes, &mut random),
-            (rooms::RoomLoadRequest::Named(destination), progress),
+        let turn = rooms::loader::LoadTurn {
+            load: rooms::loader::RoomLoad::Start {
+                request: rooms::RoomLoadRequest::Named(destination),
+                preface: rooms::landing_load::LoadPhase::Ready,
+            },
+            content: &content.loader,
+            owner_sets: &content.owner_sets,
+            run: progress,
+        };
+        let mut started = super::passage::load(
+            &turn,
+            (screens, crate::production::shaft_entry::View::default()),
+            (&palettes, clock.random),
+            (
+                &content.ceres_colours,
+                actors::population::stage::Stage::Calm,
+            ),
         )?;
+        let placed = super::passage::Placed::build(started.placing, &started.room.entry.view)?;
         let samus = fresh(whole(start.place), start.facing, energy);
         started.room.entry.view.hud = crate::state::video::BgMode::TILED;
         let mut room_video = super::room_video::RoomVideo::default();
-        let enemy_tiles = started
-            .uploads
-            .and_then(|destination| {
-                crate::production::room_loading::version(&rooms.world, destination)
-            })
-            .ok_or(Fault::NewGame)?
-            .starting_enemy_tiles
-            .clone();
+        let enemy_tiles =
+            crate::production::room_loading::version(&rooms.world, started.arrival.destination)
+                .ok_or(Fault::NewGame)?
+                .starting_enemy_tiles
+                .clone();
         room_video.offer_enemy_tiles(staging, enemy_tiles);
-        clock.random = random;
+        clock.random = started.arrival.random;
         Ok((
             Self {
                 blackout: None,
@@ -99,11 +107,11 @@ impl State {
                     station: start.station,
                     map_room: started.map,
                 },
-                palette: palettes,
+                palette: started.arrival.palettes,
                 station: super::station::State {
-                    actors: started.actors,
-                    supplementary: started.supplementary,
-                    vents: started.vents,
+                    actors: placed.actors,
+                    supplementary: placed.supplementary,
+                    vents: placed.vents,
                     pad_and_cover: crate::production::shaft::GONE,
                     escape_shaft: None,
                     ridley: None,
@@ -150,57 +158,6 @@ pub(super) fn fresh(
 pub(super) fn new_file_health(energy: u16) -> Result<player::health::State, Fault> {
     let energy = types::WholeEnergy::new(energy).ok_or(Fault::NewGame)?;
     Ok(player::health::State::start_of_play(energy))
-}
-
-struct Started {
-    room: Room,
-    map: hud::Room,
-    uploads: Option<rooms::loader::RoomVersion>,
-    actors: actors::population::roster::StationActors,
-    supplementary: actors::SupplementaryActors,
-    vents: Vec<actors::vent::Vent>,
-}
-
-impl Started {
-    fn load(
-        content: &super::Content,
-        mut room: Room,
-        (palette, random): (&mut Palettes, &mut shared_random::RandomSequence),
-        (request, progress): (rooms::RoomLoadRequest, &session::progress::Progress),
-    ) -> Result<Self, Fault> {
-        let mut map = hud::Room {
-            cell: types::Pair { x: 0, y: 0 },
-            blocks: types::Pair { x: 0, y: 0 },
-        };
-        let turn = rooms::loader::LoadTurn {
-            load: rooms::loader::RoomLoad::Start {
-                request,
-                preface: rooms::landing_load::LoadPhase::Ready,
-            },
-            content: &content.loader,
-            owner_sets: &content.owner_sets,
-            run: progress,
-        };
-        let taken = super::passage::load(
-            &turn,
-            ((&mut room, &mut map), (palette, random)),
-            (
-                &content.ceres_colours,
-                actors::population::stage::Stage::Calm,
-            ),
-            |_, _| Ok(()),
-        )?;
-        room.tileset = taken.uploads;
-        let placed = taken.placed.ok_or(Fault::NewGame)?;
-        Ok(Self {
-            uploads: taken.version,
-            room,
-            map,
-            actors: placed.actors,
-            supplementary: placed.supplementary,
-            vents: placed.vents,
-        })
-    }
 }
 
 impl State {

@@ -43,9 +43,3 @@ pub struct PopulationReply {
     pub draws: u16,
     pub music: Vec<MusicRequest>,
 }
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum FamiliesAnswer {
-    Reply(PopulationReply),
-    Unsupported,
-}

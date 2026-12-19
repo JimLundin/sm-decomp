@@ -7,6 +7,9 @@ publish.workspace = true
 description = "Clean room gameplay scheduling"
 
 [dependencies]
+camera = { path = "../camera" }
+enum-map.workspace = true
+tilemap = { path = "../tilemap" }
 hud = { path = "../hud" }
 player = { path = "../player" }
 projectiles = { path = "../projectiles" }
@@ -18,7 +21,6 @@ sound = { path = "../sound" }
 types = { path = "../types" }
 
 [dev-dependencies]
-enum-map.workspace = true
 render = { path = "../render" }
 serde = { workspace = true, features = ["derive"] }
 toml.workspace = true

@@ -10,7 +10,7 @@ mod supply;
 pub use inventory::{Inventory, Pickup};
 pub use places::{DoorId, LocationId, MapStatus, Remembered};
 pub use report::{Asked, Report};
-pub use room_states::{Condition, EnteredRoom, RoomStates, Version};
+pub use room_states::{Condition, EnteredRoom, Version};
 pub use rules::Rules;
 pub use state::{Count, Progress, ZebetiteCount};
 pub use supply::Supply;

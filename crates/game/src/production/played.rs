@@ -761,10 +761,7 @@ impl State {
             (content, sinks.display),
         )?;
         Self::queue_ridley_ribs(room_video, &enemies, content)?;
-        let ridley_placed = taken
-            .as_ref()
-            .and_then(|taken| taken.placed.as_ref())
-            .and_then(|placed| placed.ridley.clone());
+        let ridley_placed = taken.as_ref().and_then(|taken| taken.placed.ridley.clone());
         self.quake = self.passage_quake(
             enemies.quake,
             (taken.as_ref(), ridley_placed.as_ref()),
@@ -772,7 +769,7 @@ impl State {
         );
         let shaft_overlay_placement = taken
             .as_ref()
-            .and_then(|taken| taken.shaft_placement)
+            .and_then(|taken| taken.placed.shaft_placement)
             .map(|placement| placement.upload);
         self.station.passed(&mut enemies, taken);
         let (doors, _, report) = exports.into_parts();

@@ -155,18 +155,12 @@ fn load_through(rooms: &Rooms, through: DoorwayId) -> Result<passage::Room, play
     let owner_sets = game::content::loader::owner_sets().map_err(content)?;
     let ceres_colours = game::content::loader::ceres_colours(&rooms.actors);
     let progress = session::progress::Progress::default();
-    let mut palettes = render::Palettes {
+    let palettes = render::Palettes {
         current: render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]),
         target: render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]),
     };
-    let mut random = shared_random::RandomSequence {
+    let random = shared_random::RandomSequence {
         number: shared_random::RandomNumber(0),
-    };
-    let mut room = passage::Room::before_start([types::ScreenKind::Closed; tilemap::SCREEN_COUNT])
-        .ok_or(played::Fault::Load(LoadFault::Geometry))?;
-    let mut map = hud::Room {
-        cell: Pair { x: 0, y: 0 },
-        blocks: Pair { x: 0, y: 0 },
     };
     let turn = rooms::loader::LoadTurn {
         load: rooms::loader::RoomLoad::Passage {
@@ -177,15 +171,16 @@ fn load_through(rooms: &Rooms, through: DoorwayId) -> Result<passage::Room, play
         owner_sets: &owner_sets,
         run: &progress,
     };
-    let taken = passage::load(
+    let destination = passage::load(
         &turn,
-        ((&mut room, &mut map), (&mut palettes, &mut random)),
+        (
+            [types::ScreenKind::Closed; tilemap::SCREEN_COUNT],
+            game::production::shaft_entry::View::default(),
+        ),
+        (&palettes, random),
         (&ceres_colours, actors::population::stage::Stage::Calm),
-        |_, _| Ok(()),
     )?;
-    room.tileset = taken.uploads;
-    room.entered_through = Some(through);
-    Ok(room)
+    Ok(destination.room)
 }
 
 #[test]
