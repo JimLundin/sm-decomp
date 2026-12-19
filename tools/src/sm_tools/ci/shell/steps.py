@@ -48,7 +48,7 @@ from sm_tools.lane.core.worktree import GH_SECONDS
 from sm_tools.shell.decoding import decoded, json_bytes
 from sm_tools.shell.io import perform_io, temporary_directory
 from sm_tools.shell.process import output, streamed, timed
-from sm_tools.shell.tool_pins import standalone_version
+from sm_tools.shell.tool_pins.cli import standalone_version
 from sm_tools.shell.worktree_lock import build_lock
 lazy from sm_tools.ci.core.replay_data import Pins
 

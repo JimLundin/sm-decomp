@@ -7,7 +7,7 @@ from std.decode import decoded_json, decoded_toml
 from std.schema import JsonValue
 
 from sm_tools.cleanroom.core.confine import Role
-from sm_tools.cleanroom.shell.cleanroom import USAGE
+from sm_tools.cleanroom.shell.cleanroom.cli import USAGE
 from sm_tools.cleanroom.shell.launch import CONFINED, Confined, settings
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.decoding import decoded

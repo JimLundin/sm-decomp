@@ -6,7 +6,7 @@ from std.collections import FrozenList
 
 from sm_tools.shell.process import output
 
-LEXICON_RUN: Final = """from sm_tools.cleanroom.shell.cleanroom import run
+LEXICON_RUN: Final = """from sm_tools.cleanroom.shell.cleanroom.cli import run
 summary, failed = run(["lexicon", "logs", "--", "routes"], salt="fixture")
 print(summary, end="")
 raise SystemExit(int(failed))

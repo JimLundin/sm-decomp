@@ -17,7 +17,7 @@ from sm_tools.cleanroom.core.lexicon import (
     salted_hash,
 )
 from sm_tools.cleanroom.core.scan import Class, added, scan
-from sm_tools.cleanroom.shell.cleanroom import run
+from sm_tools.cleanroom.shell.cleanroom.cli import run
 from sm_tools.cleanroom.shell.rules import (
     LEXICON,
     UnreadableError,

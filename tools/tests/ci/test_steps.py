@@ -26,7 +26,7 @@ from sm_tools.ci.shell.steps import (
     unit_of,
 )
 from sm_tools.shell.process import timed
-from sm_tools.shell.tool_pins import standalone_version
+from sm_tools.shell.tool_pins.cli import standalone_version
 
 
 def line(check: str, status: str, *, language: str = "python") -> str:

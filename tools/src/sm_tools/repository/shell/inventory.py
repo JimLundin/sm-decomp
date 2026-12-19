@@ -40,7 +40,7 @@ from sm_tools.repository.shell.cargo_graph import read_graph
 from sm_tools.shell.decoding import command_text, decoded
 from sm_tools.shell.io import perform_io, temporary_directory
 from sm_tools.shell.process import output
-from sm_tools.shell.tool_pins import standalone_version
+from sm_tools.shell.tool_pins.cli import standalone_version
 lazy from sm_tools.repository.core.cargo_graph import Graph
 
 CARGO_LOCK: Final = "Cargo.lock"

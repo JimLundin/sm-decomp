@@ -24,7 +24,7 @@ FIXTURES: Final = ROOT / "tools/tests/data/cleanroom/rule_fixtures"
 PACKAGE: Final = '[package]\nname = "demo"\nedition.workspace = true\n\n'
 LINTS: Final = "[lints]\nworkspace = true\n\n"
 MIN_FIXTURES: Final = 70
-CLEANROOM: Final = "from sm_tools.cleanroom.shell.cleanroom import main; raise SystemExit(main())"
+CLEANROOM: Final = "from sm_tools.cleanroom.shell.cleanroom.cli import main; raise SystemExit(main())"
 
 
 def tags(root: Path, policy: Policy | None = None) -> OrderedSequence[str]:
