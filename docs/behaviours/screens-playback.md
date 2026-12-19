@@ -164,6 +164,6 @@ controls. The intro hides the scene later that turn, after counting down existin
   - `SamusReachesEgg` (`STOPPING_LINE`, `approach_turn`)
 - [clean/rooms/src/intro_rooms/state.rs](../../crates/clean/rooms/src/intro_rooms/state.rs)
   - `DemoPlaysPad` (`DemoPad`)
-- [clean/types/src/playback.rs](../../crates/clean/types/src/playback.rs)
+- [src/playback/state.rs](../../crates/clean/scenes/src/playback/state.rs)
   - `DemoPlaysPad` (`PadSample::walking_left`, `TimelineProgress`)
   - `DemoReceivesScene` (`TimelinePlace::at_start`)
