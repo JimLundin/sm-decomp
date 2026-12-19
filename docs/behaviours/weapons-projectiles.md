@@ -211,7 +211,7 @@ mode update. Their helper observation operations do not prescribe public model f
   W-missile-candidate-order].
 - successful spawn with new press this or previous frame → cooldown becomes 15 [W-spawn-press, W-spawn-previous].
 - successful spawn without either new press → cooldown becomes 25 [W-spawn-held].
-- checked: oracle (W-cool-frozen, W-cool-positive, W-cool-negative, W-shots-only, W-whole-frozen-shots-only, W-spawn-press, W-spawn-previous, W-spawn-held)
+- checked: constructed (W-cool-frozen, W-cool-positive, W-cool-negative, W-shots-only, W-whole-frozen-shots-only, W-spawn-press, W-spawn-previous, W-spawn-held)
 
 ### HoldingShoot
 - kind: Mechanic
@@ -219,18 +219,19 @@ mode update. Their helper observation operations do not prescribe public model f
 - params: five slots.
 - switch: Fixed
 - no shoot or signed `word(count - 5)` nonnegative or low cooldown nonzero after spacing → no
-  spawn [W-no-shoot, W-full, W-count-high-full, W-cooling].
+  spawn [W-no-shoot, W-full, W-count-high-full, W-cooling, W-cool-low-wait].
 - held shoot with availability → increment count wrapping, reserve cooldown 1, select the first
   zero-damage slot (Free has damage zero), or last slot when none [W-spawn-press, W-slot-zero,
   W-whole-spawn, W-whole-heading-right, W-whole-heading-left, W-slot-last,
-  W-count-high-available, W-reserve-count-wrap].
+  W-count-high-available, W-reserve-count-wrap, W-cool-low-ready].
 - selected muzzle forbidden or PreviousAim without an Aimed previous descriptor, with no pending
   aim → restore count by one wrapping, leave cooldown 1 and slots unchanged [W-forbidden,
   W-previous-forbidden, W-cancel-count-wrap].
 - selected muzzle valid → replace selected body with its heading, origin, content damage, first-frame radius, clip selected by that heading at frame zero with hold 1; preserve previous picture/trail appearance until the clip change; set trail countdown 4, report fire sound and incoming-shot protection 10 [W-spawn-press, W-slot-zero, W-whole-spawn, W-whole-heading-right, W-whole-heading-left].
-- checked: oracle (W-no-shoot, W-full, W-cooling, W-spawn-press, W-slot-zero, W-whole-spawn,
+- checked: constructed (W-no-shoot, W-full, W-cooling, W-spawn-press, W-slot-zero, W-whole-spawn,
   W-whole-heading-right, W-whole-heading-left, W-slot-last, W-forbidden, W-previous-forbidden,
-  W-count-high-full, W-count-high-available, W-reserve-count-wrap, W-cancel-count-wrap)
+  W-count-high-full, W-count-high-available, W-reserve-count-wrap, W-cancel-count-wrap,
+  W-cool-low-ready, W-cool-low-wait)
 
 ### CannonOrigin
 - kind: Mechanic
@@ -240,7 +241,7 @@ mode update. Their helper observation operations do not prescribe public model f
 - pending aim present on an available firing attempt → use it and report it consumed [W-pending].
 - no pending aim and muzzle PreviousAim with Aimed previous muzzle → use previous heading with current offsets and lift [W-previous].
 - chosen aim and offset map (moving when moving_muzzle, stationary otherwise) → integer origin is `word(samus_x + x_offset)`, `word(samus_y + y_offset - lift)` [W-spawn-press, W-moving, W-whole-spawn, W-whole-heading-right, W-whole-heading-left].
-- checked: oracle (W-pending, W-previous, W-moving, W-whole-spawn, W-whole-heading-right, W-whole-heading-left, W-spawn-press)
+- checked: constructed (W-pending, W-previous, W-moving, W-whole-spawn, W-whole-heading-right, W-whole-heading-left, W-spawn-press)
 
 ### InheritedMotion
 - kind: Quirk
@@ -254,7 +255,7 @@ mode update. Their helper observation operations do not prescribe public model f
 - upward with low(up_whole) zero → y speed `word(-base)` [W-drift-down, W-drift-up-zero, W-drift-up, W-drift-diagonal].
 - upward otherwise → y speed `word(-base + (((low(up_whole) * 256 + high(right_fraction)) >> 2) | 49152))` [W-drift-down, W-drift-up-zero, W-drift-up, W-drift-diagonal].
 - no vertical axis → y speed zero [W-drift-right, W-drift-left].
-- checked: oracle (W-drift-right, W-drift-left, W-drift-diagonal, W-drift-down, W-drift-up-zero, W-drift-up)
+- checked: constructed (W-drift-right, W-drift-left, W-drift-diagonal, W-drift-down, W-drift-up-zero, W-drift-up)
 
 ## A shot moving through the room
 
@@ -264,7 +265,7 @@ mode update. Their helper observation operations do not prescribe public model f
 - params: leftward probe -1 in 1/256 px.
 - switch: Fixed
 - spawn → contact uses zero speeds, except pure Left uses x speed -1; it retains selected slot fractions during this check, then zeroes both fractions and assigns InheritedMotion only if still Flying [W-muzzle-left, W-muzzle-left-fraction, W-muzzle-up, W-muzzle-impact, W-whole-contact-burst].
-- checked: oracle (W-muzzle-left, W-muzzle-left-fraction, W-muzzle-up, W-muzzle-impact, W-whole-contact-burst)
+- checked: constructed (W-muzzle-left, W-muzzle-left-fraction, W-muzzle-up, W-muzzle-impact, W-whole-contact-burst)
 
 ### FlyingBeam
 - kind: Mechanic
@@ -272,7 +273,7 @@ mode update. Their helper observation operations do not prescribe public model f
 - params: acceleration 16 in 1/256 px per update on each aimed axis.
 - switch: Parameter
 - unconsumed Flying → each aimed positive axis adds acceleration, each aimed negative axis subtracts it, wrapping speeds; each moved position is `wrap32(position + signed(speed) * 256)` [W-flight-right, W-flight-left, W-flight-wrap, W-flight-adjusted, W-whole-flight-2, W-whole-flight-3].
-- checked: oracle (W-flight-right, W-flight-left, W-flight-wrap, W-flight-adjusted, W-whole-flight-2, W-whole-flight-3)
+- checked: constructed (W-flight-right, W-flight-left, W-flight-wrap, W-flight-adjusted, W-whole-flight-2, W-whole-flight-3)
 
 ### ShotContact
 - kind: Mechanic
@@ -282,20 +283,20 @@ mode update. Their helper observation operations do not prescribe public model f
 - an axis moves → leading boundary is `word(integer_centre - radius)` for negative speed, otherwise `word(integer_centre + radius - 1)`; perpendicular start is `word(perpendicular_centre - perpendicular_radius)`, span minus one is `word(perpendicular_centre + perpendicular_radius - 1 - (start & 65520)) >> 4` [W-edge-negative, W-edge-positive, W-contact-partial].
 - span minus one at least 16 or signed `word(high(leading_boundary) - axis_room_screens)`
   nonnegative → make no world requests and do not block [W-contact-wide, W-contact-outside,
-  W-contact-screen-equal, W-contact-screen-high-outside].
+  W-contact-screen-equal, W-contact-screen-high-outside, W-contact-over-span].
 - several live shots in a frame → complete their motion, contact and clip updates in descending stable ShotSlot order [W-whole-reverse-slots].
 - valid edge → visit every response of World's ordered span, even after a Passes, applying all
   reactions in order [W-world-visits-all, W-whole-contact-burst,
-  W-contact-screen-inside, W-contact-screen-high-inside].
+  W-contact-screen-inside, W-contact-screen-high-inside, W-contact-last-span].
 - every requested cell Blocks → burst [W-contact-all, W-contact-partial].
 - at least one Passes → keep Flying [W-contact-all, W-contact-partial].
 - diagonal shot → horizontal motion/contact comes first, and vertical motion/contact happens only while still Flying [W-diagonal-stop, W-diagonal-pass].
 - burst → shift each integer centre by radius along each aimed axis (wrapping), keep fractions and speeds, become Impact with damage 8, impact clip at frame zero and hold 1, keep current radius and picture until BeamPictures, report impact sound [W-burst, W-diagonal-stop].
-- checked: oracle (W-edge-negative, W-edge-positive, W-contact-partial, W-contact-wide,
+- checked: constructed (W-edge-negative, W-edge-positive, W-contact-partial, W-contact-wide,
   W-contact-outside, W-world-visits-all, W-whole-contact-burst, W-contact-all, W-diagonal-stop,
   W-diagonal-pass, W-burst, W-whole-reverse-slots,
   W-contact-screen-equal, W-contact-screen-inside, W-contact-screen-high-inside,
-  W-contact-screen-high-outside)
+  W-contact-screen-high-outside, W-contact-last-span, W-contact-over-span)
 
 ### BeamTrail
 - kind: Timing
@@ -303,7 +304,7 @@ mode update. Their helper observation operations do not prescribe public model f
 - params: trail interval 4 updates.
 - switch: Parameter
 - unconsumed Flying → decrement trail countdown wrapping; at zero restore interval and report trail using position/appearance before motion [W-trail, W-trail-wrap, W-trail-adjusted, W-whole-trail-and-consume].
-- checked: oracle (W-trail, W-trail-wrap, W-trail-adjusted, W-whole-trail-and-consume)
+- checked: constructed (W-trail, W-trail-wrap, W-trail-adjusted, W-whole-trail-and-consume)
 
 ### LeavingView
 - kind: Mechanic
@@ -311,7 +312,7 @@ mode update. Their helper observation operations do not prescribe public model f
 - params: lower distance -64 px inclusive, upper distance 320 px exclusive.
 - switch: Fixed
 - after Flying motion/contact, either axis has `signed(word(centre - camera))` outside [-64,320) → remove shot [W-view-low, W-view-high, W-view-inside, W-view-wrap].
-- checked: oracle (W-view-low, W-view-high, W-view-inside, W-view-wrap)
+- checked: constructed (W-view-low, W-view-high, W-view-inside, W-view-wrap)
 
 ## A shot ending and changing its picture
 
@@ -326,7 +327,7 @@ mode update. Their helper observation operations do not prescribe public model f
   countdown [W-consumed, W-remove-empty-counter, W-whole-consumed-removal, W-clip-remove,
   W-remove-count-positive, W-remove-count-negative].
 - Free or Impact receives actor consumption : unchanged [W-consume-free, W-consume-impact].
-- checked: oracle (W-consume-late, W-whole-trail-and-consume, W-consumed,
+- checked: constructed (W-consume-late, W-whole-trail-and-consume, W-consumed,
   W-remove-empty-counter, W-whole-consumed-removal, W-clip-remove, W-consume-free,
   W-consume-impact,
   W-remove-count-positive, W-remove-count-negative)
@@ -344,7 +345,7 @@ mode update. Their helper observation operations do not prescribe public model f
 - a displayed frame has Inactive trail appearance → preserve the earlier retained trail appearance [W-whole-impact-inactive, W-whole-reverse-slots].
 - hold becomes zero at ending RepeatFrom → show that named frame as above [W-clip-repeat].
 - hold becomes zero at ending Remove → EndingShot removes the slot [W-clip-remove].
-- checked: oracle (W-clip-wait, W-clip-zero, W-whole-flight-2, W-clip-next, W-spawn-picture,
+- checked: constructed (W-clip-wait, W-clip-zero, W-whole-flight-2, W-clip-next, W-spawn-picture,
   W-whole-spawn, W-whole-heading-right, W-whole-heading-left, W-whole-flight-3,
   W-whole-contact-burst, W-clip-repeat, W-clip-remove, W-whole-impact-inactive,
   W-clip-load-zero)
@@ -362,7 +363,7 @@ mode update. Their helper observation operations do not prescribe public model f
 - any eligible body → Normal screen centre is `word(integer_centre - view_origin)` per axis; Rotating uses the supplied screen centre directly for Flying and Impact, with no subtraction; vertical screen word at least 256 yields no intent [W-draw-view, W-draw-rotating, W-draw-rotating-flying].
 - Impact → both phases eligible; in Normal view signed screen x must be at least -48 and below 304; Rotating view uses the supplied transformed screen centre without this horizontal cutoff [W-draw-impact-even, W-draw-impact-odd, W-draw-impact-edge, W-draw-rotating].
 - several eligible bodies → emit descending ShotSlot order within each Flying and Impact producer; caller places those producers among the frame's other pictures [W-draw-even, W-draw-odd, W-draw-producers].
-- checked: oracle (W-draw-absent, W-draw-even, W-draw-odd, W-draw-consumed, W-draw-view, W-draw-impact-even, W-draw-impact-odd, W-draw-impact-edge, W-draw-rotating, W-draw-rotating-flying, W-draw-producers)
+- checked: constructed (W-draw-absent, W-draw-even, W-draw-odd, W-draw-consumed, W-draw-view, W-draw-impact-even, W-draw-impact-odd, W-draw-impact-edge, W-draw-rotating, W-draw-rotating-flying, W-draw-producers)
 
 ## Ordinary missiles in the intro fight
 
@@ -429,7 +430,7 @@ Cells: x offset, y offset, hold, picture
 - held shoot without either fresh bit, an ineligible or unselected cannon, full count or nonzero low cooldown after spacing → make no attempt [W-missile-held, W-missile-cooling, W-missile-count-cap, W-missile-ineligible, W-missile-unselected].
 - ShotsOnly → hold cooldown and advance any existing shot [W-missile-locked].
 - cinematic work suspended → hold weapon State [W-missile-hidden].
-- checked: oracle (W-missile-press, W-missile-prior, W-missile-last-ammo, W-missile-empty, W-missile-no-slot, W-missile-no-origin, W-missile-cancel, W-missile-held, W-missile-cooling, W-missile-count-cap, W-missile-ineligible, W-missile-unselected, W-missile-locked, W-missile-hidden)
+- checked: constructed (W-missile-press, W-missile-prior, W-missile-last-ammo, W-missile-empty, W-missile-no-slot, W-missile-no-origin, W-missile-cancel, W-missile-held, W-missile-cooling, W-missile-count-cap, W-missile-ineligible, W-missile-unselected, W-missile-locked, W-missile-hidden)
 
 ### MissileTravel
 - kind: Mechanic
@@ -445,7 +446,7 @@ Cells: x offset, y offset, hold, picture
 - A moved missile outside the width test skips the World request [W-missile-press,
   W-missile-no-grid-probe, W-missile-screen-high-outside].
 - several live shots → update in descending ShotSlot order and return surviving flying ordinary missile identities and whole X in that order after motion and clip changes [W-missile-candidate-order].
-- checked: oracle (W-missile-press, W-missile-drift, W-missile-fly, W-missile-exhaust,
+- checked: constructed (W-missile-press, W-missile-drift, W-missile-fly, W-missile-exhaust,
   W-missile-block, W-missile-no-grid-probe, W-missile-candidate-order,
   W-missile-screen-high-inside, W-missile-screen-high-outside, W-missile-flight-wrap)
 
@@ -469,7 +470,7 @@ encounter's burst request.
 - burst from a block this update → show the first impact picture during this same update if the shot survives LeavingView [W-missile-block].
 - burst from the encounter after weapons update → retain the displayed flight picture through this cut, then show the first impact picture on the next weapons update [W-missile-hit, W-missile-locked].
 - A report naming a free, non-missile or already bursting slot leaves it unchanged [W-missile-stale-hit, W-missile-stale-impact, W-missile-stale-beam].
-- checked: oracle (W-missile-block, W-missile-hit, W-missile-locked, W-missile-stale-hit,
+- checked: constructed (W-missile-block, W-missile-hit, W-missile-locked, W-missile-stale-hit,
   W-missile-stale-impact, W-missile-stale-beam,
   W-missile-burst-at-cap, W-missile-burst-above-cap, W-missile-burst-high-cap,
   W-missile-burst-high-retained)
@@ -484,7 +485,7 @@ encounter's burst request.
   appearance [W-missile-exhaust, W-missile-press, W-missile-trail-wrap].
 - a puff request with space → choose the highest free exhaust position, place it at the reported centre plus the imported offset and prime its first picture for the next presentation visit [W-missile-exhaust, W-missile-draw-first].
 - all exhaust positions occupied → drop the puff request and keep the restored shot countdown [W-missile-exhaust-full].
-- checked: oracle (W-missile-exhaust, W-missile-press, W-missile-draw-first,
+- checked: constructed (W-missile-exhaust, W-missile-press, W-missile-draw-first,
   W-missile-exhaust-full, W-missile-trail-wrap)
 
 ### CinematicMissilePictures
@@ -500,7 +501,7 @@ encounter's burst request.
 - an exhaust position is visited → advance its hold and clip by one visit and remove it on completion. Draw surviving puffs in descending position order when both screen coordinates are in the visible interval [W-missile-draw-first, W-missile-draw-twice, W-missile-draw-retire, W-missile-draw-clip].
 - an impact remains live → each intro visit omits the impact picture. Existing exhaust remains eligible and ages [W-missile-draw-impact].
 - When the intro hides Samus and her shots, skip weapon presentation [W-missile-draw-hidden].
-- checked: oracle (W-missile-draw-first, W-missile-draw-twice, W-missile-draw-retire,
+- checked: constructed (W-missile-draw-first, W-missile-draw-twice, W-missile-draw-retire,
   W-missile-draw-clip, W-missile-draw-impact, W-missile-draw-hidden,
   W-missile-presentation-clip-change)
 

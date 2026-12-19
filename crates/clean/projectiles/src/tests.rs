@@ -9,7 +9,7 @@ const TEST_POSITION: [u32; 2] = [6_553_600, 13_107_200];
 const TEST_DAMAGE: u16 = 12;
 const TEST_ROOM: [u16; 2] = [4, 4];
 const TEST_SLOTS: usize = 5;
-const SUPPLIED_CASES: usize = 136;
+const SUPPLIED_CASES: usize = 140;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Suite {
@@ -2557,23 +2557,6 @@ fn ordinary_zero_content_hold_and_trail_interval() -> Result<(), String> {
 }
 
 #[test]
-fn zero_radius_edge_and_signed_room_limit() {
-    let edge = edge_geometry(
-        Pair { x: 0, y: 1 },
-        radius([0, 1]),
-        BeamSpeed(0),
-        Axis::Horizontal,
-    );
-    assert_eq!(edge.leading, u16::MAX);
-    assert_eq!(edge.start, 0);
-    assert_eq!(edge.span_minus_one, 0);
-    assert!(!edge.requested(255));
-    assert!(edge.requested(256));
-    assert!(edge.requested(33_023));
-    assert!(!edge.requested(33_024));
-}
-
-#[test]
 fn missile_speed_and_position_wrap_together() -> Result<(), String> {
     let mut shot = body(&BodyRecord::default())?;
     shot.kind = ShotKind::Missile(MissileLaunch::Launched);
@@ -2582,24 +2565,6 @@ fn missile_speed_and_position_wrap_together() -> Result<(), String> {
     missile_travel(&mut shot, Inheritance::stationary());
     assert_eq!(shot.speed.x, BeamSpeed(32_688));
     assert_eq!(shot.position.x, FixedPosition(8_367_872));
-    Ok(())
-}
-
-#[test]
-fn missile_burst_caps_the_signed_difference() -> Result<(), String> {
-    let mut shot = body(&BodyRecord::default())?;
-    shot.kind = ShotKind::Missile(MissileLaunch::Launched);
-    let missile = missile_content();
-    for (before, after) in [(20, 20), (21, 20), (32_788, 20), (32_789, 32_789)] {
-        let mut state = flying_alone(shot.clone());
-        state.cooldown = FrameWord(before);
-        assert!(encounter_hit(&mut state, ShotSlot::Slot0, &missile));
-        assert_eq!(
-            state.cooldown,
-            FrameWord(after),
-            "initial cooldown {before}"
-        );
-    }
     Ok(())
 }
 
