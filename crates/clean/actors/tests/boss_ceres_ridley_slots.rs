@@ -391,12 +391,12 @@ fn a_mixed_population_combines_starting_boxes_only_on_an_ordinary_room_turn() {
         [PLACE, shutter]
     );
     assert_eq!(room.sounds.len(), 1);
-    assert!(room.supplementary.unwrap().blocking().is_empty());
+    assert_eq!(room.supplementary.unwrap().blocking(), []);
     assert_eq!(placed.supplementary.blocking().len(), 1);
 
     let during_passage = run(&passage, PopulationScope::Room);
     assert_eq!(during_passage.blocking, during_passage.station.blocking);
-    assert!(during_passage.sounds.is_empty());
+    assert_eq!(during_passage.sounds, []);
     assert_eq!(
         during_passage.supplementary.as_ref(),
         Some(&placed.supplementary)
@@ -405,7 +405,7 @@ fn a_mixed_population_combines_starting_boxes_only_on_an_ordinary_room_turn() {
     let flyby = run(&ordinary, PopulationScope::RidleyFlyby);
     assert_eq!(flyby.station, room.station);
     assert_eq!(flyby.blocking, flyby.station.blocking);
-    assert!(flyby.sounds.is_empty());
+    assert_eq!(flyby.sounds, []);
     assert_eq!(flyby.supplementary, None);
 }
 
