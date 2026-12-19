@@ -5,7 +5,6 @@ from pathlib import Path
 from shutil import copyfile
 from subprocess import CalledProcessError
 from sys import stderr, stdout
-from tempfile import TemporaryDirectory
 from typing import TypedDict, final
 from zipfile import BadZipFile
 
@@ -32,6 +31,7 @@ from sm_tools.oracle.shell.recording import (
     write_toml,
 )
 from sm_tools.shell.checkout import ROOT
+from sm_tools.shell.io import perform_io, temporary_directory
 from sm_tools.shell.repository_data import read
 
 
@@ -55,9 +55,10 @@ class Played(TypedDict, extra_items=TomlValue):
 def check_window(segment: Segment, through: int, *, pin: str | None) -> int:
     index = segment.folder / INDEX.relative_to(ROOT)
     index.parent.mkdir(parents=True, exist_ok=True)
-    _ = copyfile(INDEX, index)
+    _ = perform_io(copyfile, INDEX, index)
     receipt = segment.folder / "played.toml"
-    result = subprocess.run(
+    result = perform_io(
+        subprocess.run,
         (
             segment.tools / "replay",
             "played",
@@ -169,8 +170,8 @@ def capture_movie(
         ),
         folder=folder,
     )
-    with TemporaryDirectory(dir=folder) as temp:
-        segment.record(lock=lock, bundle=folder, temp=Path(temp), row=row)
+    with temporary_directory(parent=folder) as temp:
+        segment.record(lock=lock, bundle=folder, temp=temp, row=row)
     return segment
 
 

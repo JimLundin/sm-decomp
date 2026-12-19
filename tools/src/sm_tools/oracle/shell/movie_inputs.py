@@ -24,6 +24,7 @@ from sm_tools.oracle.core.movie_inputs import (
     parse_bk2,
     parse_lsmv,
 )
+from sm_tools.shell.io import perform_io
 
 
 @final
@@ -46,7 +47,9 @@ def movie_text(
         _ = yield from check_lsmv_game(
             movie.read("gametype"), controls=movie.read("controlsversion")
         )
-        _ = yield from check_rom(movie.read("rom.sha256"), rom=rom.read_bytes())
+        _ = yield from check_rom(
+            movie.read("rom.sha256"), rom=perform_io(rom.read_bytes)
+        )
         return movie.read(LSMV_INPUT).decode()
     _ = yield from check_bk2_members(names)
     return movie.read(BK2_INPUT).decode()

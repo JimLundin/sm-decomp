@@ -3,7 +3,6 @@ from pathlib import Path
 from shlex import join
 from subprocess import CalledProcessError
 from sys import stderr, stdout
-from tempfile import TemporaryDirectory
 from typing import final
 
 from std.collections import FrozenList, FrozenOrderedSet, ReadableSequence
@@ -22,6 +21,7 @@ from sm_tools.oracle.shell.recording import (
     private_run,
     selected,
 )
+from sm_tools.shell.io import temporary_directory
 from sm_tools.shell.repository_data import read
 
 
@@ -77,8 +77,7 @@ def record_selected(
     folder = private_run(row)
     segment = Segment(row=row, lock=lock, data=data, tools=tools, folder=folder)
     print_invocation(cases, bundle=bundle, camera=camera, pads=pads)
-    with TemporaryDirectory(dir=folder) as directory:
-        temp = Path(directory)
+    with temporary_directory(parent=folder) as temp:
         source = (
             bundle.resolve() if bundle else inputs(lock, folder=temp, rom=rom)
         )

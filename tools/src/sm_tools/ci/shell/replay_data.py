@@ -81,6 +81,10 @@ def sha256(path: Path) -> str:
 
 
 def file_digests(destination: Path) -> str:
+    return perform_io(installation_manifest, destination)
+
+
+def installation_manifest(destination: Path) -> str:
     return manifest(
         FrozenList(
             entry

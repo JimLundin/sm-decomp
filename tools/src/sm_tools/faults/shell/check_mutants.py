@@ -87,6 +87,7 @@ from sm_tools.shell.engine_runner import (
     reported_executable,
     workspace_packages,
 )
+from sm_tools.shell.io import collect_io, perform_io
 from sm_tools.shell.process import output
 lazy from sm_tools.repository.core.cargo_graph import Resolved
 
@@ -283,15 +284,27 @@ def tracked_inputs(root: Path) -> Iterator[Path]:
 
 
 def scratch_files(tree: Path) -> Iterator[Path]:
+    entries = collect_io(walk, tree)
     return (
         Path(directory, name)
-        for directory, _, names in walk(tree)
+        for directory, _, names in entries
         for name in names
     )
 
 
-def file_bytes(path: Path) -> bytes | None:
-    return path.read_bytes() if path.exists() else None
+def read_inputs(paths: Iterable[Path]) -> FrozenOrderedDict[Path, bytes | None]:
+    def read() -> FrozenOrderedDict[Path, bytes | None]:
+        return FrozenOrderedDict(
+            (
+                path,
+                perform_io(path.read_bytes)
+                if perform_io(path.exists)
+                else None,
+            )
+            for path in paths
+        )
+
+    return perform_io(read)
 
 
 @final
@@ -302,9 +315,7 @@ class FrozenInputs:
 
     def check(self, root: Path) -> str:
         started = perf_counter()
-        current = FrozenOrderedDict(
-            (path, file_bytes(path)) for path in self.files
-        )
+        current = read_inputs(self.files)
         settled(
             check_inputs(
                 self.files,
@@ -316,12 +327,7 @@ class FrozenInputs:
 
 
 def capture(root: Path, *, listing: Listing = tracked_inputs) -> FrozenInputs:
-    return FrozenInputs(
-        files=FrozenOrderedDict(
-            (path, file_bytes(path)) for path in listing(root)
-        ),
-        listing=listing,
-    )
+    return FrozenInputs(files=read_inputs(listing(root)), listing=listing)
 
 
 def inherited(
@@ -376,7 +382,7 @@ def build_executable(
         )
         raise CargoBuildError(command, built, errors=errors)
     packages = workspace_packages(root, cargo)
-    match packages.get(root.resolve() / "crates/verify"):
+    match packages.get(perform_io(root.resolve) / "crates/verify"):
         case str() as verify:
             requested = CargoTarget(
                 package_id=verify, name="replay", kind="bin", test=False
@@ -495,13 +501,19 @@ def selectable_files(
 def remove_stale(
     tree: Path, *, files: ReadableMapping[PurePosixPath, bytes]
 ) -> None:
-    for directory, _, names in walk(tree, topdown=False):
-        folder = Path(directory)
-        for name in names:
-            if PurePosixPath((folder / name).relative_to(tree)) not in files:
-                (folder / name).unlink()
-        if folder != tree and not any(folder.iterdir()):
-            folder.rmdir()
+    walk_tree = partial(walk, tree, topdown=False)
+
+    def prune() -> None:
+        for directory, _, names in walk_tree():
+            folder = Path(directory)
+            for name in names:
+                path = folder / name
+                if PurePosixPath(path.relative_to(tree)) not in files:
+                    perform_io(path.unlink)
+            if folder != tree and not any(perform_io(folder.iterdir)):
+                perform_io(folder.rmdir)
+
+    perform_io(prune)
 
 
 def sync_tree(

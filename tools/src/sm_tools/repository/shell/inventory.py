@@ -109,10 +109,14 @@ def worktree_paths(root: Path) -> OrderedSequence[str]:
         cwd=str(resolved),
     )
     listing = command_text(listed, "git", root=resolved)
+    return perform_io(listed_worktree_files, listing, root=resolved)
+
+
+def listed_worktree_files(listing: str, *, root: Path) -> OrderedSequence[str]:
     return FrozenList(
         path
         for path in sorted(FrozenOrderedSet(listing.split("\0")))
-        if path and worktree_file(resolved / path)
+        if path and worktree_file(root / path)
     )
 
 

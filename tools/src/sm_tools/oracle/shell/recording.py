@@ -4,7 +4,7 @@ from pathlib import Path
 from shutil import which
 from subprocess import DEVNULL, run
 from sys import stdout
-from tempfile import TemporaryDirectory, mkdtemp
+from tempfile import mkdtemp
 from typing import Final, Literal, NotRequired, TypedDict, final
 
 from std.collections import (
@@ -28,6 +28,8 @@ from sm_tools.oracle.core.record_caches import ROW, Recording, corpus_command
 from sm_tools.oracle.core.relock import BUNDLE
 from sm_tools.repository.shell.report import query_catalog
 from sm_tools.shell.checkout import ROOT
+from sm_tools.shell.io import perform_io, temporary_directory
+from sm_tools.shell.process import streamed
 from sm_tools.shell.repository_data import LockRowId, ReplayLock, read
 
 
@@ -47,23 +49,21 @@ def pinned_archive(lock: Path, store: Path) -> Path:
         message = "Invalid recording bundle name"
         raise ValueError(message)
     archive = store / name
-    store.mkdir(mode=0o700, parents=True, exist_ok=True)
+    perform_io(store.mkdir, mode=0o700, parents=True, exist_ok=True)
     if not archive.exists():
-        with TemporaryDirectory(dir=store) as directory:
-            fresh = Path(directory) / name
-            _ = run(
-                FrozenList((
-                    "gh",
-                    "release",
-                    "download",
-                    "ci-data",
-                    "--repo",
-                    "JimLundin/sm-decomp",
-                    "--pattern",
-                    name,
-                    "--dir",
-                    directory,
-                )),
+        with temporary_directory(parent=store) as directory:
+            fresh = directory / name
+            _ = streamed(
+                "gh",
+                "release",
+                "download",
+                "ci-data",
+                "--repo",
+                "JimLundin/sm-decomp",
+                "--pattern",
+                name,
+                "--dir",
+                str(directory),
                 check=True,
             )
             if sha256(fresh) != pin.get("sha256"):
@@ -80,8 +80,8 @@ def inputs(lock: Path, *, folder: Path, rom: Path) -> Path:
     cache = Path(environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
     archive = pinned_archive(lock, cache / "sm-decomp/recordings")
     plain = folder / "inputs.tar.gz"
-    _ = run(
-        decrypting(str(archive), str(plain)), env=cipher_env(rom), check=True
+    _ = streamed(
+        *decrypting(str(archive), str(plain)), env=cipher_env(rom), check=True
     )
     with tarfile.open(plain, "r:gz") as tar:
         tar.extractall(folder, filter="data")
@@ -123,12 +123,14 @@ def write_lock(
 def private_run(row: str) -> Path:
     out = ROOT / "target/recordings"
     out.mkdir(parents=True, exist_ok=True)
-    return Path(mkdtemp(prefix=f"{row}-", dir=out))
+    return Path(perform_io(mkdtemp, prefix=f"{row}-", dir=out))
 
 
 @catching(OSError, TypeError, ValueError)
 def write_toml(path: Path, document: OrderedMapping[str, TomlValue]) -> None:
-    _ = path.write_text(dumps(FrozenOrderedDict.of(document)), encoding="utf-8")
+    _ = perform_io(
+        path.write_text, dumps(FrozenOrderedDict.of(document)), encoding="utf-8"
+    )
 
 
 def build(
@@ -138,13 +140,16 @@ def build(
     if cargo is None:
         message = "Cargo is required to build the recording tools"
         raise ValueError(message)
-    target = Path(environ.get("CARGO_TARGET_DIR") or ROOT / "target").resolve()
+    target = perform_io(
+        Path(environ.get("CARGO_TARGET_DIR") or ROOT / "target").resolve
+    )
     verify = (
         ("-p", "verify", "--bin", "replay")
         if targets == "oracle-and-replay"
         else ()
     )
-    _ = run(
+    _ = perform_io(
+        run,
         (
             cargo,
             "build",
@@ -188,9 +193,9 @@ def selected(tools: Path, cases: ReadableSequence[str]) -> tuple[str, Path]:
 
 
 def watch_sites(path: Path) -> str:
-    if not path.exists():
+    if not perform_io(path.exists):
         return ""
-    with path.open(encoding="ascii") as stream:
+    with perform_io(path.open, encoding="ascii") as stream:
         header = stream.readline().split()
     if header[:2] != ["#", "watched"]:
         message = f"Invalid capture watch header: {path}"
@@ -204,7 +209,8 @@ def capture(command: ReadableSequence[str], *, temp: Path, row: str) -> None:
         message = "Install lsnes rr2-beta23 or set SM_LSNES"
         raise ValueError(message)
     prefix = () if environ.get("DISPLAY") else ("xvfb-run", "-a")
-    result = run(
+    result = perform_io(
+        run,
         (*prefix, *command),
         stdout=DEVNULL,
         stderr=DEVNULL,
@@ -281,7 +287,8 @@ class Segment:
         destination = self.folder / receipt
         baseline = catalogue.baseline
         floor = ("--baseline", baseline) if baseline is not None else ()
-        result = run(
+        result = perform_io(
+            run,
             (
                 self.tools / "replay",
                 "check" if baseline is not None else "run",
