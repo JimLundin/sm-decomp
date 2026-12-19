@@ -3,7 +3,7 @@ use std::cmp::Reverse;
 use enum_map::Enum;
 use serde::{Deserialize, Serialize};
 use types::program::clip::{self, Clip};
-use types::program::{At, Cursor, Frames, Program, Step};
+use types::program::{Cursor, Frames, Program, Step};
 
 use crate::shaft::picture::{
     Displacement, DrawView, EFFECT_SLOT_COUNT, EffectSlot, FigureId, FigureRequest, PreScrollView,
@@ -38,19 +38,6 @@ impl EffectClip {
             .chain(rest)
             .map(|(figure, hold)| clip::show(figure, hold));
         Self(Program(shows.chain([Step::End]).collect()))
-    }
-
-    fn admits(&self, cursor: Cursor) -> bool {
-        match cursor.at {
-            At::Before(_) => cursor == clip::START,
-            At::On(step) => {
-                cursor.counter.is_none()
-                    && matches!(
-                        self.0.0.get(step.0),
-                        Some(Step::Show { hold, .. }) if cursor.hold <= *hold
-                    )
-            }
-        }
     }
 
     fn after_turn(&self, cursor: Cursor) -> Option<Cursor> {
@@ -120,7 +107,7 @@ impl EffectSlots {
     pub fn admitted_by(&self, clips: &EffectClips) -> bool {
         self.0
             .occupied()
-            .all(|(_, effect)| clips[effect.burst.kind].admits(effect.cursor))
+            .all(|(_, effect)| clip::admits(effect.cursor, &clips[effect.burst.kind].0))
     }
 
     pub fn accept(&mut self, bursts: impl IntoIterator<Item = Burst>) {

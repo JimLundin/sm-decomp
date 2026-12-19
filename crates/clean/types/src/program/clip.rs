@@ -39,3 +39,22 @@ pub const fn show<T: super::Row>(shows: T, hold: Frames) -> Step<Clip<T>> {
 pub fn run<T: super::Row>(cursor: Cursor, clip: &Program<Clip<T>>) -> Ran<'_, Clip<T>> {
     super::run(cursor, clip, &mut Holds)
 }
+
+/// Checks a saved cursor against a validated fixed-hold clip.
+///
+/// Such a clip has one or more shows followed by `End` or a jump back to the first show.
+/// The cursor must be at `START` or on a show within its hold. Its repeat counter must be
+/// empty. General programs can carry a repeat counter while a counted repeat is in progress.
+#[must_use]
+pub fn admits<T: super::Row>(cursor: Cursor, clip: &Program<Clip<T>>) -> bool {
+    match cursor.at {
+        At::Before(_) => cursor == START,
+        At::On(step) => {
+            cursor.counter.is_none()
+                && matches!(
+                    clip.0.get(step.0),
+                    Some(Step::Show { hold, .. }) if cursor.hold <= *hold
+                )
+        }
+    }
+}
