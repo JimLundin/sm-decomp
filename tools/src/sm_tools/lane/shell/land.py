@@ -3,7 +3,6 @@ from argparse import ArgumentParser
 from functools import partial
 from itertools import accumulate, islice
 from pathlib import Path
-from shutil import rmtree
 from subprocess import CalledProcessError, TimeoutExpired
 from time import sleep
 from typing import Protocol, final
@@ -45,11 +44,15 @@ from sm_tools.lane.shell.worktree import (
     BuildResources,
     add,
     build_resources,
+    checkout_change,
+    git_lock_blocker,
     identity,
+    nested_checkout_blocker,
     standards,
 )
 from sm_tools.shell.git import git
 from sm_tools.shell.process import streamed, timed
+from sm_tools.shell.worktree_lock import gate_available
 
 
 class GitHub(Protocol):
@@ -409,10 +412,37 @@ def wait_for_ci(
     raise LandingError(message, 5)
 
 
-def remove_worktree(repo: Path, *, path: Path) -> None:
-    rmtree(path / "target", ignore_errors=True)
-    _ = output(repo, "worktree", "remove", "--force", str(path))
-    _ = output(repo, "worktree", "prune")
+def cleanup_blocker(path: Path, *, branch: str, local: str) -> str | None:
+    if reason := git_lock_blocker(path):
+        return reason
+    status = output(
+        path,
+        "--no-optional-locks",
+        "status",
+        "--porcelain",
+        "--ignored=matching",
+        "--untracked-files=all",
+    )
+    return (
+        held(status)
+        or nested_checkout_blocker(path, own=path)
+        or checkout_change(path, branch=branch, head=local)
+    )
+
+
+def remove_worktree(
+    repo: Path, *, path: Path, branch: str, local: str, dry_run: bool
+) -> str | None:
+    if not path.is_dir():
+        return "the worktree moved or disappeared"
+    with gate_available(path, create=not dry_run) as available:
+        if not available:
+            return "a gate holds its lock"
+        if blocker := cleanup_blocker(path, branch=branch, local=local):
+            return blocker
+        if not dry_run:
+            _ = output(repo, "worktree", "remove", str(path))
+        return None
 
 
 def clean_local(
@@ -432,24 +462,12 @@ def remove_local(
     repo: Path, *, branch: str, path: Path | None, local: str, dry_run: bool
 ) -> bool:
     verb = "would remove" if dry_run else "removed"
-    if reason := (
-        held(
-            output(
-                path,
-                "status",
-                "--porcelain",
-                "--ignored=matching",
-                "--untracked-files=all",
-            )
-        )
-        if path
-        else None
-    ):
-        say(f"kept {path}: {reason}")
-        return False
     if path:
-        if not dry_run:
-            remove_worktree(repo, path=path)
+        if blocker := remove_worktree(
+            repo, path=path, branch=branch, local=local, dry_run=dry_run
+        ):
+            say(f"kept {path}: {blocker}")
+            return False
         say(f"{verb} worktree {path}")
     if not dry_run:
         _ = output(repo, "update-ref", "-d", f"refs/heads/{branch}", local)

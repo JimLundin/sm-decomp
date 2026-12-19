@@ -327,10 +327,36 @@ def origin_branch_gone(repo: Path, *, branch: str | None) -> bool:
     )
 
 
+def git_lock_blocker(path: Path) -> str | None:
+    lock = git(
+        str(path), "rev-parse", "--path-format=absolute", "--git-path", "locked"
+    )
+    lock.check_returncode()
+    if Path(lock.stdout.strip()).exists():
+        return "Git has locked the worktree"
+    return None
+
+
+def checkout_change(path: Path, *, branch: str | None, head: str) -> str | None:
+    current = git(str(path), "rev-parse", "HEAD")
+    if current.returncode or current.stdout.strip() != head:
+        return "its head changed"
+    reference = git(str(path), "symbolic-ref", "--quiet", "HEAD")
+    expected = f"refs/heads/{branch}" if branch else ""
+    if (
+        reference.returncode != (0 if branch else 1)
+        or reference.stdout.strip() != expected
+    ):
+        return "its branch changed"
+    return None
+
+
 def prune_blocker(
     checkout: Checkout, *, repo: Path, on_main: bool
 ) -> str | None:
     path = Path(checkout.path)
+    if reason := git_lock_blocker(path):
+        return reason
     if next(uncommitted(path), None) is not None:
         return "it has uncommitted changes"
     if not on_main and not origin_branch_gone(repo, branch=checkout.branch):
@@ -341,6 +367,32 @@ def prune_blocker(
 def target_of(checkout: Checkout) -> Path | None:
     target = Path(checkout.path) / "target"
     return target if not target.is_symlink() and target.is_dir() else None
+
+
+def refuse_unreadable(error: OSError) -> None:
+    raise error
+
+
+@catching(OSError)
+def nested_checkout(path: Path, *, own: Path | None) -> Path | None:
+    for folder, directories, files in path.walk(on_error=refuse_unreadable):
+        if folder == own:
+            if ".git" in directories:
+                directories.remove(".git")
+        elif ".git" in directories or ".git" in files:
+            return folder
+    return None
+
+
+def nested_checkout_blocker(
+    path: Path, *, own: Path | None = None
+) -> str | None:
+    found = nested_checkout(path, own=own)
+    if isinstance(found, Err):
+        return f"could not inspect it for Git checkouts: {found.error}"
+    if found.value is not None:
+        return f"it contains a Git checkout at {found.value}"
+    return None
 
 
 def build_usage(checkout: Checkout, *, repo: Path, lane: bool) -> BuildUsage:
@@ -357,7 +409,7 @@ def build_usage(checkout: Checkout, *, repo: Path, lane: bool) -> BuildUsage:
     size, unique = target_sizes(target)
     if lane and prune_blocker(checkout, repo=repo, on_main=on_main) is None:
         with gate_available(Path(checkout.path), create=False) as available:
-            if available:
+            if available and nested_checkout_blocker(target) is None:
                 return BuildUsage(
                     checkout=checkout,
                     landed=on_main,
@@ -460,30 +512,30 @@ def prune_target(
     with gate_available(Path(checkout.path), create=not dry_run) as available:
         if not available:
             say(f"kept {target}: a gate holds its lock")
-        elif target_of(checkout) is not None:
-            _, size = target_sizes(target)
-            if dry_run or removed(
-                checkout, target=target, repo=repo, seed=seed, on_main=on_main
-            ):
-                say(pruned_line(checkout, size=size, dry_run=dry_run))
+            return
+        if target_of(checkout) is None or not is_lane(
+            checkout, seed=seed.resolve()
+        ):
+            return
+        _, size = target_sizes(target)
+        if reason := nested_checkout_blocker(target) or rechecked_blocker(
+            checkout, repo=repo, on_main=on_main
+        ):
+            say(f"kept {target}: {reason}")
+            return
+        if not dry_run:
+            rmtree(target)
+        say(pruned_line(checkout, size=size, dry_run=dry_run))
 
 
-def removed(
-    checkout: Checkout, *, target: Path, repo: Path, seed: Path, on_main: bool
-) -> bool:
-    path = Path(checkout.path)
-    head = git(str(path), "rev-parse", "HEAD")
-    head.check_returncode()
-    if head.stdout.strip() != checkout.head:
-        say(f"kept {target}: its head changed")
-        return False
-    if blocker := prune_blocker(checkout, repo=repo, on_main=on_main):
-        say(f"kept {target}: {blocker}")
-        return False
-    lane = is_lane(checkout, seed=seed.resolve())
-    if lane:
-        rmtree(target)
-    return lane
+def rechecked_blocker(
+    checkout: Checkout, *, repo: Path, on_main: bool
+) -> str | None:
+    return prune_blocker(
+        checkout, repo=repo, on_main=on_main
+    ) or checkout_change(
+        Path(checkout.path), branch=checkout.branch, head=checkout.head
+    )
 
 
 def status(repo: Path, *, seed: Path) -> int:
