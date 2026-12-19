@@ -17,7 +17,12 @@ fn every_imported_figure_maps_back_to_its_own_pose_id() {
         assert_eq!(key_of(entry.id), Some(entry.key), "{:?}", entry.id);
         assert_eq!(map::figure_of(entry.id), Some(entry.figure()));
         assert_eq!(id_of(entry.key, entry.sprite), Some(entry.id));
-        for sprite in [Sprite::Plain, Sprite::ScrewAttack, Sprite::SpaceJump, Sprite::OtherSuit] {
+        for sprite in [
+            Sprite::Plain,
+            Sprite::ScrewAttack,
+            Sprite::SpaceJump,
+            Sprite::OtherSuit,
+        ] {
             let id = id_of(entry.key, sprite).unwrap();
             assert_eq!(key_of(id), Some(entry.key));
         }
@@ -210,7 +215,10 @@ fn the_landing_turn_gun_and_legs_tell_apart_the_sprites_one_action_shares() {
     assert_eq!(id_of(jump, Sprite::Plain), Some(PoseId(0x4D)));
     assert_eq!(id_of(striding, Sprite::Plain), Some(PoseId(0x51)));
     assert_eq!(id_of(firing, Sprite::Plain), Some(PoseId(0xE6)));
-    assert_eq!(id_of(landing(LandedFrom::Spin), Sprite::Plain), Some(PoseId(0xA6)));
+    assert_eq!(
+        id_of(landing(LandedFrom::Spin), Sprite::Plain),
+        Some(PoseId(0xA6))
+    );
     let moonwalk_turn = pose(
         Body::Upright,
         Action::Turning(Turn::MoonwalkJump),
