@@ -1,5 +1,6 @@
 from hashlib import sha256
 from pathlib import PurePath, PurePosixPath
+from shlex import join
 from typing import Final, NewType, final
 
 from std.collections import FrozenList, FrozenOrderedDict
@@ -7,6 +8,7 @@ from std.record import record
 from std.result import Err, Ok, Result
 lazy from std.collections import ReadableSequence
 
+DEFAULT_ROM: Final = "rom/sm.smc"
 ASSET: Final = "replay-data-48dbc7ccc1f9a605.tar.xz.enc"
 ASSET_SHA256: Final = (
     "13ae1c5340eee4f8a68446ae08af78163880dfffff5331353739173e8ecfe828"
@@ -180,13 +182,26 @@ def stamp(pins: Pins) -> str:
     return f'asset_sha256 = "{pins.asset}"\ncache_format = "{pins.cache}"\n'
 
 
+def fetch_command(destination: str) -> str:
+    return join((
+        "uv",
+        "run",
+        "--locked",
+        "--project",
+        "tools",
+        "replay-data",
+        "fetch",
+        DEFAULT_ROM,
+        destination,
+    ))
+
+
 def stale(destination: str, stamped: str | None, *, pins: Pins) -> str | None:
     if stamped == stamp(pins):
         return None
     return (
         f"replay data at {destination} is not stamped with the asset"
-        f" {pins.asset[:12]} and the cache format {pins.cache!r}; run: uv run"
-        f" --locked --project tools replay-data fetch ROM {destination}"
+        f" {pins.asset[:12]} and the cache format {pins.cache!r}\n{fetch_command(destination)}"
     )
 
 
@@ -201,7 +216,4 @@ def witness(
 
 
 def no_rom(destination: str) -> str:
-    return (
-        f"replay data at {destination} links no ROM; run: uv run --locked"
-        f" --project tools replay-data fetch ROM {destination}"
-    )
+    return f"Missing replay data or ROM at {destination}\n{fetch_command(destination)}"
