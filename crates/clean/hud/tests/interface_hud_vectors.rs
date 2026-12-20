@@ -2184,26 +2184,19 @@ use crate::convert::{
     check_startup_observed, figure_pieces, load, load_changed, pictures, setup_then_quiet_frame,
 };
 
+fn case_result(id: &str, run: Result<Vec<String>, String>) -> Result<(), String> {
+    let differences = run.map_err(|error| format!("{id}: unreadable: {error}"))?;
+    vector_file::case_result(id, &differences)
+}
+
 #[test]
 fn every_startup_passes() {
     let file = load().unwrap();
     let pictures = pictures(&file.pictures);
-    assert!(!file.startup.is_empty(), "the file holds no startups");
-    let failures: Vec<String> = file
-        .startup
-        .iter()
-        .filter_map(|case| match case.run(&pictures) {
-            Ok(problems) if problems.is_empty() => None,
-            Ok(problems) => Some(format!("{}: {}", case.id, problems.join("; "))),
-            Err(error) => Some(format!("{}: unreadable: {error}", case.id)),
-        })
-        .collect();
-    assert!(
-        failures.is_empty(),
-        "{} of {} startups fail:\n{}",
-        failures.len(),
-        file.startup.len(),
-        failures.join("\n")
+    vector_file::check_cases(
+        file.startup
+            .iter()
+            .map(|case| case_result(&case.id, case.run(&pictures))),
     );
 }
 
@@ -2382,22 +2375,10 @@ fn an_input_outside_its_step_fails_a_vector() {
 fn every_vector_passes() {
     let file = load().unwrap();
     let pictures = pictures(&file.pictures);
-    assert!(!file.vector.is_empty(), "the vector file holds no vectors");
-    let failures: Vec<String> = file
-        .vector
-        .iter()
-        .filter_map(|vector| match vector.run(&pictures) {
-            Ok(problems) if problems.is_empty() => None,
-            Ok(problems) => Some(format!("{}: {}", vector.id, problems.join("; "))),
-            Err(error) => Some(format!("{}: unreadable: {error}", vector.id)),
-        })
-        .collect();
-    assert!(
-        failures.is_empty(),
-        "{} of {} vectors fail:\n{}",
-        failures.len(),
-        file.vector.len(),
-        failures.join("\n")
+    vector_file::check_cases(
+        file.vector
+            .iter()
+            .map(|case| case_result(&case.id, case.run(&pictures))),
     );
 }
 
@@ -2405,25 +2386,10 @@ fn every_vector_passes() {
 fn every_countdown_case_passes() {
     let file = load().unwrap();
     let pictures = pictures(&file.pictures);
-    assert!(
-        !file.countdown.is_empty(),
-        "the file holds no countdown cases"
-    );
-    let failures: Vec<String> = file
-        .countdown
-        .iter()
-        .filter_map(|case| match case.run(&pictures) {
-            Ok(problems) if problems.is_empty() => None,
-            Ok(problems) => Some(format!("{}: {}", case.id, problems.join("; "))),
-            Err(error) => Some(format!("{}: unreadable: {error}", case.id)),
-        })
-        .collect();
-    assert!(
-        failures.is_empty(),
-        "{} of {} countdown cases fail:\n{}",
-        failures.len(),
-        file.countdown.len(),
-        failures.join("\n")
+    vector_file::check_cases(
+        file.countdown
+            .iter()
+            .map(|case| case_result(&case.id, case.run(&pictures))),
     );
 }
 
@@ -2545,25 +2511,10 @@ fn a_countdown_value_out_of_range_fails_its_case() {
 fn every_countdown_layout_case_passes() {
     let file = load().unwrap();
     let pieces = figure_pieces(&file.countdown_figures);
-    assert!(
-        !file.countdown_layout.is_empty(),
-        "the file holds no layout cases"
-    );
-    let failures: Vec<String> = file
-        .countdown_layout
-        .iter()
-        .filter_map(|case| match case.run(&pieces) {
-            Ok(problems) if problems.is_empty() => None,
-            Ok(problems) => Some(format!("{}: {}", case.id, problems.join("; "))),
-            Err(error) => Some(format!("{}: unreadable: {error}", case.id)),
-        })
-        .collect();
-    assert!(
-        failures.is_empty(),
-        "{} of {} layout cases fail:\n{}",
-        failures.len(),
-        file.countdown_layout.len(),
-        failures.join("\n")
+    vector_file::check_cases(
+        file.countdown_layout
+            .iter()
+            .map(|case| case_result(&case.id, case.run(&pieces))),
     );
 }
 
@@ -2604,9 +2555,9 @@ fn a_wrong_layout_fails_its_case() {
 fn every_item_controls_case_passes() {
     let file = load().unwrap();
     assert_eq!(file.item_controls.len(), 6);
-    for case in &file.item_controls {
+    vector_file::for_each_case(&file.item_controls, |case| {
         assert_eq!(case.check(), Ok(()), "{}", case.id);
-    }
+    });
 }
 
 #[test]

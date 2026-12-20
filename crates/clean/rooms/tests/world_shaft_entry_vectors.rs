@@ -246,8 +246,7 @@ fn grid_of(records: &[CellRecord]) -> RoomCells {
 }
 
 fn file() -> File {
-    let text = vector_file::read("world-shaft-entry").expect("the vector file");
-    toml::from_str(&text).expect("a vector file the test knows every key of")
+    vector_file::load("world-shaft-entry").expect("the vector file reads")
 }
 
 fn passage_cut(lines_end: rooms::doors::PassageLineEffects) -> Report {
@@ -334,22 +333,19 @@ fn run_door(vector: &Vector) {
 #[test]
 fn every_vector_passes() {
     let file = file();
-    assert!(!file.vector.is_empty());
-    for vector in &file.vector {
-        match vector.input.setup {
-            Setup::ShaftView
-            | Setup::LinesEnd
-            | Setup::LinesHeld
-            | Setup::StartLinesEnd
-            | Setup::RoomLoaded
-            | Setup::ShaftExit => {
-                run_view(vector);
-            }
-            Setup::SealEntrance | Setup::RunBlockScripts | Setup::OrdinaryVersion => {
-                run_door(vector);
-            }
+    vector_file::for_each_case(&file.vector, |vector| match vector.input.setup {
+        Setup::ShaftView
+        | Setup::LinesEnd
+        | Setup::LinesHeld
+        | Setup::StartLinesEnd
+        | Setup::RoomLoaded
+        | Setup::ShaftExit => {
+            run_view(vector);
         }
-    }
+        Setup::SealEntrance | Setup::RunBlockScripts | Setup::OrdinaryVersion => {
+            run_door(vector);
+        }
+    });
 }
 
 #[derive(Deserialize)]
@@ -444,7 +440,7 @@ fn every_observation_holds() {
     let mut placement = DoorPlacement::Absent;
     let mut haze = HazeRecord::None;
     assert_eq!(file.observation.len(), 5);
-    for record in &file.observation {
+    vector_file::for_each_case(&file.observation, |record| {
         match record.id.as_str() {
             "R-entry-setup" => {
                 (view, placement) = enter_shaft(view, &mut shaft.grid);
@@ -481,5 +477,5 @@ fn every_observation_holds() {
         if let Some(expected) = record.haze {
             assert_eq!(haze, expected, "{id}");
         }
-    }
+    });
 }

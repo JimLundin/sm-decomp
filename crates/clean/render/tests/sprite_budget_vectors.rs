@@ -7,12 +7,6 @@ use serde::Deserialize;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct VectorFile {
-    vector: Vec<Vector>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
     #[serde(rename = "source")]
@@ -80,8 +74,7 @@ enum Placed {
 }
 
 fn vectors() -> Vec<Vector> {
-    let text = vector_file::read("sprite-budget").unwrap();
-    toml::from_str::<VectorFile>(&text).unwrap().vector
+    vector_file::load_vectors("sprite-budget").expect("the vector file reads")
 }
 
 fn rules_of(vector: &Vector) -> Rules {
@@ -182,11 +175,9 @@ fn run(vector: &Vector) -> Result<(), String> {
 
 #[test]
 fn every_vector_passes() {
-    let vectors = vectors();
-    assert!(!vectors.is_empty());
-    let failures: Vec<String> = vectors
-        .iter()
-        .filter_map(|vector| run(vector).err().map(|e| format!("{}: {e}", vector.id)))
-        .collect();
-    assert!(failures.is_empty(), "{failures:#?}");
+    vector_file::check_cases(
+        vectors()
+            .iter()
+            .map(|vector| run(vector).map_err(|error| format!("{}: {error}", vector.id))),
+    );
 }

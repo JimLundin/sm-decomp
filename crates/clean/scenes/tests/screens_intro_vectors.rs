@@ -542,26 +542,23 @@ fn content(scene: Option<&Scene>) -> IntroContent {
     content
 }
 
-struct Failures<'a> {
-    id: &'a str,
+#[derive(Default)]
+struct Failures {
     found: Vec<String>,
 }
 
-impl Failures<'_> {
+impl Failures {
     fn check<T: PartialEq + Debug + Copy>(&mut self, what: &str, expected: Option<T>, actual: T) {
         if let Some(expected) = expected
             && expected != actual
         {
-            self.found.push(format!(
-                "{}: {what}: expected {expected:?}, got {actual:?}",
-                self.id
-            ));
+            self.found
+                .push(format!("{what}: expected {expected:?}, got {actual:?}"));
         }
     }
 
     fn missing(&mut self, what: &str) {
-        self.found
-            .push(format!("{}: {what}: expected there, absent", self.id));
+        self.found.push(format!("{what}: expected there, absent"));
     }
 
     fn script(&mut self, what: &str, expected: &Placed, actual: Cursor) {
@@ -972,10 +969,7 @@ fn check_vector(
 }
 
 fn run(vector: &Vector, checkpoints: &mut BTreeMap<String, Checkpoint>) -> Vec<String> {
-    let mut failures = Failures {
-        id: &vector.id,
-        found: Vec::new(),
-    };
+    let mut failures = Failures::default();
     if let Some(setup) = &vector.continues {
         let Some(cut) = checkpoints.remove(setup) else {
             failures.missing("the checkpoint it continues");
@@ -1042,24 +1036,24 @@ fn run(vector: &Vector, checkpoints: &mut BTreeMap<String, Checkpoint>) -> Vec<S
 }
 
 fn vectors() -> Vec<Vector> {
-    toml::from_str::<VectorFile>(&vector_file::read("screens-intro").unwrap())
-        .expect("the vector file reads")
-        .vector
+    let file: VectorFile = vector_file::load("screens-intro").expect("the vector file reads");
+    file.vector
 }
 
 #[test]
 fn every_vector_passes() {
-    let vectors = vectors();
-    assert!(!vectors.is_empty());
     let mut checkpoints = BTreeMap::new();
-    let failures: Vec<String> = vectors
-        .iter()
-        .flat_map(|vector| run(vector, &mut checkpoints))
+    let results: Vec<_> = vectors()
+        .into_iter()
+        .map(|vector| {
+            let differences = run(&vector, &mut checkpoints);
+            (vector.id, differences)
+        })
         .collect();
-    let unresumed: Vec<&String> = checkpoints.keys().collect();
-    assert!(
-        unresumed.is_empty(),
-        "setups never continued: {unresumed:?}"
-    );
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    vector_file::check_cases(results.into_iter().map(|(id, mut differences)| {
+        if checkpoints.contains_key(&id) {
+            differences.push("setup was never continued".to_owned());
+        }
+        vector_file::case_result(&id, &differences)
+    }));
 }

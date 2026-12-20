@@ -28,12 +28,6 @@ use fixture::{Fixture, mark_of};
 
 const DEFAULT_MARK: &str = "Other";
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct VectorFile {
-    vector: Vec<Vector>,
-}
-
 #[derive(Clone, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RunFields {
@@ -1069,14 +1063,12 @@ fn run_vector(vector: &Vector) -> Facts {
 }
 
 fn vectors() -> Vec<Vector> {
-    toml::from_str::<VectorFile>(&vector_file::read("save-files").unwrap())
-        .unwrap()
-        .vector
+    vector_file::load_vectors("save-files").expect("the vector file reads")
 }
 
 #[test]
 fn every_vector_passes() {
-    for vector in vectors() {
+    vector_file::for_each_case(vectors(), |vector| {
         let observed_rows =
             matches!(&vector.frames, Some(Frames::Observed(rows)) if !rows.is_empty());
         assert!(
@@ -1088,7 +1080,7 @@ fn every_vector_passes() {
         if let Some(want) = &vector.want {
             want.check(&vector.id, &observed);
         }
-    }
+    });
 }
 
 #[test]

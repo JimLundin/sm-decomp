@@ -20,12 +20,6 @@ const UNSTATED_COUNTDOWN: DemoCountdown = DemoCountdown::RAN_OUT;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct VectorFile {
-    vector: Vec<Vector>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
     source: String,
@@ -521,30 +515,15 @@ fn run(vector: &Vector) -> Vec<String> {
 }
 
 fn vectors() -> Vec<Vector> {
-    toml::from_str::<VectorFile>(&vector_file::read("screens-file-select").unwrap())
-        .expect("the vector file reads")
-        .vector
+    vector_file::load_vectors("screens-file-select").expect("the vector file reads")
 }
 
 #[test]
 fn every_vector_passes() {
-    let vectors = vectors();
-    assert!(!vectors.is_empty());
-    let failures: Vec<String> = vectors
-        .iter()
-        .flat_map(|vector| {
-            assert!(
-                ["recorded", "constructed"].contains(&vector.source.as_str()),
-                "{}: unknown source {}",
-                vector.id,
-                vector.source
-            );
-            run(vector)
-                .into_iter()
-                .map(move |failure| format!("{}: {failure}", vector.id))
-        })
-        .collect();
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    vector_file::check_cases(vectors().iter().map(|vector| {
+        vector_file::check_source(&vector.id, &vector.source);
+        vector_file::case_result(&vector.id, &run(vector))
+    }));
 }
 
 #[test]

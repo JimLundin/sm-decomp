@@ -28,12 +28,6 @@ type ControlMapNames = [String; 7];
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct VectorFile {
-    vector: Vec<Vector>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
     #[serde(rename = "entries")]
@@ -148,8 +142,7 @@ struct CreatedRecord {
 }
 
 fn vectors() -> Vec<Vector> {
-    let text = vector_file::read("samus-intro-entry").unwrap();
-    toml::from_str::<VectorFile>(&text).unwrap().vector
+    vector_file::load_vectors("samus-intro-entry").expect("the vector file reads")
 }
 
 fn map(buttons: &ControlMapNames) -> ControlBindings {
@@ -430,18 +423,14 @@ fn mismatches(
 #[test]
 fn every_vector_passes() {
     let mut results: HashMap<String, IntroEntryState> = HashMap::new();
-    let mut failures = Vec::new();
-    for vector in vectors() {
+    vector_file::check_cases(vectors().into_iter().map(|vector| {
         let start = continued_state(&vector, &results);
         let (mut state, creation) = run(&vector, start);
-        failures.extend(
-            mismatches(&mut state, creation, &vector.after)
-                .into_iter()
-                .map(|m| format!("{}: {m}", vector.id)),
-        );
+        let differences = mismatches(&mut state, creation, &vector.after);
+        let result = vector_file::case_result(&vector.id, &differences);
         results.insert(vector.id, state);
-    }
-    assert!(failures.is_empty(), "{failures:#?}");
+        result
+    }));
 }
 
 #[test]

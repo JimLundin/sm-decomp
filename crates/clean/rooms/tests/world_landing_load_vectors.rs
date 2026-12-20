@@ -16,12 +16,6 @@ use types::{Area, Picture};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct VectorFile {
-    vector: Vec<Vector>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
     source: String,
@@ -724,21 +718,14 @@ fn run_vector(vector: &Vector) {
 }
 
 fn vectors() -> Vec<Vector> {
-    let text = vector_file::read("world-landing-load").unwrap();
-    let file: VectorFile = toml::from_str(&text).unwrap();
-    file.vector
+    vector_file::load_vectors("world-landing-load").expect("the vector file reads")
 }
 
 #[test]
 fn every_vector_passes() {
     let vectors = vectors();
-    assert!(!vectors.is_empty());
-    for vector in &vectors {
-        assert!(
-            ["constructed", "recorded"].contains(&vector.source.as_str()),
-            "{}",
-            vector.id
-        );
+    vector_file::for_each_case(&vectors, |vector| {
+        vector_file::check_source(&vector.id, &vector.source);
         run_vector(vector);
-    }
+    });
 }

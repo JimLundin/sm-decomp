@@ -557,12 +557,12 @@ fn run_step(
     ))
 }
 
-struct Mismatches<'a> {
-    id: &'a str,
-    found: &'a mut Vec<String>,
+#[derive(Default)]
+struct Mismatches {
+    found: Vec<String>,
 }
 
-impl Mismatches<'_> {
+impl Mismatches {
     fn compare<T: PartialEq + core::fmt::Debug>(
         &mut self,
         field: &str,
@@ -572,10 +572,8 @@ impl Mismatches<'_> {
         if let Some(expected) = expected
             && Some(expected) != actual
         {
-            self.found.push(format!(
-                "{}: {field}: expected {expected:?}, got {actual:?}",
-                self.id
-            ));
+            self.found
+                .push(format!("{field}: expected {expected:?}, got {actual:?}"));
         }
     }
 }
@@ -600,12 +598,8 @@ fn expected_brain(expected: &StateDoc) -> Option<Maybe<BrainDoc>> {
     brain
 }
 
-fn check(vector: &Vector, content: &EncounterContent, failures: &mut Vec<String>) {
-    assert!(
-        ["recorded", "constructed"].contains(&vector.source.as_str()),
-        "{}: unknown source",
-        vector.id
-    );
+fn check(vector: &Vector, content: &EncounterContent) -> Result<(), String> {
+    vector_file::check_source(&vector.id, &vector.source);
     let rules = rules_of(vector.rules.as_ref());
     let unstated = StateDoc::default();
     let mut state = state_of(vector.before.as_ref().unwrap_or(&unstated));
@@ -614,10 +608,7 @@ fn check(vector: &Vector, content: &EncounterContent, failures: &mut Vec<String>
     for inputs in vector.steps.as_deref().unwrap_or(&single) {
         effects = run_step(&mut state, rules, inputs, content);
     }
-    let mut mismatches = Mismatches {
-        id: &vector.id,
-        found: failures,
-    };
+    let mut mismatches = Mismatches::default();
     if let Some(expected) = &vector.expect.state {
         let actual = doc_of(&state);
         mismatches.compare(
@@ -631,26 +622,20 @@ fn check(vector: &Vector, content: &EncounterContent, failures: &mut Vec<String>
         let actual = output_doc(effects, &state, content);
         fields!(mismatches, expected, actual; draw, impact, palette, flash_row, burst_art, cue, hide, ring_hit);
     }
+    vector_file::case_result(&vector.id, &mismatches.found)
 }
 
 fn vectors() -> VectorFile {
-    toml::from_str(&vector_file::read("screens-flashback").unwrap())
-        .expect("the vector file parses")
+    vector_file::load("screens-flashback").expect("the vector file reads")
 }
 
 #[test]
 fn every_vector_passes() {
-    let vectors = vectors().vector;
     let content = reference_content();
-    let mut failures = Vec::new();
-    for vector in &vectors {
-        check(vector, &content, &mut failures);
-    }
-    assert!(
-        failures.is_empty(),
-        "{} of {} vectors' fields fail:\n{}",
-        failures.len(),
-        vectors.len(),
-        failures.join("\n")
+    vector_file::check_cases(
+        vectors()
+            .vector
+            .iter()
+            .map(|vector| check(vector, &content)),
     );
 }

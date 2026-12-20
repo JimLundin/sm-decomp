@@ -504,10 +504,8 @@ fn run(vector: &Vector) {
 
 #[test]
 fn every_vector_passes() {
-    let file: VectorFile =
-        toml::from_str(&vector_file::read("audio-music-request").expect("the vector file"))
-            .expect("the vectors parse");
-    for vector in &file.vector {
+    let file: VectorFile = vector_file::load("audio-music-request").expect("the vector file reads");
+    vector_file::for_each_case(&file.vector, |vector| {
         assert_eq!(
             vector.source,
             Evidence::Constructed,
@@ -520,5 +518,5 @@ fn every_vector_passes() {
             vector.id
         );
         run(vector);
-    }
+    });
 }

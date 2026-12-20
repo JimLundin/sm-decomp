@@ -779,8 +779,7 @@ fn implied_baby_phase(observed: &Fields) -> Option<String> {
 }
 
 fn load() -> (VectorFile, Encounter, Names) {
-    let file: VectorFile =
-        toml::from_str(&vector_file::read("screens-discovery").unwrap()).unwrap();
+    let file: VectorFile = vector_file::load("screens-discovery").expect("the vector file reads");
     let mut names = Names::default();
     let encounter = Encounter::new(scene(&file.scene, &mut names));
     (file, encounter, names)
@@ -789,23 +788,13 @@ fn load() -> (VectorFile, Encounter, Names) {
 #[test]
 fn every_vector_passes() {
     let (file, encounter, names) = load();
-    let mut failures = Vec::new();
-    for vector in &file.vector {
-        let found = match vector.source {
+    vector_file::check_cases(file.vector.iter().map(|vector| {
+        let differences = match vector.source {
             Source::Constructed => run_constructed(vector, &encounter, &names),
             Source::Recorded => run_recorded(vector, &encounter, &names, &file),
         };
-        failures.extend(
-            found
-                .into_iter()
-                .map(|line| format!("{}: {line}", vector.id)),
-        );
-    }
-    assert!(
-        failures.is_empty(),
-        "failing vectors:\n{}",
-        failures.join("\n")
-    );
+        vector_file::case_result(&vector.id, &differences)
+    }));
 }
 
 #[test]

@@ -61,6 +61,13 @@ class Source:
 
 INCLUDES: Final = FrozenOrderedSet(("include", "include_str"))
 READERS: Final = FrozenOrderedSet(("include", "include_str", "include_bytes"))
+VECTOR_LOADERS: Final = FrozenOrderedSet(("read", "load", "load_vectors"))
+CASE_HELPERS: Final = FrozenOrderedSet((
+    "for_each_case",
+    "check_cases",
+    "case_result",
+    "check_source",
+))
 SPEC_READERS: Final = FrozenOrderedSet((
     "entries",
     "check",
@@ -245,7 +252,7 @@ def includes(toks: Toks) -> Iterator[Include]:
 def vector_read(toks: Toks, *, at: int) -> str | None:
     call = (
         toks.punct(at + 1, text="::")
-        and toks.text(at + 2) == "read"
+        and toks.text(at + 2) in VECTOR_LOADERS
         and toks.text(at + 3) == "("
         and toks.is_kind(at + 5, kind=Kind.CLOSE)
     )
@@ -264,10 +271,16 @@ def spec_reader(toks: Toks, *, at: int) -> bool:
 
 def reads_vector_file(toks: Toks, *, at: int) -> bool:
     local_fn = toks.text(at + 1) == "(" and not toks.punct(at - 1, text="::")
+    helper = (
+        toks.punct(at + 1, text="::")
+        and toks.text(at + 2) in CASE_HELPERS
+        and toks.text(at + 3) == "("
+    )
     return (
         toks.word(at)
         and toks.text(at) == "vector_file"
         and not local_fn
+        and not helper
         and not spec_reader(toks, at=at)
     )
 

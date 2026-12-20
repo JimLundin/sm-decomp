@@ -274,12 +274,12 @@ const fn frame(Finish(work): Finish, Upload(upload): Upload) -> PowerOnFrame {
 }
 
 fn vectors() -> VectorFile {
-    toml::from_str(&vector_file::read("screens-boot").unwrap()).expect("the vector file reads")
+    vector_file::load("screens-boot").expect("the vector file reads")
 }
 
 #[test]
 fn every_vector_passes() {
-    for vector in vectors().vector {
+    vector_file::for_each_case(vectors().vector, |vector| {
         let rules = rules(&vector.rules);
         let restored = state(&vector.before, rules);
         if let (Some(finished), Some(after), []) = (
@@ -293,14 +293,16 @@ fn every_vector_passes() {
                 frame(finished, vector.upload_ended.unwrap_or_default()),
             );
             check_outcome(actual, after, rules, &vector.id);
-            continue;
+            return;
         }
         assert!(
-            vector.finished.is_none() && vector.upload_ended.is_none() && vector.after.is_none()
+            vector.finished.is_none() && vector.upload_ended.is_none() && vector.after.is_none(),
+            "{}: a series keeps each opportunity under steps",
+            vector.id
         );
         assert!(!vector.steps.is_empty(), "{}", vector.id);
         check_series(&vector.id, rules, restored, vector.steps);
-    }
+    });
 }
 
 fn check_series(id: &str, rules: Rules, mut restored: PowerOnState, steps: Vec<Opportunity>) {
@@ -321,7 +323,7 @@ fn check_series(id: &str, rules: Rules, mut restored: PowerOnState, steps: Vec<O
 
 #[test]
 fn handoff_carries_the_power_on_values() {
-    for record in vectors().handoff {
+    vector_file::for_each_case(vectors().handoff, |record| {
         let HandoffRecord {
             receiver: Receiver::Title,
             ..
@@ -342,7 +344,7 @@ fn handoff_carries_the_power_on_values() {
         };
         assert_eq!(light, screen(record.handoff.screen), "{}", record.id);
         assert_eq!(frames, record.handoff.frames, "{}", record.id);
-    }
+    });
 }
 
 #[test]

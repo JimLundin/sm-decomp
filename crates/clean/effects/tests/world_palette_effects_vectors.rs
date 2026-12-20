@@ -189,8 +189,7 @@ fn colours(listed: &BTreeMap<String, Colour>, mut palette: Palette) -> Palette {
 }
 
 fn read_file() -> VectorFile {
-    let text = vector_file::read("world-palette-effects").unwrap();
-    toml::from_str(&text).unwrap()
+    vector_file::load("world-palette-effects").expect("the vector file reads")
 }
 
 fn run(effects: &Effects, vector: &Vector) -> Result<(), String> {
@@ -264,17 +263,11 @@ fn every_vector_passes() {
     let file = read_file();
     let effects = Effects::new(&file.effects);
     assert!(!effects.names.contains_key("Missing"));
-    let failures: Vec<String> = file
-        .vector
-        .iter()
-        .filter_map(|vector| {
-            run(&effects, vector)
-                .err()
-                .map(|why| format!("{}: {why}", vector.id))
-        })
-        .collect();
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
-    assert!(!file.vector.is_empty());
+    vector_file::check_cases(
+        file.vector
+            .iter()
+            .map(|vector| run(&effects, vector).map_err(|error| format!("{}: {error}", vector.id))),
+    );
 }
 
 const fn on(step: usize, hold: Frames) -> Cursor {

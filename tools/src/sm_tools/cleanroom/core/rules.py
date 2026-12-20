@@ -347,7 +347,7 @@ def read_finding(
         return None
     call = f'"{read}"' if read is not None else "vector_file"
     own = '" or "'.join(domains)
-    detail = f'{call} is not vector_file::read("{own}")'
+    detail = f'expected a vector_file reader with literal domain "{own}", found {call}'
     return Finding(path=file, tag="vector-read", detail=detail)
 
 

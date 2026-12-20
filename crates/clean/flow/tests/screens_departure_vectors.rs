@@ -33,12 +33,6 @@ type Taken = CutTaken<Health, Origin>;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct File {
-    vector: Vec<Vector>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
     #[serde(rename = "source")]
@@ -429,8 +423,7 @@ fn check_outcomes(id: &str, after: &After, taken: &[Taken]) {
 }
 
 fn vectors() -> Vec<Vector> {
-    let text = vector_file::read("screens-departure").expect("the vector file");
-    toml::from_str::<File>(&text).expect("vectors").vector
+    vector_file::load_vectors("screens-departure").expect("the vector file reads")
 }
 
 fn advanced(draws: usize) -> RandomSequence {
@@ -443,7 +436,7 @@ fn advanced(draws: usize) -> RandomSequence {
 
 #[test]
 fn every_vector_passes() {
-    for vector in vectors() {
+    vector_file::for_each_case(vectors(), |vector| {
         let mut state = before_state(&vector.before);
         let mut random = SEED;
         let turns: Vec<Turn> = vector
@@ -461,7 +454,7 @@ fn every_vector_passes() {
             "{}: random",
             vector.id
         );
-    }
+    });
 }
 
 fn check_openings(id: &str, turns: &[Turn]) {

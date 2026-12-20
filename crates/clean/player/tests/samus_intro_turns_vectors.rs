@@ -11,12 +11,6 @@ use types::{Facing, Pair, Position, Radius, fixed};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct VectorFile {
-    vector: Vec<Vector>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
     #[serde(rename = "source")]
@@ -270,15 +264,13 @@ fn check_after(state: &IntroTurnsState, vector: &Vector) {
 }
 
 fn vectors() -> Vec<Vector> {
-    let text = vector_file::read("samus-intro-turns").unwrap();
-    toml::from_str::<VectorFile>(&text).unwrap().vector
+    vector_file::load_vectors("samus-intro-turns").expect("the vector file reads")
 }
 
 #[test]
 fn every_vector_passes() {
     let vectors = vectors();
-    assert!(!vectors.is_empty());
-    for vector in &vectors {
+    vector_file::for_each_case(&vectors, |vector| {
         check_after(&run(vector), vector);
-    }
+    });
 }

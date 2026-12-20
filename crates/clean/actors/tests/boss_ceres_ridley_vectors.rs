@@ -131,21 +131,21 @@ impl VectorFile {
         assert_eq!(self.shaft_reach.len(), 10);
         assert_eq!(self.shaft_vent_projection.len(), 3);
         assert_eq!(self.mounted_vent_turn.len(), 6);
-        for vector in &self.shaft_overlay {
+        vector_file::for_each_case(&self.shaft_overlay, |vector| {
             vector.source.check(|| vector.check());
-        }
-        for vector in &self.shaft_rotation {
+        });
+        vector_file::for_each_case(&self.shaft_rotation, |vector| {
             vector.source.check(|| vector.check());
-        }
-        for vector in &self.shaft_reach {
+        });
+        vector_file::for_each_case(&self.shaft_reach, |vector| {
             vector.source.check(|| vector.check());
-        }
-        for vector in &self.shaft_vent_projection {
+        });
+        vector_file::for_each_case(&self.shaft_vent_projection, |vector| {
             vector.source.check(|| vector.check());
-        }
-        for vector in &self.mounted_vent_turn {
+        });
+        vector_file::for_each_case(&self.mounted_vent_turn, |vector| {
             vector.source.check(|| vector.check());
-        }
+        });
     }
 
     fn labelled_entries(&self) -> impl Iterator<Item = (&str, &[String])> {
@@ -239,36 +239,35 @@ impl VectorFile {
             )
     }
 
-    fn later_failures(&self) -> Vec<String> {
+    fn later_cases(&self) -> impl Iterator<Item = Option<String>> {
         assert_eq!(self.figure_contact.len(), 3);
-        for vector in &self.figure_contact {
+        vector_file::for_each_case(&self.figure_contact, |vector| {
             vector.source.check(|| vector.check());
-        }
+        });
         assert_eq!(self.multipart_picture.len(), 2);
-        for vector in &self.multipart_picture {
+        vector_file::for_each_case(&self.multipart_picture, |vector| {
             vector.source.check(|| vector.check());
-        }
+        });
         assert_eq!(self.figure_colour.len(), 1);
-        for vector in &self.figure_colour {
+        vector_file::for_each_case(&self.figure_colour, |vector| {
             vector.source.check(|| vector.check());
-        }
+        });
         assert_eq!(self.ridley_picture.len(), 41);
         assert_eq!(self.fade_steps.len(), 7);
         assert_eq!(self.warning_schedule.len(), 5);
         self.ridley_picture
             .iter()
-            .filter_map(|vector| vector.source.check(|| vector.check()))
+            .map(|vector| vector.source.check(|| vector.check()))
             .chain(
                 self.fade_steps
                     .iter()
-                    .filter_map(|vector| vector.source.check(|| vector.check())),
+                    .map(|vector| vector.source.check(|| vector.check())),
             )
             .chain(
                 self.warning_schedule
                     .iter()
-                    .filter_map(|vector| vector.source.check(|| vector.check())),
+                    .map(|vector| vector.source.check(|| vector.check())),
             )
-            .collect()
     }
 }
 
@@ -648,10 +647,7 @@ enum ColoursName {
 }
 
 fn vector_file() -> VectorFile {
-    match toml::from_str(&vector_file::read("boss-ceres-ridley").unwrap()) {
-        Ok(file) => file,
-        Err(error) => panic!("the vector file must read: {}", error.message()),
-    }
+    vector_file::load("boss-ceres-ridley").expect("the vector file must read")
 }
 
 fn vectors() -> Vec<Vector> {
@@ -3309,43 +3305,42 @@ fn every_vector_passes() {
     let file = vector_file();
     file.check_tilting_room();
     assert_eq!(file.fight_picture.len(), 24);
-    for vector in &file.fight_picture {
+    vector_file::for_each_case(&file.fight_picture, |vector| {
         vector.source.check(|| vector.check(&file.vector));
-    }
+    });
     assert_eq!(file.fight_ribs.len(), 12);
-    for vector in &file.fight_ribs {
+    vector_file::for_each_case(&file.fight_ribs, |vector| {
         vector.source.check(|| vector.check());
-    }
+    });
     assert_eq!(file.station.len(), 32);
     assert_eq!(file.station_rooms.len(), 4);
-    let station_failures: Vec<String> = file
-        .station
-        .iter()
-        .flat_map(|vector| vector.source.check(|| vector.check()))
-        .chain(
-            file.station_rooms
-                .iter()
-                .flat_map(|vector| vector.source.check(|| vector.check())),
-        )
-        .collect();
-    assert!(
-        station_failures.is_empty(),
-        "{}",
-        station_failures.join("\n")
+    vector_file::check_cases(
+        file.station
+            .iter()
+            .map(|vector| vector.source.check(|| vector.check()))
+            .chain(
+                file.station_rooms
+                    .iter()
+                    .map(|vector| vector.source.check(|| vector.check())),
+            )
+            .map(|differences| match differences.as_slice() {
+                [] => Ok(()),
+                differences => Err(differences.join("\n")),
+            }),
     );
     assert_eq!(file.population.len(), 10);
-    let population_failures: Vec<String> = file
-        .population
-        .iter()
-        .flat_map(|vector| vector.source.check(|| vector.check()))
-        .collect();
-    assert!(
-        population_failures.is_empty(),
-        "{}",
-        population_failures.join("\n")
-    );
-    let later_failures = file.later_failures();
-    assert!(later_failures.is_empty(), "{}", later_failures.join("\n"));
+    vector_file::check_cases(file.population.iter().map(|vector| {
+        match vector.source.check(|| vector.check()).as_slice() {
+            [] => Ok(()),
+            differences => Err(differences.join("\n")),
+        }
+    }));
+    vector_file::check_cases(file.later_cases().map(|failure| {
+        let Some(failure) = failure else {
+            return Ok(());
+        };
+        Err(failure)
+    }));
     let vectors = &file.vector;
     assert_eq!(vectors.len(), 387);
     assert_eq!(
@@ -3362,24 +3357,24 @@ fn every_vector_passes() {
             .count(),
         12
     );
-    let failures: Vec<String> = vectors
-        .iter()
-        .filter_map(|vector| {
-            vector
-                .source
-                .check(|| check(vector, &file.warning_reference))
-        })
-        .collect();
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    vector_file::check_cases(vectors.iter().map(|vector| {
+        let Some(failure) = vector
+            .source
+            .check(|| check(vector, &file.warning_reference))
+        else {
+            return Ok(());
+        };
+        Err(failure)
+    }));
 }
 
 #[test]
 fn warning_program_traces_survive_restore() {
     let file = vector_file();
     assert_eq!(file.warning_program.len(), 5);
-    for vector in &file.warning_program {
+    vector_file::for_each_case(&file.warning_program, |vector| {
         vector.source.check(|| vector.check());
-    }
+    });
 }
 
 #[test]

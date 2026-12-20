@@ -175,7 +175,7 @@ fn effect_ref(name: &str) -> ColourEffectRef {
 }
 
 fn vector_file() -> VectorFile {
-    toml::from_str(&vector_file::read("screens-explosion").unwrap()).unwrap()
+    vector_file::load("screens-explosion").expect("the vector file reads")
 }
 
 fn vectors() -> Vec<Vector> {
@@ -616,7 +616,7 @@ fn unshown(request: usize, frame: &SpriteFrame) -> usize {
 }
 
 fn check_draw_sources(
-    gaps: &mut Mismatches<'_>,
+    gaps: &mut Mismatches,
     state: &ExplosionState,
     scene: &ExplosionScene,
     report: &ExplosionReport,
@@ -634,7 +634,7 @@ fn check_draw_sources(
     }
 }
 
-fn check_draws(gaps: &mut Mismatches<'_>, vector: &Vector, report: &ExplosionReport) {
+fn check_draws(gaps: &mut Mismatches, vector: &Vector, report: &ExplosionReport) {
     for rows in [
         vector.after.draws.as_ref(),
         vector.output.described.as_ref(),
@@ -784,7 +784,7 @@ fn expected_events(output: &Output) -> Vec<SceneEvent> {
 }
 
 fn check_picture(
-    gaps: &mut Mismatches<'_>,
+    gaps: &mut Mismatches,
     expected: Option<&str>,
     report: &ExplosionReport,
     state: &ExplosionState,
@@ -797,24 +797,22 @@ fn check_picture(
     gaps.check("picture", &expected, &Some("draws"));
 }
 
-struct Mismatches<'a> {
-    id: &'a str,
-    found: &'a mut Vec<String>,
+#[derive(Default)]
+struct Mismatches {
+    found: Vec<String>,
 }
 
-impl Mismatches<'_> {
+impl Mismatches {
     fn check<T: PartialEq + Debug>(&mut self, field: &str, expected: &T, actual: &T) {
         if expected != actual {
-            self.found.push(format!(
-                "{} {field}: expected {expected:?}, got {actual:?}",
-                self.id
-            ));
+            self.found
+                .push(format!("{field}: expected {expected:?}, got {actual:?}"));
         }
     }
 }
 
 fn check_before(
-    gaps: &mut Mismatches<'_>,
+    gaps: &mut Mismatches,
     vector: &Vector,
     state: &ExplosionState,
     scene: &ExplosionScene,
@@ -829,7 +827,7 @@ fn check_before(
 }
 
 fn check_after(
-    gaps: &mut Mismatches<'_>,
+    gaps: &mut Mismatches,
     vector: &Vector,
     state: &ExplosionState,
     scene: &ExplosionScene,
@@ -871,18 +869,9 @@ fn check_after(
 #[test]
 fn every_vector_passes() {
     let vectors = vectors();
-    let mut found = Vec::new();
-    for vector in &vectors {
-        assert!(
-            ["recorded", "constructed"].contains(&vector.source.as_str()),
-            "{}: unknown source {}",
-            vector.id,
-            vector.source
-        );
-        let mut gaps = Mismatches {
-            id: &vector.id,
-            found: &mut found,
-        };
+    vector_file::check_cases(vectors.iter().map(|vector| {
+        vector_file::check_source(&vector.id, &vector.source);
+        let mut gaps = Mismatches::default();
         let scene = &scene_for(vector.scene.as_ref());
         let explosion = model(scene, rules_for(vector.rules.as_ref()));
         let mut station = stand_in_station(start_of(vector, scene));
@@ -923,14 +912,8 @@ fn every_vector_passes() {
             }
         };
         gaps.check("output", &expected_events(&vector.output), &events);
-    }
-    assert!(
-        found.is_empty(),
-        "{} mismatches over {} vectors:\n{}",
-        found.len(),
-        vectors.len(),
-        found.join("\n")
-    );
+        vector_file::case_result(&vector.id, &gaps.found)
+    }));
 }
 
 #[test]
@@ -1449,12 +1432,12 @@ fn run_entry(
     run
 }
 
-fn no_rows(gaps: &mut Mismatches<'_>, field: &str, rows: &[String]) {
+fn no_rows(gaps: &mut Mismatches, field: &str, rows: &[String]) {
     gaps.check(field, &Vec::<String>::new(), &rows.to_vec());
 }
 
 fn check_carries(
-    gaps: &mut Mismatches<'_>,
+    gaps: &mut Mismatches,
     after: &EntryAfter,
     station: &Station,
     count: FinishedPasses,
@@ -1491,7 +1474,7 @@ fn check_carries(
     }
 }
 
-fn check_scene(gaps: &mut Mismatches<'_>, after: &EntryAfter, scene: &ExplosionState) {
+fn check_scene(gaps: &mut Mismatches, after: &EntryAfter, scene: &ExplosionState) {
     if let Some(stage) = &after.stage {
         gaps.check("stage", &stage.as_str(), &stage_name(scene.stage));
     }
@@ -1504,7 +1487,7 @@ fn check_scene(gaps: &mut Mismatches<'_>, after: &EntryAfter, scene: &ExplosionS
 }
 
 fn check_admission(
-    gaps: &mut Mismatches<'_>,
+    gaps: &mut Mismatches,
     vector: &EntryVector,
     run: &EntryRun,
     explosion: &Explosion<'_>,
@@ -1537,7 +1520,7 @@ fn check_admission(
     gaps.check("admission draws", &0, &report.draws.len());
 }
 
-fn check_publication(gaps: &mut Mismatches<'_>, after: &EntryAfter, run: &EntryRun) {
+fn check_publication(gaps: &mut Mismatches, after: &EntryAfter, run: &EntryRun) {
     if let Some(rows) = &after.events {
         no_rows(gaps, "event rows", rows);
         gaps.check("events", &Vec::new(), &run.events);
@@ -1548,7 +1531,7 @@ fn check_publication(gaps: &mut Mismatches<'_>, after: &EntryAfter, run: &EntryR
     }
 }
 
-fn check_refusal(gaps: &mut Mismatches<'_>, after: &EntryAfter, run: &EntryRun) {
+fn check_refusal(gaps: &mut Mismatches, after: &EntryAfter, run: &EntryRun) {
     gaps.check(
         "refused",
         &after.refused.unwrap_or(false),
@@ -1562,7 +1545,7 @@ fn check_refusal(gaps: &mut Mismatches<'_>, after: &EntryAfter, run: &EntryRun) 
     gaps.check("refused station", &None, &run.station);
 }
 
-fn check_reads(gaps: &mut Mismatches<'_>, after: &EntryAfter, reads: &[Observation]) {
+fn check_reads(gaps: &mut Mismatches, after: &EntryAfter, reads: &[Observation]) {
     if let Some(observation) = &after.observation {
         let expected = vec![expected_observation(observation, after.flight.as_ref())];
         gaps.check("observation", &expected, &reads.to_vec());
@@ -1577,7 +1560,7 @@ fn check_reads(gaps: &mut Mismatches<'_>, after: &EntryAfter, reads: &[Observati
 }
 
 fn check_each_stage(
-    gaps: &mut Mismatches<'_>,
+    gaps: &mut Mismatches,
     vector: &EntryVector,
     explosion: &Explosion<'_>,
     stages: &[String],
@@ -1597,7 +1580,7 @@ fn check_each_stage(
     gaps.check("observations", &expected, &reads);
 }
 
-fn check_entry_vector(gaps: &mut Mismatches<'_>, vector: &EntryVector, explosion: &Explosion<'_>) {
+fn check_entry_vector(gaps: &mut Mismatches, vector: &EntryVector, explosion: &Explosion<'_>) {
     let before = vector.before.as_ref();
     if let Some(stages) = before.and_then(|before| before.stages.as_ref()) {
         return check_each_stage(gaps, vector, explosion, stages);
@@ -1621,27 +1604,17 @@ fn every_entry_vector_passes() {
     let vectors = entry_vectors();
     let scene = shipped_scene(None);
     let explosion = model(&scene, Rules::SPACE_REFERENCE);
-    let mut found = Vec::new();
-    for vector in &vectors {
+    vector_file::check_cases(vectors.iter().map(|vector| {
         assert!(
             vector.source == "constructed" || vector.source.starts_with("recorded: "),
             "{}: unknown source {}",
             vector.id,
             vector.source
         );
-        let mut gaps = Mismatches {
-            id: &vector.id,
-            found: &mut found,
-        };
+        let mut gaps = Mismatches::default();
         check_entry_vector(&mut gaps, vector, &explosion);
-    }
-    assert!(
-        found.is_empty(),
-        "{} mismatches over {} vectors:\n{}",
-        found.len(),
-        vectors.len(),
-        found.join("\n")
-    );
+        vector_file::case_result(&vector.id, &gaps.found)
+    }));
 }
 
 #[test]
@@ -1966,12 +1939,10 @@ fn every_restored_burst_vector_passes() {
     let explosion = model(&scene, Rules::SPACE_REFERENCE);
     let vectors = vector_file().burst_restore;
     assert_eq!(vectors.len(), 3);
-    for vector in &vectors {
-        match vector {
-            BurstRestoreVector::Cursors(vector) => check_restored_cursors(vector, &explosion),
-            BurstRestoreVector::Duplicates(vector) => check_duplicate(vector, &explosion),
-        }
-    }
+    vector_file::for_each_case(&vectors, |vector| match vector {
+        BurstRestoreVector::Cursors(vector) => check_restored_cursors(vector, &explosion),
+        BurstRestoreVector::Duplicates(vector) => check_duplicate(vector, &explosion),
+    });
 }
 
 #[derive(Serialize, Deserialize)]
