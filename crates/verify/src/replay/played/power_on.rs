@@ -180,6 +180,36 @@ impl<'a> ObservedCut<'a> {
         }
     }
 
+    fn music_window(
+        self,
+        finished: u16,
+        declared: Option<&[scenes::intro::CutPermissions]>,
+    ) -> Result<crate::replay::music_request::Window, Outcome> {
+        use crate::replay::music_request::Window;
+        use front_end::Mode;
+        use scenes::intro::CutPermissions;
+        let previous = screens::expected_mode(&self.previous.wram, Mode::PowerOn)?;
+        let ordinary = if self.finished() {
+            CutPermissions::ALL
+        } else {
+            CutPermissions::NONE
+        };
+        if previous == Mode::Intro {
+            let permission = declared
+                .and_then(|rows| rows.first())
+                .copied()
+                .unwrap_or(ordinary);
+            return Ok(Window::Intro(permission));
+        }
+        if finished == 2 && previous == Mode::Title {
+            return Ok(Window::ExtraTitle);
+        }
+        if matches!(previous, Mode::Title | Mode::FileSelect | Mode::Options) {
+            return Ok(Window::Menu(previous));
+        }
+        Err(data_failure(Some(self.cut), "opening music owner"))
+    }
+
     const fn finished(self) -> bool {
         matches!(self.ending, CutEnd::Finished)
     }
@@ -391,6 +421,26 @@ impl Run {
         })
     }
 
+    fn intro_permissions(
+        &self,
+        observed: ObservedCut<'_>,
+    ) -> Option<Vec<scenes::intro::CutPermissions>> {
+        let intro = self.timing.intro_permissions();
+        if !intro.covers(&self.row, observed.cut) {
+            return None;
+        }
+        let declarations = intro.declarations(observed.cut);
+        if observed.finished() && declarations.is_empty() {
+            return None;
+        }
+        Some(
+            declarations
+                .into_iter()
+                .map(super::witnesses::IntroPermission::permissions)
+                .collect(),
+        )
+    }
+
     fn step(
         &mut self,
         began: &FrameRecord,
@@ -441,18 +491,10 @@ impl Run {
                 DriverUpload::Continuing
             },
         };
-        let declarations = self.timing.intro_permissions().declarations(cut);
-        let timing = if self.timing.intro_permissions().covers(&self.row, cut)
-            && (!finished || !declarations.is_empty())
-        {
-            Some(
-                declarations
-                    .into_iter()
-                    .map(super::witnesses::IntroPermission::permissions)
-                    .collect(),
-            )
-        } else {
-            None
+        let timing = self.intro_permissions(observed);
+        let window = match before {
+            front_end::State::PowerOn(_) => crate::replay::music_request::Window::BootRelease,
+            front_end::State::Screens(_) => observed.music_window(work, timing.as_deref())?,
         };
         let answers =
             Borrowed::read(began, previous, timing).map_err(|outcome| super::at(cut, outcome))?;
@@ -466,7 +508,7 @@ impl Run {
             observed,
             checkpoint,
         )?;
-        self.compare_music(&report, observed)?;
+        self.compare_music(&report, observed, window)?;
         self.compare_intro_publication(&report, observed)?;
         let work = ModelWork::FrontEnd {
             turns_finished: work,
@@ -607,6 +649,7 @@ impl Run {
         &self,
         report: &front_end::FrameReport,
         observed: ObservedCut<'_>,
+        window: crate::replay::music_request::Window,
     ) -> Result<(), Outcome> {
         use crate::replay::music_request;
         let front_end::State::Screens(screens) = self.state()? else {
@@ -619,11 +662,6 @@ impl Run {
             screens.opening.music(),
             &report.music.reply,
         )?;
-        let window = if self.extra_finished.binary_search(&cut).is_ok() {
-            music_request::Window::ExtraTitle
-        } else {
-            music_request::Window::FrontEnd
-        };
         let records = crate::replay::departure::ReceivingCut {
             previous: observed.previous,
             current: observed.record,

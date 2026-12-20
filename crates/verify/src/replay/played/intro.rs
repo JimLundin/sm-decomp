@@ -425,6 +425,15 @@ fn through(
         if current.video_frame != previous.video_frame.wrapping_add(1) {
             return Err(data_failure(Some(cut), "played rows join"));
         }
+        if last_pages.is_some() && super::flight::starts(&previous.wram)? {
+            return Ok((
+                held,
+                Stop::At(Outcome::Difference {
+                    cut,
+                    field: "flight.active".into(),
+                }),
+            ));
+        }
         let input = InputCut {
             controller,
             began: &began,
@@ -436,15 +445,6 @@ fn through(
             return Ok((held, Stop::At(super::at(cut, outcome))));
         }
         controller = controller.read(&current);
-        if last_pages.is_some() && super::flight::starts(&previous.wram)? {
-            return Ok((
-                held,
-                Stop::At(Outcome::Difference {
-                    cut,
-                    field: "flight.active".into(),
-                }),
-            ));
-        }
         let fields = last_pages
             .as_mut()
             .map(|(frame, ..)| advance_last_pages(frame, &current))

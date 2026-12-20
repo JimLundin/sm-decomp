@@ -87,10 +87,28 @@ pub(crate) fn room_words(request: &MusicRequest) -> Result<[u16; 2], Outcome> {
 
 #[derive(Clone, Copy)]
 pub(crate) enum Window {
-    FrontEnd,
+    BootRelease,
     ExtraTitle,
+    Menu(flow::modes::Mode),
+    Intro(scenes::intro::CutPermissions),
     Flight { reading: bool },
     Arrival,
+}
+
+impl Window {
+    const fn sample(self) -> Option<flow::modes::Mode> {
+        use flow::modes::Mode;
+        match self {
+            Self::Intro(permissions) if permissions.new_work.offered() => Some(Mode::Intro),
+            Self::Flight { reading: true } => Some(Mode::FlightToCeres),
+            Self::BootRelease
+            | Self::ExtraTitle
+            | Self::Menu(_)
+            | Self::Intro(_)
+            | Self::Flight { reading: false }
+            | Self::Arrival => None,
+        }
+    }
 }
 
 pub(crate) fn compare_opening(
@@ -98,18 +116,14 @@ pub(crate) fn compare_opening(
     window: Window,
     report: &flow::modes::OpeningCutReport,
 ) -> Result<(), Outcome> {
-    use flow::modes::{Mode, OpeningEvent};
+    use flow::modes::OpeningEvent;
     cadence::compare(records, window, &report.events)?;
     let previous = &records.previous.wram;
     let current = &records.current.wram;
     let cut = records.cut;
     let written = queued_since(previous, current)?;
     let mut offers = written.iter();
-    let expected = match window {
-        Window::Flight { .. } => Mode::FlightToCeres,
-        Window::FrontEnd | Window::ExtraTitle | Window::Arrival => Mode::Intro,
-    };
-    let mut sampled = false;
+    let mut reading = window.sample();
     for event in &report.events {
         if let OpeningEvent::Offer { request, result } = event
             && (*result != sound::MusicOfferResult::Joined
@@ -120,25 +134,15 @@ pub(crate) fn compare_opening(
         let OpeningEvent::Sample(owner, sample) = event else {
             continue;
         };
-        if *owner != expected || sampled || offers.len() != written.len() {
+        if reading.take() != Some(*owner) || offers.len() != written.len() {
             return Err(difference(cut, "music.sample"));
         }
-        sampled = true;
         compare_sample(previous, current, written.len(), (cut, sample))?;
     }
     if offers.next().is_some() {
         return Err(difference(cut, "music.offer"));
     }
-    let reading = match window {
-        Window::Flight { reading } => reading,
-        Window::FrontEnd => match cut {
-            569 | 673 => true,
-            622 => false,
-            _ => return Ok(()),
-        },
-        Window::ExtraTitle | Window::Arrival => false,
-    };
-    if sampled != reading {
+    if reading.is_some() {
         return Err(difference(cut, "music.sample"));
     }
     Ok(())
