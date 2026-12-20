@@ -159,8 +159,9 @@ def test_seed_identity_includes_the_capture_and_index() -> None:
     last = replace(other, capture="b", index=1)
     result = indexed_seeds((first, other, last))
     assert isinstance(result, Ok)
-    assert tuple(result.value) == ("a", "b")
-    assert tuple(result.value["b"].items()) == (
+    (a, _), (b, seeds) = result.value.items()
+    assert (a, b) == ("a", "b")
+    assert FrozenList(seeds.items()) == (
         (2, WITH_COUNTER),
         (1, WITHOUT_COUNTER),
     )
@@ -177,5 +178,5 @@ def test_longest_replay_runs_first_and_preserves_each_windows_order() -> None:
     short = replace(CUT, rung=8000, frame=9000)
     late = replace(CUT, index=2, frame=8600)
     longest, shorter = window_order((short, late, CUT))
-    assert tuple(longest.cuts) == (late, CUT)
-    assert tuple(shorter.cuts) == (short,)
+    assert longest.cuts == (late, CUT)
+    assert shorter.cuts == (short,)

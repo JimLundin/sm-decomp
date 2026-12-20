@@ -1,16 +1,17 @@
 from hashlib import sha256
 from pathlib import Path
 from sys import executable
-lazy from subprocess import CompletedProcess
 
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
+lazy from std.collections import ReadableSequence
 from tomli_w import dumps
 
+from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.process import output
 
 
-def replay_case(folder: Path, cases: tuple[str, ...]) -> None:
+def replay_case(folder: Path, cases: ReadableSequence[str]) -> None:
     reference = b"""reference_sha256 = "witness"
 [[cuts]]
 cut = 1
@@ -21,27 +22,32 @@ changes = {}
 """
     _ = (folder / "camera-reference.toml").write_bytes(reference)
     _ = (folder / "case.toml").write_text(
-        dumps({
-            "cases": cases,
-            "input_sha256": "inputs",
-            "recording_sha256": "capture",
-            "files": {"camera-reference.toml": sha256(reference).hexdigest()},
-        }),
+        dumps(
+            FrozenOrderedDict.of({
+                "cases": cases,
+                "input_sha256": "inputs",
+                "recording_sha256": "capture",
+                "files": FrozenOrderedDict.of({
+                    "camera-reference.toml": sha256(reference).hexdigest()
+                }),
+            })
+        ),
         encoding="utf-8",
     )
 
 
-def reduce_saved(folder: Path, *args: str) -> CompletedProcess[bytes]:
-    return output(
+def reduce_saved(folder: Path, *args: str) -> tuple[int, bytes, bytes]:
+    result = output(
         executable,
         "-m",
         "sm_tools.commands.oracle",
         "vary",
         "reduce",
         *args,
-        cwd=Path(__file__).parents[2] / "src",
+        cwd=ROOT / "tools" / "src",
         env=FrozenOrderedDict.of({"SM_REPLAY_DATA": str(folder / "data")}),
     )
+    return result.returncode, result.stdout, result.stderr
 
 
 @pytest.mark.parametrize(
@@ -52,13 +58,13 @@ def reduce_saved(folder: Path, *args: str) -> CompletedProcess[bytes]:
     )),
 )
 def test_saved_replay_checks_identity_before_a_build(
-    tmp_path: Path, ids: tuple[str, ...], reason: bytes
+    tmp_path: Path, ids: ReadableSequence[str], reason: bytes
 ) -> None:
     replay_case(tmp_path, ids)
-    result = reduce_saved(tmp_path, "--replay-case", str(tmp_path))
-    assert result.returncode == 1
-    assert b"case.toml" in result.stderr
-    assert reason in result.stderr
+    status, _, error = reduce_saved(tmp_path, "--replay-case", str(tmp_path))
+    assert status == 1
+    assert b"case.toml" in error
+    assert reason in error
 
 
 def test_explicit_saved_replay_does_not_require_cargo(tmp_path: Path) -> None:
@@ -80,8 +86,8 @@ counts = {{ cuts = 1, fields = 1 }}
         encoding="utf-8",
     )
     replay.chmod(0o755)
-    result = reduce_saved(
+    status, stdout, error = reduce_saved(
         tmp_path, f"--replay-case={tmp_path}", "--replay-bin", str(replay)
     )
-    assert result.returncode == 0, result.stderr
-    assert result.stdout.strip() == b"match"
+    assert status == 0, error
+    assert stdout.strip() == b"match"
