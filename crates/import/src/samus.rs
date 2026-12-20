@@ -173,9 +173,10 @@ fn upload(graphics: &Graphics, definition: TileDefinition) -> Result<TileUpload,
         size => usize::from(size),
     };
     let first = strip(definition.source, first)?;
-    let second = (definition.second != 0)
-        .then(|| strip(definition.second_source(), usize::from(definition.second)))
-        .transpose()?;
+    let second = match definition.second {
+        0 => None,
+        count => Some(strip(definition.second_source(), usize::from(count))?),
+    };
     Ok(TileUpload { first, second })
 }
 

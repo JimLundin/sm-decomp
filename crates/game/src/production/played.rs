@@ -348,15 +348,7 @@ impl State {
         })?;
         sinks.display.receive((), || {
             warning_drawing::publish(&mut room_video.video, output.station.warning.as_ref())?;
-            self.prepare_affine(room_video);
-            output
-                .station
-                .ridley
-                .as_ref()
-                .and_then(|run| run.getaway)
-                .map_or(Ok(()), |effects| {
-                    room_video.prepare_flyby(effects.view, content.ridley_flyby_art.as_ref())
-                })
+            self.prepare_affine(room_video, &output.station, content)
         })?;
         if passing.timing.publishes() {
             sinks
@@ -369,16 +361,24 @@ impl State {
         Ok(output)
     }
 
-    fn prepare_affine(&self, room_video: &mut RoomVideo) {
+    fn prepare_affine(
+        &self,
+        room_video: &mut RoomVideo,
+        station: &StationReport,
+        content: &Content,
+    ) -> Result<(), Fault> {
         let entry = &self.passage.room.entry;
-        if !entry.view.affine() {
-            return;
+        if entry.view.affine() {
+            crate::exact::encode::plane::room_affine(
+                &mut room_video.video,
+                entry.view.transform(),
+                entry.displayed,
+            );
         }
-        crate::exact::encode::plane::room_affine(
-            &mut room_video.video,
-            entry.view.transform(),
-            entry.displayed,
-        );
+        let Some(effects) = station.ridley.as_ref().and_then(|run| run.getaway) else {
+            return Ok(());
+        };
+        room_video.prepare_flyby(effects.view, content.ridley_flyby_art.as_ref())
     }
 
     fn publish_sprites(room_video: &mut RoomVideo, content: &Content) -> Result<(), Fault> {

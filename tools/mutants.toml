@@ -643,8 +643,8 @@ case = "chain-any-0005-E06B/0-320"
 name = "played-ridley-waits-in-the-passage"
 responsibility = "played"
 file = "crates/game/src/production/played/station.rs"
-before = "PlayerPresence::Passage => actors::bosses::ridley::phase::RidleyPassage::UnderWay,"
-after = "PlayerPresence::Passage => actors::bosses::ridley::phase::RidleyPassage::Clear,"
+before = "matches!(self.presence, PlayerPresence::Passage).into()"
+after = "actors::bosses::ridley::phase::RidleyPassage::Clear"
 case = "chain-any-0005-E06B/0-320"
 
 [[fault]]

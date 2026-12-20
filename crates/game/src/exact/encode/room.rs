@@ -23,7 +23,11 @@ pub(crate) fn standard_object_bytes(sheet: &TileSheet) -> Option<Vec<u8>> {
     }
     let encoded = planar_4bpp(sheet);
     let rom_bytes = usize::from(STANDARD_OBJECT_SOURCE.offset.wrapping_neg());
-    (encoded.len() == rom_bytes).then_some(encoded)
+    if encoded.len() == rom_bytes {
+        Some(encoded)
+    } else {
+        None
+    }
 }
 
 pub(crate) fn standard_graphics(

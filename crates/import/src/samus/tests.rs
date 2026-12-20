@@ -97,20 +97,7 @@ fn check_upload(tables: &Tables, body: &SamusAssets, id: TileDefinitionId, tiles
         let native = tables.graphics.bytes(source, len).unwrap();
         assert_eq!(strip.tiles().0.len(), native.len() / 32);
         for (tile, packed) in strip.tiles().0.iter().zip(native.as_chunks::<32>().0) {
-            for (row, pixels) in tile.0.iter().enumerate() {
-                for (x, &pixel) in pixels.iter().enumerate() {
-                    let shift = 7_usize.wrapping_sub(x);
-                    let row = row.wrapping_mul(2);
-                    let expected = [0_usize, 1, 16, 17].into_iter().enumerate().fold(
-                        0,
-                        |pixel, (plane, offset)| {
-                            let plane_byte = packed[row.wrapping_add(offset)];
-                            pixel | (((plane_byte >> shift) & 1) << plane)
-                        },
-                    );
-                    assert!(pixel == expected, "Samus upload {id:?} pixel differs");
-                }
-            }
+            check_pixels(tile, packed, id);
         }
     };
     check_strip(definition.source, first, &upload.first);
@@ -268,4 +255,16 @@ fn the_bottom_half_handlers_follow_the_movement_type() {
         bottom_half(MovementType::Standing, PoseId(0x9B), frame(0)),
         BottomHalf::Drawn
     );
+}
+
+fn check_pixels(tile: &data::assets::art::Tile, packed: &[u8; 32], id: TileDefinitionId) {
+    for (row, pixels) in tile.0.iter().enumerate() {
+        let row = row.wrapping_mul(2);
+        for (x, &pixel) in pixels.iter().enumerate() {
+            let shift = 7_usize.wrapping_sub(x);
+            let bit = |offset| (packed[row.wrapping_add(offset)] >> shift) & 1;
+            let expected = bit(0) | (bit(1) << 1) | (bit(16) << 2) | (bit(17) << 3);
+            assert_eq!(pixel, expected, "Samus upload {id:?} pixel differs");
+        }
+    }
 }
