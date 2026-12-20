@@ -159,9 +159,10 @@ def _in_header(line: str) -> bool:
 
 
 def declarations(spec: str) -> OrderedSequence[str]:
+    header = "\n".join(takewhile(_in_header, outside_fences(spec)))
     return FrozenList(
         line.removeprefix(LABEL).strip()
-        for line in takewhile(_in_header, outside_fences(spec))
+        for line in header.replace(",\n  ", ", ").splitlines()
         if line.startswith(LABEL)
     )
 

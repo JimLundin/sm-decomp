@@ -145,6 +145,14 @@ def test_the_spec_names_listed_shared_mechanisms_or_none() -> None:
     )
 
 
+def test_a_long_list_checks_every_name_on_wrapped_lines() -> None:
+    header = "# Flight\n\nMechanisms: render::light,\n  types::random\n"
+    assert check(both(TYPES_LIB), spec=header) == FrozenList()
+    unknown = header.replace("types::random", "types::missing")
+    (found,) = check(both(TYPES_LIB), spec=unknown)
+    assert "types::missing" in found
+
+
 def test_a_missing_header_line_fails_even_if_the_body_names_one() -> None:
     header = "# Flight\n\n## Header\n\n````text\n```\nMechanisms: render::light\n````\n"
     body = "## Flight\n\nMechanisms: render::light\n"

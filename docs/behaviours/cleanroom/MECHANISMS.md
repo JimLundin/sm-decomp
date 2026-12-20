@@ -13,6 +13,7 @@ the `mechanisms` suite holds it to the modules of `types`, `render`, `actors` an
 
 1. **The spec states rows of a mechanism.** Name it on the header's `Mechanisms:` line.
    Separate catalogue names with commas, as in `Mechanisms: render::light, render::palette`.
+   For long lists, break after a comma and indent the next line by two spaces.
    The entry gives the rows, such as a fade's pace and its levels. Your model passes those rows
    to the mechanism and keeps only what the mechanism doesn't hold. For a spec with no shared
    mechanism rows, write `Mechanisms: none`. The check reads the headers of added and modified
