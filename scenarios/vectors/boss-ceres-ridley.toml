@@ -5627,6 +5627,18 @@ hit = { side = "Left", push = 5 }
 # taken, FadeStepsTaken), passage to false, and language to English. "JapaneseSubtitle" enables the second hold.
 # art lists the named updates for each run. text lists [column, row, glyph]
 # or [column, row] for a blank. Named art and glyphs are invented.
+# Warning cases without text use warning_reference.text. It preserves the three
+# row spans and letter/blank counts while supplying invented glyphs.
+# The first cell holds for one run, later cells for three, and terminal_rest is
+# two ordinary runs when omitted in these compact cases. For a live
+# show, consumed counts all started cells and wait is the shared hold minus one.
+# With consumed = 0, wait = 0, and silent = true, the next run starts the first cell.
+# With early_end = true, consumed is the completed cell count and wait is the
+# remaining quiet rest before the next completion run, including zero. This
+# tags WX-short-text and WX-short-text-rest as the post-delimiter rest. The
+# terminal hold in WX-rest and WX-record-rest still belongs to a live cell.
+# silent describes the next printed letter if any, based on printed letters
+# already consumed. Blanks leave it unchanged.
 # warning_effects is a complete sparse record. Omission means no effect.
 # colour_copy entries are [source palette, source colour, destination palette,
 # destination colour]. art names ordered updates, heading and subtitle place
@@ -5743,16 +5755,16 @@ source = "constructed"
 entries = ["WarningHeading", "WarningTyping"]
 warning = { phase = "SubtitleWait", glow = 4, left = 31, consumed = 1, wait = 0, silent = false }
 text = [[2, 4, "L"]]
-warning_after = { phase = "Typing", glow = 4, consumed = 1, wait = 2, silent = false }
+warning_after = { phase = "Typing", glow = 4, consumed = 1, wait = 2, silent = false, early_end = true }
 warning_effects = {}
 
 [[vector]]
 id = "WX-short-text-rest"
 source = "constructed"
 entries = ["WarningTyping"]
-warning = { phase = "Typing", glow = 4, consumed = 1, wait = 2, silent = false }
+warning = { phase = "Typing", glow = 4, consumed = 1, wait = 2, silent = false, early_end = true }
 text = [[2, 4, "L"]]
-warning_after = { phase = "Typing", glow = 4, consumed = 1, wait = 1, silent = false }
+warning_after = { phase = "Typing", glow = 4, consumed = 1, wait = 1, silent = false, early_end = true }
 warning_effects = {}
 
 [[vector]]
@@ -7857,3 +7869,183 @@ beaten = true
 random = 19
 population = [{ door = "ShaftDoor" }, { vent = "ShaftRight" }]
 after = { unsupported = true, placed = [], reply = [], held = [] }
+
+# Shipped warning geometry with invented glyphs, shared by compact WX cases.
+[warning_reference]
+text = [
+  [5, 8, "Pip"], [6, 8, "Cross"], [7, 8, "Dot"], [8, 8, "Pip"],
+  [9, 8], [10, 8, "Dot"], [11, 8, "Pip"], [12, 8, "Cross"],
+  [13, 8, "Dot"], [14, 8, "Pip"], [15, 8, "Cross"], [16, 8, "Dot"],
+  [17, 8, "Pip"], [18, 8], [19, 8, "Dot"], [20, 8, "Pip"],
+  [21, 8, "Cross"], [22, 8, "Dot"], [23, 8, "Pip"], [24, 8, "Cross"],
+  [25, 8, "Dot"], [26, 8, "Pip"],
+  [5, 10, "Pip"], [6, 10, "Cross"], [7, 10, "Dot"], [8, 10, "Pip"],
+  [9, 10, "Cross"], [10, 10, "Dot"], [11, 10, "Pip"], [12, 10, "Cross"],
+  [13, 10, "Dot"], [14, 10], [15, 10, "Cross"], [16, 10, "Dot"],
+  [17, 10, "Pip"], [18, 10, "Cross"], [19, 10, "Dot"], [20, 10, "Pip"],
+  [21, 10, "Cross"], [22, 10, "Dot"],
+  [5, 12, "Pip"], [6, 12, "Cross"], [7, 12, "Dot"], [8, 12, "Pip"],
+  [9, 12, "Cross"], [10, 12, "Dot"], [11, 12], [12, 12, "Cross"],
+  [13, 12, "Dot"], [14, 12, "Pip"], [15, 12, "Cross"], [16, 12, "Dot"],
+  [17, 12, "Pip"], [18, 12, "Cross"], [19, 12, "Dot"], [20, 12, "Pip"],
+  [21, 12, "Cross"], [22, 12, "Dot"],
+]
+
+# Constructed program traces start on the last run of Heading. Each cell is
+# [column, row, glyph, hold, stroke]; "blank" preserves its cell. The hold is the
+# full number of ordinary runs including the cell's first run. terminal_rest
+# gives the quiet runs after an early end and before the completion opportunity.
+# held lists cuts
+# with no warning run. The fade input keeps the independent glow conditions closed.
+# language_after_heading supplies the later language input when present.
+# restore_after names the cut after which to save and restore the warning and
+# its carried picture, before rerunning the suffix.
+# after rows are selected cuts with phase, subtitle runs to placement, consumed
+# English cells, remaining hold on its most recent cell or 0 after the program has
+# ended, and the additional quiet rest remaining (or -1 outside that rest).
+# All stated glyph, subtitle, stroke, and start offers are exhaustive on the trace.
+# The subtitle_list is one cell per invented caption row. Play the subtitle writes
+# before a glyph written on the same cut.
+
+[[warning_program]]
+id = "WX-program-english"
+source = "constructed"
+restore_after = 5
+entries = ["WarningHeading", "WarningTyping", "WarningEnds"]
+language = "English"
+end = 16
+held = [5, 14]
+fade_steps = 1
+cells = [
+  [2, 3, "blank", 1, false], [3, 3, "A", 3, true], [4, 3, "blank", 2, false],
+  [4, 5, "B", 4, false], [5, 5, "C", 1, false],
+]
+initial_tiles = [[2, 3, "RoomTile"], [4, 3, "RoomTile"]]
+after = [
+  [0, "Typing", 0, 0, 0, -1], [1, "Typing", 0, 1, 1, -1],
+  [2, "Typing", 0, 2, 3, -1], [3, "Typing", 0, 2, 2, -1],
+  [4, "Typing", 0, 2, 1, -1], [5, "Typing", 0, 2, 1, -1],
+  [6, "Typing", 0, 3, 2, -1], [7, "Typing", 0, 3, 1, -1],
+  [8, "Typing", 0, 4, 4, -1], [9, "Typing", 0, 4, 3, -1],
+  [10, "Typing", 0, 4, 2, -1], [11, "Typing", 0, 4, 1, -1],
+  [12, "Typing", 0, 5, 1, -1], [13, "EscapeReady", 0, 5, 0, -1],
+  [14, "EscapeReady", 0, 5, 0, -1], [15, "Escape", 0, 5, 0, -1],
+  [16, "Escape", 0, 5, 0, -1],
+]
+glyphs = [[2, 3, 3, "A"], [8, 4, 5, "B"], [12, 5, 5, "C"]]
+stroke_on = [2]
+subtitle_on = []
+start_on = [15]
+last_tiles = [[2, 3, "RoomTile"], [3, 3, "A"], [4, 3, "RoomTile"], [4, 5, "B"], [5, 5, "C"]]
+
+[[warning_program]]
+id = "WX-program-subtitle"
+source = "constructed"
+restore_after = 32
+entries = ["WarningHeading", "WarningTyping", "WarningEnds"]
+language = "JapaneseSubtitle"
+language_after_heading = "English"
+end = 40
+subtitle_runs = 32
+held = [5]
+fade_steps = 1
+cells = [
+  [1, 2, "A", 1, false], [2, 2, "C", 3, true], [3, 2, "blank", 3, false],
+  [4, 2, "D", 3, false], [5, 2, "E", 3, true], [6, 2, "F", 3, false],
+  [7, 2, "G", 3, true], [8, 2, "H", 3, false], [9, 2, "I", 3, true],
+  [10, 2, "J", 3, false], [11, 2, "K", 3, true], [12, 2, "L", 3, false],
+  [13, 2, "M", 3, true],
+]
+subtitle_list = [[12, 2, "One"], [9, 3, "Two"], [9, 4, "Three"], [9, 5, "Four"]]
+after = [
+  [0, "SubtitleWait", 32, 0, 0, -1], [1, "SubtitleWait", 31, 1, 1, -1],
+  [4, "SubtitleWait", 28, 2, 1, -1], [5, "SubtitleWait", 28, 2, 1, -1],
+  [6, "SubtitleWait", 27, 3, 3, -1], [32, "SubtitleWait", 1, 11, 1, -1],
+  [33, "Typing", 0, 12, 3, -1], [36, "Typing", 0, 13, 3, -1],
+  [38, "Typing", 0, 13, 1, -1], [39, "EscapeReady", 0, 13, 0, -1],
+  [40, "Escape", 0, 13, 0, -1],
+]
+glyphs = [
+  [1, 1, 2, "A"], [2, 2, 2, "C"], [9, 4, 2, "D"], [12, 5, 2, "E"],
+  [15, 6, 2, "F"], [18, 7, 2, "G"], [21, 8, 2, "H"], [24, 9, 2, "I"],
+  [27, 10, 2, "J"], [30, 11, 2, "K"], [33, 12, 2, "L"], [36, 13, 2, "M"],
+]
+stroke_on = [2, 12, 18, 24, 30, 36]
+subtitle_on = [33]
+start_on = [40]
+last_tiles = [[12, 2, "L"], [9, 3, "Two"], [9, 4, "Three"], [9, 5, "Four"]]
+
+[[warning_program]]
+id = "WX-program-short"
+source = "constructed"
+restore_after = 4
+entries = ["WarningHeading", "WarningTyping", "WarningEnds"]
+language = "JapaneseSubtitle"
+language_after_heading = "English"
+end = 10
+subtitle_runs = 3
+held = [4, 9]
+fade_steps = 1
+# The first cell still holds one run. The separate early-end rest is four.
+terminal_rest = 4
+cells = [[6, 8, "A", 1, false]]
+subtitle_list = [[6, 8, "One"], [6, 9, "Two"], [6, 10, "Three"], [6, 11, "Four"]]
+after = [
+  [0, "SubtitleWait", 3, 0, 0, -1], [1, "SubtitleWait", 2, 1, 1, -1],
+  [2, "Typing", 0, 1, 0, 4], [3, "Typing", 0, 1, 0, 3],
+  [4, "Typing", 0, 1, 0, 3], [5, "Typing", 0, 1, 0, 2],
+  [6, "Typing", 0, 1, 0, 1], [7, "Typing", 0, 1, 0, 0],
+  [8, "EscapeReady", 0, 1, 0, -1], [9, "EscapeReady", 0, 1, 0, -1],
+  [10, "Escape", 0, 1, 0, -1],
+]
+glyphs = [[1, 6, 8, "A"]]
+stroke_on = []
+subtitle_on = []
+start_on = [10]
+last_tiles = [[6, 8, "A"]]
+
+[[warning_program]]
+id = "WX-program-subtitle-first"
+source = "constructed"
+restore_after = 0
+entries = ["WarningHeading", "WarningTyping", "WarningEnds"]
+language = "JapaneseSubtitle"
+end = 3
+subtitle_runs = 1
+held = []
+fade_steps = 1
+cells = [[2, 3, "A", 1, false]]
+subtitle_list = [[2, 3, "One"], [2, 4, "Two"], [2, 5, "Three"], [2, 6, "Four"]]
+after = [
+  [0, "SubtitleWait", 1, 0, 0, -1], [1, "Typing", 0, 1, 1, -1],
+  [2, "EscapeReady", 0, 1, 0, -1], [3, "Escape", 0, 1, 0, -1],
+]
+glyphs = [[1, 2, 3, "A"]]
+stroke_on = []
+subtitle_on = [1]
+start_on = [3]
+last_tiles = [[2, 3, "A"], [2, 4, "Two"], [2, 5, "Three"], [2, 6, "Four"]]
+
+[[warning_program]]
+id = "WX-program-zero-rest"
+source = "constructed"
+restore_after = 2
+entries = ["WarningHeading", "WarningTyping", "WarningEnds"]
+language = "JapaneseSubtitle"
+end = 5
+subtitle_runs = 3
+held = [3]
+fade_steps = 1
+terminal_rest = 0
+cells = [[2, 3, "A", 1, false]]
+subtitle_list = [[2, 3, "One"], [2, 4, "Two"], [2, 5, "Three"], [2, 6, "Four"]]
+after = [
+  [0, "SubtitleWait", 3, 0, 0, -1], [1, "SubtitleWait", 2, 1, 1, -1],
+  [2, "Typing", 0, 1, 0, 0], [3, "Typing", 0, 1, 0, 0],
+  [4, "EscapeReady", 0, 1, 0, -1], [5, "Escape", 0, 1, 0, -1],
+]
+glyphs = [[1, 2, 3, "A"]]
+stroke_on = []
+subtitle_on = []
+start_on = [5]
+last_tiles = [[2, 3, "A"]]

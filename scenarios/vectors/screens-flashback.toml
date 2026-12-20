@@ -1205,3 +1205,123 @@ burst_art = [
   ["small_near", "Small", 2],
   ["large_lower_right", "Large", 2],
 ]
+
+# The picture program vectors share invented art. Each row is [image, hold], except
+# ring rows are [image, hold, motion]. "blank" is an empty burst show. first_moving
+# counts shown rows from zero. Each of the other programs loops to its first show.
+# A program trace starts at cut zero. Each held cut keeps scene state and the current
+# picture without producing a beat. restore_after names a cut after which to save
+# and restore, before rerunning the suffix. Project the named actor for the observations:
+# [show, hold, image] for Mother Brain, and [show, hold, image, whole_x, fraction_x,
+# whole_y, fraction_y] for a ring. Burst entries are [show, hold, image], where the
+# show is -1 and the image "blank" while waiting for the first picture. Absent actors
+# are omitted from draw. The original base vectors retain their own reference scene.
+
+[picture_programs]
+brain = [[9, 2], [4, 3]]
+ring = [[6, 2, "Forming"], [8, 3, "Moving"], [5, 1, "Moving"]]
+first_moving = 1
+small = [[7, 2], ["blank", 3]]
+large = [[12, 3], ["blank", 2]]
+
+[[picture_program]]
+id = "C-program-breath"
+source = "constructed"
+restore_after = 2
+entries = ["EncounterStarts", "BrainBreathes", "EncounterBeats", "FightPictures"]
+before = { pending_start = true, offset = 3 }
+steps = [{}, {}, { advance = false }, {}, {}, {}, {}]
+brain = [[0, 2, 9], [0, 1, 9], [0, 1, 9], [1, 3, 4], [1, 2, 4], [1, 1, 4], [0, 2, 9]]
+
+[[picture_program]]
+id = "C-program-breath-restart"
+source = "constructed"
+restore_after = 0
+entries = ["BrainBreathes", "ReturnToPage", "FightPictures"]
+before = { brain = { phase = "shaking", progress = 127, flash = 0, step = 1, hold = 3 }, offset = 3 }
+steps = [{}, {}, {}]
+brain = [[0, 2, 9], [0, 1, 9], [1, 3, 4]]
+cue_on = [0]
+
+[[picture_program]]
+id = "C-program-ring"
+source = "constructed"
+restore_after = 3
+entries = ["RingsAppear", "RingsSweep", "EncounterBeats", "FightPictures"]
+before = { pair = { which = "first", hold = 1 } }
+ring_name = "first_toward"
+steps = [{}, {}, {}, { advance = false }, {}, {}, {}, {}]
+ring = [
+  [0, 2, 6, 112, 0, 72, 0],
+  [0, 1, 6, 112, 0, 72, 0],
+  [1, 3, 8, 112, 0, 72, 0],
+  [1, 3, 8, 112, 0, 72, 0],
+  [1, 2, 8, 112, 32768, 72, 32768],
+  [1, 1, 8, 113, 0, 73, 0],
+  [2, 1, 5, 113, 32768, 73, 32768],
+  [1, 3, 8, 114, 0, 74, 0],
+]
+
+[[picture_program]]
+id = "C-program-bursts"
+source = "constructed"
+restore_after = 7
+entries = ["BurstsPulse", "EncounterBeats", "FightPictures", "BrainEndures"]
+before = { brain = { phase = "endures", progress = 3, flash = 0, step = 0, hold = 2 }, offset = 3 }
+steps = [
+  { shots = [{ id = 3, kind = "missile", x = 75 }] },
+  {}, {}, {}, {}, {}, {}, { advance = false }, {}, {}, {}, {}, {}, {}, {},
+]
+# Check the Low burst's non-unit initial delay, blank expiry, and first picture again.
+small_low = [
+  [-1, 8, "blank"], [-1, 7, "blank"], [-1, 6, "blank"], [-1, 5, "blank"],
+  [-1, 4, "blank"], [-1, 3, "blank"], [-1, 2, "blank"], [-1, 2, "blank"],
+  [-1, 1, "blank"], [0, 2, 7], [0, 1, 7], [1, 3, "blank"], [1, 2, "blank"],
+  [1, 1, "blank"], [0, 2, 7],
+]
+large_center = [
+  [-1, 1, "blank"], [0, 3, 12], [0, 2, 12], [0, 1, 12], [1, 2, "blank"],
+  [1, 1, "blank"], [0, 3, 12], [0, 3, 12], [0, 2, 12], [0, 1, 12],
+  [1, 2, "blank"], [1, 1, "blank"], [0, 3, 12], [0, 2, 12], [0, 1, 12],
+]
+
+[[picture_program]]
+id = "C-program-burst-hide"
+source = "constructed"
+restore_after = 0
+entries = ["BurstsPulse", "ReturnToPage", "FightPictures"]
+steps = [{ advance = false, return_zero = true }, { return_zero = true }, {}]
+hide_on = [1]
+draw = [
+  [["large_center", 80, 90, 12, 5], ["brain", 56, 111, 4, 7]],
+  [],
+  [],
+]
+
+[picture_program.before]
+brain = { phase = "returning", flash = 0, step = 1, hold = 2 }
+offset = 3
+
+[picture_program.before.bursts]
+small_low = { x = 70, y = 90, step = -1, hold = 1, rank = 1 }
+large_center = { x = 80, y = 90, step = 0, hold = 2, rank = 0 }
+
+[[picture_program]]
+id = "C-program-shaking-zero"
+source = "constructed"
+restore_after = 0
+entries = ["BurstsPulse", "ReturnToPage", "FightPictures"]
+steps = [{ return_zero = true }, { advance = false, return_zero = true }, { return_zero = true }]
+brain = [[0, 1, 9], [0, 1, 9], [1, 3, 4]]
+small_low = [[0, 2, 7], [0, 2, 7], [0, 1, 7]]
+large_center = [[0, 3, 12], [0, 3, 12], [0, 2, 12]]
+cue_on = []
+hide_on = []
+
+[picture_program.before]
+brain = { phase = "shaking", progress = 2, flash = 0, step = 0, hold = 2 }
+offset = 3
+
+[picture_program.before.bursts]
+small_low = { x = 70, y = 90, step = -1, hold = 1, rank = 1 }
+large_center = { x = 80, y = 90, step = 1, hold = 1, rank = 0 }

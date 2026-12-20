@@ -1,6 +1,6 @@
 # Ceres Ridley and the escape, parts 1 to 3, the Ceres doors, the shaft as she arrives and Ridley's room as she enters: behaviour spec
 
-Mechanisms: types::bounded, render::palette, types::quake, render::budget
+Mechanisms: types::bounded, render::palette, types::quake, render::budget, types::program
 
 Mechanism spec: its music requests are rows of the
 [music request](audio-music-request.md#the-senders-rows): `sound::MusicRequest`.
@@ -1910,22 +1910,28 @@ Cells: `x` and `y` denote `dx` and `dy`; `u` is the quotient above.
 ## Part 4c-4, the self-destruct warning
 
 The room returns in `WarningReady`. The following ordinary run begins the warning.
-The warning owns its words and colours and the single start of the escape. The
-played room currently stops before it can run the warning.
+The warning owns its words and colours and the single start of the escape. Its owner
+is `actors::warning`. The imported English lettering and Japanese subtitle delay
+replace the typing progress in `actors::warning` and the untimed English cells read
+by game's warning adapter. Both programs follow
+[the shared program rules](world-blocks.md#thescriptsrun).
 
-**Reads.** The room scheduler supplies ordinary runs, the count of finished frames
-at the start of each run and whether a door passage is active. The fade's steps taken come
-from the passage's fade by `FadeStepsTaken` (§9), as the shaft's lights read them.
-The file supplies the text language when the heading hold ends. The room supplies
-the current foreground colours and checked warning art.
+**Reads.** Through `actors::warning::WarningInputs`, the room scheduler supplies ordinary
+runs, the count of finished frames at the start of each run and whether a door passage
+is active. The fade's steps taken come from the passage's fade by `FadeStepsTaken` (§9),
+as the shaft's lights read them. The file supplies `types::options::Language` when the
+heading hold ends. The room supplies the current foreground colours and checked warning art.
 
-**Leaves to others.** [Audio transport](audio-transport.md) takes the music and stroke
-requests. [Run progress](run-progress.md) receives the Ceres MainBoss defeat, which room loading reads as Ridley defeated.
-[The countdown](interface-hud.md) receives a start at one minute and owns its wait,
-ticks, display and place. `LockedIn`, `GetawayWalls` and `EscapeShakes` consume the
-new stage. [Door passage](world-doors.md) owns the change of room and showing the
-stopped countdown in transit. Drawing composes the warning with the existing room
-layers. Samus continues her ordinary play.
+**Leaves to others.** The music offer uses the warning sender row in
+[the music request](audio-music-request.md#the-senders-rows) and `sound::MusicRequest`.
+The stroke comparison ends at the producer's `actors::warning::WarningStroke` offer.
+[Run progress](run-progress.md) receives `session::progress::Report::Defeated` for the Ceres
+MainBoss. Room loading reads it as Ridley defeated. [The countdown](interface-hud.md)
+receives `hud::StartTime` at one minute and owns its wait, ticks, display and place.
+`LockedIn`, `GetawayWalls` and `EscapeShakes` consume `actors::population::stage::Stage`.
+[Door passage](world-doors.md) owns the change of room and showing the stopped countdown
+in transit. Drawing applies `actors::warning::picture::WarningPictureUpdates` over the
+existing room layers. Samus continues her ordinary play.
 
 ### What a caller can hold
 
@@ -1933,14 +1939,16 @@ layers. Samus continues her ordinary play.
 | --- | --- | --- |
 | the warning | `WarningPhase` with `WarningReady`, `SettingArt`, `Heading`, `SubtitleWait`, `Typing`, `EscapeReady` or `Escape` | the warning entries |
 | art progress | `WarningArtProgress` in `SettingArt`, the number of ordinary runs already spent loading art, from 1 to one less than the schedule length | WarningArt |
-| the hold | runs left, 1 through 128 in `Heading`, 1 through 32 before the Japanese subtitle appears | WarningHeading |
-| typing | `WarningTypingProgress`: consumed cells, from 0 through the text length, a wait of 0 through 2 ordinary runs, and whether the next printed letter is silent in `Typing` and `SubtitleWait` | WarningTyping |
+| heading hold | ordinary runs left, 1 through 128 in `Heading` | WarningHeading |
+| subtitle progress | a `types::program::Cursor` in `SubtitleWait`, with positive ordinary runs until placement | WarningHeading |
+| English typing | a `types::program::Cursor` in `Typing` or `SubtitleWait`; a live show names the most recently consumed cell and remaining ordinary runs | WarningTyping |
+| early-end rest | ordinary runs left before the next completion opportunity, from the program’s terminal rest down to 0 in `Typing` | WarningTyping |
 | heading glow | `WarningGlow`, one of sixteen colour looks numbered 0 through 15 | WarningGlow, drawing |
 | warning picture | loaded art, current warning colours and the text cells written so far, carried by drawing | output |
 | current foreground colours | two pairs of existing room colours, one for each warning text palette | WarningArt |
 | current language | English or Japanese subtitle enabled | WarningHeading |
 | qualified run and glow conditions | ordinary room run and passage activity are booleans. The fade's steps taken are 0 to 14 (`FadeStepsTaken`): a palette fade is active while they are over 0. The count is in finished frames, wrapping at 65,536 | all entries, WarningGlow |
-| warning art | immutable checked art schedule, heading and subtitle cells, English text cells, sixteen ordered glow palettes | WarningArt, WarningHeading, WarningTyping, WarningGlow |
+| warning content | immutable checked art schedule, heading cells, English lettering and Japanese subtitle programs, sixteen ordered glow palettes | WarningArt, WarningHeading, WarningTyping, WarningGlow |
 | escape start | stage `Escape`, Ceres boss defeat, countdown start at 1:00.00 | doors, walls, quake, run progress, countdown |
 
 The caller can set, read and restore the phase and its progress, the glow, and the
@@ -1967,11 +1975,28 @@ The three English lines start at column 5 on rows 8, 10 and 12. They read
 A blank cell in the English text consumes time and leaves its underlying tile in
 place. The Japanese subtitle occupies four tile rows beginning at column 10,
 row 20. Its first two rows are twelve tiles wide and the other two are eleven.
-Glyph patterns, tile identities, colour values and sheet contents come from the
-importer's checked art. The model takes a flat sequence of positioned English
-cells with optional glyphs. It needs no markup reader. Cells must fit the
-foreground plane. For the station's content there are 58 English cells, including
-four blanks. Checked English content has at least one cell.
+The importer supplies positioned English shows, each with an optional glyph and a hold
+in ordinary runs, with stroke offers timed to audible shows. The Japanese subtitle has
+a delay and places its rows together on expiry. Glyphs and subtitle rows fit the foreground
+plane and use the prepared lettering. The English program has at least one cell and ends. Its content gives the number of quiet runs
+from an early ending to the following completion opportunity, as a separate terminal rest.
+The shipped content has 58 English cells, including four blanks, and a terminal rest of two runs.
+
+A cell hold is `types::program::Frames`, from 1 through 65,535 ordinary runs. It includes
+the cell's first run. A zero number of additional waiting runs, as at the first shipped
+cell, gives a hold of one. The last cell follows the same positive range. The terminal rest
+is a count of additional ordinary runs from 0 through 65,534. It is distinct from the last
+cell hold and allows one following completion opportunity within the positive program range.
+A zero terminal rest gives that opportunity on the next ordinary run. The subtitle delay
+is from 1 through 65,535 ordinary runs, including the run that places it. A one-run delay
+places the subtitle on the first ordinary run after heading expiry. The English route
+has no subtitle delay.
+
+The English start stands before its first cell. An active cell cursor belongs to its
+admitted program and has 1 through that show's full hold left. A waiting subtitle has
+1 through its admitted delay left, and an early-end rest has 0 through its admitted
+terminal rest left. Restore those progress values with the same content and the
+already placed tiles.
 
 Drawing retains placed cells and their palette assignments when their colours
 change. It uses the ordinary foreground scroll and layer priority. A door passage
@@ -2013,48 +2038,60 @@ and art remain present. The room load owns disposal of the previous room's pictu
   [WX-art, WX-overlap].
 - An art run with further runs in the schedule → `SettingArt` with the count
   just reached [WX-first, WX-art, WX-overlap].
-- The final art run → place the heading, enter `Heading` with 128 runs left and
-  request `Track(escape)` (`sound::MusicRequest`), `Usual` [WX-heading, WX-one-art-run].
+- The final art run → place the heading, enter `Heading` with 128 runs left and make the
+  `WarningArt` music offer [WX-heading, WX-one-art-run].
+  [Music sender rows](audio-music-request.md#the-senders-rows).
 - checked: oracle (WX1 through WX14), with constructed art in vectors.
 
 ### WarningHeading
 
 - kind: mechanic
 - summary: the heading holds before the warning text begins.
-- params: none
+- params: the subtitle program places all four rows on its 32nd ordinary run in the station.
 - switch: Fixed
-- `Heading` with more than one run left → spend one run
-  [WX-hold, WX-record-hold].
-- `Heading` with one run left, English → `Typing` with zero cells consumed,
-  zero wait and the first printed letter silent [WX-english, WX-record-typing-ready].
-- `Heading` with one run left, Japanese subtitle enabled → `SubtitleWait`
-  with 32 runs left and the same initial typing progress [WX-japanese].
-- `SubtitleWait` with more than one run left → spend one run and retain the
-  subtitle wait unless `WarningTyping` finishes the text [WX-subtitle-wait, WX-short-text].
-- `SubtitleWait` with one run left → place all four subtitle rows and enter
-  `Typing` with the current typing progress. Process typing on this same run
-  [WX-subtitle, WX-subtitle-with-end].
-- checked: oracle (WX15 through WX16); original only for the Japanese wait and
-  subtitle, with constructed vectors.
+- `Heading` with more than one run left → spend one run [WX-hold, WX-record-hold].
+- `Heading` expires, English → enter `Typing` with the English program ready to show
+  its first cell on the following ordinary run [WX-english, WX-record-typing-ready,
+  WX-program-english].
+- `Heading` expires, Japanese subtitle enabled → enter `SubtitleWait` with the same
+  English start and arm the full subtitle delay. Count its first run on the following
+  ordinary run [WX-japanese, WX-program-subtitle, WX-program-subtitle-first].
+- `SubtitleWait` on an ordinary run while the subtitle delay holds → keep the subtitle
+  absent and allow English typing to take its run [WX-subtitle-wait, WX-short-text,
+  WX-program-subtitle].
+- The subtitle delay expires on an ordinary run → place all subtitle rows and finish the
+  subtitle program. English typing also takes its run [WX-subtitle, WX-subtitle-with-end,
+  WX-program-subtitle, WX-program-subtitle-first].
+- checked: oracle (WX15 through WX16). Japanese timing is original only, with constructed
+  vectors.
 
 ### WarningTyping
 
 - kind: mechanic
-- summary: the English letters appear one at a time and alternate silent and audible strokes.
-- params: none
+- summary: the English letters appear one at a time, with audible strokes on the marked shows.
+- params: the English program has a timed show per positioned cell, stroke offers on
+  audible shows and an end. An authored glyph's show determines whether it offers a stroke.
+  In the station the first cell holds for one run and each later cell holds for three.
+  The first printed letter is silent and every second printed letter is audible there.
+  The station's alternation counts printed letters only.
 - switch: Fixed
-- `Typing` or `SubtitleWait` while its typing wait is positive → spend one run of the wait [WX-rest, WX-record-rest].
-- `Typing` or `SubtitleWait` ready for a cell, with a cell left → consume that cell. Set the wait
-  to zero for the first cell and two for each later cell. For a blank, keep the
-  picture and the stroke beat. For a letter, place its tile and flip the beat.
-  Request the warning stroke on an audible letter, in the second effects channel
-  with a queue limit of three [WX-first-letter, WX-second-letter, WX-blank, WX-last].
-- Ready for a cell with all cells consumed, and typing is past any subtitle
-  wait, including its last run → `EscapeReady` [WX-finished, WX-subtitle-with-end].
-- If the text ends while more than one subtitle run was left → enter
-  `Typing` with the completed cell count and a fresh two-run typing wait.
-  When that wait is spent, the next run enters `EscapeReady`
-  [WX-short-text, WX-short-text-rest, WX-finished].
+- `Typing` or `SubtitleWait` on an ordinary run → run the English program once when
+  it is live. A continuing hold produces no glyph or stroke [WX-rest, WX-record-rest,
+  WX-program-english].
+- A glyph show begins → place its tile at the show's position. An audible show offers the
+  warning stroke in the second effects channel with a queue limit of three on that same run
+  [WX-first-letter, WX-second-letter, WX-last, WX-program-english].
+- A blank show begins → keep the underlying cell and spend the blank's full hold. A blank
+  contains no stroke offer. A new row's first cell follows the previous cell's hold
+  [WX-blank, WX-last, WX-program-english].
+- The English program ends with no subtitle wait active after this run's subtitle step →
+  enter `EscapeReady`. This includes the run that places the subtitle [WX-finished,
+  WX-subtitle-with-end, WX-program-english].
+- The English program ends with the subtitle wait still active after this run's subtitle
+  step → cancel the subtitle and spend the program’s terminal rest in `Typing` without glyph
+  or stroke. Each ordinary run with a positive rest spends one run. The next ordinary run
+  after the rest reaches zero enters `EscapeReady` [WX-short-text, WX-short-text-rest,
+  WX-program-short, WX-program-zero-rest].
 - checked: oracle (WX17 through WX19), with constructed text in vectors.
 
 ### WarningGlow
@@ -2084,7 +2121,8 @@ and art remain present. The room load owns disposal of the previous room's pictu
 - An ordinary run starting in `Escape` → keep `Escape` and issue no new start
   or defeat [WX-escape].
 - A cut without an ordinary room run → retain warning phase and progress and
-  issue no art, text, palette, sound, stage, progress or start request [WX-stopped, WX-record-stopped].
+  issue no art, text, palette, sound, stage, progress or start request [WX-stopped,
+  WX-record-stopped, WX-program-english, WX-program-subtitle, WX-program-short].
 - checked: oracle (WX19 through WX22), with constructed continuation cases.
 
 ### Order that matters
@@ -2092,8 +2130,10 @@ and art remain present. The room load owns disposal of the previous room's pictu
 The last flyby run leaves `WarningReady` and the room picture intact. Loading
 starts on the next ordinary run. The heading appears and the music is offered
 on the last art run. The hold and glow start on the following ordinary run.
-Leaving the heading arms the first letter for the following ordinary run in
-both languages. The Japanese subtitle appears during English typing. On the
+Leaving the heading arms the first English cell for the following ordinary run in
+both languages. Read the language on that heading expiry. The armed subtitle keeps its
+own progress across later language inputs [WX-program-subtitle, WX-program-short].
+The Japanese subtitle appears during English typing. On the
 run that places the subtitle, its four rows are applied before that run's
 letter update. `WarningGlow` uses the phase at the start of the run.
 
@@ -2111,9 +2151,10 @@ stays in `Escape` until the room is replaced.
 The played acceptance scope uses the two recorded English routes. A production
 request with the Japanese subtitle enabled is Unsupported before any warning
 updates unless the imported subtitle and that route have been qualified.
-English admission needs the complete common art schedule, heading, English
-cells and glow looks. Japanese admission would also need the positioned
-subtitle cells and their art. The caller checks the content when admitting
+English admission needs the complete common art schedule, heading, English lettering
+program and glow looks. The station importer admits the shipped three-row text format with
+its opening pace and terminator. The model also takes checked programs with different
+holds and terminal rests. Japanese admission also needs the subtitle program and its art. The caller checks the content when admitting
 a fresh or restored warning. Absent or incompatible art for the admitted
 language, an unestablished run opportunity, or a restore without complete
 warning and drawing state is Unsupported.
@@ -3209,26 +3250,29 @@ order here is in the vectors' `after` tables.
     `projected_vent_offset`)
   - `VentInView` (`MountedVent::run`)
 - [src/warning.rs](../../crates/clean/actors/src/warning.rs)
-  - `WarningArt` (`EscapeTrack`, replaced by `sound::MusicRequest`; `WarningEffects`,
-    `WarningEffects<'a, T>::load_art`,
+  - `WarningArt` (`sound::MusicRequest`, `WarningEffects`, `WarningEffects<'a, T>::load_art`,
     `WarningInputs`)
   - `WarningEnds` (`CountdownStart`, `EscapeActivation`, `WarningEffects`, `WarningInputs`)
   - `WarningGlow` (`WarningEffects`, `WarningInputs`, `WarningInputs::allows_glow`, `step_glow`)
   - `WarningHeading` (`WarningEffects`, `WarningEffects<'a, T>::subtitle_and_type`, `WarningInputs`,
     `hold_heading`)
-  - `WarningTyping` (`WarningEffects`, `WarningEffects<'a, T>::type_next`, `WarningStroke`)
+  - `WarningTyping` (`WarningEffects`, `WarningEffects<'a, T>::type_next`)
 - [src/warning/picture.rs](../../crates/clean/actors/src/warning/picture.rs)
   - `WarningArt` (`WarningArtUpdate`, `WarningColourPair`, `WarningColourWrite`, `WarningContent`,
     `WarningForeground`, `WarningPalette`, `WarningPictureUpdates`, `WarningPictureUpdates<'_,
     T>::copy_colours`, `WarningSheet`)
   - `WarningGlow` (`WarningColourWrite`, `WarningContent`, `WarningPalette`,
     `WarningPictureUpdates`, `WarningPictureUpdates<'_, T>::glow_colours`)
-  - `WarningHeading` (`PositionedGlyph`, `WarningContent`, `WarningPalette`,
+  - `WarningHeading` (`WarningContent`, `WarningPalette`,
     `WarningPictureUpdates`, `WarningTextWrite`)
-  - `WarningTyping` (`PositionedGlyph`, `WarningContent`, `WarningEnglishCell`, `WarningPalette`,
+  - `WarningTyping` (`WarningContent`, `WarningContent::accepts_phase`, `WarningPalette`,
     `WarningPictureUpdates`, `WarningTextWrite`)
 - [src/warning/schedule.rs](../../crates/clean/actors/src/warning/schedule.rs)
   - `WarningSchedule` (`warning_schedule`)
+- [src/warning/text.rs](../../crates/clean/actors/src/warning/text.rs)
+  - `WarningHeading` (`PositionedGlyph`, `WarningSubtitle`)
+  - `WarningTyping` (`PositionedGlyph`, `WarningEnglishCell`, `WarningEnglishProgram`,
+    `WarningEnglishProgram::is_admissible`, `WarningStroke`, `WarningTerminalRest`)
 - [clean/actors/src/bosses/ridley/fight.rs](../../crates/clean/actors/src/bosses/ridley/fight.rs)
   - `RibsBeat` (`RibLook`)
   - `WingsBeat` (`WingBeat`)
@@ -3243,6 +3287,5 @@ order here is in the vectors' `after` tables.
   - `WarningArt` (`WarningArtProgress`, `WarningPhase`, `WarningState`, `WarningState::ready`)
   - `WarningEnds` (`WarningPhase`, `WarningState`)
   - `WarningGlow` (`WARNING_GLOW_LOOKS`, `WarningGlow`, `WarningState`)
-  - `WarningHeading` (`HeadingHold`, `SubtitleHold`, `WarningHold`, `WarningPhase`, `WarningState`)
-  - `WarningTyping` (`StrokeBeat`, `TypingWait`, `WarningPhase`, `WarningState`,
-    `WarningTypingProgress`)
+  - `WarningHeading` (`HeadingHold`, `WarningPhase`, `WarningState`)
+  - `WarningTyping` (`WarningPhase`, `WarningState`, `WarningTypingProgress`)
