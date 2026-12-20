@@ -1259,12 +1259,18 @@ fn ridley_offers_the_roar_or_swish_before_the_babys_cry() {
             &rules,
         )
         .unwrap();
-        let turn = turn_cue
-            .map(EffectOffer::usual)
-            .into_iter()
-            .chain((opportunity == RoomLayerOrder::Before).then_some(cry));
+        let turn_cry = if opportunity == RoomLayerOrder::Before {
+            Some(cry)
+        } else {
+            None
+        };
+        let turn = turn_cue.map(EffectOffer::usual).into_iter().chain(turn_cry);
         assert!(frame.sound_offers.turns.iter().copied().eq(turn));
-        let picture = (opportunity == RoomLayerOrder::After).then_some(cry);
+        let picture = if opportunity == RoomLayerOrder::After {
+            Some(cry)
+        } else {
+            None
+        };
         assert!(frame.sound_offers.picture.iter().copied().eq(picture));
     }
 }

@@ -187,12 +187,13 @@ impl State {
             Some(inputs.hurt),
         );
         frame.item_controls = inputs.item_controls;
+        let sound = match (sound, inputs.boost_waiting) {
+            (Some(sound), _) => BoostSound::Live(sound),
+            (None, waiting) => BoostSound::Observed(waiting),
+        };
         let (appearance, shown) = crate::appearance::update(
             self.appearance,
-            (
-                &frame,
-                sound.map_or(BoostSound::Observed(inputs.boost_waiting), BoostSound::Live),
-            ),
+            (&frame, sound),
             content.appearance,
             content.appearance_rules,
         )?;

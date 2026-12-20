@@ -132,9 +132,9 @@ struct Observed {
     proposed: usize,
 }
 
-struct Room<'a> {
+struct Room {
     actors: SupplementaryActors,
-    sound: EffectSender<'a>,
+    sound: EffectSender,
     before_turn: SupplementaryActors,
     after_turn: SupplementaryActors,
 }
@@ -174,8 +174,8 @@ fn flag(boxes: &[types::Hitbox]) -> RecordedFlag {
     RecordedFlag::from(!boxes.is_empty())
 }
 
-impl<'a> Room<'a> {
-    fn fixture(bank: &'a EffectBank) -> Self {
+impl Room {
+    fn fixture(bank: &EffectBank) -> Self {
         Self {
             actors: admit_shutters(1).expect("the fixture admits its Shutter"),
             sound: EffectSender::new(bank, OfferCurrent::ENABLED),

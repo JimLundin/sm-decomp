@@ -53,10 +53,15 @@ pub struct OrdinarySoundOffers<'a> {
 }
 
 impl OrdinarySoundOffers<'_> {
+    const fn player_sounds(&self) -> PlayerSoundOffers {
+        let Some(player) = self.player else {
+            return PlayerSoundOffers::NONE;
+        };
+        player.sound_offers
+    }
+
     fn before_actor_picture(&self) -> impl Iterator<Item = EffectOffer> + '_ {
-        let sounds = self
-            .player
-            .map_or(PlayerSoundOffers::NONE, |player| player.sound_offers);
+        let sounds = self.player_sounds();
         let touchdown = self
             .player
             .and_then(|player| player.outcome.as_ref())
