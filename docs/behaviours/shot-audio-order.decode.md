@@ -21,7 +21,8 @@ on cut 1. Source bank 82 $E279 holds permission, $E73F runs the brightening acto
 $E757 releases, and $896E sends after the mode turn. Use the existing integrated
 audio-sender/shaft-bursts witness (84 cuts, 252 fields and 168 outputs).
 The admitted CPU reply says when service has its opportunity.
-Integrate in `crates/game/src/production/played/shaft_sound.rs`; the audio model keeps queue and service rules.
+The [played frame](../../crates/game/src/production/played/frame.rs) passes the service
+opportunity to the audio model, which owns the queues and their progress.
 
 The native drawing control moved the Play draw ahead of contacts. Its
 indexed receipt survived. The projectile picture owner reads the current

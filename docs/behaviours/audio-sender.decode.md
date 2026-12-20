@@ -7,12 +7,12 @@ and ignores unused queue slots.
 
 | Observation | Recorded extent |
 | --- | --- |
-| Opening offer, permission, starting queue and progress | `sender-offer/native-00` through `native-18` on `chain-any-0003-DFD7`. The independently captured offer precedes the selected group's next service entry. Compare the FIFO and progress at that entry. Both offers at cut 157 and both at 183 have independent order. |
-| Movement's produced cue and graphics permission | `movement/soft-touchdown-57` and `movement/soft-touchdown-124`. The movement input provides contact and the starting body. The after-offer FIFO comes from the next Contact service entry. |
+| Opening offer, permission, starting queue and progress | sender-offer/native-00 through native-18 on `chain-any-0003-DFD7`. The independently captured offer precedes the selected group's next service entry. Compare the FIFO and progress at that entry. Both offers at cut 157 and both at 183 have independent order. |
+| Movement's produced cue and graphics permission | movement/soft-touchdown-57 and movement/soft-touchdown-124. The movement input provides contact and the starting body. The after-offer FIFO comes from the next Contact service entry. |
 | Airborne spin end | `chain-any-0003-DFD7` cuts 29 and 81. The offered cue joins Action at the drawing limit. |
 | The last place, ordered repetitions and permission reasons | The indexed constructed sender controls and the mechanism's constructed vectors. The opening native brackets are all enabled and admit every offered cue. |
 | HUD item switch at the limit | `chain-0106-AD5E`, cuts 394 and 415. Six Action cues wait when the highlight moves. Both offers are rejected. See [HUD's evidence](interface-hud.decode.md#sources-per-entry). |
-| Passage permission and shaft delivery | `audio-sender/shaft-bursts` carries the Ambient sender through ten offers. Three hall offers are suppressed. The seven shaft offers join, including the last whose particle is culled. The sender compares its independently borrowed replies separately from its initial permission and queue observations. |
+| Passage permission and shaft delivery | audio-sender/shaft-bursts carries the Ambient sender through ten offers. Three hall offers are suppressed. The seven shaft offers join, including the last whose particle is culled. The sender compares its independently borrowed replies separately from its initial permission and queue observations. |
 | Discovery shell and cries | `any-intro-2219` cuts 1723, 1736, 1959 and 2023. The shell sound is Ambient. The three cries are Contact. |
 | Warning, swish and getaway | `samus-ceres-push` has tail swish at 931, the low-energy warning at 993 and getaway sound at 1158. The alternate Ceres warning case compares the warning typewriter at its own opportunity. |
 | Blackout silences | `chain-any-0011-DF45` cut 241. The save completes and one silence joins each queue. The scene's music request is compared separately. |
