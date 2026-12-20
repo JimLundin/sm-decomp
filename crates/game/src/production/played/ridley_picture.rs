@@ -5,13 +5,11 @@ use core::ops::Range;
 use actors::bosses::ridley::picture::{HisPicture, RoomAsDrawn};
 use actors::population::roster::{RoomActor, StationActors};
 use render::budget::Placing;
-use render::sprite::{SpriteActorDepth, SpriteDrawRequest};
+use render::sprite::SpriteDrawRequest;
 use types::{Pair, Parts as _, Position, Px};
 
 use super::{Content, Fault, State, station::Enemies};
 use crate::state::video::NmiBatch;
-
-const BODY_DEPTH: SpriteActorDepth = SpriteActorDepth::new(5).expect("Ridley's drawing layer");
 
 fn door_beside(actors: &StationActors) -> Option<Pair<Px>> {
     let RoomActor::Door(door) = actors.room_actors().next()? else {
@@ -93,7 +91,7 @@ impl State {
         Ok(Some(OrdinaryActorDraws {
             early: picture.early_draws(art, early),
             body: picture
-                .body_draw_with_clock(art, (late.view, BODY_DEPTH), clock)
+                .body_draw_with_clock(art, (late.view, content.depths.ridley), clock)
                 .ok_or(Fault::Actor(ActorFault::RIDLEY_PICTURE))?
                 .requests,
             late: picture.late_draws(art, late),

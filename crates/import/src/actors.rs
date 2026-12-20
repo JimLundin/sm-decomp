@@ -58,6 +58,22 @@ const FADE_SETS: usize = 16;
 const ROM_HALF: u16 = 0x8000;
 const ROW_BYTES: usize = 2 * ROW_COLOURS;
 
+pub(crate) fn drawing_depths(
+    rom: Lorom<'_>,
+) -> Result<data::assets::actors::DrawingDepths, Refused> {
+    let depth = |at| {
+        crate::enemy::species(rom, SpeciesKey(at))?
+            .layer
+            .try_into()
+            .map_err(|_| Refused::new("actor drawing depth", Why::Range))
+    };
+    Ok(data::assets::actors::DrawingDepths {
+        overlay: depth(CERES_DOOR_PLACE)?,
+        vent: depth(CERES_STEAM_PLACE)?,
+        ridley: depth(CERES_RIDLEY_PLACE)?,
+    })
+}
+
 pub fn import(rom: Lorom<'_>) -> Result<Actors, Refused> {
     let species = PLACES
         .iter()

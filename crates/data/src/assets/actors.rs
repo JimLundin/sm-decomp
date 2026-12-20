@@ -46,6 +46,13 @@ impl SpriteRow {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct DrawingDepths {
+    pub overlay: render::sprite::SpriteActorDepth,
+    pub vent: render::sprite::SpriteActorDepth,
+    pub ridley: render::sprite::SpriteActorDepth,
+}
+
 pub const FLYBY_TILE_ROW: u8 = 5;
 pub const GETAWAY_WALLS_TILE_ROW: u8 = 2;
 

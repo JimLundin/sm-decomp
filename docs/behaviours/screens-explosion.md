@@ -73,7 +73,8 @@ restorable departure snapshot has already passed the last burst group's start. A
 placement advance the sky and live bursts on every finished scene frame through
 the handoff cut.
 The scene returns its descriptions once on each admitted cut. A picture publication
-also carries the `PlaneTransform` from the resulting pose (`SceneDrawOrder`). The imported pivot stays with the scene's drawing content.
+also carries the `PlaneTransform` from the resulting pose (`SceneDrawOrder`). The imported
+pivot stays with the scene's drawing content.
 Page installs, effect starts, audio requests and the flow handoff are edges.
 
 ## Imported content
@@ -370,7 +371,8 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
   pass. It is positive and below the authored total passes. A blank is still
   a live and valid sample. A held cut preserves the cursor and reports a drawing
   only when that admitted sample has one [C-restored-burst-admission].
-- A cursor that fails one of these checks → `scenes::explosion::ExplosionRefusal::InvalidBurstCursor`
+- A cursor that fails one of these checks →
+  `scenes::explosion::ExplosionRefusal::InvalidBurstCursor`
   with the `BurstId`, before advancing or reporting on any cut. State, completed
   passes, displayed sprites and displayed plane hold [C-restored-burst-admission].
 - A repeated identity in the carried state or the resulting candidate picture →
@@ -404,7 +406,8 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
 - The handoff cut draws its advanced picture. A `Complete` scene keeps its last draws
   under the blanked view and publishes neither a picture nor a transform
   [R-handoff, C-complete, C-complete-holds].
-- Draw each offered figure with the draw list's [parking clip](sprite-draw-list.md#spritepiecespark).
+- Draw each offered figure with the draw list's
+  [parking clip](sprite-draw-list.md#spritepiecespark).
   The shared decoded placement gives its ordinary and parked writes in piece order
   [C-hidden-pieces].
 - Offer the admitted draws as `Capped` requests in `SceneObjects` under the

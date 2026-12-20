@@ -2415,7 +2415,7 @@ and replaces just its pieces.
 
 | Scope | Sources and decoding |
 | --- | --- |
-| Vent puff figures | [Bank A6](https://patrickjohnston.org/bank/A6#fF142), `$F142..F259` with seven records per direction, and `$F25A..F373` for their boxes. Each has one zero-offset part. Verify one shared touch reaction and one shared shot reaction over the nonempty lists of the four facings, after bounds-checking and before extracting geometry. Figures 1–5 each hold one box, figures 6–7 none. |
+| Vent puff figures | [Bank A6](https://patrickjohnston.org/bank/A6#fF142), `$F142..F259` with seven records per direction, and `$F25A..F373` for their boxes. Each has one zero-offset part. Verify one shared touch reaction and one shared shot reaction over the nonempty lists of the four facings, after bounds-checking and before extracting geometry. Figures 1 to 5 each hold one box, figures 6 to 7 none. |
 | Placed vent | [Bank A0](https://patrickjohnston.org/bank/A0#f804F), `$804F` selects a part with no pieces and a single point in `$8059`. Its touch reaction differs from the visible puffs' native reaction. Admit it as its own one-figure phase with its existing touch result. |
 | Contact order and coordinate | `$A0:8FD4..9057` and `$A0:9A5A..9B7E`. Read the starting cut's phase, room anchor from `$0F7A/$0F7E`, eligible body and protection as the actor turn starts. Add part offset and rectangle offsets independently on each axis. The picture at the later cut uses resulting phase and may translate by `$7E:7010/$7012` when mounted. |
 | Ceres door species | [Bank A0](https://patrickjohnston.org/bank/A0#fE23F), `$E23F` plus 8 and 10 are horizontal and vertical half-sizes. This species supplies the ordinary doors, mounted shaft door and passage variants. |
@@ -2430,23 +2430,26 @@ the preceding cut's position, body, phase and protection, and predicted the firs
 hit side using the imported geometry. For the art comparison it found a unique
 matching prepared span and verified the same slot and pair settings in physical
 OAM. The expected figure used the resulting cut's facing, phase, room origin,
-camera and projected draw offset. It selected in-view candidates eligible for ordinary drawing and found
+camera and projected draw offset. It selected in-view candidates eligible for ordinary drawing
+and found
 no mismatch across those candidates. This independent exercise reads state from the
 records. Production replay must carry its own vent phase and offer order.
 
 | Row | Cuts compared | Contact agreement | Unique prepared and physical spans | First next-facing contact difference | First grown-box contact difference |
 | --- | ---: | ---: | ---: | --- | --- |
-| `chain-any-0009-DFD7` 1–168 | 168 | 168 | 157 | 137 loses the left hit | 82 adds a right hit |
-| `chain-any-0010-DF8D` 1–111 | 111 | 111 | 231 | 66 loses the right hit | 63 adds a right hit |
-| `chain-any-0011-DF45` 1–239 | 239 | 239 | 307 | 60 adds a left hit | 56 adds a left hit |
+| `chain-any-0009-DFD7` 1 to 168 | 168 | 168 | 157 | 137 loses the left hit | 82 adds a right hit |
+| `chain-any-0010-DF8D` 1 to 111 | 111 | 111 | 231 | 66 loses the right hit | 63 adds a right hit |
+| `chain-any-0011-DF45` 1 to 239 | 239 | 239 | 307 | 60 adds a left hit | 56 adds a left hit |
 
 A held no-contact model matches 516 of the 518 cuts. The next-facing and
-grown-box models match 507 and 482 respectively. The next-facing control follows up, left, down, right, then up, and box growth moves all four edges outward by 32 px. The drawing-only
+grown-box models match 507 and 482 respectively. The next-facing control follows up, left,
+down, right, then up, and box growth moves all four edges outward by 32 px. The drawing-only
 next-facing control changes the matching span on all 695 selections. The first
 mounted control difference is shaft cut 1, actor slot 10, left figure 3, first
 draw slot 38. The right mounted example begins on cut 6, actor slot 11,
 right figure 1, draw slot 43. Figure 6 is independently visible in room 3
-cut 1, actor slot 6, with no contact box. The existing production append also matches the imported left and right
+cut 1, actor slot 6, with no contact box. The existing production append also matches the
+imported left and right
 spans on shaft cuts 1 and 6 when given their observed start and anchor. Substituting the
 next direction changes the first slots 38 and 43 respectively.
 
@@ -2477,7 +2480,7 @@ All 14 native span predictions match at their selected slots in each image.
 Across all 1,611 cuts with a known look, the reference expects a nonempty span
 on 1,099 and locates each span in both tables at the same slot. At 1083 the last part's
 projected origin is row −129. Testing a plain origin span accepts only the
-first 14 pieces. The additional 12 entries occupy slots 14–25 in both images. Each is sunk.
+first 14 pieces. The additional 12 entries occupy slots 14 to 25 in both images. Each is sunk.
 All twelve slots differ from the preceding cut. The current `HisPicture`
 projection directly returns 26, 14 and 14 pieces on the three cuts, using
 the shipped rest figure and the same observed anchors. Changing the existing

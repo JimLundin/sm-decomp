@@ -89,6 +89,7 @@ pub fn content(image: &Rom) -> Result<(Content, Places), Refused> {
         intro_missile: projectile::import_intro_missile(rom)?,
         sound: audio::resident_ceres(image, MAGNET_STAIRS_ROOM)?,
         looks: Looks {
+            depths: actors::drawing_depths(rom)?,
             clock: countdown::import(rom)?,
             shaft_vents: shaft::vent::import(rom)?,
             ridley: ridley_picture::import(rom)?,

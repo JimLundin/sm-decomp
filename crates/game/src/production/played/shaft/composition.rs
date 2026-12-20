@@ -22,14 +22,16 @@ use hud::CountdownPicture;
 use player::appearance::BodyDraw;
 use types::{Pair, Parts, Position};
 
-const VENT_STYLE: VentDrawStyle = VentDrawStyle {
-    depth: SpriteActorDepth::new(5).expect("mounted vent layer"),
-    rank: SpriteRank::of::<0>(),
-    colour_row: SpriteColourRow::new(SpriteRow::COMMON.get()).expect("common sprite row"),
-    art_base: SpriteArtBase::ZERO,
-    placing: render::budget::Placing::Wrapping,
-    clip: SpriteClip::Sinks,
-};
+fn vent_style(depth: SpriteActorDepth) -> VentDrawStyle {
+    VentDrawStyle {
+        depth,
+        rank: SpriteRank::of::<0>(),
+        colour_row: SpriteColourRow::new(SpriteRow::COMMON.get()).expect("common sprite row"),
+        art_base: SpriteArtBase::ZERO,
+        placing: render::budget::Placing::Wrapping,
+        clip: SpriteClip::Sinks,
+    }
+}
 
 pub(in crate::production::played) struct PictureFrame<'a> {
     pub(in crate::production::played) view: Position,
@@ -172,7 +174,7 @@ impl State {
                     draw: DrawView(view.into()),
                     refresh: frame.refresh,
                 },
-                (&content.vent_figures, |_| VENT_STYLE),
+                (&content.vent_figures, |_| vent_style(content.depths.vent)),
             ),
         )
         .ok_or(Fault::Escape)?;

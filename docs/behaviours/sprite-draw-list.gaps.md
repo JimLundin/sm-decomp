@@ -52,7 +52,8 @@ or weapons-projectiles moves.
   Explosion refuses an out-of-range origin outside 0 through 255, including on a
   stalled cut. Preserve that constructed refusal and atomic State until a separate
   ruling changes the boundary. No original shipped cut reaches it.
-- **Restored scene samples.** Explosion checks its [burst cursors](screens-explosion.md#restoredburstcursor)
+- **Restored scene samples.** Explosion checks its [burst
+  cursors](screens-explosion.md#restoredburstcursor)
   before reporting held descriptions, including when publication is pending.
   The existing Flight vortex restoration uses its own program and remains a
   separate consumer boundary.
