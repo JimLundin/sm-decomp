@@ -1,0 +1,878 @@
+use actors::bosses::ridley::fight::picture::FightPictureStage;
+use actors::bosses::ridley::picture::{HisPicture, RoomAsDrawn};
+use actors::door::figure::{Figure, FigureLook};
+use actors::door::phase::{Phase, Quarter};
+use actors::door::{
+    CeresDoor, DoorChoice, DoorCondition, DoorFamily, DoorHold, DoorKind, DoorProgram, DoorVariant,
+    OpeningSound, RidleyDraw, Run,
+};
+use actors::population::inputs::Inputs;
+use actors::population::roster::{FrameStart, HerPresence, StationProgress};
+use collision::DoorContact;
+use enum_map::EnumMap;
+use render::budget::Rules as BudgetRules;
+use render::sprite::{SpriteFrameOrder, frame};
+use serde::{Deserialize, Deserializer};
+use types::program::{At, Cursor, Frames, Program, Step, StepIndex, Times};
+use types::{Hitbox, Pair, Px, Radius};
+
+use crate::{
+    After, DoorRow, PhaseName, PhaseRow, RecordedFlag, RoomActor, Rules, RulesRow, SideName,
+    Source, Stage, StationActor, StationActors, after, door_variant, hex, phase, point, position,
+    rules, wait,
+};
+
+fn show_index(
+    program: &DoorProgram,
+    phase: Phase,
+    matches_variant: impl Fn(DoorVariant) -> bool,
+) -> Option<StepIndex> {
+    row_index(program.rows(), phase, matches_variant)
+}
+
+fn row_index(
+    rows: &Program<DoorFamily>,
+    phase: Phase,
+    matches_variant: impl Fn(DoorVariant) -> bool,
+) -> Option<StepIndex> {
+    rows.0
+        .iter()
+        .enumerate()
+        .find_map(|(index, row)| match row {
+            Step::Show { shows, .. }
+                if matches_variant(shows.variant) && shows.presentation.phase == phase =>
+            {
+                Some(StepIndex(index))
+            }
+            Step::Show { .. }
+            | Step::Goto(_)
+            | Step::Repeat { .. }
+            | Step::Signal(_)
+            | Step::Spawn(_)
+            | Step::Family(_)
+            | Step::End => None,
+        })
+}
+
+pub fn restored(
+    program: &DoorProgram,
+    variant: DoorVariant,
+    position: Pair<Px>,
+    (phase, hold): (Phase, Frames),
+) -> CeresDoor {
+    let ordinary = DoorVariant::ordinary(variant.facing());
+    let index = |assigned| assigned == variant || assigned == ordinary;
+    let at = if phase == Phase::Placed {
+        At::Before(program.entry(variant))
+    } else {
+        At::On(show_index(program, phase, index).expect("a test show for the stated door variant"))
+    };
+    let cursor = Cursor {
+        at,
+        hold,
+        counter: None,
+    };
+    assert!(program.admits(variant, cursor));
+    CeresDoor {
+        variant,
+        position,
+        cursor,
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct MovementContactRow {
+    #[serde(deserialize_with = "position_words")]
+    centre: Pair<Px>,
+    #[serde(deserialize_with = "radius_words")]
+    radius: Radius,
+}
+
+impl From<Hitbox> for MovementContactRow {
+    fn from(hitbox: Hitbox) -> Self {
+        Self {
+            centre: hitbox.centre,
+            radius: hitbox.radius,
+        }
+    }
+}
+
+fn position_words<'de, D: Deserializer<'de>>(fields: D) -> Result<Pair<Px>, D::Error> {
+    <[String; 2]>::deserialize(fields).map(|words| position(&words))
+}
+
+fn radius_words<'de, D: Deserializer<'de>>(fields: D) -> Result<Radius, D::Error> {
+    <[u16; 2]>::deserialize(fields).map(point)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(tag = "kind", deny_unknown_fields)]
+pub(crate) enum PowerContactRow {
+    Passable,
+    WithoutFigure,
+    Box {
+        #[serde(rename = "box")]
+        hitbox: MovementContactRow,
+    },
+}
+
+impl From<DoorContact> for PowerContactRow {
+    fn from(contact: DoorContact) -> Self {
+        match contact {
+            DoorContact::Passable => Self::Passable,
+            DoorContact::WithoutFigure => Self::WithoutFigure,
+            DoorContact::Box(hitbox) => Self::Box {
+                hitbox: hitbox.into(),
+            },
+        }
+    }
+}
+
+pub(crate) fn opening_sound_flag<'de, D: Deserializer<'de>>(
+    fields: D,
+) -> Result<RecordedFlag, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum SoundRow {
+        Flag(RecordedFlag),
+        Cue(Cue),
+    }
+
+    #[derive(Deserialize)]
+    enum Cue {
+        OpeningSound,
+    }
+
+    SoundRow::deserialize(fields).map(|row| match row {
+        SoundRow::Flag(flag) => flag,
+        SoundRow::Cue(Cue::OpeningSound) => RecordedFlag::Set,
+    })
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DoorProgramVector {
+    pub id: String,
+    pub source: Source,
+    pub entries: Vec<String>,
+    door: Option<DoorRow>,
+    before: Option<PhaseRow>,
+    her: Option<[String; 2]>,
+    restore_after: Option<Vec<usize>>,
+    #[serde(default)]
+    rules: RulesRow,
+    steps: Option<Vec<Opportunity>>,
+    radius: Option<[u16; 2]>,
+    authored_show: Option<AuthoredShow>,
+    invalid: Option<Vec<InvalidRestore>>,
+    content_admission: Option<Vec<DoorEdit>>,
+    borrowed_art: Option<BorrowedArt>,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Target {
+    variant: DoorVariant,
+    phase: PhaseName,
+    step: Option<u8>,
+}
+
+impl Target {
+    fn index(
+        self,
+        entries: &EnumMap<DoorVariant, StepIndex>,
+        rows: &Program<DoorFamily>,
+    ) -> StepIndex {
+        let phase = phase(self.phase, self.step);
+        if phase == Phase::Placed {
+            return entries[self.variant];
+        }
+        row_index(rows, phase, |variant| variant == self.variant).unwrap()
+    }
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "edit", deny_unknown_fields)]
+enum DoorEdit {
+    EntryJump {
+        variant: DoorVariant,
+        target: Target,
+        admitted: bool,
+    },
+    NearSuccessor {
+        variant: DoorVariant,
+        phase: PhaseName,
+        target: Target,
+        admitted: bool,
+    },
+    NearEntryLoop {
+        variant: DoorVariant,
+        admitted: bool,
+    },
+    StageDetour {
+        variant: DoorVariant,
+        first: DoorCondition,
+        second: DoorCondition,
+        admitted: bool,
+    },
+    RidleyDraw {
+        variant: DoorVariant,
+        phase: PhaseName,
+        with_ridley: bool,
+        admitted: bool,
+    },
+    HoldRole {
+        variant: DoorVariant,
+        phase: PhaseName,
+        step: Option<u8>,
+        role: DoorHoldRole,
+        admitted: bool,
+    },
+    OpeningSignals {
+        variant: DoorVariant,
+        phase: PhaseName,
+        count: usize,
+        admitted: bool,
+    },
+}
+
+impl DoorEdit {
+    fn check(&self) {
+        let (entries, mut rows) = crate::door_fixture::reference_rows();
+        let admitted = match *self {
+            Self::EntryJump {
+                variant,
+                target,
+                admitted,
+            } => {
+                let to = target.index(&entries, &rows);
+                rows.0[entries[variant].0] = Step::Goto(to);
+                admitted
+            }
+            Self::NearSuccessor {
+                variant,
+                phase: name,
+                target,
+                admitted,
+            } => {
+                let show = row_index(&rows, phase(name, None), |other| other == variant).unwrap();
+                let to = target.index(&entries, &rows);
+                let choice = door_choice(&mut rows.0[show.next().0]);
+                assert_eq!(choice.when, DoorCondition::SamusNear);
+                choice.then = to;
+                admitted
+            }
+            Self::NearEntryLoop { variant, admitted } => {
+                let at = entries[variant];
+                let starting = target_of_jump(&rows.0[at.0]);
+                rows.0[at.0] = Step::Family(DoorChoice {
+                    when: DoorCondition::SamusNear,
+                    then: at,
+                    otherwise: starting,
+                });
+                admitted
+            }
+            Self::StageDetour {
+                variant,
+                first,
+                second,
+                admitted,
+            } => {
+                let at = entries[variant];
+                let starting = target_of_jump(&rows.0[at.0]);
+                let detour = StepIndex(rows.0.len());
+                rows.0.push(Step::Family(DoorChoice {
+                    when: second,
+                    then: starting,
+                    otherwise: at,
+                }));
+                rows.0[at.0] = Step::Family(DoorChoice {
+                    when: first,
+                    then: detour,
+                    otherwise: starting,
+                });
+                admitted
+            }
+            Self::RidleyDraw {
+                variant,
+                phase: name,
+                with_ridley,
+                admitted,
+            } => {
+                let show = row_index(&rows, phase(name, None), |other| other == variant).unwrap();
+                edit_ridley_draw(&mut rows.0[show.0], with_ridley.into());
+                admitted
+            }
+            Self::HoldRole {
+                variant,
+                phase: name,
+                step,
+                role,
+                admitted,
+            } => {
+                let show = row_index(&rows, phase(name, step), |other| other == variant).unwrap();
+                role.edit(&mut rows.0[show.0]);
+                admitted
+            }
+            Self::OpeningSignals {
+                variant,
+                phase: name,
+                count,
+                admitted,
+            } => {
+                let show = row_index(&rows, phase(name, None), |other| other == variant).unwrap();
+                replace_opening_signals(&mut rows, show, count);
+                admitted
+            }
+        };
+        assert_eq!(
+            DoorProgram::new(entries, rows).is_some(),
+            admitted,
+            "{self:?}"
+        );
+    }
+}
+
+fn replace_opening_signals(rows: &mut Program<DoorFamily>, show: StepIndex, count: usize) {
+    let choice = *door_choice(&mut rows.0[show.next().0]);
+    let first_cue = choice.then;
+    assert!(matches!(rows.0[first_cue.0], Step::Signal(OpeningSound)));
+    let opening = first_cue.next();
+    assert!(matches!(rows.0[opening.0], Step::Show { shows, .. }
+        if shows.presentation.phase == Phase::Opening(Quarter::First)));
+    let entrance = StepIndex(rows.0.len());
+    rows.0
+        .extend(std::iter::repeat_n(Step::Signal(OpeningSound), count));
+    rows.0.push(Step::Goto(opening));
+    rows.0[show.next().0] = Step::Family(DoorChoice {
+        then: entrance,
+        ..choice
+    });
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+enum DoorHoldRole {
+    Fixed,
+    Poll,
+    Slide,
+    Slam,
+}
+
+impl DoorHoldRole {
+    fn edit(self, row: &mut Step<DoorFamily>) {
+        let Step::Show { hold, .. } = row else {
+            panic!("the edit names a held show");
+        };
+        let frames = *authored_frames(hold);
+        *hold = match self {
+            Self::Fixed => DoorHold::Fixed(frames),
+            Self::Poll => DoorHold::Poll(frames),
+            Self::Slide => DoorHold::Slide(frames),
+            Self::Slam => DoorHold::Slam(frames),
+        };
+    }
+}
+
+fn authored_frames(hold: &mut DoorHold) -> &mut Frames {
+    let (DoorHold::Fixed(frames)
+    | DoorHold::Poll(frames)
+    | DoorHold::Slide(frames)
+    | DoorHold::Slam(frames)) = hold;
+    frames
+}
+
+fn door_choice(row: &mut Step<DoorFamily>) -> &mut DoorChoice {
+    let Step::Family(choice) = row else {
+        panic!("a branch follows the named show")
+    };
+    choice
+}
+
+fn target_of_jump(row: &Step<DoorFamily>) -> StepIndex {
+    let Step::Goto(to) = row else {
+        panic!("the reference entry jumps to its first show")
+    };
+    *to
+}
+
+fn edit_ridley_draw(row: &mut Step<DoorFamily>, with_ridley: RecordedFlag) {
+    let Step::Show { shows, .. } = row else {
+        panic!("the edit names a show")
+    };
+    shows.presentation.ridley_draw = if with_ridley.is_set() {
+        RidleyDraw::WithRidley
+    } else {
+        RidleyDraw::Separate
+    };
+}
+
+fn check_content_edits(edits: &[DoorEdit]) {
+    assert!(!edits.is_empty());
+    for edit in edits {
+        edit.check();
+    }
+}
+
+type SignedPiece = (i16, i8, String);
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BorrowedArt {
+    #[serde(rename = "Door")]
+    door: Vec<SignedPiece>,
+    #[serde(rename = "Ajar2")]
+    ajar: Vec<SignedPiece>,
+    expected_pieces: Vec<(i16, i16, String, u8)>,
+}
+
+impl BorrowedArt {
+    fn check_presentations(&self, doors: &[CeresDoor], program: &DoorProgram) {
+        for door in doors {
+            self.check(*door, program);
+        }
+    }
+
+    fn check(&self, door: CeresDoor, program: &DoorProgram) {
+        let names: Vec<_> = self
+            .door
+            .iter()
+            .chain(&self.ajar)
+            .map(|piece| piece.2.as_str())
+            .collect();
+        let stand_in =
+            |pieces: &[SignedPiece]| crate::support::picture::signed_figure(pieces, &names);
+        let art = actors::bosses::ridley::art::RidleyArt {
+            door: stand_in(&self.door),
+            ..crate::support::picture::empty_art()
+        };
+        if door.figure(program).unwrap().look == FigureLook::Ajar2 {
+            assert_ne!(stand_in(&self.ajar), art.door);
+        }
+        let picture = HisPicture {
+            parts: None,
+            order: FightPictureStage::BeforeOrdinaryAnimation.order(),
+            body: None,
+            baby: None,
+        };
+        let room = RoomAsDrawn {
+            view: point([0, 0]),
+            door: door.position_beside_ridley(program),
+            shaking: 0,
+        };
+        let draws = picture.early_draws(&art, room);
+        let [draw] = draws.as_slice() else {
+            panic!("the eligible door supplies a single borrowed figure");
+        };
+        assert_eq!(draw.figure, &art.door);
+        let rendered = frame(
+            BudgetRules::REFERENCE,
+            &SpriteFrameOrder::only(draw.layer),
+            &draws,
+        );
+        let actual: Vec<_> = rendered
+            .writes
+            .iter()
+            .map(|piece| crate::support::picture::drawn_piece(piece, &names))
+            .collect();
+        assert_eq!(actual, self.expected_pieces);
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Opportunity {
+    advance: Option<bool>,
+    her: Option<[String; 2]>,
+    stage: Option<Stage>,
+    beaten: Option<bool>,
+    random: Option<String>,
+    shaking: Option<u16>,
+    after: After,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AuthoredShow {
+    phase: PhaseName,
+    hold: Frames,
+    figure: Figure,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct InvalidRestore {
+    at: AtName,
+    row: RowName,
+    kind: Option<DoorKind>,
+    facing: Option<SideName>,
+    phase: Option<PhaseName>,
+    step: Option<u8>,
+    hold: u32,
+    door_kind: Option<DoorKind>,
+    door_facing: Option<SideName>,
+    counter: Option<Times>,
+}
+
+#[derive(Debug, Deserialize)]
+enum AtName {
+    Before,
+    On,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+enum RowName {
+    Entry,
+    Show,
+    Signal,
+    Choice,
+    Jump,
+    BeyondEnd,
+}
+
+impl DoorProgramVector {
+    pub fn check(&self) {
+        if let Some(edits) = &self.content_admission {
+            assert!(self.door.is_none() && self.steps.is_none() && self.invalid.is_none());
+            check_content_edits(edits);
+            return;
+        }
+        let door = self.door.as_ref().unwrap();
+        let (entries, mut rows) = crate::door_fixture::reference_rows();
+        let variant = door_variant(door.kind, door.facing);
+        if let Some(authored) = &self.authored_show {
+            authored.change(&mut rows, variant);
+        }
+        let program = DoorProgram::new(entries, rows).unwrap();
+        if let Some(rejections) = &self.invalid {
+            self.check_rejections(door, rejections, &program);
+            return;
+        }
+        let before = self.before.as_ref().unwrap();
+        let door = restored(
+            &program,
+            variant,
+            position(&door.position),
+            (phase(before.phase, before.step), wait(before.wait)),
+        );
+        let steps = self.steps.as_ref().unwrap();
+        let mut rules = rules(&self.rules);
+        if let Some(radius) = self.radius {
+            rules.door_radii[door.kind()] = point(radius);
+        }
+        let states = self.check_turns(roster(door), steps, (&rules, &program));
+        if let Some(art) = &self.borrowed_art {
+            art.check_presentations(&states[1..], &program);
+        }
+        for &point in self.restore_after.as_ref().unwrap() {
+            let restored = round_trip(states[point], &program);
+            let resumed = self.check_turns(restored, &steps[point..], (&rules, &program));
+            assert_eq!(resumed, states[point..], "{}: resume at {point}", self.id);
+        }
+    }
+
+    fn check_rejections(
+        &self,
+        door: &DoorRow,
+        rejections: &[InvalidRestore],
+        program: &DoorProgram,
+    ) {
+        assert!(self.before.is_none() && self.steps.is_none() && self.restore_after.is_none());
+        for invalid in rejections {
+            invalid.check(door, program);
+        }
+    }
+
+    fn check_turns(
+        &self,
+        mut actors: StationActors,
+        steps: &[Opportunity],
+        (rules, program): (&Rules, &DoorProgram),
+    ) -> Vec<CeresDoor> {
+        let mut door = *actors.doors().next().unwrap();
+        let mut states = vec![door];
+        let default_her = self.her.as_ref().unwrap();
+        let contact_rules = self.radius.map(|_| rules);
+        for step in steps {
+            let turn = step.receipt(&mut actors, default_her, (rules, program));
+            assert_eq!(
+                (turn.door.variant, turn.door.position),
+                (door.variant, door.position)
+            );
+            door = turn.door;
+            let actual = observe(turn, contact_rules, program);
+            assert_eq!(actual, step.after, "{}: {:?}", self.id, door.cursor);
+            states.push(door);
+        }
+        states
+    }
+}
+
+impl Opportunity {
+    fn receipt(
+        &self,
+        actors: &mut StationActors,
+        default_her: &[String; 2],
+        rules: (&Rules, &DoorProgram),
+    ) -> Run {
+        if !self.advance.unwrap_or(true) {
+            return Run {
+                door: *actors.doors().next().unwrap(),
+                sound: None,
+                shake: None,
+            };
+        }
+        let start = self.start(default_her);
+        let (next, frame) = actors
+            .take_turns_with(&start, rules, |_, _, _| None)
+            .unwrap();
+        let [turn]: [Run; 1] = frame.door_runs(&next).try_into().unwrap();
+        *actors = next;
+        turn
+    }
+
+    fn start(&self, default_her: &[String; 2]) -> FrameStart {
+        FrameStart {
+            her: position(self.her.as_ref().unwrap_or(default_her)),
+            presence: HerPresence::InTheRoom,
+            progress: StationProgress {
+                stage: self.stage.unwrap_or(Stage::Calm),
+                ridley: self.beaten.unwrap_or(false).into(),
+            },
+            random: self.random.as_deref().map(hex).unwrap_or_default(),
+            shake_frames_left: self.shaking.unwrap_or(0),
+        }
+    }
+}
+
+fn observe(turn: Run, contact_rules: Option<&Rules>, program: &DoorProgram) -> After {
+    let door = turn.door;
+    let mut actual = after(door, turn.sound, turn.shake, program);
+    if turn.sound.is_some() {
+        assert_eq!(OpeningSound::QUEUE_LIMIT, 6);
+    }
+    if let Some(rules) = contact_rules {
+        actual.movement_contact = door.blocking(rules, program).map(Into::into);
+        actual.power_contact = door.shot_contact(rules, program).map(Into::into);
+    }
+    actual
+}
+
+impl AuthoredShow {
+    fn change(&self, rows: &mut Program<DoorFamily>, variant: DoorVariant) {
+        let phase = phase(self.phase, None);
+        let (shows, hold) = rows
+            .0
+            .iter_mut()
+            .find_map(|row| match row {
+                Step::Show { shows, hold }
+                    if shows.variant == variant && shows.presentation.phase == phase =>
+                {
+                    Some((shows, hold))
+                }
+                Step::Show { .. }
+                | Step::Goto(_)
+                | Step::Repeat { .. }
+                | Step::Signal(_)
+                | Step::Spawn(_)
+                | Step::Family(_)
+                | Step::End => None,
+            })
+            .expect("the authored change names a show in the program");
+        shows.presentation.figure = Some(self.figure);
+        *authored_frames(hold) = self.hold;
+    }
+}
+
+impl InvalidRestore {
+    fn check(&self, door: &DoorRow, program: &DoorProgram) {
+        let variant = door_variant(
+            self.door_kind.unwrap_or(door.kind),
+            self.door_facing.unwrap_or(door.facing),
+        );
+        let row_variant = door_variant(
+            self.kind.unwrap_or(door.kind),
+            self.facing.unwrap_or(door.facing),
+        );
+        let index = self.index(program, row_variant);
+        let at = match self.at {
+            AtName::Before => At::Before(index),
+            AtName::On => At::On(index),
+        };
+        let Some(hold) = u16::try_from(self.hold).ok().and_then(Frames::new) else {
+            assert!(self.hold == 0 || self.hold > u32::from(u16::MAX));
+            return;
+        };
+        let roster = roster(CeresDoor {
+            variant,
+            position: position(&door.position),
+            cursor: Cursor {
+                at,
+                hold,
+                counter: self.counter,
+            },
+        });
+        let saved = toml::from_str::<StationActors>(&toml::to_string(&roster).unwrap()).unwrap();
+        assert!(!saved.doors_admitted(program), "admitted {self:?}");
+    }
+
+    fn index(&self, program: &DoorProgram, variant: DoorVariant) -> StepIndex {
+        let rows = &program.rows().0;
+        match self.row {
+            RowName::Entry => program.entry(variant),
+            RowName::BeyondEnd => StepIndex(rows.len()),
+            RowName::Signal => {
+                let first = show_index(
+                    program,
+                    Phase::Opening(actors::door::phase::Quarter::First),
+                    |assigned| assigned == variant,
+                )
+                .unwrap();
+                let previous = first.0.checked_sub(1).unwrap();
+                assert!(matches!(rows[previous], Step::Signal(OpeningSound)));
+                StepIndex(previous)
+            }
+            RowName::Show | RowName::Choice | RowName::Jump => {
+                self.show_or_continuation(program, variant)
+            }
+        }
+    }
+
+    fn show_or_continuation(&self, program: &DoorProgram, variant: DoorVariant) -> StepIndex {
+        let phase = phase(self.phase.unwrap(), self.step);
+        let named = |assigned: DoorVariant| {
+            let kind = assigned.kind();
+            assigned.facing() == variant.facing() && self.kind.unwrap_or(kind) == kind
+        };
+        let Some(show) = show_index(program, phase, named) else {
+            panic!("no show for {self:?}");
+        };
+        if matches!(self.row, RowName::Show) {
+            return show;
+        }
+        let next = show.next();
+        assert!(matches!(
+            (self.row, &program.rows().0[next.0]),
+            (RowName::Choice, Step::Family(_)) | (RowName::Jump, Step::Goto(_))
+        ));
+        next
+    }
+}
+
+fn roster(door: CeresDoor) -> StationActors {
+    StationActors::new(vec![StationActor::Room(RoomActor::Door(door))]).unwrap()
+}
+
+fn round_trip(door: CeresDoor, program: &DoorProgram) -> StationActors {
+    let saved = toml::to_string(&roster(door)).unwrap();
+    let restored: StationActors = toml::from_str(&saved).unwrap();
+    assert!(restored.doors_admitted(program));
+    assert_eq!(restored.doors().next(), Some(&door));
+    restored
+}
+
+#[test]
+fn a_reachable_placement_loop_fails_content_admission() {
+    let (entries, mut rows) = crate::door_fixture::reference_rows();
+    let stuck = entries[DoorVariant::DoorRight];
+    rows.0[stuck.0] = Step::Goto(stuck);
+    assert!(DoorProgram::new(entries, rows).is_none());
+}
+
+#[test]
+fn placement_can_enter_its_first_show_directly() {
+    let reference = crate::door_fixture::reference();
+    let (mut entries, rows) = crate::door_fixture::reference_rows();
+    let first_shows = [
+        (DoorVariant::DoorLeft, Phase::Starting),
+        (DoorVariant::DoorRight, Phase::Starting),
+        (DoorVariant::RidleyDoor, Phase::Lingering),
+    ];
+    for (variant, phase) in first_shows {
+        entries[variant] = show_index(&reference, phase, |assigned| assigned == variant).unwrap();
+    }
+    let program = DoorProgram::new(entries, rows).unwrap();
+    let her = point([320, 144]);
+    let inputs = Inputs {
+        her,
+        stage: Stage::Calm,
+        random: 0,
+        shake_frames_left: 0,
+        ridley: false.into(),
+    };
+    let rules = Rules::default();
+    for (variant, expected) in first_shows {
+        let door = CeresDoor::place(variant, her, Stage::Calm, &program).door;
+        let entry = program.entry(variant);
+        assert_eq!(door.cursor.at, At::Before(entry));
+        assert_eq!(door.presentation(&program).unwrap().phase, Phase::Placed);
+        assert!(round_trip(door, &program).doors_admitted(&program));
+        let turn = door.run(&inputs, &rules, &program).unwrap();
+        assert_eq!(turn.door.cursor.at, At::On(entry));
+        assert_eq!(turn.door.presentation(&program).unwrap().phase, expected);
+    }
+    let placed = CeresDoor::place(DoorVariant::DoorRight, her, Stage::Calm, &program).door;
+    assert!(!program.admits(DoorVariant::RidleyDoor, placed.cursor));
+    let on_starting = Cursor {
+        at: At::On(program.entry(DoorVariant::DoorRight)),
+        ..placed.cursor
+    };
+    assert!(program.admits(DoorVariant::RidleyDoor, on_starting));
+}
+
+#[test]
+fn a_direct_placement_requires_its_variant_and_first_phase() {
+    let reference = crate::door_fixture::reference();
+    let cases = [
+        (DoorVariant::DoorLeft, DoorVariant::DoorLeft, Phase::Closed),
+        (
+            DoorVariant::DoorLeft,
+            DoorVariant::DoorRight,
+            Phase::Starting,
+        ),
+        (
+            DoorVariant::RidleyDoor,
+            DoorVariant::DoorRight,
+            Phase::Starting,
+        ),
+        (DoorVariant::ShaftDoor, DoorVariant::ShaftDoor, Phase::Wall),
+        (
+            DoorVariant::WallLeft,
+            DoorVariant::WallLeft,
+            Phase::Standing,
+        ),
+    ];
+    for (placed, assigned, phase) in cases {
+        let (mut entries, rows) = crate::door_fixture::reference_rows();
+        entries[placed] = show_index(&reference, phase, |variant| variant == assigned).unwrap();
+        assert!(
+            DoorProgram::new(entries, rows).is_none(),
+            "{placed:?} before {phase:?} for {assigned:?}"
+        );
+    }
+}
+
+#[test]
+fn power_shots_have_no_answer_for_unsupported_doors_or_an_invalid_cursor() {
+    let program = crate::door_fixture::reference();
+    let position = point([320, 144]);
+    let ridley_door = restored(
+        &program,
+        DoorVariant::RidleyDoor,
+        position,
+        (Phase::Locked, Frames::ONE),
+    );
+    let rules = Rules::default();
+    assert!(ridley_door.blocking(&rules, &program).is_some());
+    assert_eq!(ridley_door.shot_contact(&rules, &program), None);
+    let wall = CeresDoor::place(DoorVariant::WallLeft, position, Stage::Getaway, &program).door;
+    assert_eq!(wall.shot_contact(&rules, &program), None);
+    let mut door = CeresDoor::place(DoorVariant::DoorRight, position, Stage::Calm, &program).door;
+    assert_eq!(
+        door.shot_contact(&rules, &program),
+        Some(DoorContact::WithoutFigure)
+    );
+    door.cursor.at = At::On(program.entry(door.variant));
+    assert!(!program.admits(door.variant, door.cursor));
+    assert_eq!(door.shot_contact(&rules, &program), None);
+}

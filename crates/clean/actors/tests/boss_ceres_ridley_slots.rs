@@ -1,22 +1,25 @@
 #![cfg(test)]
 
+mod door_fixture;
+#[path = "ridley_fixture/content.rs"]
+mod ridley_content;
+mod ridley_fixture;
 mod vent_fixture;
 
 use core::num::Wrapping;
 
 use actors::bosses::ridley::fight::picture::FightPictureInputs;
 use actors::bosses::ridley::flight::Fight;
-use actors::bosses::ridley::flyby::{FlybyContent, FlybyFrame, FlybyPath, FlybyZoom};
-use actors::bosses::ridley::getaway::GetawayContent;
+use actors::bosses::ridley::flyby::FlybyZoom;
 use actors::bosses::ridley::getaway::progress::{
     FlybyBeats, FlybyProgress, FlybyTurn, GetawayState,
 };
 use actors::bosses::ridley::outcome::RidleyOutcome;
 use actors::bosses::ridley::phase::{CoastRuns, RidleyPassage, RidleyPhase};
-use actors::bosses::ridley::waking::{BodyColours, EyeColours, FadeSets, RidleyContent};
+use actors::bosses::ridley::waking::RidleyContent;
 use actors::bosses::ridley::{CeresRidley, RidleyFrame, RidleyRun};
 use actors::colour::PaletteOwners;
-use actors::door::{CeresDoor, DoorKind};
+use actors::door::{CeresDoor, DoorKind, DoorVariant};
 use actors::passage_fade::FadeSteps;
 use actors::population::TurnInputs;
 use actors::population::contact::Her;
@@ -29,14 +32,16 @@ use actors::population::roster::{
 use actors::population::rules::Rules;
 use actors::population::stage::{ColourSet, Stage};
 use actors::shaft::lights::{BeaconStep, LightsInputs};
-use actors::shaft::overlay::{ShaftOverlayPhase, place_shaft_overlay};
-use actors::shaft::picture::{DrawView, PreScrollView};
+use actors::shaft::overlay::{
+    OverlayFigure, OverlayProgram, ShaftOverlayPhase, place_shaft_overlay,
+};
+use actors::shaft::picture::{DrawView, FigureId, PreScrollView};
 use actors::shaft::rotation::{ShaftRotation, ShaftRotationMode, TiltDirection};
 use actors::shaft::{ActorPictures, ShaftDrawViews};
 use actors::slots::Slot;
-use actors::vent::figures::{VentDrawStyle, VentFigures};
-use actors::vent::puff::{Puff, PuffFigure, VentFacing};
-use actors::vent::{FirstPuffWait, MountedVent, Vent, VentMount, VentPhase, VentTurn};
+use actors::vent::figures::VentDrawStyle;
+use actors::vent::puff::VentFacing;
+use actors::vent::{FirstPuffWait, MountedVent, Vent, VentContent, VentMount, VentPhase, VentTurn};
 use actors::warning::state::WarningState;
 use actors::{
     ActorFamily, Population, PopulationEntry, PopulationFrame, PopulationScope,
@@ -45,12 +50,13 @@ use actors::{
 use enum_map::enum_map;
 use render::budget::Placing;
 use render::sprite::{SpriteActorDepth, SpriteArtBase, SpriteClip, SpriteColourRow, SpriteRank};
-use render::{ActorOwner, Colour, SeenColours};
+use render::{ActorOwner, SeenColours};
 use serde::{Deserialize, Serialize};
 use shared_random::RandomNumber;
 use types::ceres_shaft::ShaftView;
+use types::program::Frames;
 use types::quake::ActorShake;
-use types::{Pair, Picture, Px, Side};
+use types::{Pair, Px, Side};
 
 const STATION_SLOTS: usize = 32;
 const PLACE: Pair<Px> = Pair {
@@ -70,8 +76,8 @@ struct SavedRoster {
     rest: Vec<RoomActor>,
 }
 
-fn head(actor: HeadActor) -> StationActor {
-    StationActor::Head(Box::new(actor))
+fn head(actor: &HeadActor) -> StationActor {
+    StationActor::Head(Box::new(*actor))
 }
 
 fn ridley() -> CeresRidley {
@@ -82,22 +88,22 @@ fn overlay() -> HeadActor {
     HeadActor::Overlay(place_shaft_overlay(Stage::Escape, PLACE).overlay)
 }
 
-const fn door(kind: DoorKind, side: Side, stage: Stage) -> CeresDoor {
-    CeresDoor::place(kind, side, PLACE, stage).door
+fn overlay_program() -> OverlayProgram {
+    OverlayProgram::new(FigureId(0), Frames::ONE)
+}
+
+fn door(variant: DoorVariant, stage: Stage) -> CeresDoor {
+    CeresDoor::place(variant, PLACE, stage, &door_fixture::reference()).door
 }
 
 fn ordinary_door() -> StationActor {
-    StationActor::Room(RoomActor::Door(door(
-        DoorKind::Door,
-        Side::Right,
-        Stage::Calm,
-    )))
+    StationActor::Room(RoomActor::Door(door(DoorVariant::DoorRight, Stage::Calm)))
 }
 
 fn walls() -> PlacedWalls {
     PlacedWalls {
-        left: door(DoorKind::GetawayWall, Side::Left, Stage::Getaway),
-        right: door(DoorKind::GetawayWall, Side::Right, Stage::Getaway),
+        left: door(DoorVariant::WallLeft, Stage::Getaway),
+        right: door(DoorVariant::WallRight, Stage::Getaway),
     }
 }
 
@@ -122,29 +128,7 @@ const fn start() -> FrameStart {
 }
 
 fn content() -> RidleyContent {
-    RidleyContent {
-        baby_sets: enum_map! { _ => SeenColours::BLACK },
-        eye_steps: FadeSets::new(vec![EyeColours([Colour::BLACK; 3])]).unwrap(),
-        body_sets: FadeSets::new(vec![BodyColours::BLACK]).unwrap(),
-        getaway: GetawayContent {
-            left_wall: PLACE,
-            right_wall: PLACE,
-            body_colours: [Colour::BLACK; 15],
-            wall_colours: [Colour::BLACK; 8],
-        },
-        flyby: FlybyContent {
-            path: FlybyPath {
-                first: FlybyFrame {
-                    shift: Pair { x: 0, y: 0 },
-                    zoom: FlybyZoom::new(256).unwrap(),
-                },
-                rest: Vec::new(),
-            },
-            body_shades: [[Colour::BLACK; 15]; 9],
-            baby_looks: enum_map! { _ => Picture::new(0).unwrap() },
-            wing_looks: enum_map! { _ => Picture::new(0).unwrap() },
-        },
-    }
+    ridley_content::basic_content(PLACE, PLACE, FlybyZoom::new(256).unwrap())
 }
 
 fn ridley_run(ridley: &CeresRidley, content: &RidleyContent, rules: &Rules) -> RidleyRun {
@@ -162,20 +146,27 @@ fn ridley_run(ridley: &CeresRidley, content: &RidleyContent, rules: &Rules) -> R
                 hits_taken: 0,
             },
         ),
-        (content, rules),
+        (content, rules, &door_fixture::reference()),
     )
 }
 
 fn inputs<'a>(
     actors: &StationActors,
     ridley: Option<&'a RidleyRun>,
-    (content, figures): (&'a RidleyContent, &'a VentFigures),
+    (content, vent_content, door_program, overlay_program): (
+        &'a RidleyContent,
+        &'a VentContent,
+        &'a actors::door::DoorProgram,
+        &'a OverlayProgram,
+    ),
     stage: Stage,
 ) -> TurnInputs<'a> {
     TurnInputs {
         ridley,
         ridley_content: content,
-        vent_figures: figures,
+        door_program,
+        vent_content,
+        overlay_program,
         owners: colour_sets().owners,
         warning: actors
             .warning_for_turn()
@@ -205,11 +196,13 @@ fn advance(actors: &mut StationActors, start: &FrameStart) -> PopulationFrame {
     let ridley = actors
         .ridley_for_turn()
         .map(|ridley| ridley_run(ridley, &content, &rules));
-    let figures = vent_fixture::vent_figures();
+    let figures = vent_fixture::vent_content();
+    let program = door_fixture::reference();
+    let overlay_program = overlay_program();
     let inputs = inputs(
         actors,
         ridley.as_ref(),
-        (&content, &figures),
+        (&content, &figures, &program, &overlay_program),
         start.progress.stage,
     );
     let frame = take_population_turn(
@@ -237,7 +230,7 @@ fn coasting_roster(count: usize) -> StationActors {
         ..ridley()
     };
     StationActors::new(roster(
-        Some(head(HeadActor::Ridley(coasting))),
+        Some(head(&HeadActor::Ridley(coasting))),
         count.checked_sub(1).unwrap(),
     ))
     .unwrap()
@@ -315,7 +308,13 @@ fn the_family_refuses_an_unadmitted_population() {
     ];
     for (name, entries) in refused {
         assert!(
-            answer_population(&population(entries), CALM, &colour_sets()).is_none(),
+            answer_population(
+                &population(entries),
+                CALM,
+                &colour_sets(),
+                &door_fixture::reference()
+            )
+            .is_none(),
             "{name}"
         );
     }
@@ -335,8 +334,13 @@ fn the_family_admits_a_full_dense_population() {
     ];
     for (name, entries) in admitted {
         let count = entries.len();
-        let (placement, _) = answer_population(&population(entries), CALM, &colour_sets())
-            .expect("a valid dense roster is admitted");
+        let (placement, _) = answer_population(
+            &population(entries),
+            CALM,
+            &colour_sets(),
+            &door_fixture::reference(),
+        )
+        .expect("a valid dense roster is admitted");
         let slots: Vec<Slot> = placement.actors.occupied().map(|(at, _)| at).collect();
         assert_eq!(
             slots,
@@ -348,8 +352,13 @@ fn the_family_admits_a_full_dense_population() {
 
 #[test]
 fn the_authored_calm_overlay_retains_its_anchor_and_lights_after_restore() {
-    let (placement, _) =
-        answer_population(&population([OVERLAY_ENTRY]), CALM, &colour_sets()).unwrap();
+    let (placement, _) = answer_population(
+        &population([OVERLAY_ENTRY]),
+        CALM,
+        &colour_sets(),
+        &door_fixture::reference(),
+    )
+    .unwrap();
     let mut live = placement.actors;
     let overlay = live.overlay().unwrap();
     assert_eq!(overlay.phase, ShaftOverlayPhase::Opening);
@@ -358,7 +367,13 @@ fn the_authored_calm_overlay_retains_its_anchor_and_lights_after_restore() {
     let opening = advance(&mut live, &start());
     assert_eq!(advance(&mut resumed, &start()), opening);
     let turn = opening.overlay.unwrap();
-    assert_eq!(turn.figure, Some(PLACE));
+    assert_eq!(
+        turn.figure,
+        Some(OverlayFigure {
+            figure: FigureId(0),
+            anchor: PLACE,
+        })
+    );
     assert_eq!(turn.lights.unwrap().beacon.map(BeaconStep::place), Some(0));
     assert_eq!(turn.burst, None);
     assert_eq!(turn.start_rotation, None);
@@ -368,7 +383,7 @@ fn the_authored_calm_overlay_retains_its_anchor_and_lights_after_restore() {
 
 #[test]
 fn a_lights_only_head_steps_its_lights() {
-    let mut actors = StationActors::new(vec![head(HeadActor::Lights)]).unwrap();
+    let mut actors = StationActors::new(vec![head(&HeadActor::Lights)]).unwrap();
     let turn = advance(&mut actors, &start()).overlay.unwrap();
     assert_eq!(turn.figure, None);
     assert_eq!(turn.lights.unwrap().beacon.map(BeaconStep::place), Some(0));
@@ -391,11 +406,15 @@ fn shaft_support_follows_stage_overlay_and_mounted_vents() {
     };
     let cases = [
         (vec![ordinary_door()], [true, false], [true, false]),
-        (vec![head(HeadActor::Lights)], [true, false], [false, false]),
-        (vec![head(overlay())], [true, true], [false, true]),
+        (
+            vec![head(&HeadActor::Lights)],
+            [true, false],
+            [false, false],
+        ),
+        (vec![head(&overlay())], [true, true], [false, true]),
         (
             vec![
-                head(overlay()),
+                head(&overlay()),
                 StationActor::Room(RoomActor::MountedVent(MOUNTED)),
             ],
             [false, false],
@@ -420,11 +439,11 @@ fn shaft_support_follows_stage_overlay_and_mounted_vents() {
 fn an_unadmitted_roster_is_refused_by_name() {
     let cases = [
         (
-            vec![ordinary_door(), head(HeadActor::Ridley(ridley()))],
+            vec![ordinary_door(), head(&HeadActor::Ridley(ridley()))],
             RosterRefused::LateHead,
         ),
         (
-            vec![head(HeadActor::Ridley(ridley())), head(overlay())],
+            vec![head(&HeadActor::Ridley(ridley())), head(&overlay())],
             RosterRefused::SecondHead,
         ),
         (roster(None, STATION_SLOTS + 1), RosterRefused::OverCapacity),
@@ -433,7 +452,7 @@ fn an_unadmitted_roster_is_refused_by_name() {
             RosterRefused::MountedVentWithoutOverlay,
         ),
         (
-            roster(Some(head(HeadActor::Ridley(ridley()))), STATION_SLOTS),
+            roster(Some(head(&HeadActor::Ridley(ridley()))), STATION_SLOTS),
             RosterRefused::OverCapacity,
         ),
     ];
@@ -473,7 +492,7 @@ fn neither_wall_joins_when_one_slot_is_free() {
     assert_eq!(frame.turns.first().and_then(|turn| turn.placed), None);
     assert_eq!(frame.goal, None);
     assert_eq!(actors.occupied().count(), occupants);
-    assert!(actors.doors().all(|door| door.kind == DoorKind::Door));
+    assert!(actors.doors().all(|door| door.kind() == DoorKind::Door));
 }
 
 #[test]
@@ -541,7 +560,7 @@ fn a_mixed_population_combines_starting_boxes_only_on_an_ordinary_room_turn() {
             place: shutter,
         },
     );
-    let (placed, _) = answer_population(&entries, CALM, &colour_sets())
+    let (placed, _) = answer_population(&entries, CALM, &colour_sets(), &door_fixture::reference())
         .expect("a door and a Shutter are admitted");
     let ordinary = FrameStart {
         presence: HerPresence::InTheRoom,
@@ -556,7 +575,12 @@ fn a_mixed_population_combines_starting_boxes_only_on_an_ordinary_room_turn() {
             inputs(
                 &placed.actors,
                 None,
-                (&content, &vent_fixture::vent_figures()),
+                (
+                    &content,
+                    &vent_fixture::vent_content(),
+                    &door_fixture::reference(),
+                    &overlay_program(),
+                ),
                 Stage::Calm,
             ),
             &Rules::default(),
@@ -596,7 +620,7 @@ fn a_mixed_population_combines_starting_boxes_only_on_an_ordinary_room_turn() {
 #[test]
 fn vent_turns_use_their_slots_among_other_actors() {
     let mut actors = StationActors::new(vec![
-        head(overlay()),
+        head(&overlay()),
         ordinary_door(),
         StationActor::Room(RoomActor::Vent(VENT)),
         ordinary_door(),
@@ -631,14 +655,21 @@ fn the_warning_takes_his_slot_and_its_turn_and_keeps_the_others() {
         ..ridley()
     };
     let actors = StationActors::new(vec![
-        head(HeadActor::Ridley(returned)),
+        head(&HeadActor::Ridley(returned)),
         ordinary_door(),
         StationActor::Room(RoomActor::Vent(VENT)),
     ])
     .unwrap();
     let content = content();
-    let figures = vent_fixture::vent_figures();
-    let mut inputs = inputs(&actors, None, (&content, &figures), Stage::Calm);
+    let figures = vent_fixture::vent_content();
+    let program = door_fixture::reference();
+    let overlay_program = overlay_program();
+    let mut inputs = inputs(
+        &actors,
+        None,
+        (&content, &figures, &program, &overlay_program),
+        Stage::Calm,
+    );
     let next = WarningState {
         phase: actors::warning::state::WarningPhase::Escape,
         ..WarningState::ready()
@@ -672,7 +703,7 @@ fn the_warning_takes_his_slot_and_its_turn_and_keeps_the_others() {
 }
 
 fn saved_cases() -> [(StationActors, SavedRoster); 5] {
-    let door = RoomActor::Door(door(DoorKind::Door, Side::Right, Stage::Calm));
+    let door = RoomActor::Door(door(DoorVariant::DoorRight, Stage::Calm));
     let ready = CeresRidley {
         phase: RidleyPhase::Getaway(GetawayState::WarningReady),
         ..ridley()
@@ -699,6 +730,7 @@ fn saved_cases() -> [(StationActors, SavedRoster); 5] {
     .map(|(head_actor, rest)| {
         let actors = StationActors::new(
             head_actor
+                .as_ref()
                 .map(head)
                 .into_iter()
                 .chain(rest.iter().copied().map(StationActor::Room))
@@ -799,18 +831,44 @@ fn a_saved_roster_the_slots_cannot_hold_is_refused() {
     }
 }
 
+struct ShaftTurnContent {
+    ridley: RidleyContent,
+    vents: VentContent,
+    doors: actors::door::DoorProgram,
+    overlay: OverlayProgram,
+}
+
+impl ShaftTurnContent {
+    fn reference() -> Self {
+        Self {
+            ridley: content(),
+            vents: vent_fixture::vent_content(),
+            doors: door_fixture::reference(),
+            overlay: overlay_program(),
+        }
+    }
+
+    fn escape_inputs(&self, actors: &StationActors) -> TurnInputs<'_> {
+        inputs(
+            actors,
+            None,
+            (&self.ridley, &self.vents, &self.doors, &self.overlay),
+            Stage::Escape,
+        )
+    }
+}
+
 #[test]
 fn incomplete_turn_inputs_leave_all_slots_untouched() {
     let actors = StationActors::new(vec![
-        head(overlay()),
+        head(&overlay()),
         ordinary_door(),
         StationActor::Room(RoomActor::MountedVent(MOUNTED)),
     ])
     .unwrap();
     let before = actors.clone();
-    let content = content();
-    let figures = vent_fixture::vent_figures();
-    let mut inputs = inputs(&actors, None, (&content, &figures), Stage::Escape);
+    let content = ShaftTurnContent::reference();
+    let mut inputs = content.escape_inputs(&actors);
     inputs.view = None;
     assert!(
         take_population_turn(
@@ -826,7 +884,7 @@ fn incomplete_turn_inputs_leave_all_slots_untouched() {
 
 #[test]
 fn the_overlay_burst_changes_the_following_door_shake() {
-    let actors = StationActors::new(vec![head(overlay()), ordinary_door()]).unwrap();
+    let actors = StationActors::new(vec![head(&overlay()), ordinary_door()]).unwrap();
     let start = FrameStart {
         progress: StationProgress {
             stage: Stage::Escape,
@@ -835,9 +893,8 @@ fn the_overlay_burst_changes_the_following_door_shake() {
         ..start()
     };
     let rules = Rules::default();
-    let content = content();
-    let figures = vent_fixture::vent_figures();
-    let mut inputs = inputs(&actors, None, (&content, &figures), Stage::Escape);
+    let content = ShaftTurnContent::reference();
+    let mut inputs = content.escape_inputs(&actors);
     inputs.drawn = 0x100;
     let run = |actors| {
         take_population_turn(
@@ -884,8 +941,15 @@ fn the_first_steam_touch_wins_in_slot_order() {
         ..start()
     };
     let content = content();
-    let figures = vent_fixture::vent_figures();
-    let mut inputs = inputs(&actors, None, (&content, &figures), Stage::Calm);
+    let figures = vent_fixture::vent_content();
+    let program = door_fixture::reference();
+    let overlay_program = overlay_program();
+    let mut inputs = inputs(
+        &actors,
+        None,
+        (&content, &figures, &program, &overlay_program),
+        Stage::Calm,
+    );
     inputs.contact = Some(Her {
         position: PLACE,
         body: Pair {
@@ -919,8 +983,13 @@ fn the_first_steam_touch_wins_in_slot_order() {
 
 #[test]
 fn mounted_vent_pictures_use_the_actual_slot_and_visits() {
+    let content = vent_fixture::vent_content();
     let puff = Vent {
-        phase: VentPhase::Puffing(Puff::new(PuffFigure::FIRST, 3).unwrap()),
+        phase: VentPhase::Playing(
+            content.programs[VENT.facing]
+                .puff_cursor(1, Frames::of::<3>())
+                .unwrap(),
+        ),
         ..VENT
     };
     let outside = Vent {
@@ -938,7 +1007,7 @@ fn mounted_vent_pictures_use_the_actual_slot_and_visits() {
         ..puff
     };
     let mut actors = StationActors::new(vec![
-        head(overlay()),
+        head(&overlay()),
         StationActor::Room(RoomActor::Vent(puff)),
         StationActor::Room(RoomActor::MountedVent(MountedVent::new(outside))),
         ordinary_door(),
@@ -952,15 +1021,13 @@ fn mounted_vent_pictures_use_the_actual_slot_and_visits() {
     }
     let mut frame = advance(&mut actors, &start());
     let overlay = (frame.overlay.unwrap(), 0);
+    let draw_camera = Pair {
+        x: PLACE.x - Wrapping(200),
+        ..PLACE
+    };
     let view = ShaftDrawViews {
         before: PreScrollView(PLACE.into()),
-        draw: DrawView(
-            Pair {
-                x: PLACE.x - Wrapping(200),
-                ..PLACE
-            }
-            .into(),
-        ),
+        draw: DrawView(draw_camera.into()),
         refresh: ActorShake::Unasked,
     };
     let style = |at| {
@@ -974,8 +1041,7 @@ fn mounted_vent_pictures_use_the_actual_slot_and_visits() {
             clip: SpriteClip::Wraps,
         }
     };
-    let figures = vent_fixture::vent_figures();
-    let drawing = (view, (&figures, style));
+    let drawing = (view, (&content, style));
     let mut incomplete = frame.station.turns.clone();
     incomplete.retain(|turn| turn.at != slot(4));
     let duplicate = incomplete
@@ -1004,7 +1070,7 @@ fn mounted_vent_pictures_use_the_actual_slot_and_visits() {
             &mut actors,
             overlay,
             &frame.station.turns,
-            (ShaftDrawViews { refresh, ..view }, (&figures, style)),
+            (ShaftDrawViews { refresh, ..view }, (&content, style)),
         )
         .unwrap();
         let [(at, picture)] = pictures.vents.as_slice() else {

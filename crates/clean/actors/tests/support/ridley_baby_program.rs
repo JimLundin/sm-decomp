@@ -1,0 +1,720 @@
+use actors::ColourRun;
+use actors::bosses::ridley::baby::{
+    Baby, BabyChoice, BabyColours, BabyCry, BabyFamily, BabyFigure, BabyLook, BabyProgram,
+    BabySignal,
+};
+use actors::bosses::ridley::colours::RidleyColours;
+use actors::bosses::ridley::flight::Fight;
+use actors::bosses::ridley::getaway::progress::GetawayState;
+use actors::bosses::ridley::outcome::RidleyOutcome;
+use actors::bosses::ridley::phase::{CoastRuns, RidleyPassage, RidleyPhase};
+use actors::bosses::ridley::waking::RidleyContent;
+use actors::bosses::ridley::{CeresRidley, Drawn, RidleyRun};
+use actors::door::DoorProgram;
+use actors::population::rules::Rules;
+use enum_map::enum_map;
+use render::{Colour, ColourOwner, SeenColours};
+use serde::Deserialize;
+use types::Pair;
+use types::program::{At, Cursor, Frames, Program, Step, StepIndex, Times};
+
+use super::population::PALETTE_OWNERS;
+use super::ridley_picture_program::{after_turn, check_replay, round_trip};
+use super::source::Source;
+use crate::{frame, point, point_row};
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+pub enum BabyRoutineName {
+    New,
+    Fidget,
+    Glow,
+}
+
+impl BabyRoutineName {
+    pub fn figure(self, step: Option<usize>) -> Option<BabyFigure> {
+        match self {
+            Self::New => {
+                assert!(step.is_none(), "a new baby has no figure");
+                None
+            }
+            Self::Fidget => Some(BabyFigure::Fidget(step.unwrap())),
+            Self::Glow => Some(BabyFigure::Glow(step.unwrap())),
+        }
+    }
+
+    pub const fn from_figure(figure: Option<BabyFigure>) -> (Self, Option<usize>) {
+        match figure {
+            None => (Self::New, None),
+            Some(BabyFigure::Fidget(step)) => (Self::Fidget, Some(step)),
+            Some(BabyFigure::Glow(step)) => (Self::Glow, Some(step)),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AuthoredShow {
+    routine: BabyRoutineName,
+    step: usize,
+    look: Option<BabyLook>,
+    hold: Option<Frames>,
+    colour: Option<BabyColours>,
+}
+
+impl AuthoredShow {
+    fn edit(&self, rows: &mut Program<BabyFamily>) {
+        let figure = self.routine.figure(Some(self.step)).unwrap();
+        let StepIndex(index) = named_show(figure, rows);
+        let Step::Show { shows, hold } = &mut rows.0[index] else {
+            panic!("an authored row names a show");
+        };
+        if let Some(look) = self.look {
+            shows.look = look;
+        }
+        if let Some(frames) = self.hold {
+            *hold = frames;
+        }
+        let Some(colour) = self.colour else {
+            return;
+        };
+        assert!(matches!(figure, BabyFigure::Glow(_)));
+        let Step::Signal(BabySignal::Colours(entrance)) =
+            &mut rows.0[index.checked_sub(1).unwrap()]
+        else {
+            panic!("a glow show follows its colour signal");
+        };
+        *entrance = colour;
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SavedBaby {
+    routine: BabyRoutineName,
+    step: Option<usize>,
+    hold: Option<Frames>,
+    legacy_runs: Option<u16>,
+    position: Option<[u16; 2]>,
+}
+
+impl SavedBaby {
+    fn admitted(&self, program: &BabyProgram) -> Baby {
+        let position = self.position.map(point);
+        let baby = match (self.routine.figure(self.step), self.hold, self.legacy_runs) {
+            (None, None, None) => Baby {
+                position,
+                ..Baby::NEW
+            },
+            (Some(figure), Some(hold), None) => Baby {
+                cursor: Some(Cursor {
+                    at: At::On(figure.step(program).unwrap()),
+                    hold,
+                    counter: None,
+                }),
+                position,
+            },
+            (Some(figure), None, Some(runs)) => {
+                Baby::from_legacy(figure, runs, position, program).unwrap()
+            }
+            _ => panic!("a saved baby names its current hold or its elapsed runs"),
+        };
+        baby.restore(program).unwrap()
+    }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+enum BossPhase {
+    CoastingAbove,
+    GetawayReady,
+    FlyingPast,
+}
+
+impl BossPhase {
+    fn observed(phase: RidleyPhase) -> Self {
+        if matches!(phase, RidleyPhase::CoastingAbove(_)) {
+            return Self::CoastingAbove;
+        }
+        if matches!(phase, RidleyPhase::Getaway(GetawayState::GetawayReady(_))) {
+            return Self::GetawayReady;
+        }
+        assert!(matches!(
+            phase,
+            RidleyPhase::Getaway(GetawayState::FlyingPast(_))
+        ));
+        Self::FlyingPast
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BossStart {
+    phase: BossPhase,
+    coast_runs: u8,
+    position: [u16; 2],
+    fraction: [u8; 2],
+}
+
+impl BossStart {
+    fn actor(&self, ridley: CeresRidley) -> CeresRidley {
+        assert_eq!(self.phase, BossPhase::CoastingAbove);
+        let [x, y] = self.fraction;
+        CeresRidley {
+            phase: RidleyPhase::CoastingAbove(CoastRuns::new(self.coast_runs).unwrap()),
+            position: point(self.position),
+            fraction: Pair { x, y },
+            ..ridley
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+enum BabyEvent {
+    Cry,
+    #[serde(untagged)]
+    Colours(BabyColours),
+}
+
+#[derive(Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+struct BabyAfter {
+    routine: BabyRoutineName,
+    step: Option<usize>,
+    hold: Option<Frames>,
+    runs: Option<u16>,
+    look: Option<BabyLook>,
+    position: Option<[u16; 2]>,
+    events: Vec<BabyEvent>,
+    boss_phase: Option<BossPhase>,
+}
+
+impl BabyAfter {
+    fn check(
+        &self,
+        (ridley, run): (CeresRidley, Option<&RidleyRun>),
+        content: &RidleyContent,
+        (id, cut): (&str, usize),
+    ) {
+        let baby = ridley.baby;
+        let program = &content.baby_program;
+        let show = baby.showing(program);
+        let (routine, step) = BabyRoutineName::from_figure(show.map(|show| show.figure));
+        let cry = run.and_then(|run| run.cry);
+        let colours = run.and_then(|run| run.colours);
+        let events = cry
+            .map(|_| BabyEvent::Cry)
+            .into_iter()
+            .chain(colours.map(BabyEvent::Colours))
+            .collect();
+        let actual = Self {
+            routine,
+            step,
+            hold: baby.cursor.map(|cursor| cursor.hold),
+            runs: baby.runs_shown(program),
+            look: show.map(|show| show.look),
+            position: baby.position.map(point_row),
+            events,
+            boss_phase: self.boss_phase.map(|_| BossPhase::observed(ridley.phase)),
+        };
+        assert_eq!(&actual, self, "{id} cut {cut}: held baby");
+        if cry.is_some() {
+            assert_eq!(
+                BabyCry::QUEUE_LIMIT,
+                6,
+                "{id} cut {cut}: offered queue limit"
+            );
+        }
+        self.check_picture((ridley, run), content, (id, cut));
+    }
+
+    fn check_picture(
+        &self,
+        (ridley, run): (CeresRidley, Option<&RidleyRun>),
+        content: &RidleyContent,
+        (id, cut): (&str, usize),
+    ) {
+        let drawing = self
+            .look
+            .zip(self.position)
+            .filter(|_| self.boss_phase != Some(BossPhase::FlyingPast))
+            .map(|(look, position)| Drawn {
+                look,
+                position: point(position),
+            });
+        assert_eq!(
+            ridley.drawing(content).baby,
+            drawing,
+            "{id} cut {cut}: draw"
+        );
+        let expected = self.events.iter().filter_map(|event| match *event {
+            BabyEvent::Colours(colours) => Some(ColourRun {
+                over: ColourOwner::Actor(PALETTE_OWNERS.baby),
+                colours: content.baby_sets[colours].0.to_vec(),
+            }),
+            BabyEvent::Cry => None,
+        });
+        let actual = run
+            .into_iter()
+            .flat_map(|run| run.colour_runs(content, PALETTE_OWNERS))
+            .filter(|(owner, _)| *owner == RidleyColours::Baby)
+            .map(|(_, run)| run);
+        assert!(
+            actual.eq(expected),
+            "{id} cut {cut}: the baby's palette run"
+        );
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Opportunity {
+    advance: Option<bool>,
+    body: Option<[u16; 2]>,
+    random: Option<u16>,
+    after: BabyAfter,
+}
+
+impl Opportunity {
+    fn run(
+        &self,
+        ridley: CeresRidley,
+        cut: usize,
+        (content, rules, doors): (&RidleyContent, &Rules, &DoorProgram),
+    ) -> Option<RidleyRun> {
+        if self.advance == Some(false) {
+            return None;
+        }
+        let random = self.random.unwrap_or_default();
+        let mut ridley = ridley;
+        let mut frame = frame(cut.try_into().unwrap());
+        if let Some(body) = self.body {
+            ridley.position = point(body);
+            frame.passage = RidleyPassage::UnderWay;
+        }
+        Some(ridley.run(
+            frame,
+            (
+                random,
+                None,
+                Fight {
+                    her_energy: 99,
+                    hits_taken: 0,
+                },
+            ),
+            (content, rules, doors),
+        ))
+    }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+enum SavedForm {
+    Cursor,
+    Settled,
+    New,
+    Legacy,
+}
+
+#[derive(Debug, Deserialize)]
+enum CursorPlace {
+    Before,
+    On,
+}
+
+#[derive(Debug, Deserialize)]
+enum ProgramRow {
+    Choice,
+    FirstGlowColour,
+    BeyondEnd,
+}
+
+impl ProgramRow {
+    fn index(&self, program: &BabyProgram) -> StepIndex {
+        match self {
+            Self::BeyondEnd => StepIndex(program.rows().0.len()),
+            Self::Choice => StepIndex(
+                program
+                    .rows()
+                    .0
+                    .iter()
+                    .position(|row| matches!(row, Step::Family(_)))
+                    .unwrap(),
+            ),
+            Self::FirstGlowColour => StepIndex(
+                program
+                    .rows()
+                    .0
+                    .iter()
+                    .position(|row| matches!(row, Step::Signal(BabySignal::Colours(_))))
+                    .unwrap(),
+            ),
+        }
+    }
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RefusedBaby {
+    form: SavedForm,
+    at: Option<CursorPlace>,
+    routine: Option<BabyRoutineName>,
+    step: Option<usize>,
+    row: Option<ProgramRow>,
+    hold: Option<u16>,
+    repeat: Option<Times>,
+    legacy_runs: Option<u16>,
+    position: Option<[u16; 2]>,
+}
+
+impl RefusedBaby {
+    fn figure(&self) -> BabyFigure {
+        self.routine.unwrap().figure(self.step).unwrap()
+    }
+
+    fn check(&self, content: &RidleyContent) {
+        let program = &content.baby_program;
+        match self.form {
+            SavedForm::Cursor => self.check_cursor(content),
+            SavedForm::Settled => {
+                let index = self.figure().step(program).unwrap();
+                let saved = format!("cursor = {{ Settled = {} }}", index.0);
+                assert!(toml::from_str::<Baby>(&saved).is_err(), "admitted {self:?}");
+            }
+            SavedForm::New => self.check_new(content),
+            SavedForm::Legacy => {
+                let baby = Baby::from_legacy(
+                    self.figure(),
+                    self.legacy_runs.unwrap(),
+                    self.position.map(point),
+                    program,
+                );
+                assert!(baby.is_none(), "admitted {self:?}");
+            }
+        }
+    }
+
+    fn check_new(&self, content: &RidleyContent) {
+        if let Some(hold) = self.hold {
+            let saved = format!("hold = {hold}");
+            assert!(toml::from_str::<Baby>(&saved).is_err(), "admitted {self:?}");
+            return;
+        }
+        let ridley = CeresRidley {
+            baby: Baby {
+                position: Some(point(self.position.unwrap())),
+                ..Baby::NEW
+            },
+            ..placed()
+        };
+        assert!(round_trip(ridley, content).is_none(), "admitted {self:?}");
+    }
+
+    fn index(&self, program: &BabyProgram) -> StepIndex {
+        let Some(row) = &self.row else {
+            return self.figure().step(program).unwrap();
+        };
+        row.index(program)
+    }
+
+    fn check_cursor(&self, content: &RidleyContent) {
+        let program = &content.baby_program;
+        let index = self.index(program);
+        let Some(hold) = Frames::new(self.hold.unwrap()) else {
+            assert_eq!(self.hold, Some(0));
+            return;
+        };
+        let at = match self.at.as_ref().unwrap() {
+            CursorPlace::Before => At::Before(index),
+            CursorPlace::On => At::On(index),
+        };
+        let ridley = CeresRidley {
+            baby: Baby {
+                cursor: Some(Cursor {
+                    at,
+                    hold,
+                    counter: self.repeat,
+                }),
+                position: self.position.map(point),
+            },
+            ..placed()
+        };
+        assert!(round_trip(ridley, content).is_none(), "admitted {self:?}");
+    }
+}
+
+fn named_show(figure: BabyFigure, rows: &Program<BabyFamily>) -> StepIndex {
+    StepIndex(
+        rows.0
+            .iter()
+            .position(|row| matches!(row, Step::Show { shows, .. } if shows.figure == figure))
+            .unwrap(),
+    )
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+enum NamedRow {
+    FirstFidget,
+    Choice,
+    BeyondEnd,
+}
+
+impl NamedRow {
+    fn index(self, rows: &Program<BabyFamily>) -> StepIndex {
+        match self {
+            Self::FirstFidget => named_show(BabyFigure::Fidget(0), rows),
+            Self::Choice => StepIndex(
+                rows.0
+                    .iter()
+                    .position(|row| matches!(row, Step::Family(_)))
+                    .unwrap(),
+            ),
+            Self::BeyondEnd => StepIndex(rows.0.len()),
+        }
+    }
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "edit", deny_unknown_fields)]
+enum BabyEdit {
+    Repeat {
+        after: NamedRow,
+        target: NamedRow,
+        count: Times,
+        admitted: bool,
+    },
+    End {
+        after: NamedRow,
+        admitted: bool,
+    },
+    OddChoice {
+        target: NamedRow,
+        admitted: bool,
+    },
+    EvenChoice {
+        target: NamedRow,
+        admitted: bool,
+    },
+    DuplicateName {
+        routine: BabyRoutineName,
+        step: usize,
+        name: usize,
+        admitted: bool,
+    },
+}
+
+impl BabyEdit {
+    fn check(&self) {
+        let mut rows = crate::ridley_fixture::baby_rows();
+        let admitted = match *self {
+            Self::Repeat {
+                after,
+                target,
+                count,
+                admitted,
+            } => {
+                let from = target.index(&rows);
+                let index = after.index(&rows).next();
+                insert_step(&mut rows, index, Step::Repeat { from, times: count });
+                admitted
+            }
+            Self::End { after, admitted } => {
+                let index = after.index(&rows).next();
+                insert_step(&mut rows, index, Step::End);
+                admitted
+            }
+            Self::OddChoice { target, admitted } => {
+                let at = target.index(&rows);
+                parity_choice(&mut rows).odd = at;
+                admitted
+            }
+            Self::EvenChoice { target, admitted } => {
+                let at = target.index(&rows);
+                parity_choice(&mut rows).even = at;
+                admitted
+            }
+            Self::DuplicateName {
+                routine,
+                step,
+                name,
+                admitted,
+            } => {
+                let index = named_show(routine.figure(Some(step)).unwrap(), &rows);
+                rename_show(&mut rows.0[index.0], routine.figure(Some(name)).unwrap());
+                admitted
+            }
+        };
+        assert_eq!(BabyProgram::new(rows).is_some(), admitted, "{self:?}");
+    }
+}
+
+fn parity_choice(rows: &mut Program<BabyFamily>) -> &mut BabyChoice {
+    let index = NamedRow::Choice.index(rows);
+    let Step::Family(choice) = &mut rows.0[index.0] else {
+        panic!("the row is the parity choice")
+    };
+    choice
+}
+
+fn rename_show(row: &mut Step<BabyFamily>, figure: BabyFigure) {
+    let Step::Show { shows, .. } = row else {
+        panic!("the edit names a show")
+    };
+    shows.figure = figure;
+}
+
+fn check_content_edits(edits: &[BabyEdit]) {
+    for edit in edits {
+        edit.check();
+    }
+}
+
+fn insert_step(rows: &mut Program<BabyFamily>, index: StepIndex, step: Step<BabyFamily>) {
+    let shift = |target: &mut StepIndex| {
+        if *target >= index {
+            *target = target.next();
+        }
+    };
+    for row in &mut rows.0 {
+        match row {
+            Step::Family(choice) => {
+                shift(&mut choice.odd);
+                shift(&mut choice.even);
+            }
+            Step::Goto(target) => shift(target),
+            Step::Show { .. }
+            | Step::Repeat { .. }
+            | Step::Signal(_)
+            | Step::Spawn(_)
+            | Step::End => {}
+        }
+    }
+    rows.0.insert(index.0, step);
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BabyProgramVector {
+    pub id: String,
+    pub source: Source,
+    pub entries: Vec<String>,
+    #[serde(default)]
+    authored: Vec<AuthoredShow>,
+    before: Option<SavedBaby>,
+    boss: Option<BossStart>,
+    #[serde(default)]
+    steps: Vec<Opportunity>,
+    #[serde(default)]
+    restore_after: Vec<usize>,
+    #[serde(default)]
+    invalid: Vec<RefusedBaby>,
+    #[serde(default)]
+    content_admission: Vec<BabyEdit>,
+}
+
+fn placed() -> CeresRidley {
+    CeresRidley::place(RidleyOutcome::Undefeated)
+        .unwrap()
+        .ridley
+}
+
+fn with_palette(reference: &RidleyContent) -> RidleyContent {
+    RidleyContent {
+        baby_sets: enum_map! {
+            BabyColours::Glow1 => SeenColours([Colour::new(41).unwrap(); 15]),
+            BabyColours::Glow2 => SeenColours([Colour::new(42).unwrap(); 15]),
+            BabyColours::Glow3 => SeenColours([Colour::new(43).unwrap(); 15]),
+            BabyColours::Rest => SeenColours([Colour::new(44).unwrap(); 15]),
+        },
+        ..reference.clone()
+    }
+}
+
+impl BabyProgramVector {
+    pub fn check(&self, reference: &RidleyContent, doors: &DoorProgram, rules: &Rules) {
+        if !self.content_admission.is_empty() {
+            assert!(self.before.is_none() && self.steps.is_empty() && self.invalid.is_empty());
+            check_content_edits(&self.content_admission);
+            return;
+        }
+        let mut content = with_palette(reference);
+        let mut rows = reference.baby_program.rows().clone();
+        for row in &self.authored {
+            row.edit(&mut rows);
+        }
+        content.baby_program = BabyProgram::new(rows).unwrap();
+        let Some(before) = &self.before else {
+            self.check_refusals(&content);
+            return;
+        };
+        assert!(self.invalid.is_empty());
+        let mut ridley = CeresRidley {
+            baby: before.admitted(&content.baby_program),
+            ..placed()
+        };
+        if let Some(boss) = &self.boss {
+            ridley = boss.actor(ridley);
+        }
+        self.check_trace(ridley, (&content, rules, doors));
+    }
+
+    fn check_refusals(&self, content: &RidleyContent) {
+        assert!(self.boss.is_none() && self.steps.is_empty() && self.restore_after.is_empty());
+        assert!(!self.invalid.is_empty());
+        for row in &self.invalid {
+            row.check(content);
+        }
+    }
+
+    fn check_trace(
+        &self,
+        mut ridley: CeresRidley,
+        turn_content: (&RidleyContent, &Rules, &DoorProgram),
+    ) {
+        let mut checkpoints = vec![ridley];
+        let mut receipts = Vec::new();
+        for (index, turn) in self.steps.iter().enumerate() {
+            let cut = index.saturating_add(1);
+            assert_eq!(turn.body.is_none(), self.boss.is_some());
+            assert_eq!(turn.after.boss_phase.is_some(), self.boss.is_some());
+            let run = turn.run(ridley, cut, turn_content);
+            ridley = after_turn(ridley, run.as_ref());
+            turn.after
+                .check((ridley, run.as_ref()), turn_content.0, (&self.id, cut));
+            receipts.push(run);
+            checkpoints.push(ridley);
+        }
+        for &start in &self.restore_after {
+            check_replay(
+                (&self.id, start),
+                (&checkpoints, &receipts),
+                turn_content.0,
+                |ridley, step| self.steps[step].run(ridley, step.saturating_add(1), turn_content),
+            );
+        }
+    }
+}
+
+pub fn check_longest_hold() {
+    let mut rows = crate::ridley_fixture::baby_rows();
+    AuthoredShow {
+        routine: BabyRoutineName::Fidget,
+        step: 0,
+        look: Some(BabyLook::Third),
+        hold: Frames::new(u16::MAX),
+        colour: None,
+    }
+    .edit(&mut rows);
+    let program = BabyProgram::new(rows).unwrap();
+    let run = CeresRidley {
+        position: point([1, 65_535]),
+        ..placed()
+    }
+    .hold_baby(0, &program);
+    assert_eq!(run.ridley.baby.cursor.unwrap().hold.get(), 65_535);
+    assert_eq!(run.ridley.baby.position, Some(point([65_521, 21])));
+    assert_eq!((run.cry, run.colours), (None, None));
+    for (runs, hold) in [(1, 65_535), (2, 65_534), (65_534, 2), (65_535, 1)] {
+        let baby = Baby::from_legacy(BabyFigure::Fidget(0), runs, None, &program).unwrap();
+        assert_eq!(baby.cursor.unwrap().hold.get(), hold);
+        assert_eq!(baby.runs_shown(&program), Some(runs));
+        assert_eq!(baby.showing(&program).unwrap().look, BabyLook::Third);
+    }
+}

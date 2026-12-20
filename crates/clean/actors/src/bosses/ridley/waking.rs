@@ -1,9 +1,12 @@
 use enum_map::EnumMap;
 use render::{Colour, SeenColours};
 
-use crate::bosses::ridley::baby::BabyColours;
+use crate::bosses::ridley::baby::{BabyColours, BabyProgram};
 use crate::bosses::ridley::flyby::FlybyContent;
 use crate::bosses::ridley::getaway::GetawayContent;
+use crate::bosses::ridley::picture_program::{
+    PictureProgramKind, RidleyPictureProgram, RidleyPictures,
+};
 
 const EYE_COLOURS: usize = 3;
 const BODY_COLOURS: usize = 11;
@@ -56,11 +59,21 @@ impl<T: Copy> FadeSets<T> {
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct RidleyContent {
+    pub baby_program: BabyProgram,
     pub baby_sets: EnumMap<BabyColours, SeenColours>,
     pub eye_steps: FadeSets<EyeColours>,
     pub body_sets: FadeSets<BodyColours>,
     pub getaway: GetawayContent,
     pub flyby: FlybyContent,
+    #[serde(flatten)]
+    pub pictures: RidleyPictures,
+}
+
+impl RidleyContent {
+    #[must_use]
+    pub const fn picture_program(&self, program: PictureProgramKind) -> &RidleyPictureProgram {
+        self.pictures.program(program)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

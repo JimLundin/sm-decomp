@@ -4,12 +4,5 @@ pub enum AlternatingLook {
     Second,
 }
 
-impl AlternatingLook {
-    #[must_use]
-    pub const fn other(self) -> Self {
-        match self {
-            Self::First => Self::Second,
-            Self::Second => Self::First,
-        }
-    }
-}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct FigureId(pub u16);

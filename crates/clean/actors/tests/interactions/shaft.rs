@@ -1,15 +1,32 @@
+use core::num::Wrapping;
+
 use actors::clock::{ActorClock, Participation};
 use actors::effect::{ActiveEffect, Burst, BurstKind, EffectClip, EffectClips, EffectSlots};
-use actors::population::roster::StationActors;
+use actors::population::roster::{ActorTurn, HeadActor, RoomActor, StationActor, StationActors};
+use actors::population::rules::Rules;
+use actors::population::stage::Stage;
+use actors::shaft::overlay::{OverlayFigure, OverlayTurn, place_shaft_overlay};
 use actors::shaft::picture::{
     BodyChoice, Displacement, DrawView, ElevatorAtStart, FigureId, FigureRequest, PreScrollView,
     RoomPoint, ScreenPoint, ShaftContribution, ShaftPicture, ShaftPictureOpportunity,
     ShaftPictureOrder, ShaftRoute,
 };
-use actors::shaft::{ActorDrawVisit, ShaftActor};
+use actors::shaft::{ActorDrawVisit, ActorPictures, ShaftDrawViews};
+use actors::vent::figures::VentDrawStyle;
+use actors::vent::puff::VentFacing;
+use actors::vent::{MountedVent, Vent, VentContent, VentDrawOffset, VentPhase, VentTurn};
 use enum_map::enum_map;
+use render::budget::Placing;
+use render::piece::PieceOffset;
+use render::sprite::{
+    SpriteActorDepth, SpriteArtBase, SpriteClip, SpriteColourRow, SpriteFigure, SpriteLook,
+    SpritePicture, SpritePiece, SpritePriority, SpriteRank, SpriteSize,
+};
 use serde::Deserialize;
+use types::ceres_shaft::ShaftView;
 use types::program::{At, Cursor, Frames, StepIndex, clip};
+use types::quake::ActorShake;
+use types::{Flip, Pair, Px};
 
 use crate::{Entry, Source, flag::RecordedFlag};
 
@@ -24,7 +41,7 @@ pub struct Vector {
     observation: Option<String>,
     actor: Option<Clock>,
     #[serde(default)]
-    vents: Vec<Vent>,
+    vents: Vec<VentRow>,
     overlay_actor: Option<OverlayActor>,
     #[serde(default)]
     refresh: RecordedFlag,
@@ -69,25 +86,12 @@ impl From<Clock> for ActorClock {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Vent {
+struct VentRow {
     position: usize,
     ran: RecordedFlag,
     figure: Option<u16>,
     mount: Option<[u16; 2]>,
     offset: Option<[i16; 2]>,
-}
-
-impl Vent {
-    fn shown(&self) -> Option<(ShaftActor, FigureId)> {
-        Some((
-            ShaftActor::Vent {
-                slot: station_slot(self.position)?,
-                mount: point(self.mount?),
-                offset: displacement(self.offset?),
-            },
-            FigureId(self.figure?),
-        ))
-    }
 }
 
 #[derive(Deserialize)]
@@ -275,65 +279,214 @@ const fn picture(request: FigureRequest) -> Picture {
     (request.figure.0, request.origin.x, request.origin.y)
 }
 
+const fn pixels([x, y]: [u16; 2]) -> Pair<Px> {
+    Pair {
+        x: Wrapping(x),
+        y: Wrapping(y),
+    }
+}
+
 impl Vector {
-    fn actor_turn(
-        &self,
-        ran: RecordedFlag,
-        shown: Option<(ShaftActor, FigureId)>,
-    ) -> (ActorClock, Option<FigureRequest>) {
-        let participation = if bool::from(ran) {
+    fn overlay_request(&self, actor: &OverlayActor) -> (ActorClock, Option<FigureRequest>) {
+        let participation = if actor.ran.is_set() {
             Participation::Ran
         } else {
             Participation::Skipped
         };
         let mut clock = self.actor.map(ActorClock::from).unwrap_or_default();
         clock.advance(participation);
-        let view = PreScrollView(point(self.lifetime_view.unwrap_or_default()));
-        let visit = ActorDrawVisit::schedule(participation, shown, view);
+        let visit = ActorDrawVisit::schedule(
+            participation,
+            Some(OverlayFigure {
+                anchor: pixels(actor.centre),
+                figure: FigureId(actor.figure),
+            }),
+            actor.radius,
+            PreScrollView(point(self.lifetime_view.unwrap_or_default())),
+        );
         let request = visit
             .zip(self.draw_view)
-            .and_then(|(visit, view)| visit.draw(&mut clock, DrawView(point(view))));
-        if bool::from(self.refresh) {
+            .map(|(visit, view)| visit.draw(&mut clock, DrawView(point(view))));
+        if self.refresh.is_set() {
             clock.refresh(participation);
         }
         (clock, request)
     }
-}
 
-fn actor_requests(vector: &Vector) -> Vec<FigureRequest> {
-    let overlay = vector.overlay_actor.iter().map(|actor| {
-        let geometry = ShaftActor::Overlay {
-            centre: point(actor.centre),
-            radius: actor.radius,
+    fn vent_requests(&self) -> (ActorClock, Vec<(ShaftPictureOrder, Picture)>) {
+        let incoming = self.actor.map(ActorClock::from).unwrap_or_default();
+        let mut vents: Vec<_> = self.vents.iter().collect();
+        vents.sort_by_key(|vent| vent.position);
+        let mut content = crate::vent_fixture::vent_content();
+        let mut roster = vec![StationActor::Head(Box::new(HeadActor::Overlay(
+            place_shaft_overlay(Stage::Escape, pixels([0, 0])).overlay,
+        )))];
+        let mut turns = Vec::new();
+        for (index, row) in vents.into_iter().enumerate() {
+            let at = station_slot(row.position).unwrap();
+            let (mounted, vent) = row.turn(index, incoming, &mut content);
+            roster.resize(
+                at.index(),
+                StationActor::Room(RoomActor::Vent(mounted.vent)),
+            );
+            roster.push(StationActor::Room(RoomActor::MountedVent(mounted)));
+            turns.push(ActorTurn {
+                vent: Some(vent),
+                ..ActorTurn::quiet(at)
+            });
+        }
+        let mut actors = StationActors::new(roster).unwrap();
+        let refresh = if self.refresh.is_set() {
+            ActorShake::Asked
+        } else {
+            ActorShake::Unasked
         };
-        vector.actor_turn(actor.ran, Some((geometry, FigureId(actor.figure))))
-    });
-    let vents = vector
-        .vents
-        .iter()
-        .map(|vent| vector.actor_turn(vent.ran, vent.shown()));
-    let mut turns = overlay.chain(vents).peekable();
-    if let Some(expected) = vector.after.actor {
-        let actual = turns.peek().map(|(clock, _)| *clock).unwrap_or_default();
-        assert_eq!(actual, expected.into(), "{} actor", vector.id);
+        let requests = self
+            .draw_view
+            .map(|draw| {
+                resolve_vents(
+                    &mut actors,
+                    &turns,
+                    ShaftDrawViews {
+                        before: PreScrollView(point([0, 0])),
+                        draw: DrawView(point(draw)),
+                        refresh,
+                    },
+                    &content,
+                )
+            })
+            .unwrap_or_default();
+        let Some(first) = self.vents.first() else {
+            return (incoming, requests);
+        };
+        let at = station_slot(first.position).unwrap();
+        let clock = actors.mounted_vent_mut(at).unwrap().clock;
+        (clock, requests)
     }
-    turns.filter_map(|(_, request)| request).collect()
 }
 
-fn check_picture(vector: &Vector, mut requests: Vec<FigureRequest>) {
-    if let Some((figure, x, y)) = vector.overlay {
-        requests.push(FigureRequest {
-            figure: FigureId(figure),
-            origin: ScreenPoint { x, y },
-            order: ShaftPictureOrder::Overlay,
-        });
+impl VentRow {
+    fn turn(
+        &self,
+        index: usize,
+        clock: ActorClock,
+        content: &mut VentContent,
+    ) -> (MountedVent, VentTurn) {
+        let anchor = pixels(self.mount.unwrap_or_default());
+        let mut vent = Vent::place(VentFacing::Left, anchor, 0);
+        let hold = Frames::of::<2>();
+        let program = &content.programs[vent.facing];
+        let cursor = match self.figure {
+            Some(id) => {
+                content.figures.puffs[vent.facing][index] = test_puff(id);
+                program.puff_cursor(index.saturating_add(1), hold)
+            }
+            None => program.rest_cursor(hold),
+        };
+        vent.phase = VentPhase::Playing(cursor.unwrap());
+        let mut mounted = MountedVent {
+            clock,
+            ..MountedVent::new(vent)
+        };
+        let camera = if self.ran.is_set() {
+            anchor
+        } else {
+            Pair {
+                x: anchor.x + Wrapping(9),
+                y: anchor.y,
+            }
+        };
+        let view = ShaftView {
+            pivot: anchor,
+            matrix: [256, 0, 0, 256],
+        };
+        let participation = mounted.run((camera, view), None, (content, &Rules::default()));
+        assert_eq!(
+            participation.participation() == Participation::Ran,
+            self.ran.is_set()
+        );
+        let [x, y] = self.offset.unwrap_or_default().map(i32::from);
+        mounted.offset = VentDrawOffset(Pair { x, y });
+        (mounted, VentTurn::Mounted(participation))
+    }
+}
+
+fn test_puff(id: u16) -> SpriteFigure {
+    SpriteFigure::new(
+        vec![SpritePiece {
+            offset: PieceOffset::new(0, 0).unwrap(),
+            look: SpriteLook {
+                picture: SpritePicture::new(id).unwrap(),
+                size: SpriteSize::Small,
+                colour_row: SpriteColourRow::FIRST,
+                priority: SpritePriority::BEHIND_ALL,
+                flip: Flip::None,
+            },
+        }],
+        Vec::new(),
+    )
+    .unwrap()
+}
+
+fn resolve_vents(
+    actors: &mut StationActors,
+    turns: &[ActorTurn],
+    views: ShaftDrawViews,
+    content: &VentContent,
+) -> Vec<(ShaftPictureOrder, Picture)> {
+    let overlay = OverlayTurn {
+        figure: None,
+        lights: None,
+        burst: None,
+        start_rotation: None,
+    };
+    let style = VentDrawStyle {
+        depth: SpriteActorDepth::new(3).unwrap(),
+        rank: SpriteRank::of::<0>(),
+        colour_row: SpriteColourRow::FIRST,
+        art_base: SpriteArtBase::ZERO,
+        placing: Placing::Wrapping,
+        clip: SpriteClip::Wraps,
+    };
+    ActorPictures::resolve(actors, (overlay, 0), turns, (views, (content, |_| style)))
+        .unwrap()
+        .vents
+        .into_iter()
+        .map(|(at, request)| {
+            let figure = request.figure.pieces()[0].look.picture.get();
+            (
+                ShaftPictureOrder::Vent(at),
+                (figure, request.place.x, request.place.y),
+            )
+        })
+        .collect()
+}
+
+fn actor_requests(vector: &Vector) -> Vec<(ShaftPictureOrder, Picture)> {
+    let (vent_clock, mut requests) = vector.vent_requests();
+    let overlay_clock = vector.overlay_actor.as_ref().map(|actor| {
+        let (clock, request) = vector.overlay_request(actor);
+        requests.extend(request.map(|request| (request.order, picture(request))));
+        clock
+    });
+    if let Some(expected) = vector.after.actor {
+        assert_eq!(
+            overlay_clock.unwrap_or(vent_clock),
+            expected.into(),
+            "{} actor",
+            vector.id
+        );
+    }
+    requests
+}
+
+fn check_picture(vector: &Vector, mut requests: Vec<(ShaftPictureOrder, Picture)>) {
+    if let Some(draw) = vector.overlay {
+        requests.push((ShaftPictureOrder::Overlay, draw));
     }
     let contributions = requests
         .into_iter()
-        .map(|request| ShaftContribution::<Picture>::Sprite {
-            order: request.order,
-            draw: picture(request),
-        });
+        .map(|(order, draw)| ShaftContribution::<Picture>::Sprite { order, draw });
     let body = vector.samus.map(|draw| ShaftContribution::Sprite {
         order: ShaftPictureOrder::Body(BodyChoice::Ordinary),
         draw,
@@ -376,15 +529,18 @@ pub fn station_slot(ordinal: usize) -> Option<actors::slots::Slot> {
 #[test]
 fn overlay_visit_survives_scrolling_without_rechecking_the_picture_window() {
     let centre = point([u16::MAX, 0]);
-    let shown = (ShaftActor::Overlay { centre, radius: 1 }, FigureId(7));
+    let shown = OverlayFigure {
+        anchor: pixels([centre.x, centre.y]),
+        figure: FigureId(7),
+    };
     let mut clock = ActorClock { count: 1, shake: 2 };
     clock.advance(Participation::Ran);
     let pre_scroll = PreScrollView(point([0, 0]));
-    let visit = ActorDrawVisit::schedule(Participation::Ran, Some(shown), pre_scroll);
+    let visit = ActorDrawVisit::schedule(Participation::Ran, Some(shown), 1, pre_scroll);
     assert_eq!(clock, ActorClock { count: 2, shake: 2 });
 
     let mut restored = clock;
-    let request = visit.and_then(|visit| visit.draw(&mut restored, DrawView(point([399, 0]))));
+    let request = visit.map(|visit| visit.draw(&mut restored, DrawView(point([399, 0]))));
     assert_eq!(
         request,
         Some(FigureRequest {
@@ -423,11 +579,14 @@ pub fn run(vector: &Vector) {
     }
     let mut requests = actor_requests(vector);
     if let Some(view) = vector.draw_view {
-        requests.extend(pool.pictures(
-            DrawView(point(view)),
-            displacement(vector.effect_shake.unwrap_or_default()),
-            &clips,
-        ));
+        requests.extend(
+            pool.pictures(
+                DrawView(point(view)),
+                displacement(vector.effect_shake.unwrap_or_default()),
+                &clips,
+            )
+            .map(|request| (request.order, picture(request))),
+        );
     }
     check_picture(vector, requests);
 }

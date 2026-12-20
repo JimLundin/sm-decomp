@@ -1,7 +1,12 @@
+pub mod elevator_pad_program;
 pub mod fade;
 pub mod figure_vectors;
 pub mod picture;
 pub mod population;
+pub mod ridley_baby_program;
+pub mod ridley_picture_program;
 pub mod shaft;
+pub mod shaft_overlay_program;
 pub mod source;
+pub mod steam_program;
 pub mod warning;

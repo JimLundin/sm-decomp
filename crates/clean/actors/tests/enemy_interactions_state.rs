@@ -1,9 +1,10 @@
 use actors::clock::{ActorClock, Participation};
 use actors::effect::{ActiveEffect, Burst, BurstKind, EffectClip, EffectClips, EffectSlots};
+use actors::shaft::ActorDrawVisit;
+use actors::shaft::overlay::OverlayFigure;
 use actors::shaft::picture::{
     Displacement, DrawView, FigureId, FigureRequest, PreScrollView, RoomPoint, ScreenPoint,
 };
-use actors::shaft::{ActorDrawVisit, ShaftActor};
 use enum_map::enum_map;
 use serde::{Deserialize, Serialize};
 use types::program::{At, Cursor, Frames, StepIndex, Times, clip};
@@ -25,10 +26,17 @@ fn restored_clock_advances_and_spends_shake() -> Result<(), Box<dyn std::error::
     clock.advance(Participation::Ran);
     let picture = ActorDrawVisit::schedule(
         Participation::Ran,
-        Some((ShaftActor::Overlay { centre, radius: 0 }, FigureId(1))),
+        Some(OverlayFigure {
+            anchor: types::Pair {
+                x: core::num::Wrapping(centre.x),
+                y: core::num::Wrapping(centre.y),
+            },
+            figure: FigureId(1),
+        }),
+        0,
         PreScrollView(centre),
     )
-    .and_then(|visit| visit.draw(&mut clock, DrawView(centre)));
+    .map(|visit| visit.draw(&mut clock, DrawView(centre)));
     assert_eq!(
         picture.map(|request| request.origin),
         Some(ScreenPoint { x: -1, y: 0 })

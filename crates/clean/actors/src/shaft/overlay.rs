@@ -1,18 +1,40 @@
 use core::num::Wrapping;
 
 use serde::{Deserialize, Serialize};
+use types::program::clip::{self, Clip};
+use types::program::{At, Cursor, Frames, Program, Step, StepIndex};
 use types::{Pair, Px, bounded_end_steps, bounded_quantity};
 
 use crate::clock::{ActorClock, Participation};
 use crate::population::rules::Rules;
 use crate::population::stage::{DoorColours, DoorOwner, Stage};
 use crate::shaft::lights::{Lights, LightsInputs};
+use crate::shaft::look::FigureId;
 
 const SMOKE_LIMIT: u16 = 16_384;
 const EXPLOSION_QUEUE_LIMIT: u8 = 6;
 
 const RUMBLE_LENGTH: u16 = 48;
 const TURNS_BETWEEN_BURSTS: u16 = 4;
+const SHOW_ROW: StepIndex = StepIndex(0);
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct OverlayProgram(Program<Clip<FigureId>>);
+
+impl OverlayProgram {
+    #[must_use]
+    pub fn new(figure: FigureId, hold: Frames) -> Self {
+        Self(Program(vec![
+            clip::show(figure, hold),
+            Step::Goto(SHOW_ROW),
+        ]))
+    }
+
+    #[must_use]
+    pub const fn rows(&self) -> &Program<Clip<FigureId>> {
+        &self.0
+    }
+}
 
 bounded_quantity! {
     pub struct RumbleTurns(Bounded<u8, 0, RUMBLE_LENGTH>) as u8;
@@ -64,6 +86,45 @@ pub struct ShaftOverlay {
     pub clock: ActorClock,
     pub anchor: Pair<Px>,
     pub phase: ShaftOverlayPhase,
+    pub picture: Option<Cursor>,
+}
+
+impl ShaftOverlay {
+    #[must_use]
+    pub fn admitted_by(&self, program: &OverlayProgram) -> bool {
+        let Some(cursor) = self.picture else {
+            return self.phase == ShaftOverlayPhase::Hidden;
+        };
+        if self.phase == ShaftOverlayPhase::Hidden || !clip::admits(cursor, program.rows()) {
+            return false;
+        }
+        match cursor.at {
+            At::Before(_) => {
+                self.phase == ShaftOverlayPhase::Opening && self.clock == ActorClock::PLACED
+            }
+            At::On(_) => true,
+        }
+    }
+
+    #[must_use]
+    pub fn figure(self, program: &OverlayProgram) -> Option<OverlayFigure> {
+        if !self.admitted_by(program) {
+            return None;
+        }
+        Some(OverlayFigure {
+            figure: *program.rows().showing(self.picture?)?,
+            anchor: self.anchor,
+        })
+    }
+
+    fn advance_picture(&mut self, program: &OverlayProgram) {
+        self.picture = match self.phase {
+            ShaftOverlayPhase::Hidden => None,
+            ShaftOverlayPhase::Opening | ShaftOverlayPhase::Rumbling { .. } => self
+                .picture
+                .and_then(|cursor| clip::run(cursor, program.rows()).after),
+        };
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -83,6 +144,7 @@ pub const fn place_shaft_overlay(stage: Stage, anchor: Pair<Px>) -> OverlayPlace
             clock: ActorClock::PLACED,
             anchor,
             phase: ShaftOverlayPhase::Opening,
+            picture: Some(clip::START),
         },
         upload: OverlaySpriteUpload,
         door_colours: DoorColours {
@@ -109,18 +171,17 @@ pub struct RumbleBurst {
 pub struct StartShaftRotation;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OverlayFigure {
+    pub figure: FigureId,
+    pub anchor: Pair<Px>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OverlayTurn {
-    pub figure: Option<Pair<Px>>,
+    pub figure: Option<OverlayFigure>,
     pub lights: Option<Lights>,
     pub burst: Option<RumbleBurst>,
     pub start_rotation: Option<StartShaftRotation>,
-}
-
-const fn figure_after_turn(overlay: ShaftOverlay) -> Option<Pair<Px>> {
-    match overlay.phase {
-        ShaftOverlayPhase::Opening | ShaftOverlayPhase::Rumbling { .. } => Some(overlay.anchor),
-        ShaftOverlayPhase::Hidden => None,
-    }
 }
 
 const fn rumble_starts() -> ShaftOverlayPhase {
@@ -135,7 +196,7 @@ pub fn turn_shaft_overlay(
     overlay: &mut ShaftOverlay,
     lights: LightsInputs,
     draw_random: impl FnOnce() -> u16,
-    rules: &Rules,
+    (program, rules): (&OverlayProgram, &Rules),
 ) -> OverlayTurn {
     overlay.clock.advance(Participation::Ran);
     let mut out = OverlayTurn {
@@ -185,7 +246,8 @@ pub fn turn_shaft_overlay(
             ShaftOverlayPhase::Hidden
         }
     };
-    out.figure = figure_after_turn(*overlay);
+    overlay.advance_picture(program);
+    out.figure = overlay.figure(program);
     out
 }
 

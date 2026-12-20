@@ -1,5 +1,6 @@
 use core::num::Wrapping;
 
+use actors::clock::ActorClock;
 use actors::passage_fade::FadeSteps;
 use actors::population::contact::Her;
 use actors::population::rules::Rules;
@@ -7,23 +8,26 @@ use actors::population::stage::{ColourSet, DoorOwner, Stage};
 use actors::shaft::lights::LightsInputs;
 use actors::shaft::look::AlternatingLook;
 use actors::shaft::overlay::{
-    BurstPoint, BurstWait, RumbleParticle, RumbleTurns, ShaftOverlay, ShaftOverlayPhase,
-    StartShaftRotation, place_shaft_overlay, turn_shaft_overlay,
+    BurstPoint, BurstWait, OverlayProgram, RumbleParticle, RumbleTurns, ShaftOverlay,
+    ShaftOverlayPhase, StartShaftRotation, place_shaft_overlay, turn_shaft_overlay,
 };
+use actors::shaft::picture::FigureId;
 use actors::shaft::rotation::{
     EarlierShaftPose, ElevatorAnimation, ElevatorLock, ShaftPlacement, ShaftRotation,
     ShaftRotationMode, TiltDirection, TiltSample, TiltTrack, elevator_reached, turn_shaft_rotation,
 };
-use actors::vent::puff::{Puff, PuffFigure, VentFacing};
+use actors::vent::puff::VentFacing;
 use actors::vent::{
     FirstPuffWait, MountedVent, MountedVentParticipation, Vent, VentDrawOffset, VentPhase, VentTurn,
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use types::ceres_shaft::ShaftView;
+use types::program::clip;
+use types::program::{At, Cursor, Frames, StepIndex};
 use types::{Facing, Hit, Pair, PushFrames, Px, Side, VerticalSpeed};
 
 use super::source::Source;
-use crate::vent_fixture::vent_figures;
+use crate::vent_fixture::vent_content;
 
 use crate::flag::RecordedFlag;
 
@@ -61,7 +65,7 @@ fn shaft_turn_publishes_after_vent_and_locks_only_in_play() {
         facing: Facing::Left,
         earlier_pose: EarlierShaftPose::Other,
     };
-    vent.run((anchor, rotation.view), None, (&vent_figures(), &rules));
+    vent.run((anchor, rotation.view), None, (&vent_content(), &rules));
     let turn = actors::shaft::rotation::turn_shaft(
         &mut rotation,
         Some(StartShaftRotation),
@@ -75,7 +79,7 @@ fn shaft_turn_publishes_after_vent_and_locks_only_in_play() {
         ElevatorAnimation::StartStanding
     );
 
-    vent.run((anchor, turn.view), None, (&vent_figures(), &rules));
+    vent.run((anchor, turn.view), None, (&vent_content(), &rules));
     let during_scene = actors::shaft::rotation::turn_shaft(&mut rotation, None, track, None);
     assert_eq!(vent.offset, VentDrawOffset(Pair { x: 0, y: 1 }));
     assert_eq!(during_scene.view.matrix, [256, 0, 0, 256]);
@@ -206,12 +210,17 @@ impl OverlayVector {
         assert_eq!(
             overlay,
             ShaftOverlay {
-                clock: actors::clock::ActorClock {
+                clock: ActorClock {
                     count: u16::from(!self.input.place.is_set()),
                     shake: 0
                 },
                 anchor,
-                phase: self.after.phase()
+                phase: self.after.phase(),
+                picture: match (self.input.place.is_set(), self.after.phase()) {
+                    (true, _) => Some(clip::START),
+                    (false, ShaftOverlayPhase::Hidden) => None,
+                    (false, _) => Some(reference_show()),
+                },
             },
             "{}: overlay state",
             self.id
@@ -238,13 +247,23 @@ impl OverlayVector {
     }
 
     fn turn(&self, anchor: Pair<Px>) -> (ShaftOverlay, OverlayOutput) {
+        let phase = self.before.as_ref().unwrap().phase();
+        let picture = match phase {
+            ShaftOverlayPhase::Hidden => None,
+            ShaftOverlayPhase::Opening | ShaftOverlayPhase::Rumbling { .. } => {
+                Some(reference_show())
+            }
+        };
+        let program = reference_overlay_program();
         let saved = ShaftOverlay {
-            clock: actors::clock::ActorClock::PLACED,
+            clock: ActorClock::PLACED,
             anchor,
-            phase: self.before.as_ref().unwrap().phase(),
+            phase,
+            picture,
         };
         let mut overlay = restore(&saved);
         assert_eq!(overlay, saved);
+        assert!(overlay.admitted_by(&program));
         let mut random = self.input.drawn_random;
         let turn = turn_shaft_overlay(
             &mut overlay,
@@ -254,11 +273,11 @@ impl OverlayVector {
                 fade_steps_taken: FadeSteps::new(self.input.fade_steps.unwrap_or(0)).unwrap(),
             },
             || random.take().expect("only a due burst may draw"),
-            &Rules::default(),
+            (&program, &Rules::default()),
         );
         assert!(random.is_none(), "{}: expected a random draw", self.id);
         if let Some(figure) = turn.figure {
-            assert_eq!(figure, anchor, "{}: figure anchor", self.id);
+            assert_eq!(figure.anchor, anchor, "{}: figure anchor", self.id);
         }
         (
             overlay,
@@ -285,6 +304,18 @@ impl OverlayVector {
                 ..OverlayOutput::default()
             },
         )
+    }
+}
+
+pub(super) fn reference_overlay_program() -> OverlayProgram {
+    OverlayProgram::new(FigureId(0), Frames::ONE)
+}
+
+const fn reference_show() -> Cursor {
+    Cursor {
+        at: At::On(StepIndex(0)),
+        hold: Frames::ONE,
+        counter: None,
     }
 }
 
@@ -502,7 +533,7 @@ impl ProjectionVector {
         } else {
             point([1000, 1000])
         };
-        let participation = vent.run((camera, view), None, (&vent_figures(), &Rules::default()));
+        let participation = vent.run((camera, view), None, (&vent_content(), &Rules::default()));
         let expected = if ran.is_set() {
             MountedVentParticipation::Ran { touch: None }
         } else {
@@ -583,11 +614,14 @@ impl MountedVentInput {
                     "only an offered turn specifies a mount, camera, phase and remaining count"
                 ),
             };
+        let content = vent_content();
         let phase = match phase {
             MountedVentPhase::Placed => VentPhase::Placed(FirstPuffWait::new(remaining).unwrap()),
-            MountedVentPhase::Puffing => {
-                VentPhase::Puffing(Puff::new(PuffFigure::FIRST, remaining).unwrap())
-            }
+            MountedVentPhase::Puffing => VentPhase::Playing(
+                content.programs[VentFacing::Left]
+                    .puff_cursor(1, Frames::new(u16::from(remaining)).unwrap())
+                    .unwrap(),
+            ),
         };
         let mut vent = MountedVent::new(Vent {
             facing: VentFacing::Left,
@@ -597,14 +631,14 @@ impl MountedVentInput {
         let turn = vent.run(
             (camera, identity_view(mount)),
             None,
-            (&vent_figures(), &Rules::default()),
+            (&content, &Rules::default()),
         );
         MountedVentAfter {
             participation: Some(match turn {
                 MountedVentParticipation::Ran { .. } => ParticipationRow::Ran,
                 MountedVentParticipation::Skipped => ParticipationRow::Skipped,
             }),
-            shown: Some(vent.vent.shown()),
+            shown: Some(vent.vent.shown(&content.programs)),
             touch: Some(VentTurn::Mounted(turn).touch().is_some()),
         }
     }
@@ -637,7 +671,7 @@ fn mounted_vent_keeps_touch_at_its_mount_even_when_hidden_and_projected() {
     let participation = vent.run(
         (position, view),
         Some(&her),
-        (&vent_figures(), &Rules::default()),
+        (&vent_content(), &Rules::default()),
     );
     assert_eq!(
         participation,
@@ -648,6 +682,6 @@ fn mounted_vent_keeps_touch_at_its_mount_even_when_hidden_and_projected() {
             }),
         }
     );
-    assert!(!vent.vent.shown());
+    assert!(!vent.vent.shown(&vent_content().programs));
     assert_eq!(vent.offset, VentDrawOffset(Pair { x: -50, y: -45 }));
 }

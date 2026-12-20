@@ -2,11 +2,11 @@ use enum_map::EnumMap;
 use render::{ColourOwner, SeenColours};
 use shared_random::{RandomSequence, advance_random};
 use sound::MusicRequest;
-use types::{Pair, Px, Side};
+use types::{Pair, Px};
 
 use crate::bosses::ridley::{CeresRidley, RidleyPlacing};
 use crate::colour::{ColourRun, PaletteOwners};
-use crate::door::{CeresDoor, DoorKind};
+use crate::door::{CeresDoor, DoorProgram, DoorVariant};
 use crate::population::exchange::{ActorFamily, Population, PopulationEntry, PopulationReply};
 use crate::population::roster::{
     HeadActor, RoomActor, StationActor, StationActors, StationProgress,
@@ -55,6 +55,7 @@ pub fn answer_population(
     population: &Population,
     station: StationProgress,
     sets: &PopulationColourSets,
+    door_program: &DoorProgram,
 ) -> Option<(PopulationPlacement, PopulationReply)> {
     let mut placing = Placing {
         station,
@@ -69,7 +70,7 @@ pub fn answer_population(
         music: Vec::new(),
     };
     for &entry in &population.entries {
-        placing.place(entry, sets)?;
+        placing.place(entry, sets, door_program)?;
     }
     let placement = PopulationPlacement {
         actors: StationActors::new(placing.roster).ok()?,
@@ -87,14 +88,18 @@ pub fn answer_population(
 }
 
 impl Placing {
-    fn place(&mut self, entry: PopulationEntry, sets: &PopulationColourSets) -> Option<()> {
+    fn place(
+        &mut self,
+        entry: PopulationEntry,
+        sets: &PopulationColourSets,
+        door_program: &DoorProgram,
+    ) -> Option<()> {
         let PopulationEntry { family, place } = entry;
-        let door = |kind, facing| CeresDoor::place(kind, facing, place, self.station.stage);
-        let placement = match family {
-            ActorFamily::Door(facing) => door(DoorKind::Door, facing),
-            ActorFamily::RidleyDoor => door(DoorKind::RidleyDoor, Side::Right),
-            ActorFamily::ShaftDoor => door(DoorKind::ShaftDoor, Side::Left),
-            ActorFamily::GetawayWall(side) => door(DoorKind::GetawayWall, side),
+        let variant = match family {
+            ActorFamily::Door(facing) => DoorVariant::ordinary(facing),
+            ActorFamily::RidleyDoor => DoorVariant::RidleyDoor,
+            ActorFamily::ShaftDoor => DoorVariant::ShaftDoor,
+            ActorFamily::GetawayWall(side) => DoorVariant::wall(side),
             ActorFamily::ShaftOverlay => {
                 self.shaft(place, sets);
                 return Some(());
@@ -106,6 +111,7 @@ impl Placing {
             }
             ActorFamily::Shutter | ActorFamily::Other { .. } => return Some(()),
         };
+        let placement = CeresDoor::place(variant, place, self.station.stage, door_program);
         self.roster
             .push(StationActor::Room(RoomActor::Door(placement.door)));
         self.lay_door_colours(placement.colours, sets);

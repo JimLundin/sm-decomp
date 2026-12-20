@@ -8,14 +8,16 @@ use crate::bosses::ridley::colours::RidleyColours;
 use crate::bosses::ridley::flyby::{FlybyColourUpdate, QuakeRequest};
 use crate::bosses::ridley::getaway::progress::OutOfTheWay;
 use crate::bosses::ridley::outcome::{CeresDefeat, RidleyOutcome};
+use crate::bosses::ridley::waking::RidleyContent;
 use crate::colour::ColourRun;
-use crate::door::{CeresDoor, OpeningSound, Run};
+use crate::door::{CeresDoor, DoorProgram, OpeningSound, Run};
 use crate::population::inputs::Inputs;
 use crate::population::rules::Rules;
 use crate::population::stage::{DoorColours, ShakeStart, Stage};
-use crate::shaft::overlay::{OverlayTurn, ShaftOverlay};
+use crate::shaft::overlay::{OverlayProgram, OverlayTurn, ShaftOverlay};
 use crate::shaft::rotation::ShaftRotation;
 use crate::slots::{self, Placement, Slot, Slots, TurnOrder, Turned};
+use crate::vent::program::VentPrograms;
 use crate::vent::{MountedVent, Vent, VentTurn};
 use crate::warning::state::WarningState;
 
@@ -266,8 +268,8 @@ impl ActorsFrame {
         &self,
         (at, actor): (Slot, &mut StationActor),
         start: &FrameStart,
-        (rules, turn_actor): (
-            &Rules,
+        ((rules, door_program), turn_actor): (
+            (&Rules, &DoorProgram),
             &mut impl FnMut(Slot, &mut StationActor, u16, Option<FrameHit>) -> Option<ActorTurn>,
         ),
     ) -> Option<ActorTurn> {
@@ -275,7 +277,7 @@ impl ActorsFrame {
             return turn_actor(at, actor, self.random, self.hit);
         };
         let inputs = self.door_inputs(start);
-        let run = door.run(&inputs, rules);
+        let run = door.run(&inputs, rules, door_program)?;
         *door = run.door;
         Some(ActorTurn {
             shake: run.shake,
@@ -323,11 +325,15 @@ impl ActorsFrame {
 }
 
 #[must_use]
-pub fn blocking<'a>(doors: impl IntoIterator<Item = &'a CeresDoor>, rules: &Rules) -> Vec<Hitbox> {
+pub fn blocking<'a>(
+    doors: impl IntoIterator<Item = &'a CeresDoor>,
+    rules: &Rules,
+    program: &DoorProgram,
+) -> Vec<Hitbox> {
     doors
         .into_iter()
         .copied()
-        .filter_map(|door| door.blocking(rules))
+        .filter_map(|door| door.blocking(rules, program))
         .collect()
 }
 
@@ -550,17 +556,44 @@ impl StationActors {
     }
 
     #[must_use]
-    pub fn blocking(&self, rules: &Rules) -> Vec<Hitbox> {
-        blocking(self.doors(), rules)
+    pub fn blocking(&self, rules: &Rules, program: &DoorProgram) -> Vec<Hitbox> {
+        blocking(self.doors(), rules, program)
+    }
+
+    #[must_use]
+    pub fn doors_admitted(&self, program: &DoorProgram) -> bool {
+        self.doors()
+            .all(|door| program.admits(door.variant, door.cursor))
+    }
+
+    #[must_use]
+    pub fn vents_admitted(&self, programs: &VentPrograms) -> bool {
+        self.vents().all(|vent| vent.restore(programs).is_some())
+    }
+
+    #[must_use]
+    pub fn overlay_admitted(&self, program: &OverlayProgram) -> bool {
+        let Some(overlay) = self.overlay() else {
+            return true;
+        };
+        overlay.admitted_by(program)
+    }
+
+    #[must_use]
+    pub fn ridley_picture_admitted(&self, content: &RidleyContent) -> bool {
+        let Some(ridley) = self.last_ridley() else {
+            return true;
+        };
+        ridley.restore(content).is_some()
     }
 
     pub fn take_turns_with(
         &self,
         start: &FrameStart,
-        rules: &Rules,
+        door_rules: (&Rules, &DoorProgram),
         mut turn_actor: impl FnMut(Slot, &StationActor, u16) -> Option<ActorTurn>,
     ) -> Option<(Self, ActorsFrame)> {
-        self.take_turns(start, rules, |at, actor, random, _| {
+        self.take_turns(start, door_rules, |at, actor, random, _| {
             turn_actor(at, actor, random)
         })
     }
@@ -568,7 +601,7 @@ impl StationActors {
     pub(super) fn take_turns(
         &self,
         start: &FrameStart,
-        rules: &Rules,
+        door_rules: (&Rules, &DoorProgram),
         mut turn_actor: impl FnMut(Slot, &mut StationActor, u16, Option<FrameHit>) -> Option<ActorTurn>,
     ) -> Option<(Self, ActorsFrame)> {
         let mut candidate = self.clone();
@@ -578,7 +611,7 @@ impl StationActors {
             turns: Vec::new(),
             shake: None,
             hit: None,
-            blocking: self.blocking(rules),
+            blocking: self.blocking(door_rules.0, door_rules.1),
             goal: None,
             flyby: None,
             progress: start.progress,
@@ -587,7 +620,7 @@ impl StationActors {
         let mut complete = Some(());
         candidate.slots.take_turns(|at, mut actor| {
             let turn = complete
-                .and_then(|()| frame.offer((at, &mut actor), start, (rules, &mut turn_actor)));
+                .and_then(|()| frame.offer((at, &mut actor), start, (door_rules, &mut turn_actor)));
             complete = turn.as_ref().map(|_| ());
             let arrivals = turn.and_then(|turn| frame.fold(turn, start.presence, &mut free));
             Turned {

@@ -1,37 +1,28 @@
 pub mod figure;
 pub(crate) mod kind;
 pub mod phase;
+mod program;
 
 use collision::DoorContact;
 use serde::{Deserialize, Serialize};
+use types::program::{self as steps, At, Cursor, Frames};
 use types::{Hitbox, Pair, Px, Side};
 
-use crate::bosses::ridley::outcome::RidleyOutcome;
-use crate::door::figure::{Figure, figures};
-use crate::door::phase::{Phase, Quarter, Wait};
+use crate::door::figure::Figure;
+use crate::door::program::DoorTurn;
 use crate::population::inputs::Inputs;
 use crate::population::rules::Rules;
 use crate::population::stage::{
     DoorColours, DoorOwner, ShakeLayers, ShakeMotion, ShakeStart, Stage,
 };
 
-pub use kind::{DoorKind, REFERENCE_DOOR_RADIUS};
-
-const PAUSE_FRAMES: u16 = 2;
-const PAUSE: Wait = Wait::new(PAUSE_FRAMES).expect("the pause is 2 frames, not 0");
-const LOCK_LOOK_FRAMES: u16 = 2;
-const LOCK_LOOK: Wait = Wait::new(LOCK_LOOK_FRAMES).expect("the lock's look is 2 frames, not 0");
+pub use kind::{DoorKind, DoorVariant, REFERENCE_DOOR_RADIUS};
+pub use program::{
+    DoorChoice, DoorCondition, DoorFamily, DoorHold, DoorProgram, DoorShow, OpeningSound,
+    Presentation, RidleyDraw, Solidity, Visibility,
+};
 
 impl DoorKind {
-    const fn first_phase(self, stage: Stage, rules: &Rules) -> Phase {
-        match self {
-            Self::ShaftDoor if stage.ridley_has_fled() => Phase::Wall { wait: Wait::ONE },
-            Self::Door | Self::ShaftDoor => Phase::Starting { wait: rules.poll },
-            Self::RidleyDoor => Phase::Lingering { wait: PAUSE },
-            Self::GetawayWall => getaway_wall(stage),
-        }
-    }
-
     const fn shake_layers(self) -> Option<ShakeLayers> {
         match self {
             Self::Door | Self::ShaftDoor => Some(ShakeLayers::Whole),
@@ -49,32 +40,18 @@ impl DoorKind {
     }
 }
 
-const fn getaway_wall(stage: Stage) -> Phase {
-    match stage {
-        Stage::Getaway => Phase::Standing { wait: Wait::ONE },
-        Stage::Calm | Stage::Escape => Phase::Unseen { wait: Wait::ONE },
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct CeresDoor {
-    pub kind: DoorKind,
-    pub facing: Side,
+    pub variant: DoorVariant,
     pub position: Pair<Px>,
-    pub phase: Phase,
+    pub cursor: Cursor,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Placement {
     pub door: CeresDoor,
     pub colours: DoorColours,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct OpeningSound;
-
-impl OpeningSound {
-    pub const QUEUE_LIMIT: u8 = 6;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -86,17 +63,20 @@ pub struct Run {
 
 impl CeresDoor {
     #[must_use]
-    pub const fn place(
-        kind: DoorKind,
-        facing: Side,
+    pub fn place(
+        variant: DoorVariant,
         position: Pair<Px>,
         stage: Stage,
+        program: &DoorProgram,
     ) -> Placement {
         let door = Self {
-            kind,
-            facing,
+            variant,
             position,
-            phase: Phase::Placed { wait: Wait::ONE },
+            cursor: Cursor {
+                at: At::Before(program.entry(variant)),
+                hold: Frames::ONE,
+                counter: None,
+            },
         };
         Placement {
             door,
@@ -105,149 +85,103 @@ impl CeresDoor {
     }
 
     #[must_use]
+    pub const fn kind(self) -> DoorKind {
+        self.variant.kind()
+    }
+
+    #[must_use]
+    pub const fn facing(self) -> Side {
+        self.variant.facing()
+    }
+
+    #[must_use]
     pub const fn colours(self, stage: Stage) -> DoorColours {
         DoorColours {
             colours: stage.door_colours(),
-            over: self.kind.colours_over(stage),
+            over: self.kind().colours_over(stage),
         }
     }
 
     #[must_use]
-    pub fn run(self, inputs: &Inputs, rules: &Rules) -> Run {
-        let counted = self.phase.counted_down();
-        let phase = self.count_or_step(counted, inputs, rules);
-        let sound = if counted.is_none()
-            && matches!(
-                phase,
-                Phase::Opening {
-                    quarter: Quarter::First,
-                    ..
-                }
-            ) {
-            Some(OpeningSound)
-        } else {
-            None
-        };
-        Run {
-            door: Self { phase, ..self },
+    pub fn run(self, inputs: &Inputs, rules: &Rules, program: &DoorProgram) -> Option<Run> {
+        if !program.admits(self.variant, self.cursor) {
+            return None;
+        }
+        let ran = steps::run(
+            self.cursor,
+            program.rows(),
+            &mut DoorTurn {
+                position: self.position,
+                inputs,
+                rules,
+            },
+        );
+        let cursor = ran
+            .after
+            .filter(|&cursor| program.admits(self.variant, cursor))?;
+        let sound = ran.handed.iter().find_map(|event| match event {
+            steps::Event::Signal(sound) => Some(**sound),
+            steps::Event::Show { .. } | steps::Event::Spawn(_) => None,
+        });
+        Some(Run {
+            door: Self { cursor, ..self },
             sound,
-            shake: self.kind.shake_layers().and_then(|layers| {
+            shake: self.kind().shake_layers().and_then(|layers| {
                 inputs.escape_shake(rules).map(|shake| ShakeStart {
                     shake,
                     layers,
                     motion: ShakeMotion::Diagonal,
                 })
             }),
-        }
+        })
     }
 
-    const fn count_or_step(self, counted: Option<Phase>, inputs: &Inputs, rules: &Rules) -> Phase {
-        let Some(phase) = counted else {
-            return self.step(inputs, rules);
-        };
-        phase
+    #[must_use]
+    pub fn presentation(self, program: &DoorProgram) -> Option<&Presentation> {
+        program.presentation(self.variant, self.cursor)
     }
 
-    const fn step(self, inputs: &Inputs, rules: &Rules) -> Phase {
-        let near = inputs.she_is_near(self.position, rules.reach);
-        match (self.phase, near) {
-            (Phase::Placed { .. }, _) => self.kind.first_phase(inputs.stage, rules),
-            (Phase::Starting { .. } | Phase::Open { .. }, true) => Phase::Open { wait: rules.poll },
-            (Phase::Starting { .. } | Phase::Closed { .. }, false) => {
-                Phase::Closed { wait: rules.poll }
-            }
-            (Phase::Closed { .. }, true) => Phase::Opening {
-                quarter: Quarter::First,
-                wait: rules.hold,
-            },
-            (Phase::Open { .. }, false) => Phase::Closing {
-                quarter: Quarter::First,
-                wait: rules.hold,
-            },
-            (Phase::Opening { quarter, .. }, _) => next_opening(quarter, rules),
-            (Phase::Closing { quarter, .. }, _) => next_closing(quarter, rules),
-            (Phase::Wall { .. }, _) => Phase::Wall { wait: Wait::ONE },
-            (Phase::Lingering { .. }, _) => Phase::Slamming {
-                quarter: Quarter::First,
-                wait: rules.slam,
-            },
-            (Phase::Slamming { quarter, .. }, _) => next_slamming(quarter, rules),
-            (Phase::Locked { .. }, _) if matches!(inputs.ridley, RidleyOutcome::Defeated) => {
-                Phase::Closed { wait: rules.poll }
-            }
-            (Phase::Locked { .. } | Phase::Slammed { .. }, _) => Phase::Locked { wait: LOCK_LOOK },
-            (Phase::Standing { .. } | Phase::Unseen { .. }, _) => getaway_wall(inputs.stage),
+    #[must_use]
+    pub fn position_beside_ridley(self, program: &DoorProgram) -> Option<Pair<Px>> {
+        match self.presentation(program)?.ridley_draw {
+            RidleyDraw::WithRidley => Some(self.position),
+            RidleyDraw::Separate => None,
         }
     }
 
     #[must_use]
-    pub const fn position_beside_ridley(self) -> Option<Pair<Px>> {
-        if self.phase.drawn_with_ridley() {
-            Some(self.position)
-        } else {
-            None
-        }
+    pub fn figure(self, program: &DoorProgram) -> Option<Figure> {
+        self.presentation(program)?.figure
     }
 
     #[must_use]
-    pub const fn figure(self) -> Option<Figure> {
-        figures(self.phase).for_door(self.facing)
-    }
-
-    #[must_use]
-    pub fn shot_contact(self, rules: &Rules) -> DoorContact {
-        let Some(hitbox) = self.contact_box(rules) else {
-            return DoorContact::Passable;
-        };
-        DoorContact::Box(hitbox)
-    }
-
-    #[must_use]
-    pub fn blocking(self, rules: &Rules) -> Option<Hitbox> {
-        if matches!(self.kind, DoorKind::GetawayWall) {
+    pub fn shot_contact(self, rules: &Rules, program: &DoorProgram) -> Option<DoorContact> {
+        if !matches!(self.kind(), DoorKind::Door | DoorKind::ShaftDoor) {
             return None;
         }
-        self.contact_box(rules)
+        let show = self.presentation(program)?;
+        Some(match (show.solidity, show.figure) {
+            (Solidity::Passable, _) => DoorContact::Passable,
+            (Solidity::Solid, None) => DoorContact::WithoutFigure,
+            (Solidity::Solid, Some(_)) => DoorContact::Box(self.hitbox(rules)),
+        })
     }
 
-    fn contact_box(self, rules: &Rules) -> Option<Hitbox> {
-        if self.phase.solid() {
-            Some(Hitbox {
-                centre: self.position,
-                radius: rules.door_radii[self.kind],
-            })
-        } else {
-            None
+    #[must_use]
+    pub fn blocking(self, rules: &Rules, program: &DoorProgram) -> Option<Hitbox> {
+        if self.kind() == DoorKind::GetawayWall {
+            return None;
+        }
+        match self.presentation(program)?.solidity {
+            Solidity::Solid => Some(self.hitbox(rules)),
+            Solidity::Passable => None,
         }
     }
-}
 
-const fn next_opening(quarter: Quarter, rules: &Rules) -> Phase {
-    let Some(quarter) = quarter.next() else {
-        return Phase::Open { wait: rules.poll };
-    };
-    Phase::Opening {
-        quarter,
-        wait: rules.hold,
-    }
-}
-
-const fn next_closing(quarter: Quarter, rules: &Rules) -> Phase {
-    let Some(quarter) = quarter.next() else {
-        return Phase::Closed { wait: rules.poll };
-    };
-    Phase::Closing {
-        quarter,
-        wait: rules.hold,
-    }
-}
-
-const fn next_slamming(quarter: Quarter, rules: &Rules) -> Phase {
-    let Some(quarter) = quarter.next() else {
-        return Phase::Slammed { wait: Wait::ONE };
-    };
-    Phase::Slamming {
-        quarter,
-        wait: rules.slam,
+    fn hitbox(self, rules: &Rules) -> Hitbox {
+        Hitbox {
+            centre: self.position,
+            radius: rules.door_radii[self.kind()],
+        }
     }
 }

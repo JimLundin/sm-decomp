@@ -88,7 +88,8 @@ impl HoverRuns {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Fight {
     pub her_energy: u16,
     pub hits_taken: u16,

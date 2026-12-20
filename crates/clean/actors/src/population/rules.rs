@@ -2,19 +2,15 @@ use core::num;
 use core::num::Wrapping;
 
 use enum_map::{EnumMap, enum_map};
+use types::program::Frames;
 use types::{Px, Radius};
 
 use crate::bosses::ridley::wait::WakeWait;
 use crate::door::kind::{DoorKind, REFERENCE_DOOR_RADIUS};
-use crate::door::phase::Wait;
 use crate::population::stage::Shake;
 use crate::shaft::pad::wait::PadWait;
 
 const REACH: u16 = 48;
-const POLL_FRAMES: u16 = 2;
-const POLL: Wait = Wait::new(POLL_FRAMES).expect("the poll is 2 frames, not 0");
-const HOLD_FRAMES: u16 = 5;
-const HOLD: Wait = Wait::new(HOLD_FRAMES).expect("the hold is 5 frames, not 0");
 const STRONG_BELOW: u16 = 128;
 const SMALL: Shake = Shake {
     strength: 1,
@@ -30,8 +26,6 @@ const FLOOR: Px = Wrapping(72);
 const RHYTHM_FRAMES: u16 = 8;
 const RHYTHM: num::NonZeroU16 =
     num::NonZeroU16::new(RHYTHM_FRAMES).expect("the rhythm is 8 frames, not 0");
-const SLAM_FRAMES: u16 = 2;
-const SLAM: Wait = Wait::new(SLAM_FRAMES).expect("the slam's hold is 2 frames, not 0");
 const WAKE_FRAMES: u16 = 512;
 const WAKE: WakeWait = WakeWait::new(WAKE_FRAMES).expect("the wait is 512, from 1 to 32,768");
 const PACE_RUNS: u8 = 2;
@@ -45,15 +39,15 @@ const STEAM_REST: num::NonZeroU8 =
 pub struct Rules {
     pub reach: u16,
     pub door_radii: EnumMap<DoorKind, Radius>,
-    pub poll: Wait,
-    pub hold: Wait,
+    pub poll: Option<Frames>,
+    pub hold: Option<Frames>,
     pub strong_below: u16,
     pub small: Shake,
     pub strong: Shake,
     pub pad_wait: PadWait,
     pub floor: Px,
     pub rhythm: num::NonZeroU16,
-    pub slam: Wait,
+    pub slam: Option<Frames>,
     pub wake: WakeWait,
     pub pace: num::NonZeroU8,
     pub tail_reach: u8,
@@ -65,15 +59,15 @@ impl Default for Rules {
         Self {
             reach: REACH,
             door_radii: enum_map! { _ => REFERENCE_DOOR_RADIUS },
-            poll: POLL,
-            hold: HOLD,
+            poll: None,
+            hold: None,
             strong_below: STRONG_BELOW,
             small: SMALL,
             strong: STRONG,
             pad_wait: PAD_WAIT,
             floor: FLOOR,
             rhythm: RHYTHM,
-            slam: SLAM,
+            slam: None,
             wake: WAKE,
             pace: PACE,
             tail_reach: TAIL_REACH,

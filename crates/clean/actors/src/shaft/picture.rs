@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 use crate::clock::ActorClock;
 use crate::slots::Slot;
 
+pub use crate::shaft::look::FigureId;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoomPoint {
     pub x: u16,
@@ -83,9 +85,6 @@ impl ScreenPoint {
             && (PICTURE_MIN..=PICTURE_MAX).contains(&self.y)
     }
 }
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct FigureId(pub u16);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct EffectSlot(pub(crate) usize);

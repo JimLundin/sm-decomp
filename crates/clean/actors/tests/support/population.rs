@@ -195,7 +195,7 @@ fn seen_set(base: u16) -> SeenColours {
     SeenColours(colours_from(base, length).try_into().expect("a whole set"))
 }
 
-fn colour_sets() -> PopulationColourSets {
+pub(super) fn colour_sets() -> PopulationColourSets {
     PopulationColourSets {
         doors: enum_map! {
             ColourSet::Calm => seen_set(CALM_BASE),
@@ -220,15 +220,17 @@ fn name_of(debug: &str) -> String {
 fn placed_row(actor: &StationActor, placement: &PopulationPlacement, id: &str) -> PlacedRow {
     match actor {
         StationActor::Room(RoomActor::Door(door)) => {
-            let wait = if let actors::door::phase::Phase::Placed { wait } = door.phase {
-                Some(wait.get())
+            let program = crate::door_fixture::reference();
+            let show = door.presentation(&program).unwrap();
+            let wait = if show.phase == actors::door::phase::Phase::Placed {
+                Some(door.cursor.hold.get())
             } else {
                 None
             };
             PlacedRow {
-                actor: format!("{:?}", door.kind),
-                facing: Some(format!("{:?}", door.facing)),
-                phase: name_of(&format!("{:?}", door.phase)),
+                actor: format!("{:?}", door.kind()),
+                facing: Some(format!("{:?}", door.facing())),
+                phase: name_of(&format!("{:?}", show.phase)),
                 wait,
                 mounted: None,
                 upload: None,
@@ -333,7 +335,12 @@ impl PopulationVector {
             stage: self.stage.stage(),
             ridley: self.beaten.is_set().into(),
         };
-        let placing = answer_population(&population, station, &sets);
+        let placing = answer_population(
+            &population,
+            station,
+            &sets,
+            &crate::door_fixture::reference(),
+        );
         let unsupported = placing.is_none();
         let (placed, stage, draws, held, colours) = match placing {
             Some((placement, reply)) => (

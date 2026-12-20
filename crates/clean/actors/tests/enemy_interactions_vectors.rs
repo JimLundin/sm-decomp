@@ -1,6 +1,9 @@
+#![cfg(test)]
+
 use serde::Deserialize;
 
 mod flag;
+mod vent_fixture;
 
 mod interactions {
     pub mod composition;

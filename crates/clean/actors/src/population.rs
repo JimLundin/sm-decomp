@@ -16,6 +16,7 @@ use crate::bosses::ridley::outcome::CeresDefeat;
 use crate::bosses::ridley::tail::TAIL_DAMAGE;
 use crate::bosses::ridley::waking::RidleyContent;
 use crate::colour::PaletteOwners;
+use crate::door::DoorProgram;
 use crate::population::contact::Her;
 use crate::population::roster::{
     ActorTurn, ActorsFrame, FlybyRequests, FrameHit, FrameStart, HeadActor, HerPresence,
@@ -24,10 +25,9 @@ use crate::population::roster::{
 use crate::population::rules::Rules;
 use crate::population::supplementary::SupplementaryActors;
 use crate::shaft::lights::{Lights, LightsInputs};
-use crate::shaft::overlay::{OverlayTurn, turn_shaft_overlay};
+use crate::shaft::overlay::{OverlayProgram, OverlayTurn, turn_shaft_overlay};
 use crate::slots::Slot;
-use crate::vent::VentTurn;
-use crate::vent::figures::VentFigures;
+use crate::vent::{VentContent, VentTurn};
 use crate::warning::state::WarningState;
 
 const PUFF_WORTH: u16 = 0;
@@ -42,7 +42,9 @@ pub enum PopulationScope {
 pub struct TurnInputs<'a> {
     pub ridley: Option<&'a RidleyRun>,
     pub ridley_content: &'a RidleyContent,
-    pub vent_figures: &'a VentFigures,
+    pub door_program: &'a DoorProgram,
+    pub vent_content: &'a VentContent,
+    pub overlay_program: &'a OverlayProgram,
     pub owners: PaletteOwners,
     pub warning: Option<(WarningState, Option<CeresDefeat>, WarningGlowUpdate)>,
     pub lights: Option<LightsInputs>,
@@ -72,12 +74,13 @@ pub fn take_population_turn(
     if start.presence == HerPresence::InPassage {
         inputs.contact = None;
     }
-    let (actors, station) = actors.take_turns(start, rules, |at, actor, _, hit| {
-        if hit.is_some() {
-            inputs.contact = None;
-        }
-        actor_turn(at, actor, &inputs, rules)
-    })?;
+    let (actors, station) =
+        actors.take_turns(start, (rules, inputs.door_program), |at, actor, _, hit| {
+            if hit.is_some() {
+                inputs.contact = None;
+            }
+            actor_turn(at, actor, &inputs, rules)
+        })?;
     let overlay = station.turns.iter().find_map(|turn| turn.overlay);
     let mut blocking = station.blocking.clone();
     let (supplementary, sounds) = match scope {
@@ -111,7 +114,7 @@ fn actor_turn(
             let touch = vent.run(
                 inputs.camera,
                 inputs.contact.as_ref(),
-                (inputs.vent_figures, rules),
+                (inputs.vent_content, rules),
             );
             vent_turn(at, VentTurn::Unmounted { touch })
         }
@@ -119,7 +122,7 @@ fn actor_turn(
             let participation = mounted.run(
                 (inputs.camera, inputs.view?),
                 inputs.contact.as_ref(),
-                (inputs.vent_figures, rules),
+                (inputs.vent_content, rules),
             );
             vent_turn(at, VentTurn::Mounted(participation))
         }
@@ -145,7 +148,12 @@ fn head_turn(
             inputs.drawn,
         ),
         HeadActor::Overlay(overlay) => {
-            let out = turn_shaft_overlay(overlay, inputs.lights?, || inputs.drawn, rules);
+            let out = turn_shaft_overlay(
+                overlay,
+                inputs.lights?,
+                || inputs.drawn,
+                (inputs.overlay_program, rules),
+            );
             overlay_turn(at, out, inputs.drawn)
         }
         HeadActor::Ridley(ridley) => {

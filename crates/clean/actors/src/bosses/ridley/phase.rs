@@ -3,7 +3,6 @@ use core::num;
 use crate::bosses::ridley::getaway::progress::{FlybyBeats, GetawayState};
 use sound::{MusicChange, MusicRequest, MusicTrack};
 
-use crate::bosses::ridley::roar::{RidleyLook, RoarFigure};
 use crate::bosses::ridley::wait::RidleyWait;
 use crate::bosses::ridley::waking::{
     BodyColours, EyeColours, ReadyWait, RemainingTurns, RidleyContent, RoarWait,
@@ -58,7 +57,7 @@ pub enum RidleyPhase {
     Holding,
     InFlight(FlightPhase),
     ReadyToRoar { wait: ReadyWait },
-    Roaring { wait: RoarWait, figure: RoarFigure },
+    Roaring { wait: RoarWait },
     Waiting { wait: RidleyWait },
 }
 
@@ -74,28 +73,31 @@ impl RoarSound {
 
 pub(super) struct PhaseRun {
     pub phase: RidleyPhase,
-    pub look: RidleyLook,
     pub eye: Option<EyeColours>,
     pub body: Option<BodyColours>,
     pub music: Option<MusicRequest>,
-    pub roar: Option<RoarSound>,
 }
 
 impl PhaseRun {
-    const fn at_rest(phase: RidleyPhase) -> Self {
+    pub(super) const fn at_rest(phase: RidleyPhase) -> Self {
         Self {
             phase,
-            look: RidleyLook::Rest,
             eye: None,
             body: None,
             music: None,
-            roar: None,
         }
     }
 }
 
+#[derive(Clone, Copy)]
+pub(super) enum RoarTurn {
+    Starts,
+    Advances(RoarWait),
+}
+
 pub(super) enum PhaseStep {
     Waking(PhaseRun),
+    Roars(RoarTurn),
     TakesOff,
     Flies(FlightPhase),
     PullsAway,
@@ -150,11 +152,6 @@ impl RidleyPhase {
         )
     }
 
-    #[must_use]
-    pub const fn roaring(self) -> bool {
-        matches!(self, Self::Roaring { figure, .. } if figure.roaring())
-    }
-
     pub(super) fn run(
         self,
         passage: RidleyPassage,
@@ -170,8 +167,8 @@ impl RidleyPhase {
             Self::Awake => eye_step(0, content),
             Self::EyeFading { steps } => eye_step(steps.get(), content),
             Self::BodyFading { sets, runs } => body_step(sets, runs, content, rules),
-            Self::ReadyToRoar { wait } => PhaseRun::at_rest(wait_for_roar(wait)),
-            Self::Roaring { wait, figure } => return roar_step(wait, figure),
+            Self::ReadyToRoar { wait } => return ready_to_roar(wait),
+            Self::Roaring { wait } => return roaring(wait),
             Self::InFlight(flight) => return PhaseStep::Flies(flight),
             Self::Retreating => return PhaseStep::PullsAway,
             Self::CoastingAbove(runs) => return PhaseStep::Coasts(runs),
@@ -182,21 +179,25 @@ impl RidleyPhase {
     }
 }
 
+const fn ready_to_roar(wait: ReadyWait) -> PhaseStep {
+    match wait.counted_down() {
+        Some(wait) => PhaseStep::Waking(PhaseRun::at_rest(RidleyPhase::ReadyToRoar { wait })),
+        None => PhaseStep::Roars(RoarTurn::Starts),
+    }
+}
+
+const fn roaring(wait: RoarWait) -> PhaseStep {
+    let Some(wait) = wait.counted_down() else {
+        return PhaseStep::TakesOff;
+    };
+    PhaseStep::Roars(RoarTurn::Advances(wait))
+}
+
 const fn wait_for_wake(wait: RidleyWait) -> RidleyPhase {
     let Some(wait) = wait.counted_down() else {
         return RidleyPhase::Awake;
     };
     RidleyPhase::Waiting { wait }
-}
-
-const fn wait_for_roar(wait: ReadyWait) -> RidleyPhase {
-    let Some(wait) = wait.counted_down() else {
-        return RidleyPhase::Roaring {
-            wait: RoarWait::FULL,
-            figure: RoarFigure::START,
-        };
-    };
-    RidleyPhase::ReadyToRoar { wait }
 }
 
 fn eye_step(shown: u16, content: &RidleyContent) -> PhaseRun {
@@ -234,21 +235,4 @@ fn body_step(sets: u16, runs: u8, content: &RidleyContent, rules: &Rules) -> Pha
             })
         }
     }
-}
-
-fn roar_step(wait: RoarWait, figure: RoarFigure) -> PhaseStep {
-    let Some(wait) = wait.counted_down() else {
-        return PhaseStep::TakesOff;
-    };
-    let figure = figure.ran();
-    let roar = if figure.heard() {
-        Some(RoarSound)
-    } else {
-        None
-    };
-    PhaseStep::Waking(PhaseRun {
-        look: figure.look(),
-        roar,
-        ..PhaseRun::at_rest(RidleyPhase::Roaring { wait, figure })
-    })
 }

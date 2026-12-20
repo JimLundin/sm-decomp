@@ -1,22 +1,34 @@
 #![cfg(test)]
 
+mod door_fixture;
+mod door_vectors;
 mod flag;
+mod pad_fixture;
+mod ridley_fixture;
 #[cfg(test)]
 mod support;
 mod vent_fixture;
 
 use crate::flag::RecordedFlag;
 
+use crate::door_vectors::{
+    DoorProgramVector, MovementContactRow, PowerContactRow, opening_sound_flag,
+};
+use crate::support::elevator_pad_program::ElevatorPadProgramVector;
 use crate::support::fade::FadeStepsVector;
 use crate::support::figure_vectors::{
     FigureColourVector, FigureVector, MultipartVector, PuffRow, puff_figures,
 };
 use crate::support::picture::PictureVector;
 use crate::support::population::PopulationVector;
+use crate::support::ridley_baby_program::{BabyProgramVector, BabyRoutineName};
+use crate::support::ridley_picture_program::{PictureProgramVector, RidleyPhaseName};
 use crate::support::shaft::{
     MountedVentVector, OverlayVector, ProjectionVector, ReachVector, RotationVector,
 };
+use crate::support::shaft_overlay_program::OverlayProgramVector;
 use crate::support::source::Source;
+use crate::support::steam_program::SteamProgramVector;
 use crate::support::warning::program::ProgramVector;
 use crate::support::warning::{
     self as warning_vectors, EnglishCellRow, ScheduleVector, WarningEffectsRow, WarningLanguage,
@@ -32,9 +44,7 @@ const BODY_FADES_IN_MUSIC: MusicRequest =
     MusicRequest::usual(MusicChange::Track(MusicTrack::STATION_THEME));
 
 use actors::bosses::Boss;
-use actors::bosses::ridley::baby::{
-    Baby, BabyColours, BabyFigure, BabyLook, BabyRoutine, FidgetFigure, GlowFigure,
-};
+use actors::bosses::ridley::baby::{Baby, BabyColours, BabyLook, BabyProgram};
 use actors::bosses::ridley::colours::RidleyColours;
 use actors::bosses::ridley::fight::RibLook;
 use actors::bosses::ridley::fight::WingBeat;
@@ -55,22 +65,21 @@ use actors::bosses::ridley::getaway::progress::{
     FlybyBabyBeat, FlybyBeats, FlybyProgress, FlybyTurn, FlybyWingBeat, GetawayState, OutOfTheWay,
 };
 use actors::bosses::ridley::phase::{Attack, CoastRuns, FlightPhase, RidleyPhase};
-use actors::bosses::ridley::roar::{RidleyLook, TimedRoarFigure};
-use actors::bosses::ridley::sequence::{FigureLength, FigureSequence, ShownFigure};
+use actors::bosses::ridley::picture_program::{PictureProgramKind, RidleyPicture};
+use actors::bosses::ridley::roar::RidleyLook;
 use actors::bosses::ridley::tail::TailCurl;
 use actors::bosses::ridley::tail::flight::{
     FlightTail, LagCount, SwingLag, SwingPace, SwingWay, SwishRuns, TAIL_SEGMENTS, TailAngle,
     TailLength, TailMark, TailSegment,
 };
-use actors::bosses::ridley::takeoff::TimedTakeOffFigure;
 use actors::bosses::ridley::wait::{RidleyWait, WakeWait};
 use actors::bosses::ridley::waking::{
     BodyColours, EyeColours, FadeSets, ReadyWait, RidleyContent, RoarWait,
 };
 use actors::bosses::ridley::{CeresRidley, RidleyRun};
-use actors::door::figure::{Figure, FigureLook};
-use actors::door::phase::{Phase, Quarter, Wait};
-use actors::door::{CeresDoor, DoorKind};
+use actors::door::figure::Figure;
+use actors::door::phase::{Phase, Quarter};
+use actors::door::{CeresDoor, DoorKind, DoorVariant, RidleyDraw, Solidity, Visibility};
 use actors::passage_fade::FadeSteps;
 use actors::population::contact::Her;
 use actors::population::inputs::GameFrames;
@@ -88,15 +97,19 @@ use actors::shaft::lights::{BeaconStep, Lights, LightsInputs};
 use actors::shaft::look::AlternatingLook;
 use actors::shaft::overlay::place_shaft_overlay;
 use actors::shaft::pad::wait::PadWait;
-use actors::shaft::pad::{Cover, Pad, PadAndCover, PadAndCoverStep, PadFigure};
+use actors::shaft::pad::{
+    Cover, Pad, PadAndCover, PadAndCoverFigures, PadAndCoverStep, PadFigure, PadProgram,
+};
 use actors::slots::Slot;
 use actors::vent::VentTurn;
-use actors::vent::puff::{Puff, PuffFigure, VentFacing};
-use actors::vent::{FirstPuffWait, Vent, VentPhase, run_vents};
+use actors::vent::program::{VentPicture, VentPrograms};
+use actors::vent::puff::{PuffFigure, VentFacing};
+use actors::vent::{FirstPuffWait, Vent, VentContent, VentPhase, run_vents};
 use actors::warning::state::{WarningGlow, WarningState};
 use enum_map::{Enum, enum_map};
 use render::{Colour, SeenColours};
 use serde::Deserialize;
+use types::program::Frames;
 use types::quake::{QuakeDirection, QuakeDuration, QuakeKind, QuakeReach, QuakeSize};
 use types::{Hit, Hitbox, Pair, Parts, Picture, PushFrames, Px, Side};
 
@@ -104,7 +117,9 @@ use types::{Hit, Hitbox, Pair, Parts, Picture, PushFrames, Px, Side};
 #[serde(deny_unknown_fields)]
 struct VectorFile {
     vector: Vec<Vector>,
+    door_program: Vec<DoorProgramVector>,
     shaft_overlay: Vec<OverlayVector>,
+    shaft_overlay_program: Vec<OverlayProgramVector>,
     shaft_rotation: Vec<RotationVector>,
     shaft_reach: Vec<ReachVector>,
     shaft_vent_projection: Vec<ProjectionVector>,
@@ -114,6 +129,8 @@ struct VectorFile {
     station: Vec<StationVector>,
     station_rooms: Vec<RoomsVector>,
     ridley_picture: Vec<PictureVector>,
+    ridley_picture_program: Vec<PictureProgramVector>,
+    ridley_baby_program: Vec<BabyProgramVector>,
     figure_contact: Vec<FigureVector>,
     multipart_picture: Vec<MultipartVector>,
     figure_colour: Vec<FigureColourVector>,
@@ -122,16 +139,22 @@ struct VectorFile {
     warning_reference: WarningReference,
     warning_program: Vec<ProgramVector>,
     population: Vec<PopulationVector>,
+    steam_program: Vec<SteamProgramVector>,
+    elevator_pad_program: Vec<ElevatorPadProgramVector>,
 }
 
 impl VectorFile {
     fn check_tilting_room(&self) {
         assert_eq!(self.shaft_overlay.len(), 10);
+        assert_eq!(self.shaft_overlay_program.len(), 7);
         assert_eq!(self.shaft_rotation.len(), 6);
         assert_eq!(self.shaft_reach.len(), 10);
         assert_eq!(self.shaft_vent_projection.len(), 3);
         assert_eq!(self.mounted_vent_turn.len(), 6);
         vector_file::for_each_case(&self.shaft_overlay, |vector| {
+            vector.source.check(|| vector.check());
+        });
+        vector_file::for_each_case(&self.shaft_overlay_program, |vector| {
             vector.source.check(|| vector.check());
         });
         vector_file::for_each_case(&self.shaft_rotation, |vector| {
@@ -154,6 +177,11 @@ impl VectorFile {
             .map(|v| (v.id.as_str(), v.entries.as_slice()))
             .chain(
                 self.shaft_overlay
+                    .iter()
+                    .map(|v| (v.id.as_str(), v.entries.as_slice())),
+            )
+            .chain(
+                self.shaft_overlay_program
                     .iter()
                     .map(|v| (v.id.as_str(), v.entries.as_slice())),
             )
@@ -203,6 +231,16 @@ impl VectorFile {
                     .map(|v| (v.id.as_str(), v.entries.as_slice())),
             )
             .chain(
+                self.ridley_picture_program
+                    .iter()
+                    .map(|v| (v.id.as_str(), v.entries.as_slice())),
+            )
+            .chain(
+                self.ridley_baby_program
+                    .iter()
+                    .map(|v| (v.id.as_str(), v.entries.as_slice())),
+            )
+            .chain(
                 self.figure_contact
                     .iter()
                     .map(|v| (v.id.as_str(), v.entries.as_slice())),
@@ -232,8 +270,20 @@ impl VectorFile {
                     .iter()
                     .map(|v| (v.id.as_str(), v.entries.as_slice())),
             )
+            .chain(self.later_labelled_entries())
+    }
+
+    fn later_labelled_entries(&self) -> impl Iterator<Item = (&str, &[String])> {
+        self.population
+            .iter()
+            .map(|v| (v.id.as_str(), v.entries.as_slice()))
             .chain(
-                self.population
+                self.steam_program
+                    .iter()
+                    .map(|v| (v.id.as_str(), v.entries.as_slice())),
+            )
+            .chain(
+                self.elevator_pad_program
                     .iter()
                     .map(|v| (v.id.as_str(), v.entries.as_slice())),
             )
@@ -459,7 +509,7 @@ impl Vector {
 struct PadRow {
     wait: u16,
     position: [u16; 2],
-    look: Option<TurnName>,
+    look: Option<AlternatingLook>,
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq)]
@@ -474,7 +524,7 @@ struct ShaftAfter {
     drawn: Option<DrawnRow>,
 }
 
-#[derive(Deserialize, Debug, PartialEq, Eq)]
+#[derive(Default, Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct DrawnRow {
     pad: Option<PadFigureRow>,
@@ -484,7 +534,7 @@ struct DrawnRow {
 #[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct PadFigureRow {
-    look: TurnName,
+    look: AlternatingLook,
     position: [u16; 2],
 }
 
@@ -531,7 +581,7 @@ struct RulesRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DoorRow {
-    kind: KindName,
+    kind: DoorKind,
     facing: SideName,
     position: [String; 2],
 }
@@ -550,22 +600,18 @@ struct After {
     phase: PhaseName,
     step: Option<u8>,
     wait: u16,
-    figure: Option<FigureRow>,
+    figure: Option<Figure>,
     shown: RecordedFlag,
     solid: RecordedFlag,
+    #[serde(default, deserialize_with = "opening_sound_flag")]
     sound: RecordedFlag,
     shake: Option<ShakeRow>,
+    movement_contact: Option<MovementContactRow>,
+    power_contact: Option<PowerContactRow>,
     colours: Option<ColoursName>,
     over: Option<DoorOwner>,
     #[serde(default)]
     drawn_with_ridley: RecordedFlag,
-}
-
-#[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
-#[serde(deny_unknown_fields)]
-struct FigureRow {
-    look: LookName,
-    facing: SideName,
 }
 
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -591,14 +637,6 @@ enum LayersName {
     Whole,
 }
 
-#[derive(Deserialize, Clone, Copy)]
-enum KindName {
-    Door,
-    GetawayWall,
-    RidleyDoor,
-    ShaftDoor,
-}
-
 #[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
 enum SideName {
     Left,
@@ -620,16 +658,6 @@ enum PhaseName {
     Starting,
     Unseen,
     Wall,
-}
-
-#[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
-enum LookName {
-    Ajar1,
-    Ajar2,
-    Ajar3,
-    Closed,
-    Open,
-    Side,
 }
 
 #[derive(Deserialize, Default, Clone, Copy, Debug, PartialEq, Eq)]
@@ -670,8 +698,8 @@ fn position([x, y]: &[String; 2]) -> Pair<Px> {
     }
 }
 
-fn wait(frames: u16) -> Wait {
-    Wait::new(frames).expect("a wait is at least 1 frame")
+fn wait(frames: u16) -> Frames {
+    Frames::new(frames).expect("a wait is at least 1 frame")
 }
 
 const fn side(name: SideName) -> Side {
@@ -720,82 +748,47 @@ const fn step(quarter: Quarter) -> u8 {
     }
 }
 
-fn phase(row: &PhaseRow) -> Phase {
-    let carries_step = matches!(
-        row.phase,
-        PhaseName::Closing | PhaseName::Opening | PhaseName::Slamming
-    );
+fn phase(name: PhaseName, sequence: Option<u8>) -> Phase {
     assert_eq!(
-        carries_step,
-        row.step.is_some(),
-        "a step for Closing, Opening and Slamming only"
+        matches!(
+            name,
+            PhaseName::Closing | PhaseName::Opening | PhaseName::Slamming
+        ),
+        sequence.is_some(),
+        "a step belongs to Closing, Opening and Slamming only"
     );
-    let wait = wait(row.wait);
-    match row.phase {
-        PhaseName::Closed => Phase::Closed { wait },
-        PhaseName::Closing => Phase::Closing {
-            quarter: quarter(row.step),
-            wait,
-        },
-        PhaseName::Lingering => Phase::Lingering { wait },
-        PhaseName::Locked => Phase::Locked { wait },
-        PhaseName::Open => Phase::Open { wait },
-        PhaseName::Opening => Phase::Opening {
-            quarter: quarter(row.step),
-            wait,
-        },
-        PhaseName::Placed => Phase::Placed { wait },
-        PhaseName::Slammed => Phase::Slammed { wait },
-        PhaseName::Slamming => Phase::Slamming {
-            quarter: quarter(row.step),
-            wait,
-        },
-        PhaseName::Standing => Phase::Standing { wait },
-        PhaseName::Starting => Phase::Starting { wait },
-        PhaseName::Unseen => Phase::Unseen { wait },
-        PhaseName::Wall => Phase::Wall { wait },
+    match name {
+        PhaseName::Closed => Phase::Closed,
+        PhaseName::Closing => Phase::Closing(quarter(sequence)),
+        PhaseName::Lingering => Phase::Lingering,
+        PhaseName::Locked => Phase::Locked,
+        PhaseName::Open => Phase::Open,
+        PhaseName::Opening => Phase::Opening(quarter(sequence)),
+        PhaseName::Placed => Phase::Placed,
+        PhaseName::Slammed => Phase::Slammed,
+        PhaseName::Slamming => Phase::Slamming(quarter(sequence)),
+        PhaseName::Standing => Phase::Standing,
+        PhaseName::Starting => Phase::Starting,
+        PhaseName::Unseen => Phase::Unseen,
+        PhaseName::Wall => Phase::Wall,
     }
 }
 
-fn phase_row(phase: Phase) -> (PhaseName, Option<u8>, u16) {
+fn phase_row(phase: Phase) -> (PhaseName, Option<u8>) {
     match phase {
-        Phase::Closed { wait } => (PhaseName::Closed, None, wait.frames()),
-        Phase::Closing { quarter, wait } => {
-            (PhaseName::Closing, Some(step(quarter)), wait.frames())
-        }
-        Phase::Lingering { wait } => (PhaseName::Lingering, None, wait.frames()),
-        Phase::Locked { wait } => (PhaseName::Locked, None, wait.frames()),
-        Phase::Open { wait } => (PhaseName::Open, None, wait.frames()),
-        Phase::Opening { quarter, wait } => {
-            (PhaseName::Opening, Some(step(quarter)), wait.frames())
-        }
-        Phase::Placed { wait } => (PhaseName::Placed, None, wait.frames()),
-        Phase::Slammed { wait } => (PhaseName::Slammed, None, wait.frames()),
-        Phase::Slamming { quarter, wait } => {
-            (PhaseName::Slamming, Some(step(quarter)), wait.frames())
-        }
-        Phase::Standing { wait } => (PhaseName::Standing, None, wait.frames()),
-        Phase::Starting { wait } => (PhaseName::Starting, None, wait.frames()),
-        Phase::Unseen { wait } => (PhaseName::Unseen, None, wait.frames()),
-        Phase::Wall { wait } => (PhaseName::Wall, None, wait.frames()),
-    }
-}
-
-const fn look_name(look: FigureLook) -> LookName {
-    match look {
-        FigureLook::Ajar1 => LookName::Ajar1,
-        FigureLook::Ajar2 => LookName::Ajar2,
-        FigureLook::Ajar3 => LookName::Ajar3,
-        FigureLook::Closed => LookName::Closed,
-        FigureLook::Open => LookName::Open,
-        FigureLook::Side => LookName::Side,
-    }
-}
-
-const fn figure_row(figure: Figure) -> FigureRow {
-    FigureRow {
-        look: look_name(figure.look),
-        facing: side_name(figure.facing),
+        Phase::Closed => (PhaseName::Closed, None),
+        Phase::Closing(quarter) => (PhaseName::Closing, Some(step(quarter))),
+        Phase::Lingering => (PhaseName::Lingering, None),
+        Phase::Locked => (PhaseName::Locked, None),
+        Phase::Open => (PhaseName::Open, None),
+        Phase::Opening(quarter) => (PhaseName::Opening, Some(step(quarter))),
+        Phase::Placed => (PhaseName::Placed, None),
+        Phase::Slammed => (PhaseName::Slammed, None),
+        Phase::Slamming(quarter) => (PhaseName::Slamming, Some(step(quarter))),
+        Phase::Standing => (PhaseName::Standing, None),
+        Phase::Starting => (PhaseName::Starting, None),
+        Phase::Unseen => (PhaseName::Unseen, None),
+        Phase::Wall => (PhaseName::Wall, None),
     }
 }
 
@@ -833,10 +826,10 @@ fn rules(row: &RulesRow) -> Rules {
         ..reference
     };
     if let Some(frames) = row.poll {
-        rules.poll = wait(frames);
+        rules.poll = Some(wait(frames));
     }
     if let Some(frames) = row.hold {
-        rules.hold = wait(frames);
+        rules.hold = Some(wait(frames));
     }
     if let Some(start) = row.small {
         rules.small = shake(start);
@@ -854,7 +847,7 @@ fn rules(row: &RulesRow) -> Rules {
         rules.rhythm = num::NonZeroU16::new(frames).expect("a rhythm is at least 1 frame");
     }
     if let Some(frames) = row.slam {
-        rules.slam = wait(frames);
+        rules.slam = Some(wait(frames));
     }
     if let Some(frames) = row.wake {
         rules.wake = WakeWait::new(frames).expect("a wake is 1 to 32,768 frames");
@@ -868,38 +861,49 @@ fn rules(row: &RulesRow) -> Rules {
     rules
 }
 
-fn door(row: &DoorRow, phase: Phase) -> CeresDoor {
-    CeresDoor {
-        kind: match row.kind {
-            KindName::Door => DoorKind::Door,
-            KindName::GetawayWall => DoorKind::GetawayWall,
-            KindName::RidleyDoor => DoorKind::RidleyDoor,
-            KindName::ShaftDoor => DoorKind::ShaftDoor,
-        },
-        facing: side(row.facing),
-        position: position(&row.position),
-        phase,
+fn door_variant(kind: DoorKind, facing: SideName) -> DoorVariant {
+    match (kind, facing) {
+        (DoorKind::Door, facing) => DoorVariant::ordinary(side(facing)),
+        (DoorKind::GetawayWall, facing) => DoorVariant::wall(side(facing)),
+        (DoorKind::RidleyDoor, SideName::Right) => DoorVariant::RidleyDoor,
+        (DoorKind::ShaftDoor, SideName::Left) => DoorVariant::ShaftDoor,
+        _ => panic!("the shaft and Ridley doors have fixed facings"),
     }
+}
+
+fn door(row: &DoorRow, before: &PhaseRow) -> CeresDoor {
+    door_vectors::restored(
+        &door_fixture::reference(),
+        door_variant(row.kind, row.facing),
+        position(&row.position),
+        (phase(before.phase, before.step), wait(before.wait)),
+    )
 }
 
 fn after(
     door: CeresDoor,
     sound: Option<actors::door::OpeningSound>,
     shake: Option<ShakeStart>,
+    program: &actors::door::DoorProgram,
 ) -> After {
-    let (phase, step, wait) = phase_row(door.phase);
+    let show = door
+        .presentation(program)
+        .expect("an admitted door presentation");
+    let (phase, step) = phase_row(show.phase);
     After {
         phase,
         step,
-        wait,
-        figure: door.figure().map(figure_row),
-        shown: door.phase.shown().into(),
-        solid: door.phase.solid().into(),
+        wait: door.cursor.hold.get(),
+        figure: door.figure(program),
+        shown: (show.visibility == Visibility::Shown).into(),
+        solid: (show.solidity == Solidity::Solid).into(),
         sound: sound.is_some().into(),
         shake: shake.map(shake_row),
+        movement_contact: None,
+        power_contact: None,
         colours: None,
         over: None,
-        drawn_with_ridley: door.phase.drawn_with_ridley().into(),
+        drawn_with_ridley: (show.ridley_draw == RidleyDraw::WithRidley).into(),
     }
 }
 
@@ -916,12 +920,18 @@ fn door_stage(vector: &Vector) -> Stage {
 
 fn placed(vector: &Vector) -> After {
     assert!(vector.before.is_none() && vector.her.is_none() && !vector.names_shared());
-    let model = door(door_row(vector), Phase::Placed { wait: Wait::ONE });
-    let placement = CeresDoor::place(model.kind, model.facing, model.position, door_stage(vector));
+    let row = door_row(vector);
+    let program = &door_fixture::reference();
+    let placement = CeresDoor::place(
+        door_variant(row.kind, row.facing),
+        position(&row.position),
+        door_stage(vector),
+        program,
+    );
     After {
         colours: Some(colours_name(placement.colours.colours)),
         over: Some(placement.colours.over),
-        ..after(placement.door, None, None)
+        ..after(placement.door, None, None, program)
     }
 }
 
@@ -935,8 +945,11 @@ fn run(vector: &Vector) -> After {
         shake_frames_left: vector.shaking.unwrap_or(0),
         ridley: vector.beaten.unwrap_or(false).into(),
     };
-    let answer = door(door_row(vector), phase(before)).run(&inputs, &rules(&vector.rules));
-    after(answer.door, answer.sound, answer.shake)
+    let program = &door_fixture::reference();
+    let answer = door(door_row(vector), before)
+        .run(&inputs, &rules(&vector.rules), program)
+        .unwrap();
+    after(answer.door, answer.sound, answer.shake, program)
 }
 
 fn check_door(vector: &Vector, expected: &After) -> Option<String> {
@@ -979,13 +992,6 @@ fn pad_wait(frames: u16) -> PadWait {
     PadWait::new(frames).expect("a pad's wait is 0 to 32,768")
 }
 
-const fn look(name: TurnName) -> AlternatingLook {
-    match name {
-        TurnName::First => AlternatingLook::First,
-        TurnName::Second => AlternatingLook::Second,
-    }
-}
-
 const fn look_turn_name(look: AlternatingLook) -> TurnName {
     match look {
         AlternatingLook::First => TurnName::First,
@@ -993,39 +999,46 @@ const fn look_turn_name(look: AlternatingLook) -> TurnName {
     }
 }
 
-fn pad(row: PadRow) -> Pad {
+fn pad(row: PadRow, program: &PadProgram) -> Pad {
     Pad {
         wait: pad_wait(row.wait),
         position: point(row.position),
-        look: row.look.map(look),
+        cursor: program.legacy_cursor(row.look).unwrap(),
     }
 }
 
-fn pad_row(pad: Pad) -> PadRow {
+fn pad_row(pad: Pad, program: &PadProgram) -> PadRow {
     PadRow {
         wait: pad.wait.frames(),
         position: point_row(pad.position),
-        look: pad.look.map(look_turn_name),
+        look: pad.figure(program).map(|figure| figure.look),
     }
 }
 
 const fn pad_figure_row(figure: PadFigure) -> PadFigureRow {
     PadFigureRow {
-        look: look_turn_name(figure.look),
+        look: figure.look,
         position: point_row(figure.position),
     }
 }
 
-fn pad_and_cover(vector: &Vector) -> PadAndCover {
+fn drawn_row(figures: PadAndCoverFigures) -> DrawnRow {
+    DrawnRow {
+        pad: figures.pad.map(pad_figure_row),
+        cover: figures.cover.map(point_row),
+    }
+}
+
+fn pad_and_cover(vector: &Vector, program: &PadProgram) -> PadAndCover {
     PadAndCover {
-        pad: vector.pad.map(pad),
+        pad: vector.pad.map(|row| pad(row, program)),
         cover: vector.cover.map(|position| Cover {
             position: point(position),
         }),
     }
 }
 
-fn pad_step(vector: &Vector) -> PadAndCoverStep {
+fn pad_step(vector: &Vector, program: &PadProgram) -> PadAndCoverStep {
     let rules = rules(&vector.rules);
     if vector.placing.is_set() {
         assert!(vector.pad.is_none() && vector.cover.is_none() && vector.her_y.is_none());
@@ -1036,7 +1049,7 @@ fn pad_step(vector: &Vector) -> PadAndCoverStep {
         assert!(vector.arrival.is_none());
         let her_y = vector.her_y.expect("a run reads her height");
         let her_height = types::fixed(Wrapping(her_y), vector.her_fraction.unwrap_or(0));
-        pad_and_cover(vector).run(her_height, &rules)
+        pad_and_cover(vector, program).run(her_height, &rules, program)
     }
 }
 
@@ -1048,18 +1061,16 @@ fn check_pad(vector: &Vector, expected: &ShaftAfter) -> Option<String> {
             && !vector.names_steam()
             && !vector.names_shared()
     );
-    let step = pad_step(vector);
+    let program = pad_fixture::reference();
+    let step = pad_step(vector, &program);
     let state = step.pad_and_cover;
     let actual = ShaftAfter {
         her_y: step.her_y.pixel().0,
         her_fraction: step.her_y.sub(),
         held: state.holds_her().into(),
-        pad: state.pad.map(pad_row),
+        pad: state.pad.map(|pad| pad_row(pad, &program)),
         cover: state.cover.map(|cover| point_row(cover.position)),
-        drawn: expected.drawn.as_ref().map(|_| DrawnRow {
-            pad: step.figures.pad.map(pad_figure_row),
-            cover: step.figures.cover.map(point_row),
-        }),
+        drawn: expected.drawn.as_ref().map(|_| drawn_row(step.figures)),
     };
     if actual == *expected {
         return None;
@@ -1162,18 +1173,18 @@ struct ContentRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BabyRow {
-    routine: RoutineName,
+    routine: BabyRoutineName,
     step: Option<usize>,
-    runs: Option<u8>,
+    runs: Option<u16>,
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct BabyAfter {
-    routine: RoutineName,
+    routine: BabyRoutineName,
     step: Option<usize>,
-    runs: Option<u8>,
-    look: Option<BabyLookName>,
+    runs: Option<u16>,
+    look: Option<BabyLook>,
     position: Option<[u16; 2]>,
 }
 
@@ -1276,28 +1287,6 @@ const fn hit_row(hit: Hit) -> HitRow {
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
-enum RidleyPhaseName {
-    Awake,
-    CoastingAbove,
-    GetawayReady,
-    BodyFading,
-    EyeFading,
-    FakeRetreat,
-    Fireballs,
-    TakingOff,
-    Holding,
-    Hovering,
-    Lunge,
-    ReadyToRoar,
-    Retreating,
-    Rising,
-    Roaring,
-    Slowing,
-    Swoop,
-    Waiting,
-}
-
-#[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
 enum RidleyLookName {
     Open,
     Rest,
@@ -1306,32 +1295,10 @@ enum RidleyLookName {
     Wide,
 }
 
-#[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
-enum RoutineName {
-    New,
-    Fidget,
-    Glow,
-}
-
-#[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
-enum BabyLookName {
-    First,
-    Second,
-    Third,
-}
-
-#[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
-enum BabyColoursName {
-    Glow1,
-    Glow2,
-    Glow3,
-    Rest,
-}
-
 #[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(untagged)]
 enum RidleyColoursRow {
-    Baby(BabyColoursName),
+    Baby(BabyColours),
     Backdrop([BackdropPalette; 3]),
 }
 
@@ -1342,56 +1309,34 @@ enum BackdropPalette {
     SpriteWalls,
 }
 
-const TIMED_ROAR_FIGURES: [TimedRoarFigure; 4] = [
-    TimedRoarFigure::First,
-    TimedRoarFigure::Second,
-    TimedRoarFigure::Third,
-    TimedRoarFigure::Fourth,
-];
-
-const TIMED_TAKEOFF_FIGURES: [TimedTakeOffFigure; 4] = [
-    TimedTakeOffFigure::First,
-    TimedTakeOffFigure::Second,
-    TimedTakeOffFigure::Third,
-    TimedTakeOffFigure::Fourth,
-];
-
-const FIFTH_FIGURE: u8 = 5;
-
-fn figure_sequence<F: FigureLength + PartialEq>(
-    timed: [F; 4],
-    number: u8,
+fn saved_figure(
+    (program, number): (PictureProgramKind, u8),
     runs: Option<u8>,
-) -> FigureSequence<F> {
-    if number == FIFTH_FIGURE {
-        assert!(runs.is_none(), "the fifth figure has no runs");
-        return FigureSequence::Fifth;
-    }
-    let figure = timed.into_iter().zip(1..).find(|(_, n)| *n == number);
-    let Some((figure, _)) = figure else {
-        panic!("figure {number} is not 1 to 5");
-    };
-    FigureSequence::Timed(
-        ShownFigure::new(figure, runs.expect("figures 1 to 4 name their runs"))
-            .expect("runs are 1 to the figure's length"),
-    )
+    content: &RidleyContent,
+) -> RidleyPicture {
+    let progress = content
+        .picture_program(program)
+        .progress_at_figure(usize::from(number), runs.map(u16::from))
+        .expect("a saved figure and run name an authored presentation");
+    RidleyPicture { program, progress }
 }
 
-fn figure_sequence_cells<F: FigureLength + PartialEq>(
-    timed: [F; 4],
-    figure: FigureSequence<F>,
+fn figure_cells(
+    ridley: &CeresRidley,
+    program: PictureProgramKind,
+    content: &RidleyContent,
 ) -> (Option<u8>, Option<u8>) {
-    match figure {
-        FigureSequence::Timed(shown) => (
-            timed
-                .into_iter()
-                .zip(1..)
-                .find(|(figure, _)| *figure == shown.figure())
-                .map(|(_, n)| n),
-            Some(shown.runs()),
-        ),
-        FigureSequence::Fifth => (Some(FIFTH_FIGURE), None),
-    }
+    let Some(picture) = ridley.picture.filter(|picture| picture.program == program) else {
+        return (None, None);
+    };
+    let (figure, runs) = content
+        .picture_program(program)
+        .figure_runs(picture.progress)
+        .unwrap();
+    (
+        Some(figure.try_into().unwrap()),
+        runs.map(|runs| runs.try_into().unwrap()),
+    )
 }
 
 fn runs_left(wait: Option<u16>) -> u8 {
@@ -1401,7 +1346,7 @@ fn runs_left(wait: Option<u16>) -> u8 {
 
 fn ridley_phase(row: &RidleyRow) -> RidleyPhase {
     let cells = row.cells();
-    let phase = match row.phase {
+    match row.phase {
         RidleyPhaseName::Awake => RidleyPhase::Awake,
         RidleyPhaseName::BodyFading => RidleyPhase::BodyFading {
             sets: cells.sets.expect("a body's fade names its sets"),
@@ -1433,11 +1378,6 @@ fn ridley_phase(row: &RidleyRow) -> RidleyPhase {
         RidleyPhaseName::Rising => RidleyPhase::InFlight(FlightPhase::Rising),
         RidleyPhaseName::Roaring => RidleyPhase::Roaring {
             wait: RoarWait::new(runs_left(cells.wait)).expect("the roar's wait is 0 to 252"),
-            figure: figure_sequence(
-                TIMED_ROAR_FIGURES,
-                cells.figure.expect("a roar names its figure"),
-                cells.figure_runs,
-            ),
         },
         RidleyPhaseName::Slowing => RidleyPhase::InFlight(FlightPhase::Slowing),
         RidleyPhaseName::Swoop => RidleyPhase::Attacking(Attack::Swoop),
@@ -1447,13 +1387,7 @@ fn ridley_phase(row: &RidleyRow) -> RidleyPhase {
                 .and_then(RidleyWait::new)
                 .expect("his wait is 0 to 32,767"),
         },
-    };
-    assert_eq!(
-        ridley_phase_row(phase),
-        (row.phase, cells),
-        "a phase names only what it carries"
-    );
-    phase
+    }
 }
 
 fn ridley_phase_row(phase: RidleyPhase) -> (RidleyPhaseName, PhaseCells) {
@@ -1503,18 +1437,13 @@ fn ridley_phase_row(phase: RidleyPhase) -> (RidleyPhaseName, PhaseCells) {
                 ..none
             },
         ),
-        RidleyPhase::Roaring { wait, figure } => {
-            let (figure, figure_runs) = figure_sequence_cells(TIMED_ROAR_FIGURES, figure);
-            (
-                RidleyPhaseName::Roaring,
-                PhaseCells {
-                    wait: Some(wait.runs().into()),
-                    figure,
-                    figure_runs,
-                    ..none
-                },
-            )
-        }
+        RidleyPhase::Roaring { wait } => (
+            RidleyPhaseName::Roaring,
+            PhaseCells {
+                wait: Some(wait.runs().into()),
+                ..none
+            },
+        ),
         RidleyPhase::Waiting { wait } => (
             RidleyPhaseName::Waiting,
             PhaseCells {
@@ -1571,6 +1500,8 @@ fn ridley_content(row: &ContentRow) -> RidleyContent {
         .map(|set| BodyColours(core::array::from_fn(|_| numbered_colour(set))))
         .collect();
     RidleyContent {
+        baby_program: ridley_fixture::baby_program(),
+        pictures: ridley_fixture::pictures(),
         baby_sets: enum_map! { _ => SeenColours::BLACK },
         eye_steps: FadeSets::new(eye_steps).expect("the eye has at least one step"),
         body_sets: FadeSets::new(body_sets).expect("the body has at least one set"),
@@ -1595,79 +1526,35 @@ fn stand_in_content() -> ContentRow {
     }
 }
 
-fn routine(row: &BabyRow) -> BabyRoutine {
-    let figure = match row.routine {
-        RoutineName::New => {
-            assert!(
-                row.step.is_none() && row.runs.is_none(),
-                "a new baby has none"
-            );
-            return BabyRoutine::New;
-        }
-        RoutineName::Fidget => BabyFigure::Fidget(FidgetFigure::from_usize(
-            row.step.expect("a fidget names its step"),
-        )),
-        RoutineName::Glow => BabyFigure::Glow(GlowFigure::from_usize(
-            row.step.expect("a glow names its step"),
-        )),
-    };
-    let runs = row.runs.expect("a figure names its runs");
-    BabyRoutine::Showing(ShownFigure::new(figure, runs).expect("runs are 1 to the figure's length"))
-}
-
-const fn baby_look_name(look: BabyLook) -> BabyLookName {
-    match look {
-        BabyLook::First => BabyLookName::First,
-        BabyLook::Second => BabyLookName::Second,
-        BabyLook::Third => BabyLookName::Third,
-    }
-}
-
-const fn baby_colours_name(colours: BabyColours) -> BabyColoursName {
-    match colours {
-        BabyColours::Glow1 => BabyColoursName::Glow1,
-        BabyColours::Glow2 => BabyColoursName::Glow2,
-        BabyColours::Glow3 => BabyColoursName::Glow3,
-        BabyColours::Rest => BabyColoursName::Rest,
-    }
-}
-
-fn baby_after(baby: Baby) -> BabyAfter {
-    let (routine, step, runs) = match baby.routine {
-        BabyRoutine::New => (RoutineName::New, None, None),
-        BabyRoutine::Showing(shown) => {
-            let (name, step) = match shown.figure() {
-                BabyFigure::Fidget(figure) => (RoutineName::Fidget, figure.into_usize()),
-                BabyFigure::Glow(figure) => (RoutineName::Glow, figure.into_usize()),
-            };
-            (name, Some(step), Some(shown.runs()))
-        }
-    };
+fn baby_after(baby: Baby, program: &BabyProgram) -> BabyAfter {
+    let show = baby.showing(program);
+    let (routine, step) = BabyRoutineName::from_figure(show.map(|show| show.figure));
     BabyAfter {
         routine,
         step,
-        runs,
-        look: baby.routine.look().map(baby_look_name),
+        runs: baby.runs_shown(program),
+        look: show.map(|show| show.look),
         position: baby.position.map(point_row),
     }
 }
 
-fn ridley_after(ridley: CeresRidley) -> RidleyAfter {
+fn ridley_after(ridley: CeresRidley, content: &RidleyContent) -> RidleyAfter {
     let (phase, cells) = ridley_phase_row(ridley.phase);
+    let (figure, figure_runs) = figure_cells(&ridley, PictureProgramKind::Roar, content);
     RidleyAfter {
         phase: Some(phase),
         wait: cells.wait,
         steps: cells.steps,
         sets: cells.sets,
         runs: cells.runs,
-        figure: cells.figure,
-        figure_runs: cells.figure_runs,
+        figure,
+        figure_runs,
         look: ridley
-            .look
+            .look(content)
             .filter(|_| !taken_off(ridley.phase))
             .map(ridley_look_name),
         position: Some(point_row(ridley.position)),
-        baby: Some(baby_after(ridley.baby)),
+        baby: Some(baby_after(ridley.baby, &content.baby_program)),
         shown: Some(CeresRidley::SHOWN),
         solid: Some(CeresRidley::SOLID),
         ..RidleyAfter::default()
@@ -1708,7 +1595,7 @@ fn ridley_placed(vector: &Vector) -> RidleyAfter {
         } else {
             None
         },
-        ..ridley_after(placing.ridley)
+        ..ridley_after(placing.ridley, &ridley_content(&stand_in_content()))
     }
 }
 
@@ -1725,7 +1612,7 @@ fn curl(vector: &Vector, row: &RidleyRow) -> TailCurl {
     TailCurl::new(curl).expect("a curl is 8 to 23")
 }
 
-fn baby(vector: &Vector) -> Baby {
+fn baby(vector: &Vector, program: &BabyProgram) -> Baby {
     assert_eq!(
         vector.names_flight(),
         vector.baby.is_none(),
@@ -1735,20 +1622,48 @@ fn baby(vector: &Vector) -> Baby {
     let Some(row) = &vector.baby else {
         return Baby::NEW;
     };
-    Baby {
-        routine: routine(row),
-        position: None,
-    }
+    let Some(figure) = row.routine.figure(row.step) else {
+        assert!(row.runs.is_none(), "a new baby has no elapsed runs");
+        return Baby::NEW;
+    };
+    Baby::from_legacy(
+        figure,
+        row.runs.expect("a figure names its runs"),
+        None,
+        program,
+    )
+    .expect("runs are 1 to the authored hold")
 }
 
-fn ridley(vector: &Vector) -> CeresRidley {
+fn ridley(vector: &Vector, content: &RidleyContent) -> CeresRidley {
     let row = vector.ridley.as_ref().expect("a run starts from his state");
     let [fraction_x, fraction_y] = row.fraction.unwrap_or_default();
     let [speed_x, speed_y] = row.speed.unwrap_or_default();
-    CeresRidley {
+    let phase = ridley_phase(row);
+    let cells = row.cells();
+    let picture = if matches!(phase, RidleyPhase::Roaring { .. }) {
+        Some(saved_figure(
+            (
+                PictureProgramKind::Roar,
+                cells.figure.expect("a roar names its figure"),
+            ),
+            cells.figure_runs,
+            content,
+        ))
+    } else {
+        row.takeoff_figure.map(|number| {
+            saved_figure(
+                (PictureProgramKind::Takeoff, number),
+                row.takeoff_runs,
+                content,
+            )
+        })
+    };
+    let observed_look = row.look.map(ridley_look);
+    let ridley = CeresRidley {
         clock: actors::clock::ActorClock::PLACED,
-        phase: ridley_phase(row),
-        look: row.look.map(ridley_look),
+        phase,
+        look: observed_look.filter(|_| picture.is_none()),
         position: point(row.position),
         fraction: Pair {
             x: fraction_x,
@@ -1758,20 +1673,35 @@ fn ridley(vector: &Vector) -> CeresRidley {
             x: Wrapping(speed_x),
             y: Wrapping(speed_y),
         },
-        takeoff: row
-            .takeoff_figure
-            .map(|number| figure_sequence(TIMED_TAKEOFF_FIGURES, number, row.takeoff_runs)),
+        picture,
         hover_runs: HoverRuns::new(row.hover_runs.unwrap_or(0))
             .expect("his hover's runs are 0 to 123"),
-        baby: baby(vector),
+        baby: baby(vector, &content.baby_program),
         curl: curl(vector, row),
         flight_tail: vector.flight_tail.as_ref().map(FlightTailRow::shape),
         wings: FightWings::PLACED,
         ribs: FightRibs::PLACED,
     }
+    .restore(content)
+    .expect("an admitted Ridley checkpoint");
+    assert_eq!(
+        ridley.look(content),
+        observed_look,
+        "{}: starting look",
+        vector.id
+    );
+    let (phase, mut phase_cells) = ridley_phase_row(ridley.phase);
+    (phase_cells.figure, phase_cells.figure_runs) =
+        figure_cells(&ridley, PictureProgramKind::Roar, content);
+    assert_eq!(
+        (phase, phase_cells),
+        (row.phase, cells),
+        "a phase names only what it carries"
+    );
+    ridley
 }
 
-fn flight_after(run: &RidleyRun, vector: &Vector) -> RidleyAfter {
+fn flight_after(run: &RidleyRun, vector: &Vector, content: &RidleyContent) -> RidleyAfter {
     let ridley = run.ridley;
     let (phase, cells) = ridley_phase_row(ridley.phase);
     let retreat = vector.flight_tail_after.is_some()
@@ -1790,18 +1720,17 @@ fn flight_after(run: &RidleyRun, vector: &Vector) -> RidleyAfter {
             ..RidleyAfter::default()
         };
     }
-    let (takeoff_figure, takeoff_runs) = ridley
-        .takeoff
-        .map(|figure| figure_sequence_cells(TIMED_TAKEOFF_FIGURES, figure))
-        .unwrap_or_default();
+    let (figure, figure_runs) = figure_cells(&ridley, PictureProgramKind::Roar, content);
+    let (takeoff_figure, takeoff_runs) =
+        figure_cells(&ridley, PictureProgramKind::Takeoff, content);
     RidleyAfter {
         phase: Some(phase),
         wait: cells.wait,
-        figure: cells.figure,
-        figure_runs: cells.figure_runs,
+        figure,
+        figure_runs,
         takeoff_figure,
         takeoff_runs,
-        look: ridley.look.map(ridley_look_name),
+        look: ridley.look(content).map(ridley_look_name),
         position: Some(point_row(ridley.position)),
         fraction: Some([ridley.fraction.x, ridley.fraction.y]),
         speed: Some([ridley.speed.x.0, ridley.speed.y.0]),
@@ -1809,7 +1738,7 @@ fn flight_after(run: &RidleyRun, vector: &Vector) -> RidleyAfter {
         curl: Some(ridley.curl.get()),
         tangible: Some(ridley.phase.tangible()),
         moving: Some(ridley.phase.moving()),
-        roaring: Some(ridley.phase.roaring()),
+        roaring: Some(ridley.roaring(content)),
         music: Some(run.music.as_ref() == Some(&BODY_FADES_IN_MUSIC)),
         roar: Some(run.roar.is_some()),
         held: ridley.baby.position.map(point_row),
@@ -1830,8 +1759,8 @@ fn flight_after(run: &RidleyRun, vector: &Vector) -> RidleyAfter {
         coast_runs: cells.coast_runs,
         walls: run.backdrop.map(|backdrop| {
             [
-                side_name(backdrop.left_wall.door.facing),
-                side_name(backdrop.right_wall.door.facing),
+                side_name(backdrop.left_wall.door.facing()),
+                side_name(backdrop.right_wall.door.facing()),
             ]
         }),
         colours: run.backdrop.map(|_| {
@@ -1853,8 +1782,16 @@ fn check_backdrop(
         (backdrop.left_wall, content.left_wall),
         (backdrop.right_wall, content.right_wall),
     ] {
-        assert_eq!(placement.door.kind, DoorKind::GetawayWall);
-        assert_eq!(placement.door.phase, Phase::Placed { wait: Wait::ONE });
+        assert_eq!(placement.door.kind(), DoorKind::GetawayWall);
+        assert_eq!(
+            placement
+                .door
+                .presentation(&door_fixture::reference())
+                .unwrap()
+                .phase,
+            Phase::Placed
+        );
+        assert_eq!(placement.door.cursor.hold, Frames::ONE);
         assert_eq!(placement.door.position, position);
         assert_eq!(placement.colours.over, DoorOwner::Doors);
         assert_eq!(placement.colours.colours, ColourSet::Calm);
@@ -1868,7 +1805,7 @@ fn ridley_run(vector: &Vector) -> RidleyAfter {
     );
     let stand_in = stand_in_content();
     let content = ridley_content(vector.content.as_ref().unwrap_or(&stand_in));
-    let run = ridley(vector).run(
+    let run = ridley(vector, &content).run(
         actors::bosses::ridley::RidleyFrame {
             passage: vector.passing.unwrap_or(false).into(),
             finished: GameFrames(0),
@@ -1879,7 +1816,7 @@ fn ridley_run(vector: &Vector) -> RidleyAfter {
             vector.hitter_her().as_ref(),
             vector.fight(),
         ),
-        (&content, &rules(&vector.rules)),
+        (&content, &rules(&vector.rules), &door_fixture::reference()),
     );
     if vector.names_flight() {
         if let Some(expected) = &vector.flight_tail_after {
@@ -1888,14 +1825,12 @@ fn ridley_run(vector: &Vector) -> RidleyAfter {
         if let Some(backdrop) = run.backdrop {
             check_backdrop(backdrop, &content.getaway);
         }
-        return flight_after(&run, vector);
+        return flight_after(&run, vector, &content);
     }
     let part_3 = RidleyAfter {
         cry: Some(run.cry.is_some()),
-        colours: run
-            .colours
-            .map(|colours| RidleyColoursRow::Baby(baby_colours_name(colours))),
-        ..ridley_after(run.ridley)
+        colours: run.colours.map(RidleyColoursRow::Baby),
+        ..ridley_after(run.ridley, &content)
     };
     if vector.content.is_none() {
         return part_3;
@@ -1904,7 +1839,7 @@ fn ridley_run(vector: &Vector) -> RidleyAfter {
     let part_4a = RidleyAfter {
         tangible: Some(phase.tangible()),
         moving: Some(phase.moving()),
-        roaring: Some(phase.roaring()),
+        roaring: Some(run.ridley.roaring(&content)),
         music: Some(run.music.as_ref() == Some(&BODY_FADES_IN_MUSIC)),
         roar: Some(run.roar.is_some()),
         eye_colours: run
@@ -1921,7 +1856,7 @@ fn ridley_run(vector: &Vector) -> RidleyAfter {
     }
     RidleyAfter {
         curl: Some(run.ridley.curl.get()),
-        tail: run.ridley.drawing().tail.map(point_row),
+        tail: run.ridley.drawing(&content).tail.map(point_row),
         hit: run.hit.map(hit_row),
         ..part_4a
     }
@@ -2113,33 +2048,47 @@ fn first_puff_wait(runs: Option<u8>) -> FirstPuffWait {
         .expect("a vent's first puff's wait is named, 1 to 32")
 }
 
-fn vent_phase(row: &VentRow) -> VentPhase {
+fn vent(row: &VentRow, programs: &VentPrograms) -> Vent {
+    let facing = vent_facing(row.facing);
+    let program = &programs[facing];
+    let hold = || {
+        row.runs
+            .and_then(|runs| Frames::new(u16::from(runs)))
+            .unwrap()
+    };
     let phase = match row.phase {
         VentPhaseName::AwaitingFirstPuff => VentPhase::AwaitingFirstPuff(first_puff_wait(row.wait)),
         VentPhaseName::Placed => VentPhase::Placed(first_puff_wait(row.wait)),
-        VentPhaseName::Puffing => VentPhase::Puffing(
-            row.figure
-                .and_then(PuffFigure::new)
-                .zip(row.runs)
-                .and_then(|(figure, remaining_hold)| Puff::new(figure, remaining_hold))
-                .expect("a puff names its figure, 1 to 7, and its remaining hold, 1 to 3"),
+        VentPhaseName::Puffing => VentPhase::Playing(
+            program
+                .puff_cursor(usize::from(row.figure.unwrap()), hold())
+                .unwrap(),
         ),
-        VentPhaseName::Resting => VentPhase::Resting(
-            row.runs
-                .and_then(num::NonZeroU8::new)
-                .expect("a rest names its runs, 1 to 255"),
-        ),
+        VentPhaseName::Resting => VentPhase::Playing(program.rest_cursor(hold()).unwrap()),
     };
+    let vent = Vent {
+        facing,
+        position: point(row.position),
+        phase,
+    }
+    .restore(programs)
+    .unwrap();
+    let observed = vent_after(vent, programs);
     assert_eq!(
-        vent_phase_cells(phase),
+        (
+            observed.phase,
+            observed.wait,
+            observed.figure,
+            observed.runs
+        ),
         (row.phase, row.wait, row.figure, row.runs),
         "a vent's phase names only what it carries"
     );
-    phase
+    vent
 }
 
-const fn vent_phase_cells(phase: VentPhase) -> (VentPhaseName, Option<u8>, Option<u8>, Option<u8>) {
-    match phase {
+fn vent_after(vent: Vent, programs: &VentPrograms) -> VentAfter {
+    let (phase, wait, figure, runs) = match vent.phase {
         VentPhase::AwaitingFirstPuff(wait) => (
             VentPhaseName::AwaitingFirstPuff,
             Some(wait.runs()),
@@ -2147,37 +2096,35 @@ const fn vent_phase_cells(phase: VentPhase) -> (VentPhaseName, Option<u8>, Optio
             None,
         ),
         VentPhase::Placed(wait) => (VentPhaseName::Placed, Some(wait.runs()), None, None),
-        VentPhase::Puffing(puff) => (
-            VentPhaseName::Puffing,
-            None,
-            Some(puff.figure().get()),
-            Some(puff.remaining_hold()),
-        ),
-        VentPhase::Resting(runs) => (VentPhaseName::Resting, None, None, Some(runs.get())),
-    }
-}
-
-fn vent(row: &VentRow) -> Vent {
-    Vent {
-        facing: vent_facing(row.facing),
-        position: point(row.position),
-        phase: vent_phase(row),
-    }
-}
-
-fn vent_after(vent: Vent) -> VentAfter {
-    let (phase, wait, figure, runs) = vent_phase_cells(vent.phase);
-    assert_eq!(vent.shown_puff_figure().map(PuffFigure::get), figure);
+        VentPhase::Playing(cursor) => match programs[vent.facing].picture(cursor).unwrap() {
+            VentPicture::Puff { figure, hold, .. } => (
+                VentPhaseName::Puffing,
+                None,
+                Some(figure.get()),
+                Some(u8::try_from(hold.get()).unwrap()),
+            ),
+            VentPicture::Rest { hold } => (
+                VentPhaseName::Resting,
+                None,
+                None,
+                Some(u8::try_from(hold.get()).unwrap()),
+            ),
+        },
+    };
+    assert_eq!(
+        vent.shown_puff_figure(programs).map(PuffFigure::get),
+        figure
+    );
     VentAfter {
         phase,
         wait,
         figure,
         runs,
-        shown: vent.shown().into(),
+        shown: vent.shown(programs).into(),
     }
 }
 
-fn steam_step(vector: &Vector) -> (Vec<Vent>, Option<Hit>) {
+fn steam_step(vector: &Vector, content: &VentContent) -> (Vec<Vent>, Option<Hit>) {
     if vector.steam_placing.is_set() {
         assert!(
             vector.vents.is_none() && vector.camera.is_none() && vector.her.is_none(),
@@ -2202,17 +2149,14 @@ fn steam_step(vector: &Vector) -> (Vec<Vent>, Option<Hit>) {
         .as_ref()
         .expect("a run names the room's vents")
         .iter()
-        .map(vent)
+        .map(|row| vent(row, &content.programs))
         .collect();
     let camera = point(vector.camera.expect("a run names the camera"));
     let hit = run_vents(
         &mut vents,
         camera,
         vector.hitter_her().as_ref(),
-        (
-            &puff_figures(vector.puff_figures.as_deref().unwrap_or_default()),
-            &rules(&vector.rules),
-        ),
+        (content, &rules(&vector.rules)),
     );
     (vents, hit)
 }
@@ -2226,8 +2170,15 @@ fn check_steam(vector: &Vector, expected: &[VentAfter]) -> Option<String> {
             && vector.beaten.is_none()
             && !vector.placing.is_set()
     );
-    let (vents, hit) = steam_step(vector);
-    let actual: Vec<VentAfter> = vents.into_iter().map(vent_after).collect();
+    let content = VentContent {
+        figures: puff_figures(vector.puff_figures.as_deref().unwrap_or_default()),
+        ..vent_fixture::vent_content()
+    };
+    let (vents, hit) = steam_step(vector, &content);
+    let actual: Vec<VentAfter> = vents
+        .into_iter()
+        .map(|vent| vent_after(vent, &content.programs))
+        .collect();
     let actual_hit = hit.map(hit_row);
     if actual == expected && actual_hit == vector.hit {
         return None;
@@ -2513,14 +2464,14 @@ fn check_getaway(vector: &Vector, expected: &GetawayRow) -> Option<String> {
     let run = ridley.run(
         frame(vector.finished.unwrap()),
         (0, None, vector.fight()),
-        (&content, &Rules::default()),
+        (&content, &Rules::default(), &door_fixture::reference()),
     );
     let RidleyPhase::Getaway(state) = run.ridley.phase else {
         panic!("{}: lost the flyby state", vector.id)
     };
     assert_eq!((run.hit, run.shake, run.cry), (None, None, None));
     assert!(!run.ridley.phase.tangible());
-    let drawing = run.ridley.drawing();
+    let drawing = run.ridley.drawing(&content);
     assert_eq!(
         (drawing.ridley, drawing.baby, drawing.tail),
         (None, None, None)
@@ -2602,7 +2553,6 @@ fn takeoff_hit_reads_the_new_tip() {
         .ridley;
     ridley.phase = RidleyPhase::Roaring {
         wait: RoarWait::new(0).expect("the roar is over"),
-        figure: FigureSequence::Fifth,
     };
     ridley.curl = TailCurl::new(23).expect("tight curl");
     let her = Her {
@@ -2612,11 +2562,16 @@ fn takeoff_hit_reads_the_new_tip() {
     };
     let rules = Rules::default();
     let content = ridley_content(&stand_in_content());
+    ridley.picture = Some(saved_figure((PictureProgramKind::Roar, 5), None, &content));
     let fight = Fight {
         her_energy: 54,
         hits_taken: 11,
     };
-    let run = ridley.run(frame(0), (0xFF00, Some(&her), fight), (&content, &rules));
+    let run = ridley.run(
+        frame(0),
+        (0xFF00, Some(&her), fight),
+        (&content, &rules, &door_fixture::reference()),
+    );
     assert_eq!(run.ridley.curl.get(), 8);
     assert_eq!(
         run.tail_places.expect("take-off reports places")[TAIL_SEGMENTS - 1],
@@ -2639,14 +2594,16 @@ fn retreat_hands_off_to_the_flyby_on_the_next_run() {
         .iter()
         .find(|vector| vector.id == "RT-first-pull")
         .unwrap();
-    let saved = ridley(seed);
     let content = ridley_content(&stand_in_content());
+    let saved = ridley(seed, &content);
     let fight = Fight {
         her_energy: 24,
         hits_taken: 100,
     };
     let rules = Rules::default();
-    let fake = saved.run(frame(0), (0xffff, None, fight), (&content, &rules));
+    let program = &door_fixture::reference();
+    let turn_content = (&content, &rules, program);
+    let fake = saved.run(frame(0), (0xffff, None, fight), turn_content);
     assert_eq!(
         fake.ridley,
         CeresRidley {
@@ -2664,12 +2621,12 @@ fn retreat_hands_off_to_the_flyby_on_the_next_run() {
         .iter()
         .find(|vector| vector.id == "RT-walls")
         .unwrap();
-    let mut coasting = ridley(coast);
+    let mut coasting = ridley(coast, &content);
     coasting.ribs = saved_ribs((RibBeat::Opening, 1));
     let stopped = coasting.run(
         frame(7),
         (coast.random(), None, coast.fight()),
-        (&content, &rules),
+        turn_content,
     );
     let ready = stopped.ridley;
     assert_eq!(ready.phase, RidleyPhase::GETAWAY_START);
@@ -2677,7 +2634,7 @@ fn retreat_hands_off_to_the_flyby_on_the_next_run() {
     assert_eq!(stopped.rib_reveal, Some(RibLook::PartlyOpen));
     assert_eq!(ready.ribs, saved_ribs((RibBeat::Wide, 20)));
     let backdrop = stopped.backdrop.unwrap();
-    let run = ready.run(frame(8), (0xffff, None, fight), (&content, &rules));
+    let run = ready.run(frame(8), (0xffff, None, fight), turn_content);
     assert_eq!(run.ridley.baby, ready.baby);
     assert_eq!(run.ridley.flight_tail, ready.flight_tail);
     assert_eq!(run.ridley.wings, ready.wings);
@@ -2707,11 +2664,13 @@ fn retreat_hands_off_to_the_flyby_on_the_next_run() {
         ridley: false.into(),
     };
     for placement in [backdrop.left_wall, backdrop.right_wall] {
-        assert!(placement.door.run(&inputs, &rules).door.phase.shown());
+        let turn = placement.door.run(&inputs, &rules, program).unwrap();
+        assert_eq!(
+            turn.door.presentation(program).unwrap().visibility,
+            Visibility::Shown
+        );
     }
-    let returned = run
-        .ridley
-        .run(frame(12), (0, None, fight), (&content, &rules));
+    let returned = run.ridley.run(frame(12), (0, None, fight), turn_content);
     assert_eq!(
         returned.ridley.phase,
         RidleyPhase::Getaway(GetawayState::WarningReady)
@@ -2720,7 +2679,7 @@ fn retreat_hands_off_to_the_flyby_on_the_next_run() {
     assert!(
         returned
             .ridley
-            .run(frame(13), (0, None, fight), (&content, &rules),)
+            .run(frame(13), (0, None, fight), turn_content,)
             .getaway
             .is_none()
     );
@@ -2929,8 +2888,9 @@ impl FightPictureVector {
         if self.takeoff.is_set() {
             restored.phase = RidleyPhase::Roaring {
                 wait: RoarWait::new(0).unwrap(),
-                figure: FigureSequence::Fifth,
             };
+            let content = ridley_content(&stand_in_content());
+            restored.picture = Some(saved_figure((PictureProgramKind::Roar, 5), None, &content));
             restored.speed = picture_speed(self.speed.unwrap());
             let run = picture_turn(restored, picture);
             assert_eq!(
@@ -2978,10 +2938,11 @@ impl FightPictureVector {
     ) -> RidleyRun {
         restored.position = point(before.anchor);
         restored.speed = picture_speed(before.speed);
-        restored.takeoff = Some(figure_sequence(
-            TIMED_TAKEOFF_FIGURES,
-            before.figure,
+        let content = ridley_content(&stand_in_content());
+        restored.picture = Some(saved_figure(
+            (PictureProgramKind::Takeoff, before.figure),
             Some(before.runs),
+            &content,
         ));
         restored.phase = RidleyPhase::InFlight(match before.phase {
             PictureBodyPhase::TakingOff => FlightPhase::TakingOff,
@@ -2998,7 +2959,11 @@ impl FightPictureVector {
                     ..frame(0)
                 },
                 (seed.random(), her.as_ref(), seed.fight()),
-                (&ridley_content(&stand_in_content()), &Rules::default()),
+                (
+                    &ridley_content(&stand_in_content()),
+                    &Rules::default(),
+                    &door_fixture::reference(),
+                ),
             );
         }
         picture_turn(restored, self.inputs())
@@ -3007,7 +2972,11 @@ impl FightPictureVector {
     fn check_body_after(&self, run: &RidleyRun) {
         let after = self.body_after.unwrap();
         let ridley = run.ridley;
-        let (figure, runs) = figure_sequence_cells(TIMED_TAKEOFF_FIGURES, ridley.takeoff.unwrap());
+        let (figure, runs) = figure_cells(
+            &ridley,
+            PictureProgramKind::Takeoff,
+            &ridley_content(&stand_in_content()),
+        );
         assert_eq!(
             (figure, runs),
             (Some(after.figure), Some(after.runs)),
@@ -3063,17 +3032,18 @@ impl FightPictureVector {
             PictureStage::Fighting => RidleyPhase::BodyFading { sets: 0, runs: 0 },
             PictureStage::Getaway => RidleyPhase::Getaway(GetawayState::WarningReady),
         };
-        let door_phase = if self.attached.unwrap() {
-            Phase::Slammed { wait: Wait::ONE }
+        let program = &door_fixture::reference();
+        let phase = if self.attached.unwrap() {
+            Phase::Slammed
         } else {
-            Phase::Standing { wait: Wait::ONE }
+            Phase::Lingering
         };
-        let door = CeresDoor {
-            kind: DoorKind::RidleyDoor,
-            facing: Side::Left,
-            position: point([0, 0]),
-            phase: door_phase,
-        };
+        let door = door_vectors::restored(
+            program,
+            DoorVariant::RidleyDoor,
+            point([0, 0]),
+            (phase, Frames::ONE),
+        );
         let order = ridley.picture_order();
         let actual = PictureOrderRow {
             opportunity: match order.opportunity {
@@ -3082,7 +3052,7 @@ impl FightPictureVector {
             },
             baby: (order.baby == actors::bosses::ridley::fight::picture::BabyPicture::WithRidley)
                 .into(),
-            door: door.position_beside_ridley().is_some().into(),
+            door: door.position_beside_ridley(program).is_some().into(),
         };
         assert_eq!(Some(actual), self.order, "{}: draw order", self.id);
     }
@@ -3102,7 +3072,11 @@ fn picture_turn(ridley: CeresRidley, picture: FightPictureInputs) -> RidleyRun {
                 hits_taken: 0,
             },
         ),
-        (&ridley_content(&stand_in_content()), &Rules::default()),
+        (
+            &ridley_content(&stand_in_content()),
+            &Rules::default(),
+            &door_fixture::reference(),
+        ),
     )
 }
 
@@ -3256,10 +3230,10 @@ fn warning_tail_and_puff_load_and_save_their_checked_numbers() {
     struct Stored {
         glow: WarningGlow,
         length: TailLength,
-        puff: Puff,
+        puff: PuffFigure,
     }
 
-    let saved = "glow = 15\nlength = 6144\n\n[puff]\nfigure = 7\nremaining_hold = 1\n";
+    let saved = "glow = 15\nlength = 6144\npuff = 7\n";
     let stored = toml::from_str::<Stored>(saved).unwrap();
     assert_eq!(stored.glow.advance(), WarningGlow::FIRST);
     assert_eq!(
@@ -3268,13 +3242,13 @@ fn warning_tail_and_puff_load_and_save_their_checked_numbers() {
     );
     assert_eq!(TailLength::new(0).unwrap().subpixels(), 0);
     assert_eq!(stored.length.subpixels(), 6144);
-    assert_eq!(stored.puff.remaining_hold(), 1);
+    assert_eq!(stored.puff.get(), 7);
     assert_eq!(toml::to_string(&stored).unwrap(), saved);
     for (valid, invalid) in [
         ("glow = 15", "glow = 16"),
         ("length = 6144", "length = 6145"),
-        ("remaining_hold = 1", "remaining_hold = 0"),
-        ("remaining_hold = 1", "remaining_hold = 4"),
+        ("puff = 7", "puff = 0"),
+        ("puff = 7", "puff = 8"),
     ] {
         assert!(toml::from_str::<Stored>(&saved.replace(valid, invalid)).is_err());
     }
@@ -3451,7 +3425,7 @@ impl ActorRow {
         let mut actor = match (&self.door, &self.before) {
             (Some(model), Some(before)) => {
                 assert_eq!(self.actor, ActorName::Door);
-                StationActor::Room(RoomActor::Door(door(model, phase(before))))
+                StationActor::Room(RoomActor::Door(door(model, before)))
             }
             (None, None) => named_actor(self.actor),
             _ => panic!("{id}: a door states its door and its before"),
@@ -3686,7 +3660,13 @@ fn flyby_requests(row: FlybyRow) -> FlybyRequests {
 
 fn placed_walls() -> PlacedWalls {
     let wall = |facing, x| {
-        CeresDoor::place(DoorKind::GetawayWall, facing, point([x, 0x80]), Stage::Calm).door
+        CeresDoor::place(
+            DoorVariant::wall(facing),
+            point([x, 0x80]),
+            Stage::Calm,
+            &door_fixture::reference(),
+        )
+        .door
     };
     PlacedWalls {
         left: wall(Side::Left, 0x08),
@@ -3762,7 +3742,15 @@ fn vector_turn(
 }
 
 fn any_door() -> RoomActor {
-    RoomActor::Door(CeresDoor::place(DoorKind::Door, Side::Right, point([0, 0]), Stage::Calm).door)
+    RoomActor::Door(
+        CeresDoor::place(
+            DoorVariant::DoorRight,
+            point([0, 0]),
+            Stage::Calm,
+            &door_fixture::reference(),
+        )
+        .door,
+    )
 }
 
 fn named_actor(name: ActorName) -> StationActor {
@@ -3910,15 +3898,19 @@ impl StationVector {
         }
         let after_draw = self.after.random.as_deref().map(hex);
         let quiet = OwnTurnRow::default();
-        let frame = actors.take_turns_with(start, &Rules::default(), |at, actor, random| {
-            let row = self
-                .actors
-                .get(at.index())
-                .expect("a vector row for the occupied slot");
-            let row = row.turn.as_ref().unwrap_or(&quiet);
-            let drew = || drawn_random(&self.id, start.random, random, after_draw);
-            Some(vector_turn(at, actor, row, drew))
-        });
+        let frame = actors.take_turns_with(
+            start,
+            (&Rules::default(), &door_fixture::reference()),
+            |at, actor, random| {
+                let row = self
+                    .actors
+                    .get(at.index())
+                    .expect("a vector row for the occupied slot");
+                let row = row.turn.as_ref().unwrap_or(&quiet);
+                let drew = || drawn_random(&self.id, start.random, random, after_draw);
+                Some(vector_turn(at, actor, row, drew))
+            },
+        );
         let (candidate, frame) = frame.expect("each fixture provides the non-door result");
         *actors = candidate;
         Some(frame)
@@ -3927,7 +3919,7 @@ impl StationVector {
     fn check(&self) -> Vec<String> {
         let start = self.start();
         let mut actors = self.actors();
-        let asked = actors.blocking(&Rules::default());
+        let asked = actors.blocking(&Rules::default(), &door_fixture::reference());
         let frame = self.run(&mut actors, &start);
         let turns = frame
             .as_ref()
@@ -3992,7 +3984,9 @@ impl StationVector {
         for ((at, door), row) in doors.iter().zip(expected) {
             let turn = turns.iter().find(|turn| turn.at == *at);
             let field = format!("door {}", at.ordinal());
-            let (phase, step, wait) = phase_row(door.phase);
+            let (phase, step) =
+                phase_row(door.presentation(&door_fixture::reference()).unwrap().phase);
+            let wait = door.cursor.hold.get();
             compare(
                 failures,
                 (id, &field),
@@ -4127,4 +4121,94 @@ fn the_actors_list_saves_and_restores() {
     .expect("an admitted roster");
     let saved = toml::to_string(&actors).unwrap();
     assert_eq!(toml::from_str::<StationActors>(&saved).unwrap(), actors);
+}
+
+#[test]
+fn the_door_program_carries_and_restores_its_presentations() {
+    let vectors = vector_file().door_program;
+    assert_eq!(vectors.len(), 17);
+    for vector in vectors {
+        assert!(
+            !vector.entries.is_empty(),
+            "{}: a vector names its entries",
+            vector.id
+        );
+        vector.source.check(|| vector.check());
+    }
+}
+
+#[test]
+fn ridley_picture_program_traces_survive_restore() {
+    let vectors = vector_file().ridley_picture_program;
+    assert_eq!(vectors.len(), 14);
+    let content = ridley_content(&stand_in_content());
+    let doors = door_fixture::reference();
+    let rules = Rules::default();
+    for vector in vectors {
+        vector
+            .source
+            .check(|| vector.check(&content, &doors, &rules));
+    }
+}
+
+#[test]
+fn legacy_figure_observations_round_trip_against_authored_holds() {
+    let pictures = ridley_fixture::pictures();
+    let program = pictures.program(PictureProgramKind::Roar);
+    for (figure, runs) in [(1, Some(1)), (3, Some(96)), (5, None)] {
+        let progress = program.progress_at_figure(figure, runs).unwrap();
+        assert_eq!(program.figure_runs(progress), Some((figure, runs)));
+    }
+    for (figure, runs) in [
+        (0, Some(1)),
+        (1, None),
+        (1, Some(0)),
+        (1, Some(7)),
+        (5, Some(1)),
+        (6, None),
+    ] {
+        assert_eq!(program.progress_at_figure(figure, runs), None);
+    }
+}
+
+#[test]
+fn restored_picture_owns_its_look_and_refuses_a_legacy_look() {
+    support::ridley_picture_program::check_look_ownership(ridley_content(&stand_in_content()));
+}
+
+#[test]
+fn the_held_baby_program_carries_and_restores_its_shows() {
+    let vectors = vector_file().ridley_baby_program;
+    assert_eq!(vectors.len(), 8);
+    let content = ridley_content(&stand_in_content());
+    let doors = door_fixture::reference();
+    let rules = Rules::default();
+    for vector in vectors {
+        vector
+            .source
+            .check(|| vector.check(&content, &doors, &rules));
+    }
+}
+
+#[test]
+fn legacy_baby_observations_support_the_longest_authored_hold() {
+    support::ridley_baby_program::check_longest_hold();
+}
+
+#[test]
+fn steam_program_carries_and_restores_its_shows() {
+    let vectors = vector_file().steam_program;
+    assert_eq!(vectors.len(), 9);
+    for vector in vectors {
+        vector.source.check(|| vector.check());
+    }
+}
+
+#[test]
+fn elevator_pad_program_carries_and_restores_its_shows() {
+    let vectors = vector_file().elevator_pad_program;
+    assert_eq!(vectors.len(), 7);
+    for vector in vectors {
+        vector.source.check(|| vector.check());
+    }
 }
