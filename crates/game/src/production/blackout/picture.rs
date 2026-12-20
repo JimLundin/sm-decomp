@@ -36,7 +36,6 @@ pub(super) fn draw(
     batch
         .write_sprite_group(&placed, 0..placed.writes.len())
         .map_err(Fault::Sprites)?;
-    // The handoff describes every intended piece, including any capped suffix.
     Ok(layout
         .figures
         .iter()

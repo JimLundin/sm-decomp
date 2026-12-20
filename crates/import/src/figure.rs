@@ -67,7 +67,6 @@ impl ContactFamily {
     }
 }
 
-// Each part names its lists by an offset within the same bank.
 fn in_bank(read: Reader<'_>, at: Place, count: usize, width: usize) -> Result<(), Refused> {
     read.advance(at, count.saturating_mul(width).saturating_add(1))?;
     Ok(())

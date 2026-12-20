@@ -54,7 +54,6 @@ impl<'scene> SceneDraw<'scene> {
 }
 
 impl ExplosionScene {
-    /// Checks the carried bursts against this scene and reads the held draws front to back.
     pub fn held_draws(
         &self,
         state: &ExplosionState,
