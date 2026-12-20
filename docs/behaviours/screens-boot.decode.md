@@ -97,8 +97,8 @@ them, and they are simply not compared:
 - the clear of bank `$7E` across the busy cuts from the upload's end (253 to 255 here). The
   NMI interrupts it: `$05B8` is 1 at cut 256 because the NMI landed after the clear had
   passed it;
-- the settle's later steps, all within busy cuts: the random seed (first visible at cut 262), the SRAM
-  mapping test (262 to 267), and the save slots checked and written (268 to 270). Their timing
+- later steps during the busy cuts include the random seed (first visible at cut 262), the
+  SRAM mapping test (262 to 267), and the save slots checked and written (268 to 270). Their timing
   is T1's (MODEL decision 35), and their owners are shared-random and P2.
 
 Not compared, and why:
@@ -115,7 +115,8 @@ Not compared, and why:
   stretch reads them.
 - SRAM (the mapping test and the slot writes at 262 to 270) belongs to the save-files owner.
   The shared-random owner initializes the opening sequence at release. Its earlier native
-  write has [a separate comparison boundary](shared-random.gaps.md#g1-the-native-reset-precedes-its-first-production-read).
+  write has a separate
+  [boundary](shared-random.gaps.md#g1-the-native-reset-precedes-its-first-production-read).
 - The APU port contents: the upload is the audio side's, and only its end is borrowed.
 - The pad: the movie alternates Start and A from frame 0, and the game reads it from cut 18
   (`$8B`, `$8F`). No boot rule acts on it, and the soft-reset combination is never held.

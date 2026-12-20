@@ -100,7 +100,8 @@ uses its own duration.
   A-step-3-brightening].
 - Brightening at level `l`, a finished frame, `l + k` below 15 → `Lit(l + k)` [R-brightening].
 - Brightening at level `l` with `l + k` at least 15, or the first lit frame with `k` of 15, a
-  finished frame → publish `Lit(15)` and the whole hold. Its first decrement waits for a later finished opportunity
+  finished frame → publish `Lit(15)` and the whole hold. Its first decrement waits for a later
+  finished opportunity
   [C-full, A-step-4-caps, A-hold-0, A-hold-5, A-step-15-at-once, A-hold-max].
 - Brightening, a frame whose work did not finish → no change [C-unfinished-brightening].
 - checked: oracle (R-first-light, R-brightening); original only for reaching full (C-full,
@@ -159,8 +160,8 @@ uses its own duration.
 - switch: fixed
 - Settling, a frame whose work did not finish → no change [R-settling, R-settling-later].
 - Settling, a finished frame → return `scenes::boot::Outcome::TitleBegins`. The opening
-  frame owner receives boot's carried count once and the title receives its light. The [title](screens-title.md#titlebegins)
-  takes that same opportunity [C-settled, R-boot-title].
+  frame owner receives boot's carried count once and the title receives its light. The
+  [title](screens-title.md#titlebegins) takes that same opportunity [C-settled, R-boot-title].
 - checked: oracle (R-settling, R-settling-later, R-boot-title) and constructed.
 
 ### FramesCounted

@@ -16,7 +16,8 @@ on a press there, the title screen slowly dimming to black. Vectors:
 **Scope.** The title sequence, one frame end at a time, from the first frame that finishes
 after the game settles (the [power-on spec](screens-boot.md) leaves that frame here) until the
 frame that hands over to file select: its stage, the screen's brightness and whether it shows,
-the title screen's countdown to the demos, and the tunes it asks the audio side for. The production front end hands on to this title owner.
+the title screen's countdown to the demos, and the tunes it asks the audio side for. The
+production front end hands on to this title owner.
 
 **Reads.**
 - From the platform, at each frame end: how many frames of work finished since the last frame
@@ -32,7 +33,8 @@ playing on, the demos, or file select.
 
 **Leaves to others.** Boot owns its count through release. The opening frame owner takes
 that count and the sequence from the [power-on reset](shared-random.md#poweronrandomreset).
-It counts the title and later opening work as it finishes and admits the ordinary draws. The pictures include the opening's and the title screen's backgrounds
+It counts the title and later opening work as it finishes and admits the ordinary draws. The
+pictures include the opening's and the title screen's backgrounds
 and sprites (the logo, the copyright line, the opening's text), the rotating and zooming picture
 of the creature in its tube, the colour gradient down the title screen, the tube's light and the
 flickering displays (all imported content and their owners' rules), plus which layers show. The

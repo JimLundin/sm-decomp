@@ -41,8 +41,8 @@ own finished work and advances the shared random sequence.
 | Quantity | Units and domain type | Read by |
 | --- | --- | --- |
 | position in the screen's program | `types::program::Cursor` for the admitted rows and rules | TimelineWork, TimelineHold, TimelineWaits, TimelinePhase |
-| light | `render::light::ScreenLight`, blank or lit with a level of 0–15 | TimelineFade, other rows that take the light, output |
-| fade count, when the row's pace uses it | `render::light::FadeCount`, admitted frames, 0–32,768 | TimelineFade |
+| light | `render::light::ScreenLight`, blank or lit with a level of 0 to 15 | TimelineFade, other rows that take the light, output |
+| fade count, when the row's pace uses it | `render::light::FadeCount`, admitted frames, 0 to 32,768 | TimelineFade |
 | positive walk hold | `types::program::Frames`, 1 through 65,535 opportunities | TimelineHold |
 | picture hold left, when shown | finished opportunities, 0 through the scene's supplied hold | TimelineHold |
 | outgoing music or hand-on | ordered `sound::MusicRequest` values or the scene's end report | output |

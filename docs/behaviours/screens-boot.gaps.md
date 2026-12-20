@@ -11,7 +11,7 @@ full fade cut is 32 and the comparison of holds begins at 33, where both have
 
 The boot enters settling and resets its finished count on the upload completion
 cut. The native clear spans that cut and two further cuts. Its finished count at
-253–255 still reads 150, then both sides read 0 from 256 to the release.
+253 to 255 still reads 150, then both sides read 0 from 256 to the release.
 [Decode and masks](screens-boot.decode.md#harness-contract) ·
 [#1049 timing](https://github.com/JimLundin/sm-decomp/issues/1049)
 

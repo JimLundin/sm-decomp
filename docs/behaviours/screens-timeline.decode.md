@@ -8,8 +8,8 @@ confined exports.
 | Entry | Boot or title evidence |
 | --- | --- |
 | TimelineWork, TimelineWaits | Boot reaches its upload exit during an overrun at 253, with CPU at the common boot clear by the cut. [Power-on decode](screens-boot.decode.md#harness-contract). At title cut 308, the total and requested NMI counters each increase by two. The reviewed extra opportunity is supplied by the replay index. [Title decode](screens-title.decode.md#harness-contract). |
-| TimelineFade, TimelineHold | [Bank 8B](https://patrickjohnston.org/bank/8B#92E2) `$8B:9308` waits on the full-light frame, then `$8B:930C–930F` sets the hold. `$8B:931C` decrements it before each requested wait. The terminal hold waits again at `$8B:932F` before `$8B:9333` starts dimming. The dark frame waits at `$8B:9359` before forced blank at level 15. In the title `$8B:9A83–9A9B` queues a track on the fade-to-dark pass and `$8B:9A9C` prepares the picture on the following pass. |
-| TimelinePhase, TimelineMusic | The title's picture-loading work begins at `$8B:9B87`, and preparation spans native cuts 272–307. Its first lights and two ordered offers during completion are `$8B:9B68–9B86` and `$8B:9CCF`. A skip press runs the fast fade in that same work through `$8B:9A48–9A82`. A separate next work passes through the fast fade again before cut 308 ends. The dark preparation entry is watched separately in 315. See the [title decode](screens-title.decode.md#sources). |
+| TimelineFade, TimelineHold | [Bank 8B](https://patrickjohnston.org/bank/8B#92E2) `$8B:9308` waits on the full-light frame, then `$8B:930C to 930F` sets the hold. `$8B:931C` decrements it before each requested wait. The terminal hold waits again at `$8B:932F` before `$8B:9333` starts dimming. The dark frame waits at `$8B:9359` before forced blank at level 15. In the title `$8B:9A83 to 9A9B` queues a track on the fade-to-dark pass and `$8B:9A9C` prepares the picture on the following pass. |
+| TimelinePhase, TimelineMusic | The title's picture-loading work begins at `$8B:9B87`, and preparation spans native cuts 272 to 307. Its first lights and two ordered offers during completion are `$8B:9B68 to 9B86` and `$8B:9CCF`. A skip press runs the fast fade in that same work through `$8B:9A48 to 9A82`. A separate next work passes through the fast fade again before cut 308 ends. The dark preparation entry is watched separately in 315. See the [title decode](screens-title.decode.md#sources). |
 | TimelineHandOn | Boot hand-on is `any-power-on:271`, at the entry to game state 1 and its first requested return. Title reports file select at 392. The receiving work uses 393. [Modes decode](modes.decode.md). |
 
 ## Cut and field comparisons
@@ -27,7 +27,7 @@ confined exports.
 | R-title-prepared | 314→315 | The separate preparation pass is entered. The light stays `Blank(0)`, with no fresh music offer, and brightening is ready. |
 | R-title-count-and-press | 361→362 | Demo countdown 900 → 899. The fresh A starts leaving at `Lit(15)` with fade count 2. |
 | R-title-leaving-keeps-countdown | 362→363 | Demo countdown remains 899 while the fade count drops to 1. |
-| R-title-file-select | 392–393 | At 392 `Blank(0)` and game state 4. First file-select work on 393. |
+| R-title-file-select | 392 to 393 | At 392 `Blank(0)` and game state 4. First file-select work on 393. |
 
 At 308 the two increments in each native NMI count establish two completed work
 opportunities, and the replay index declares the additional opportunity. The
@@ -48,7 +48,7 @@ by 308. The screen reads `Lit(15)`, the active cinematic function is
 `$8B:9A47`, the skip index in `$7E:1A53` is zero, and the ordered entries in
 `$7E:0619..0628` first contain the title set and opening track. Watches record
 the skip check at `$8B:9A48` but no visit to the skip fade at `$8B:9A83`
-in intervals 307–308. The movie's A press gives skip index one and `Lit(11)`
+in intervals 307 to 308. The movie's A press gives skip index one and `Lit(11)`
 at 308.
 
 The single-opportunity fixtures `C-title-load-no-press` and
@@ -93,15 +93,15 @@ A separate watched capture matched the installed cache on the selected fields.
 
 | Vector or control | `any-power-on` cuts | Observation |
 | --- | --- | --- |
-| C-full and R-hold-first | 31–33 | Cut 32 reaches full. The native hold word still reads 0. The model projects the whole hold, then both sides have 119 left at 33. |
-| R-hold-last and R-dimming-starts | 151–153 | The last full hold leaves zero at 152, and the first dim is 153. |
-| R-dark and R-loading-blank | 166–168 | The fade completes at 167 with `Blank(0)` and 150 finished frames. The next cut, an overrun, shows `Blank(15)`. |
-| C-ended-unfinished | 252–256 | The upload's closing transaction and return are in overrun 253. The interrupted PC is in the following clear. The count becomes 0 at 256 after its partial-work exclusion. |
-| R-settling and R-settling-later | 256–270 | No finished work after the upload. The blank screen, zero count and boot mode persist. |
+| C-full and R-hold-first | 31 to 33 | Cut 32 reaches full. The native hold word still reads 0. The model projects the whole hold, then both sides have 119 left at 33. |
+| R-hold-last and R-dimming-starts | 151 to 153 | The last full hold leaves zero at 152, and the first dim is 153. |
+| R-dark and R-loading-blank | 166 to 168 | The fade completes at 167 with `Blank(0)` and 150 finished frames. The next cut, an overrun, shows `Blank(15)`. |
+| C-ended-unfinished | 252 to 256 | The upload's closing transaction and return are in overrun 253. The interrupted PC is in the following clear. The count becomes 0 at 256 after its partial-work exclusion. |
+| R-settling and R-settling-later | 256 to 270 | No finished work after the upload. The blank screen, zero count and boot mode persist. |
 | R-boot-title | 270→271 | The first requested return holds title mode, count 1 and `Blank(15)`. Boot's carried zero goes to the opening frame owner once on release. |
 
 The existing boot masks omit the native hold at fade completion and the count during
-253–255. The final upload packet supplies one timing event. The cleared count at 256
+253 to 255. The final upload packet supplies one timing event. The cleared count at 256
 is read solely for comparison. [Boot gap and masks](screens-boot.gaps.md).
 
 The before-first-light and active-brightening restores can both carry `Blank(15)`.
@@ -110,9 +110,9 @@ unfinished work. The first-light entry uses `Blank(0)` on its finished opportuni
 and an active brightening restore uses the carried level. The zero and maximum hold
 vectors `A-hold-0` and `A-hold-max` each contain the end of the fade and its next
 finished opportunity. The second opportunity restores the actual first result and uses
-the same adjusted rules, so the observations cover the join and its restoration. The maximum test uses the full positive hold
-duration. `C-ended-finished` uses a nonzero count on a finished upload cut to make
-the reset's precedence observable.
+the same adjusted rules, so the observations cover the join and its restoration. The maximum test
+uses the full positive hold duration. `C-ended-finished` uses a nonzero count on a finished
+upload cut to make the reset's precedence observable.
 
 ## Proof
 
