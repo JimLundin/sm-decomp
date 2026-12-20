@@ -3059,3 +3059,16 @@ Plant premature stepping at placement or publication-only continuation,
 ignored authored hold, fixed figure selection, advancing a show on hide,
 or continued output from the hidden state. Compare the independent phase
 and burst/light outputs on those boundaries.
+
+## Publication of the ribs and the getaway
+
+**LEGACY** The queued rib updates expose both source locations as well as tile
+pixels. The [importer](../../crates/import/src/ridley_ribs.rs) rejects relocated
+strips and a closing pair that disagrees with the opening pair. Keep the stock
+descriptors in the [DMA layout](../../crates/data/src/dma.rs) while those queue
+receipts remain under comparison.
+
+The [getaway encoder](../../crates/game/src/exact/encode/ridley.rs) carries pending
+affine patches across interruptions. The display at the observed NMI still uses the
+tiled background mode. The verifier reads the published registers and tile memory
+from the same room video that Game updated.

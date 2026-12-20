@@ -39,7 +39,6 @@ pub const STANDARD_OBJECT_SOURCE: BusAddress = BusAddress {
     offset: 0xd200,
 };
 
-// LEGACY: The cartridge queue compares the rib strip sources as well as the resulting pixels.
 pub const RIBS_TILE_BANK: u8 = 0xb0;
 pub const RIBS_CLOSED: [u16; 2] = [0x9840, 0x9a40];
 pub const RIBS_PARTLY_OPEN: [u16; 2] = [0xb800, 0xb900];

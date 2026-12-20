@@ -13,7 +13,6 @@ use data::dma::{self, BusAddress};
 use render::plane::{PlaneMatrix, PlaneTransform};
 use std::ops::Range;
 
-/// Queue both object strips and project their stock cartridge bus receipts.
 #[must_use]
 pub fn queue_ribs(batch: &mut NmiBatch, look: RibLook, art: &Art) -> Option<()> {
     let (strips, offsets) = match look {
@@ -157,7 +156,6 @@ pub(crate) fn publish_flyby(video: &mut Video, pending: &mut Option<FlybyBatch>)
     video.committed.mode = batch.mode;
     video.committed.mode7 = physical;
     video.committed.scroll[0] = batch.scroll.latched();
-    // The room's observed BGMODE at NMI stays tiled during the flyby.
     video.published.mode = BgMode::TILED;
     video.published.mode7 = physical;
     video.published.scroll[0] = video.committed.scroll[0];

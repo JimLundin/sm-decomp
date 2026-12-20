@@ -5,7 +5,6 @@ use render::sprite::SpriteColourRow;
 pub const OVERLAY_COLOUR_ROW: SpriteColourRow = SpriteColourRow::of::<7>();
 pub const ROTATION_SAMPLES: usize = 69;
 
-/// A platform tile index in the address range selected by the destination cell.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PlatformTile(pub u8);
 
