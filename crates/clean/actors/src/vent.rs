@@ -1,7 +1,7 @@
 pub mod figures;
+pub mod program;
 pub mod puff;
 
-use core::num;
 use core::num::Wrapping;
 
 use collision::edges_touch;
@@ -9,6 +9,7 @@ use render::sprite::{SpriteDrawRequest, SpriteFigure};
 use types::bounded::Bounded;
 use types::bounded_quantity;
 use types::ceres_shaft::ShaftView;
+use types::program::Cursor;
 use types::{Hit, Pair, PushFrames, Px, Side, part_below};
 
 use crate::clock::{ActorClock, Participation};
@@ -16,7 +17,8 @@ use crate::population::contact::{Her, placed_edges};
 use crate::population::rules::Rules;
 use crate::shaft::picture::{Displacement, DrawView, RoomPoint};
 use crate::vent::figures::{VentDrawStyle, VentFigures};
-use crate::vent::puff::{Puff, PuffFigure, VentFacing};
+use crate::vent::program::{VentPicture, VentProgram, VentPrograms};
+use crate::vent::puff::{PuffFigure, VentFacing};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum VentMount {
@@ -64,28 +66,30 @@ impl FirstPuffWait {
 pub enum VentPhase {
     AwaitingFirstPuff(FirstPuffWait),
     Placed(FirstPuffWait),
-    Puffing(Puff),
-    Resting(num::NonZeroU8),
+    Playing(Cursor),
 }
 
 impl VentPhase {
-    const fn stepped(self, rest: num::NonZeroU8) -> Self {
+    fn after_turn(self, program: &VentProgram, rules: &Rules) -> Option<Self> {
         match self {
-            Self::Placed(wait) => Self::AwaitingFirstPuff(wait),
-            Self::AwaitingFirstPuff(wait) => match wait.less_one() {
-                Some(wait) => Self::AwaitingFirstPuff(wait),
-                None => Self::Puffing(Puff::COMES),
-            },
-            Self::Puffing(puff) => match puff.ran() {
-                Some(puff) => Self::Puffing(puff),
-                None => Self::Resting(rest),
-            },
-            Self::Resting(runs) => match num::NonZeroU8::new(runs.get().saturating_sub(1)) {
-                Some(runs) => Self::Resting(runs),
-                None => Self::Puffing(Puff::COMES),
-            },
+            Self::Placed(wait) => Some(Self::AwaitingFirstPuff(wait)),
+            Self::AwaitingFirstPuff(wait) => Self::after_first_wait(wait, program, rules),
+            Self::Playing(cursor) => program.run(cursor, rules.steam_rest).map(Self::Playing),
         }
     }
+
+    fn after_first_wait(wait: FirstPuffWait, program: &VentProgram, rules: &Rules) -> Option<Self> {
+        if let Some(wait) = wait.less_one() {
+            return Some(Self::AwaitingFirstPuff(wait));
+        }
+        program.start(rules.steam_rest).map(Self::Playing)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct VentContent {
+    pub programs: VentPrograms,
+    pub figures: VentFigures,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -106,19 +110,33 @@ impl Vent {
     }
 
     #[must_use]
-    pub const fn shown_puff_figure(&self) -> Option<PuffFigure> {
+    pub fn restore(self, programs: &VentPrograms) -> Option<Self> {
         match self.phase {
-            VentPhase::Puffing(puff) => Some(puff.figure()),
-            VentPhase::AwaitingFirstPuff(_) | VentPhase::Placed(_) | VentPhase::Resting(_) => None,
+            VentPhase::Playing(cursor) if !programs[self.facing].admits(cursor) => None,
+            VentPhase::AwaitingFirstPuff(_) | VentPhase::Placed(_) | VentPhase::Playing(_) => {
+                Some(self)
+            }
         }
     }
 
     #[must_use]
-    pub const fn shown(&self) -> bool {
-        self.shown_puff_figure().is_some()
+    pub fn shown_puff_figure(&self, programs: &VentPrograms) -> Option<PuffFigure> {
+        let VentPhase::Playing(cursor) = self.phase else {
+            return None;
+        };
+        match programs[self.facing].picture(cursor)? {
+            VentPicture::Puff { figure, .. } => Some(figure),
+            VentPicture::Rest { .. } => None,
+        }
     }
 
-    fn in_view(self, camera: Pair<Px>) -> bool {
+    #[must_use]
+    pub fn shown(&self, programs: &VentPrograms) -> bool {
+        self.shown_puff_figure(programs).is_some()
+    }
+
+    #[must_use]
+    pub fn in_view(self, camera: Pair<Px>) -> bool {
         let Pair { x, y } = self.position;
         !part_below((x + WINDOW_LEFT).0, camera.x.0)
             && !part_below((camera.x + WINDOW_RIGHT).0, x.0)
@@ -129,32 +147,33 @@ impl Vent {
     #[must_use]
     pub fn draw(
         self,
-        figures: &VentFigures,
+        content: &VentContent,
         place: Pair<i16>,
         style: VentDrawStyle,
     ) -> Option<SpriteDrawRequest<'_>> {
-        Some(style.request(self.drawing_figure(figures)?, place))
+        Some(style.request(self.drawing_figure(content)?, place))
     }
 
-    fn drawing_figure(self, figures: &VentFigures) -> Option<&SpriteFigure> {
-        Some(figures.puff(self.facing, self.shown_puff_figure()?))
+    fn drawing_figure(self, content: &VentContent) -> Option<&SpriteFigure> {
+        let figure = self.shown_puff_figure(&content.programs)?;
+        Some(content.figures.puff(self.facing, figure))
     }
 
-    fn contact_figure(self, figures: &VentFigures) -> Option<&SpriteFigure> {
+    fn contact_figure(self, content: &VentContent) -> Option<&SpriteFigure> {
         match self.phase {
-            VentPhase::Placed(_) => Some(&figures.placed),
-            VentPhase::Puffing(puff) => Some(figures.puff(self.facing, puff.figure())),
-            VentPhase::AwaitingFirstPuff(_) | VentPhase::Resting(_) => None,
+            VentPhase::Placed(_) => Some(&content.figures.placed),
+            VentPhase::Playing(_) => self.drawing_figure(content),
+            VentPhase::AwaitingFirstPuff(_) => None,
         }
     }
 
-    fn hit(self, her: &Her, figures: &VentFigures) -> Option<Hit> {
+    fn hit(self, her: &Her, content: &VentContent) -> Option<Hit> {
         if !her.unprotected() {
             return None;
         }
         let body = her.hitbox();
         if !self
-            .contact_figure(figures)?
+            .contact_figure(content)?
             .contact_boxes()
             .iter()
             .any(|&offsets| edges_touch(placed_edges(offsets, self.position), body))
@@ -172,21 +191,24 @@ impl Vent {
         &mut self,
         camera: Pair<Px>,
         her: Option<&Her>,
-        (figures, rules): (&VentFigures, &Rules),
+        (content, rules): (&VentContent, &Rules),
     ) -> Option<Hit> {
         if !self.in_view(camera) {
             return None;
         }
-        self.run_in_view(her, (figures, rules))
+        self.run_in_view(her, (content, rules))
     }
 
     fn run_in_view(
         &mut self,
         her: Option<&Her>,
-        (figures, rules): (&VentFigures, &Rules),
+        (content, rules): (&VentContent, &Rules),
     ) -> Option<Hit> {
-        let hit = her.and_then(|her| self.hit(her, figures));
-        self.phase = self.phase.stepped(rules.steam_rest);
+        let hit = her.and_then(|her| self.hit(her, content));
+        let program = &content.programs[self.facing];
+        if let Some(phase) = self.phase.after_turn(program, rules) {
+            self.phase = phase;
+        }
         hit
     }
 }
@@ -260,11 +282,11 @@ impl MountedVent {
     #[must_use]
     pub fn draw<'figure>(
         &mut self,
-        figures: &'figure VentFigures,
+        content: &'figure VentContent,
         view: DrawView,
         style: impl FnOnce() -> VentDrawStyle,
     ) -> Option<SpriteDrawRequest<'figure>> {
-        let figure = self.vent.drawing_figure(figures)?;
+        let figure = self.vent.drawing_figure(content)?;
         let narrow = |value: i32| {
             let [lo, hi, ..] = value.to_le_bytes();
             i16::from_le_bytes([lo, hi])
@@ -288,7 +310,7 @@ impl MountedVent {
         &mut self,
         (camera, view): (Pair<Px>, ShaftView),
         her: Option<&Her>,
-        (figures, rules): (&VentFigures, &Rules),
+        (content, rules): (&VentContent, &Rules),
     ) -> MountedVentParticipation {
         if !self.vent.in_view(camera) {
             return MountedVentParticipation::Skipped;
@@ -296,7 +318,7 @@ impl MountedVent {
         self.clock.advance(Participation::Ran);
         self.offset = projected_vent_offset(self.vent.position, view);
         MountedVentParticipation::Ran {
-            touch: self.vent.run_in_view(her, (figures, rules)),
+            touch: self.vent.run_in_view(her, (content, rules)),
         }
     }
 }
@@ -323,7 +345,7 @@ pub fn run_vents(
     vents: &mut [Vent],
     camera: Pair<Px>,
     her: Option<&Her>,
-    content: (&VentFigures, &Rules),
+    content: (&VentContent, &Rules),
 ) -> Option<Hit> {
     vents.iter_mut().fold(None, |hit, vent| {
         let her = if hit.is_some() { None } else { her };

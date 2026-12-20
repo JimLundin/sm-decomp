@@ -1,0 +1,408 @@
+use core::num::Wrapping;
+
+use actors::population::rules::Rules;
+use actors::shaft::look::AlternatingLook;
+use actors::shaft::pad::wait::PadWait;
+use actors::shaft::pad::{Cover, Pad, PadAndCover, PadProgram};
+use serde::{Deserialize, Serialize};
+use types::program::clip;
+use types::program::{At, Cursor, Frames, Step, StepIndex, Times};
+use types::{Fixed, Parts};
+
+use super::source::Source;
+use crate::flag::RecordedFlag;
+use crate::pad_fixture::REFERENCE_SHOWS;
+use crate::{DrawnRow, drawn_row, point, point_row};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ElevatorPadProgramVector {
+    pub id: String,
+    pub source: Source,
+    pub entries: Vec<String>,
+    authored: Vec<AuthoredShow>,
+    #[serde(default)]
+    rules: PadRulesRow,
+    before: Option<AssemblyRow>,
+    restore_after: Option<Vec<usize>>,
+    steps: Option<Vec<TurnRow>>,
+    invalid: Option<Vec<InvalidRestore>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AuthoredShow {
+    row: usize,
+    look: Option<AlternatingLook>,
+    hold: Option<Frames>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PadRulesRow {
+    wait: Option<PadWait>,
+    floor: Option<u16>,
+}
+
+impl PadRulesRow {
+    fn rules(&self) -> Rules {
+        let reference = Rules::default();
+        Rules {
+            pad_wait: self.wait.unwrap_or(reference.pad_wait),
+            floor: Wrapping(self.floor.unwrap_or(reference.floor.0)),
+            ..reference
+        }
+    }
+}
+
+#[derive(Deserialize, Debug, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+struct AssemblyRow {
+    her_y: u16,
+    #[serde(default)]
+    her_fraction: u16,
+    held: RecordedFlag,
+    pad: Option<SavedPad>,
+    cover: Option<[u16; 2]>,
+    #[serde(default)]
+    released: RecordedFlag,
+    drawn: Option<DrawnRow>,
+}
+
+#[derive(Deserialize, Debug, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+struct SavedPad {
+    wait: PadWait,
+    position: [u16; 2],
+    row: Option<usize>,
+    remaining: Option<Frames>,
+    legacy_look: Option<AlternatingLook>,
+    look: Option<AlternatingLook>,
+}
+
+impl SavedPad {
+    fn restore(&self, program: &PadProgram) -> Pad {
+        let cursor = match (self.row, self.remaining, self.legacy_look) {
+            (Some(row), Some(hold), None) => Cursor {
+                at: At::On(show_index(row)),
+                hold,
+                counter: None,
+            },
+            (None, None, legacy) => program.legacy_cursor(legacy).unwrap(),
+            _ => panic!("a held pad names a row and hold or a legacy look"),
+        };
+        let pad = Pad {
+            wait: self.wait,
+            position: point(self.position),
+            cursor,
+        };
+        if let Some(look) = self.look {
+            assert_eq!(pad.figure(program).unwrap().look, look);
+        }
+        pad
+    }
+
+    fn observed(pad: Pad, program: &PadProgram) -> Self {
+        let (row, remaining) = match pad.cursor.at {
+            At::Before(_) => {
+                assert_eq!(pad.cursor, clip::START);
+                (None, None)
+            }
+            At::On(index) => (Some(index.next().0), Some(pad.cursor.hold)),
+        };
+        Self {
+            wait: pad.wait,
+            position: point_row(pad.position),
+            row,
+            remaining,
+            legacy_look: None,
+            look: pad.figure(program).map(|figure| figure.look),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TurnRow {
+    arrival: Option<[u16; 2]>,
+    advance: Option<RecordedFlag>,
+    her_y: Option<u16>,
+    after: AssemblyRow,
+}
+
+struct Shaft {
+    assembly: PadAndCover,
+    her_y: Fixed,
+}
+
+impl Shaft {
+    fn before(row: &AssemblyRow, program: &PadProgram) -> Self {
+        let assembly = PadAndCover {
+            pad: row.pad.as_ref().map(|pad| pad.restore(program)),
+            cover: row.cover.map(|position| Cover {
+                position: point(position),
+            }),
+        };
+        assert_eq!(assembly.holds_her(), row.held.is_set());
+        assert!(row.drawn.is_none() && !row.released.is_set());
+        Self {
+            assembly,
+            her_y: types::fixed(Wrapping(row.her_y), row.her_fraction),
+        }
+    }
+
+    fn restore(&mut self, checkpoint: Option<usize>, program: &PadProgram) {
+        if checkpoint.is_none() {
+            return;
+        }
+        let restored: PadAndCover =
+            toml::from_str(&toml::to_string(&self.assembly).unwrap()).unwrap();
+        assert!(restored.admitted_by(program));
+        assert_eq!(restored, self.assembly);
+        self.assembly = restored;
+    }
+
+    fn turn(&mut self, row: &TurnRow, rules: &Rules, program: &PadProgram) -> AssemblyRow {
+        let was_held = self.assembly.holds_her();
+        let drawn = self.offer(row, rules, program);
+        let held = self.assembly.holds_her();
+        assert!(self.assembly.admitted_by(program));
+        AssemblyRow {
+            her_y: self.her_y.pixel().0,
+            her_fraction: self.her_y.sub(),
+            held: held.into(),
+            pad: self
+                .assembly
+                .pad
+                .map(|pad| SavedPad::observed(pad, program)),
+            cover: self.assembly.cover.map(|cover| point_row(cover.position)),
+            released: (was_held && !held).into(),
+            drawn,
+        }
+    }
+
+    fn offer(&mut self, row: &TurnRow, rules: &Rules, program: &PadProgram) -> Option<DrawnRow> {
+        if let Some(arrival) = row.arrival {
+            assert!(row.advance.is_none() && row.her_y.is_none());
+            let step = PadAndCover::arrival(point(arrival), rules);
+            assert_eq!(drawn_row(step.figures), DrawnRow::default());
+            self.assembly = step.pad_and_cover;
+            self.her_y = step.her_y;
+            return None;
+        }
+        if let Some(y) = row.her_y {
+            self.her_y = types::fixed(Wrapping(y), self.her_y.sub());
+        }
+        if row.advance == Some(RecordedFlag::Clear) {
+            return None;
+        }
+        let step = self.assembly.run(self.her_y, rules, program);
+        self.assembly = step.pad_and_cover;
+        self.her_y = step.her_y;
+        Some(drawn_row(step.figures))
+    }
+}
+
+#[derive(Serialize)]
+struct AbsentPadWithCursor {
+    cursor: Cursor,
+}
+
+#[derive(Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
+struct InvalidRestore {
+    form: SavedForm,
+    at: Option<SavedAt>,
+    row: Option<SavedRow>,
+    remaining: Option<u16>,
+    repeat: Option<Times>,
+    wait: Option<u16>,
+}
+
+#[derive(Clone, Copy, Deserialize, Debug)]
+enum SavedForm {
+    Fresh,
+    On,
+    Settled,
+    Absent,
+}
+
+#[derive(Clone, Copy, Deserialize, Debug)]
+enum SavedAt {
+    Before,
+    On,
+}
+
+#[derive(Clone, Copy, Deserialize, Debug)]
+#[serde(untagged)]
+enum SavedRow {
+    Show(usize),
+    Control(ControlRow),
+}
+
+#[derive(Clone, Copy, Deserialize, Debug)]
+enum ControlRow {
+    Return,
+    BeyondEnd,
+}
+
+impl SavedRow {
+    fn index(self, program: &PadProgram) -> StepIndex {
+        match self {
+            Self::Show(row) => show_index(row),
+            Self::Control(ControlRow::Return) => StepIndex(
+                program
+                    .rows()
+                    .0
+                    .iter()
+                    .position(|step| matches!(step, Step::Goto(_)))
+                    .unwrap(),
+            ),
+            Self::Control(ControlRow::BeyondEnd) => StepIndex(program.rows().0.len()),
+        }
+    }
+}
+
+impl InvalidRestore {
+    fn cursor(&self, program: &PadProgram) -> Option<Cursor> {
+        let Some(row) = self.row else {
+            assert!(matches!(self.form, SavedForm::Fresh));
+            assert!(self.at.is_none() && self.remaining.is_none() && self.repeat.is_none());
+            return Some(clip::START);
+        };
+        let index = row.index(program);
+        let at = match self.at.unwrap_or(SavedAt::On) {
+            SavedAt::Before => At::Before(index),
+            SavedAt::On => At::On(index),
+        };
+        let hold = Frames::new(self.remaining.unwrap_or(1))?;
+        Some(Cursor {
+            at,
+            hold,
+            counter: self.repeat,
+        })
+    }
+
+    fn accepts(&self, program: &PadProgram) -> bool {
+        let Some(cursor) = self.cursor(program) else {
+            return false;
+        };
+        let Some(wait) = PadWait::new(self.wait.unwrap_or(0)) else {
+            return false;
+        };
+        let active = PadAndCover {
+            pad: Some(Pad {
+                wait,
+                position: point([10, 28]),
+                cursor,
+            }),
+            cover: None,
+        };
+        match self.form {
+            SavedForm::Fresh | SavedForm::On => active.admitted_by(program),
+            SavedForm::Settled => {
+                let saved = toml::to_string(&active).unwrap();
+                assert_eq!(toml::from_str::<PadAndCover>(&saved).unwrap(), active);
+                assert!(saved.contains("On ="));
+                toml::from_str::<PadAndCover>(&saved.replace("On =", "Settled =")).is_ok()
+            }
+            SavedForm::Absent => {
+                let saved = toml::to_string(&AbsentPadWithCursor { cursor }).unwrap();
+                toml::from_str::<PadAndCover>(&saved).is_ok()
+            }
+        }
+    }
+}
+
+fn show_index(row: usize) -> StepIndex {
+    StepIndex(row.checked_sub(1).expect("show rows start at one"))
+}
+
+impl ElevatorPadProgramVector {
+    pub fn check(&self) {
+        let program = self.program();
+        match (
+            &self.before,
+            &self.steps,
+            &self.restore_after,
+            &self.invalid,
+        ) {
+            (Some(before), Some(steps), Some(restores), None) => {
+                self.check_playback(before, (steps, restores), &program);
+            }
+            (None, None, None, Some(invalid)) => {
+                self.check_invalid(invalid, &program);
+            }
+            _ => panic!("{} names either playback or invalid restores", self.id),
+        }
+    }
+
+    fn check_invalid(&self, invalid: &[InvalidRestore], program: &PadProgram) {
+        for row in invalid {
+            assert!(!row.accepts(program), "{} admitted {row:?}", self.id);
+        }
+    }
+
+    fn program(&self) -> PadProgram {
+        let mut shows = REFERENCE_SHOWS;
+        for authored in &self.authored {
+            assert!(authored.look.is_some() || authored.hold.is_some());
+            let (look, hold) = &mut shows[show_index(authored.row).0];
+            *look = authored.look.unwrap_or(*look);
+            *hold = authored.hold.unwrap_or(*hold);
+        }
+        let [first, second] = shows;
+        PadProgram::new(first, [second])
+    }
+
+    fn check_playback(
+        &self,
+        before: &AssemblyRow,
+        (steps, restores): (&[TurnRow], &[usize]),
+        program: &PadProgram,
+    ) {
+        let mut shaft = Shaft::before(before, program);
+        let rules = self.rules.rules();
+        let mut restores = restores.iter().copied().peekable();
+        for (index, step) in steps.iter().enumerate() {
+            shaft.restore(restores.next_if_eq(&index), program);
+            assert_eq!(
+                shaft.turn(step, &rules, program),
+                step.after,
+                "{} turn {index}",
+                self.id
+            );
+        }
+        shaft.restore(restores.next_if_eq(&steps.len()), program);
+        assert!(
+            restores.next().is_none(),
+            "{} names a missing restore cut",
+            self.id
+        );
+    }
+}
+
+fn assert_refused_projection(hold: Frames, counter: Option<Times>) {
+    let program = PadProgram::new((AlternatingLook::First, Frames::ONE), []);
+    let pad = Pad {
+        wait: PadWait::OVER,
+        position: point([10, 28]),
+        cursor: Cursor {
+            at: At::On(show_index(1)),
+            hold,
+            counter,
+        },
+    };
+    assert!(!program.admits(pad.cursor));
+    assert_eq!(pad.figure(&program), None);
+}
+
+#[test]
+fn does_not_project_an_overlong_pad_show() {
+    assert_refused_projection(Frames::of::<2>(), None);
+}
+
+#[test]
+fn does_not_project_a_pad_show_with_a_repeat_count() {
+    assert_refused_projection(Frames::ONE, Some(Times::new(1).unwrap()));
+}

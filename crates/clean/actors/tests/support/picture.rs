@@ -21,7 +21,7 @@ use actors::bosses::ridley::roar::RidleyLook;
 use actors::bosses::ridley::waking::{BodyColours, EyeColours, FadeSets, RidleyContent};
 use actors::bosses::ridley::{CeresRidley, Drawn, RidleyRun};
 use actors::clock::ActorClock;
-use actors::door::{CeresDoor, DoorKind};
+use actors::door::{CeresDoor, DoorVariant};
 use actors::population::stage::Stage;
 use enum_map::enum_map;
 use render::budget::{Placing, Rules as BudgetRules};
@@ -82,6 +82,14 @@ fn sprite_figure(rows: &[PieceRow], names: &[&str]) -> SpriteFigure {
         Vec::new(),
     )
     .unwrap()
+}
+
+pub(crate) fn signed_figure(rows: &[(i16, i8, String)], names: &[&str]) -> SpriteFigure {
+    let rows: Vec<_> = rows
+        .iter()
+        .map(|(x, y, name)| PieceRow::Plain(x.rem_euclid(512).cast_unsigned(), *y, name.clone()))
+        .collect();
+    sprite_figure(&rows, names)
 }
 
 #[derive(Deserialize)]
@@ -320,7 +328,7 @@ fn figure_name(figure: PictureFigure) -> String {
 const BODY_DEPTH: SpriteActorDepth = SpriteActorDepth::new(3).unwrap();
 const BODY_LAYER: SpriteLayer = SpriteLayer::Actors(BODY_DEPTH);
 
-fn drawn_piece(piece: &SpritePlacedPiece, names: &[&str]) -> (i16, i16, String, u8) {
+pub(crate) fn drawn_piece(piece: &SpritePlacedPiece, names: &[&str]) -> (i16, i16, String, u8) {
     let (x, y) = piece.decoded.encoded_position();
     (
         x.cast_signed(),
@@ -665,7 +673,7 @@ fn parts(row: &PartsRow) -> FightParts {
     }
 }
 
-pub(super) fn empty_art() -> RidleyArt {
+pub(crate) fn empty_art() -> RidleyArt {
     RidleyArt {
         tips: [const { SpriteFigure::EMPTY }; TIP_LOOKS],
         links: enum_map! { _ => SpriteFigure::EMPTY },
@@ -724,8 +732,14 @@ fn ridley_content(sets: &SetsRow) -> RidleyContent {
 }
 
 fn shown_run(sets: &SetsRow, content: &RidleyContent) -> RidleyRun {
-    let wall =
-        |side, position| CeresDoor::place(DoorKind::GetawayWall, side, position, Stage::Calm);
+    let wall = |side, position| {
+        CeresDoor::place(
+            DoorVariant::wall(side),
+            position,
+            Stage::Calm,
+            &crate::door_fixture::reference(),
+        )
+    };
     let getaway = &content.getaway;
     let backdrop = if sets.getaway_body.is_some() || sets.walls.is_some() {
         Some(GetawayBackdrop {

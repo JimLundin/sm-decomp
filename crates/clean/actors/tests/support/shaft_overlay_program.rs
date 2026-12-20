@@ -1,0 +1,559 @@
+use actors::bosses::ridley::outcome::RidleyOutcome;
+use actors::clock::ActorClock;
+use actors::door::phase::Phase;
+use actors::door::{DoorProgram, DoorVariant, Visibility};
+use actors::passage_fade::FadeSteps;
+use actors::population::TurnInputs;
+use actors::population::roster::{
+    FrameStart, HeadActor, HerPresence, StationActor, StationActors, StationProgress,
+};
+use actors::population::rules::Rules;
+use actors::population::stage::{ColourSet, DoorOwner, Stage};
+use actors::shaft::lights::{BeaconStep, LightsInputs};
+use actors::shaft::look::AlternatingLook;
+use actors::shaft::overlay::{
+    BurstPoint, BurstWait, OverlayFigure, OverlayProgram, OverlaySpriteUpload, OverlayTurn,
+    RumbleParticle, RumbleTurns, ShaftOverlay, ShaftOverlayPhase,
+};
+use actors::shaft::picture::{DrawView, FigureId, PreScrollView, ScreenPoint, ShaftPictureOrder};
+use actors::shaft::{ActorPictures, ShaftDrawViews};
+use actors::{
+    ActorFamily, Population, PopulationEntry, PopulationScope, SupplementaryActors,
+    answer_population, take_population_turn,
+};
+use collision::DoorContact;
+use serde::Deserialize;
+use shared_random::RandomNumber;
+use types::program::{At, Cursor, Frames, StepIndex, Times};
+use types::quake::ActorShake;
+use types::{Pair, Px, Side};
+
+use super::figure_vectors::VENT_STYLE;
+use super::population::{PALETTE_OWNERS, colour_sets};
+use super::source::Source;
+use crate::flag::RecordedFlag;
+use crate::{point, ridley_content, stand_in_content};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OverlayProgramVector {
+    pub id: String,
+    pub entries: Vec<String>,
+    pub source: Source,
+    program: AuthoredShow,
+    anchor: [u16; 2],
+    before: Option<OverlayRow>,
+    #[serde(default)]
+    steps: Vec<OverlayRow>,
+    #[serde(default)]
+    reject: Vec<OverlayRow>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum FigureName {
+    Whole,
+    Offset,
+}
+
+impl From<FigureName> for FigureId {
+    fn from(name: FigureName) -> Self {
+        match name {
+            FigureName::Whole => Self(7),
+            FigureName::Offset => Self(31),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AuthoredShow {
+    figure: FigureName,
+    hold: Frames,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(tag = "at", deny_unknown_fields)]
+enum PictureRow {
+    Before {
+        row: usize,
+        hold: u16,
+        repeat: Option<Times>,
+    },
+    On {
+        row: usize,
+        hold: u16,
+        repeat: Option<Times>,
+    },
+    Retired,
+}
+
+impl PictureRow {
+    fn saved(self) -> Result<Option<Cursor>, u16> {
+        let (at, hold, counter) = match self {
+            Self::Before { row, hold, repeat } => (At::Before(StepIndex(row)), hold, repeat),
+            Self::On { row, hold, repeat } => (At::On(StepIndex(row)), hold, repeat),
+            Self::Retired => return Ok(None),
+        };
+        Ok(Some(Cursor {
+            at,
+            hold: Frames::new(hold).ok_or(hold)?,
+            counter,
+        }))
+    }
+}
+
+#[derive(Clone, Copy, Deserialize)]
+enum PhaseName {
+    Opening,
+    Rumbling,
+    Hidden,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Operation {
+    Place,
+    Hold,
+    Turn,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum DoorName {
+    LeftDoor,
+    ShaftDoor,
+}
+
+impl DoorName {
+    const fn family(self) -> ActorFamily {
+        match self {
+            Self::LeftDoor => ActorFamily::Door(Side::Left),
+            Self::ShaftDoor => ActorFamily::ShaftDoor,
+        }
+    }
+
+    const fn variant(self) -> DoorVariant {
+        match self {
+            Self::LeftDoor => DoorVariant::DoorLeft,
+            Self::ShaftDoor => DoorVariant::ShaftDoor,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OverlayRow {
+    op: Option<Operation>,
+    stage: Option<Stage>,
+    placed_door: Option<DoorName>,
+    phase: PhaseName,
+    remaining: Option<RumbleTurns>,
+    wait: Option<BurstWait>,
+    point: Option<usize>,
+    clock: u16,
+    picture: PictureRow,
+    #[serde(default)]
+    upload: RecordedFlag,
+    colours: Option<ColourSet>,
+    door: Option<DoorName>,
+    figure: Option<FigureName>,
+    origin: Option<[u16; 2]>,
+    finished: Option<u16>,
+    #[serde(default)]
+    fading: RecordedFlag,
+    drawn: Option<u16>,
+    platform: Option<u8>,
+    beacon: Option<u16>,
+    particle: Option<ParticleName>,
+    centre: Option<[u16; 2]>,
+    sound_limit: Option<u8>,
+    draws: Option<usize>,
+    #[serde(default)]
+    rotation: RecordedFlag,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+enum ParticleName {
+    Smoke,
+    SmallExplosion,
+}
+
+impl From<ParticleName> for RumbleParticle {
+    fn from(name: ParticleName) -> Self {
+        match name {
+            ParticleName::Smoke => Self::Smoke,
+            ParticleName::SmallExplosion => Self::SmallExplosion,
+        }
+    }
+}
+
+impl OverlayRow {
+    fn saved(&self, anchor: Pair<Px>) -> Result<ShaftOverlay, u16> {
+        let phase = match self.phase {
+            PhaseName::Opening => ShaftOverlayPhase::Opening,
+            PhaseName::Hidden => ShaftOverlayPhase::Hidden,
+            PhaseName::Rumbling => ShaftOverlayPhase::Rumbling {
+                remaining: self.remaining.unwrap(),
+                wait: self.wait.unwrap(),
+                point: [
+                    BurstPoint::First,
+                    BurstPoint::Second,
+                    BurstPoint::Third,
+                    BurstPoint::Fourth,
+                ][self.point.unwrap()],
+            },
+        };
+        Ok(ShaftOverlay {
+            clock: ActorClock {
+                count: self.clock,
+                shake: 0,
+            },
+            anchor,
+            phase,
+            picture: self.picture.saved()?,
+        })
+    }
+
+    fn check_turn(&self, turn: Option<OverlayTurn>, draws: usize) {
+        let lights = turn.and_then(|turn| turn.lights);
+        assert_eq!(
+            lights
+                .and_then(|lights| lights.platform)
+                .map(|look| match look {
+                    AlternatingLook::First => 0,
+                    AlternatingLook::Second => 1,
+                }),
+            self.platform
+        );
+        assert_eq!(
+            lights
+                .and_then(|lights| lights.beacon)
+                .map(BeaconStep::place),
+            self.beacon
+        );
+        let burst = turn.and_then(|turn| turn.burst);
+        assert_eq!(
+            burst.map(|burst| burst.particle),
+            self.particle.map(Into::into)
+        );
+        assert_eq!(burst.map(|burst| burst.centre), self.centre.map(point));
+        assert_eq!(burst.map(|burst| burst.sound_limit), self.sound_limit);
+        assert_eq!(draws, self.draws.unwrap_or(0));
+        assert_eq!(
+            turn.and_then(|turn| turn.start_rotation).is_some(),
+            self.rotation.is_set()
+        );
+    }
+
+    fn check_figure(&self, figure: Option<OverlayFigure>) {
+        let projected = self
+            .figure
+            .zip(self.origin)
+            .map(|(figure, origin)| OverlayFigure {
+                figure: figure.into(),
+                anchor: point(origin),
+            });
+        assert_eq!(figure, projected);
+    }
+}
+
+impl OverlayProgramVector {
+    pub fn check(&self) {
+        let program = OverlayProgram::new(self.program.figure.into(), self.program.hold);
+        let anchor = point(self.anchor);
+        for row in &self.reject {
+            check_rejected(row, &program, anchor);
+        }
+        let door_program = crate::door_fixture::reference();
+        let programs = (&program, &door_program);
+        let mut actors = self.before.as_ref().map(|before| {
+            let saved = round_trip(&roster(before.saved(anchor).unwrap()));
+            assert!(saved.overlay_admitted(&program), "{}: before", self.id);
+            saved
+        });
+        for (index, row) in self.steps.iter().enumerate() {
+            let (turn, draws) = step(row, &mut actors, programs, anchor);
+            let current = actors.as_ref().unwrap();
+            let overlay = *current.overlay().unwrap();
+            assert_eq!(
+                overlay,
+                row.saved(anchor).unwrap(),
+                "{}: cut {index}",
+                self.id
+            );
+            row.check_figure(overlay.figure(&program));
+            row.check_turn(turn, draws);
+            let doors: Vec<_> = current.doors().map(|door| door.variant).collect();
+            assert_eq!(
+                doors,
+                row.door
+                    .map(DoorName::variant)
+                    .into_iter()
+                    .collect::<Vec<_>>()
+            );
+        }
+    }
+}
+
+fn check_rejected(row: &OverlayRow, program: &OverlayProgram, anchor: Pair<Px>) {
+    let overlay = match row.saved(anchor) {
+        Ok(overlay) => overlay,
+        Err(hold) => {
+            assert_eq!(hold, 0);
+            return;
+        }
+    };
+    let saved = round_trip(&roster(overlay));
+    assert!(!saved.overlay_admitted(program), "{overlay:?}");
+}
+
+fn step(
+    row: &OverlayRow,
+    actors: &mut Option<StationActors>,
+    programs: (&OverlayProgram, &DoorProgram),
+    anchor: Pair<Px>,
+) -> (Option<OverlayTurn>, usize) {
+    match row.op.unwrap() {
+        Operation::Place => {
+            let placed = place(row, anchor, programs);
+            assert!(round_trip(&placed).overlay_admitted(programs.0));
+            *actors = Some(placed);
+            (None, 0)
+        }
+        Operation::Hold => (None, 0),
+        Operation::Turn => {
+            let live = actors.as_mut().unwrap();
+            let mut restored = round_trip(live);
+            assert!(restored.overlay_admitted(programs.0));
+            let actual = turn(row, live, programs, anchor);
+            let replay = turn(row, &mut restored, programs, anchor);
+            assert_eq!(actual, replay);
+            assert_eq!(*live, restored);
+            (Some(actual.0), actual.1)
+        }
+    }
+}
+
+fn roster(overlay: ShaftOverlay) -> StationActors {
+    StationActors::new(vec![StationActor::Head(Box::new(HeadActor::Overlay(
+        overlay,
+    )))])
+    .unwrap()
+}
+
+fn round_trip(actors: &StationActors) -> StationActors {
+    toml::from_str(&toml::to_string(actors).unwrap()).unwrap()
+}
+
+fn place(
+    row: &OverlayRow,
+    anchor: Pair<Px>,
+    programs: (&OverlayProgram, &DoorProgram),
+) -> StationActors {
+    let mut population = Population {
+        entries: vec![PopulationEntry {
+            family: ActorFamily::ShaftOverlay,
+            place: anchor,
+        }],
+        random: RandomNumber(0),
+    };
+    if let Some(door) = row.placed_door {
+        population.entries.push(PopulationEntry {
+            family: door.family(),
+            place: point([49, 89]),
+        });
+    }
+    let sets = colour_sets();
+    let (placement, reply) =
+        answer_population(&population, progress(row), &sets, programs.1).unwrap();
+    let overlay = placement.shaft_placement;
+    assert_eq!(
+        overlay.map(|overlay| overlay.upload),
+        if row.upload.is_set() {
+            Some(OverlaySpriteUpload)
+        } else {
+            None
+        }
+    );
+    assert_eq!(
+        overlay.map(|overlay| overlay.door_colours.colours),
+        row.colours
+    );
+    assert_eq!(reply.colours[0].over, sets.owners.of(DoorOwner::Doors));
+    assert_eq!(reply.colours[0].colours, sets.doors[row.colours.unwrap()].0);
+    assert!(matches!(
+        placement.actors.head(),
+        Some(HeadActor::Overlay(_))
+    ));
+    if row.placed_door.is_some() {
+        check_placed_door(&placement.actors, row, programs, anchor);
+    }
+    placement.actors
+}
+
+fn check_placed_door(
+    actors: &StationActors,
+    row: &OverlayRow,
+    programs: (&OverlayProgram, &DoorProgram),
+    anchor: Pair<Px>,
+) {
+    let (_, doors) = programs;
+    let placed = *actors.doors().next().unwrap();
+    let rules = Rules::default();
+    assert_eq!(placed.presentation(doors).unwrap().phase, Phase::Placed);
+    assert_eq!(
+        placed.shot_contact(&rules, doors),
+        Some(DoorContact::WithoutFigure)
+    );
+    let mut actors = actors.clone();
+    turn(row, &mut actors, programs, anchor);
+    let door = *actors.doors().next().unwrap();
+    let show = door.presentation(doors).unwrap();
+    match row.placed_door.unwrap() {
+        DoorName::LeftDoor => {
+            assert_eq!(show.phase, Phase::Starting);
+            assert_eq!(actors.blocking(&rules, doors), []);
+            assert_eq!(
+                door.shot_contact(&rules, doors),
+                Some(DoorContact::Passable)
+            );
+        }
+        DoorName::ShaftDoor => {
+            assert_eq!(show.phase, Phase::Wall);
+            assert_eq!(show.visibility, Visibility::Hidden);
+            let [wall]: [types::Hitbox; 1] = actors.blocking(&rules, doors).try_into().unwrap();
+            assert_eq!(wall.centre, door.position);
+            assert_eq!(
+                door.shot_contact(&rules, doors),
+                Some(DoorContact::Box(wall))
+            );
+        }
+    }
+}
+
+fn progress(row: &OverlayRow) -> StationProgress {
+    StationProgress {
+        stage: row.stage.unwrap_or(Stage::Calm),
+        ridley: RidleyOutcome::Undefeated,
+    }
+}
+
+fn turn(
+    row: &OverlayRow,
+    actors: &mut StationActors,
+    (program, door_program): (&OverlayProgram, &DoorProgram),
+    anchor: Pair<Px>,
+) -> (OverlayTurn, usize) {
+    let progress = progress(row);
+    let start = FrameStart {
+        her: anchor,
+        presence: HerPresence::InTheRoom,
+        progress,
+        shake_frames_left: 0,
+        random: 0,
+    };
+    let vent_content = crate::vent_fixture::vent_content();
+    let inputs = TurnInputs {
+        ridley: None,
+        ridley_content: &ridley_content(&stand_in_content()),
+        door_program,
+        vent_content: &vent_content,
+        overlay_program: program,
+        owners: PALETTE_OWNERS,
+        warning: None,
+        lights: Some(LightsInputs {
+            stage: progress.stage,
+            finished_frames: row.finished.unwrap_or(0),
+            fade_steps_taken: FadeSteps::new(u8::from(row.fading.is_set())).unwrap(),
+        }),
+        camera: anchor,
+        contact: None,
+        view: None,
+        drawn: row.drawn.unwrap_or(0),
+    };
+    let frame = take_population_turn(
+        (actors, &SupplementaryActors::empty()),
+        (&start, PopulationScope::Room),
+        inputs,
+        &Rules::default(),
+    )
+    .unwrap();
+    let drawn: Vec<_> = frame
+        .station
+        .turns
+        .iter()
+        .filter_map(|turn| turn.drew)
+        .collect();
+    assert_eq!(drawn, row.drawn.into_iter().collect::<Vec<_>>());
+    assert_eq!(frame.station.random, row.drawn.unwrap_or(start.random));
+    assert_eq!(frame.station.hit, None);
+    assert_eq!(frame.blocking.len(), actors.doors().count());
+    let offer = frame.overlay.unwrap();
+    assert_eq!(
+        offer.figure,
+        frame.actors.overlay().unwrap().figure(program)
+    );
+    *actors = frame.actors;
+    if matches!(row.op, Some(Operation::Turn)) {
+        let views = ShaftDrawViews {
+            before: PreScrollView(anchor.into()),
+            draw: DrawView(point([0, 0]).into()),
+            refresh: ActorShake::Unasked,
+        };
+        let picture = ActorPictures::resolve(
+            actors,
+            (offer, 0),
+            &frame.station.turns,
+            (views, (&vent_content, |_| VENT_STYLE)),
+        )
+        .unwrap();
+        assert_eq!(
+            picture.overlay.map(|request| request.figure),
+            row.figure.map(Into::into)
+        );
+        assert_eq!(
+            picture.overlay.map(|request| request.origin),
+            row.origin.map(|[x, y]| ScreenPoint {
+                x: x.cast_signed(),
+                y: y.cast_signed()
+            })
+        );
+        if let Some(request) = picture.overlay {
+            assert_eq!(request.order, ShaftPictureOrder::Overlay);
+        }
+    }
+    (offer, drawn.len())
+}
+
+#[test]
+fn only_fresh_admission_requires_the_full_placement_clock() {
+    let program = OverlayProgram::new(FigureId(7), Frames::ONE);
+    let mut overlay =
+        actors::shaft::overlay::place_shaft_overlay(Stage::Calm, point([17, 89])).overlay;
+    overlay.clock.shake = 1;
+    assert!(!round_trip(&roster(overlay)).overlay_admitted(&program));
+    overlay.clock = ActorClock {
+        count: u16::MAX,
+        shake: 0,
+    };
+    overlay.picture = Some(Cursor {
+        at: At::On(StepIndex(0)),
+        hold: Frames::ONE,
+        counter: None,
+    });
+    let mut actors = round_trip(&roster(overlay));
+    assert!(actors.overlay_admitted(&program));
+    let offer = actors::shaft::overlay::turn_shaft_overlay(
+        actors.overlay_mut().unwrap(),
+        LightsInputs {
+            stage: Stage::Calm,
+            finished_frames: 0,
+            fade_steps_taken: FadeSteps::NONE,
+        },
+        || panic!("opening draws no random number"),
+        (&program, &Rules::default()),
+    );
+    assert!(offer.figure.is_some());
+    let restored = round_trip(&actors);
+    assert_eq!(restored.overlay().unwrap().clock, ActorClock::PLACED);
+    assert!(restored.overlay_admitted(&program));
+}

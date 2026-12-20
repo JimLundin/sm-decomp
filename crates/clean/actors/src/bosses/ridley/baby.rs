@@ -1,23 +1,30 @@
 use core::num::Wrapping;
 
-use enum_map::{Array, Enum};
+use enum_map::Enum;
+use serde::{Deserialize, Serialize};
+use types::program::{self, At, Cursor, Event, Flow, Frames, NoRow, Program, Step, StepIndex};
 use types::{Pair, Px};
-
-use crate::bosses::ridley::sequence::{FigureLength, ShownFigure};
 
 const HOLD_LEFT: Px = Wrapping(16);
 const HOLD_DOWN: Px = Wrapping(22);
-const FIDGET_RUNS: u8 = 10;
-const ODD_BIT: u16 = 1;
+const EVEN: u16 = 0;
+const ODD: u16 = 1;
+const FIDGET_SHOWS: usize = 8;
+const GLOW_SHOWS: usize = 12;
+const BABY_SHOWS: usize = FIDGET_SHOWS + GLOW_SHOWS;
+const FIRST_FIDGET: BabyFigure = BabyFigure::Fidget(0);
+const FIRST_GLOW: BabyFigure = BabyFigure::Glow(0);
+const LAST_FIDGET: usize = FIDGET_SHOWS - 1;
+const LAST_GLOW: usize = GLOW_SHOWS - 1;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]
 pub enum BabyLook {
     First,
     Second,
     Third,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]
 pub enum BabyColours {
     Glow1,
     Glow2,
@@ -32,256 +39,281 @@ impl BabyCry {
     pub const QUEUE_LIMIT: u8 = 6;
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, serde::Serialize, serde::Deserialize)]
-pub enum FidgetFigure {
-    Zero,
-    One,
-    Two,
-    Three,
-    Four,
-    Five,
-    Six,
-    Seven,
-}
-
-impl FidgetFigure {
-    const fn look(self) -> BabyLook {
-        match self {
-            Self::Zero | Self::Four => BabyLook::First,
-            Self::One | Self::Three | Self::Five | Self::Seven => BabyLook::Second,
-            Self::Two | Self::Six => BabyLook::Third,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, serde::Serialize, serde::Deserialize)]
-pub enum GlowFigure {
-    Zero,
-    One,
-    Two,
-    Three,
-    Four,
-    Five,
-    Six,
-    Seven,
-    Eight,
-    Nine,
-    Ten,
-    Eleven,
-}
-
-struct GlowRow {
-    look: BabyLook,
-    runs: u8,
-    colours: BabyColours,
-}
-
-impl GlowFigure {
-    const fn row(self) -> GlowRow {
-        match self {
-            Self::Zero | Self::Eight => GlowRow {
-                look: BabyLook::First,
-                runs: 6,
-                colours: BabyColours::Glow1,
-            },
-            Self::One | Self::Seven => GlowRow {
-                look: BabyLook::Second,
-                runs: 5,
-                colours: BabyColours::Glow2,
-            },
-            Self::Two | Self::Six => GlowRow {
-                look: BabyLook::Third,
-                runs: 4,
-                colours: BabyColours::Glow3,
-            },
-            Self::Three | Self::Five => GlowRow {
-                look: BabyLook::Second,
-                runs: 3,
-                colours: BabyColours::Glow2,
-            },
-            Self::Four => GlowRow {
-                look: BabyLook::First,
-                runs: 2,
-                colours: BabyColours::Glow1,
-            },
-            Self::Nine => GlowRow {
-                look: BabyLook::Second,
-                runs: 7,
-                colours: BabyColours::Glow2,
-            },
-            Self::Ten => GlowRow {
-                look: BabyLook::Third,
-                runs: 8,
-                colours: BabyColours::Glow3,
-            },
-            Self::Eleven => GlowRow {
-                look: BabyLook::Second,
-                runs: 9,
-                colours: BabyColours::Glow2,
-            },
-        }
-    }
-}
-
-fn following<F: Enum>(figure: F) -> Option<F> {
-    figure
-        .into_usize()
-        .checked_add(1)
-        .filter(|&next| next < <F::Array<()> as Array>::LENGTH)
-        .map(F::from_usize)
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum BabyFigure {
-    Fidget(FidgetFigure),
-    Glow(GlowFigure),
+    Fidget(usize),
+    Glow(usize),
 }
 
 impl BabyFigure {
     #[must_use]
-    pub const fn look(self) -> BabyLook {
-        match self {
-            Self::Fidget(figure) => figure.look(),
-            Self::Glow(figure) => figure.row().look,
+    pub fn step(self, program: &BabyProgram) -> Option<StepIndex> {
+        program
+            .rows()
+            .0
+            .iter()
+            .position(|row| matches!(row, Step::Show { shows, .. } if shows.figure == self))
+            .map(StepIndex)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BabyShow {
+    pub figure: BabyFigure,
+    pub look: BabyLook,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BabySignal {
+    Cry,
+    Colours(BabyColours),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BabyChoice {
+    pub odd: StepIndex,
+    pub even: StepIndex,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BabyFamily;
+
+impl program::Family for BabyFamily {
+    type Shows = BabyShow;
+    type Hold = Frames;
+    type Signal = BabySignal;
+    type Spawn = NoRow;
+    type Own = BabyChoice;
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(transparent)]
+pub struct BabyProgram(Program<BabyFamily>);
+
+impl BabyProgram {
+    #[must_use]
+    pub fn new(rows: Program<BabyFamily>) -> Option<Self> {
+        let program = Self(rows);
+        if !valid_rows(program.rows()) || !program.follows(At::Before(StepIndex(0)), None) {
+            return None;
+        }
+        let expected = (0..FIDGET_SHOWS)
+            .map(BabyFigure::Fidget)
+            .chain((0..GLOW_SHOWS).map(BabyFigure::Glow));
+        if expected
+            .into_iter()
+            .all(|figure| program.admits_show(figure))
+        {
+            Some(program)
+        } else {
+            None
         }
     }
 
-    fn after(self, random: u16) -> BabyTurn {
-        match self {
-            Self::Fidget(figure) => Self::after_fidget(figure, random),
-            Self::Glow(figure) => Self::after_glow(figure),
-        }
-    }
-
-    fn after_fidget(figure: FidgetFigure, random: u16) -> BabyTurn {
-        let Some(next) = following(figure) else {
-            return fidget_over(random);
+    fn admits_show(&self, figure: BabyFigure) -> bool {
+        let Some(index) = figure.step(self) else {
+            return false;
         };
-        BabyTurn::quiet(Self::Fidget(next))
-    }
-
-    fn after_glow(figure: GlowFigure) -> BabyTurn {
-        let Some(next) = following(figure) else {
-            return BabyTurn {
-                routine: BabyRoutine::starting(Self::Fidget(FidgetFigure::Zero)),
-                cry: None,
-                colours: Some(BabyColours::Rest),
-            };
-        };
-        BabyTurn::glowing(next)
-    }
-}
-
-impl FigureLength for BabyFigure {
-    fn length(self) -> u8 {
-        match self {
-            Self::Fidget(_) => FIDGET_RUNS,
-            Self::Glow(figure) => figure.row().runs,
-        }
-    }
-}
-
-const fn fidget_over(random: u16) -> BabyTurn {
-    if random & ODD_BIT == ODD_BIT {
-        BabyTurn::quiet(BabyFigure::Fidget(FidgetFigure::Zero))
-    } else {
-        BabyTurn {
-            cry: Some(BabyCry),
-            ..BabyTurn::glowing(GlowFigure::Zero)
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub enum BabyRoutine {
-    New,
-    Showing(ShownFigure<BabyFigure>),
-}
-
-impl BabyRoutine {
-    const fn starting(figure: BabyFigure) -> Self {
-        Self::Showing(ShownFigure::first_run(figure))
+        self.follows(At::On(index), Some(figure))
     }
 
     #[must_use]
-    pub const fn look(self) -> Option<BabyLook> {
-        match self {
-            Self::New => None,
-            Self::Showing(shown) => Some(shown.figure().look()),
-        }
+    pub const fn rows(&self) -> &Program<BabyFamily> {
+        &self.0
     }
 
-    fn run(self, random: u16) -> BabyTurn {
-        let Self::Showing(shown) = self else {
-            return BabyTurn::quiet(BabyFigure::Fidget(FidgetFigure::Zero));
-        };
-        let Some(advanced) = shown.one_run_more() else {
-            return shown.figure().after(random);
-        };
-        BabyTurn {
-            routine: Self::Showing(advanced),
-            cry: None,
-            colours: None,
+    fn follows(&self, at: At, from: Option<BabyFigure>) -> bool {
+        [EVEN, ODD].into_iter().all(|random| {
+            let ran = self.play(entrance(at), random);
+            let next = ran.after.and_then(|cursor| self.rows().showing(cursor));
+            let (expected, arrival) = expected_entrance(from, random);
+            matches!(next, Some(show) if show.figure == expected)
+                && arrival.matches(signals(ran.handed))
+        })
+    }
+
+    fn play(&self, cursor: Cursor, random: u16) -> program::Ran<'_, BabyFamily> {
+        program::run(cursor, self.rows(), &mut BabyTurn { random })
+    }
+}
+
+fn valid_rows(rows: &Program<BabyFamily>) -> bool {
+    let allowed = rows.0.iter().all(|row| {
+        matches!(
+            row,
+            Step::Show { .. } | Step::Family(_) | Step::Goto(_) | Step::Signal(_)
+        )
+    });
+    let choices = rows
+        .0
+        .iter()
+        .filter(|row| matches!(row, Step::Family(_)))
+        .count();
+    let shows = rows
+        .0
+        .iter()
+        .filter(|row| matches!(row, Step::Show { .. }))
+        .count();
+    allowed && choices == 1 && shows == BABY_SHOWS
+}
+
+const fn expected_entrance(from: Option<BabyFigure>, random: u16) -> (BabyFigure, BabyArrival) {
+    match from {
+        Some(BabyFigure::Fidget(LAST_FIDGET)) if random == EVEN => (FIRST_GLOW, BabyArrival::Cry),
+        None | Some(BabyFigure::Fidget(LAST_FIDGET)) => (FIRST_FIDGET, BabyArrival::Silent),
+        Some(BabyFigure::Fidget(index)) => (
+            BabyFigure::Fidget(index.saturating_add(1)),
+            BabyArrival::Silent,
+        ),
+        Some(BabyFigure::Glow(LAST_GLOW)) => (FIRST_FIDGET, BabyArrival::Rest),
+        Some(BabyFigure::Glow(index)) => {
+            (BabyFigure::Glow(index.saturating_add(1)), BabyArrival::Glow)
         }
+    }
+}
+
+enum BabyArrival {
+    Silent,
+    Cry,
+    Glow,
+    Rest,
+}
+
+impl BabyArrival {
+    fn matches(self, mut signals: impl Iterator<Item = BabySignal>) -> bool {
+        let first = signals.next();
+        let valid = match self {
+            Self::Silent => first.is_none(),
+            Self::Cry => {
+                first == Some(BabySignal::Cry)
+                    && matches!(signals.next(), Some(BabySignal::Colours(_)))
+            }
+            Self::Glow => matches!(first, Some(BabySignal::Colours(_))),
+            Self::Rest => first == Some(BabySignal::Colours(BabyColours::Rest)),
+        };
+        valid && signals.next().is_none()
+    }
+}
+
+fn signals(events: Vec<Event<'_, BabyFamily>>) -> impl Iterator<Item = BabySignal> + use<'_> {
+    events.into_iter().filter_map(|event| match event {
+        Event::Signal(signal) => Some(*signal),
+        Event::Show { .. } | Event::Spawn(_) => None,
+    })
+}
+
+const fn entrance(at: At) -> Cursor {
+    Cursor {
+        at,
+        hold: Frames::ONE,
+        counter: None,
     }
 }
 
 struct BabyTurn {
-    routine: BabyRoutine,
-    cry: Option<BabyCry>,
-    colours: Option<BabyColours>,
+    random: u16,
 }
 
-impl BabyTurn {
-    const fn quiet(figure: BabyFigure) -> Self {
-        Self {
-            routine: BabyRoutine::starting(figure),
-            cry: None,
-            colours: None,
-        }
+impl program::Owner<BabyFamily> for BabyTurn {
+    fn frames(&self, hold: &Frames) -> Frames {
+        *hold
     }
 
-    const fn glowing(figure: GlowFigure) -> Self {
-        Self {
-            routine: BabyRoutine::starting(BabyFigure::Glow(figure)),
-            cry: None,
-            colours: Some(figure.row().colours),
-        }
+    fn carry_out(&mut self, choice: &BabyChoice) -> Flow {
+        Flow::Goto(if self.random & ODD == ODD {
+            choice.odd
+        } else {
+            choice.even
+        })
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Baby {
-    pub routine: BabyRoutine,
+    pub cursor: Option<Cursor>,
     pub position: Option<Pair<Px>>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct BabyRun {
-    pub baby: Baby,
-    pub cry: Option<BabyCry>,
-    pub colours: Option<BabyColours>,
 }
 
 impl Baby {
     pub const NEW: Self = Self {
-        routine: BabyRoutine::New,
+        cursor: None,
         position: None,
     };
 
     #[must_use]
-    pub fn run(self, ridley: Pair<Px>, random: u16) -> BabyRun {
-        let turn = self.routine.run(random);
-        BabyRun {
-            baby: Self {
-                routine: turn.routine,
-                position: Some(Pair {
-                    x: ridley.x - HOLD_LEFT,
-                    y: ridley.y + HOLD_DOWN,
-                }),
-            },
-            cry: turn.cry,
-            colours: turn.colours,
+    pub fn restore(self, program: &BabyProgram) -> Option<Self> {
+        match self.cursor {
+            Some(cursor) => Self::held_show(cursor, program).map(|_| self),
+            None if self.position.is_none() => Some(self),
+            None => None,
         }
+    }
+
+    #[must_use]
+    pub fn from_legacy(
+        figure: BabyFigure,
+        runs: u16,
+        position: Option<Pair<Px>>,
+        program: &BabyProgram,
+    ) -> Option<Self> {
+        let step = figure.step(program)?;
+        let Step::Show { hold, .. } = program.rows().0.get(step.0)? else {
+            return None;
+        };
+        let remaining = hold.get().checked_sub(runs.checked_sub(1)?)?;
+        Self {
+            cursor: Some(Cursor {
+                at: At::On(step),
+                hold: Frames::new(remaining)?,
+                counter: None,
+            }),
+            position,
+        }
+        .restore(program)
+    }
+
+    #[must_use]
+    pub fn showing(self, program: &BabyProgram) -> Option<BabyShow> {
+        Self::held_show(self.cursor?, program).map(|(show, _)| show)
+    }
+
+    #[must_use]
+    pub fn runs_shown(self, program: &BabyProgram) -> Option<u16> {
+        let cursor = self.cursor?;
+        let (_, authored) = Self::held_show(cursor, program)?;
+        authored
+            .get()
+            .checked_sub(cursor.hold.get())?
+            .checked_add(1)
+    }
+
+    fn held_show(cursor: Cursor, program: &BabyProgram) -> Option<(BabyShow, Frames)> {
+        let At::On(step) = cursor.at else {
+            return None;
+        };
+        let Step::Show { shows, hold } = program.rows().0.get(step.0)? else {
+            return None;
+        };
+        if cursor.counter.is_some() || cursor.hold > *hold {
+            return None;
+        }
+        Some((*shows, *hold))
+    }
+
+    pub(super) fn run<'a>(
+        &mut self,
+        ridley: Pair<Px>,
+        random: u16,
+        program: &'a BabyProgram,
+    ) -> impl Iterator<Item = BabySignal> + use<'a> {
+        let cursor = self.cursor.unwrap_or(entrance(At::Before(StepIndex(0))));
+        let ran = program.play(cursor, random);
+        self.cursor = ran.after;
+        self.position = Some(Pair {
+            x: ridley.x - HOLD_LEFT,
+            y: ridley.y + HOLD_DOWN,
+        });
+        signals(ran.handed)
     }
 }

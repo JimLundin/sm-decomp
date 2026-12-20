@@ -1,8 +1,11 @@
+use actors::vent::VentContent;
 use actors::vent::figures::VentFigures;
-use actors::vent::puff::PUFF_FIGURES;
-use enum_map::enum_map;
+use actors::vent::program::{VentPrograms, VentShow};
+use actors::vent::puff::{PUFF_FIGURES, PuffFigure, VentFacing};
+use enum_map::{EnumMap, enum_map};
 use render::sprite::SpriteFigure;
 use types::ContactBoxOffsets;
+use types::program::Frames;
 
 pub fn vent_figures() -> VentFigures {
     VentFigures {
@@ -15,4 +18,19 @@ pub fn vent_figures() -> VentFigures {
         puffs: enum_map! { _ => [const { SpriteFigure::EMPTY }; PUFF_FIGURES] },
         puff_reactions: None,
     }
+}
+
+pub fn vent_content() -> VentContent {
+    VentContent {
+        programs: VentPrograms::new(visible_vent_shows()),
+        figures: vent_figures(),
+    }
+}
+
+pub fn visible_vent_shows() -> EnumMap<VentFacing, [VentShow; PUFF_FIGURES]> {
+    let shows = std::array::from_fn(|index| VentShow {
+        figure: PuffFigure::new(u8::try_from(index.strict_add(1)).unwrap()).unwrap(),
+        hold: Frames::of::<3>(),
+    });
+    enum_map! { _ => shows }
 }

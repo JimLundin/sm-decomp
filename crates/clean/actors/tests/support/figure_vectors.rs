@@ -8,15 +8,15 @@ use actors::bosses::ridley::fight::picture::{
 use actors::bosses::ridley::picture::{BodyShake, BodyShakeFrames, HisPicture, RoomAsDrawn};
 use actors::bosses::ridley::roar::RidleyLook;
 use actors::bosses::ridley::tail::flight::TAIL_SEGMENTS;
-use actors::door::{CeresDoor, DoorKind};
+use actors::door::phase::Phase;
+use actors::door::{DoorKind, DoorVariant};
 use actors::population::contact::Her;
 use actors::population::roster::{RoomActor, StationActor, StationActors};
 use actors::population::rules::Rules;
-use actors::population::stage::Stage;
 use actors::shaft::picture::DrawView;
 use actors::vent::figures::{VentDrawStyle, VentFigures};
-use actors::vent::puff::{Puff, PuffFigure, VentFacing};
-use actors::vent::{MountedVent, MountedVentParticipation, Vent, VentPhase};
+use actors::vent::puff::{PuffFigure, VentFacing};
+use actors::vent::{MountedVent, MountedVentParticipation, Vent, VentContent, VentPhase};
 use collision::{DoorContact, overlaps_door, wrapped_radii_overlap};
 use render::budget::{Placement, Placing, Rules as BudgetRules, SlotsUsed, TableSize};
 use render::piece::PieceOffset;
@@ -27,12 +27,13 @@ use render::sprite::{
 };
 use serde::Deserialize;
 use types::ceres_shaft::ShaftView;
+use types::program::Frames;
 use types::{ContactBoxOffsets, Flip, Hitbox, Pair, Side};
 
 use super::picture::empty_art;
 use super::source::Source;
 use crate::flag::RecordedFlag;
-use crate::vent_fixture::vent_figures;
+use crate::vent_fixture::{vent_content, vent_figures};
 
 #[test]
 fn admitted_picture_keys_select_their_authored_figures() {
@@ -119,6 +120,7 @@ struct SteamVector {
 #[serde(deny_unknown_fields)]
 pub(crate) struct PuffRow {
     facing: VentFacing,
+    #[serde(alias = "figure")]
     index: PuffFigure,
     pieces: Vec<(i16, i8, u16)>,
     boxes: Vec<ContactBoxOffsets>,
@@ -173,7 +175,7 @@ struct PuffReplacement {
 const ACTOR_DEPTH: SpriteActorDepth = SpriteActorDepth::new(3).unwrap();
 const ACTOR_LAYER: SpriteLayer = SpriteLayer::Actors(ACTOR_DEPTH);
 
-const VENT_STYLE: VentDrawStyle = VentDrawStyle {
+pub(super) const VENT_STYLE: VentDrawStyle = VentDrawStyle {
     depth: ACTOR_DEPTH,
     rank: SpriteRank::of::<0>(),
     colour_row: SpriteColourRow::FIRST,
@@ -210,19 +212,22 @@ fn sprite_piece(x: i16, y: i8, picture: u16, colour_row: SpriteColourRow) -> Spr
     }
 }
 
-fn drawn_point(piece: &SpritePlacedPiece) -> [u16; 3] {
+pub(super) fn drawn_point(piece: &SpritePlacedPiece) -> [u16; 3] {
     let (x, y) = piece.decoded.encoded_position();
     [x, u16::from(y), piece.look.picture.get()]
 }
 
 impl SteamVector {
     fn check(&self) {
-        let mut figures = puff_figures(&self.figures);
+        let mut content = VentContent {
+            figures: puff_figures(&self.figures),
+            ..vent_content()
+        };
         for case in &self.cases {
-            self.check_case(&figures, case);
+            self.check_case(&content, case);
         }
         let replacement = &self.look_replacement;
-        let selected = &mut figures.puffs[replacement.facing]
+        let selected = &mut content.figures.puffs[replacement.facing]
             [usize::from(replacement.index.get().strict_sub(1))];
         let boxes = selected.contact_boxes().to_vec();
         selected
@@ -239,7 +244,7 @@ impl SteamVector {
             })
             .unwrap();
         self.check_case(
-            &figures,
+            &content,
             &SteamCase {
                 contact: replacement.contact,
                 draw: replacement.draw,
@@ -248,7 +253,7 @@ impl SteamVector {
         );
     }
 
-    fn check_case(&self, figures: &VentFigures, case: &SteamCase) {
+    fn check_case(&self, content: &VentContent, case: &SteamCase) {
         let position = crate::point(self.at);
         let camera = crate::point(self.camera);
         let her = Her {
@@ -261,32 +266,37 @@ impl SteamVector {
             u16::try_from(i32::from(anchor).strict_add(offset.strict_mul(2))).unwrap()
         };
         let pivot = crate::point([pivot_axis(position.x.0, dx), pivot_axis(position.y.0, dy)]);
+        let cursor = |(figure, hold): (PuffFigure, u8)| {
+            content.programs[case.facing]
+                .puff_cursor(
+                    usize::from(figure.get()),
+                    Frames::new(u16::from(hold)).unwrap(),
+                )
+                .unwrap()
+        };
         let mut vent = MountedVent::new(Vent {
             facing: case.facing,
             position,
-            phase: VentPhase::Puffing(Puff::new(case.starting.0, case.starting.1).unwrap()),
+            phase: VentPhase::Playing(cursor(case.starting)),
         });
         let view = ShaftView {
             pivot,
             matrix: [128, 0, 0, 128],
         };
-        let turn = vent.run((camera, view), Some(&her), (figures, &Rules::default()));
+        let turn = vent.run((camera, view), Some(&her), (content, &Rules::default()));
         let MountedVentParticipation::Ran { touch } = turn else {
             panic!("the vent took its turn");
         };
         assert_eq!(TouchSide::from(touch.map(|hit| hit.side)), case.contact);
         assert_eq!(u8::from(touch.is_some()), case.hit_count);
         assert_eq!(vent.offset.0, Pair { x: dx, y: dy });
-        assert_eq!(
-            vent.vent.phase,
-            VentPhase::Puffing(Puff::new(case.remaining.0, case.remaining.1).unwrap())
-        );
+        assert_eq!(vent.vent.phase, VentPhase::Playing(cursor(case.remaining)));
         let request = vent
-            .draw(figures, DrawView(camera.into()), || VENT_STYLE)
+            .draw(content, DrawView(camera.into()), || VENT_STYLE)
             .unwrap();
         assert!(core::ptr::eq(
             request.figure,
-            figures.puff(case.facing, case.remaining.0)
+            content.figures.puff(case.facing, case.remaining.0)
         ));
         let frame = frame(
             BudgetRules::REFERENCE,
@@ -352,29 +362,29 @@ impl BoxRow {
 
 impl DoorVector {
     fn check(&self) {
-        let door = CeresDoor::place(
-            DoorKind::Door,
-            Side::Right,
+        let program = &crate::door_fixture::reference();
+        let door = crate::door_vectors::restored(
+            program,
+            DoorVariant::DoorRight,
             crate::point(self.at),
-            Stage::Calm,
-        )
-        .door;
+            (Phase::Closed, Frames::ONE),
+        );
         let reference = Rules::default();
         let mut adjusted = reference;
         adjusted.door_radii[DoorKind::Door] = crate::point(self.radii);
         let actors = StationActors::new(vec![StationActor::Room(RoomActor::Door(door))]).unwrap();
         let reference_box = self.reference_box.hitbox();
         let hitbox = self.hitbox.hitbox();
-        assert_eq!(actors.blocking(&reference), [reference_box]);
+        assert_eq!(actors.blocking(&reference, program), [reference_box]);
         assert_eq!(
-            door.shot_contact(&reference),
-            DoorContact::Box(reference_box)
+            door.shot_contact(&reference, program),
+            Some(DoorContact::Box(reference_box))
         );
-        let blocking = actors.blocking(&adjusted);
+        let blocking = actors.blocking(&adjusted, program);
         let [movement_box] = blocking.as_slice() else {
             panic!("only the placed door blocks movement");
         };
-        let DoorContact::Box(shot_target) = door.shot_contact(&adjusted) else {
+        let Some(DoorContact::Box(shot_target)) = door.shot_contact(&adjusted, program) else {
             panic!("the door is solid");
         };
         assert_eq!(*movement_box, hitbox);

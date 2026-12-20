@@ -1,0 +1,380 @@
+use core::num::Wrapping;
+
+use enum_map::EnumMap;
+use serde::{Deserialize, Serialize};
+use types::program::{self, At, Cursor, Event, Flow, Frames, NoRow, Program, Step, StepIndex};
+use types::{Pair, Px};
+
+use crate::bosses::ridley::outcome::RidleyOutcome;
+use crate::door::figure::Figure;
+use crate::door::kind::{DoorKind, DoorVariant};
+use crate::door::phase::{Phase, Quarter};
+use crate::population::inputs::Inputs;
+use crate::population::rules::Rules;
+use crate::population::stage::Stage;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Visibility {
+    Shown,
+    Hidden,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Solidity {
+    Solid,
+    Passable,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RidleyDraw {
+    Separate,
+    WithRidley,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Presentation {
+    pub phase: Phase,
+    pub figure: Option<Figure>,
+    pub visibility: Visibility,
+    pub solidity: Solidity,
+    pub ridley_draw: RidleyDraw,
+}
+
+const PLACED: Presentation = Presentation {
+    phase: Phase::Placed,
+    figure: None,
+    visibility: Visibility::Shown,
+    solidity: Solidity::Solid,
+    ridley_draw: RidleyDraw::Separate,
+};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DoorShow {
+    pub variant: DoorVariant,
+    pub presentation: Presentation,
+}
+
+impl DoorShow {
+    fn fits_variant(self) -> bool {
+        let kind = match self.presentation.phase {
+            Phase::Closed
+            | Phase::Closing(_)
+            | Phase::Open
+            | Phase::Opening(_)
+            | Phase::Starting => DoorKind::Door,
+            Phase::Lingering | Phase::Locked | Phase::Slammed | Phase::Slamming(_) => {
+                DoorKind::RidleyDoor
+            }
+            Phase::Standing | Phase::Unseen => DoorKind::GetawayWall,
+            Phase::Wall => DoorKind::ShaftDoor,
+            Phase::Placed => return false,
+        };
+        let draw = if kind == DoorKind::RidleyDoor
+            && matches!(self.presentation.phase, Phase::Slammed | Phase::Locked)
+        {
+            RidleyDraw::WithRidley
+        } else {
+            RidleyDraw::Separate
+        };
+        self.variant.kind() == kind && self.presentation.ridley_draw == draw
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DoorHold {
+    Fixed(Frames),
+    Poll(Frames),
+    Slide(Frames),
+    Slam(Frames),
+}
+
+impl DoorHold {
+    const fn fits(self, phase: Phase) -> bool {
+        match phase {
+            Phase::Starting | Phase::Closed | Phase::Open => matches!(self, Self::Poll(_)),
+            Phase::Opening(_) | Phase::Closing(_) => matches!(self, Self::Slide(_)),
+            Phase::Slamming(_) => matches!(self, Self::Slam(_)),
+            Phase::Lingering
+            | Phase::Slammed
+            | Phase::Locked
+            | Phase::Standing
+            | Phase::Unseen
+            | Phase::Wall => matches!(self, Self::Fixed(_)),
+            Phase::Placed => false,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DoorCondition {
+    SamusNear,
+    RidleyHasFled,
+    RidleyDefeated,
+    Getaway,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DoorChoice {
+    pub when: DoorCondition,
+    pub then: StepIndex,
+    pub otherwise: StepIndex,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OpeningSound;
+
+impl OpeningSound {
+    pub const QUEUE_LIMIT: u8 = 6;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DoorFamily;
+
+impl program::Family for DoorFamily {
+    type Shows = DoorShow;
+    type Hold = DoorHold;
+    type Signal = OpeningSound;
+    type Spawn = NoRow;
+    type Own = DoorChoice;
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct DoorProgram {
+    entries: EnumMap<DoorVariant, StepIndex>,
+    rows: Program<DoorFamily>,
+}
+
+impl DoorProgram {
+    #[must_use]
+    pub fn new(
+        entries: EnumMap<DoorVariant, StepIndex>,
+        rows: Program<DoorFamily>,
+    ) -> Option<Self> {
+        let within = |at: StepIndex| at.0 < rows.0.len();
+        let rows_fit = rows.0.iter().enumerate().all(|(index, row)| match row {
+            Step::Show { shows, hold } => {
+                shows.fits_variant()
+                    && hold.fits(shows.presentation.phase)
+                    && within(StepIndex(index).next())
+            }
+            Step::Signal(_) => within(StepIndex(index).next()),
+            Step::Goto(to) => within(*to),
+            Step::Family(choice) => within(choice.then) && within(choice.otherwise),
+            Step::End | Step::Repeat { .. } | Step::Spawn(_) => false,
+        });
+        let program = Self { entries, rows };
+        if rows_fit && program.admits_turns() {
+            Some(program)
+        } else {
+            None
+        }
+    }
+
+    fn admits_turns(&self) -> bool {
+        self.entries.iter().all(|(variant, &entry)| {
+            self.admits_entrance(variant, At::Before(entry), Phase::Placed)
+                && self
+                    .rows
+                    .0
+                    .iter()
+                    .enumerate()
+                    .all(|(index, row)| match row {
+                        Step::Show { shows, .. } if variant.admits_show(shows.variant) => self
+                            .admits_entrance(
+                                variant,
+                                At::On(StepIndex(index)),
+                                shows.presentation.phase,
+                            ),
+                        Step::Show { .. }
+                        | Step::Goto(_)
+                        | Step::Repeat { .. }
+                        | Step::Signal(_)
+                        | Step::Spawn(_)
+                        | Step::Family(_)
+                        | Step::End => true,
+                    })
+        })
+    }
+
+    fn admits_entrance(&self, variant: DoorVariant, at: At, phase: Phase) -> bool {
+        let rules = Rules::default();
+        let position = Pair {
+            x: Wrapping(0),
+            y: Wrapping(0),
+        };
+        let cursor = Cursor {
+            at,
+            hold: Frames::ONE,
+            counter: None,
+        };
+        let far = Pair {
+            x: Wrapping(rules.reach),
+            ..position
+        };
+        entrance_inputs([position, far]).all(|inputs| {
+            self.check_entrance(
+                variant,
+                cursor,
+                (
+                    phase,
+                    DoorTurn {
+                        position,
+                        inputs: &inputs,
+                        rules: &rules,
+                    },
+                ),
+            )
+        })
+    }
+
+    fn check_entrance(
+        &self,
+        variant: DoorVariant,
+        cursor: Cursor,
+        (phase, mut turn): (Phase, DoorTurn<'_>),
+    ) -> bool {
+        let (expected, cues) = turn.expected_entrance(variant.kind(), phase);
+        let ran = program::run(cursor, self.rows(), &mut turn);
+        let show = ran.after.and_then(|cursor| self.rows.showing(cursor));
+        let cue_count = ran
+            .handed
+            .iter()
+            .filter(|event| matches!(event, Event::Signal(_)))
+            .count();
+        matches!(show, Some(show)
+            if variant.admits_show(show.variant) && show.presentation.phase == expected)
+            && cue_count == cues
+    }
+
+    #[must_use]
+    pub fn entry(&self, variant: DoorVariant) -> StepIndex {
+        self.entries[variant]
+    }
+
+    #[must_use]
+    pub const fn rows(&self) -> &Program<DoorFamily> {
+        &self.rows
+    }
+
+    #[must_use]
+    pub fn admits(&self, variant: DoorVariant, cursor: Cursor) -> bool {
+        self.presentation(variant, cursor).is_some()
+    }
+
+    pub(super) fn presentation(
+        &self,
+        variant: DoorVariant,
+        cursor: Cursor,
+    ) -> Option<&Presentation> {
+        if cursor.counter.is_some() {
+            return None;
+        }
+        match cursor.at {
+            At::Before(at) if at == self.entry(variant) => Some(&PLACED),
+            At::Before(_) => None,
+            At::On(_) => self
+                .rows
+                .showing(cursor)
+                .filter(|show| variant.admits_show(show.variant))
+                .map(|show| &show.presentation),
+        }
+    }
+}
+
+fn entrance_inputs(her_positions: [Pair<Px>; 2]) -> impl Iterator<Item = Inputs> {
+    let outcomes = [RidleyOutcome::Undefeated, RidleyOutcome::Defeated];
+    [Stage::Calm, Stage::Getaway, Stage::Escape]
+        .into_iter()
+        .flat_map(move |stage| outcomes.map(|ridley| (stage, ridley)))
+        .flat_map(move |(stage, ridley)| {
+            her_positions.map(|her| Inputs {
+                her,
+                stage,
+                ridley,
+                random: 0,
+                shake_frames_left: 0,
+            })
+        })
+}
+
+pub(super) struct DoorTurn<'a> {
+    pub position: Pair<Px>,
+    pub inputs: &'a Inputs,
+    pub rules: &'a Rules,
+}
+
+impl DoorTurn<'_> {
+    fn expected_entrance(&self, kind: DoorKind, phase: Phase) -> (Phase, usize) {
+        let near = self.passes(DoorCondition::SamusNear);
+        let cues = usize::from(phase == Phase::Closed && near);
+        let next = match phase {
+            Phase::Placed => self.first_phase(kind),
+            Phase::Starting | Phase::Open if near => Phase::Open,
+            Phase::Closed if near => Phase::Opening(Quarter::First),
+            Phase::Starting | Phase::Closed | Phase::Closing(Quarter::Fourth) => Phase::Closed,
+            Phase::Open => Phase::Closing(Quarter::First),
+            Phase::Opening(Quarter::First) => Phase::Opening(Quarter::Second),
+            Phase::Opening(Quarter::Second) => Phase::Opening(Quarter::Third),
+            Phase::Opening(Quarter::Third) => Phase::Opening(Quarter::Fourth),
+            Phase::Opening(Quarter::Fourth) => Phase::Open,
+            Phase::Closing(Quarter::First) => Phase::Closing(Quarter::Second),
+            Phase::Closing(Quarter::Second) => Phase::Closing(Quarter::Third),
+            Phase::Closing(Quarter::Third) => Phase::Closing(Quarter::Fourth),
+            Phase::Lingering => Phase::Slamming(Quarter::First),
+            Phase::Slamming(Quarter::First) => Phase::Slamming(Quarter::Second),
+            Phase::Slamming(Quarter::Second) => Phase::Slamming(Quarter::Third),
+            Phase::Slamming(Quarter::Third) => Phase::Slamming(Quarter::Fourth),
+            Phase::Slamming(Quarter::Fourth) => Phase::Slammed,
+            Phase::Locked if self.passes(DoorCondition::RidleyDefeated) => Phase::Closed,
+            Phase::Slammed | Phase::Locked => Phase::Locked,
+            Phase::Standing | Phase::Unseen => self.wall_phase(),
+            Phase::Wall => Phase::Wall,
+        };
+        (next, cues)
+    }
+
+    fn first_phase(&self, kind: DoorKind) -> Phase {
+        match kind {
+            DoorKind::ShaftDoor if self.passes(DoorCondition::RidleyHasFled) => Phase::Wall,
+            DoorKind::Door | DoorKind::ShaftDoor => Phase::Starting,
+            DoorKind::RidleyDoor => Phase::Lingering,
+            DoorKind::GetawayWall => self.wall_phase(),
+        }
+    }
+
+    fn wall_phase(&self) -> Phase {
+        if self.passes(DoorCondition::Getaway) {
+            Phase::Standing
+        } else {
+            Phase::Unseen
+        }
+    }
+
+    fn passes(&self, condition: DoorCondition) -> bool {
+        match condition {
+            DoorCondition::SamusNear => self.inputs.she_is_near(self.position, self.rules.reach),
+            DoorCondition::RidleyHasFled => self.inputs.stage.ridley_has_fled(),
+            DoorCondition::RidleyDefeated => self.inputs.ridley == RidleyOutcome::Defeated,
+            DoorCondition::Getaway => self.inputs.stage == Stage::Getaway,
+        }
+    }
+}
+
+impl program::Owner<DoorFamily> for DoorTurn<'_> {
+    fn frames(&self, hold: &DoorHold) -> Frames {
+        match *hold {
+            DoorHold::Fixed(frames) => frames,
+            DoorHold::Poll(frames) => self.rules.poll.unwrap_or(frames),
+            DoorHold::Slide(frames) => self.rules.hold.unwrap_or(frames),
+            DoorHold::Slam(frames) => self.rules.slam.unwrap_or(frames),
+        }
+    }
+
+    fn carry_out(&mut self, choice: &DoorChoice) -> Flow {
+        Flow::Goto(if self.passes(choice.when) {
+            choice.then
+        } else {
+            choice.otherwise
+        })
+    }
+}

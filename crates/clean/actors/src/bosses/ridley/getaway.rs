@@ -1,9 +1,9 @@
 pub mod progress;
 
 use render::Colour;
-use types::{Pair, Px, Side};
+use types::{Pair, Px};
 
-use crate::door::{CeresDoor, DoorKind, Placement};
+use crate::door::{CeresDoor, DoorProgram, DoorVariant, Placement};
 use crate::population::stage::Stage;
 
 const BODY_COLOURS: usize = 15;
@@ -24,19 +24,19 @@ pub struct GetawayBackdrop {
 }
 
 impl GetawayContent {
-    pub(crate) const fn prepare(self) -> GetawayBackdrop {
+    pub(crate) fn prepare(self, door_program: &DoorProgram) -> GetawayBackdrop {
         GetawayBackdrop {
             left_wall: CeresDoor::place(
-                DoorKind::GetawayWall,
-                Side::Left,
+                DoorVariant::WallLeft,
                 self.left_wall,
                 Stage::Calm,
+                door_program,
             ),
             right_wall: CeresDoor::place(
-                DoorKind::GetawayWall,
-                Side::Right,
+                DoorVariant::WallRight,
                 self.right_wall,
                 Stage::Calm,
+                door_program,
             ),
         }
     }

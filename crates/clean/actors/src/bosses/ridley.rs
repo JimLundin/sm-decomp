@@ -9,10 +9,9 @@ pub mod getaway;
 pub mod outcome;
 pub mod phase;
 pub mod picture;
+pub mod picture_program;
 pub mod roar;
-pub mod sequence;
 pub mod tail;
-pub mod takeoff;
 pub mod wait;
 pub mod waking;
 
@@ -27,7 +26,7 @@ use crate::population::inputs::GameFrames;
 use sound::MusicRequest;
 use types::{Hit, Pair, Px};
 
-use crate::bosses::ridley::baby::{Baby, BabyColours, BabyCry, BabyLook};
+use crate::bosses::ridley::baby::{Baby, BabyColours, BabyCry, BabyLook, BabyProgram, BabySignal};
 use crate::bosses::ridley::fight::picture::{
     FightParts, FightPictureInputs, FightPictureOrder, FightPictureStage, TailIntent,
 };
@@ -37,16 +36,20 @@ use crate::bosses::ridley::flight::{
     Bound, Fight, HoverRuns, Ruled, STILL, Speed, Steered, flown, hover, short_of, slowed,
 };
 use crate::bosses::ridley::flyby::GetawayEffects;
-use crate::bosses::ridley::getaway::{GetawayBackdrop, GetawayContent};
+use crate::bosses::ridley::getaway::GetawayBackdrop;
 use crate::bosses::ridley::phase::{
-    FlightPhase, PhaseRun, PhaseStep, RidleyPassage, RidleyPhase, RoarSound,
+    FlightPhase, PhaseRun, PhaseStep, RidleyPassage, RidleyPhase, RoarSound, RoarTurn,
+};
+use crate::bosses::ridley::picture_program::{
+    PictureProgramKind, PictureProgress, PictureSignal, RidleyPicture, RidleyPictureShow,
+    RoarPresence,
 };
 use crate::bosses::ridley::roar::RidleyLook;
 use crate::bosses::ridley::tail::aim::TailAim;
 use crate::bosses::ridley::tail::flight::{FlightTail, TAIL_SEGMENTS, TailSwish};
 use crate::bosses::ridley::tail::{TailCurl, place_at_rest, tail_hit};
-use crate::bosses::ridley::takeoff::{LIFT_OFF, TakeOffFigure, TakeOffStart, hopped};
-use crate::bosses::ridley::waking::{BodyColours, EyeColours, RidleyContent};
+use crate::bosses::ridley::waking::{BodyColours, EyeColours, RidleyContent, RoarWait};
+use crate::door::DoorProgram;
 use crate::population::contact::Her;
 use crate::population::rules::Rules;
 use crate::population::stage::{ShakeStart, Stage};
@@ -68,7 +71,7 @@ pub struct CeresRidley {
     pub position: Pair<Px>,
     pub fraction: Pair<u8>,
     pub speed: Pair<Speed>,
-    pub takeoff: Option<TakeOffFigure>,
+    pub picture: Option<RidleyPicture>,
     pub hover_runs: HoverRuns,
     pub baby: Baby,
     pub curl: TailCurl,
@@ -161,18 +164,6 @@ impl RidleyRun {
         }
         self
     }
-
-    fn holding_the_baby(ridley: CeresRidley, random: u16) -> Self {
-        let baby = ridley.baby.run(ridley.position, random);
-        Self {
-            cry: baby.cry,
-            colours: baby.colours,
-            ..Self::handoff(CeresRidley {
-                baby: baby.baby,
-                ..ridley
-            })
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -205,7 +196,7 @@ impl CeresRidley {
                 position: PLACE,
                 fraction: NO_FRACTION,
                 speed: STILL,
-                takeoff: None,
+                picture: None,
                 hover_runs: HoverRuns::NONE,
                 baby: Baby::NEW,
                 curl: TailCurl::PLACED,
@@ -221,29 +212,110 @@ impl CeresRidley {
     }
 
     #[must_use]
+    pub fn restore(self, content: &RidleyContent) -> Option<Self> {
+        self.baby.restore(&content.baby_program)?;
+        let picture = match (self.phase, self.picture) {
+            (RidleyPhase::Roaring { .. } | RidleyPhase::InFlight(FlightPhase::TakingOff), None) => {
+                return None;
+            }
+            (_, None) => return Some(self),
+            (_, Some(picture)) => picture,
+        };
+        let program = content.picture_program(picture.program);
+        let phase_matches = match self.phase {
+            RidleyPhase::Roaring { .. } => picture.program == PictureProgramKind::Roar,
+            RidleyPhase::InFlight(FlightPhase::TakingOff) => {
+                picture.program == PictureProgramKind::Takeoff
+                    && program.before_lift(picture.progress)
+            }
+            RidleyPhase::InFlight(_)
+            | RidleyPhase::Attacking(_)
+            | RidleyPhase::Retreating
+            | RidleyPhase::CoastingAbove(_)
+            | RidleyPhase::FakeRetreat
+            | RidleyPhase::Getaway(_) => {
+                picture.program == PictureProgramKind::Takeoff
+                    && !program.before_lift(picture.progress)
+            }
+            RidleyPhase::Awake
+            | RidleyPhase::BodyFading { .. }
+            | RidleyPhase::EyeFading { .. }
+            | RidleyPhase::Holding
+            | RidleyPhase::ReadyToRoar { .. }
+            | RidleyPhase::Waiting { .. } => false,
+        };
+        if phase_matches && self.look.is_none() {
+            program.showing(picture.progress).map(|_| self)
+        } else {
+            None
+        }
+    }
+
+    #[must_use]
+    pub fn look(&self, content: &RidleyContent) -> Option<RidleyLook> {
+        match self.picture {
+            Some(_) => self.shown_picture(content).map(|show| show.look),
+            None => self.look,
+        }
+    }
+
+    #[must_use]
+    pub fn roaring(&self, content: &RidleyContent) -> bool {
+        matches!(self.phase, RidleyPhase::Roaring { .. })
+            && matches!(
+                self.shown_picture(content),
+                Some(RidleyPictureShow {
+                    roaring: RoarPresence::Voiced,
+                    ..
+                })
+            )
+    }
+
+    fn shown_picture(&self, content: &RidleyContent) -> Option<RidleyPictureShow> {
+        let picture = self.picture?;
+        content
+            .picture_program(picture.program)
+            .showing(picture.progress)
+    }
+
+    fn picture_progress(&self, program: PictureProgramKind) -> Option<PictureProgress> {
+        self.picture
+            .filter(|picture| picture.program == program)
+            .map(|picture| picture.progress)
+    }
+
+    #[must_use]
     pub fn run(
         self,
         frame: RidleyFrame,
         (random, her, fight): (u16, Option<&Her>, Fight),
-        (content, rules): (&RidleyContent, &Rules),
+        (content, rules, door_program): (&RidleyContent, &Rules, &DoorProgram),
     ) -> RidleyRun {
         let mut run = match self.phase.run(frame.passage, content, rules) {
-            PhaseStep::Waking(phase) => self
-                .waking(phase, (random, her), rules)
+            PhaseStep::Waking(phase) => Self {
+                look: Some(RidleyLook::Rest),
+                ..self
+            }
+            .waking(phase, (random, her), (rules, &content.baby_program))
+            .ordinary_picture(frame.picture),
+            PhaseStep::Roars(turn) => self
+                .roar_turn(turn, (random, her), (content, rules))
                 .ordinary_picture(frame.picture),
             PhaseStep::TakesOff => self
-                .took_off(random, her, rules)
+                .took_off(random, her, (content, rules))
                 .ordinary_picture(frame.picture),
-            PhaseStep::Flies(phase) => {
-                self.flying((phase, fight), (random, her, rules), frame.picture)
-            }
+            PhaseStep::Flies(phase) => self.flying(
+                (phase, fight),
+                (random, her, rules),
+                (frame.picture, content),
+            ),
             PhaseStep::PullsAway => self
-                .pulls_away(random, her, rules)
+                .pulls_away(random, her, (rules, &content.baby_program))
                 .ordinary_picture(frame.picture),
             PhaseStep::Coasts(runs) => self.coasting(
                 &Steered::coasts(runs, self.speed, self.hover_runs),
                 (random, her, rules),
-                (frame.picture, &content.getaway),
+                (frame.picture, content, door_program),
             ),
             PhaseStep::Flyby(state) => self.flyby(state, frame.finished, &content.flyby),
             PhaseStep::HandedOver => RidleyRun::handoff(self),
@@ -252,21 +324,33 @@ impl CeresRidley {
         run
     }
 
+    #[must_use]
+    pub fn hold_baby(self, random: u16, program: &BabyProgram) -> RidleyRun {
+        let mut run = RidleyRun::handoff(self);
+        for signal in run.ridley.baby.run(self.position, random, program) {
+            match signal {
+                BabySignal::Cry => run.cry = Some(BabyCry),
+                BabySignal::Colours(colours) => run.colours = Some(colours),
+            }
+        }
+        run
+    }
+
     fn coasting(
         self,
         steered: &Steered,
         (random, her, rules): (u16, Option<&Her>, &Rules),
-        (picture, content): (FightPictureInputs, &GetawayContent),
+        (picture, content, door_program): (FightPictureInputs, &RidleyContent, &DoorProgram),
     ) -> RidleyRun {
         let backdrop = if steered.phase == RidleyPhase::GETAWAY_START {
-            Some(content.prepare())
+            Some(content.getaway.prepare(door_program))
         } else {
             None
         };
         RidleyRun {
             backdrop,
             ..self
-                .moved(steered, (random, her), rules)
+                .moved(steered, (random, her), (rules, &content.baby_program))
                 .ordinary_picture(picture)
         }
     }
@@ -293,12 +377,11 @@ impl CeresRidley {
         self,
         phase: PhaseRun,
         (random, her): (u16, Option<&Her>),
-        rules: &Rules,
+        (rules, baby_program): (&Rules, &BabyProgram),
     ) -> RidleyRun {
         let tail_runs = phase.phase.tail_at_rest();
         let ridley = Self {
             phase: phase.phase,
-            look: Some(phase.look),
             curl: if tail_runs {
                 self.curl.curled(random)
             } else {
@@ -306,21 +389,71 @@ impl CeresRidley {
             },
             ..self
         };
-        let run = RidleyRun::holding_the_baby(ridley, random);
+        let run = ridley.hold_baby(random, baby_program);
         RidleyRun {
             eye_colours: phase.eye,
             body_colours: phase.body,
             music: phase.music,
-            roar: phase.roar,
             hit: run.ridley.tail_hit(her, rules),
             ..run
         }
     }
 
-    fn took_off(self, random: u16, her: Option<&Her>, rules: &Rules) -> RidleyRun {
+    fn roar_turn(
+        self,
+        turn: RoarTurn,
+        (random, her): (u16, Option<&Her>),
+        (content, rules): (&RidleyContent, &Rules),
+    ) -> RidleyRun {
+        let program = PictureProgramKind::Roar;
+        let mut roar = None;
+        let mut record_cue = |signal| {
+            roar = match signal {
+                PictureSignal::Roar => Some(RoarSound),
+                PictureSignal::Hop(_) | PictureSignal::Lift(_) => roar,
+            };
+        };
+        let (wait, progress) = match turn {
+            RoarTurn::Starts => (RoarWait::FULL, content.picture_program(program).start()),
+            RoarTurn::Advances(wait) => (
+                wait,
+                self.picture_progress(program).and_then(|progress| {
+                    content
+                        .picture_program(program)
+                        .advance(progress, &mut record_cue)
+                }),
+            ),
+        };
+        let ridley = Self {
+            look: None,
+            picture: progress.map(|progress| RidleyPicture { program, progress }),
+            ..self
+        };
+        RidleyRun {
+            roar,
+            ..ridley.waking(
+                PhaseRun::at_rest(RidleyPhase::Roaring { wait }),
+                (random, her),
+                (rules, &content.baby_program),
+            )
+        }
+    }
+
+    fn took_off(
+        self,
+        random: u16,
+        her: Option<&Her>,
+        (content, rules): (&RidleyContent, &Rules),
+    ) -> RidleyRun {
         Self {
-            look: Some(TakeOffFigure::START.look()),
-            takeoff: Some(TakeOffFigure::START),
+            look: None,
+            picture: content
+                .picture_program(PictureProgramKind::Takeoff)
+                .start()
+                .map(|progress| RidleyPicture {
+                    program: PictureProgramKind::Takeoff,
+                    progress,
+                }),
             flight_tail: Some(FlightTail::comes_loose(self.position)),
             wings: self.wings.starting_takeoff(),
             ..self
@@ -332,7 +465,7 @@ impl CeresRidley {
                 hover_runs: self.hover_runs,
             },
             (random, her),
-            rules,
+            (rules, &content.baby_program),
         )
     }
 
@@ -340,11 +473,11 @@ impl CeresRidley {
         self,
         (phase, fight): (FlightPhase, Fight),
         (random, her, rules): (u16, Option<&Her>, &Rules),
-        picture: FightPictureInputs,
+        (picture, content): (FightPictureInputs, &RidleyContent),
     ) -> RidleyRun {
         match self.flight_rule(phase, fight, random) {
             Ruled::PullAway => self
-                .pulls_away(random, her, rules)
+                .pulls_away(random, her, (rules, &content.baby_program))
                 .ordinary_picture(picture),
             Ruled::FakeHandoff => RidleyRun {
                 hurt_refresh: picture.flash.refresh(),
@@ -355,10 +488,10 @@ impl CeresRidley {
             },
             Ruled::FliesOn(steered) => {
                 let run = self
-                    .moved(&steered, (random, her), rules)
+                    .moved(&steered, (random, her), (rules, &content.baby_program))
                     .ordinary_picture(picture);
                 RidleyRun {
-                    ridley: run.ridley.figure_stepped(),
+                    ridley: run.ridley.advance_takeoff(content),
                     ..run
                 }
             }
@@ -377,7 +510,12 @@ impl CeresRidley {
         }
     }
 
-    fn pulls_away(self, random: u16, her: Option<&Her>, rules: &Rules) -> RidleyRun {
+    fn pulls_away(
+        self,
+        random: u16,
+        her: Option<&Her>,
+        rules: (&Rules, &BabyProgram),
+    ) -> RidleyRun {
         let steered = Steered::pulls_away(self.position, self.speed, self.hover_runs);
         self.moved(&steered, (random, her), rules)
     }
@@ -386,7 +524,7 @@ impl CeresRidley {
         self,
         steered: &Steered,
         (random, her): (u16, Option<&Her>),
-        rules: &Rules,
+        (rules, baby_program): (&Rules, &BabyProgram),
     ) -> RidleyRun {
         let moved = flown(self.position, self.fraction, steered);
         let curl = self.curl.curled(random);
@@ -422,7 +560,7 @@ impl CeresRidley {
             hit,
             tail_places: Some(tail_places),
             swish,
-            ..RidleyRun::holding_the_baby(ridley, random)
+            ..ridley.hold_baby(random, baby_program)
         }
     }
 
@@ -433,27 +571,31 @@ impl CeresRidley {
         tail
     }
 
-    fn figure_stepped(self) -> Self {
-        let Some(figure) = self.takeoff.map(TakeOffFigure::ran) else {
+    fn advance_takeoff(mut self, content: &RidleyContent) -> Self {
+        let program = PictureProgramKind::Takeoff;
+        let Some(progress) = self.picture_progress(program) else {
             return self;
         };
-        let stepped = Self {
-            takeoff: Some(figure),
-            look: Some(figure.look()),
-            ..self
-        };
-        match figure.starts() {
-            Some(TakeOffStart::Hop(hop)) => Self {
-                position: hopped(self.position, hop),
-                ..stepped
-            },
-            Some(TakeOffStart::LiftOff) => Self {
-                phase: RidleyPhase::InFlight(FlightPhase::Rising),
-                speed: LIFT_OFF,
-                ..stepped
-            },
-            None => stepped,
-        }
+        let next = content
+            .picture_program(program)
+            .advance(progress, |signal| match signal {
+                PictureSignal::Hop(hop) => {
+                    self.position = Pair {
+                        x: Wrapping(self.position.x.0.wrapping_add_signed(hop.x)),
+                        y: Wrapping(self.position.y.0.wrapping_add_signed(hop.y)),
+                    };
+                }
+                PictureSignal::Lift(speed) => {
+                    self.phase = RidleyPhase::InFlight(FlightPhase::Rising);
+                    self.speed = Pair {
+                        y: Wrapping(speed),
+                        ..STILL
+                    };
+                }
+                PictureSignal::Roar => {}
+            });
+        self.picture = next.map(|progress| RidleyPicture { program, progress });
+        self
     }
 
     #[must_use]
@@ -487,7 +629,7 @@ impl CeresRidley {
     }
 
     #[must_use]
-    pub fn drawing(&self) -> RidleyDrawing {
+    pub fn drawing(&self, content: &RidleyContent) -> RidleyDrawing {
         if self.picture_stage() == FightPictureStage::Getaway {
             return RidleyDrawing {
                 ridley: None,
@@ -496,14 +638,14 @@ impl CeresRidley {
             };
         }
         RidleyDrawing {
-            ridley: self.look.map(|look| Drawn {
+            ridley: self.look(content).map(|look| Drawn {
                 look,
                 position: self.position,
             }),
             baby: self
                 .baby
-                .routine
-                .look()
+                .showing(&content.baby_program)
+                .map(|show| show.look)
                 .zip(self.baby.position)
                 .map(|(look, position)| Drawn { look, position }),
             tail: self.tail(),
