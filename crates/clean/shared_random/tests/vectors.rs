@@ -1,13 +1,18 @@
 use std::collections::BTreeMap;
+use std::convert::identity;
 
 use serde::Deserialize;
-use shared_random::{RandomNumber, RandomSequence, advance_random, work_start_draw};
+use shared_random::{
+    RandomNumber, RandomSequence, advance_random, power_on_random_reset, work_start_draw,
+};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Vectors {
     vector: Vec<Vector>,
     passage_work: Vec<PassageWork>,
+    power_on_reset: Vec<PowerOn>,
+    power_on_wait: Vec<PowerOn>,
 }
 
 #[derive(Deserialize)]
@@ -52,6 +57,41 @@ struct Vector {
     continues: Option<String>,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PowerOn {
+    id: String,
+    source: Source,
+    entries: Vec<String>,
+    before: RandomSequence,
+    after: RandomSequence,
+    continues: Option<String>,
+}
+
+impl PowerOn {
+    fn check_transition(
+        self,
+        completed: &mut BTreeMap<String, RandomSequence>,
+        transition: impl FnOnce(RandomSequence) -> RandomSequence,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let id = &self.id;
+        assert!(!self.entries.is_empty(), "{id} has no entries");
+        let initial = match &self.continues {
+            None => self.before,
+            Some(previous) => completed_continuation(completed, id, previous)?,
+        };
+        let sequence = toml::from_str(&toml::to_string(&initial)?)?;
+        assert_eq!(sequence, self.before, "{id}: before");
+        let sequence = transition(sequence);
+        assert_eq!(sequence, self.after, "{id}: after");
+        assert!(
+            completed.insert(self.id, sequence).is_none(),
+            "duplicate vector ID"
+        );
+        Ok(())
+    }
+}
+
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 enum Source {
@@ -61,10 +101,6 @@ enum Source {
 
 fn all_vectors() -> Result<Vectors, Box<dyn std::error::Error>> {
     Ok(toml::from_str(&vector_file::read("shared-random")?)?)
-}
-
-fn vectors() -> Result<Vec<Vector>, Box<dyn std::error::Error>> {
-    Ok(all_vectors()?.vector)
 }
 
 #[test]
@@ -97,7 +133,14 @@ fn passage_work_frames() -> Result<(), Box<dyn std::error::Error>> {
 #[test]
 fn supplied_draws() -> Result<(), Box<dyn std::error::Error>> {
     let mut completed = BTreeMap::<String, RandomSequence>::new();
-    for vector in vectors()? {
+    let vectors = all_vectors()?;
+    for vector in vectors.power_on_reset {
+        vector.check_transition(&mut completed, |_| power_on_random_reset())?;
+    }
+    for vector in vectors.power_on_wait {
+        vector.check_transition(&mut completed, identity)?;
+    }
+    for vector in vectors.vector {
         let initial = match &vector.continues {
             None => vector.before,
             Some(previous) => {
@@ -137,10 +180,11 @@ fn assert_draw(vector: &Vector, sequence: &mut RandomSequence) {
 }
 
 #[test]
-fn recorded_vectors_check_advance_random() -> Result<(), Box<dyn std::error::Error>> {
-    let vectors = vectors()?;
-    let name = "AdvanceRandom";
+fn recorded_vectors_check_reset_and_advance() -> Result<(), Box<dyn std::error::Error>> {
+    let vectors = all_vectors()?;
+    let name = "PowerOnRandomReset";
     let oracle_ids: Vec<_> = vectors
+        .power_on_reset
         .iter()
         .filter(|vector| {
             vector.source == Source::Recorded && vector.entries.iter().any(|entry| entry == name)
@@ -149,10 +193,32 @@ fn recorded_vectors_check_advance_random() -> Result<(), Box<dyn std::error::Err
         .collect();
     assert_eq!(
         oracle_ids,
-        ["R-first", "R-adjacent"],
+        ["R-power-on-reset"],
         "{name}: recorded oracle vectors"
     );
-    for vector in &vectors {
+
+    let name = "AdvanceRandom";
+    let oracle_ids: Vec<_> = vectors
+        .vector
+        .iter()
+        .filter(|vector| {
+            vector.source == Source::Recorded && vector.entries.iter().any(|entry| entry == name)
+        })
+        .map(|vector| vector.id.as_str())
+        .collect();
+    assert_eq!(
+        oracle_ids,
+        [
+            "R-first",
+            "R-adjacent",
+            "R-power-on-first-draw",
+            "R-power-on-title-load-draw",
+            "R-power-on-title-load-completes",
+            "R-power-on-title-following-draw",
+        ],
+        "{name}: recorded oracle vectors"
+    );
+    for vector in &vectors.vector {
         assert!(!vector.entries.is_empty(), "{} has no entries", vector.id);
     }
     Ok(())

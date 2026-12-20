@@ -1,78 +1,105 @@
 use render::light::{Level, ScreenLight};
+use types::Set;
 
-use crate::boot::fade::LogoFade;
-use crate::boot::frame::{DriverUpload, Outcome, PowerOnFrame};
-use crate::boot::rules::Rules;
-use crate::boot::state::{FinishedFrames, LogoHoldFrames, PowerOnStage, PowerOnState};
 use crate::cut::CutEnd;
+use crate::timeline::{
+    self, TimelineContinuation, TimelineLight, TimelineOpportunity, TimelinePhaseProgress,
+    TimelinePosition, TimelineRow, TimelineState, TimelineWait, TimelineWork,
+};
+
+use super::frame::{DriverUpload, Outcome, PowerOnFrame};
+use super::rules::Rules;
+use super::state::{FinishedFrames, PowerOnState, SETTLING, SOUND_LOADING};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BootWork {
+    FirstLight,
+    DriverEnded,
+    Title,
+}
 
 #[must_use]
-pub const fn step(rules: Rules, state: PowerOnState, frame: PowerOnFrame) -> Outcome {
-    let frames = frames_counted(state.frames, frame.work);
-    let next = match (state.stage, frame.work) {
-        (PowerOnStage::Settling, CutEnd::Finished) => return Outcome::TitleBegins,
-        (
-            PowerOnStage::Brightening
-            | PowerOnStage::Held(_)
-            | PowerOnStage::Dimming
-            | PowerOnStage::Settling,
-            CutEnd::Unfinished,
-        ) => state,
-        (PowerOnStage::BeforeLogo, CutEnd::Unfinished) => quiet_until_the_logo(frames),
-        (PowerOnStage::BeforeLogo, CutEnd::Finished) => {
-            LogoFade::Brightens.frame(rules, ScreenLight::BLACK, frames)
-        }
-        (PowerOnStage::Brightening, CutEnd::Finished) => {
-            LogoFade::Brightens.frame(rules, state.screen, frames)
-        }
-        (PowerOnStage::Held(left), CutEnd::Finished) => logo_held(rules, left, frames),
-        (PowerOnStage::Dimming, CutEnd::Finished) => {
-            LogoFade::Dims.frame(rules, state.screen, frames)
-        }
-        (PowerOnStage::SoundLoading, CutEnd::Finished | CutEnd::Unfinished) => {
-            sound_loads(frame.upload, frames)
-        }
+pub fn step(rules: Rules, state: PowerOnState, frame: PowerOnFrame) -> Outcome {
+    let frames = if state.position == SETTLING {
+        state.frames
+    } else {
+        frames_counted(state.frames, frame.work)
     };
-    Outcome::PowerOn(next)
+    let signal = match frame.upload {
+        DriverUpload::Ended => Some(BootWork::DriverEnded),
+        DriverUpload::Continuing => None,
+    };
+    let report = timeline::advance(
+        &rows(rules),
+        TimelineState {
+            position: state.position,
+            display: TimelineLight::unpaced(state.screen),
+        },
+        TimelineOpportunity {
+            work: frame.work,
+            pressed: Set::default(),
+            music: None,
+            signal,
+        },
+        |_, display| quiet_until_the_logo(display, frame.work),
+    );
+    let screen = report.display.light;
+    match report.position {
+        TimelinePosition::At(position) => Outcome::PowerOn(PowerOnState {
+            position,
+            screen,
+            frames: if state.position == SOUND_LOADING && position == SETTLING {
+                FinishedFrames::ZERO
+            } else {
+                frames
+            },
+        }),
+        TimelinePosition::HandOn(_) => Outcome::TitleBegins { screen, frames },
+        TimelinePosition::Exhausted => Outcome::PowerOn(state),
+    }
+}
+
+const fn rows(rules: Rules) -> [TimelineRow<BootWork>; 6] {
+    [
+        TimelineRow::Phase {
+            when: TimelineWork::EveryCut,
+            phase: BootWork::FirstLight,
+            then: TimelineContinuation::Here,
+        },
+        TimelineRow::Fade(
+            rules.logo_brightens(),
+            TimelineContinuation::NextOpportunity,
+        ),
+        TimelineRow::Hold(rules.logo_hold()),
+        TimelineRow::Fade(rules.logo_dims(), TimelineContinuation::NextOpportunity),
+        TimelineRow::Wait {
+            condition: TimelineWait::Signal {
+                when: TimelineWork::EveryCut,
+                signal: BootWork::DriverEnded,
+                light: ScreenLight::Blank(Level::FULL),
+            },
+            then: TimelineContinuation::NextOpportunity,
+        },
+        TimelineRow::HandOn(BootWork::Title),
+    ]
+}
+
+const fn quiet_until_the_logo(display: &mut TimelineLight, work: CutEnd) -> TimelinePhaseProgress {
+    match work {
+        CutEnd::Unfinished => {
+            display.light = ScreenLight::Blank(Level::FULL);
+            TimelinePhaseProgress::Going
+        }
+        CutEnd::Finished => {
+            display.light = ScreenLight::BLACK;
+            TimelinePhaseProgress::Done
+        }
+    }
 }
 
 const fn frames_counted(frames: FinishedFrames, work: CutEnd) -> FinishedFrames {
     match work {
         CutEnd::Finished => FinishedFrames(frames.0.wrapping_add(1)),
         CutEnd::Unfinished => frames,
-    }
-}
-
-const fn quiet_until_the_logo(frames: FinishedFrames) -> PowerOnState {
-    PowerOnState {
-        stage: PowerOnStage::BeforeLogo,
-        screen: ScreenLight::Blank(Level::FULL),
-        frames,
-    }
-}
-
-const fn logo_held(rules: Rules, left: LogoHoldFrames, frames: FinishedFrames) -> PowerOnState {
-    match left.0.checked_sub(1) {
-        Some(still_left) => PowerOnState {
-            stage: PowerOnStage::Held(LogoHoldFrames(still_left)),
-            screen: ScreenLight::Lit(Level::FULL),
-            frames,
-        },
-        None => LogoFade::Dims.frame(rules, ScreenLight::FULL, frames),
-    }
-}
-
-const fn sound_loads(upload: DriverUpload, frames: FinishedFrames) -> PowerOnState {
-    match upload {
-        DriverUpload::Continuing => PowerOnState {
-            stage: PowerOnStage::SoundLoading,
-            screen: ScreenLight::Blank(Level::FULL),
-            frames,
-        },
-        DriverUpload::Ended => PowerOnState {
-            stage: PowerOnStage::Settling,
-            screen: ScreenLight::Blank(Level::FULL),
-            frames: FinishedFrames::ZERO,
-        },
     }
 }

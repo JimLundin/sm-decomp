@@ -1,0 +1,189 @@
+use render::light::{AtEnd, Due, FadeCount, FadeRow, Levels, Pace, ScreenLight, Way};
+use scenes::timeline::{
+    self, TimelineContinuation, TimelineLight, TimelineOpportunity, TimelinePhaseProgress,
+    TimelineReport, TimelineRow, TimelineState, TimelineWait, TimelineWork,
+};
+use scenes::title::{DemoCountdown, Rules, TitleStage};
+use sound::{MusicChange, MusicRequest, MusicSet, MusicTrack};
+use types::program::StepIndex;
+use types::{ControllerButton, Members, Set, set_of};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cue {
+    Load,
+    Prepare,
+    StartCountdown,
+    CountOrLeave,
+    Exit(TitleStage),
+}
+
+pub const LOAD: StepIndex = StepIndex(0);
+pub const SKIP_DIM: StepIndex = StepIndex(4);
+pub const PREPARE: StepIndex = StepIndex(6);
+pub const BRIGHTEN: StepIndex = StepIndex(7);
+pub const TITLE_WAIT: StepIndex = StepIndex(9);
+pub const LEAVE: StepIndex = StepIndex(10);
+const OPENING_PLAYS: StepIndex = StepIndex(12);
+const DEMO_BEGINS: StepIndex = StepIndex(13);
+
+pub fn advance(
+    state: TimelineState,
+    rules: Rules,
+    opportunity: TimelineOpportunity<'_, Cue>,
+    countdown: &mut Option<DemoCountdown>,
+) -> TimelineReport<Cue> {
+    let buttons = set_of([
+        ControllerButton::A,
+        ControllerButton::B,
+        ControllerButton::Start,
+    ]);
+    let leave = leaving(rules);
+    let rows = rows(buttons, rules, leave);
+    let pressed = opportunity.pressed.intersects(&buttons);
+    timeline::advance(&rows, state, opportunity, |cue, display| match cue {
+        Cue::Load if opportunity.work.is_unfinished() => {
+            display.light = ScreenLight::BLACK;
+            TimelinePhaseProgress::Going
+        }
+        Cue::Load => {
+            display.light = ScreenLight::FULL;
+            TimelinePhaseProgress::Done
+        }
+        Cue::Prepare => TimelinePhaseProgress::Done,
+        Cue::StartCountdown => {
+            *countdown = Some(DemoCountdown::whole(rules.demo_wait));
+            TimelinePhaseProgress::Done
+        }
+        Cue::CountOrLeave => {
+            let left = countdown.expect("title countdown").counted_down();
+            *countdown = Some(left);
+            if left == DemoCountdown::RAN_OUT {
+                TimelinePhaseProgress::GoTo(DEMO_BEGINS)
+            } else if pressed {
+                display.fade_count = leave.begins();
+                TimelinePhaseProgress::Done
+            } else {
+                TimelinePhaseProgress::Going
+            }
+        }
+        Cue::Exit(_) => panic!("a title exit doesn't run phase work"),
+    })
+}
+
+const fn rows(
+    buttons: Set<ControllerButton>,
+    rules: Rules,
+    leave: FadeRow,
+) -> [TimelineRow<Cue>; 14] {
+    [
+        phase(
+            Cue::Load,
+            TimelineWork::EveryCut,
+            TimelineContinuation::Here,
+        ),
+        music(
+            MusicChange::Set(MusicSet::TITLE),
+            TimelineContinuation::Here,
+        ),
+        music(
+            MusicChange::Track(MusicTrack::OPENING_THEME),
+            TimelineContinuation::Here,
+        ),
+        TimelineRow::Wait {
+            condition: TimelineWait::Press {
+                buttons,
+                otherwise: Some(OPENING_PLAYS),
+            },
+            then: TimelineContinuation::Here,
+        },
+        TimelineRow::Fade(
+            fast(rules.fast_step, Way::Darken),
+            TimelineContinuation::Here,
+        ),
+        music(
+            MusicChange::Track(MusicTrack::TITLE_THEME),
+            TimelineContinuation::NextOpportunity,
+        ),
+        phase(
+            Cue::Prepare,
+            TimelineWork::Finished,
+            TimelineContinuation::NextOpportunity,
+        ),
+        TimelineRow::Fade(
+            fast(rules.fast_step, Way::Brighten),
+            TimelineContinuation::Here,
+        ),
+        phase(
+            Cue::StartCountdown,
+            TimelineWork::Finished,
+            TimelineContinuation::NextOpportunity,
+        ),
+        phase(
+            Cue::CountOrLeave,
+            TimelineWork::Finished,
+            TimelineContinuation::NextOpportunity,
+        ),
+        TimelineRow::Fade(leave, TimelineContinuation::Here),
+        TimelineRow::HandOn(Cue::Exit(TitleStage::FileSelectBegins)),
+        TimelineRow::HandOn(Cue::Exit(TitleStage::OpeningPlays)),
+        TimelineRow::HandOn(Cue::Exit(TitleStage::DemoBegins)),
+    ]
+}
+
+const fn phase(phase: Cue, when: TimelineWork, then: TimelineContinuation) -> TimelineRow<Cue> {
+    TimelineRow::Phase { when, phase, then }
+}
+
+const fn music(change: MusicChange, then: TimelineContinuation) -> TimelineRow<Cue> {
+    TimelineRow::Music(MusicRequest::usual(change), then)
+}
+
+const fn fast(step: Levels, way: Way) -> FadeRow {
+    FadeRow {
+        way,
+        step,
+        pace: Pace::EVERY_FRAME,
+        at_end: AtEnd::Settles,
+    }
+}
+
+fn leaving(rules: Rules) -> FadeRow {
+    FadeRow {
+        way: Way::Darken,
+        step: Levels::ONE,
+        pace: Pace {
+            restart: FadeCount::from(rules.leave_pace.get()),
+            due: Due::AtOne,
+        },
+        at_end: AtEnd::CountLeftAtBlack,
+    }
+}
+
+#[test]
+fn full_brightness_publishes_the_whole_countdown_before_the_choice() {
+    let rules = Rules::REFERENCE;
+    let mut countdown = None;
+    let opportunity = TimelineOpportunity {
+        work: scenes::cut::CutEnd::Finished,
+        pressed: set_of([ControllerButton::Start]),
+        music: None,
+        signal: None,
+    };
+    let report = advance(
+        TimelineState {
+            position: timeline::before(BRIGHTEN),
+            display: TimelineLight::unpaced(ScreenLight::Lit(
+                render::light::Level::new(14).unwrap(),
+            )),
+        },
+        rules,
+        opportunity,
+        &mut countdown,
+    );
+    assert_eq!(
+        report.position,
+        timeline::TimelinePosition::At(timeline::before(TITLE_WAIT))
+    );
+    assert_eq!(report.display.light, ScreenLight::FULL);
+    assert_eq!(countdown, Some(DemoCountdown::whole(rules.demo_wait)));
+}

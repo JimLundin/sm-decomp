@@ -97,6 +97,7 @@ pub struct Cursor {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Flow {
     Next,
+    NextOpportunity,
     Goto(StepIndex),
     Hold(Frames),
     Stay,
@@ -131,11 +132,17 @@ enum Went {
     Ends,
 }
 
-struct Walk<'p, F: Family> {
-    program: &'p Program<F>,
-    counter: Option<Times>,
-    handed: Vec<Event<'p, F>>,
-    reached: BTreeSet<(StepIndex, Option<Times>)>,
+impl Flow {
+    const fn from(self, at: StepIndex) -> Went {
+        match self {
+            Self::Next => Went::To(at.next()),
+            Self::NextOpportunity => Went::Holds(At::Before(at.next()), Frames::ONE),
+            Self::Goto(to) => Went::To(to),
+            Self::Hold(hold) => Went::Holds(At::On(at), hold),
+            Self::Stay => Went::Holds(At::Before(at), Frames::ONE),
+            Self::End => Went::Ends,
+        }
+    }
 }
 
 pub fn run<'p, F: Family>(
@@ -143,82 +150,64 @@ pub fn run<'p, F: Family>(
     program: &'p Program<F>,
     owner: &mut impl Owner<F>,
 ) -> Ran<'p, F> {
-    if let Some(hold) = cursor.hold.less_one() {
-        return Ran {
-            after: Some(Cursor { hold, ..cursor }),
-            handed: Vec::new(),
-        };
-    }
-    let from = match cursor.at {
-        At::Before(step) => step,
-        At::On(step) => step.next(),
-    };
-    let walk = Walk {
+    let mut turn = ProgramTurn {
         program,
-        counter: cursor.counter,
         handed: Vec::new(),
-        reached: BTreeSet::new(),
     };
-    walk.from(from, owner)
+    let after = Walk::run(cursor, |at, walk| turn.take(at, walk, owner));
+    Ran {
+        after,
+        handed: turn.handed,
+    }
 }
 
-impl<'p, F: Family> Walk<'p, F> {
-    fn from(mut self, mut at: StepIndex, owner: &mut impl Owner<F>) -> Ran<'p, F> {
-        while let Some(step) = self.visit(at) {
-            match self.take(step, at, owner) {
+#[must_use]
+pub fn run_family<R>(
+    cursor: Cursor,
+    rows: &[R],
+    mut carry_out: impl FnMut(StepIndex, &R) -> Flow,
+) -> Option<Cursor> {
+    Walk::run(cursor, |at, _| {
+        let Some(row) = rows.get(at.0) else {
+            return Went::Ends;
+        };
+        carry_out(at, row).from(at)
+    })
+}
+
+struct Walk {
+    counter: Option<Times>,
+    reached: BTreeSet<(StepIndex, Option<Times>)>,
+}
+
+impl Walk {
+    fn run(cursor: Cursor, mut take: impl FnMut(StepIndex, &mut Self) -> Went) -> Option<Cursor> {
+        if let Some(hold) = cursor.hold.less_one() {
+            return Some(Cursor { hold, ..cursor });
+        }
+        let mut at = match cursor.at {
+            At::Before(step) => step,
+            At::On(step) => step.next(),
+        };
+        let mut walk = Self {
+            counter: cursor.counter,
+            reached: BTreeSet::new(),
+        };
+        while walk.reached.insert((at, walk.counter)) {
+            match take(at, &mut walk) {
                 Went::To(next) => at = next,
-                Went::Holds(stands, hold) => return self.holds(stands, hold),
+                Went::Holds(stands, hold) => return Some(walk.standing(stands, hold)),
                 Went::Ends => break,
             }
         }
-        self.ended(None)
+        None
     }
 
-    fn visit(&mut self, at: StepIndex) -> Option<&'p Step<F>> {
-        let first_time = self.reached.insert((at, self.counter));
-        self.program.0.get(at.0).filter(|_| first_time)
-    }
-
-    fn holds(self, stands: At, hold: Frames) -> Ran<'p, F> {
-        let counter = self.counter;
-        self.ended(Some(Cursor {
-            at: stands,
+    const fn standing(&self, at: At, hold: Frames) -> Cursor {
+        Cursor {
+            at,
             hold,
-            counter,
-        }))
-    }
-
-    fn ended(self, after: Option<Cursor>) -> Ran<'p, F> {
-        Ran {
-            after,
-            handed: self.handed,
-        }
-    }
-
-    fn take(&mut self, step: &'p Step<F>, at: StepIndex, owner: &mut impl Owner<F>) -> Went {
-        match step {
-            Step::Show { shows, hold } => {
-                self.handed.push(Event::Show { step: at, shows });
-                Went::Holds(At::On(at), owner.frames(hold))
-            }
-            Step::Goto(to) => Went::To(*to),
-            Step::Repeat { from, times } => self.repeat(*from, *times, at),
-            Step::Signal(signal) => {
-                self.handed.push(Event::Signal(signal));
-                Went::To(at.next())
-            }
-            Step::Spawn(spawn) => {
-                self.handed.push(Event::Spawn(spawn));
-                Went::To(at.next())
-            }
-            Step::Family(own) => match owner.carry_out(own) {
-                Flow::Next => Went::To(at.next()),
-                Flow::Goto(to) => Went::To(to),
-                Flow::Hold(hold) => Went::Holds(At::On(at), hold),
-                Flow::Stay => Went::Holds(At::Before(at), Frames::ONE),
-                Flow::End => Went::Ends,
-            },
-            Step::End => Went::Ends,
+            counter: self.counter,
         }
     }
 
@@ -227,6 +216,37 @@ impl<'p, F: Family> Walk<'p, F> {
         match self.counter {
             Some(_) => Went::To(from),
             None => Went::To(at.next()),
+        }
+    }
+}
+
+struct ProgramTurn<'p, F: Family> {
+    program: &'p Program<F>,
+    handed: Vec<Event<'p, F>>,
+}
+
+impl<F: Family> ProgramTurn<'_, F> {
+    fn take(&mut self, at: StepIndex, walk: &mut Walk, owner: &mut impl Owner<F>) -> Went {
+        let Some(step) = self.program.0.get(at.0) else {
+            return Went::Ends;
+        };
+        match step {
+            Step::Show { shows, hold } => {
+                self.handed.push(Event::Show { step: at, shows });
+                Went::Holds(At::On(at), owner.frames(hold))
+            }
+            Step::Goto(to) => Went::To(*to),
+            Step::Repeat { from, times } => walk.repeat(*from, *times, at),
+            Step::Signal(signal) => {
+                self.handed.push(Event::Signal(signal));
+                Went::To(at.next())
+            }
+            Step::Spawn(spawn) => {
+                self.handed.push(Event::Spawn(spawn));
+                Went::To(at.next())
+            }
+            Step::Family(own) => owner.carry_out(own).from(at),
+            Step::End => Went::Ends,
         }
     }
 }

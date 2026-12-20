@@ -11,11 +11,19 @@ pub struct RandomSequence {
     pub number: RandomNumber,
 }
 
+const POWER_ON_NUMBER: RandomNumber = RandomNumber(97);
 const DIGIT_BASE: u32 = 256;
 const MULTIPLIER: u32 = 5;
 const HIGH_DIGIT_BIAS: u32 = 1;
 const FINAL_BIAS: u32 = 17;
 const SEQUENCE_MODULUS: u32 = 65_536;
+
+#[must_use]
+pub const fn power_on_random_reset() -> RandomSequence {
+    RandomSequence {
+        number: POWER_ON_NUMBER,
+    }
+}
 
 pub fn advance_random(sequence: &mut RandomSequence) -> RandomNumber {
     let [low, high] = sequence.number.0.to_le_bytes();

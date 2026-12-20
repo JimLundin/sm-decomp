@@ -1,0 +1,335 @@
+use render::light::{FadeCount, FadeRow, Progress, ScreenLight};
+use serde::{Deserialize, Serialize};
+use sound::{MusicReply, MusicRequest, MusicWaiting};
+use types::program::{self, At, Cursor, Flow, Frames, StepIndex};
+use types::{ControllerButton, Members, Set};
+
+use crate::cut::CutEnd;
+use crate::fading::fades;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TimelineLight {
+    pub light: ScreenLight,
+    pub fade_count: FadeCount,
+}
+
+impl TimelineLight {
+    #[must_use]
+    pub const fn unpaced(light: ScreenLight) -> Self {
+        Self {
+            light,
+            fade_count: FadeCount::ZERO,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TimelineState {
+    pub position: Cursor,
+    pub display: TimelineLight,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TimelinePosition<T> {
+    At(Cursor),
+    HandOn(T),
+    Exhausted,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TimelineReport<T> {
+    pub position: TimelinePosition<T>,
+    pub display: TimelineLight,
+    pub music: Vec<MusicRequest>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TimelineContinuation {
+    Here,
+    NextOpportunity,
+}
+
+impl TimelineContinuation {
+    const fn flow(self) -> Flow {
+        match self {
+            Self::Here => Flow::Next,
+            Self::NextOpportunity => Flow::NextOpportunity,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TimelineWork {
+    Finished,
+    EveryCut,
+}
+
+impl TimelineWork {
+    const fn admits(self, cut: CutEnd) -> bool {
+        matches!(self, Self::EveryCut) || !cut.is_unfinished()
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TimelinePhaseProgress {
+    Going,
+    Done,
+    GoTo(StepIndex),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TimelineOpportunity<'a, T> {
+    pub work: CutEnd,
+    pub pressed: Set<ControllerButton>,
+    pub music: Option<&'a MusicReply>,
+    pub signal: Option<T>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TimelineHold {
+    pub light: ScreenLight,
+    pub frames: Option<Frames>,
+}
+
+impl TimelineHold {
+    #[must_use]
+    pub const fn at(self, row: StepIndex, left: u16) -> Option<Cursor> {
+        let full = self.duration();
+        if left > full {
+            return None;
+        }
+        if left == full {
+            return Some(before(row));
+        }
+        let Some(hold) = Frames::new(left.saturating_add(1)) else {
+            return None;
+        };
+        Some(Cursor {
+            at: At::On(row),
+            hold,
+            counter: None,
+        })
+    }
+
+    #[must_use]
+    pub const fn remaining(self, row: StepIndex, cursor: Cursor) -> Option<u16> {
+        if cursor.counter.is_some() {
+            return None;
+        }
+        if matches!(cursor.at, At::Before(index) if index.0 == row.0) && cursor.hold.get() == 1 {
+            return Some(self.duration());
+        }
+        match cursor.at {
+            At::On(index) if index.0 == row.0 && cursor.hold.get() <= self.duration() => {
+                Some(cursor.hold.get().saturating_sub(1))
+            }
+            At::Before(_) | At::On(_) => None,
+        }
+    }
+
+    const fn duration(self) -> u16 {
+        match self.frames {
+            Some(frames) => frames.get(),
+            None => 0,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TimelineWait<T> {
+    Press {
+        buttons: Set<ControllerButton>,
+        otherwise: Option<StepIndex>,
+    },
+    Music(MusicWaiting),
+    Signal {
+        when: TimelineWork,
+        signal: T,
+        light: ScreenLight,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TimelineRow<T> {
+    Fade(FadeRow, TimelineContinuation),
+    Hold(TimelineHold),
+    Wait {
+        condition: TimelineWait<T>,
+        then: TimelineContinuation,
+    },
+    Music(MusicRequest, TimelineContinuation),
+    Phase {
+        when: TimelineWork,
+        phase: T,
+        then: TimelineContinuation,
+    },
+    HandOn(T),
+}
+
+impl<T> TimelineRow<T> {
+    const fn work(&self) -> TimelineWork {
+        match self {
+            Self::Wait {
+                condition: TimelineWait::Signal { when, .. },
+                ..
+            }
+            | Self::Phase { when, .. } => *when,
+            Self::Wait { .. }
+            | Self::Fade(..)
+            | Self::Hold(_)
+            | Self::Music(..)
+            | Self::HandOn(_) => TimelineWork::Finished,
+        }
+    }
+}
+
+#[must_use]
+pub const fn before(row: StepIndex) -> Cursor {
+    Cursor {
+        at: At::Before(row),
+        hold: Frames::ONE,
+        counter: None,
+    }
+}
+
+#[must_use]
+pub fn advance<T: Copy + Eq>(
+    rows: &[TimelineRow<T>],
+    state: TimelineState,
+    opportunity: TimelineOpportunity<'_, T>,
+    mut phase: impl FnMut(T, &mut TimelineLight) -> TimelinePhaseProgress,
+) -> TimelineReport<T> {
+    let mut walk = TimelineTurn {
+        rows,
+        start: state.position,
+        display: state.display,
+        opportunity,
+        phase: &mut phase,
+        music: Vec::new(),
+        hand_on: None,
+    };
+    let position = walk.advance();
+    TimelineReport {
+        position,
+        display: walk.display,
+        music: walk.music,
+    }
+}
+
+struct TimelineTurn<'a, T> {
+    rows: &'a [TimelineRow<T>],
+    start: Cursor,
+    display: TimelineLight,
+    opportunity: TimelineOpportunity<'a, T>,
+    phase: &'a mut dyn FnMut(T, &mut TimelineLight) -> TimelinePhaseProgress,
+    music: Vec<MusicRequest>,
+    hand_on: Option<T>,
+}
+
+impl<T: Copy + Eq> TimelineTurn<'_, T> {
+    fn advance(&mut self) -> TimelinePosition<T> {
+        let Some(row) = self.current_row() else {
+            return TimelinePosition::Exhausted;
+        };
+        if !row.work().admits(self.opportunity.work) {
+            return TimelinePosition::At(self.start);
+        }
+        if let (At::On(_), TimelineRow::Hold(hold)) = (self.start.at, row) {
+            self.display.light = hold.light;
+        }
+        let after = program::run_family(self.start, self.rows, |index, row| {
+            self.carry_out(index, row)
+        });
+        match (after, self.hand_on) {
+            (_, Some(hand_on)) => TimelinePosition::HandOn(hand_on),
+            (Some(cursor), None) => TimelinePosition::At(cursor),
+            (None, None) => TimelinePosition::Exhausted,
+        }
+    }
+
+    fn current_row(&self) -> Option<&TimelineRow<T>> {
+        match self.start.at {
+            At::Before(index) if self.start == before(index) => self.rows.get(index.0),
+            At::On(index) => self.rows.get(index.0).filter(
+                |row| matches!(row, TimelineRow::Hold(hold) if hold.remaining(index, self.start).is_some()),
+            ),
+            At::Before(_) => None,
+        }
+    }
+
+    const fn fade(&mut self, row: FadeRow, then: TimelineContinuation) -> Flow {
+        match fades(&mut self.display.light, &mut self.display.fade_count, row) {
+            Progress::Going => Flow::Stay,
+            Progress::Done => then.flow(),
+        }
+    }
+
+    fn hold(&mut self, index: StepIndex, hold: TimelineHold) -> Flow {
+        self.display.light = hold.light;
+        match hold.frames {
+            Some(frames) if self.start.at == At::Before(index) => Flow::Hold(frames),
+            Some(_) => Flow::Stay,
+            None => Flow::Next,
+        }
+    }
+
+    fn wait(&mut self, condition: TimelineWait<T>, then: TimelineContinuation) -> Flow {
+        match condition {
+            TimelineWait::Press { buttons, .. }
+                if self.opportunity.pressed.intersects(&buttons) =>
+            {
+                then.flow()
+            }
+            TimelineWait::Press {
+                otherwise: Some(index),
+                ..
+            } => Flow::Goto(index),
+            TimelineWait::Music(waiting)
+                if self.opportunity.music.map(|reply| reply.waiting) == Some(waiting) =>
+            {
+                then.flow()
+            }
+            TimelineWait::Signal { signal, light, .. } => self.wait_for_signal(signal, light, then),
+            TimelineWait::Press { .. } | TimelineWait::Music(_) => Flow::Stay,
+        }
+    }
+
+    fn wait_for_signal(
+        &mut self,
+        signal: T,
+        light: ScreenLight,
+        then: TimelineContinuation,
+    ) -> Flow {
+        self.display.light = light;
+        if self.opportunity.signal == Some(signal) {
+            then.flow()
+        } else {
+            Flow::Stay
+        }
+    }
+
+    fn carry_out(&mut self, index: StepIndex, row: &TimelineRow<T>) -> Flow {
+        if !row.work().admits(self.opportunity.work) {
+            return Flow::Stay;
+        }
+        match row {
+            TimelineRow::Fade(row, then) => self.fade(*row, *then),
+            TimelineRow::Hold(hold) => self.hold(index, *hold),
+            TimelineRow::Wait { condition, then } => self.wait(*condition, *then),
+            TimelineRow::Music(request, then) => {
+                self.music.push(request.clone());
+                then.flow()
+            }
+            TimelineRow::Phase { phase, then, .. } => match (self.phase)(*phase, &mut self.display)
+            {
+                TimelinePhaseProgress::Going => Flow::Stay,
+                TimelinePhaseProgress::Done => then.flow(),
+                TimelinePhaseProgress::GoTo(index) => Flow::Goto(index),
+            },
+            TimelineRow::HandOn(hand_on) => {
+                self.hand_on = Some(*hand_on);
+                Flow::End
+            }
+        }
+    }
+}
