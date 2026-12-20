@@ -65,7 +65,7 @@ struct Inventory {
 
 pub(crate) struct Inputs {
     pub seed: player::movement::Samus,
-    pub content: movement::Content,
+    pub content: super::ordinary::Content,
     input: movement::Input,
     video_frame: u64,
 }
@@ -133,7 +133,7 @@ pub(crate) fn load(
     let height = source::ROOM_HEIGHT_IN_BLOCKS
         .read(&world)
         .map_err(|_| data_failure(None, "native search height"))?;
-    let content = movement::Content::load(&sources.rom)?;
+    let content = super::ordinary::Content::load(&sources.rom)?;
     let seed = movement::seed(&seed_bytes)?;
     let input = movement::input_at(&frame, &world, seed.pose, &content)?;
     let cells = input.world.cells();

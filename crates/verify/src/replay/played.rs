@@ -51,9 +51,7 @@ mod zebes;
 
 use super::compare::{CompareFault, Observation, compare};
 use super::result::{Outcome, at};
-use super::{
-    Sources, appearance, camera, data_failure, health_tail, movement, ordinary, read_lock,
-};
+use super::{Sources, camera, data_failure, health_tail, movement, ordinary, read_lock};
 use crate::source;
 use game::production::blackout::ReadyForBlank;
 use game::production::{Production, played};
@@ -239,11 +237,7 @@ pub fn play(sources: &Sources, row: &str, start: u64, end: u64) -> Result<Report
             },
         );
     }
-    let movement = movement::Content::load(&sources.rom)?;
-    let content = ordinary::Content {
-        appearance: appearance::Content::from_rom(&movement.rom)?,
-        movement,
-    };
+    let content = ordinary::Content::load(&sources.rom)?;
     let report = |held, stop| Report {
         row: row.to_owned(),
         start,
@@ -279,7 +273,7 @@ pub fn play(sources: &Sources, row: &str, start: u64, end: u64) -> Result<Report
     let mut battery = if run.view()?.state.arrival.preparing() {
         None
     } else {
-        match seed::Battery::load(&seed, content.movement.assets.save.clone()) {
+        match seed::Battery::load(&seed, content.assets.save.clone()) {
             Ok(battery) => Some(battery),
             Err(outcome) => return Ok(report(0, Stop::At(at(start, outcome)))),
         }
@@ -370,13 +364,13 @@ fn room_content(
     language: types::options::Language,
     (area, opening_hud): (types::Area, game::content::OpeningHud),
 ) -> Result<game::production::RoomAdmission, Outcome> {
-    let assets = &content.movement.assets;
+    let assets = &content.assets;
     let played = played::Content::from_cartridge(
         assets,
         played::RoomIntake {
-            samus_sources: content.movement.samus_sources.clone(),
-            standing_sources: content.movement.standing_sources.clone(),
-            movement: content.movement.movement.clone(),
+            samus_sources: content.samus_sources.clone(),
+            standing_sources: content.standing_sources.clone(),
+            movement: content.movement.clone(),
             colour_groups: colours::groups(),
             hud: hud.pictures,
             map: hud.map_in(area)?.clone(),
@@ -407,7 +401,7 @@ fn admit_room(
     hud: &super::hud::Content,
     language: types::options::Language,
 ) -> Result<RoomEntry, Outcome> {
-    let assets = &content.movement.assets;
+    let assets = &content.assets;
     Ok(match origin {
         Start::Preparing(seed, arrival) => {
             let area = assets
@@ -426,8 +420,7 @@ fn admit_room(
             if room.map.1 != area {
                 return Err(data_failure(None, "station start map"));
             }
-            let picture =
-                warning::Picture::new(&content.movement, warning::WarningPlane::Unadmitted)?;
+            let picture = warning::Picture::new(content, warning::WarningPlane::Unadmitted)?;
             RoomEntry {
                 production,
                 played,
@@ -446,7 +439,7 @@ fn admit_room(
             )?;
             let (room, (mut state, mut video, cartridge, clock, progress)) =
                 Run::seeded(seed, content, recorded, &played)?;
-            let picture = warning::Picture::at_entry(&origin, &content.movement, &mut video)?;
+            let picture = warning::Picture::at_entry(&origin, content, &mut video)?;
             if let Some(through) = room.seeded_inside_contents {
                 state
                     .load_whole_at_seed(
@@ -622,7 +615,7 @@ impl<'a> Run<'a> {
         content: &'a ordinary::Content,
         witnesses: &'a witnesses::Witnesses,
     ) -> Result<Self, Outcome> {
-        let assets = &content.movement.assets;
+        let assets = &content.assets;
         let hud = super::hud::Content::from_screens(&assets.screens)?;
         let language = match &origin {
             Start::Preparing(_, arrival) => arrival.language()?,
@@ -654,7 +647,7 @@ impl<'a> Run<'a> {
         (mut room, mut seeded, progress): (seed::Room, played::passage::Room, Progress),
         admission: &game::production::RoomAdmission,
     ) -> Result<(seed::Room, game::production::RoomSnapshot), Outcome> {
-        let rooms = &content.movement.assets.rooms;
+        let rooms = &content.assets.rooms;
         let (map_room, _) = room.map;
         let pending = seed::return_fetch(seed, &rooms.world)?;
         let (ceres_doors, owns_roster) = ceres_doors::seed_with_roster(
@@ -862,7 +855,7 @@ impl<'a> Run<'a> {
             shaft,
             (
                 rows,
-                super::landing_site::object_rom(self.content.movement.rom.lorom())?,
+                super::landing_site::object_rom(self.content.rom.lorom())?,
             ),
             (previous, cuts),
             #[cfg(test)]
@@ -927,7 +920,7 @@ impl<'a> Run<'a> {
             data_failure(Some(next), "live shaft departure lost the pending blackout")
         })?;
         let assets = explosion::live_content(
-            (&self.content.movement.rom, &self.content.movement.assets),
+            (&self.content.rom, &self.content.assets),
             &self.played,
             self.played.cartridge_format.clone(),
             (hud_content, scene.ordinary().clone()),
@@ -1735,10 +1728,7 @@ pub(crate) fn authored_play() -> (
     let sources = tests::sources();
     let lock = read_lock(&sources).unwrap();
     let mut rows = open_rows(&sources, &lock, "chain-any-0009-DFD7").unwrap();
-    let content = ordinary::Content {
-        movement: movement::Content::load(&sources.rom).unwrap(),
-        appearance: appearance::Content::load(&sources.rom).unwrap(),
-    };
+    let content = ordinary::Content::load(&sources.rom).unwrap();
     let seed = rows.record(0).unwrap();
     let witnesses = witnesses::indexed().unwrap();
     let run = Run::from_record(&seed, &content, &witnesses).unwrap();

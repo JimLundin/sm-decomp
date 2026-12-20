@@ -121,11 +121,7 @@ fn the_room_set_checkpoint_keeps_population_placement_pending() {
     let mut rows = super::super::open_rows(&sources, &lock, CONTENTS_ROW).unwrap();
     let seed = rows.record(0).unwrap();
     let controller = super::super::seed_controller(&seed).unwrap();
-    let movement = super::super::movement::Content::load(&sources.rom).unwrap();
-    let content = super::super::ordinary::Content {
-        appearance: super::super::appearance::Content::from_rom(&movement.rom).unwrap(),
-        movement,
-    };
+    let content = super::super::ordinary::Content::load(&sources.rom).unwrap();
     let witnesses = rows.witnesses().unwrap();
     let mut live = super::super::Run::from_record(&seed, &content, &witnesses).unwrap();
     rows.replay(

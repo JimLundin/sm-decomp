@@ -156,17 +156,14 @@ fn picture(
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn ordinary_samus_strips_publish_through_restore() -> Result<(), Outcome> {
-    use super::{Run, appearance, movement, ordinary, rows::Playback, seed_controller};
+    use super::{Run, ordinary, rows::Playback, seed_controller};
 
     let sources = super::tests::sources();
     let lock = super::read_lock(&sources)?;
     let row = "chain-any-0003-DFD7";
     let mut rows = super::open_rows(&sources, &lock, row)?;
     let seed = rows.record(6)?;
-    let content = ordinary::Content {
-        movement: movement::Content::load(&sources.rom)?,
-        appearance: appearance::Content::load(&sources.rom)?,
-    };
+    let content = ordinary::Content::load(&sources.rom)?;
     let witnesses = rows.witnesses()?;
     let mut run = Run::from_record(&seed, &content, &witnesses)?;
     let live = run.view()?;
@@ -196,18 +193,12 @@ fn ordinary_samus_strips_publish_through_restore() -> Result<(), Outcome> {
         Playback::new(seed, controller, 7..=15),
         (),
         |(), turn, _| {
-            let mut restored = run.restore_room(turn.cut.saturating_sub(1))?;
-            let direct = turn.advance(&mut run)?;
-            turn.check_continuation(&mut restored, &run, &direct)?;
+            turn.advance_checked(&mut run)?;
             let video = &run.view()?.video.video;
             for (name, range) in &strips {
                 let expected = &turn.current.vram[range.clone()];
-                if &video.memory.vram[range.clone()] != expected {
-                    return Err(Outcome::Difference {
-                        cut: turn.cut,
-                        field: format!("ordinary-samus-strips.{name}"),
-                    });
-                }
+                let actual = &video.memory.vram[range.clone()];
+                compared_strip(turn.cut, name, expected, actual)?;
                 changed = changed
                     .saturating_add(usize::from(&turn.previous.vram[range.clone()] != expected));
             }
@@ -218,5 +209,16 @@ fn ordinary_samus_strips_publish_through_restore() -> Result<(), Outcome> {
     super::tests::diagnostic(format_args!(
         "ORDINARY SAMUS STRIPS row={row} cuts=7..15 changed={changed} restored=9"
     ));
+    Ok(())
+}
+
+#[cfg(test)]
+fn compared_strip(cut: u64, name: &str, expected: &[u16], actual: &[u16]) -> Result<(), Outcome> {
+    if actual != expected {
+        return Err(Outcome::Difference {
+            cut,
+            field: format!("ordinary-samus-strips.{name}"),
+        });
+    }
     Ok(())
 }

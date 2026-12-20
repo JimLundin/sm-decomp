@@ -30,6 +30,15 @@ pub(crate) enum Entry {
     Suspended,
 }
 
+impl From<Origin> for Entry {
+    fn from(origin: Origin) -> Self {
+        Self::from(matches!(
+            origin,
+            Origin::Suspended | Origin::SuspendedStanding
+        ))
+    }
+}
+
 impl From<bool> for Entry {
     fn from(suspended: bool) -> Self {
         if suspended {
@@ -85,26 +94,23 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let rom = super::cartridge::open(&sources.rom)?;
     let (assets, places) = super::cartridge::with_places(&rom)?;
     let format = game::exact::save_files::Format(assets.save.clone());
-    let figures = assets.looks.clock.clone();
     let mut previous = record(&mut cache, frame)?;
-    let body = standing_body(case);
     let origin = origin(case, &previous)?;
+    let body = matches!(origin, Origin::Standing | Origin::SuspendedStanding);
     origin.check(case, frame)?;
-    let entry = Entry::from(matches!(
-        origin,
-        Origin::Suspended | Origin::SuspendedStanding
-    ));
+    let entry = Entry::from(origin);
     let (state, mut video, cartridge, clock) = seed::read(&previous, rom.lorom(), &format, entry)?;
-    let locked_look = (body && entry == Entry::Ordinary)
-        .then(|| standing::LockedLook::read(&previous, &places.samus_clips))
-        .transpose()?;
+    let locked_look = if origin == Origin::Standing {
+        Some(standing::LockedLook::read(&previous, &places.samus_clips)?)
+    } else {
+        None
+    };
     let art = if body {
         standing::prepare_art(
             &previous,
             &mut video,
-            rom.lorom(),
+            (rom.lorom(), &places.samus_standing_sources),
             entry,
-            &places.samus_standing_sources,
         )?;
         Some(game::content::StandingArt {
             art: assets.standing_samus,
@@ -114,7 +120,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         None
     };
     let content = game::production::SceneContent::Blackout(Box::new(blackout::Content {
-        figures,
+        figures: assets.looks.clock,
         format,
         graphics: data::dma::Graphics::default(),
         standing: art,

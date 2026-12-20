@@ -39,6 +39,43 @@ pub(crate) fn sources() -> super::Sources {
     }
 }
 
+pub(super) struct RoomFixture {
+    sources: super::Sources,
+    lock: crate::lock::Lock,
+    content: super::ordinary::Content,
+    witnesses: super::witnesses::Witnesses,
+}
+
+impl RoomFixture {
+    pub(super) fn load() -> Result<Self, super::Outcome> {
+        let sources = sources();
+        Ok(Self {
+            lock: super::read_lock(&sources)?,
+            content: super::ordinary::Content::load(&sources.rom)?,
+            witnesses: super::witnesses::indexed()?,
+            sources,
+        })
+    }
+
+    pub(super) fn start(
+        &self,
+        row: &str,
+        cut: u64,
+    ) -> Result<
+        (
+            super::Run<'_>,
+            super::rows::Rows<'_>,
+            oracle_record::FrameRecord,
+        ),
+        super::Outcome,
+    > {
+        let mut rows = super::open_rows(&self.sources, &self.lock, row)?;
+        let seed = rows.record(cut)?;
+        let run = super::Run::from_record(&seed, &self.content, &self.witnesses)?;
+        Ok((run, rows, seed))
+    }
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn ceres_rows_played_back_to_back() {
@@ -168,16 +205,13 @@ fn retreat_continues_from_observed_checkpoints() {
 }
 
 fn restore_stopped_station(sources: &super::Sources, row: &str) {
-    use super::{Run, Stop, appearance, ceres_doors, movement, ordinary, station};
+    use super::{Run, Stop, ceres_doors, movement, ordinary, station};
 
     let lock = super::read_lock(sources).unwrap();
     let mut rows = super::open_rows(sources, &lock, row).unwrap();
     let coast = rows.record(1156).unwrap();
     let stopped = rows.record(1157).unwrap();
-    let content = ordinary::Content {
-        movement: movement::Content::load(&sources.rom).unwrap(),
-        appearance: appearance::Content::load(&sources.rom).unwrap(),
-    };
+    let content = ordinary::Content::load(&sources.rom).unwrap();
     let witnesses = crate::replay::played::witnesses::indexed().unwrap();
     let mut run = Run::from_record(&coast, &content, &witnesses).unwrap();
     let controller = super::seed_controller(&coast).unwrap();
@@ -243,15 +277,12 @@ fn check_escape_clock(
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn warning_defeat_is_carried_by_production() {
-    use super::{Run, Stop, appearance, movement, ordinary};
+    use super::{Run, Stop, ordinary};
     use types::{Area, BossKind};
 
     let sources = sources();
     let lock = super::read_lock(&sources).unwrap();
-    let content = ordinary::Content {
-        movement: movement::Content::load(&sources.rom).unwrap(),
-        appearance: appearance::Content::load(&sources.rom).unwrap(),
-    };
+    let content = ordinary::Content::load(&sources.rom).unwrap();
     let witnesses = crate::replay::played::witnesses::indexed().unwrap();
     for (row, end) in [(MAIN_ESCAPE_ROUTE, 1612), ("samus-ceres-push", 1611)] {
         let ready_cut = COUNTDOWN_START_CUT - 1;
@@ -843,19 +874,9 @@ fn at_station(
     cuts: std::ops::RangeInclusive<u64>,
     check: impl FnOnce(super::Run<'_>, super::rows::Rows<'_>, Playback),
 ) {
-    use super::{appearance, movement, open_rows, ordinary, read_lock};
-    let inputs = sources();
-    let lock = read_lock(&inputs).unwrap();
-    let content = ordinary::Content {
-        movement: movement::Content::load(&inputs.rom).unwrap(),
-        appearance: appearance::Content::load(&inputs.rom).unwrap(),
-    };
-    let witnesses = super::witnesses::indexed().unwrap();
-    let mut records = open_rows(&inputs, &lock, row).unwrap();
-    let origin = records.record(cuts.start().saturating_sub(1)).unwrap();
+    let fixture = RoomFixture::load().unwrap();
+    let (run, records, origin) = fixture.start(row, cuts.start().saturating_sub(1)).unwrap();
     let controller = super::seed_controller(&origin).unwrap();
-    let run = super::Run::from_record(&origin, &content, &witnesses)
-        .expect("Ceres station fixture origin");
     check(run, records, Playback::new(origin, controller, cuts));
 }
 
@@ -951,10 +972,7 @@ fn ordinary_running_carries_contact_and_first_wrap() {
     let lock = super::read_lock(&sources).unwrap();
     let mut rows = super::open_rows(&sources, &lock, "chain-any-0003-DFD7").unwrap();
     let seed = rows.record(6).unwrap();
-    let content = super::ordinary::Content {
-        movement: super::movement::Content::load(&sources.rom).unwrap(),
-        appearance: super::appearance::Content::load(&sources.rom).unwrap(),
-    };
+    let content = super::ordinary::Content::load(&sources.rom).unwrap();
     let witnesses = rows.witnesses().unwrap();
     let mut run = super::Run::from_record(&seed, &content, &witnesses).unwrap();
     let (world, content, rules) = room_with_queue(&run);
@@ -985,15 +1003,12 @@ fn ordinary_running_carries_contact_and_first_wrap() {
         Playback::new(seed, controller, 7..=15),
         (),
         |(), turn, _| {
-            let mut restored = run.restore_room(turn.cut.saturating_sub(1))?;
-            let direct = turn.advance(&mut run)?;
-            turn.check_continuation(&mut restored, &run, &direct)?;
+            let output = turn.advance_checked(&mut run)?;
             assert!(
                 run.production.transport() == Some(&queue),
                 "lost queued sound at cut {}",
                 turn.cut
             );
-            let (_, output) = direct;
             let expected_contact = if turn.cut == 10 { Some(contact) } else { None };
             assert_eq!(output.contact, expected_contact);
             let expected_sound = expected_contact.map(|_| Sound::Footstep.offer());
@@ -1157,10 +1172,7 @@ fn check_passage_turn(
 fn replay_passage_turns(cases: &[(&str, &[std::ops::RangeInclusive<u64>])]) {
     let sources = sources();
     let lock = super::read_lock(&sources).unwrap();
-    let content = super::ordinary::Content {
-        movement: super::movement::Content::load(&sources.rom).unwrap(),
-        appearance: super::appearance::Content::load(&sources.rom).unwrap(),
-    };
+    let content = super::ordinary::Content::load(&sources.rom).unwrap();
     for &(row, windows) in cases {
         let end = windows.iter().map(|window| *window.end()).max().unwrap();
         let mut rows = super::open_rows(&sources, &lock, row).unwrap();

@@ -6,7 +6,7 @@ use crate::replay::blackout::{observe::oam_bytes, standing::packed_oam};
 pub(crate) use witnesses::{Lane, Picture, RoomVideoWitnesses};
 
 #[cfg(test)]
-use super::{open_rows, read_lock, tests::sources};
+use super::{Stop, open_rows, read_lock, seed_controller, tests::sources};
 use game::production::played::{
     arrival::Readiness,
     room_video::{EnemyStaging, RoomVideo},
@@ -46,12 +46,12 @@ pub(super) fn rom_words_match(bytes: &[u8], words: &[u16]) -> bool {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn arrival_sprite_strips_match_rom_and_native_publication() -> Result<(), Outcome> {
-    use super::{Run, Stop, appearance, movement, ordinary, seed_controller};
+    use super::{Run, ordinary};
     use import::rom::RomAddress;
 
     let sources = sources();
-    let rom = Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
-    let rom = rom.lorom();
+    let content = ordinary::Content::load(&sources.rom)?;
+    let rom = content.rom.lorom();
     let word = rom.read(RomAddress::new(0x90, 0xc3b1), 2).unwrap();
     let beam = u16::from_le_bytes(word.try_into().unwrap());
     let beam = rom.read(RomAddress::new(0x9a, beam), 0x100).unwrap();
@@ -59,10 +59,6 @@ fn arrival_sprite_strips_match_rom_and_native_publication() -> Result<(), Outcom
     let lock = read_lock(&sources)?;
     let mut rows = open_rows(&sources, &lock, "any-ceres-arrival")?;
     let seed = rows.record(0)?;
-    let content = ordinary::Content {
-        movement: movement::Content::load(&sources.rom)?,
-        appearance: appearance::Content::load(&sources.rom)?,
-    };
     let witnesses = crate::replay::played::witnesses::indexed()?;
     let mut run = Run::from_record(&seed, &content, &witnesses)?;
     let mut prior = seed;
@@ -516,19 +512,9 @@ fn compare_enemy_tiles(
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn arrival_produces_standard_background_before_hud() {
-    use super::{Run, Stop, appearance, movement, ordinary, seed_controller};
-
-    let sources = sources();
-    let lock = read_lock(&sources).unwrap();
     let row = "any-ceres-arrival";
-    let mut rows = open_rows(&sources, &lock, row).unwrap();
-    let seed = rows.record(0).unwrap();
-    let content = ordinary::Content {
-        movement: movement::Content::load(&sources.rom).unwrap(),
-        appearance: appearance::Content::load(&sources.rom).unwrap(),
-    };
-    let witnesses = crate::replay::played::witnesses::indexed().unwrap();
-    let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
+    let fixture = super::tests::RoomFixture::load().unwrap();
+    let (mut run, mut rows, seed) = fixture.start(row, 0).unwrap();
     let controller = seed_controller(&seed).unwrap();
     assert_eq!(
         run.through(&mut rows, Playback::new(seed, controller, 1..=1))
@@ -631,19 +617,9 @@ fn compare_shaft_sheet(
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn return_hall_publishes_the_complete_shaft_sheet() {
-    use super::{Run, Stop, appearance, movement, ordinary, seed_controller};
-
-    let sources = sources();
-    let lock = read_lock(&sources).unwrap();
     let row = "chain-any-0010-DF8D";
-    let mut rows = open_rows(&sources, &lock, row).unwrap();
-    let seed = rows.record(0).unwrap();
-    let content = ordinary::Content {
-        movement: movement::Content::load(&sources.rom).unwrap(),
-        appearance: appearance::Content::load(&sources.rom).unwrap(),
-    };
-    let witnesses = crate::replay::played::witnesses::indexed().unwrap();
-    let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
+    let fixture = super::tests::RoomFixture::load().unwrap();
+    let (mut run, mut rows, seed) = fixture.start(row, 0).unwrap();
     let controller = seed_controller(&seed).unwrap();
     assert_eq!(
         run.through(&mut rows, Playback::new(seed, controller, 1..=224))
@@ -655,20 +631,9 @@ fn return_hall_publishes_the_complete_shaft_sheet() {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn shaft_slide_latches_back_scroll_on_an_overrun() -> Result<(), super::Outcome> {
-    use super::{Run, Stop, appearance, movement, ordinary, seed_controller};
-
-    let sources = sources();
-    let lock = read_lock(&sources)?;
-    let row = "chain-any-0010-DF8D";
-    let mut rows = open_rows(&sources, &lock, row)?;
-    let seed = rows.record(0)?;
+    let fixture = super::tests::RoomFixture::load()?;
+    let (mut run, mut rows, seed) = fixture.start("chain-any-0010-DF8D", 0)?;
     let controller = seed_controller(&seed)?;
-    let content = ordinary::Content {
-        movement: movement::Content::load(&sources.rom)?,
-        appearance: appearance::Content::load(&sources.rom)?,
-    };
-    let witnesses = super::witnesses::indexed()?;
-    let mut run = Run::from_record(&seed, &content, &witnesses)?;
     assert_eq!(
         run.through(&mut rows, Playback::new(seed, controller, 1..=169))?,
         (169, Stop::End)
@@ -769,7 +734,7 @@ fn arrival_object_upload_reads_through_the_source_wrap() {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn arrival_stages_enemies_and_initializes_idle_hdma() {
-    use super::{Run, Stop, appearance, movement, ordinary, seed_controller};
+    use super::{Run, ordinary};
     use game::production::played::room_video::EnemyStaging;
 
     let sources = sources();
@@ -784,10 +749,7 @@ fn arrival_stages_enemies_and_initializes_idle_hdma() {
     let row = "any-ceres-arrival";
     let mut rows = open_rows(&sources, &lock, row).unwrap();
     let seed = rows.record(0).unwrap();
-    let content = ordinary::Content {
-        movement: movement::Content::load(&sources.rom).unwrap(),
-        appearance: appearance::Content::load(&sources.rom).unwrap(),
-    };
+    let content = ordinary::Content::load(&sources.rom).unwrap();
     let witnesses = crate::replay::played::witnesses::indexed().unwrap();
     let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
     let controller = seed_controller(&seed).unwrap();
@@ -1006,19 +968,9 @@ fn record_pair(
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn return_hall_prepares_then_publishes_the_shaft_picture() {
-    use super::{Run, Stop, appearance, movement, ordinary, seed_controller};
-
-    let sources = sources();
-    let lock = read_lock(&sources).unwrap();
     let row = "chain-any-0010-DF8D";
-    let mut rows = open_rows(&sources, &lock, row).unwrap();
-    let content = ordinary::Content {
-        movement: movement::Content::load(&sources.rom).unwrap(),
-        appearance: appearance::Content::load(&sources.rom).unwrap(),
-    };
-    let seed = rows.record(0).unwrap();
-    let witnesses = crate::replay::played::witnesses::indexed().unwrap();
-    let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
+    let fixture = super::tests::RoomFixture::load().unwrap();
+    let (mut run, mut rows, seed) = fixture.start(row, 0).unwrap();
     let controller = seed_controller(&seed).unwrap();
     assert_eq!(
         run.through(&mut rows, Playback::new(seed, controller, 1..=238))
@@ -1039,7 +991,7 @@ fn return_hall_prepares_then_publishes_the_shaft_picture() {
     let mut restored = super::shaft_native::indexed::restore(&run, 239).unwrap();
     let pending = run.view().unwrap().video.video.batch.clone();
 
-    let clocks = |run: &Run| {
+    let clocks = |run: &super::Run| {
         super::shaft_native::clocks(&run.view().unwrap().state.station.actors).collect::<Vec<_>>()
     };
     let before_clocks = clocks(&run);
@@ -1123,26 +1075,14 @@ fn compare_published_passage_prefix(
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
-    use super::{Run, appearance, movement, ordinary, seed_controller};
-
-    let sources = sources();
-    let lock = read_lock(&sources)?;
-    let row = "chain-any-0010-DF8D";
-    let mut rows = open_rows(&sources, &lock, row)?;
-    let seed = rows.record(0)?;
-    let content = ordinary::Content {
-        movement: movement::Content::load(&sources.rom)?,
-        appearance: appearance::Content::load(&sources.rom)?,
-    };
-    let witnesses = crate::replay::played::witnesses::indexed()?;
-    let mut run = Run::from_record(&seed, &content, &witnesses)?;
+    let fixture = super::tests::RoomFixture::load()?;
+    let (mut run, mut rows, seed) = fixture.start("chain-any-0010-DF8D", 0)?;
+    let content = run.content;
     let mut controller = seed_controller(&seed)?;
     let mut previous = seed;
-    let rom = Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
     let first_locked = 444;
     let final_overrun = 518;
-    let (assets, places) = crate::replay::cartridge::with_places(&rom)?;
-    let vents = &assets.looks.shaft_vents.figures;
+    let vents = &content.assets.looks.shaft_vents.figures;
     let mut retained = 24;
     for cut in 1..=final_overrun {
         let current = rows.record(cut)?;
@@ -1160,9 +1100,8 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
             super::super::blackout::standing::compare_live(
                 &run.view().unwrap().video.video,
                 &current,
-                rom.lorom(),
+                (content.rom.lorom(), &content.standing_sources),
                 local,
-                &places.samus_standing_sources,
             )?;
             super::steam::mounted_picture::compare_live_written(
                 (&previous, &current),
@@ -1205,19 +1144,9 @@ fn opening_shaft_starts_rightward_bg1_slide() {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn fresh_arrival_produces_retained_bg1() {
-    use super::{Run, Stop, appearance, movement, ordinary, seed_controller};
-
-    let sources = sources();
-    let lock = read_lock(&sources).unwrap();
     let row = "any-ceres-arrival";
-    let mut rows = open_rows(&sources, &lock, row).unwrap();
-    let seed = rows.record(0).unwrap();
-    let content = ordinary::Content {
-        movement: movement::Content::load(&sources.rom).unwrap(),
-        appearance: appearance::Content::load(&sources.rom).unwrap(),
-    };
-    let witnesses = crate::replay::played::witnesses::indexed().unwrap();
-    let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
+    let fixture = super::tests::RoomFixture::load().unwrap();
+    let (mut run, mut rows, seed) = fixture.start(row, 0).unwrap();
     let controller = seed_controller(&seed).unwrap();
     let end = 4702;
     assert_eq!(
@@ -1234,18 +1163,8 @@ fn fresh_arrival_produces_retained_bg1() {
 
 #[cfg(test)]
 fn assert_bg1(row: &str, origin: u64, end: u64) {
-    use super::{Run, Stop, appearance, movement, ordinary, seed_controller};
-
-    let sources = sources();
-    let lock = read_lock(&sources).unwrap();
-    let mut rows = open_rows(&sources, &lock, row).unwrap();
-    let seed = rows.record(0).unwrap();
-    let content = ordinary::Content {
-        movement: movement::Content::load(&sources.rom).unwrap(),
-        appearance: appearance::Content::load(&sources.rom).unwrap(),
-    };
-    let witnesses = crate::replay::played::witnesses::indexed().unwrap();
-    let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
+    let fixture = super::tests::RoomFixture::load().unwrap();
+    let (mut run, mut rows, seed) = fixture.start(row, 0).unwrap();
     let controller = seed_controller(&seed).unwrap();
     assert_eq!(
         run.through(&mut rows, Playback::new(seed, controller, 1..=origin))
@@ -1304,19 +1223,9 @@ fn arrival_display_events_match_native_cuts() {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn ridley_doorway_publishes_the_selected_enemy_sheets() {
-    use super::{Run, Stop, appearance, movement, ordinary, seed_controller};
-
-    let sources = sources();
-    let lock = read_lock(&sources).unwrap();
     let row = "chain-any-0005-E06B";
-    let mut rows = open_rows(&sources, &lock, row).unwrap();
-    let seed = rows.record(0).unwrap();
-    let content = ordinary::Content {
-        movement: movement::Content::load(&sources.rom).unwrap(),
-        appearance: appearance::Content::load(&sources.rom).unwrap(),
-    };
-    let witnesses = crate::replay::played::witnesses::indexed().unwrap();
-    let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
+    let fixture = super::tests::RoomFixture::load().unwrap();
+    let (mut run, mut rows, seed) = fixture.start(row, 0).unwrap();
     let controller = seed_controller(&seed).unwrap();
     assert_eq!(
         run.through(&mut rows, Playback::new(seed, controller, 1..=177))
@@ -1362,19 +1271,9 @@ fn ridley_doorway_publishes_the_selected_enemy_sheets() {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn warning_object_upload_restores_the_live_video() {
-    use super::{Run, Stop, appearance, movement, ordinary, seed_controller};
-
-    let sources = sources();
-    let lock = read_lock(&sources).unwrap();
     let row = "chain-any-0006-E0B5";
-    let mut rows = open_rows(&sources, &lock, row).unwrap();
-    let seed = rows.record(1270).unwrap();
-    let content = ordinary::Content {
-        movement: movement::Content::load(&sources.rom).unwrap(),
-        appearance: appearance::Content::load(&sources.rom).unwrap(),
-    };
-    let witnesses = crate::replay::played::witnesses::indexed().unwrap();
-    let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
+    let fixture = super::tests::RoomFixture::load().unwrap();
+    let (mut run, mut rows, seed) = fixture.start(row, 1270).unwrap();
     let controller = seed_controller(&seed).unwrap();
     assert_eq!(
         run.through(&mut rows, Playback::new(seed, controller, 1271..=1271))

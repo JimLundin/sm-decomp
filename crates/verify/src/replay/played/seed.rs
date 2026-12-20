@@ -157,8 +157,8 @@ pub(crate) fn room(
     let inside_contents =
         return_fetch(record, world)?.filter(|seed| seed.actors == ReturnActors::Awaited);
     let geometry = match inside_contents {
-        Some(_) => movement::level_world(seed, &content.movement, Vec::new())?,
-        None => movement::borrowed(seed, seed, &content.movement)?.world,
+        Some(_) => movement::level_world(seed, content, Vec::new())?,
+        None => movement::borrowed(seed, seed, content)?.world,
     };
     let room = imported_room(seed, world)?;
     let geometry = game::production::world::MovementWorld::new(

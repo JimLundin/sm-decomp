@@ -360,10 +360,7 @@ fn new_game(
     cuts: core::ops::RangeInclusive<u64>,
 ) -> Result<(u64, Stop), Outcome> {
     let (cut, end) = (*cuts.start(), *cuts.end());
-    let content = super::ordinary::Content {
-        movement: super::movement::Content::load(rom)?,
-        appearance: super::appearance::Content::load(rom)?,
-    };
+    let content = super::ordinary::Content::load(rom)?;
     let witnesses = rows.witnesses()?;
     let incoming = super::start::Arrival::Flight {
         production: flight.production,

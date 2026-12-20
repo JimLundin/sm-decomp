@@ -31,10 +31,7 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
     let first_palette = fade.first_palette;
     let mut rows = super::open_rows(sources, &lock, &window.row)?;
     let seed = rows.record(0)?;
-    let content = super::ordinary::Content {
-        movement: movement::Content::load(&sources.rom)?,
-        appearance: super::appearance::Content::load(&sources.rom)?,
-    };
+    let content = super::ordinary::Content::load(&sources.rom)?;
     let controller = super::seed_controller(&seed)?;
     let mut run = super::Run::from_record(&seed, &content, &witnesses)?;
     let mut restored = None;

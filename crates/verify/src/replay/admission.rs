@@ -196,7 +196,7 @@ fn movement(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     if let Some(witness) = case.ordinary_witness() {
         witness.qualify_origin(&mut expected_cache)?;
     }
-    let content = movement::Content::load(&sources.rom)?;
+    let content = super::ordinary::Content::load(&sources.rom)?;
     let seed = movement::seed(&record(&mut input_cache, start)?.wram)?;
     let production = admit_movement(seed, content.movement.clone())
         .map_err(|_| data_failure(Some(start), "movement production admission"))?;

@@ -256,7 +256,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         cut,
     };
     let observed = Borrowed::read(&sources.native, &files.inputs, selection)?;
-    let content = movement::Content::load(&sources.rom)?;
+    let content = super::ordinary::Content::load(&sources.rom)?;
     let samus = movement::seed(wram)?;
     let preceding = movement::input(wram, samus.pose, &content)?;
     let prior_pose = source::SAMUS_PREV_POSE

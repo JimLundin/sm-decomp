@@ -88,31 +88,29 @@ impl LockedLook {
 pub(crate) fn prepare_art(
     record: &FrameRecord,
     video: &mut game::state::video::Video,
-    rom: Lorom<'_>,
+    (rom, sources): (Lorom<'_>, &StandingStripSources),
     entry: super::Entry,
-    sources: &StandingStripSources,
 ) -> Result<(), Outcome> {
-    if entry == super::Entry::Suspended {
-        let bad = || data_failure(Some(record.index), "carried standing body strip");
-        let id = |source: Option<RomWords>| {
-            source
-                .map(|source| {
-                    sources
-                        .iter()
-                        .find(|&(_, &candidate)| candidate == source)
-                        .map(|(&id, _)| id)
-                        .ok_or_else(bad)
-                })
-                .transpose()
-        };
-        let [upper_first, upper_second, lower_first, lower_second] = pending(record, rom)?;
-        video.batch.standing_strips = StandingStrips {
-            upper_first: id(upper_first)?,
-            upper_second: id(upper_second)?,
-            lower_first: id(lower_first)?,
-            lower_second: id(lower_second)?,
-        };
+    if entry != super::Entry::Suspended {
+        return Ok(());
     }
+    let id = |source: Option<RomWords>| {
+        let Some(source) = source else {
+            return Ok(None);
+        };
+        let (&id, _) = sources
+            .iter()
+            .find(|&(_, &candidate)| candidate == source)
+            .ok_or_else(|| data_failure(Some(record.index), "carried standing body strip"))?;
+        Ok(Some(id))
+    };
+    let [upper_first, upper_second, lower_first, lower_second] = pending(record, rom)?;
+    video.batch.standing_strips = StandingStrips {
+        upper_first: id(upper_first)?,
+        upper_second: id(upper_second)?,
+        lower_first: id(lower_first)?,
+        lower_second: id(lower_second)?,
+    };
     Ok(())
 }
 
@@ -319,9 +317,8 @@ pub(crate) fn expected(record: &FrameRecord, rom: Lorom<'_>) -> Result<ExpectedC
 pub(crate) fn compare_live(
     video: &game::state::video::Video,
     record: &FrameRecord,
-    rom: Lorom<'_>,
+    (rom, sources): (Lorom<'_>, &StandingStripSources),
     cut: u64,
-    sources: &StandingStripSources,
 ) -> Result<(), Outcome> {
     let bad = || data_failure(Some(cut), "live locked OAM");
     let shadow = crate::source::OAM.read(&record.wram).map_err(|_| bad())?;

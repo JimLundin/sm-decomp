@@ -4,8 +4,31 @@ use game::production::played::{CameraFrame, Inputs};
 use serde::Deserialize;
 
 pub(crate) struct Content {
-    pub movement: movement::Content,
+    pub movement: game::production::MovementContent,
     pub appearance: appearance::Content,
+    pub samus_sources: std::sync::Arc<[data::dma::GraphicsRef]>,
+    pub standing_sources: data::dma::StandingStripSources,
+    pub assets: data::assets::Content,
+    pub rom: import::rom::Rom,
+}
+
+impl Content {
+    pub(crate) fn load(path: &std::path::Path) -> Result<Self, Outcome> {
+        let rom = super::cartridge::open(path)?;
+        let (assets, places) = super::cartridge::with_places(&rom)?;
+        Ok(Self {
+            movement: movement::from_poses(&places.samus_poses)?,
+            appearance: appearance::Content::from_import(
+                &assets,
+                places.samus_clips,
+                places.samus_poses,
+            ),
+            samus_sources: places.samus_sources,
+            standing_sources: places.samus_standing_sources,
+            assets,
+            rom,
+        })
+    }
 }
 
 fn word(bytes: &[u8], at: usize) -> Result<u16, Outcome> {

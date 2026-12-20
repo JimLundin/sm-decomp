@@ -427,7 +427,7 @@ fn set_warning_typing(
 fn warning_content_needs_timed_english_cells_before_end() {
     use game::production::played::warning::Content;
     use types::options::Language;
-    let mut art = crate::replay::movement::Content::load(&super::sources().rom)
+    let mut art = crate::replay::ordinary::Content::load(&super::sources().rom)
         .unwrap()
         .assets
         .ceres

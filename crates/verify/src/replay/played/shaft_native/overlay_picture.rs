@@ -237,8 +237,8 @@ pub(in crate::replay::played) fn compare(
 mod tests {
     use super::{ALTERNATE, EMPTY, ENTRY, FIGURE, HIDDEN, HOLD, LOOP, OPENING, WHOLE, seed};
     use crate::replay::played::{
-        Run, appearance, movement, open_rows, ordinary, read_lock, rows::Playback, seed_controller,
-        tests::sources, witnesses,
+        Run, open_rows, ordinary, read_lock, rows::Playback, seed_controller, tests::sources,
+        witnesses,
     };
     use crate::replay::result::Outcome;
     use crate::source::{self, ENEMY_DATA, SlotField};
@@ -309,10 +309,7 @@ mod tests {
     fn authored_overlay_changes_fail_at_the_first_production_show() -> Result<(), Outcome> {
         let sources = sources();
         let lock = read_lock(&sources)?;
-        let content = ordinary::Content {
-            movement: movement::Content::load(&sources.rom)?,
-            appearance: appearance::Content::load(&sources.rom)?,
-        };
+        let content = ordinary::Content::load(&sources.rom)?;
         let witnesses = witnesses::indexed()?;
         let programs = [
             (OverlayProgram::new(FigureId(1), Frames::of::<3>()), HOLD),

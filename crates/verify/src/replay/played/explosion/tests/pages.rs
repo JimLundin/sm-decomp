@@ -50,7 +50,7 @@ fn station_and_zebes_published_pages_match_cartridge_and_native_vram() {
             )
             .unwrap();
 
-        check_departure_page(&source, &departure, &output, &content.station, cut);
+        check_departure_page(&source, (&departure, &output), &content.station, cut);
         previous = current;
     }
 
@@ -65,8 +65,7 @@ fn station_and_zebes_published_pages_match_cartridge_and_native_vram() {
 
 fn check_departure_page(
     source: &CartridgePages,
-    departure: &Production,
-    output: &game::production::ProductionOutputs,
+    (departure, output): (&Production, &game::production::ProductionOutputs),
     station: &data::assets::explosion::Station,
     cut: u64,
 ) {

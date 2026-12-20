@@ -1,5 +1,4 @@
-use super::{Run, appearance, movement, ordinary, tests, witnesses};
-use crate::replay::played::intro::{Part, Scenes};
+use super::{Run, ordinary, tests, witnesses};
 use game::production::played::{self, arrival::Readiness, front_end, passage};
 use game::production::saved_arrival::FirstCut;
 use game::production::{
@@ -244,21 +243,17 @@ fn saved_ceres_reaches_rooms_through_ordinary_production() {
     let native = rows.record(1).unwrap();
     let first_upload = rows.record(2).unwrap();
     let standard_bg3 = &first_upload.vram[0x4000..0x4800];
-    let imported = ordinary::Content {
-        movement: movement::Content::load(&sources.rom).unwrap(),
-        appearance: appearance::Content::load(&sources.rom).unwrap(),
-    };
+    let imported = ordinary::Content::load(&sources.rom).unwrap();
     let witnesses = witnesses::indexed().unwrap();
     let borrowed = Run::from_record(&native, &imported, &witnesses).unwrap();
-    let rom = crate::replay::cartridge::open(&sources.rom).unwrap();
-    let opening_scenes = Scenes::from_rom(&rom, Part::Opening).unwrap();
+    let opening_scenes = game::production::played::intro::content(&imported.assets.scenes.intro);
     let content = Arc::new((*borrowed.played).clone());
     let rules = Arc::new(borrowed.played.rules().clone());
     let battery = ::save_files::BatteryImage::new(native.sram.to_vec()).unwrap();
     let (slot, original) = exercise(
         (&native, &borrowed, standard_bg3),
         (&content, &rules),
-        &opening_scenes.content,
+        &opening_scenes,
         (&battery, LanguageChoice::Change),
     );
     let mut invented = original;
@@ -289,7 +284,7 @@ fn saved_ceres_reaches_rooms_through_ordinary_production() {
     let (_, loaded) = exercise(
         (&native, &borrowed, standard_bg3),
         (&content, &rules),
-        &opening_scenes.content,
+        &opening_scenes,
         (&saved, LanguageChoice::Keep),
     );
     assert_eq!(loaded.profile.energy, invented.profile.energy);

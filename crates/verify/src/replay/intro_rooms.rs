@@ -19,7 +19,6 @@ use game::production::{
 };
 
 use hud::{Ammo, Selectable, Selection};
-use import::rom::Rom;
 use player::pose::Pose;
 use projectiles as beam;
 use types::{Pair, Position};
@@ -85,15 +84,15 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         }
     }
     let clock = word(previous, source::NMI_FRAME_COUNTER_WORD)?;
-    let bytes = std::fs::read(&sources.rom).map_err(|_| data_failure(None, "player ROM file"))?;
-    let rom = Rom::new(bytes).map_err(|_| data_failure(None, "player ROM pin"))?;
-    let (content, appearance) = room_content(&sources.rom, &rom)?;
+    let imported = super::ordinary::Content::load(&sources.rom)?;
+    let rooms = room_content(&imported.assets)?;
+    let appearance = imported.appearance;
     let actor = actor(previous, &appearance)?;
     let missiles = ActorView::read(previous)?.missiles;
     let production_content = game::production::Content {
-        movement: Some(Box::new(content.movement)),
-        appearance: Some(Box::new(content.appearance)),
-        scene: Some(SceneContent::IntroRooms(Box::new(content.rooms))),
+        movement: Some(Box::new(imported.movement)),
+        appearance: Some(Box::new(appearance.model)),
+        scene: Some(SceneContent::IntroRooms(Box::new(rooms))),
         ..game::production::Content::default()
     };
     let seeded = rooms::Scoped::seed(actor, backed_grid(previous)?, clock);
@@ -134,27 +133,13 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     })
 }
 
-pub(crate) fn room_content(
-    path: &std::path::Path,
-    rom: &Rom,
-) -> Result<(rooms::ScopedContent, appearance::Content), Outcome> {
-    let assets = super::cartridge::from_rom(rom)?;
+pub(crate) fn room_content(assets: &data::assets::Content) -> Result<rooms::Content, Outcome> {
     let bad = || data_failure(None, "intro room collision content");
     let intro = &assets.scenes.intro_rooms;
     let flashbacks = game::content::loader::flashback_rooms(intro).map_err(|_| bad())?;
     let loader = game::content::loader::loader_content(&assets.rooms, flashbacks, |_| None)
         .map_err(|_| bad())?;
-    let rooms = rooms::Content::new(&loader);
-    let movement = movement::Content::load(path)?;
-    let appearance = appearance::Content::from_rom(rom)?;
-    Ok((
-        rooms::ScopedContent {
-            rooms,
-            movement: movement.movement,
-            appearance: appearance.appearance.clone(),
-        },
-        appearance,
-    ))
+    Ok(rooms::Content::new(&loader))
 }
 
 pub(crate) fn actor(wram: &[u8], content: &appearance::Content) -> Result<rooms::Actor, Outcome> {

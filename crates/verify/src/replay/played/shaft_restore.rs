@@ -1,4 +1,4 @@
-use super::{Run, appearance, movement, open_rows, ordinary, read_lock, seed_controller};
+use super::{Run, open_rows, ordinary, read_lock, seed_controller};
 use crate::replay::result::Outcome;
 use game::production::played::station::ActorFault;
 use game::production::played::{Fault, Outputs};
@@ -15,10 +15,7 @@ const SHAFT_START: u64 = 2910;
 fn shaft_actor_checkpoints_continue_from_the_live_return() -> Result<(), Outcome> {
     let sources = super::tests::sources();
     let lock = read_lock(&sources)?;
-    let content = ordinary::Content {
-        movement: movement::Content::load(&sources.rom)?,
-        appearance: appearance::Content::load(&sources.rom)?,
-    };
+    let content = ordinary::Content::load(&sources.rom)?;
     let mut rows = open_rows(&sources, &lock, RETURN)?;
     let start = 1270_u64;
     let mut previous = rows.record(start)?;
