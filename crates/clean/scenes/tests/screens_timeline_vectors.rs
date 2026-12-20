@@ -1,0 +1,595 @@
+#![cfg(test)]
+
+mod screen_vectors;
+mod timeline_title;
+
+use std::collections::BTreeMap;
+
+use render::light::{AtEnd, FadeCount, FadeRow, Level, Levels, Pace, ScreenLight, Way};
+use scenes::boot::{
+    self, DriverUpload, FinishedFrames, LogoHoldFrames, PowerOnFrame, PowerOnState,
+};
+use scenes::cut::CutEnd;
+use scenes::timeline::{
+    self, TimelineContinuation, TimelineLight, TimelineOpportunity, TimelinePhaseProgress,
+    TimelinePosition, TimelineReport, TimelineRow, TimelineState, TimelineWait, TimelineWork,
+};
+use scenes::title::{self, DemoCountdown, TitleStage};
+use screen_vectors::Source;
+use serde::Deserialize;
+use sound::{
+    MusicChange, MusicHeard, MusicReply, MusicRequest, MusicSet, MusicTrack, MusicWaiting,
+};
+use types::program::{Cursor, StepIndex};
+use types::{ControllerButton, Set, set_of};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct VectorFile {
+    vector: Vec<Vector>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Vector {
+    id: String,
+    program: Program,
+    before: Sample,
+    opportunities: Vec<WorkEnd>,
+    after: Sample,
+    continues: Option<String>,
+    #[serde(default)]
+    rules: Rules,
+    #[serde(rename = "source")]
+    _source: Source,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum Program {
+    Boot,
+    Title,
+    PressControl,
+    TrackControl,
+    PhaseControl,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct Rules {
+    hold: Option<LogoHoldFrames>,
+    fast_step: Option<Levels>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Sample {
+    at: Place,
+    light: (LightKind, Level),
+    fade_count: Option<FadeCount>,
+    hold_left: Option<LogoHoldFrames>,
+    demo_countdown: Option<DemoCountdown>,
+    #[serde(default)]
+    offered: Vec<Track>,
+    hand_on: Option<HandOn>,
+    first_work: Option<FirstWork>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum Place {
+    Brighten,
+    Hold,
+    Dim,
+    Upload,
+    Settle,
+    Load,
+    SkipDim,
+    Prepare,
+    TitleWait,
+    Leave,
+    DemoBegins,
+    OpeningPlays,
+    Ended,
+    Press,
+    Offer,
+    Track,
+    Phase,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum LightKind {
+    Blank,
+    Lit,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum Track {
+    TitleMusic,
+    OpeningTheme,
+    TitleTheme,
+}
+
+impl Track {
+    const fn request(self) -> MusicRequest {
+        MusicRequest::usual(match self {
+            Self::TitleMusic => MusicChange::Set(MusicSet::TITLE),
+            Self::OpeningTheme => MusicChange::Track(MusicTrack::OPENING_THEME),
+            Self::TitleTheme => MusicChange::Track(MusicTrack::TITLE_THEME),
+        })
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum HandOn {
+    Title,
+    FileSelect,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum FirstWork {
+    ThisCut,
+    FollowingCut,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WorkEnd {
+    work: WorkKind,
+    #[serde(default)]
+    pressed: Vec<String>,
+    signal: Option<Signal>,
+    music: Option<MusicStatus>,
+    phase: Option<Phase>,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum WorkKind {
+    Finished,
+    Unfinished,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum Signal {
+    DriverEnded,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum MusicStatus {
+    Pending,
+    Ready,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum Phase {
+    Going,
+    Done,
+}
+
+impl WorkEnd {
+    const fn cut(&self) -> CutEnd {
+        match self.work {
+            WorkKind::Finished => CutEnd::Finished,
+            WorkKind::Unfinished => CutEnd::Unfinished,
+        }
+    }
+
+    fn buttons(&self) -> Set<ControllerButton> {
+        self.pressed
+            .iter()
+            .map(|name| {
+                (
+                    ControllerButton::from_name(name).expect("a named button"),
+                    true,
+                )
+            })
+            .collect()
+    }
+
+    fn reply(&self) -> Option<MusicReply> {
+        self.music.map(|status| MusicReply {
+            waiting: match status {
+                MusicStatus::Ready => MusicWaiting::Ready,
+                MusicStatus::Pending => MusicWaiting::Pending,
+            },
+            set: None,
+            track: MusicHeard::Silence,
+        })
+    }
+
+    fn opportunity<'a, T>(&self, music: Option<&'a MusicReply>) -> TimelineOpportunity<'a, T> {
+        TimelineOpportunity {
+            work: self.cut(),
+            pressed: self.buttons(),
+            music,
+            signal: None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Exit {
+    Title,
+    FileSelect,
+    Demo,
+    Opening,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum WalkPosition {
+    At(Cursor),
+    Exit(Exit),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Fixture {
+    position: WalkPosition,
+    display: TimelineLight,
+    countdown: Option<DemoCountdown>,
+    boot_frames: FinishedFrames,
+}
+
+impl Fixture {
+    fn from_sample(vector: &Vector) -> Self {
+        let sample = &vector.before;
+        assert!(sample.offered.is_empty(), "{}", vector.id);
+        assert!(sample.hand_on.is_none(), "{}", vector.id);
+        Self {
+            position: vector.position(sample),
+            display: sample.display(),
+            countdown: sample.demo_countdown,
+            boot_frames: FinishedFrames::ZERO,
+        }
+    }
+
+    fn advance(&mut self, vector: &Vector, work: &WorkEnd) -> Vec<MusicRequest> {
+        let WalkPosition::At(position) = self.position else {
+            panic!("{} supplies work after the exit", vector.id);
+        };
+        let state = TimelineState {
+            position,
+            display: self.display,
+        };
+        match vector.program {
+            Program::Boot => {
+                assert!(work.pressed.is_empty() && work.music.is_none() && work.phase.is_none());
+                let frame = PowerOnFrame {
+                    work: work.cut(),
+                    upload: match work.signal {
+                        Some(Signal::DriverEnded) => DriverUpload::Ended,
+                        None => DriverUpload::Continuing,
+                    },
+                };
+                self.boot(vector.boot_rules(), state, frame);
+                Vec::new()
+            }
+            Program::Title => {
+                assert!(work.signal.is_none() && work.music.is_none() && work.phase.is_none());
+                let report = timeline_title::advance(
+                    state,
+                    vector.title_rules(),
+                    work.opportunity(None),
+                    &mut self.countdown,
+                );
+                self.carry(report, title_exit)
+            }
+            control @ (Program::PressControl | Program::TrackControl | Program::PhaseControl) => {
+                self.carry(run_control(control, state, work), no_control_exit)
+            }
+        }
+    }
+
+    fn boot(&mut self, rules: boot::Rules, state: TimelineState, frame: PowerOnFrame) {
+        let outcome = boot::step(
+            rules,
+            PowerOnState {
+                position: state.position,
+                screen: state.display.light,
+                frames: self.boot_frames,
+            },
+            frame,
+        );
+        let (position, light, frames) = match outcome {
+            boot::Outcome::PowerOn(next) => {
+                (WalkPosition::At(next.position), next.screen, next.frames)
+            }
+            boot::Outcome::TitleBegins { screen, frames } => {
+                (WalkPosition::Exit(Exit::Title), screen, frames)
+            }
+        };
+        self.position = position;
+        self.display = TimelineLight::unpaced(light);
+        self.boot_frames = frames;
+    }
+
+    fn carry<T>(
+        &mut self,
+        report: TimelineReport<T>,
+        exit: impl FnOnce(T) -> Exit,
+    ) -> Vec<MusicRequest> {
+        self.position = match report.position {
+            TimelinePosition::At(cursor) => WalkPosition::At(cursor),
+            TimelinePosition::HandOn(hand_on) => WalkPosition::Exit(exit(hand_on)),
+            TimelinePosition::Exhausted => panic!("the fixture ran out of rows"),
+        };
+        self.display = report.display;
+        report.music
+    }
+}
+
+fn no_control_exit((): ()) -> Exit {
+    panic!("these controls have no declared exit");
+}
+
+fn title_exit(cue: timeline_title::Cue) -> Exit {
+    let timeline_title::Cue::Exit(stage) = cue else {
+        panic!("only a title way out hands on");
+    };
+    match stage {
+        TitleStage::DemoBegins => Exit::Demo,
+        TitleStage::FileSelectBegins => Exit::FileSelect,
+        TitleStage::OpeningPlays => Exit::Opening,
+        TitleStage::Begun
+        | TitleStage::Loading
+        | TitleStage::SkipDimming
+        | TitleStage::Preparing
+        | TitleStage::Brightening
+        | TitleStage::TitleScreen { .. }
+        | TitleStage::Leaving { .. } => panic!("unknown title exit {stage:?}"),
+    }
+}
+
+impl Sample {
+    const fn display(&self) -> TimelineLight {
+        let (kind, level) = self.light;
+        TimelineLight {
+            light: match kind {
+                LightKind::Blank => ScreenLight::Blank(level),
+                LightKind::Lit => ScreenLight::Lit(level),
+            },
+            fade_count: match self.fade_count {
+                Some(count) => count,
+                None => FadeCount::ZERO,
+            },
+        }
+    }
+}
+
+impl Vector {
+    fn boot_rules(&self) -> boot::Rules {
+        assert!(self.rules.fast_step.is_none(), "{}", self.id);
+        boot::Rules {
+            hold: self.rules.hold.unwrap_or(boot::Rules::REFERENCE.hold),
+            ..boot::Rules::REFERENCE
+        }
+    }
+
+    fn title_rules(&self) -> title::Rules {
+        assert!(self.rules.hold.is_none(), "{}", self.id);
+        title::Rules {
+            fast_step: self
+                .rules
+                .fast_step
+                .unwrap_or(title::Rules::REFERENCE.fast_step),
+            ..title::Rules::REFERENCE
+        }
+    }
+
+    fn position(&self, sample: &Sample) -> WalkPosition {
+        assert_eq!(
+            sample.hold_left.is_some(),
+            sample.at == Place::Hold,
+            "{}",
+            self.id
+        );
+        let cursor = match (self.program, sample.at) {
+            (Program::Boot, Place::Brighten) => boot::BRIGHTENING,
+            (Program::Boot, Place::Hold) => self
+                .boot_rules()
+                .logo_hold_at(sample.hold_left.unwrap())
+                .unwrap(),
+            (Program::Boot, Place::Dim) => boot::DIMMING,
+            (Program::Boot, Place::Upload) => boot::SOUND_LOADING,
+            (Program::Boot, Place::Settle) => boot::SETTLING,
+            (Program::Boot, Place::Ended) => return WalkPosition::Exit(Exit::Title),
+            (Program::Title, Place::Load) => timeline::before(timeline_title::LOAD),
+            (Program::Title, Place::SkipDim) => timeline::before(timeline_title::SKIP_DIM),
+            (Program::Title, Place::Prepare) => timeline::before(timeline_title::PREPARE),
+            (Program::Title, Place::Brighten) => timeline::before(timeline_title::BRIGHTEN),
+            (Program::Title, Place::TitleWait) => timeline::before(timeline_title::TITLE_WAIT),
+            (Program::Title, Place::Leave) => timeline::before(timeline_title::LEAVE),
+            (Program::Title, Place::DemoBegins) => return WalkPosition::Exit(Exit::Demo),
+            (Program::Title, Place::OpeningPlays) => return WalkPosition::Exit(Exit::Opening),
+            (Program::Title, Place::Ended) => return WalkPosition::Exit(Exit::FileSelect),
+            (Program::PressControl, Place::Press)
+            | (Program::TrackControl, Place::Offer)
+            | (Program::PhaseControl, Place::Phase) => timeline::before(StepIndex(0)),
+            (Program::PressControl | Program::PhaseControl, Place::Brighten)
+            | (Program::TrackControl, Place::Track) => timeline::before(StepIndex(1)),
+            (Program::TrackControl, Place::Brighten) => timeline::before(StepIndex(2)),
+            _ => panic!(
+                "{} has an unknown program position {:?}",
+                self.id, sample.at
+            ),
+        };
+        WalkPosition::At(cursor)
+    }
+
+    fn check(&self, out: Fixture, sample: &Sample, music: &[MusicRequest]) {
+        self.check_position(out.position, sample);
+        assert_eq!(out.display.light, sample.display().light, "{}", self.id);
+        if let Some(countdown) = sample.demo_countdown {
+            assert_eq!(out.countdown, Some(countdown), "{}", self.id);
+        }
+        if let Some(fade_count) = sample.fade_count {
+            assert_eq!(out.display.fade_count, fade_count, "{}", self.id);
+        }
+        let wanted_music: Vec<_> = sample.offered.iter().map(|track| track.request()).collect();
+        assert_eq!(music, wanted_music, "{}", self.id);
+        let hand_on = match out.position {
+            WalkPosition::Exit(Exit::Title) => Some(HandOn::Title),
+            WalkPosition::Exit(Exit::FileSelect) => Some(HandOn::FileSelect),
+            WalkPosition::Exit(Exit::Demo | Exit::Opening) | WalkPosition::At(_) => None,
+        };
+        assert_eq!(hand_on, sample.hand_on, "{}", self.id);
+        assert_eq!(
+            sample.first_work.is_some(),
+            sample.hand_on.is_some(),
+            "{}: the vector gives first work with its hand-on",
+            self.id
+        );
+    }
+
+    fn check_position(&self, actual: WalkPosition, sample: &Sample) {
+        let left = match (self.program, actual) {
+            (Program::Boot, WalkPosition::At(cursor)) => self.boot_rules().logo_hold_left(cursor),
+            _ => None,
+        };
+        assert_eq!(left, sample.hold_left, "{}: hold left", self.id);
+        if sample.at == Place::Hold {
+            assert!(left.is_some(), "{}: expected a hold", self.id);
+        } else {
+            assert_eq!(actual, self.position(sample), "{}", self.id);
+        }
+    }
+}
+
+fn run_control(program: Program, state: TimelineState, work: &WorkEnd) -> TimelineReport<()> {
+    assert!(work.signal.is_none(), "control rows receive no signal");
+    let step = Levels::new(3).unwrap();
+    let brighten = TimelineRow::Fade(
+        FadeRow {
+            way: Way::Brighten,
+            step,
+            pace: Pace::EVERY_FRAME,
+            at_end: AtEnd::Settles,
+        },
+        TimelineContinuation::NextOpportunity,
+    );
+    let rows: &[_] = match program {
+        Program::PressControl => &[
+            TimelineRow::Wait {
+                condition: TimelineWait::Press {
+                    buttons: set_of([ControllerButton::A]),
+                    otherwise: None,
+                },
+                then: TimelineContinuation::Here,
+            },
+            brighten,
+        ],
+        Program::TrackControl => &[
+            TimelineRow::Music(Track::OpeningTheme.request(), TimelineContinuation::Here),
+            TimelineRow::Wait {
+                condition: TimelineWait::Music(MusicWaiting::Ready),
+                then: TimelineContinuation::Here,
+            },
+            brighten,
+        ],
+        Program::PhaseControl => &[
+            TimelineRow::Phase {
+                when: TimelineWork::EveryCut,
+                phase: (),
+                then: TimelineContinuation::NextOpportunity,
+            },
+            brighten,
+        ],
+        Program::Boot | Program::Title => panic!("expected a control program"),
+    };
+    let reply = work.reply();
+    timeline::advance(
+        rows,
+        state,
+        work.opportunity(reply.as_ref()),
+        |(), display| {
+            display.light = ScreenLight::BLACK;
+            match work.phase.expect("admitted work provides a phase reply") {
+                Phase::Going => TimelinePhaseProgress::Going,
+                Phase::Done => TimelinePhaseProgress::Done,
+            }
+        },
+    )
+}
+
+#[test]
+fn every_vector_passes() {
+    let raw = vector_file::read("screens-timeline").unwrap();
+    let vectors: VectorFile = toml::from_str(&raw).unwrap();
+    let mut completed = BTreeMap::<String, Fixture>::new();
+    for vector in vectors.vector {
+        let mut fixture = resumed(&vector, &completed);
+        vector.check(fixture, &vector.before, &[]);
+        let offered = opportunities(&vector, &mut fixture);
+        vector.check(fixture, &vector.after, &offered);
+        assert!(completed.insert(vector.id, fixture).is_none());
+    }
+}
+
+fn resumed(vector: &Vector, completed: &BTreeMap<String, Fixture>) -> Fixture {
+    let Some(prior) = &vector.continues else {
+        return Fixture::from_sample(vector);
+    };
+    *completed.get(prior).expect("an earlier vector to resume")
+}
+
+fn opportunities(vector: &Vector, fixture: &mut Fixture) -> Vec<MusicRequest> {
+    let mut offered = Vec::new();
+    for (index, work) in vector.opportunities.iter().enumerate() {
+        let music = fixture.advance(vector, work);
+        if vector.id == "R-title-two-works" {
+            assert_eq!(Some(&music.len()), [2, 0].get(index));
+        }
+        offered.extend(music);
+    }
+    offered
+}
+
+#[test]
+fn an_unfinished_phase_can_reach_the_exit_but_the_exit_needs_finished_work() {
+    let rows = [
+        TimelineRow::Phase {
+            when: TimelineWork::EveryCut,
+            phase: TitleStage::Preparing,
+            then: TimelineContinuation::Here,
+        },
+        TimelineRow::HandOn(TitleStage::FileSelectBegins),
+    ];
+    let mut opportunity = TimelineOpportunity {
+        work: CutEnd::Unfinished,
+        pressed: Set::default(),
+        music: None,
+        signal: None,
+    };
+    let mut state = TimelineState {
+        position: timeline::before(StepIndex(0)),
+        display: TimelineLight::unpaced(ScreenLight::BLACK),
+    };
+    let phase = |cue, _: &mut TimelineLight| {
+        assert_eq!(cue, TitleStage::Preparing);
+        TimelinePhaseProgress::Done
+    };
+    let report = timeline::advance(&rows, state, opportunity, phase);
+    let expected_exit = timeline::before(StepIndex(1));
+    assert_eq!(report.position, TimelinePosition::At(expected_exit));
+    state.position = expected_exit;
+    opportunity.work = CutEnd::Finished;
+    let report = timeline::advance(&rows, state, opportunity, phase);
+    assert_eq!(
+        report.position,
+        TimelinePosition::HandOn(TitleStage::FileSelectBegins)
+    );
+
+    state.position = timeline::before(StepIndex(2));
+    let report = timeline::advance(&rows, state, opportunity, phase);
+    assert_eq!(report.position, TimelinePosition::Exhausted);
+    assert_eq!(report.music, []);
+}

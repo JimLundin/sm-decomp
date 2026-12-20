@@ -1,4 +1,6 @@
-use crate::boot::state::PowerOnState;
+use render::light::ScreenLight;
+
+use crate::boot::state::{FinishedFrames, PowerOnState};
 use crate::cut::CutEnd;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -26,5 +28,8 @@ impl PowerOnFrame {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Outcome {
     PowerOn(PowerOnState),
-    TitleBegins,
+    TitleBegins {
+        screen: ScreenLight,
+        frames: FinishedFrames,
+    },
 }

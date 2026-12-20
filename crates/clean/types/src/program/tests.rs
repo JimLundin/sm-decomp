@@ -278,6 +278,22 @@ fn pr_own_next() {
 }
 
 #[test]
+fn pr_own_next_opportunity_and_resumes() {
+    let program = program_o();
+    let mut owner = answering(Flow::NextOpportunity);
+    let deferred = run(on(0, 1, Some(1)), &program, &mut owner);
+    assert_eq!(deferred.after, Some(before(2, 1, Some(1))));
+    assert_eq!(deferred.handed, []);
+    assert_eq!(owner.carried_out, 1);
+    case(
+        &program,
+        deferred.after.expect("the next opportunity"),
+        any(),
+        (Some(on(3, 2, None)), &[Handed::Show('B', 3)], 0),
+    );
+}
+
+#[test]
 fn pr_own_goto() {
     case(
         &program_o(),
