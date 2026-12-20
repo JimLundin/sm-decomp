@@ -77,8 +77,10 @@ admitted program does not give an exit.
 
 - kind: mechanic and timing
 - summary: a fade's row chooses when the screen can move on from the end light.
-- params: a `render::light::FadeRow` and the scene's continuation point
-- switch: fixed
+- params: the fade row's step in levels per finished frame.
+  The [title's skip](screens-title.md#skipdims) supplies `fast_step`, 1 to 15 with reference 2.
+  The row's continuation point stays fixed.
+- switch: parameter
 - An eligible opportunity reaches an active fade → use `LightFades` once. A fade still
   going keeps its place and carries the new light and count [C-short-fade].
 - The fade reaches its end and its row waits for another opportunity → publish the end
@@ -93,8 +95,9 @@ admitted program does not give an exit.
 
 - kind: timing
 - summary: a screen holds for the number of eligible opportunities its row gives.
-- params: whole finished opportunities, 0 through 65,535 where the screen admits zero
-- switch: fixed
+- params: the row's whole finished opportunities. The [boot logo](screens-boot.md#logoheld)
+  supplies `hold`, 0 through 65,535 with reference 120.
+- switch: parameter
 - A picture is reached with positive hold `h` and its preceding row completes this
   opportunity → publish the new picture and the full hold. The first eligible hold
   opportunity leaves `h - 1` [C-fade-stops, R-boot-hold-progress, C-maximum-hold].

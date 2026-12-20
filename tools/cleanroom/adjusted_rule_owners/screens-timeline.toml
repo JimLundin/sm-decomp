@@ -1,0 +1,4 @@
+# The title fade and boot hold supply the adjustable values of these two timeline rows.
+[owners]
+fast_step = ["TimelineFade"]
+hold = ["TimelineHold"]
