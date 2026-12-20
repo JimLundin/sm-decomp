@@ -213,7 +213,7 @@ impl Clip {
     pub fn mount_frame(&mut self, step: Step, frame: MountedFrame) -> Result<(), Step> {
         match self.program.0.get_mut(step.index()) {
             Some(program::Step::Show { shows, .. }) => *shows = Some(frame),
-            Some(program::Step::Family(_) | program::Step::End) => {
+            Some(program::Step::Family(_)) => {
                 self.control_frames.insert(step, frame);
             }
             _ => return Err(step),
@@ -225,11 +225,12 @@ impl Clip {
     pub fn frame(&self, step: Step) -> Option<&MountedFrame> {
         match self.at(step)? {
             program::Step::Show { shows, .. } => shows.as_ref(),
-            program::Step::Family(_) | program::Step::End => self.control_frames.get(&step),
+            program::Step::Family(_) => self.control_frames.get(&step),
             program::Step::Goto(_)
             | program::Step::Repeat { .. }
             | program::Step::Signal(_)
-            | program::Step::Spawn(_) => None,
+            | program::Step::Spawn(_)
+            | program::Step::End => None,
         }
     }
 
@@ -237,11 +238,12 @@ impl Clip {
     pub fn replace_frame(&mut self, step: Step, frame: MountedFrame) -> Option<MountedFrame> {
         let mounted = match self.program.0.get_mut(step.index())? {
             program::Step::Show { shows, .. } => shows.as_mut(),
-            program::Step::Family(_) | program::Step::End => self.control_frames.get_mut(&step),
+            program::Step::Family(_) => self.control_frames.get_mut(&step),
             program::Step::Goto(_)
             | program::Step::Repeat { .. }
             | program::Step::Signal(_)
-            | program::Step::Spawn(_) => None,
+            | program::Step::Spawn(_)
+            | program::Step::End => None,
         }?;
         Some(std::mem::replace(mounted, frame))
     }

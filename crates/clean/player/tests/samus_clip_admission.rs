@@ -4,7 +4,7 @@ use enum_map::EnumMap;
 use player::State;
 use player::appearance::{
     AppearanceProgram, BoostStage, Branch, Clip, ClipMarks, ClipProgress, Control, Figure, Frames,
-    Hold, Pace, Paces, Step,
+    Hold, MountedFrame, Pace, Paces, Step,
 };
 use player::pose::{Action, Aim, Body, Gun, LandedFrom, Legs, Pose, Sprite};
 use types::program::{Program, Step as Row, StepIndex, Times};
@@ -201,6 +201,44 @@ fn her_ends_preserve_the_read_ahead_and_use_family_controls() {
         Row::End,
     ] {
         assert!(!clip([show(), row, AGAIN]).admits(BASE, &paces));
+    }
+}
+
+#[test]
+fn only_appearance_terminators_take_mounted_art() {
+    let art = MountedFrame {
+        picture: None,
+        tiles: Some(player::appearance::FrameTiles {
+            top: player::appearance::TilesId(1),
+            bottom: None,
+        }),
+    };
+    let replacement = MountedFrame {
+        picture: None,
+        tiles: None,
+    };
+    let mut unsupported = clip([show(), Row::End]);
+    assert_eq!(
+        unsupported.mount_frame(Step::SECOND, art.clone()),
+        Err(Step::SECOND)
+    );
+    assert_eq!(unsupported.frame(Step::SECOND), None);
+    assert_eq!(
+        unsupported.replace_frame(Step::SECOND, replacement.clone()),
+        None
+    );
+    assert_eq!(unsupported.at(Step::SECOND), Some(&Row::End));
+
+    for control in [Control::End, Control::EndUnlessJump] {
+        let mut appearance = clip([show(), Row::Family(control)]);
+        assert_eq!(appearance.mount_frame(Step::SECOND, art.clone()), Ok(()));
+        assert_eq!(appearance.frame(Step::SECOND), Some(&art));
+        assert_eq!(
+            appearance.replace_frame(Step::SECOND, replacement.clone()),
+            Some(art.clone())
+        );
+        assert_eq!(appearance.frame(Step::SECOND), Some(&replacement));
+        assert_eq!(appearance.at(Step::SECOND), Some(&Row::Family(control)));
     }
 }
 

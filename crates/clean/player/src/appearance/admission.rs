@@ -9,7 +9,10 @@ const SHORTEST_CLIP: usize = 2;
 const LONGEST_CLIP: usize = 256;
 
 impl Clip {
-    /// Checks the imported clip's rows, marks and required paces for its figure.
+    /// Checks the imported clip's rows, marks and required paces for one figure.
+    ///
+    /// A kept pose change can carry a position from a longer clip beyond this
+    /// clip's final row. That position is valid saved progress and has no art here.
     #[must_use]
     pub fn admits(&self, figure: Figure, paces: &Paces) -> bool {
         let rows = &self.program().0;
