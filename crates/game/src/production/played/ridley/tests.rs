@@ -27,9 +27,7 @@ fn waking() -> RidleyContent {
         ])
         .unwrap(),
         body_sets: FadeSets::new(vec![body(0x300), body(0x400)]).unwrap(),
-        baby_sets: content().ridley.baby_sets,
-        getaway: content().ridley.getaway,
-        flyby: content().ridley.flyby,
+        ..content().ridley
     }
 }
 

@@ -1,4 +1,6 @@
 use super::*;
+use crate::rom::{Rom, write_test_words};
+use types::program::{Frames, Step};
 
 #[test]
 fn station_assets_preserve_order_and_signed_coefficients() {
@@ -11,6 +13,13 @@ fn station_assets_preserve_order_and_signed_coefficients() {
     image[rotation_at..rotation_at + 6].copy_from_slice(&[2, 1, 254, 255, 0, 1]);
     image[platform_at..platform_at + 8].copy_from_slice(&[1, 2, 3, 4, 8, 7, 6, 5]);
     image[overlay_at] = 0x42;
+    for (_, offset, pieces) in OVERLAY_FIGURES {
+        write_test_words(
+            &mut image,
+            RomAddress::new(DOOR_BANK, offset),
+            &[u16::try_from(pieces).unwrap()],
+        );
+    }
 
     let shaft = import(Lorom::new(&image)).unwrap();
     assert_eq!(
@@ -36,7 +45,7 @@ fn station_assets_preserve_order_and_signed_coefficients() {
 #[ignore = "player ROM"]
 fn the_placed_vent_and_all_four_puff_directions_use_separate_contact_families() {
     let rom = crate::rom::Rom::new(std::fs::read(crate::rom::test_rom_path()).unwrap()).unwrap();
-    let figures = vent::import(rom.lorom()).unwrap();
+    let figures = vent::figures(rom.lorom()).unwrap();
     assert_eq!(figures.placed.pieces().len(), 0);
     assert_eq!(figures.placed.contact_boxes().len(), 1);
     assert_eq!(<[i16; 4]>::from(figures.placed.contact_boxes()[0]), [0; 4]);
@@ -51,4 +60,47 @@ fn the_placed_vent_and_all_four_puff_directions_use_separate_contact_families() 
             [1, 1, 1, 1, 1, 0, 0]
         );
     }
+}
+
+#[test]
+fn the_overlay_program_imports_the_alternate_figure_and_checks_the_loop() {
+    let mut image = vec![0; Rom::SIZE];
+    let at = RomAddress::new(DOOR_BANK, OVERLAY_LIST);
+    let show = at.advance(2).unwrap();
+    let [_, (alternate, alternate_map, _)] = OVERLAY_FIGURES;
+    let mut words = [0xf68b, 7, alternate_map, 0x80ed, show.offset];
+    write_test_words(&mut image, at, &words);
+    let program = overlay_program(Lorom::new(&image)).unwrap();
+    assert!(matches!(
+        program.rows().0.first(),
+        Some(Step::Show { shows, hold }) if *shows == alternate && *hold == Frames::of::<7>()
+    ));
+
+    words[4] = show.advance(2).unwrap().offset;
+    write_test_words(&mut image, at, &words);
+    assert_eq!(
+        overlay_program(Lorom::new(&image)).unwrap_err().why,
+        Why::Layout
+    );
+}
+
+#[test]
+fn the_pad_rows_accept_authored_holds_and_reject_a_control_as_a_hold() {
+    let mut image = vec![0; Rom::SIZE];
+    let [(first, first_map), (_, second_map)] = PAD_FIGURES;
+    let at = RomAddress::new(PAD_BANK, PAD_LIST);
+    for offset in [first_map, second_map] {
+        write_test_words(&mut image, RomAddress::new(PAD_ART_BANK, offset), &[4]);
+    }
+    let mut words = [11, first_map, 13, first_map, 0x81ab, PAD_LIST];
+    write_test_words(&mut image, at, &words);
+    let program = pad_program(Lorom::new(&image)).unwrap();
+    assert!(matches!(
+        program.rows().0.get(1),
+        Some(Step::Show { shows, hold }) if *shows == first && *hold == Frames::of::<13>()
+    ));
+
+    words[2] = 0x8000;
+    write_test_words(&mut image, at, &words);
+    assert_eq!(pad_program(Lorom::new(&image)).unwrap_err().why, Why::Range);
 }

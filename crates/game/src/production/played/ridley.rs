@@ -40,7 +40,7 @@ pub(super) fn run(
     let run = ridley.run(
         frame,
         (random.number.0, her, fight),
-        (&content.ridley, &rules.ceres),
+        (&content.ridley, &rules.ceres, &content.door_program),
     );
     if matches!(run.ridley.phase, RidleyPhase::FakeRetreat) {
         return Err(Fault::Actor(ActorFault::RIDLEY_GIVES_UP));

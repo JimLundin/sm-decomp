@@ -2,6 +2,7 @@ use crate::reader::{Place, Reader, Refused, Why};
 use data::assets::samus::{SpriteId, SpriteSheet};
 use data::spritemap::Spritemap;
 use std::num::NonZeroU16;
+use types::program::Frames;
 
 pub struct SheetBuilder<'a> {
     read: Reader<'a>,
@@ -76,6 +77,9 @@ impl Frame {
             .filter(|hold| hold.get() < 0x8000)
             .ok_or_else(|| read.refused(Why::Range))
     }
+    pub(crate) fn frames(&self, read: Reader<'_>) -> Result<Frames, Refused> {
+        Frames::new(self.duration(read)?.get()).ok_or_else(|| read.refused(Why::Range))
+    }
 }
 
 impl<'a> FrameList<'a> {
@@ -92,6 +96,23 @@ impl<'a> FrameList<'a> {
     #[must_use]
     pub const fn place(&self) -> Place {
         self.at
+    }
+
+    pub(crate) fn words<const N: usize>(&mut self) -> Result<[u16; N], Refused> {
+        let words = self.read.word_array(self.at)?;
+        self.at = self.read.advance(self.at, 2usize.saturating_mul(N))?;
+        Ok(words)
+    }
+
+    pub(crate) fn expect_words<const N: usize>(
+        &mut self,
+        expected: [u16; N],
+    ) -> Result<(), Refused> {
+        if self.words()? == expected {
+            Ok(())
+        } else {
+            Err(self.read.refused(Why::Layout))
+        }
     }
 
     pub fn frame(&mut self) -> Result<Frame, Refused> {

@@ -18,8 +18,11 @@ pub const fn encountered(boss: Boss) -> hud::Boss {
 pub fn content(
     colours: &CeresRidleyColours,
     art: &data::assets::ridley_flyby::Flyby,
+    pictures: &data::assets::ridley_picture::Art,
 ) -> Result<RidleyContent, ColourFault> {
     Ok(RidleyContent {
+        pictures: pictures.pictures.clone(),
+        baby_program: pictures.baby_program.clone(),
         flyby: flyby_content(art)?,
         baby_sets: enum_map::EnumMap::from_array(
             [colours.glow1, colours.glow2, colours.glow3, colours.rest].map(SeenColours),

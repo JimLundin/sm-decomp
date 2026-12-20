@@ -116,7 +116,10 @@ pub struct Content {
     pub graphics: Option<std::sync::Arc<data::assets::RoomGraphics>>,
     pub wall_jump_dust_art: Option<data::assets::samus::WallJumpDustArt>,
     pub depths: data::assets::actors::DrawingDepths,
-    pub vent_figures: actors::vent::figures::VentFigures,
+    pub door_program: actors::door::DoorProgram,
+    pub vent_content: actors::vent::VentContent,
+    pub overlay_program: actors::shaft::overlay::OverlayProgram,
+    pub pad_program: actors::shaft::pad::PadProgram,
     pub shaft_burst_art: Option<shaft::BurstArt>,
     pub movement: MovementContent,
     pub appearance: AppearanceContent,
@@ -734,6 +737,7 @@ impl State {
             &mut frame::PassageReceivers {
                 state: self,
                 passing,
+                pad_program: &content.pad_program,
                 held: JumpButton::of(inputs.held),
                 rules,
             },
@@ -869,17 +873,6 @@ impl State {
             quake::stop(&mut quake);
         }
         quake
-    }
-
-    fn passage_pad(
-        &self,
-        moved: &mut player::movement::Samus,
-        report: &rooms::doors::Report,
-        rules: &Rules,
-    ) -> actors::shaft::pad::PadAndCover {
-        play::passage_pad(report, self.station.pad_and_cover, |_| {
-            self.station.pad(moved, rules)
-        })
     }
 }
 

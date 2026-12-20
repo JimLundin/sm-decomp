@@ -4,7 +4,7 @@ use crate::production::played::shaft::dust;
 use crate::production::played::{Content, Fault};
 use crate::production::sprite_budget::Refusal;
 use crate::state::video::NmiBatch;
-use actors::shaft::picture::{FigureRequest, ScreenPoint, ShaftContribution, ShaftPictureOrder};
+use actors::shaft::picture::{FigureRequest, ShaftContribution, ShaftPictureOrder};
 
 use data::assets::shaft::{OVERLAY_COLOUR_ROW, Shaft};
 use hud::{CountdownContribution, CountdownPicture, CountdownRefusal};
@@ -33,7 +33,7 @@ pub type ShaftDraw<'a> = ShaftContribution<ShaftSprite<'a>, u8>;
 pub enum ShaftSprite<'a> {
     Countdown(CountdownPicture),
     Effect(FigureRequest),
-    Overlay(ScreenPoint),
+    Overlay(FigureRequest),
     Dust(dust::Placement),
     Standing(blackout::StandingFrame),
     Body(Vec<BodyDraw>),
@@ -84,8 +84,8 @@ pub fn encode(
         match draw {
             ShaftSprite::Countdown(picture) => countdown(batch, picture, &content.clock_figures)?,
             ShaftSprite::Effect(figure) => effects.draw(batch, figure)?,
-            ShaftSprite::Overlay(origin) => {
-                overlay(batch, art, origin, content.depths.overlay).map_err(Fault::Sprites)?;
+            ShaftSprite::Overlay(draw) => {
+                overlay(batch, art, draw, content.depths.overlay).map_err(Fault::Sprites)?;
             }
             ShaftSprite::Dust(dust) => {
                 dust::append(batch, dust, content.wall_jump_dust_art.as_ref())?;
@@ -109,14 +109,19 @@ pub fn encode(
 fn overlay(
     batch: &mut NmiBatch,
     art: &Shaft,
-    at: ScreenPoint,
+    draw: FigureRequest,
     depth: SpriteActorDepth,
 ) -> Result<(), Refusal> {
-    let figure = art.figure.wrapping_figure().ok_or(Refusal::Pieces)?;
+    let (_, figure) = art
+        .overlays
+        .iter()
+        .find(|(key, _)| *key == draw.figure)
+        .ok_or(Refusal::Pieces)?;
+    let at = draw.origin;
     let layer = SpriteLayer::Actors(depth);
     let request = SpriteDrawRequest {
         colours: SpriteColours::Replaced(OVERLAY_COLOUR_ROW),
-        ..SpriteDrawRequest::unclipped(layer, &figure, Pair { x: at.x, y: at.y }, Placing::Wrapping)
+        ..SpriteDrawRequest::unclipped(layer, figure, Pair { x: at.x, y: at.y }, Placing::Wrapping)
     };
     batch.append_sprite_request(&request)
 }

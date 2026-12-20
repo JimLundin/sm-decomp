@@ -3,11 +3,11 @@ pub(crate) mod retreat;
 use crate::replay::compare::Observation;
 use crate::replay::result::Outcome;
 use crate::replay::ridley;
-use actors::bosses::ridley::CeresRidley;
-use actors::bosses::ridley::tail::flight::{TAIL_SEGMENTS, TailSwish};
+use actors::bosses::ridley::waking::RidleyContent;
+use actors::bosses::ridley::{CeresRidley, RidleyRun};
 use game::production::played;
 use oracle_record::FrameRecord;
-use types::{Pair, Px};
+pub(crate) use ridley::{expected, places};
 
 pub(crate) fn placement(wram: &[u8]) -> Result<Observation, Outcome> {
     Ok(placement_field(i64::from(ridley::placed(wram)?)))
@@ -21,52 +21,38 @@ fn placement_field(value: i64) -> Observation {
     Observation::quantity("ridley.placed", value)
 }
 
-pub(crate) fn expected(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
-    let Some((ridley, seen)) = ridley::observed(wram)? else {
-        return Ok(ridley::observations(None));
-    };
-    let tail = ridley::tail_segments(wram, ridley.phase)?;
-    let mut fields = ridley::observations(Some((&ridley, seen, &tail)));
-    if (ridley.phase.tail_at_rest() || ridley.phase.moving())
-        && let Some(flight) = ridley.flight_tail
-    {
-        fields.extend(places(&flight.places()));
-    }
-    Ok(fields)
+pub(crate) fn actual(
+    station: &played::station::State,
+    content: &RidleyContent,
+) -> Vec<Observation> {
+    ridley::actual(station.actors.last_ridley(), content)
 }
 
-pub(crate) fn actual(station: &played::station::State) -> Vec<Observation> {
-    let Some(ridley) = station.actors.last_ridley() else {
-        return ridley::observations(None);
-    };
-    let tail = ridley::modelled_tail_segments(ridley);
-    ridley::observations(Some((ridley, ridley::Shows::of(ridley.phase), &tail)))
-}
+const ROAR: &str = "ridley.roar-request";
+const CRY: &str = "ridley.baby.cry-request";
+const SWISH: &str = "ridley.tail.swish-request";
 
-pub(crate) fn expected_swish(
+pub(crate) fn expected_sounds(
     previous: &FrameRecord,
     current: &FrameRecord,
-) -> Result<Observation, Outcome> {
-    let added = super::screens::Queues::read(previous)?
-        .added(current, super::screens::SoundQueues::Common)?;
-    Ok(swish_field(i64::from(added.contains(&[3, 0x21, 0]))))
+) -> Result<[Observation; 3], Outcome> {
+    let added =
+        super::screens::Queues::read(previous)?.added(current, super::screens::SoundQueues::All)?;
+    Ok([
+        (ROAR, [2, 0x59, 0]),
+        (CRY, [3, 0x24, 0]),
+        (SWISH, [3, 0x21, 0]),
+    ]
+    .map(|(field, cue)| {
+        let count = added.iter().filter(|&&entry| entry == cue).count();
+        Observation::quantity(field, i64::try_from(count).unwrap_or(i64::MAX))
+    }))
 }
 
-pub(crate) fn swish(request: Option<TailSwish>) -> Observation {
-    swish_field(i64::from(request.is_some()))
-}
-
-fn swish_field(requested: i64) -> Observation {
-    Observation::quantity("ridley.tail.swish-request", requested)
-}
-
-pub(crate) fn places(
-    published: &[Pair<Px>; TAIL_SEGMENTS],
-) -> impl Iterator<Item = Observation> + '_ {
-    published.iter().enumerate().map(|(index, Pair { x, y })| {
-        Observation::quantity(
-            format!("ridley.tail.place.{index}"),
-            (i64::from(x.0) << 16) | i64::from(y.0),
-        )
-    })
+pub(crate) fn sounds(run: Option<&RidleyRun>) -> [Observation; 3] {
+    [
+        Observation::quantity(ROAR, i64::from(run.and_then(|run| run.roar).is_some())),
+        Observation::quantity(CRY, i64::from(run.and_then(|run| run.cry).is_some())),
+        Observation::quantity(SWISH, i64::from(run.and_then(|run| run.swish).is_some())),
+    ]
 }

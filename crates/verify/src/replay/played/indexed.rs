@@ -51,6 +51,7 @@ fn selection(field: &str, retreat: TailCoverage) -> Option<FieldRole> {
         || field == "movement.knockback"
         || (retreat == TailCoverage::Retreat
             && field.starts_with("ridley.")
+            && !field.ends_with("-request")
             && !field.starts_with("ridley.ribs."))
     {
         return Some(FieldRole::Semantic);
@@ -344,9 +345,12 @@ fn tail(
 fn tail_held(run: &Run<'_>, retreat: TailCoverage) -> Result<Vec<Observation>, Outcome> {
     let mut held = super::samus::actual(&run.view()?.state.samus, &run.content.appearance)?;
     held.extend(super::health::parts(&run.view()?.state.health));
-    held.extend(ridley::actual(&run.view()?.state.station));
+    held.extend(ridley::actual(
+        &run.view()?.state.station,
+        &run.played.ridley,
+    ));
     held.push(contact::actual("ridley.tail.hit", None));
-    held.push(ridley::swish(None));
+    held.extend(ridley::sounds(None));
     if let Some(tail) = run
         .view()?
         .state
@@ -423,12 +427,15 @@ fn warning(
     }
     room.replay(case, |run, turn, _| {
         let cut = turn.cut;
-        let held = run.warning_picture.held((
-            run.view()?.state,
-            run.view()?.video,
-            run.view()?.clock,
-            run.view()?.progress,
-        ))?;
+        let held = run.warning_picture.held(
+            &run.played.door_program,
+            (
+                run.view()?.state,
+                run.view()?.video,
+                run.view()?.clock,
+                run.view()?.progress,
+            ),
+        )?;
         let mut restored = run.restore_room(cut)?;
         let fields = turn.fields(run)?;
         let replayed = turn.fields(&mut restored);

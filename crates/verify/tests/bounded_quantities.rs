@@ -1,7 +1,6 @@
 use std::fmt::Debug;
 use std::mem::size_of;
 
-use actors::door::phase::Wait;
 use actors::shaft::overlay::{BurstWait, RumbleTurns};
 use canonical::{DecodeError, from_bytes, try_to_bytes};
 use player::health::ProtectionFrames;
@@ -27,11 +26,9 @@ fn program_counts_and_door_wait_use_positive_words() {
     for (value, bytes) in [(1, [1, 0]), (0x0123, [0x23, 1]), (u16::MAX, [255, 255])] {
         assert_bytes(Frames::new(value).unwrap(), &bytes);
         assert_bytes(Times::new(value).unwrap(), &bytes);
-        assert_bytes(Wait::new(value).unwrap(), &bytes);
     }
     assert_eq!(from_bytes::<Frames>(&[0, 0]), Err(DecodeError::Refused));
     assert_eq!(from_bytes::<Times>(&[0, 0]), Err(DecodeError::Refused));
-    assert_eq!(from_bytes::<Wait>(&[0, 0]), Err(DecodeError::Refused));
 }
 
 #[test]

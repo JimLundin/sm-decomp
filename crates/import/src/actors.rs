@@ -1,3 +1,7 @@
+mod door;
+pub(crate) use door::LEFT_CLOSED_FIGURE;
+pub use door::door_program;
+
 use crate::enemy::SpeciesKey;
 use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, RomAddress};
@@ -37,7 +41,7 @@ const COMMON: RomAddress = RomAddress::new(0x9a, 0x81a0);
 const FLASH: RomAddress = RomAddress::new(0x9a, 0xfc00);
 const BEACON: RomAddress = RomAddress::new(0xa6, 0xf871);
 const RIDLEY_ROOM: RomAddress = RomAddress::new(0xa6, 0xe16f);
-const BABY_SETS: [RomAddress; 4] = [
+pub(crate) const BABY_SETS: [RomAddress; 4] = [
     RomAddress::new(0xa6, 0xe1f1),
     RomAddress::new(0xa6, 0xe20f),
     RomAddress::new(0xa6, 0xe22d),

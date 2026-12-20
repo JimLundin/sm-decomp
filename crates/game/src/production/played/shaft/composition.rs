@@ -176,7 +176,7 @@ impl State {
                     draw: DrawView(view.into()),
                     refresh: frame.refresh,
                 },
-                (&content.vent_figures, |_| vent_style(content.depths.vent)),
+                (&content.vent_content, |_| vent_style(content.depths.vent)),
             ),
         )
         .ok_or(Fault::Escape)?;
@@ -198,7 +198,7 @@ impl State {
         draws.extend(
             actors
                 .overlay
-                .map(|figure| sprite(figure.order, ShaftSprite::Overlay(figure.origin))),
+                .map(|figure| sprite(figure.order, ShaftSprite::Overlay(figure))),
         );
         draws.extend(dust_draw(dust));
         draws.extend(actors.vents.into_iter().map(|(slot, request)| {

@@ -1,7 +1,7 @@
 #[cfg(test)]
 pub(in crate::replay::played) mod paired;
 
-use super::word;
+use super::{overlay_picture, word};
 use crate::replay::played::room_video::{Lane, Picture};
 use crate::replay::{
     blackout::{observe::oam_bytes, standing::packed_oam},
@@ -16,7 +16,12 @@ use crate::replay::{
 use game::production::played::{room_video::RoomVideo, station};
 
 fn c1_field(field: &Observation) -> bool {
-    field.field.starts_with("shaft-effects.slot-") || field.field.starts_with("shaft-actors.clock.")
+    field.field.starts_with("shaft-effects.slot-")
+        || field.field.starts_with("shaft-actors.clock.")
+        || matches!(
+            field.field.as_str(),
+            overlay_picture::CURSOR | overlay_picture::HOLD | overlay_picture::FIGURE
+        )
 }
 
 macro_rules! held {
@@ -357,13 +362,18 @@ pub(crate) fn run(
             selected.elevator,
             ElevatorCut::Locked | ElevatorCut::LockedAndSuspended
         ) {
-            let art = &run.played.vent_figures;
+            let art = &run.played.vent_content.figures;
             retained = retained.max(super::super::steam::mounted_picture::live_end(
                 previous, current, art,
             )?);
         }
         let mut frozen = super::actual(restored.view()?.state, None)?;
-        let (outputs, held_picture) = picture(
+        frozen.extend(overlay_picture::actual(
+            restored.view()?.state.station.actors.overlay(),
+            &restored.played.overlay_program,
+            None,
+        )?);
+        let (mut outputs, held_picture) = picture(
             (run.view()?.video, restored.view()?.video),
             &turn,
             &selected,
@@ -371,6 +381,13 @@ pub(crate) fn run(
         )?;
         frozen.extend(held_picture);
         turn.check_continuation(restored, run, &direct)?;
+        outputs.extend(
+            direct
+                .0
+                .iter()
+                .filter(|field| field.field == overlay_picture::SHAFT_TURN)
+                .cloned(),
+        );
         let semantics: Vec<_> = direct.0.into_iter().filter(c1_field).collect();
         let observed = ExpectedCut {
             semantic_count: semantics.len(),

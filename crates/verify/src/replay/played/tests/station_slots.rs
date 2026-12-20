@@ -11,7 +11,7 @@ use game::production::played::Outputs;
 fn walls_and_warning_keep_their_slots_across_live_station_turns() {
     for row in ["chain-any-0006-E0B5", "samus-ceres-push"] {
         carry(row, 1157..=1271, |run, outputs, turn| match turn.cut {
-            1157 | 1158 => wall_slots(&run.view().unwrap().state.station.actors, turn),
+            1157 | 1158 => wall_slots(run, turn),
             1270 | 1271 => warning_changes_head(run, outputs, turn),
             _ => Ok(()),
         });
@@ -23,7 +23,7 @@ fn walls_and_warning_keep_their_slots_across_live_station_turns() {
 fn room_load_replaces_the_carried_ceres_population_in_order() {
     for (row, change) in [("chain-any-0005-E06B", 184), ("chain-any-0009-DFD7", 247)] {
         carry(row, 1..=change, |run, _, turn| {
-            room_population(&run.view().unwrap().state.station.actors, turn, change)
+            room_population(run, turn, change)
         });
     }
 }
@@ -38,7 +38,7 @@ fn room_transfer_does_not_offer_the_cleared_ceres_population() {
         let wram = &turn.current.wram;
         let native_empty = ceres::doors(wram)?.is_empty()
             && crate::replay::played::steam::slots(wram)?.is_empty()
-            && crate::replay::ridley::seed(wram)?.is_none()
+            && !crate::replay::ridley::placed(wram)?
             && !ceres::shaft_overlay(wram)?;
         if native_empty && outputs.station.actor_pass.is_none() {
             Ok(())
@@ -142,7 +142,7 @@ fn shutter_turn(run: &mut Run<'_>, turn: rows::Turn<'_>) -> Result<(), Outcome> 
         turn.check_continuation(&mut resumed, run, &direct)?;
         *run = resumed;
     }
-    room_population(&run.view().unwrap().state.station.actors, turn, 184)?;
+    room_population(run, turn, 184)?;
     check_shutter(run, &direct.1, turn.cut)
 }
 
@@ -171,27 +171,32 @@ fn check_shutter(run: &Run<'_>, output: &Outputs, cut: u64) -> Result<(), Outcom
     Ok(())
 }
 
-fn room_population(
-    actors: &StationActors,
-    turn: rows::Turn<'_>,
-    change: u64,
-) -> Result<(), Outcome> {
+fn room_population(run: &Run<'_>, turn: rows::Turn<'_>, change: u64) -> Result<(), Outcome> {
     if turn.cut != change {
         return Ok(());
     }
+    let actors = &run.view()?.state.station.actors;
     let wram = &turn.current.wram;
     let mut expected = ceres::doors(wram)?
         .into_iter()
-        .map(|slot| Ok((slot.index(), RoomActor::Door(ceres::seed(wram, slot)?))))
+        .map(|slot| {
+            Ok((
+                slot.index(),
+                RoomActor::Door(ceres::seed(wram, slot, &run.played.door_program)?),
+            ))
+        })
         .collect::<Result<Vec<_>, Outcome>>()?;
     expected.extend(
         crate::replay::played::steam::slots(wram)?
             .into_iter()
-            .zip(crate::replay::played::steam::decode(wram)?)
+            .zip(crate::replay::played::steam::decode(
+                wram,
+                &run.played.vent_content.programs,
+            )?)
             .map(|(slot, vent)| (slot, RoomActor::Vent(vent))),
     );
     expected.sort_by_key(|(slot, _)| *slot);
-    let head = if let Some(ridley) = crate::replay::ridley::seed(wram)? {
+    let head = if let Some(ridley) = crate::replay::ridley::seed(wram, &run.played.ridley)? {
         Some(HeadActor::Ridley(ridley))
     } else if ceres::shaft_overlay(wram)? {
         Some(HeadActor::Lights)
@@ -219,9 +224,14 @@ fn room_population(
     Ok(())
 }
 
-fn wall_slots(actors: &StationActors, turn: rows::Turn<'_>) -> Result<(), Outcome> {
+fn wall_slots(run: &Run<'_>, turn: rows::Turn<'_>) -> Result<(), Outcome> {
+    let actors = &run.view()?.state.station.actors;
     for slot in [2, 3] {
-        let expected = ceres::seed(&turn.current.wram, ceres::Slot(slot))?;
+        let expected = ceres::seed(
+            &turn.current.wram,
+            ceres::Slot(slot),
+            &run.played.door_program,
+        )?;
         let actual = u8::try_from(slot)
             .ok()
             .and_then(StationActors::slot)

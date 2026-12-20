@@ -1,23 +1,22 @@
 use super::{compare::Observation, data_failure, result::Outcome};
 use crate::source::{self, SlotField, WramWord};
 use actors::bosses::ridley::CeresRidley;
-use actors::bosses::ridley::baby::{Baby, BabyFigure, BabyRoutine, FidgetFigure, GlowFigure};
+use actors::bosses::ridley::baby::{Baby, BabyFigure};
 use actors::bosses::ridley::fight::WingBeat;
 use actors::bosses::ridley::fight::wings::{FightWings, WingCount};
-use actors::bosses::ridley::flight::HoverRuns;
+use actors::bosses::ridley::flight::{HoverRuns, Speed};
 use actors::bosses::ridley::phase::{Attack, CoastRuns, FlightPhase, RidleyPhase};
-use actors::bosses::ridley::roar::{RidleyLook, RoarFigure, TimedRoarFigure};
-use actors::bosses::ridley::sequence::{FigureLength as _, ShownFigure};
+use actors::bosses::ridley::picture_program::{PictureHold, PictureProgramKind, RidleyPicture};
+use actors::bosses::ridley::roar::RidleyLook;
 use actors::bosses::ridley::tail::TailCurl;
 use actors::bosses::ridley::tail::flight::{
     FlightTail, LagCount, SwingLag, SwingPace, SwingWay, SwishRuns, TailAngle, TailLength,
     TailMark, TailSegment,
 };
-use actors::bosses::ridley::takeoff::{TakeOffFigure, TimedTakeOffFigure};
 use actors::bosses::ridley::wait::RidleyWait;
-use actors::bosses::ridley::waking::{ReadyWait, RoarWait};
+use actors::bosses::ridley::waking::{ReadyWait, RidleyContent, RoarWait};
 use core::num::{NonZeroU16, Wrapping};
-use enum_map::Enum as _;
+use types::program::Step;
 use types::{Pair, Px};
 
 const SPECIES: u16 = 0xE13F;
@@ -68,21 +67,8 @@ const GLOW: u16 = 0xBF61;
 const GLOW_STRIDE: u16 = 8;
 const GLOW_FIGURES: usize = 12;
 
-const ROAR_FIGURES: [(u16, TimedRoarFigure); 4] = [
-    (0xE698, TimedRoarFigure::First),
-    (0xE69E, TimedRoarFigure::Second),
-    (0xE6A2, TimedRoarFigure::Third),
-    (0xE6A6, TimedRoarFigure::Fourth),
-];
-const ROAR_FIFTH: u16 = 0xE6AC;
-
-const TAKEOFF_FIGURES: [(u16, TimedTakeOffFigure); 4] = [
-    (0xE925, TimedTakeOffFigure::First),
-    (0xE92F, TimedTakeOffFigure::Second),
-    (0xE939, TimedTakeOffFigure::Third),
-    (0xE93F, TimedTakeOffFigure::Fourth),
-];
-const TAKEOFF_FIFTH: u16 = 0xE943;
+const ROAR_FIGURES: [u16; 5] = [0xE698, 0xE69E, 0xE6A2, 0xE6A6, 0xE6AC];
+const TAKEOFF_FIGURES: [u16; 5] = [0xE925, 0xE92F, 0xE939, 0xE93F, 0xE943];
 
 const HOVER_RUNS: WramWord = WramWord {
     name: "CERES_RIDLEY_HOVER_RUNS",
@@ -122,18 +108,19 @@ pub(crate) fn placed(wram: &[u8]) -> Result<bool, Outcome> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Shows {
+struct Shows {
     tangible: u8,
     moving: u8,
     roaring: u8,
 }
 
 impl Shows {
-    pub(crate) fn of(phase: RidleyPhase) -> Self {
+    fn of(ridley: &CeresRidley, content: &RidleyContent) -> Self {
+        let phase = ridley.phase;
         Self {
             tangible: u8::from(phase.tangible() || flyby_holds_body(phase)),
             moving: u8::from(phase.moving() || flyby_holds_body(phase)),
-            roaring: u8::from(phase.roaring()),
+            roaring: u8::from(ridley.roaring(content)),
         }
     }
 }
@@ -148,48 +135,22 @@ const fn flyby_holds_body(phase: RidleyPhase) -> bool {
     )
 }
 
-pub(crate) fn seed(wram: &[u8]) -> Result<Option<CeresRidley>, Outcome> {
-    Ok(observed(wram)?.map(|(ridley, _)| ridley))
-}
-
-pub(crate) fn observed(wram: &[u8]) -> Result<Option<(CeresRidley, Shows)>, Outcome> {
+pub(crate) fn seed(wram: &[u8], content: &RidleyContent) -> Result<Option<CeresRidley>, Outcome> {
     let Some(slot) = slot(wram)? else {
         return Ok(None);
     };
-    let phase = phase(wram, slot)?;
-    let look = match slot_word(wram, slot, source::ENEMY_SPRITEMAP)? {
-        0x804F => None,
-        0xE983 => Some(RidleyLook::Rest),
-        0xE9C7 => Some(RidleyLook::Open),
-        0xE9E9 => Some(RidleyLook::Wide),
-        0xEA4F => Some(RidleyLook::TakeOff1),
-        0xEA71 => Some(RidleyLook::TakeOff2),
-        _ => return Err(unsupported("Ceres Ridley look observation")),
-    };
-    let [_, speed_x, speed_y, ..] = source::ENEMY_AI_VARIABLES;
-    let fraction = |field| match slot_word(wram, slot, field)?.to_be_bytes() {
-        [high, 0] => Ok(high),
-        [_, _] => Err(unsupported("Ceres Ridley fraction observation")),
-    };
-    let flown = !matches!(
-        phase,
-        RidleyPhase::Holding
-            | RidleyPhase::Waiting { .. }
-            | RidleyPhase::Awake
-            | RidleyPhase::EyeFading { .. }
-            | RidleyPhase::BodyFading { .. }
-            | RidleyPhase::ReadyToRoar { .. }
-            | RidleyPhase::Roaring { .. }
-    );
-    let takeoff = if flown {
-        Some(takeoff_figure(wram, slot)?)
-    } else {
-        None
-    };
-    let seen = Shows {
-        tangible: u8::from(slot_word(wram, slot, source::ENEMY_PROPERTIES)? & INTANGIBLE == 0),
-        moving: u8::from(read(wram, MOVING)? == 1),
-        roaring: u8::from(read(wram, ROARING)? != 0),
+    let cut = Cut::read(wram, slot)?;
+    let seen = presentation(wram, slot, cut.phase, content)?;
+    let picture = seen
+        .picture
+        .map(|picture| picture.restore(content))
+        .transpose()?;
+    let baby = match seen.baby_figure {
+        Some((figure, runs)) => {
+            Baby::from_legacy(figure, runs, seen.baby_position, &content.baby_program)
+                .ok_or_else(|| unsupported("Ceres baby runs observation"))?
+        }
+        None => Baby::NEW,
     };
     let ridley = CeresRidley {
         clock: actors::clock::ActorClock {
@@ -198,37 +159,145 @@ pub(crate) fn observed(wram: &[u8]) -> Result<Option<(CeresRidley, Shows)>, Outc
         },
         wings: fight_wings(wram)?,
         ribs: super::played::ridley_ribs::decode_clock(wram)?,
-        phase,
-        look,
-        position: Pair {
-            x: Wrapping(slot_word(wram, slot, source::ENEMY_X_POS)?),
-            y: Wrapping(slot_word(wram, slot, source::ENEMY_Y_POS)?),
-        },
-        fraction: Pair {
-            x: fraction(source::ENEMY_X_SUBPOS)?,
-            y: fraction(source::ENEMY_Y_SUBPOS)?,
-        },
-        speed: Pair {
-            x: Wrapping(slot_word(wram, slot, speed_x)?.cast_signed()),
-            y: Wrapping(slot_word(wram, slot, speed_y)?.cast_signed()),
-        },
-        takeoff,
-        hover_runs: u8::try_from(read(wram, HOVER_RUNS)?)
-            .ok()
-            .and_then(HoverRuns::new)
-            .ok_or_else(|| unsupported("Ceres Ridley hover observation"))?,
-        baby: baby(wram)?,
-        flight_tail: if flown {
-            Some(flight_tail(wram)?)
-        } else {
-            None
-        },
-        curl: u8::try_from(read(wram, TAIL_CURL)?)
-            .ok()
-            .and_then(TailCurl::new)
-            .ok_or_else(|| unsupported("Ceres Ridley tail curl observation"))?,
+        phase: cut.phase,
+        look: if picture.is_none() { seen.look } else { None },
+        position: cut.position,
+        fraction: cut.fraction,
+        speed: cut.speed,
+        picture,
+        hover_runs: cut.hover_runs,
+        baby,
+        flight_tail: cut.flight_tail,
+        curl: cut.curl,
     };
-    Ok(Some((ridley, seen)))
+    ridley
+        .restore(content)
+        .map(Some)
+        .ok_or_else(|| unsupported("Ceres Ridley seed state"))
+}
+
+struct Cut {
+    phase: RidleyPhase,
+    position: Pair<Px>,
+    fraction: Pair<u8>,
+    speed: Pair<Speed>,
+    hover_runs: HoverRuns,
+    flight_tail: Option<FlightTail>,
+    curl: TailCurl,
+}
+
+impl Cut {
+    fn read(wram: &[u8], slot: u16) -> Result<Self, Outcome> {
+        let phase = phase(wram, slot)?;
+        let [_, speed_x, speed_y, ..] = source::ENEMY_AI_VARIABLES;
+        let fraction = |field| match slot_word(wram, slot, field)?.to_be_bytes() {
+            [high, 0] => Ok(high),
+            [_, _] => Err(unsupported("Ceres Ridley fraction observation")),
+        };
+        Ok(Self {
+            phase,
+            position: Pair {
+                x: Wrapping(slot_word(wram, slot, source::ENEMY_X_POS)?),
+                y: Wrapping(slot_word(wram, slot, source::ENEMY_Y_POS)?),
+            },
+            fraction: Pair {
+                x: fraction(source::ENEMY_X_SUBPOS)?,
+                y: fraction(source::ENEMY_Y_SUBPOS)?,
+            },
+            speed: Pair {
+                x: Wrapping(slot_word(wram, slot, speed_x)?.cast_signed()),
+                y: Wrapping(slot_word(wram, slot, speed_y)?.cast_signed()),
+            },
+            hover_runs: u8::try_from(read(wram, HOVER_RUNS)?)
+                .ok()
+                .and_then(HoverRuns::new)
+                .ok_or_else(|| unsupported("Ceres Ridley hover observation"))?,
+            flight_tail: if has_flown(phase) {
+                Some(flight_tail(wram)?)
+            } else {
+                None
+            },
+            curl: u8::try_from(read(wram, TAIL_CURL)?)
+                .ok()
+                .and_then(TailCurl::new)
+                .ok_or_else(|| unsupported("Ceres Ridley tail curl observation"))?,
+        })
+    }
+
+    const fn of(ridley: &CeresRidley) -> Self {
+        Self {
+            phase: ridley.phase,
+            position: ridley.position,
+            fraction: ridley.fraction,
+            speed: ridley.speed,
+            hover_runs: ridley.hover_runs,
+            flight_tail: ridley.flight_tail,
+            curl: ridley.curl,
+        }
+    }
+}
+
+const fn has_flown(phase: RidleyPhase) -> bool {
+    !matches!(
+        phase,
+        RidleyPhase::Holding
+            | RidleyPhase::Waiting { .. }
+            | RidleyPhase::Awake
+            | RidleyPhase::EyeFading { .. }
+            | RidleyPhase::BodyFading { .. }
+            | RidleyPhase::ReadyToRoar { .. }
+            | RidleyPhase::Roaring { .. }
+    )
+}
+
+fn presentation(
+    wram: &[u8],
+    slot: u16,
+    phase: RidleyPhase,
+    content: &RidleyContent,
+) -> Result<Presentation, Outcome> {
+    let program = if matches!(phase, RidleyPhase::Roaring { .. }) {
+        Some(PictureProgramKind::Roar)
+    } else if has_flown(phase) {
+        Some(PictureProgramKind::Takeoff)
+    } else {
+        None
+    };
+    let picture = program
+        .map(|kind| picture(wram, slot, kind, content))
+        .transpose()?;
+    let baby_figure = baby_figure(wram)?;
+    let baby_position = baby_figure
+        .map(|_| {
+            Ok(Pair {
+                x: Wrapping(read(wram, BABY_X)?),
+                y: Wrapping(read(wram, BABY_Y)?),
+            })
+        })
+        .transpose()?;
+    Ok(Presentation {
+        flags: Shows {
+            tangible: u8::from(slot_word(wram, slot, source::ENEMY_PROPERTIES)? & INTANGIBLE == 0),
+            moving: u8::from(read(wram, MOVING)? == 1),
+            roaring: u8::from(read(wram, ROARING)? != 0),
+        },
+        look: read_look(wram, slot)?,
+        picture,
+        baby_figure,
+        baby_position,
+    })
+}
+
+fn read_look(wram: &[u8], slot: u16) -> Result<Option<RidleyLook>, Outcome> {
+    Ok(match slot_word(wram, slot, source::ENEMY_SPRITEMAP)? {
+        0x804F => None,
+        0xE983 => Some(RidleyLook::Rest),
+        0xE9C7 => Some(RidleyLook::Open),
+        0xE9E9 => Some(RidleyLook::Wide),
+        0xEA4F => Some(RidleyLook::TakeOff1),
+        0xEA71 => Some(RidleyLook::TakeOff2),
+        _ => return Err(unsupported("Ceres Ridley look observation")),
+    })
 }
 
 fn fight_wings(wram: &[u8]) -> Result<FightWings, Outcome> {
@@ -244,7 +313,7 @@ fn fight_wings(wram: &[u8]) -> Result<FightWings, Outcome> {
     })
 }
 
-pub(crate) fn tail_segments(wram: &[u8], phase: RidleyPhase) -> Result<Vec<Tail>, Outcome> {
+fn tail_segments(wram: &[u8], phase: RidleyPhase) -> Result<Vec<Tail>, Outcome> {
     (0..TAIL_SEGMENTS)
         .map(|segment| {
             if !phase.tail_at_rest() && !phase.moving() && !flyby_holds_body(phase) {
@@ -270,7 +339,7 @@ pub(crate) fn tail_segments(wram: &[u8], phase: RidleyPhase) -> Result<Vec<Tail>
 
 type Tail = Option<Pair<Px>>;
 
-pub(crate) fn modelled_tail_segments(ridley: &CeresRidley) -> Vec<Tail> {
+fn modelled_tail_segments(ridley: &CeresRidley) -> Vec<Tail> {
     if let Some(tail) = ridley.flight_tail {
         return tail.places().map(Some).into();
     }
@@ -386,7 +455,6 @@ fn phase(wram: &[u8], slot: u16) -> Result<RidleyPhase, Outcome> {
         },
         0xA478 => RidleyPhase::Roaring {
             wait: RoarWait::new(runs(wait)?).ok_or_else(wait_unsupported)?,
-            figure: roar_figure(wram, slot)?,
         },
         0xA354 => RidleyPhase::InFlight(FlightPhase::TakingOff),
         0xA6AF => RidleyPhase::InFlight(FlightPhase::Rising),
@@ -463,78 +531,103 @@ fn runs(wait: u16) -> Result<u8, Outcome> {
     u8::try_from(wait).map_err(|_| wait_unsupported())
 }
 
-fn roar_figure(wram: &[u8], slot: u16) -> Result<RoarFigure, Outcome> {
-    let list = slot_word(wram, slot, source::ENEMY_INSTRUCTION)?;
-    if list == ROAR_FIFTH {
-        return Ok(RoarFigure::Fifth);
-    }
-    let bad = || unsupported("Ceres Ridley roar observation");
-    let (_, figure) = ROAR_FIGURES
-        .into_iter()
-        .find(|&(entry, _)| entry == list)
-        .ok_or_else(bad)?;
-    let timer =
-        u8::try_from(slot_word(wram, slot, source::ENEMY_INSTRUCTION_TIMER)?).map_err(|_| bad())?;
-    figure
-        .length()
-        .checked_add(1)
-        .and_then(|after| after.checked_sub(timer))
-        .and_then(|runs| ShownFigure::new(figure, runs))
-        .map(RoarFigure::Timed)
-        .ok_or_else(bad)
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct PictureReading {
+    program: PictureProgramKind,
+    figure: usize,
+    runs: Option<u16>,
 }
 
-fn takeoff_figure(wram: &[u8], slot: u16) -> Result<TakeOffFigure, Outcome> {
-    let list = slot_word(wram, slot, source::ENEMY_INSTRUCTION)?;
-    if list == TAKEOFF_FIFTH {
-        return Ok(TakeOffFigure::Fifth);
+impl PictureReading {
+    fn restore(self, content: &RidleyContent) -> Result<RidleyPicture, Outcome> {
+        let progress = content
+            .picture_program(self.program)
+            .progress_at_figure(self.figure, self.runs)
+            .ok_or_else(|| unsupported("Ceres Ridley picture observation"))?;
+        Ok(RidleyPicture {
+            program: self.program,
+            progress,
+        })
     }
-    let bad = || unsupported("Ceres Ridley take-off observation");
-    let (_, figure) = TAKEOFF_FIGURES
-        .into_iter()
-        .find(|&(entry, _)| entry == list)
-        .ok_or_else(bad)?;
-    let timer =
-        u8::try_from(slot_word(wram, slot, source::ENEMY_INSTRUCTION_TIMER)?).map_err(|_| bad())?;
-    figure
-        .length()
-        .checked_add(1)
-        .and_then(|after| after.checked_sub(timer))
-        .and_then(|runs| ShownFigure::new(figure, runs))
-        .map(TakeOffFigure::Timed)
-        .ok_or_else(bad)
 }
 
-fn baby(wram: &[u8]) -> Result<Baby, Outcome> {
+fn picture(
+    wram: &[u8],
+    slot: u16,
+    program: PictureProgramKind,
+    content: &RidleyContent,
+) -> Result<PictureReading, Outcome> {
+    let (labels, dependency) = match program {
+        PictureProgramKind::Roar => (ROAR_FIGURES, "Ceres Ridley roar observation"),
+        PictureProgramKind::Takeoff => (TAKEOFF_FIGURES, "Ceres Ridley take-off observation"),
+    };
+    let bad = || unsupported(dependency);
+    let list = slot_word(wram, slot, source::ENEMY_INSTRUCTION)?;
+    let index = labels
+        .iter()
+        .position(|&label| label == list)
+        .ok_or_else(bad)?;
+    let figure = index.saturating_add(1);
+    let runs = if figure == labels.len() {
+        None
+    } else {
+        let hold = content
+            .picture_program(program)
+            .rows()
+            .0
+            .iter()
+            .filter_map(|row| match row {
+                Step::Show { hold, .. } => Some(*hold),
+                Step::Goto(_)
+                | Step::Repeat { .. }
+                | Step::Signal(_)
+                | Step::Spawn(_)
+                | Step::Family(_)
+                | Step::End => None,
+            })
+            .nth(index);
+        let Some(PictureHold::Timed(authored)) = hold else {
+            return Err(bad());
+        };
+        let remaining = slot_word(wram, slot, source::ENEMY_INSTRUCTION_TIMER)?;
+        if remaining == 0 {
+            return Err(bad());
+        }
+        Some(
+            authored
+                .get()
+                .checked_sub(remaining)
+                .ok_or_else(bad)?
+                .saturating_add(1),
+        )
+    };
+    Ok(PictureReading {
+        program,
+        figure,
+        runs,
+    })
+}
+
+fn baby_figure(wram: &[u8]) -> Result<Option<(BabyFigure, u16)>, Outcome> {
     let list = read(wram, BABY_LIST)?;
     if list == BABY_NEW {
-        return Ok(Baby::NEW);
+        return Ok(None);
     }
     let figure = FIDGET
         .iter()
         .position(|&entry| entry == list)
-        .map(|place| BabyFigure::Fidget(FidgetFigure::from_usize(place)))
+        .map(BabyFigure::Fidget)
         .or_else(|| {
             let offset = list.checked_sub(GLOW)?;
             let place = usize::from(offset / GLOW_STRIDE);
             if offset % GLOW_STRIDE == 0 && place < GLOW_FIGURES {
-                Some(BabyFigure::Glow(GlowFigure::from_usize(place)))
+                Some(BabyFigure::Glow(place))
             } else {
                 None
             }
         })
         .ok_or_else(|| unsupported("Ceres baby routine observation"))?;
-    let runs = u8::try_from(read(wram, BABY_RUNS)?)
-        .ok()
-        .and_then(|runs| ShownFigure::new(figure, runs))
-        .ok_or_else(|| unsupported("Ceres baby runs observation"))?;
-    Ok(Baby {
-        routine: BabyRoutine::Showing(runs),
-        position: Some(Pair {
-            x: Wrapping(read(wram, BABY_X)?),
-            y: Wrapping(read(wram, BABY_Y)?),
-        }),
-    })
+    Ok(Some((figure, read(wram, BABY_RUNS)?)))
 }
 
 fn phase_code(phase: RidleyPhase) -> (i64, u16, u8, u16) {
@@ -545,7 +638,7 @@ fn phase_code(phase: RidleyPhase) -> (i64, u16, u8, u16) {
         RidleyPhase::EyeFading { steps } => (3, steps.get(), 0, 0),
         RidleyPhase::BodyFading { sets, runs } => (4, sets, runs, 0),
         RidleyPhase::ReadyToRoar { wait } => (5, 0, 0, u16::from(wait.runs())),
-        RidleyPhase::Roaring { wait, .. } => (6, 0, 0, u16::from(wait.runs())),
+        RidleyPhase::Roaring { wait } => (6, 0, 0, u16::from(wait.runs())),
         RidleyPhase::InFlight(FlightPhase::TakingOff) => (7, 0, 0, 0),
         RidleyPhase::InFlight(FlightPhase::Rising) => (8, 0, 0, 0),
         RidleyPhase::InFlight(FlightPhase::Slowing) => (9, 0, 0, 0),
@@ -568,67 +661,85 @@ fn phase_code(phase: RidleyPhase) -> (i64, u16, u8, u16) {
     }
 }
 
-const fn takeoff_code(takeoff: Option<TakeOffFigure>) -> (i64, u8) {
-    match takeoff {
-        None => (0, 0),
-        Some(TakeOffFigure::Timed(shown)) => (
-            match shown.figure() {
-                TimedTakeOffFigure::First => 1,
-                TimedTakeOffFigure::Second => 2,
-                TimedTakeOffFigure::Third => 3,
-                TimedTakeOffFigure::Fourth => 4,
-            },
-            shown.runs(),
-        ),
-        Some(TakeOffFigure::Fifth) => (5, 0),
-    }
+#[derive(Clone, Copy)]
+struct Presentation {
+    flags: Shows,
+    look: Option<RidleyLook>,
+    picture: Option<PictureReading>,
+    baby_figure: Option<(BabyFigure, u16)>,
+    baby_position: Option<Pair<Px>>,
 }
 
-const fn roar_figure_code(phase: RidleyPhase) -> (i64, u8) {
-    match phase {
-        RidleyPhase::Roaring {
-            figure: RoarFigure::Timed(shown),
-            ..
-        } => (
-            match shown.figure() {
-                TimedRoarFigure::First => 1,
-                TimedRoarFigure::Second => 2,
-                TimedRoarFigure::Third => 3,
-                TimedRoarFigure::Fourth => 4,
-            },
-            shown.runs(),
-        ),
-        RidleyPhase::Roaring {
-            figure: RoarFigure::Fifth,
-            ..
-        } => (5, 0),
-        RidleyPhase::Holding
-        | RidleyPhase::Waiting { .. }
-        | RidleyPhase::Awake
-        | RidleyPhase::EyeFading { .. }
-        | RidleyPhase::BodyFading { .. }
-        | RidleyPhase::ReadyToRoar { .. }
-        | RidleyPhase::InFlight(_)
-        | RidleyPhase::Attacking(_)
-        | RidleyPhase::Retreating
-        | RidleyPhase::CoastingAbove(_)
-        | RidleyPhase::Getaway(_)
-        | RidleyPhase::FakeRetreat => (0, 0),
-    }
-}
-
-pub(crate) fn observations(ridley: Option<(&CeresRidley, Shows, &[Tail])>) -> Vec<Observation> {
-    let mut fields = Vec::from([Observation::quantity(
-        "ridley.placed",
-        i64::from(ridley.is_some()),
-    )]);
-    let Some((ridley, seen, tail)) = ridley else {
-        return fields;
+pub(crate) fn expected(wram: &[u8], content: &RidleyContent) -> Result<Vec<Observation>, Outcome> {
+    let Some(slot) = slot(wram)? else {
+        return Ok(absent());
     };
-    let (phase, count, runs, wait) = phase_code(ridley.phase);
-    let (figure, figure_runs) = roar_figure_code(ridley.phase);
-    let (takeoff, takeoff_runs) = takeoff_code(ridley.takeoff);
-    let look = match ridley.look {
+    let cut = Cut::read(wram, slot)?;
+    let seen = presentation(wram, slot, cut.phase, content)?;
+    let tail = tail_segments(wram, cut.phase)?;
+    let mut fields = observations(&cut, seen, &tail);
+    if (cut.phase.tail_at_rest() || cut.phase.moving())
+        && let Some(flight) = cut.flight_tail
+    {
+        fields.extend(places(&flight.segments.map(|segment| segment.place)));
+    }
+    Ok(fields)
+}
+
+pub(crate) fn actual(ridley: Option<&CeresRidley>, content: &RidleyContent) -> Vec<Observation> {
+    let Some(ridley) = ridley else {
+        return absent();
+    };
+    let picture = ridley.picture.and_then(|picture| {
+        let (figure, runs) = content
+            .picture_program(picture.program)
+            .figure_runs(picture.progress)?;
+        Some(PictureReading {
+            program: picture.program,
+            figure,
+            runs,
+        })
+    });
+    let baby = ridley.baby;
+    let program = &content.baby_program;
+    let presentation = Presentation {
+        flags: Shows::of(ridley, content),
+        look: ridley.look(content),
+        picture,
+        baby_figure: baby
+            .showing(program)
+            .map(|show| show.figure)
+            .zip(baby.runs_shown(program)),
+        baby_position: baby.position,
+    };
+    observations(
+        &Cut::of(ridley),
+        presentation,
+        &modelled_tail_segments(ridley),
+    )
+}
+
+fn absent() -> Vec<Observation> {
+    vec![Observation::quantity("ridley.placed", 0)]
+}
+
+fn observations(cut: &Cut, seen: Presentation, tail: &[Tail]) -> Vec<Observation> {
+    let mut fields = Vec::from([Observation::quantity("ridley.placed", 1)]);
+    let (phase, count, runs, wait) = phase_code(cut.phase);
+    let picture_code = |program| {
+        seen.picture
+            .filter(|picture| picture.program == program)
+            .map(|picture| {
+                (
+                    i64::try_from(picture.figure).unwrap_or(i64::MAX),
+                    picture.runs.unwrap_or(0),
+                )
+            })
+            .unwrap_or_default()
+    };
+    let (figure, figure_runs) = picture_code(PictureProgramKind::Roar);
+    let (takeoff, takeoff_runs) = picture_code(PictureProgramKind::Takeoff);
+    let look = match seen.look {
         None => 0,
         Some(RidleyLook::Rest) => 1,
         Some(RidleyLook::Open) => 2,
@@ -636,15 +747,10 @@ pub(crate) fn observations(ridley: Option<(&CeresRidley, Shows, &[Tail])>) -> Ve
         Some(RidleyLook::TakeOff1) => 4,
         Some(RidleyLook::TakeOff2) => 5,
     };
-    let (routine, baby_runs) = match ridley.baby.routine {
-        BabyRoutine::New => (0, 0),
-        BabyRoutine::Showing(shown) => (
-            match shown.figure() {
-                BabyFigure::Fidget(figure) => figure.into_usize().saturating_add(10),
-                BabyFigure::Glow(figure) => figure.into_usize().saturating_add(20),
-            },
-            shown.runs(),
-        ),
+    let (routine, baby_runs) = match seen.baby_figure {
+        None => (0, 0),
+        Some((BabyFigure::Fidget(index), runs)) => (index.saturating_add(10), runs),
+        Some((BabyFigure::Glow(index), runs)) => (index.saturating_add(20), runs),
     };
     let place = |position: Option<Pair<Px>>| {
         let Some(at) = position else { return -1 };
@@ -659,26 +765,26 @@ pub(crate) fn observations(ridley: Option<(&CeresRidley, Shows, &[Tail])>) -> Ve
             ("ridley.figure", figure),
             ("ridley.figure.runs", i64::from(figure_runs)),
             ("ridley.look", look),
-            ("ridley.tangible", i64::from(seen.tangible)),
-            ("ridley.moving", i64::from(seen.moving)),
-            ("ridley.roaring", i64::from(seen.roaring)),
-            ("ridley.position", place(Some(ridley.position))),
+            ("ridley.tangible", i64::from(seen.flags.tangible)),
+            ("ridley.moving", i64::from(seen.flags.moving)),
+            ("ridley.roaring", i64::from(seen.flags.roaring)),
+            ("ridley.position", place(Some(cut.position))),
             (
                 "ridley.fraction",
-                (i64::from(ridley.fraction.x) << 8) | i64::from(ridley.fraction.y),
+                (i64::from(cut.fraction.x) << 8) | i64::from(cut.fraction.y),
             ),
-            ("ridley.speed.x", i64::from(ridley.speed.x.0)),
-            ("ridley.speed.y", i64::from(ridley.speed.y.0)),
+            ("ridley.speed.x", i64::from(cut.speed.x.0)),
+            ("ridley.speed.y", i64::from(cut.speed.y.0)),
             ("ridley.takeoff.figure", takeoff),
             ("ridley.takeoff.runs", i64::from(takeoff_runs)),
-            ("ridley.hover.runs", i64::from(ridley.hover_runs.get())),
+            ("ridley.hover.runs", i64::from(cut.hover_runs.get())),
             (
                 "ridley.baby.routine",
                 i64::try_from(routine).unwrap_or(i64::MAX),
             ),
             ("ridley.baby.runs", i64::from(baby_runs)),
-            ("ridley.baby.position", place(ridley.baby.position)),
-            ("ridley.tail.curl", i64::from(ridley.curl.get())),
+            ("ridley.baby.position", place(seen.baby_position)),
+            ("ridley.tail.curl", i64::from(cut.curl.get())),
         ]
         .map(|(field, value)| Observation::quantity(field, value)),
     );
@@ -687,7 +793,7 @@ pub(crate) fn observations(ridley: Option<(&CeresRidley, Shows, &[Tail])>) -> Ve
             Observation::quantity(format!("ridley.tail.{segment}"), place(at))
         }),
     );
-    if let Some(tail) = &ridley.flight_tail {
+    if let Some(tail) = &cut.flight_tail {
         observe_flight_tail(&mut fields, tail);
     }
     fields
@@ -730,6 +836,17 @@ fn observe_flight_tail(fields: &mut Vec<Observation>, tail: &FlightTail) {
             }),
         );
     }
+}
+
+pub(crate) fn places(
+    published: &[Pair<Px>; actors::bosses::ridley::tail::flight::TAIL_SEGMENTS],
+) -> impl Iterator<Item = Observation> + '_ {
+    published.iter().enumerate().map(|(index, Pair { x, y })| {
+        Observation::quantity(
+            format!("ridley.tail.place.{index}"),
+            (i64::from(x.0) << 16) | i64::from(y.0),
+        )
+    })
 }
 
 #[cfg(test)]

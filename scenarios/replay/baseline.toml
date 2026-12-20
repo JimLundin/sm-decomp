@@ -1,5 +1,5 @@
 format = 1
-index_sha256 = "22fd8d4869afd60c234797b1756cb52018ee5778289c4188095243e3050789ad"
+index_sha256 = "101fb4aeaf8a47d6ac93f5c67253bc8f336420c775435515f7561ba4de881480"
 
 [[case]]
 id = "movement/D-inherited-cut"
@@ -1301,16 +1301,16 @@ pending_restorations = 1
 id = "enemy-interactions/shaft-actor-picture"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "16c5ac7e284b747cebb7695eb781010297e739e8e59b0e315c77abd226f1fa55"
+observation_sha256 = "82a655ccbe54d421f4c5db37b3094094016087aeabe2d89a6ee52f69f4a5f9dd"
 
 [case.counts]
 cuts = 294
-fields = 8820
-outputs = 306
+fields = 9702
+outputs = 600
 publications = 1
 replies = 0
 null_cuts = 37
-null_fields = 7291
+null_fields = 8168
 restorations = 294
 pending_boundaries = 1
 pending_restorations = 1

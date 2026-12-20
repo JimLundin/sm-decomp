@@ -175,9 +175,9 @@ fn check_reversed_contacts(
 }
 
 impl DoorCase {
-    fn rooms(&self, redirect: Option<&Redirect>) -> Rooms {
+    fn rooms(&self, mut rooms: Rooms, redirect: Option<&Redirect>) -> Rooms {
         let [w, h] = self.size;
-        let (mut rooms, mut source) = super::authored_room(w, h);
+        let mut source = super::authored_room(&rooms, w, h);
         source.conditional.push(world::Conditional {
             condition: world::Condition::EnteredBy(super::ENTRY),
             version: source.default.clone(),
@@ -265,7 +265,7 @@ impl DoorCase {
 
     fn observe(
         &self,
-        rooms: &Rooms,
+        (rooms, program): (&Rooms, &actors::door::DoorProgram),
         live: &passage::Room,
         expected: &Transition,
     ) -> Vec<rooms::doors::Exports> {
@@ -353,7 +353,7 @@ impl DoorCase {
             doorway: Some(arrival),
             ..inputs
         };
-        self.follow((rooms, expected), start, |cut| {
+        self.follow((rooms, program, expected), start, |cut| {
             cut.doors()
                 .clone()
                 .step(cut.scene.clone(), &passage, &rules)
@@ -362,13 +362,13 @@ impl DoorCase {
 
     fn follow(
         &self,
-        (rooms, expected): (&Rooms, &Transition),
+        (rooms, program, expected): (&Rooms, &actors::door::DoorProgram, &Transition),
         start: rooms::doors::Exports,
         step: impl Fn(&rooms::doors::Exports) -> rooms::doors::Exports,
     ) -> Vec<rooms::doors::Exports> {
         let mut cuts = Vec::from([start]);
         let mut built = None;
-        let load = |id| super::load_through(rooms, id).unwrap().id;
+        let load = |id| super::load_through(rooms, program, id).unwrap().id;
         let placing = |cut: &rooms::doors::Exports| {
             matches!(
                 cut.doors(),
@@ -471,15 +471,17 @@ fn replace(cells: &mut tilemap::RoomCells, point: Cell, kind: types::room_cell::
 }
 
 pub(crate) fn run(case: &DoorCase) {
-    let mut rooms = case.rooms(None);
-    let mut live = super::load(&rooms).unwrap();
+    let assets = super::assets();
+    let program = &assets.looks.door_program;
+    let mut rooms = case.rooms(assets.rooms, None);
+    let mut live = super::load(&rooms, program).unwrap();
     case.check_contacts(&rooms, &live, &case.contacts);
     let mut checkpoint = None;
     let mut saved_cuts = None;
     for stage in &case.stage {
         if let Some(redirect) = &stage.redirect {
-            rooms = case.rooms(Some(redirect));
-            live = super::load(&rooms).unwrap();
+            rooms = case.rooms(rooms, Some(redirect));
+            live = super::load(&rooms, program).unwrap();
         }
         if let Some(at) = stage.seal {
             replace(
@@ -492,7 +494,7 @@ pub(crate) fn run(case: &DoorCase) {
             checkpoint = Some(live.checkpoint().unwrap());
         }
         if stage.restore == CheckpointStep::Requested {
-            let mut fresh = super::load(&rooms).unwrap();
+            let mut fresh = super::load(&rooms, program).unwrap();
             case.check_contacts(&rooms, &fresh, &stage.fresh.as_ref().unwrap().contacts);
             assert_ne!(fresh.blocks.cells, live.blocks.cells);
             fresh.restore(checkpoint.as_ref().unwrap()).unwrap();
@@ -512,7 +514,7 @@ pub(crate) fn run(case: &DoorCase) {
         let cuts: Vec<_> = stage
             .transition
             .iter()
-            .map(|expected| case.observe(&rooms, &live, expected))
+            .map(|expected| case.observe((&rooms, program), &live, expected))
             .collect();
         if stage.restore == CheckpointStep::Requested {
             assert_eq!(saved_cuts.as_ref(), Some(&cuts));

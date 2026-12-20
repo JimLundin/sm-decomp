@@ -123,8 +123,17 @@ impl EscapeShaft {
 }
 
 impl station::State {
-    pub(super) fn pad(&self, samus: &mut player::movement::Samus, rules: &Rules) -> PadAndCover {
-        shaft::run_pad(self.pad_and_cover, samus, &rules.ceres)
+    pub(super) fn pad(
+        &self,
+        samus: &mut player::movement::Samus,
+        rules: &Rules,
+        program: &actors::shaft::pad::PadProgram,
+    ) -> PadAndCover {
+        let step = self
+            .pad_and_cover
+            .run(samus.position.y, &rules.ceres, program);
+        samus.position.y = step.her_y;
+        step.pad_and_cover
     }
 }
 

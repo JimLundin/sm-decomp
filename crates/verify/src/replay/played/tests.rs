@@ -189,11 +189,9 @@ fn restore_stopped_station(sources: &super::Sources, row: &str) {
     let carried = run.view().unwrap().state.clone();
     let boxes = movement::enemy_roster(&stopped.wram).unwrap();
     let (doors, _) =
-        ceres_doors::seed_with_roster(&stopped.wram, &boxes, None, &run.played.rules().ceres)
-            .unwrap();
-    run.edit_room(|(state, ..)| {
-        state.station = station::seed(&stopped.wram, doors, carried.station.stage).unwrap();
-    });
+        ceres_doors::seed_with_roster(&stopped.wram, &boxes, None, &run.played).unwrap();
+    let station = station::seed(&stopped.wram, doors, carried.station.stage, &run.played).unwrap();
+    run.edit_room(|(state, ..)| state.station = station);
     assert_eq!(run.view().unwrap().state.station, carried.station);
     let controller = super::seed_controller(&stopped).unwrap();
     assert_eq!(

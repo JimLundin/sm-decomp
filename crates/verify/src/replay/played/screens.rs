@@ -175,7 +175,7 @@ impl Queues {
             .zip(self.ends)
             .zip(now.ends)
             .filter(|((library, _), _)| {
-                library.tag != LIBRARY_TWO.tag || queues == SoundQueues::Discovery
+                library.tag != LIBRARY_TWO.tag || queues == SoundQueues::All
             })
             .flat_map(|((library, before), after)| queue_entries(record, library, before, after));
         let mut added = effects.collect::<Result<Vec<_>, _>>()?;
@@ -187,7 +187,7 @@ impl Queues {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SoundQueues {
     Common,
-    Discovery,
+    All,
 }
 
 fn queue_entries(

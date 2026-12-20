@@ -2,6 +2,7 @@ use actors::shaft::rotation::ShaftRotationMode;
 mod effect_pool;
 mod effects;
 pub(crate) mod indexed;
+pub(super) mod overlay_picture;
 
 use super::Frame;
 #[cfg(test)]
@@ -38,7 +39,7 @@ fn overlay(record: &FrameRecord) -> Result<Overlay, Outcome> {
     let visible = word(record, 0x0f86)? & 0x100 == 0;
     match (word(record, 0x0fa8)?, visible) {
         (0xf7bd, true) => Ok(Overlay::Opening),
-        (0xf7dc, true) if word(record, 0x0f8e)? == 0xf921 => {
+        (0xf7dc, true) => {
             let point = word(record, 0x0fb2)?;
             Ok(Overlay::Rumble {
                 left: word(record, 0x0fae)?,
@@ -367,14 +368,16 @@ fn check_placement(
 
     let native_slots = super::steam::slots(&installed.wram)?;
     assert_eq!(native_slots, (2..13).collect::<Vec<_>>());
-    let vents = super::steam::decode_shaft(&installed.wram)?;
+
     let mut random = RandomSequence {
         number: RandomNumber(word(before, 0x05e5)?),
     };
     let mut placed_random = random;
     let image = Rom::new(std::fs::read(&sources.rom).map_err(|_| data_failure(None, "shaft ROM"))?)
         .map_err(|_| data_failure(None, "shaft ROM"))?;
-    let rooms = &crate::replay::cartridge::from_rom(&image)?.rooms;
+    let assets = crate::replay::cartridge::from_rom(&image)?;
+    let rooms = &assets.rooms;
+    let vents = super::steam::decode_shaft(&installed.wram, &assets.looks.shaft_vents.programs)?;
     let progress = crate::replay::progress::decode(&before.wram)?;
     let view = crate::replay::shaft_entry::observed(before)?.view;
     let unknown = || data_failure(Some(installed.index), "shaft population contents");
@@ -399,6 +402,7 @@ fn check_placement(
                 .outcome(&progress.defeated),
         },
         &colours,
+        &assets.looks.door_program,
     ) else {
         panic!("shaft population unsupported");
     };

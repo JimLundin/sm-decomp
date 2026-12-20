@@ -33,13 +33,24 @@ fn the_pass_keeps_ordinary_travel_and_the_next_turn_reads_the_completed_position
     let rules = tests::rules();
     let turn = turn(&content, &rules);
     let mut ordinary = her.clone();
-    let expected =
-        step_getaway(&mut ordinary, (&inputs, NO_PASS), (&[], &rules.ceres), turn).unwrap();
+    let expected = step_getaway(
+        &mut ordinary,
+        (&inputs, NO_PASS),
+        (&[], &rules.ceres, &content.door_program),
+        turn,
+    )
+    .unwrap();
     let arm = GetawayInputs {
         pass: Some(GetawayPass),
         ..NO_PASS
     };
-    let armed = step_getaway(&mut her, (&inputs, arm), (&[], &rules.ceres), turn).unwrap();
+    let armed = step_getaway(
+        &mut her,
+        (&inputs, arm),
+        (&[], &rules.ceres, &content.door_program),
+        turn,
+    )
+    .unwrap();
     assert_eq!(armed, expected);
     assert_eq!(her.travelled.travels, armed.travelled);
     assert!(armed.travelled[Direction::Right].0 > ZERO);
@@ -49,7 +60,7 @@ fn the_pass_keeps_ordinary_travel_and_the_next_turn_reads_the_completed_position
     let start = step_getaway(
         &mut her,
         (&tests::inputs(button::LEFT), NO_PASS),
-        (&[], &rules.ceres),
+        (&[], &rules.ceres, &content.door_program),
         turn,
     )
     .unwrap();
@@ -70,7 +81,7 @@ fn the_pass_keeps_ordinary_travel_and_the_next_turn_reads_the_completed_position
     step_getaway(
         &mut ordinary,
         (&inputs, adjusted_view),
-        (&[], &rules.ceres),
+        (&[], &rules.ceres, &content.door_program),
         turn,
     )
     .unwrap();
@@ -124,7 +135,7 @@ fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
         step_getaway(
             her,
             (&inputs, NO_PASS),
-            (&[], &rules.ceres),
+            (&[], &rules.ceres, &content.door_program),
             turn(&content, &rules),
         )
         .unwrap()
@@ -141,7 +152,7 @@ fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
     step_getaway(
         &mut her,
         (&at_arm, cue),
-        (&[], &rules.ceres),
+        (&[], &rules.ceres, &content.door_program),
         turn(&content, &rules),
     )
     .unwrap();
@@ -182,7 +193,7 @@ fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
     step_getaway(
         &mut adjusted,
         (&inputs, NO_PASS),
-        (&[], &adjusted_rules.ceres),
+        (&[], &adjusted_rules.ceres, &content.door_program),
         turn(&content, &adjusted_rules),
     )
     .unwrap();
@@ -239,7 +250,7 @@ fn a_missing_recoil_clip_leaves_the_pending_turn_and_its_appearance_intact() {
     let fault = step_getaway(
         &mut her,
         (&inputs, NO_PASS),
-        (&[], &rules.ceres),
+        (&[], &rules.ceres, &content.door_program),
         TurnContent {
             appearance: &appearance,
             ..turn(&content, &rules)
@@ -251,7 +262,7 @@ fn a_missing_recoil_clip_leaves_the_pending_turn_and_its_appearance_intact() {
         step_getaway(
             &mut her,
             (&inputs, NO_PASS),
-            (&[], &rules.ceres),
+            (&[], &rules.ceres, &content.door_program),
             turn(&content, &rules)
         )
         .is_ok()
@@ -268,7 +279,13 @@ fn slowdown_precedes_signed_room_carry_and_the_move_can_reverse() {
     let content = tests::content();
     let rules = tests::rules();
     let turn = turn(&content, &rules);
-    step_getaway(&mut her, (&inputs, NO_PASS), (&[], &rules.ceres), turn).unwrap();
+    step_getaway(
+        &mut her,
+        (&inputs, NO_PASS),
+        (&[], &rules.ceres, &content.door_program),
+        turn,
+    )
+    .unwrap();
     let x_before = her.movement.position.x;
     let mut at_block = her.clone();
     at_block.movement.position.x = fixed(Wrapping(107), 0x8000);
@@ -280,7 +297,7 @@ fn slowdown_precedes_signed_room_carry_and_the_move_can_reverse() {
     let outcome = step_getaway(
         &mut her,
         (&inputs, with_room_carry),
-        (&[], &rules.ceres),
+        (&[], &rules.ceres, &content.door_program),
         turn,
     )
     .unwrap();
@@ -306,7 +323,7 @@ fn slowdown_precedes_signed_room_carry_and_the_move_can_reverse() {
     let output = step_getaway(
         &mut at_block,
         (&blocked, with_room_carry),
-        (&[], &rules.ceres),
+        (&[], &rules.ceres, &content.door_program),
         turn,
     )
     .unwrap();

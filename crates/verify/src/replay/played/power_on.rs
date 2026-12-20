@@ -712,7 +712,7 @@ impl Run {
         let sound_queues = if matches!(after.screen, front_end::Screen::Intro(_))
             && super::intro::delivery::discovery_selected(&record.wram)?
         {
-            screens::SoundQueues::Discovery
+            screens::SoundQueues::All
         } else {
             screens::SoundQueues::Common
         };

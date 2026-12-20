@@ -36,7 +36,7 @@ pub(crate) mod samus;
 mod samus_picture;
 mod screens;
 pub(crate) mod seed;
-mod shaft;
+use super::shaft;
 mod shaft_dust;
 mod shaft_native;
 #[cfg(test)]
@@ -436,15 +436,16 @@ fn admit_room(
             }
         }
         Start::Room(seed) | Start::Fight(seed) => {
-            let (room, (mut state, mut video, cartridge, clock, progress)) =
-                Run::seeded(seed, content)?;
-            let picture = warning::Picture::at_entry(&origin, &content.movement, &mut video)?;
+            let recorded = seed::room(seed, content, &assets.rooms.world)?;
             let played = room_content(
                 content,
                 hud,
                 language,
-                (room.map.1, game::content::OpeningHud::Omit),
+                (recorded.0.map.1, game::content::OpeningHud::Omit),
             )?;
+            let (room, (mut state, mut video, cartridge, clock, progress)) =
+                Run::seeded(seed, content, recorded, &played)?;
+            let picture = warning::Picture::at_entry(&origin, &content.movement, &mut video)?;
             if let Some(through) = room.seeded_inside_contents {
                 state
                     .load_whole_at_seed(
@@ -658,23 +659,24 @@ impl<'a> Run<'a> {
     fn seeded(
         seed: &FrameRecord,
         content: &ordinary::Content,
+        (mut room, mut seeded, progress): (seed::Room, played::passage::Room, Progress),
+        admission: &game::production::RoomAdmission,
     ) -> Result<(seed::Room, game::production::RoomSnapshot), Outcome> {
         let rooms = &content.movement.assets.rooms;
-        let (mut room, mut seeded, progress) = seed::room(seed, content, &rooms.world)?;
         let (map_room, _) = room.map;
         let pending = seed::return_fetch(seed, &rooms.world)?;
         let (ceres_doors, owns_roster) = ceres_doors::seed_with_roster(
             &seed.wram,
             &seeded.enemies,
             pending.as_ref(),
-            &rooms.actors.population_rules(),
+            admission,
         )?;
         if owns_roster {
             seeded.enemies = Vec::new();
             room.inputs.geometry.set_enemies(Vec::new());
         }
         let mut room_video = played::room_video::RoomVideo::default();
-        let station = station::seed(&seed.wram, ceres_doors, room.ceres)?;
+        let station = station::seed(&seed.wram, ceres_doors, room.ceres, admission)?;
         if station.actors.ridley().is_some() {
             ridley_ribs::admit(&mut room_video.video, seed)?;
         }
@@ -1250,6 +1252,16 @@ impl<'a> Run<'a> {
             expected.extend(native);
             actual.extend(model);
         }
+        shaft_native::overlay_picture::compare(
+            frame,
+            (
+                &live.state.station,
+                &self.played.overlay_program,
+                &outputs.station,
+                live.state.arrival.preparing(),
+            ),
+            (expected, actual),
+        )?;
         room_video::compare(live.video, &live.state.station, frame, (expected, actual))?;
         if let Some(scene) = &live.state.blackout {
             super::blackout::observe::live_scene(
@@ -1390,9 +1402,12 @@ impl<'a> Run<'a> {
             ));
         }
         if finished(current) && load.is_none() {
-            Self::actual_station(state, &mut fields);
+            self.actual_station(state, &mut fields)?;
         }
-        fields.extend(shaft::actual(&state.station)?);
+        fields.extend(shaft::actual(
+            &state.station.pad_and_cover,
+            &self.played.pad_program,
+        )?);
         fields.extend(health::parts(&state.health));
         if frame.hud_settled() {
             fields.extend(hud::settled(
@@ -1409,19 +1424,24 @@ impl<'a> Run<'a> {
     fn expected_station(&self, wram: &[u8], fields: &mut Vec<Observation>) -> Result<(), Outcome> {
         fields.extend(ceres_doors::expected(wram)?);
         if !Self::retiring_return(self.view()?.state) {
-            fields.extend(ridley::expected(wram)?);
+            fields.extend(ridley::expected(wram, &self.played.ridley)?);
         }
-        fields.push(steam::state(steam::decode_shaft(wram)?.iter()));
+        fields.push(steam::expected(wram)?);
         Ok(())
     }
 
-    fn actual_station(state: &played::State, fields: &mut Vec<Observation>) {
+    fn actual_station(
+        &self,
+        state: &played::State,
+        fields: &mut Vec<Observation>,
+    ) -> Result<(), Outcome> {
         let station = &state.station;
-        fields.extend(ceres_doors::actual(station));
+        fields.extend(ceres_doors::actual(station, &self.played.door_program)?);
         if !Self::retiring_return(state) {
-            fields.extend(ridley::actual(station));
+            fields.extend(ridley::actual(station, &self.played.ridley));
         }
-        fields.push(steam::station(station));
+        fields.push(steam::station(station, &self.played.vent_content.programs)?);
+        Ok(())
     }
 
     fn retiring_return(state: &played::State) -> bool {
@@ -1509,7 +1529,10 @@ impl<'a> Run<'a> {
                 &previous.wram,
                 &current.wram,
             )?);
-            expected.push(ridley::expected_swish(previous, current)?);
+        }
+        if expected.iter().any(|field| field.field == "ridley.phase") {
+            expected.extend(ridley::expected_sounds(previous, current)?);
+            actual.extend(ridley::sounds(outputs.station.ridley.as_ref()));
         }
         if !Self::retiring_return(live.state) {
             expected.extend(ridley::retreat::expected(current)?);
@@ -1517,7 +1540,6 @@ impl<'a> Run<'a> {
         }
         if live.state.station.actors.warning().is_some() {
             actual.push(contact::actual("ridley.tail.hit", None));
-            actual.push(ridley::swish(None));
         }
         let Some(run) = &outputs.station.ridley else {
             return Ok(());
@@ -1527,7 +1549,6 @@ impl<'a> Run<'a> {
             actual.extend(self.drawing.actual(live.state, effects)?);
         }
         actual.push(contact::actual("ridley.tail.hit", run.hit));
-        actual.push(ridley::swish(run.swish));
         if let Some(places) = &run.tail_places {
             actual.extend(ridley::places(places));
         }
@@ -1554,7 +1575,10 @@ impl<'a> Run<'a> {
         let retiring_return = Self::retiring_return(live.state) && load.is_none();
         if retiring_return && !finished(current) {
             expected.extend(ceres_doors::expected(&current.wram)?);
-            actual.extend(ceres_doors::actual(&live.state.station));
+            actual.extend(ceres_doors::actual(
+                &live.state.station,
+                &self.played.door_program,
+            )?);
         }
         if retiring_return {
             expected.push(ridley::placement(&current.wram)?);
@@ -1609,9 +1633,15 @@ impl<'a> Run<'a> {
         }
         if load.is_none() {
             expected.extend(ceres_doors::expected(&current.wram)?);
-            actual.extend(ceres_doors::actual(&live.state.station));
-            expected.push(steam::state(steam::decode_shaft(&current.wram)?.iter()));
-            actual.push(steam::station(&live.state.station));
+            actual.extend(ceres_doors::actual(
+                &live.state.station,
+                &self.played.door_program,
+            )?);
+            expected.push(steam::expected(&current.wram)?);
+            actual.push(steam::station(
+                &live.state.station,
+                &self.played.vent_content.programs,
+            )?);
         }
         Ok(())
     }

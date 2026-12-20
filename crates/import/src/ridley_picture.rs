@@ -1,3 +1,5 @@
+mod programs;
+
 use crate::figure::{ContactFamily, actor_figure};
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
@@ -6,39 +8,44 @@ use actors::bosses::ridley::baby::BabyLook;
 use actors::bosses::ridley::roar::RidleyLook;
 use data::assets::ridley_picture::Art;
 use data::spritemap::SpriteFigure;
-use enum_map::enum_map;
+use enum_map::{EnumMap, enum_map};
 
 const BANK: u8 = 0xa6;
 const WINGS: u16 = 0xdb02;
 const TIPS: u16 = 0xdcba;
 
+const BODIES: [(RidleyLook, u16, u16); 5] = [
+    (RidleyLook::Rest, 0xe983, 0xe9a5),
+    (RidleyLook::Open, 0xe9c7, 0xea0b),
+    (RidleyLook::Wide, 0xe9e9, 0xea2d),
+    (RidleyLook::TakeOff1, 0xea4f, 0xea93),
+    (RidleyLook::TakeOff2, 0xea71, 0xeab5),
+];
+const BABIES: [(BabyLook, u16); 3] = [
+    (BabyLook::First, 0xbffd),
+    (BabyLook::Second, 0xc018),
+    (BabyLook::Third, 0xc033),
+];
+
 pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
     let read = Reader::new(rom, "Ceres Ridley art");
     let mut contacts = ContactFamily::default();
-    let mut body = |at| extended(read, Place::new(BANK, at), 4, &mut contacts);
-    let bodies = enum_map! {
-        RidleyLook::Rest => body(0xe983)?,
-        RidleyLook::Open => body(0xe9c7)?,
-        RidleyLook::Wide => body(0xe9e9)?,
-        RidleyLook::TakeOff1 => body(0xea4f)?,
-        RidleyLook::TakeOff2 => body(0xea71)?,
-    };
-    let right = enum_map! {
-        RidleyLook::Rest => body(0xe9a5)?,
-        RidleyLook::Open => body(0xea0b)?,
-        RidleyLook::Wide => body(0xea2d)?,
-        RidleyLook::TakeOff1 => body(0xea93)?,
-        RidleyLook::TakeOff2 => body(0xeab5)?,
-    };
+    let mut bodies = EnumMap::from_fn(|_| Vec::new());
+    let mut right = EnumMap::from_fn(|_| Vec::new());
+    for (look, left, other) in BODIES {
+        bodies[look] = extended(read, Place::new(BANK, left), 4, &mut contacts)?;
+        right[look] = extended(read, Place::new(BANK, other), 4, &mut contacts)?;
+    }
     let front = extended(read, Place::new(BANK, 0xead7), 1, &mut contacts)?;
-    let baby = |offset| {
-        let baby = read.record("Ceres Ridley baby");
+    let baby = read.record("Ceres Ridley baby");
+    let mut babies = EnumMap::from_fn(|_| SpriteFigure::EMPTY);
+    for (look, offset) in BABIES {
         let simple = baby.spritemap(Place::new(BANK, offset))?;
         if simple.entries.len() != 5 {
             return Err(baby.refused(Why::Layout));
         }
-        simple.figure().ok_or_else(|| baby.refused(Why::Range))
-    };
+        babies[look] = simple.figure().ok_or_else(|| baby.refused(Why::Range))?;
+    }
     let link = |offset| {
         simple(
             read.record("Ceres Ridley tail links"),
@@ -48,11 +55,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
     };
     let tip = read.record("Ceres Ridley tail tip");
     let ordinary = RidleyArt {
-        babies: enum_map! {
-            BabyLook::First => baby(0xbffd)?,
-            BabyLook::Second => baby(0xc018)?,
-            BabyLook::Third => baby(0xc033)?,
-        },
+        babies,
         wings: WingFigures {
             left: wings(read, 0)?,
             right: wings(read, 1)?,
@@ -81,6 +84,8 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
         body_reactions: contacts.reactions,
     };
     Ok(Art {
+        baby_program: programs::baby(rom)?,
+        pictures: programs::pictures(rom)?,
         ordinary,
         right,
         front,

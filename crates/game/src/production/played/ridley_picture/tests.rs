@@ -122,7 +122,7 @@ fn discarding_the_body_writer_still_spends_ridleys_retained_shake() {
     let mut enabled = Enemies::none(room.quake);
     crate::production::played::tests::set_station_head(
         &mut room.station.actors,
-        actors::population::roster::HeadActor::Ridley(ridley),
+        &actors::population::roster::HeadActor::Ridley(ridley),
     );
     enabled.actors = Some(room.station.actors.clone());
     enabled.ridley = Some(RidleyRun {

@@ -150,6 +150,7 @@ impl Picture {
 
     pub(crate) fn held(
         &self,
+        program: &actors::door::DoorProgram,
         (room, video, clock, progress): (
             &played::State,
             &played::room_video::RoomVideo,
@@ -163,7 +164,7 @@ impl Picture {
             .warning_for_turn()
             .ok_or_else(|| data_failure(None, "held warning state"))?;
         let mut fields = self.produced((room, &video.video, progress), state, None)?;
-        fields.extend(super::ceres_doors::actual(&room.station));
+        fields.extend(super::ceres_doors::actual(&room.station, program)?);
         fields.extend(super::quake::actual(room, None));
         fields.extend(super::frame::actual(clock));
         fields.extend(super::hud::countdown(room.hud.countdown));

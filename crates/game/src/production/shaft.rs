@@ -4,7 +4,6 @@ use actors::population::stage::Stage;
 use actors::shaft::lights::{Lights, LightsInputs};
 use actors::shaft::pad::PadAndCover;
 use data::assets::actors::BeaconColours;
-use player::movement::Samus;
 use render::Palettes;
 use rooms::doors::{Doors, Passage, Phase};
 
@@ -17,16 +16,6 @@ pub const GONE: PadAndCover = PadAndCover {
 pub enum LightsFault {
     Set,
     FadeSteps,
-}
-
-pub fn run_pad(
-    pad_and_cover: PadAndCover,
-    samus: &mut Samus,
-    rules: &actors::population::rules::Rules,
-) -> PadAndCover {
-    let step = pad_and_cover.run(samus.position.y, rules);
-    samus.position.y = step.her_y;
-    step.pad_and_cover
 }
 
 pub(super) fn light_inputs(

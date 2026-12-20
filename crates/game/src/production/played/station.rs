@@ -479,7 +479,9 @@ impl super::State {
         let inputs = TurnInputs {
             ridley: ridley.as_ref(),
             ridley_content: &content.ridley,
-            vent_figures: &content.vent_figures,
+            door_program: &content.door_program,
+            vent_content: &content.vent_content,
+            overlay_program: &content.overlay_program,
             owners: content.ceres_colours.owners,
             warning: warning.as_ref().map(|output| {
                 (

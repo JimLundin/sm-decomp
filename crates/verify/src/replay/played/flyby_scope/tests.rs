@@ -144,8 +144,9 @@ impl Run<'_> {
         let wram = &record.wram;
         let station = station::seed(
             wram,
-            ceres_doors::seed(wram)?,
+            ceres_doors::seed(wram, &self.played.door_program)?,
             self.view()?.state.station.stage,
+            &self.played,
         )?;
         let time = frame::seed(wram)?;
         let shake = quake::seed(wram)?;

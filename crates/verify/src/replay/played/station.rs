@@ -6,6 +6,7 @@ pub(crate) fn seed(
     wram: &[u8],
     doors: Vec<actors::door::CeresDoor>,
     stage: actors::population::stage::Stage,
+    content: &played::Content,
 ) -> Result<played::station::State, Outcome> {
     use actors::population::roster::{HeadActor, RoomActor, StationActor, StationActors};
     let door_slots = if doors.is_empty() {
@@ -17,12 +18,12 @@ pub(crate) fn seed(
             .collect()
     };
     let vent_slots = super::steam::slots(wram)?.into_iter().map(usize::from);
-    let vents = super::steam::decode(wram)?;
-    let ridley = ridley::seed(wram)?;
+    let vents = super::steam::decode(wram, &content.vent_content.programs)?;
+    let ridley = ridley::seed(wram, &content.ridley)?;
     let head = match ridley {
         Some(ridley) => Some(HeadActor::Ridley(ridley)),
-        None if ceres::shaft_overlay(wram)? => Some(HeadActor::Lights),
-        None => None,
+        None => super::shaft_native::overlay_picture::seed(wram, &content.overlay_program)?
+            .map(HeadActor::Overlay),
     };
     let mut rest: Vec<_> = door_slots
         .into_iter()
@@ -47,7 +48,7 @@ pub(crate) fn seed(
     Ok(played::station::State {
         supplementary: actors::SupplementaryActors::empty(),
         actors,
-        pad_and_cover: shaft::pad_and_cover(wram)?,
+        pad_and_cover: shaft::pad_and_cover(wram, &content.pad_program)?,
         escape_shaft: None,
         stage,
     })

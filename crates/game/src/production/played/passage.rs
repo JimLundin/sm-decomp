@@ -429,7 +429,11 @@ impl super::State {
             &turn,
             (here.blocks.screens.kinds, here.entry.view),
             carry,
-            (&content.ceres_colours, self.station.stage),
+            (
+                &content.ceres_colours,
+                &content.door_program,
+                self.station.stage,
+            ),
         )?;
         let version = room_loading::version(&content.rooms.world, ready.arrival.destination)
             .ok_or(Fault::Load(LoadFault::Room(through)))?;
@@ -494,14 +498,18 @@ pub fn load(
         shaft_entry::View,
     ),
     carry: (&Palettes, shared_random::RandomSequence),
-    (ceres_colours, stage): (&actors::population::placing::PopulationColourSets, Stage),
+    (ceres_colours, door_program, stage): (
+        &actors::population::placing::PopulationColourSets,
+        &actors::door::DoorProgram,
+        Stage,
+    ),
 ) -> Result<LoadedRoom, Fault> {
     let station = super::station::progress_at(stage, turn.run);
     let (parts, placing) = turn
         .resolve(
             carry,
             rooms::ceres_setup::haze_colour(station.ridley),
-            |population| answer_population(population, station, ceres_colours),
+            |population| answer_population(population, station, ceres_colours, door_program),
         )
         .map_err(Fault::RoomLoad)?
         .ok_or(Fault::NewGame)?;
