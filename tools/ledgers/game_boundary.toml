@@ -89,7 +89,7 @@ decisions = 4
 decisions = 3
 
 ["crates/game/src/production/played/front_end/cartridge.rs"]
-decisions = 22
+decisions = 20
 
 ["crates/game/src/production/played/front_end/file_select.rs"]
 decisions = 5

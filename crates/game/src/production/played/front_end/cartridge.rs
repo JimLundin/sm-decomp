@@ -182,23 +182,18 @@ fn after_screen(before: &State, after: &State) -> Option<FrameOfWork> {
     let (State::Screens(before), State::Screens(after)) = (before, after) else {
         return None;
     };
-    if before.retiring_options() {
+    if before.retiring_options() || matches!(before.screen, Screen::Options(_)) {
         return crate::production::scene_mode::options_settings(&after.screen)
             .map(FrameOfWork::Options);
     }
-    match (&before.screen, &after.screen) {
-        (Screen::FileSelect(file), next) => {
-            let FileSelectStage::Menu(_) = file.menu.stage else {
-                return None;
-            };
-            let chosen = confirming(next).filter(|_| confirming(&before.screen).is_none());
-            Some(FrameOfWork::FileSelect(FileSelectFrame::Menu(chosen)))
-        }
-        (Screen::Options(_), next) => {
-            crate::production::scene_mode::options_settings(next).map(FrameOfWork::Options)
-        }
-        (Screen::Title(_) | Screen::Intro(_) | Screen::SavedArrival(_), _) => None,
-    }
+    let Screen::FileSelect(file) = &before.screen else {
+        return None;
+    };
+    let FileSelectStage::Menu(_) = file.menu.stage else {
+        return None;
+    };
+    let chosen = confirming(&after.screen).filter(|_| confirming(&before.screen).is_none());
+    Some(FrameOfWork::FileSelect(FileSelectFrame::Menu(chosen)))
 }
 
 pub trait Platform {

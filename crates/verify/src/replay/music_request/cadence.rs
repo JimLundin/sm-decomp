@@ -1,6 +1,6 @@
 use super::{ACTIVE, HOLD, REMAINING, Window, difference, reply, selection, word};
 use crate::replay::{departure::ReceivingCut, played::frame, result::Outcome};
-use flow::modes::{Mode, OpeningEvent};
+use flow::modes::{Admission, FirstWork, HandOn, Mode, OpeningEvent, WorkOpportunity};
 use oracle_record::{Cut, FrameRecord, NmiKind};
 use sound::MusicEffects;
 
@@ -40,6 +40,35 @@ fn effect_due(previous: &FrameRecord, current: &FrameRecord) -> Result<bool, Out
     Ok(word(&current.wram, return_address)? == 0x897d)
 }
 
+const ARRIVAL: OpeningEvent = OpeningEvent::Admitted(HandOn {
+    owner: Mode::Arrival,
+    opportunity: WorkOpportunity {
+        admission: Admission::FollowingCut,
+        first_work: FirstWork::FollowingCut,
+    },
+    entry: (),
+});
+
+fn work(window: Window, records: ReceivingCut<'_>) -> Option<Mode> {
+    let finished = interrupted(records.current).is_none();
+    match window {
+        Window::BootRelease | Window::ExtraTitle => Some(Mode::Title),
+        Window::Menu(Mode::Title) if !uploading(records.current) => Some(Mode::Title),
+        Window::Menu(Mode::FileSelect) if finished => Some(Mode::FileSelect),
+        Window::Menu(Mode::Options)
+            if !effects_underway(records.previous)
+                && (finished || effects_underway(records.current)) =>
+        {
+            Some(Mode::Options)
+        }
+        Window::Intro(permissions) if permissions != scenes::intro::CutPermissions::NONE => {
+            Some(Mode::Intro)
+        }
+        Window::Flight { .. } if finished => Some(Mode::FlightToCeres),
+        Window::Menu(_) | Window::Intro(_) | Window::Flight { .. } | Window::Arrival => None,
+    }
+}
+
 pub(super) fn compare(
     records: ReceivingCut<'_>,
     window: Window,
@@ -52,11 +81,26 @@ pub(super) fn compare(
         cut,
     } = records;
     if matches!(window, Window::Arrival) {
-        return if matches!(events, [Admitted(_)]) {
+        return if events == [ARRIVAL] {
             Ok(())
         } else {
             Err(difference(cut, "music.handoff"))
         };
+    }
+    if matches!(window, Window::BootRelease)
+        && !matches!(
+            events,
+            [
+                Work(Mode::PowerOn),
+                Admitted(HandOn {
+                    owner: Mode::Title,
+                    ..
+                }),
+                ..
+            ]
+        )
+    {
+        return Err(difference(cut, "music.handoff"));
     }
     let before = &previous.wram;
     let now = &current.wram;
@@ -109,12 +153,12 @@ pub(super) fn compare(
             return Err(difference(cut, "music.effects"));
         }
     }
-    if let Some(event) = events.next()
-        && (!matches!(event, Work(_))
-            || events.any(|event| {
-                !matches!(event, OpeningEvent::Sample(..) | OpeningEvent::Offer { .. })
-            }))
+    if let Some(owner) = work(window, records)
+        && events.next() != Some(&Work(owner))
     {
+        return Err(difference(cut, "music.work"));
+    }
+    if events.any(|event| !matches!(event, OpeningEvent::Sample(..) | OpeningEvent::Offer { .. })) {
         return Err(difference(cut, "music.order"));
     }
     Ok(())
