@@ -217,3 +217,21 @@ paths = [
     "tools/src/sm_tools/ci/core/engine_size.py",
     "tools/src/sm_tools/shell/decoding.py",
 ]
+
+[[check]]
+name = "replay-variations"
+command = ["uv", "run", "-q", "--locked", "--project", "tools", "python", "-m", "pytest", "-q", "prototype/trick-recording/variation"]
+tools = ["PYTHON"]
+paths = [
+    "prototype/trick-recording",
+    "scenarios/replay/authoring",
+    "scenarios/locks/lsnes.toml",
+    "tools/src/sm_tools/oracle",
+    "tools/src/sm_tools/core",
+    "tools/src/sm_tools/ci/core/replay_data.py",
+    "tools/src/sm_tools/ci/shell/replay_data.py",
+    "tools/src/sm_tools/repository/core/data.py",
+    "tools/src/sm_tools/shell",
+    "tools/pyproject.toml",
+    "tools/uv.lock",
+]

@@ -1,7 +1,9 @@
+from dataclasses import replace
 from typing import Final
 lazy from pathlib import Path
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.result import Err, Ok
 
 from sm_tools.oracle.core.relock import (
     COUNTER_WORD,
@@ -9,10 +11,13 @@ from sm_tools.oracle.core.relock import (
     ROOM_WORD,
     WRAM,
     Cut,
+    IndexedSeed,
     TableSeed,
     Verdict,
+    indexed_seeds,
     plan_order,
     rung_for,
+    window_order,
 )
 from sm_tools.oracle.shell.relock import Relock
 
@@ -146,3 +151,31 @@ def test_a_table_without_a_frame_counter_takes_the_captures(
     assert "frame counter 7839, table 7838" in late
     on_time = check(tmp_path, record(counter=7838), WITHOUT_COUNTER)
     assert outcome(on_time) == (True, True)
+
+
+def test_seed_identity_includes_the_capture_and_index() -> None:
+    first = IndexedSeed(capture="b", index=2, seed=WITH_COUNTER)
+    other = IndexedSeed(capture="a", index=2, seed=WITHOUT_COUNTER)
+    last = replace(other, capture="b", index=1)
+    result = indexed_seeds((first, other, last))
+    assert isinstance(result, Ok)
+    assert tuple(result.value) == ("a", "b")
+    assert tuple(result.value["b"].items()) == (
+        (2, WITH_COUNTER),
+        (1, WITHOUT_COUNTER),
+    )
+    repeated = indexed_seeds((
+        first,
+        other,
+        replace(first, seed=WITHOUT_COUNTER),
+    ))
+    assert isinstance(repeated, Err)
+    assert str(repeated.error) == "capture b: seed 2 given twice"
+
+
+def test_longest_replay_runs_first_and_preserves_each_windows_order() -> None:
+    short = replace(CUT, rung=8000, frame=9000)
+    late = replace(CUT, index=2, frame=8600)
+    longest, shorter = window_order((short, late, CUT))
+    assert tuple(longest.cuts) == (late, CUT)
+    assert tuple(shorter.cuts) == (short,)
