@@ -133,7 +133,7 @@ Compared, per cut:
   owner still carries the result at 271 (758). At 308 the native interval contains one
   advance, while the opening frame owner commits two from the two finished work opportunities.
   Both reach 20588. One more draw at 309 reaches 37677. Unfinished cuts mask the number.
-  The wait at 316–353 precedes its native draw because music service is busy. T1 owns native
+  The wait at 316 to 353 precedes its native draw because music service is busy. T1 owns native
   timing within unfinished work (MODEL decision 35);
 - `countdown` (`$1F53`), at the cuts 361 to 391, where the stage after the frame is
   `TitleScreen` or `Leaving`;

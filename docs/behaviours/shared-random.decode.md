@@ -7,7 +7,7 @@ outside confined exports.
 
 | Entry | Shared sequence evidence |
 | --- | --- |
-| PowerOnRandomReset | [Bank 80](https://patrickjohnston.org/bank/80#f8482) `$80:8515–853A` enables NMI, clears the audio ports, and waits from `$80:8523`. `$80:8534–8537` assigns `$0061` to `$7E:05E5` when the wait ends. The mapping check and file inspection then run at `$80:855F` and `$80:8564`. [Bank 82](https://patrickjohnston.org/bank/82#f893D) `$82:894F` enters the shared draw on the first main pass before the dispatch at `$82:896B`. |
+| PowerOnRandomReset | [Bank 80](https://patrickjohnston.org/bank/80#f8482) `$80:8515 to 853A` enables NMI, clears the audio ports, and waits from `$80:8523`. `$80:8534 to 8537` assigns `$0061` to `$7E:05E5` when the wait ends. The mapping check and file inspection then run at `$80:855F` and `$80:8564`. [Bank 82](https://patrickjohnston.org/bank/82#f893D) `$82:894F` enters the shared draw on the first main pass before the dispatch at `$82:896B`. |
 | AdvanceRandom | $80:8111 reads and replaces the current sequence number. The ordinary gameplay dispatch at $82:894F and the draw sites at $A0:B8F7 and $A6:B324 enter that same update on the same word. These sites establish that completed draws share one sequence. |
 
 The arithmetic inside the draw comes from the sequence update. The observations at its callers establish sharing across callers. A consumer reading the current number does not perform another draw.
@@ -95,7 +95,7 @@ at the same cuts and numbers. It changed the visible skip progression later.
 | --- | --- | --- |
 | Native wait preceding the initialization | `any-power-on:253..261` | The upload's final packet is in 253, an overrun. The finished count is cleared at 256; the random word is still 0 throughout. The post-enable wait begins in interval 258. It waits out that display frame and three more, through the cut at 261. |
 | R-power-on-reset | `any-power-on:261→262` | Consecutive overruns with count 0, screen blank, game state 0. The wait clears, the reset writes the full word once, and the cartridge mapping check is under way by the return at 262. Number 0 → 97. |
-| R-power-on-checks | `any-power-on:262..270` | Checkpoints 262–267 are the cartridge diagnostic; the file inspection is in progress by 268 and through 270. All nine cuts hold 97, count 0 and game state 0. |
+| R-power-on-checks | `any-power-on:262..270` | Checkpoints 262 to 267 are the cartridge diagnostic; the file inspection is in progress by 268 and through 270. All nine cuts hold 97, count 0 and game state 0. |
 | R-power-on-first-draw | `any-power-on:270→271` | Main-loop entry and one completed draw precede first title dispatch. Number 97 → 758; count 0 → 1; game state 0 → 1. |
 | R-power-on-title-load-draw | `any-power-on:271→272` | The next draw finishes as title loading starts; the work has not finished at this cut. Number 758 → 4063 and count stays 1. |
 | R-power-on-title-load-completes | `any-power-on:273..308` | Number 4063 holds until 307. Cut 308 finishes two work frames and contains one draw, 4063 → 20588. |
@@ -111,7 +111,7 @@ production initialization opportunity. The earlier write is the
 
 Compare the complete little-endian word at `$7E:05E5` against played
 `front-end.random` at 271, 308, 309 and following requested returns.
-The native advance in unfinished 272 is visible in raw records 272–307.
+The native advance in unfinished 272 is visible in raw records 272 to 307.
 The opening frame owner carries 758 through those cuts, which the semantic
 comparison excludes, and commits two numeric advances at 308 from its two
 finished work opportunities, 758 → 4063 → 20588. This matches the native
