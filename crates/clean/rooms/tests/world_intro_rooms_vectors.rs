@@ -11,12 +11,6 @@ use types::{Buttons, Flip, Look, Pair, Picture, Position, Px, button, fixed};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct File {
-    vector: Vec<Vector>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
     source: String,
@@ -241,15 +235,13 @@ fn run_placement(vector: &Vector) {
 }
 
 fn vectors() -> Vec<Vector> {
-    let text = vector_file::read("world-intro-rooms").unwrap();
-    toml::from_str::<File>(&text).unwrap().vector
+    vector_file::load_vectors("world-intro-rooms").expect("the vector file reads")
 }
 
 #[test]
 fn every_vector_passes() {
     let vectors = vectors();
-    assert!(!vectors.is_empty());
-    for vector in &vectors {
+    vector_file::for_each_case(&vectors, |vector| {
         assert!(
             ["constructed", "oracle"].contains(&vector.source.as_str()),
             "{}: unknown source {}",
@@ -262,9 +254,9 @@ fn every_vector_passes() {
         match name.as_str() {
             "ShowIntroRoom" => run_room(vector),
             "PlaceSamusInIntroRoom" => run_placement(vector),
-            other => panic!("unknown entry {other}"),
+            other => panic!("{}: unknown entry {other}", vector.id),
         }
-    }
+    });
 }
 
 #[test]

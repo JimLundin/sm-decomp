@@ -48,12 +48,6 @@ use types::{
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct File {
-    vector: Vec<Vector>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
     source: String,
@@ -1890,33 +1884,19 @@ fn vector_content<'c>(vector: &Vector, content: &'c LoaderContent) -> Cow<'c, Lo
 }
 
 fn vectors() -> Vec<Vector> {
-    let text = vector_file::read("world-room-loader").expect("the vector file");
-    toml::from_str::<File>(&text)
-        .expect("a vector file the test knows every key of")
-        .vector
+    vector_file::load_vectors("world-room-loader").expect("the vector file reads")
 }
 
 #[test]
 fn every_vector_passes() {
-    let vectors = vectors();
-    assert!(!vectors.is_empty());
     let content = content();
-    let mut failures = Vec::new();
-    for vector in &vectors {
-        assert!(
-            ["constructed", "recorded"].contains(&vector.source.as_str()),
-            "{}",
-            vector.id
-        );
+    vector_file::check_cases(vectors().iter().map(|vector| {
+        vector_file::check_source(&vector.id, &vector.source);
         assert!(!vector.entries.is_empty(), "{}", vector.id);
         let content = vector_content(vector, &content);
         let outcome = run(vector, &content);
-        let found = differences(vector, &outcome, &content);
-        if !found.is_empty() {
-            failures.push(format!("{}: {found:?}", vector.id));
-        }
-    }
-    assert!(failures.is_empty(), "{failures:#?}");
+        vector_file::case_result(&vector.id, &differences(vector, &outcome, &content))
+    }));
 }
 
 #[test]

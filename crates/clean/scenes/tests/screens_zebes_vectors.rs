@@ -506,7 +506,7 @@ fn published_pictures_follow_compositing_order() {
 }
 
 fn load() -> VectorFile {
-    toml::from_str(&vector_file::read("screens-zebes").unwrap()).expect("the vector file parses")
+    vector_file::load("screens-zebes").expect("the vector file reads")
 }
 
 fn run(sample: &SampleScene, vector: &Vector) {
@@ -548,15 +548,10 @@ fn run(sample: &SampleScene, vector: &Vector) {
 #[test]
 fn every_vector_passes() {
     let file = load();
-    assert!(!file.vector.is_empty());
-    for vector in &file.vector {
-        assert!(
-            ["recorded", "constructed"].contains(&vector.source.as_str()),
-            "{}: source",
-            vector.id
-        );
+    vector_file::for_each_case(&file.vector, |vector| {
+        vector_file::check_source(&vector.id, &vector.source);
         run(&file.scene, vector);
-    }
+    });
 }
 
 fn fly(subtitles: SubtitleChoice, rules: Rules) -> (Vec<String>, Vec<ZebesReport>) {

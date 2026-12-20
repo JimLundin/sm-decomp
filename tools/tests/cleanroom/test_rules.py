@@ -258,6 +258,36 @@ def test_a_crate_reads_the_spec_and_vectors_of_each_domain_it_holds(
     assert refused(tags(demo, other), "vector-read")
 
 
+@pytest.mark.parametrize("loader", FrozenList(("read", "load", "load_vectors")))
+def test_vector_helpers_keep_domain_checks_on_nested_reads(
+    demo: Path, loader: str
+) -> None:
+    target = demo / "crates/clean/demo/tests/vectors.rs"
+
+    def reads(argument: str) -> OrderedSequence[str]:
+        call = f"vector_file::{loader}({argument})"
+        _ = target.write_text(
+            f"fn check() {{ vector_file::check_cases({call}); }}",
+            encoding="utf-8",
+        )
+        return tags(demo)
+
+    assert not reads('"demo"')
+    for argument in ('"another"', '"../demo"', "domain"):
+        assert refused(reads(argument), "vector-read")
+
+
+def test_a_vector_helper_cannot_disguise_a_reader_alias(demo: Path) -> None:
+    target = demo / "crates/clean/demo/tests/vectors.rs"
+    for statement in (
+        "use vector_file::load as check_cases;",
+        "use vector_file::load_vectors;",
+        "vector_file::check_cases_extra();",
+    ):
+        _ = target.write_text(statement, encoding="utf-8")
+        assert refused(tags(demo), "vector-read")
+
+
 def cleanroom(*args: str) -> tuple[str, bool]:
     ran = output(executable, "-c", CLEANROOM, *args, cwd=ROOT)
     return ran.stdout.decode(), bool(ran.returncode)

@@ -311,10 +311,7 @@ impl RoomShape {
 }
 
 fn vectors() -> VectorFile {
-    match toml::from_str::<VectorFile>(&vector_file::read("world-camera").unwrap()) {
-        Ok(file) => file,
-        Err(e) => panic!("the vector file doesn't read: {e}"),
-    }
+    vector_file::load("world-camera").expect("the vector file reads")
 }
 
 fn show(p: Pair<Fixed>) -> String {
@@ -338,7 +335,7 @@ fn run(v: Vector) -> (String, Result<(), String>) {
     } = v;
     assert!(
         matches!(source, Source::Constructed),
-        "full frames are constructed"
+        "{id}: full frames are constructed"
     );
     let room = room.room();
     let frame = Frame {
@@ -407,11 +404,16 @@ fn run_distance(v: DistanceVector) -> (String, Result<(), String>) {
         Source::Recorded => {
             assert!(
                 v.row.is_some() && v.frame.is_some(),
-                "recorded observation identified"
+                "{}: recorded observation identified",
+                v.id
             );
         }
         Source::Constructed => {
-            assert!(v.row.is_none() && v.frame.is_none(), "constructed receipt");
+            assert!(
+                v.row.is_none() && v.frame.is_none(),
+                "{}: constructed receipt",
+                v.id
+            );
         }
     }
     let zero = fixed(num::Wrapping(0), 0);
@@ -478,7 +480,8 @@ fn run_distance(v: DistanceVector) -> (String, Result<(), String>) {
 fn run_lead(v: LeadVector) -> (String, Result<(), String>) {
     assert!(
         matches!(v.source, Source::Constructed),
-        "lead cases are constructed"
+        "{}: lead cases are constructed",
+        v.id
     );
     let zero = fixed(num::Wrapping(0), 0);
     let origin = Pair { x: zero, y: zero };
@@ -506,24 +509,14 @@ fn run_lead(v: LeadVector) -> (String, Result<(), String>) {
 #[test]
 fn every_vector_passes() {
     let file = vectors();
-    let results: Vec<_> = file
+    let results = file
         .vector
         .into_iter()
         .map(run)
         .chain(file.distance_vector.into_iter().map(run_distance))
-        .chain(file.lead_vector.into_iter().map(run_lead))
-        .collect();
-    assert!(!results.is_empty(), "the file holds vectors");
-    let failures: Vec<String> = results
-        .iter()
-        .filter_map(|(id, r)| r.as_ref().err().map(|e| format!("{id}: {e}")))
-        .collect();
-    assert!(
-        failures.is_empty(),
-        "{} of {} vectors fail:\n{}",
-        failures.len(),
-        results.len(),
-        failures.join("\n")
+        .chain(file.lead_vector.into_iter().map(run_lead));
+    vector_file::check_cases(
+        results.map(|(id, result)| result.map_err(|error| format!("{id}: {error}"))),
     );
 }
 

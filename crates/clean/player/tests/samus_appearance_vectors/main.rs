@@ -820,8 +820,7 @@ impl Library {
 }
 
 fn read_file() -> (VectorFile, Library) {
-    let file: VectorFile = toml::from_str(&vector_file::read("samus-appearance").unwrap())
-        .expect("expected the vector file to read");
+    let file: VectorFile = vector_file::load("samus-appearance").expect("the vector file reads");
     let clips = file
         .clips
         .iter()
@@ -942,7 +941,7 @@ fn asked(outputs: &FrameOutputs) -> Vec<Sound> {
         .collect()
 }
 
-fn run(vector: &Vector, library: &Library) -> Option<String> {
+fn run(vector: &Vector, library: &Library) -> Result<(), String> {
     let given = &vector.inputs;
     assert!(
         given.prepared == Preparation::Waiting,
@@ -978,9 +977,9 @@ fn run(vector: &Vector, library: &Library) -> Option<String> {
         after.cannon.may_follow(),
     );
     if expected == actual {
-        return None;
+        return Ok(());
     }
-    Some(format!(
+    Err(format!(
         "{} ({}):\n  expected {expected:?}\n  actual   {actual:?}",
         vector.id, vector.source
     ))
@@ -989,22 +988,8 @@ fn run(vector: &Vector, library: &Library) -> Option<String> {
 #[test]
 fn every_vector_passes() {
     let (file, library) = read_file();
-    let failures: Vec<String> = file
-        .vector
-        .iter()
-        .filter_map(|vector| run(vector, &library))
-        .collect();
-    assert!(
-        failures.is_empty(),
-        "expected every vector to pass; {} of {} fail:\n{}",
-        failures.len(),
-        file.vector.len(),
-        failures.join("\n")
-    );
-    report(format_args!(
-        "{} animation vectors passed",
-        file.vector.len()
-    ));
+    let count = vector_file::check_cases(file.vector.iter().map(|vector| run(vector, &library)));
+    report(format_args!("{count} animation vectors passed"));
 }
 
 #[test]
@@ -1117,18 +1102,15 @@ fn run_opportunity(vector: &OpportunityVector, library: &Library) {
 #[test]
 fn every_sound_opportunity_passes() {
     let (file, library) = read_file();
-    for vector in &file.opportunity {
+    let count = vector_file::for_each_case(&file.opportunity, |vector| {
         assert!(
             vector.after.sounds.is_empty(),
             "{}: expected the sounds under `expected`",
             vector.id
         );
         run_opportunity(vector, &library);
-    }
-    report(format_args!(
-        "{} sound-opportunity vectors passed",
-        file.opportunity.len()
-    ));
+    });
+    report(format_args!("{count} sound-opportunity vectors passed"));
 }
 
 const fn frame_part(name: PartName) -> FramePart {
@@ -1221,11 +1203,6 @@ fn her_state_at_initialization_is_the_files() {
 #[test]
 fn every_combined_frame_passes() {
     let (file, library) = read_file();
-    for work in &file.appearance_work {
-        run_work(work, &library);
-    }
-    report(format_args!(
-        "{} combined frames passed",
-        file.appearance_work.len()
-    ));
+    let count = vector_file::for_each_case(&file.appearance_work, |work| run_work(work, &library));
+    report(format_args!("{count} combined frames passed"));
 }

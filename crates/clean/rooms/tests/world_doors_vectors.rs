@@ -1012,7 +1012,7 @@ fn differences(vector: &Vector, doors_before: &Doors, stepped: &Stepped) -> Vec<
 }
 
 fn vector_file() -> VectorFile {
-    toml::from_str(&vector_file::read("world-doors").unwrap()).expect("the vector file reads")
+    vector_file::load("world-doors").expect("the vector file reads")
 }
 
 fn vectors() -> Vec<Vector> {
@@ -1021,11 +1021,9 @@ fn vectors() -> Vec<Vector> {
 
 #[test]
 fn every_vector_passes() {
-    let vectors = vectors();
     let mut ids = BTreeSet::new();
     let mut carried = BTreeMap::new();
-    let mut failures = Vec::new();
-    for vector in &vectors {
+    vector_file::check_cases(vectors().iter().map(|vector| {
         assert!(
             ids.insert(vector.id.clone()),
             "a repeated id: {}",
@@ -1034,20 +1032,11 @@ fn every_vector_passes() {
         let start = continued_start(vector, &mut carried);
         let doors_before = start.0.clone();
         let stepped = vector.step(start);
-        failures.extend(
-            differences(vector, &doors_before, &stepped)
-                .into_iter()
-                .map(|difference| format!("{}: {difference}", vector.id)),
-        );
+        let result =
+            vector_file::case_result(&vector.id, &differences(vector, &doors_before, &stepped));
         carried.insert(vector.id.clone(), stepped.carried());
-    }
-    assert!(
-        failures.is_empty(),
-        "{} of {} vectors' fields differ:\n{}",
-        failures.len(),
-        vectors.len(),
-        failures.join("\n")
-    );
+        result
+    }));
 }
 
 fn continued_start(
@@ -1313,9 +1302,8 @@ fn contents_differences(step: &ContentsStep, exports: &Exports) -> Vec<String> {
 fn every_contents_step_offers_each_opportunity_once() {
     let steps = vector_file().contents_step;
     let mut previous = None;
-    let mut failures = Vec::new();
-    for step in &steps {
-        let doors = step.start(previous);
+    vector_file::check_cases(steps.iter().map(|step| {
+        let doors = step.start(previous.take());
         assert_eq!(
             held_contents(&doors),
             Some(step.before),
@@ -1327,20 +1315,10 @@ fn every_contents_step_offers_each_opportunity_once() {
         let mut input = inputs(&record, &play, [ColourGroup::Other; PALETTE_SLOTS]);
         input.contents = step.observed;
         let exports = doors.step(contents_scene(), &input, &Rules::default());
-        failures.extend(
-            contents_differences(step, &exports)
-                .into_iter()
-                .map(|difference| format!("{}: {difference}", step.id)),
-        );
+        let result = vector_file::case_result(&step.id, &contents_differences(step, &exports));
         previous = Some(exports.into_parts().0);
-    }
-    assert!(
-        failures.is_empty(),
-        "{} of {} contents steps differ:\n{}",
-        failures.len(),
-        steps.len(),
-        failures.join("\n")
-    );
+        result
+    }));
 }
 
 #[test]

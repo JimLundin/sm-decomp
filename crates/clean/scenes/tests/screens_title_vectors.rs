@@ -13,12 +13,6 @@ use scenes::title::{
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct VectorFile {
-    vector: Vec<Vector>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
     source: String,
@@ -64,9 +58,7 @@ struct After {
 }
 
 fn vectors() -> Vec<Vector> {
-    toml::from_str::<VectorFile>(&vector_file::read("screens-title").unwrap())
-        .unwrap()
-        .vector
+    vector_file::load_vectors("screens-title").expect("the vector file reads")
 }
 
 fn rules(overrides: &RuleOverrides) -> Rules {
@@ -290,28 +282,8 @@ fn leaving_snapshots_keep_their_numeric_count() {
 
 #[test]
 fn every_vector_passes() {
-    let vectors = vectors();
-    assert!(!vectors.is_empty());
-    let failures: Vec<String> = vectors
-        .iter()
-        .filter_map(|vector| {
-            assert!(
-                ["recorded", "constructed"].contains(&vector.source.as_str()),
-                "{}: unknown source {}",
-                vector.id,
-                vector.source
-            );
-            let found = mismatches(vector);
-            if found.is_empty() {
-                None
-            } else {
-                Some(format!("{}: {}", vector.id, found.join("; ")))
-            }
-        })
-        .collect();
-    assert!(
-        failures.is_empty(),
-        "failing vectors:\n{}",
-        failures.join("\n")
-    );
+    vector_file::check_cases(vectors().iter().map(|vector| {
+        vector_file::check_source(&vector.id, &vector.source);
+        vector_file::case_result(&vector.id, &mismatches(vector))
+    }));
 }

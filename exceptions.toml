@@ -41,6 +41,11 @@ rule = "clippy::needless_pass_by_value"
 reason = "each field's value is built for its one comparison"
 
 [[exception]]
+path = "crates/vector_file/src/lib.rs"
+rule = "clippy::missing_panics_doc"
+reason = "These test helpers fail the current vector test on an empty suite, mismatched case or unknown source"
+
+[[exception]]
 path = "tools/tests/data/cleanroom/rule_fixtures/**/*.rs"
 rule = "clippy::arithmetic_side_effects"
 reason = "the clean-room rules tests read these sources as data, including the lint attributes they check"

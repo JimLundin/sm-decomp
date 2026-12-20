@@ -25,12 +25,6 @@ use types::{ControllerButton, Set, set_of};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct VectorFile {
-    vector: Vec<Vector>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
     program: Program,
@@ -522,23 +516,30 @@ fn run_control(program: Program, state: TimelineState, work: &WorkEnd) -> Timeli
 
 #[test]
 fn every_vector_passes() {
-    let raw = vector_file::read("screens-timeline").unwrap();
-    let vectors: VectorFile = toml::from_str(&raw).unwrap();
+    let vectors: Vec<Vector> =
+        vector_file::load_vectors("screens-timeline").expect("the vector file reads");
     let mut completed = BTreeMap::<String, Fixture>::new();
-    for vector in vectors.vector {
+    vector_file::for_each_case(vectors, |vector| {
         let mut fixture = resumed(&vector, &completed);
         vector.check(fixture, &vector.before, &[]);
         let offered = opportunities(&vector, &mut fixture);
         vector.check(fixture, &vector.after, &offered);
-        assert!(completed.insert(vector.id, fixture).is_none());
-    }
+        let id = vector.id;
+        assert!(
+            completed.insert(id.clone(), fixture).is_none(),
+            "{id}: a repeated id"
+        );
+    });
 }
 
 fn resumed(vector: &Vector, completed: &BTreeMap<String, Fixture>) -> Fixture {
     let Some(prior) = &vector.continues else {
         return Fixture::from_sample(vector);
     };
-    *completed.get(prior).expect("an earlier vector to resume")
+    let Some(fixture) = completed.get(prior) else {
+        panic!("{}: {prior} has not run", vector.id);
+    };
+    *fixture
 }
 
 fn opportunities(vector: &Vector, fixture: &mut Fixture) -> Vec<MusicRequest> {

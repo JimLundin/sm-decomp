@@ -28,12 +28,6 @@ use types::program::{At, Cursor, Frames, Program, Step, StepIndex};
 use types::{Fixed, Pair, fixed};
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct VectorFile {
-    vector: Vec<Vector>,
-}
-
-#[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "lowercase")]
 enum Source {
     Recorded,
@@ -697,9 +691,7 @@ fn scene(row: Option<&SceneRow>) -> Scene {
 }
 
 fn vectors() -> Vec<Vector> {
-    toml::from_str::<VectorFile>(&vector_file::read("screens-flight").unwrap())
-        .expect("the vector file reads in its format")
-        .vector
+    vector_file::load_vectors("screens-flight").expect("the vector file reads")
 }
 
 fn waiting<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<MusicWaiting>, D::Error> {
@@ -1044,17 +1036,11 @@ fn point_source(write: &render::sprite::SpritePlacedPiece) -> (u16, usize, usize
 
 #[test]
 fn every_vector_passes() {
-    let vectors = vectors();
-    assert!(!vectors.is_empty(), "the vector file holds vectors");
-    let failures: Vec<String> = vectors
-        .iter()
-        .flat_map(|vector| {
-            run(vector)
-                .into_iter()
-                .map(move |difference| format!("{}: {difference}", vector.id))
-        })
-        .collect();
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    vector_file::check_cases(
+        vectors()
+            .iter()
+            .map(|vector| vector_file::case_result(&vector.id, &run(vector))),
+    );
 }
 
 fn check_picture(report: &FlightReport, view: FlightView, origin: Pair<i16>, blanking: ScreenRow) {

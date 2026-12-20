@@ -29,3 +29,50 @@ fn an_unread_file_names_its_path() {
         "{error}"
     );
 }
+
+#[test]
+fn checks_each_case_once_and_in_order() {
+    let ids = ["first", "second", "third"];
+    let mut checked = Vec::new();
+    let count = super::check_cases(ids.into_iter().map(|id| {
+        checked.push(id);
+        super::case_result(id, &[])
+    }));
+    assert_eq!(count, 3);
+    assert_eq!(checked, ids);
+}
+
+#[test]
+fn groups_all_mismatches_by_case_and_counts_failed_cases() {
+    let cases = [
+        super::case_result(
+            "first",
+            &["position differs".into(), "frame differs".into()],
+        ),
+        super::case_result("second", &[]),
+        super::case_result("third", &["time differs".into()]),
+    ];
+    let panic = std::panic::catch_unwind(|| super::check_cases(cases)).unwrap_err();
+    let message = panic.downcast_ref::<String>().unwrap();
+    assert_eq!(
+        message,
+        "2 of 3 cases failed:\nfirst:\nposition differs\nframe differs\nthird:\ntime differs"
+    );
+}
+
+#[test]
+#[should_panic(expected = "the file holds no cases")]
+fn an_empty_run_fails() {
+    super::check_cases([]);
+}
+
+#[test]
+fn a_vector_list_has_only_the_vector_field() {
+    let text = "vector = ['case']";
+    let file = toml::from_str::<super::VectorList<String>>(text).unwrap();
+    assert_eq!(file.vector, ["case"]);
+
+    let extra_field = "vector = ['case']\nadditional = []";
+    assert!(toml::from_str::<super::VectorList<String>>(extra_field).is_err());
+    assert!(toml::from_str::<super::VectorList<String>>("").is_err());
+}

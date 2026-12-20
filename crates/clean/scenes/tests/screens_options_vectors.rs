@@ -128,8 +128,7 @@ struct Before {
 }
 
 fn vectors() -> VectorFile {
-    toml::from_str::<VectorFile>(&vector_file::read("screens-options").unwrap())
-        .expect("the vector file parses")
+    vector_file::load("screens-options").expect("the vector file reads")
 }
 
 fn level(number: u8) -> Level {
@@ -536,8 +535,7 @@ fn compare_state(state: OptionsState, after: &After, d: &mut Vec<String>) {
 #[test]
 fn the_options_load_work_cuts_report_the_reached_end() {
     let work = vectors().work_cut_vector;
-    assert!(!work.is_empty());
-    for vector in work {
+    vector_file::for_each_case(work, |vector| {
         let mut state = before_state(&vector.before);
         for cut in vector.cuts {
             let report = match cut.load_work_end {
@@ -549,28 +547,15 @@ fn the_options_load_work_cuts_report_the_reached_end() {
             compare_state(state, &cut.expect, &mut differences);
             assert!(differences.is_empty(), "{}: {differences:?}", vector.id);
         }
-    }
+    });
 }
 
 #[test]
 fn every_vector_passes() {
-    let vectors = vectors().vector;
-    assert!(!vectors.is_empty(), "the file holds vectors");
-    let mut failures = Vec::new();
-    for vector in &vectors {
-        assert!(
-            ["recorded", "constructed"].contains(&vector.source.as_str()),
-            "{}: unknown source {}",
-            vector.id,
-            vector.source
-        );
-        failures.extend(
-            differences(vector)
-                .into_iter()
-                .map(|difference| format!("{}: {difference}", vector.id)),
-        );
-    }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    vector_file::check_cases(vectors().vector.iter().map(|vector| {
+        vector_file::check_source(&vector.id, &vector.source);
+        vector_file::case_result(&vector.id, &differences(vector))
+    }));
 }
 
 #[test]

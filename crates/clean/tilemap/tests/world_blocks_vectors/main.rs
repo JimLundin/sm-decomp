@@ -577,8 +577,7 @@ impl<'de> Deserialize<'de> for ByBody {
 }
 
 fn parse() -> VectorFile {
-    let file: VectorFile = toml::from_str(&vector_file::read("world-blocks").unwrap())
-        .expect("the vector file reads as the format its header gives");
+    let file: VectorFile = vector_file::load("world-blocks").expect("the vector file reads");
     let mut ids = BTreeSet::new();
     for vector in &file.vector {
         let id = vector.id();
@@ -2066,22 +2065,12 @@ fn check_look_rejection(file: &VectorFile, row: &LookRejectionRow) {
 fn every_vector_passes() {
     let file = parse();
     let reactions = reactions(&file);
-    let mut failures = Vec::new();
     for row in &file.look_rejection {
         check_look_rejection(&file, row);
     }
-    for vector in &file.vector {
-        let id = vector.id();
-        let differences = run_vector(vector, &reactions);
-        if !differences.is_empty() {
-            failures.push(format!("{id}\n{}", differences.join("\n")));
-        }
-    }
-    assert!(
-        failures.is_empty(),
-        "{} of {} vectors fail:\n{}",
-        failures.len(),
-        file.vector.len(),
-        failures.join("\n")
+    vector_file::check_cases(
+        file.vector
+            .iter()
+            .map(|vector| vector_file::case_result(vector.id(), &run_vector(vector, &reactions))),
     );
 }

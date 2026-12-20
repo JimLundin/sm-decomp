@@ -29,12 +29,6 @@ const BLANK: u8 = 0;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct VectorFile {
-    vector: Vec<Vector>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
     source: String,
@@ -904,17 +898,14 @@ fn check_exchange(id: &str, after: &Snapshot, run: &Run) {
 }
 
 fn vectors() -> Vec<Vector> {
-    toml::from_str::<VectorFile>(&vector_file::read("screens-blackout").unwrap())
-        .expect("the vector file reads")
-        .vector
+    vector_file::load_vectors("screens-blackout").expect("the vector file reads")
 }
 
 #[test]
 fn every_vector_passes() {
     let vectors = vectors();
-    assert!(!vectors.is_empty());
-    for vector in &vectors {
+    vector_file::for_each_case(&vectors, |vector| {
         assert!(!vector.source.is_empty(), "{}: source", vector.id);
         check_vector(vector);
-    }
+    });
 }

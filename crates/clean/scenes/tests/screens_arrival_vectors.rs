@@ -521,11 +521,7 @@ fn saved_vectors() -> Vec<saved_arrival::SavedVector> {
 
 #[test]
 fn every_saved_arrival_vector_passes() {
-    let vectors = saved_vectors();
-    assert_ne!(vectors.len(), 0);
-    for vector in &vectors {
-        saved_arrival::check(vector);
-    }
+    vector_file::for_each_case(&saved_vectors(), saved_arrival::check);
 }
 
 fn vectors() -> Vec<Vector> {
@@ -536,16 +532,11 @@ fn vectors() -> Vec<Vector> {
 
 #[test]
 fn every_vector_passes() {
-    let vectors = vectors();
-    let failures: Vec<String> = vectors
-        .iter()
-        .flat_map(|v| {
-            run(v)
-                .into_iter()
-                .map(move |line| format!("{}: {line}", v.id))
-        })
-        .collect();
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    vector_file::check_cases(
+        vectors()
+            .iter()
+            .map(|vector| vector_file::case_result(&vector.id, &run(vector))),
+    );
 }
 
 #[test]

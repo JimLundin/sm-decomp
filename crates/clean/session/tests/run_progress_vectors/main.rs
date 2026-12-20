@@ -16,10 +16,8 @@ fn read(text: &str) -> Result<VectorFile, toml::de::Error> {
 }
 
 fn vectors() -> Vec<Vector> {
-    match read(&vector_file::read("run-progress").unwrap()) {
-        Ok(file) => file.vector,
-        Err(error) => panic!("the vector file doesn't read: {error}"),
-    }
+    let file: VectorFile = vector_file::load("run-progress").expect("the vector file reads");
+    file.vector
 }
 
 fn answer(asks: &Asks, progress: &Progress, area: Area, rules: &Rules) -> Answers {
@@ -135,22 +133,10 @@ fn run(vector: &Vector) -> Vec<String> {
 
 #[test]
 fn every_vector_passes() {
-    let vectors = vectors();
-    assert!(!vectors.is_empty(), "the vector file holds no vectors");
-    let failures: Vec<String> = vectors
-        .iter()
-        .flat_map(|v| {
-            let at = format!("{} ({})", v.id, v.source);
-            run(v).into_iter().map(move |f| format!("{at}: {f}"))
-        })
-        .collect();
-    assert!(
-        failures.is_empty(),
-        "{} of {} vectors' fields fail:\n{}",
-        failures.len(),
-        vectors.len(),
-        failures.join("\n")
-    );
+    vector_file::check_cases(vectors().iter().map(|vector| {
+        let at = format!("{} ({})", vector.id, vector.source);
+        vector_file::case_result(&at, &run(vector))
+    }));
 }
 
 #[test]

@@ -101,12 +101,6 @@ watch = [
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct VectorFile {
-    vector: Vec<Vector>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
     source: String,
@@ -329,9 +323,7 @@ impl TurnReadings for VectorReadings<'_> {
 }
 
 fn vectors() -> Vec<Vector> {
-    toml::from_str::<VectorFile>(&vector_file::read("screens-playback").unwrap())
-        .expect("the vector file reads")
-        .vector
+    vector_file::load_vectors("screens-playback").expect("the vector file reads")
 }
 
 fn invented() -> HashMap<String, ContentRecord> {
@@ -367,12 +359,12 @@ fn run(vector: &Vector, invented: &HashMap<String, ContentRecord>) -> Vec<String
     let mut failures = Vec::new();
     let after = phase(id, &vector.after);
     if state != after {
-        failures.push(format!("{id}: after {state:?}, expected {after:?}"));
+        failures.push(format!("after {state:?}, expected {after:?}"));
     }
     let handoffs: Vec<Handoff> = vector.output.handoffs.iter().map(|&h| handoff(h)).collect();
     if report.handoffs != handoffs {
         failures.push(format!(
-            "{id}: handoffs {:?}, expected {handoffs:?}",
+            "handoffs {:?}, expected {handoffs:?}",
             report.handoffs
         ));
     }
@@ -385,7 +377,7 @@ fn run(vector: &Vector, invented: &HashMap<String, ContentRecord>) -> Vec<String
         _ => panic!("{id}: pad and previous come together"),
     };
     if report.pad != pad {
-        failures.push(format!("{id}: pad {:?}, expected {pad:?}", report.pad));
+        failures.push(format!("pad {:?}, expected {pad:?}", report.pad));
     }
     failures
 }
@@ -393,9 +385,11 @@ fn run(vector: &Vector, invented: &HashMap<String, ContentRecord>) -> Vec<String
 #[test]
 fn every_vector_passes() {
     let invented = invented();
-    let vectors = vectors();
-    let failures: Vec<String> = vectors.iter().flat_map(|v| run(v, &invented)).collect();
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    vector_file::check_cases(
+        vectors()
+            .iter()
+            .map(|vector| vector_file::case_result(&vector.id, &run(vector, &invented))),
+    );
 }
 
 #[test]
