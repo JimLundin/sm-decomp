@@ -2502,3 +2502,557 @@ In the existing files, `actors::vent::reach` holds the puff data,
 selects the left set for the ordinary Ceres poses. Content imports the right
 and front sprite records too for the approved figure set. Preserve the
 ordinary look selection while changing the imported representation.
+
+## Ceres door rows (#1155, first family)
+
+### Import boundary
+
+Read the six Ceres-door entries of the list table at `$A6:F52C`, preserving the actor
+identities already admitted by `crates/import/src/actors.rs`. Parameter 2 and
+`$A6:F610..F619` belong to the overlay. The room's passage and shaft block sealing retain
+their separate owners. Read the six reachable entries as one graph. The shaft's calm entry
+reuses the left start, and the released boss door uses the right closed entry. Room placement
+continues to choose colours and species radius through the existing import. Share the figure
+lookup with the drawing import, including empty placement and hidden shows.
+
+| Native form | Door program meaning |
+| --- | --- |
+| Positive wait below the native opcode flag and its figure | A show with the authored hold and the typed presentation. Read the hold and the named figure from the data. Saved remaining holds use the full positive word range. The poll, slide and slam overrides apply only where the corresponding authored beat is used. |
+| `$80ED` | Shared go-to. |
+| `$F63E`, `$F66A`, `$F678` | Door conditions for proximity, boss alive and shaft initially calm, with their target and continuation. |
+| `$F6BD` | The opening signal. The downstream sound offer is unchanged. |
+| `$F68B`, `$F695`, `$F6A6`, `$F6B3` | Contact and visibility changes that determine the admitted show. Associate them with the reached presentation if the importer folds them. |
+| `$F69F`, `$F6B0` | Take and release Ridley's drawing participation. The first still-visible closed show is borrowed. Release becomes visible and arrives at the ordinary right closed show in the same run. |
+
+Read targets on actual row starts, with no jumps into operands, off the door graph, or into the
+overlay. Reject unrecognized control words or figures and a zero-time loop. A labelling pass can
+associate semantic row names with the translated show positions once. The clean engine consumes
+typed content and checked positions. It has no need for native addresses, a second list walk or
+a second phase countdown. A constructed reference graph comes from test content. Imported
+content reaches the production owner via the existing import and station boundaries.
+
+Native observations name the instruction pointer *after* a show's wait was installed. Restore
+uses the show which issued the hold. Its next step is the translated native resume address.
+An unstarted placement instead maps to before its entry. For the left and right getaway wall
+loops, the native pointer identifies the held side figure and visibility distinguishes
+`Standing` from `Unseen`. Use the raw parameter for stable kind, including the released
+Ridley door. Avoid inferring any of these relationships from the raw order of a new enum or
+row index.
+
+The right `Starting` show has a real resume location. Fresh Ridley placement and lock release
+cannot enter it, as the separate entry graph and the direct release watch show. The earlier
+semantic contract admits regular door presentations for `RidleyDoor`. Its run dispatch lets
+`Starting` hold and make its silent proximity choice without changing the kind. Translate
+that legacy semantic pair to the real ordinary right `Starting` show. The translated
+cursor shares the same checked restore path as other admitted shows.
+
+For the separate power-shot contact projection, `crates/verify/src/replay/weapons.rs` decodes
+a tangible actor with the placed empty figure as `collision::DoorContact::WithoutFigure`.
+This includes ordinary and shaft placements whose species box is available to movement.
+A tangible hidden shaft barrier has a contact figure and gives `Box`. Preserve the native
+shot boundary when wiring the reviewed geometry. The general B8 contact flag is a separate
+observation from the shot's admission. [Contact](contact.md) holds the reader's scope.
+
+The side-wall AI at `$A6:F7A5` changes visibility before the countdown and selects its
+visible palette. Its stock show holds 1, so a pair of one-run presentations can carry this
+choice in the common door rows, with identical observations. The retained restored-wait
+difference is in the domain gap notes. Ordinary and shaft doors' quake choice runs at
+`$A6:F76B`; the same choice reached via `$A6:F770` stays back-layer-only for Ridley's
+door after release. The branch reads the live shake timer, including an earlier actor's
+start. Placement colours and quake are existing typed door and station replies, outside the
+animation interpreter. Their outputs are independent of the held figure. The station consumes
+`actors::population::stage::ShakeStart` and hands the receiver an
+`effects::quake::ShakeOrder::Start` with its typed kind and duration.
+
+### Watched reference and replay controls
+
+The fresh lsnes runs use the pinned `chain-any-0001-DF45` through `chain-any-0011-DF45`
+records. All 11 lean streams reproduce byte-for-byte. The supplemental watch captures door
+turn entry, instruction admission, wait or show, real opening queue call, draw participation
+set/clear, and both quake writes. It marks events at the instant of capture, including when the client receives the record later. It attributes each event to the active slot, excluding parameter 2.
+Events after the final capture have no expected cut and are outside the count.
+
+The observer reference starts from the first available door observation and each new
+placement, consumes the watched turn schedule and inputs, and carries its own show and hold.
+Compare the native phase, hold, selected figure (including hidden), visibility, tangibility and
+Ridley draw participation, and the actual cue and quake start at their writers. The 5,570
+watched visits agree, including 3,277 shows, 2,293 held runs, 10 cue calls, 363 quake starts,
+one borrow and one release. A comparison that freezes the door's State at each preceding
+visit agrees on 1,188 state changes or holds combined. The 6,658 captures include the full tail
+of the last chain row. The carried reference agrees on 9,173 door states at native capture
+boundaries, through intervening cuts where that door
+did not run. The visit-specific input positions agree with the preceding capture throughout
+these windows. Turning those native inputs into engine views belongs to integration.
+
+| Native witness | Slot and cuts | Compare |
+| --- | --- | --- |
+| `chain-any-0001-DF45` | slot 1 at 224–244; both ordinary doors at 372–377 | Opening offer and first hold, all four shows and first hidden open. At the destination the two doors start on 372 and choose differently on 377, with held cuts in between. |
+| `chain-any-0005-E06B` | slot 1 from placement at 184, first run at 281, slam and lock through 319 | Placed, lingering, four slamming shows, simultaneously visible and borrowed on 310, hidden locked on 313 and its next poll on 319. |
+| `chain-any-0006-E0B5` | slot 1 on 1585–1608 and slots 2/3 on 1157–1158 and 1585–1587 | Start from the saved lock, release and clear the borrow on 1586, wait on 1587, cue on 1588, open by 1608. Walls start on their first turn after placing and hide on 1586 as the stage changes. |
+| `chain-any-0010-DF8D` then `chain-any-0011-DF45` | slot 1, first run at 239 then resumed shaft visits | Place the hidden solid barrier at its first visit and retain it through the suspended and resumed turns. |
+| Shaft calm-choice control | `chain-any-0010-DF8D` slot 1 at 239, 241, 244 | Change only the stage read by the shaft's first entry. It starts on the ordinary left rows, holds, and opens silently even with the escape stage restored. |
+| Lock progress control | `chain-any-0006-E0B5` slot 1 from 1586 | Suppress only the boss bit at the first poll in the escape. At 1586 it stays locked, releases at 1588, and cues at 1590. This distinguishes the boss result from the escape stage. |
+| Longer wall hold control | `chain-any-0006-E0B5` slot 2 at 1586–1587 | Raise only the incoming wall hold to 2. Native visibility turns off on 1586 without a new show. Keep the spec's longer restored hold behavior as listed in the gap notes. |
+
+The production integration should keep the existing indexed observations. Seed its checked
+cursor from the preceding capture, run ordinary production turns with record-sourced inputs only
+where the case already admits those inputs, and compare the next capture or watched event.
+Resume from before a placement, inside a hold and after boss release. Compare both the prepared
+drawing and the actual owner event where the index admits them. The model cue boundary is
+`game::production::played::station::Report::ceres_doors`, which carries the door's `Run`.
+Existing port or sender checks may corroborate the cue. The per-door receipt establishes its
+owner and timing. The separate `population_sounds` receipts are outside this proof. Keep previous
+passage, drawing, contact and sound scope exclusions and writer masks explicit. The new
+native witness does not claim to reproduce audio service, slot policy or frame coordination.
+
+The private reference faults first disagree at `chain-any-0001-DF45` cut 224 slot 1
+(hold becomes 6, or no cue), and at `chain-any-0006-E0B5` cut 1586 slot 1 (borrowing persists).
+The independent boss-bit intervention also detects release keyed to the escape stage.
+Future integration should plant the timing and event controls through the production graph and
+adapter rather than modifying expected samples.
+
+## Ridley's roar and takeoff programs (#1155)
+
+### Native data and boundary
+
+- The Ceres entry of the intro roar is `$A6:E690..E6AD`, and of the takeoff
+  `$A6:E91D..E944`. Each begins with `$E517`, selecting the other facing
+  when the native direction at `7E7820` is nonzero. Ceres uses the left branch
+  here. The other facing, death roar and later attack lists are outside these rows.
+- Decode positive show holds below the control-word flag and figure identity through
+  the existing Ridley picture import. Roar's `$E4BE` sets the roaring latch and asks
+  for Library 2 cue `59h` (`$80:90CB`, max six), then the first open show is installed.
+  `$E4CA` clears that latch before the final resting show. In typed content, the
+  show carries the flag and the separate signal carries the one-shot cue.
+- Takeoff's `$E51F` takes two signed whole-pixel operands, then the new show follows.
+  `$E969` changes the phase function to `$A6AF` and writes vertical speed `FEA0h`
+  (−352 in 1/256 px per run). The pre-lift move already uses zero speeds. Lift installs
+  the phase and vertical speed for the next move. The Ceres handoff uses a named hop
+  and lift row in the same typed family as the shows and the cue.
+- Both lists end in a Rest show and `$812F` sleep. The authored terminal holds are 1
+  for roar and 17 for takeoff. Native timers then reach zero and wrap after sleep.
+  Neither the remaining terminal timer nor sleep changes the picture or issues an event.
+  Legacy figure 5 is the same settled presentation from the first Rest cut. Fold the
+  terminal to settled presentation on that cut and keep its imported art. Import can
+  validate both terminal encodings while keeping clean saved state free of the hidden timer.
+- Ready-to-roar expiry at `$A6:A455..A477` sets the roar list via `$D467`, with a
+  one-turn entry permit, and sets the phase's independent wait to 252. `$A4AC..A4D5`
+  preempts roar processing on expiry and selects the takeoff list, initializes the wings
+  and neutral tail, and hands the same run to takeoff presentation. The first native
+  takeoff selection does not enter the normal `$A354` handler until the next turn.
+  Stock x/y speeds are already zero on the handoff. Do not source the phase deadline
+  from the picture table or delay the outgoing handoff until a picture finishes.
+- The actor's run enters `$D86B` for movement, and the running parts and held baby's
+  anchor are set before the instruction turn. At each hop compare centre and baby's
+  anchor separately. Lift leaves position intact on the lift cut. The first rising
+  move on the next cut uses the flight owner's velocity. The approved drawing spec
+  uses the earlier anchor for ordinary wings and tail and the updated pose/centre for
+  the body ([FightParts](boss-ceres-ridley.md#fightparts)).
+- Use a single typed `Program<F>` family for these two immutable lists, with shared
+  timed show and cursor operations, an instant cue, signed hop and lift. Validate each
+  admitted Ceres entry, bounds, event/next-show association and terminal form during
+  import. Give the owner typed content via `RidleyContent`. The native functions that
+  choose phase opportunities stay on their existing owner side.
+
+### Observation and restore
+
+- In `crates/verify/src/replay/ridley.rs`, the observed native instruction word
+  `0F92` is the resume label after a show. Map it back to the held show's index. The
+  earlier State tables decode the five show positions for each program.
+  Convert a timed original's `0F94` to checked remaining frames. Older semantic
+  vectors store completed runs, so use `authored_hold + 1 - runs_shown`. Translate
+  each terminal label to its settled presentation on first arrival.
+- `0FB2` still reports the phase wait while ready or roaring and is separate from
+  the picture. At a pause both quantities hold. Neither a valid restored action
+  history nor a cue latch is needed. The cursor on the show resumes after its
+  already-issued events. Cut observables include phase, phase wait, show, exact
+  active hold, figure, roaring, centre and fractions, speed, and baby's pre-hop
+  placement. Takeoff events compare at their native writers. The roar cue proof
+  stops at `RidleyRun::roar` and the independently watched native queue call.
+  The cue belongs to the Opening entrance even when an adjusted earlier show uses
+  open jaws. Hops and lift are observed in the existing position, speed, phase
+  and draw anchors. This scope compares the boss receipt and native writer.
+- The authored sequence reaches the last Rest cut before retreat, on both routes.
+  A legacy terminal, or a takeoff presentation carried across a non-playing phase,
+  keeps its figure. A spot restore must continue on the existing actor entry path
+  and use the same admitted content. Keep the body's existing phase and other
+  actor state in the same checkpoint. No new switch controls when the phase runs.
+
+### Independent evidence and controls
+
+Fresh reads reproduce the pinned `lean.bin` of `chain-any-0006-E0B5` and
+`samus-ceres-push` exactly. The private supplemental watch logs the moment of
+capture, actor/list opportunity, show installation, cue call and stop, and the
+movement, baby and picture events. Compare cuts 610–899 from the one seed at cut 609,
+290 turns and restored continuations per route, with 10 shows, one cue, two hops and
+one lift per route. The frozen-state comparison agrees on zero turns per route.
+The reference carries the animation cursor and phase deadline. Every rising turn
+through 898 uses carried state, including the previous position and speed. Cut 899
+alone borrows the existing flight move, with its resulting phase. The neighbours' phase changes,
+baby behaviour and drawing remain governed by their own witnesses.
+
+All controls below were run separately on each route. The listed first difference
+is the first changed observed picture or phase field. Event differences are listed
+separately.
+
+| Control | `chain-any-0006-E0B5` | `samus-ceres-push` | Event and continuation |
+| --- | --- | --- | --- |
+| Raise the first roar hold by one after the show was installed | 615, remaining hold | 615, remaining hold | First open picture and cue 620 → 621. Settled rest and silence 732 → 733. Takeoff remains 867. |
+| Raise the first takeoff hold by one after the show was installed | 868, remaining hold | 868, remaining hold | First hop and its figure 870 → 871. Baby anchor first differs on 871. Lift 879 → 880. |
+| Expire the phase when its cue would otherwise be due | 620, phase and figure | 620, phase and figure | No entry-roar cue on 620. Takeoff starts on 620, lifts on 632. |
+| Expire the phase while his jaws are wide | 701, phase and figure | 701, phase and figure | Takeoff starts on 701, lifts on 713. The native roar latch remains set on the synthetic path. The retained clean projection clears it when the phase leaves the roar (gap notes). |
+| Hold the raised picture through the retreat threshold | 880, remaining hold | 880, remaining hold | First look difference 896. On 994 retreat begins and native installs the final Rest. The existing picture opportunity holds the restored raised show on retreat (gap notes). |
+
+The stock witness includes the ready deadline (613 → 614), first roar cue (619 →
+620), both ends of Wide (628 and 724), final Rest (732), phase handoff while the
+settled roar picture is present (866 → 867), hops (870, 874), lift and first rise
+(879–880), and first and subsequent settled takeoff shows (896 onward). The
+terminal native timers expire on 733 and 913 with no picture or movement event.
+The stock restore matrix saves at cuts 613, 619, 620, 627, 628, 723, 724, 731, 732,
+866, 867, 869, 870, 873, 874, 878, 879, 880, 895, 896 and 898. It resumes each
+through 899 for 4,634 compared suffix cuts across both routes. An arriving
+picture remains held across saving. Its cue and movement event are not replayed.
+The late-picture control restores cut 993 with the Raised hold at one and
+uses prior health and boss-hit count for `Fight`. At 994 the phase and move match,
+with the presentation difference in the gap notes. The forced early-release
+control restores the cut 700 Wide show with zero phase wait. At 701 the phase
+and position match while the observed roaring fact differs as recorded there.
+Plant hold-length and missing-event faults in the production owner and retain
+exact first differences. A scope which borrows a move can compare only
+the animation owner's handoffs and changed motion, not the whole flight model.
+
+## The ordinary held baby's program (#1155)
+
+The entry row is `chain-any-0005-E06B`. The fight rows are `chain-any-0006-E0B5`
+and `samus-ceres-push`. The receipts use the pinned lsnes input, indexed cache
+cuts and private execution watches. The ordinary baby is the arm-held function
+at `$A6:BE9C`. [Bank A6, held baby and list](https://patrickjohnston.org/bank/A6#BE9C) ·
+[Bank A6, interpreter](https://patrickjohnston.org/bank/A6#DBCB) ·
+[Bank A9, current palette copy](https://patrickjohnston.org/bank/A9#D2E4)
+
+### Import and restore
+
+| Entry | Native source and observation |
+| --- | --- |
+| BabyHeld | `$A6:BE9C..BEB2` writes `$7E:8804/8808` from the whole-pixel body `$0F7A/0F7E`. Sample that body there. The body instruction can hop later in the same turn. |
+| BabyFidgets | Read the held-baby list at `$A6:BF31..BFC8`, including the fidget shows at `BF35, BF39, BF3D, BF41, BF49, BF4D, BF51, BF55`. Each timed show is a word for the hold followed by a word for the spritemap. Resolve `BFFD, C018, C033` respectively to `First, Second, Third`, using the art already imported by `crates/import/src/ridley_picture.rs`. |
+| BabyCries | `BF59` invokes `BFC9` with quiet destination `BF31`, reading bit 0 of `$05E5` at `BFCF` when the baby's own velocity is zero. The other route calls `$80:914D` with A = `24h` (library 3, allowance 6), followed by the first glow colour and show. Read the twelve glow show pairs at `BF61 + 8j`, each preceded by `BFE1` and a palette pointer. Resolve the four existing palette sources `E1F1, E20F, E22D, E24B` to `Rest, Glow1, Glow2, Glow3`. At `BFBD` comes the `Rest` selection and at `BFC5` the quiet jump to `BF31`. `Rest` and `Glow1` have equal bytes. Keep their distinct typed selections. |
+| BabyProgramRestores | The current show label is `$7E:7806`. The placed label `BF31` is `New`. A fidget or glow label resolves to its semantic show and then to a step in the admitted content. `$7E:7808` counts elapsed runs starting from one. Check `1..=authored hold` before converting to `authored hold − elapsed + 1`. Read the held position words for an active native show. The replay adapter's semantic projection still gives the routine and elapsed runs. Use a content-resolved cursor for restores. |
+
+The held program uses the eight fidgets, one parity condition, a cry entrance
+signal, twelve pairs of palette entrance signals and glow shows, and the return
+palette signal and jump. The quiet target is the same first fidget used at entry
+and after the return. Validate the expected native control words, their targets,
+known art and colour selections, positive holds, and the resulting program's show
+and branch destinations before giving it to the actor. Keep ROM reads and native
+labels in `crates/import` and the replay adapter. Use `crates/game/src/production/ridley.rs`'s
+content builder for the supplied program and the existing palette sets.
+
+The native gates at `BF31, BF45, BF59` and `BFC1` test the **baby's own**
+vertical velocity at `$7E:880C`. The arm-held program has velocity zero on every
+stock opportunity. The branch at `BF45` can jump into the cry choice, where
+nonzero velocity takes the cry before the parity read. The importer specializes
+these gates to the ordinary arm-held path. The private control below verifies the
+difference when given a synthetic nonzero value. See the gap notes.
+
+### Schedule, outputs and replay comparisons
+
+The actor's early update and draw are `$A6:A2DC/A2F2`. Once the boss is moving,
+the graphics hook draws the baby later. Both call `BF1A` and therefore advance
+the list through `DBCB` once on the offered opportunity. Sample the actual art
+in Y at `DC09` or `DC12`. Count the hold on the admitted actor turn and keep
+the current drawing schedule. Interruption and publication cuts can share one
+turn. At the final coast, cut 1157, the baby has one last opportunity. At cut
+1158 the flyby begins and the ordinary list and anchor both stop advancing,
+although the boss's actor counter advances. Decode flyby animation independently.
+
+On an arrival compare the queue request at `$80:914D` and palette selection
+at `$A6:BFE1`. The palette call reaches `$A9:D2E4` with source Y, destination
+X = `0162h` and count A = `000Fh`. Current bytes `$7E:C162..C17F` are sprite
+palette 3 colours 1 to 15, physical CGRAM entries `B1h..BFh`. Compare the
+selection on the same turn even where the current bytes stay the same. Use
+`RidleyRun::cry`, `RidleyRun::colours` and its `ColourRun` over the existing
+`Baby` owner. Placement's palette and the passage's entry fade are upstream.
+On entry cuts 285–317 the passage fade owns the current palette. Mask these
+bytes only, keep all baby position and presentation checks, and resume the
+byte comparison from the goal at 318. Keep the publisher and sound-service
+delays downstream of these receipts.
+
+| Cache row and cuts | Witness |
+| --- | --- |
+| Entry, 184, 280–283, 310–312 | Placed without a figure or position. One opportunity first shows it at 281. Cuts such as 282 and 311 retain the current run. The passage may still be running when the baby gets its turn. |
+| Both fights, 0, 64–65, 144–151 | Restore the starting fidget with elapsed 6. The odd choice at 65 restarts quietly. The even choice at 145 gives cry, selects `Glow1`, then shows the first glow on that same turn. The held show has no repeated signals. The second glow and `Glow2` arrive at 151. |
+| Both fights, 206–208, 766–768 | `Rest` is selected at 207 before the first fidget shows. The next turn merely counts its hold. Another cry at 767 occurs independently of the boss's picture and phase clock. |
+| Both fights, 869–871, 873–875 | The held position on each hop agrees with the boss anchor before the hop. At the next turn the changed body is visible to the baby. |
+| Both fights, 1156–1159 | Compare the final ordinary held turn and the first flyby turn. The ordinary state and held position carry forward with no further baby cue or colour. |
+
+### Private controls and agreement
+
+Each of the three stock rows reproduces its lean stream byte-for-byte both with
+the list watch and with the added current-palette writer and art watches. The
+reference starts once from the placed or observed seed and carries the baby state.
+Availability is checked against the actor counter and the separate flyby phase.
+The observed random and pre-hop body anchor are the inputs. Across 2,516 cuts,
+the reference matches 2,329 opportunities and 187 skipped cuts. A frozen seed
+matches 18 opportunities and 96 skipped cuts. The watches and carried model
+agree on 256 arrivals, 26 choices, four queue requests and 52 current palette
+selections. Palette bytes agree on all 2,483 admitted comparison cuts. In the
+reference, 459 restore anchors replay 178,579 suffix cuts with the same receipts.
+Those are observer checks. The production replay and restored Rust models
+still need their own integration receipts.
+
+| Intervention on both fight routes | First changed cut and follow-up |
+| --- | --- |
+| Reduce elapsed by one at the last fidget boundary | 145 changes show, hold, look, cry and selection. The first choice now arrives at 146 and is even in both rows. The cry and `Glow1` move to 146, `Glow2` to 152. The first byte difference is 151. |
+| Flip only the choice's even input to odd at 145 | 145 restarts the first fidget quietly. The first different look and palette byte are at 151. |
+| Flip only the choice's odd input to even at 65 | 65 gives the cry and `Glow1` on arrival. The first different look and palette byte are at 71. |
+| Set only the baby's own velocity at the midpoint gate, then restore it during that draw | 25 skips the latter four fidgets and gives the cry and `Glow1`. The first different look and palette byte are at 31. Held position stays unchanged in this control. |
+
+For the production acceptance, plant an extra last-fidget run, a cue issued
+on restore or one turn late, a palette selection suppressed because the bytes
+match, and a post-hop anchor substitution. Check first differences at the
+boundaries above and the last-coast/getaway handoff. Compare an altered hold,
+look and colour through the normal owner and use the same typed admission for
+the prior semantic projection and the constructed restore refusals.
+
+## Steam vent picture rows (#1155)
+
+The reference carries each vent across the same Ceres passage and play cuts as
+the qualified contact and drawing observations. It takes room placement,
+opportunities, the camera, Samus's frame-start contact state and the carried
+shaft matrix from their owners. The visible show, remaining hold, hidden rest,
+reach choice and mounted offset are carried. [Bank A6, steam](https://patrickjohnston.org/bank/A6#EFB1) ·
+[Bank A0, instruction step](https://patrickjohnston.org/bank/A0#C26A)
+
+### Imports and restored state
+
+| Subject | Source and mapping |
+| --- | --- |
+| Facing and mount | `$A6:EFF5` supplies four list destinations, in the native order up, left, down, right. Entries 4 and 5 reuse the left and right lists. The corresponding `$F001` functions use `F019` for the projected offset. Keep the mount marker independent of facing. |
+| First wait | `$A6:EFD8` draws once via `$80:8111` and `EFDCh..EFE2h` derives and writes the first count in `$0FAE`. From the untouched list the first qualified turn hides the placed point and keeps that count. The next qualified turn reaches the decrement at `F127`. Preserve this placement gate and the invisible point from `$A0:804F/8059`. |
+| Visible picture rows | The four lists start at `$A6:F04D, F081, F0B5, F0E9`. At list start + `14h` read seven pairs of hold and extended figure pointer, through offset `2Eh`. Map the pointer to the existing qualified figure-key table `F142, F188, F1CE, F214` plus `0Ah × (figure − 1)` for each respective facing. Follow the qualified art and contact import, preserving the figure reactions and the placed point's distinct phase. `$A0:C295..C2A5` installs the hold, figure and following row. |
+| Recurring rest | The last show's following control is `80ED` with target list start + `0Ch`. `F11D` hides the vent. The native rest pair at start + `0Eh` holds 64 in every facing. The exit at start + `12h` runs `F135` and falls through into the first visible row. The authored presentation has a hidden rest with the existing `steam_rest` rule and a return to the first visible row. Keep the first waiting path separate from this loop. |
+| Active restores | Visible state uses `$0F92` at list start + `18h + 4 × (row − 1)` to identify the held row. Check the selected figure independently at `$0F8E`. The captured native pointer is to the following instruction. `$0F94` is remaining hold, from the full authored hold through one. At start + `12h` the state is hidden rest with that remaining hold, although `$0F8E` holds the first figure's native map in the background. Do not use a hidden map as a draw or reach key. |
+| Placed and first waiting restores | List start with `$0F8E = 804F` is placed. List start + 6 is first waiting. Decode `$0FAE` for both. The native one-turn placeholder at `$0F94` is not the first-wait count. |
+| Mounted carried state | `$7E:7010/7012` are signed drawing offsets with a 64-byte slot stride. Only the mounted `$A6:F019..F03E` updates them as vent state. Read the matrix terms at `$78, $7A, $7C, $7E` and the carried shaft pivot before the actor pass. The loader also uses the same area for enemy graphics, so do not read these offsets as state of an ordinary vent during a passage. |
+
+Check the placement targets, both hide sites, first wait's retry and fallthrough,
+return target, equal native rests, positive holds and known keys when importing.
+Keep the default rest consistent with the imported rest word and use the current
+`steam_rest` rule on each new rest. A saved rest holds its own supported count
+through a change to that rule. Import the typed program through `crates/import/src/shaft/vent.rs`
+or the adjacent owning vent asset. Supply it through existing station content
+with the qualified vent figures. Read current rows through content-aware
+admission in `crates/verify/src/replay/played/steam.rs`.
+
+### Opportunities, contact and handoff
+
+The enemy group at `$A0:8FD4` uses the scheduled window from `8EB6..8F54`.
+The selected vent calls `$A6:F00D`; a mount visits `F019`. Its actor count
+`$0FA4` steps at `$A0:90B1` and the picture runs at `C26A`. Contact calls
+`$A6:F03F` earlier in the turn, reading the incoming phase, the room anchor
+and the frame-start body. The resulting draw is admitted through `$A0:9115`.
+In particular, an unchanged hidden picture can be a distinct selected turn.
+The watch checks these visits and the native properties and timer writes
+independently of the end-of-cut state. Pressing the room's next turn never
+spends the vent twice.
+
+| Row and cuts | Witness |
+| --- | --- |
+| `chain-any-0008-E021`, 179–180 | Five fresh ordinary vents appear in population order. The placement draw sequence begins with the number at 179. |
+| `chain-any-0009-DFD7`, 45–52, 69–72, 135–137 | Slot 2 starts waiting at 46 with all five runs. It enters the first visible show at 51, hides at 72, and shows again at 136. On 137 the incoming show touches her at the left before the hold counts down. |
+| `chain-any-0009-DFD7`, 205–206, 244–247 | A pass opens at 205 and its selected vents finish at 206. Later the old five vents stop, and eleven new vents get their placement draws at 247. |
+| `chain-any-0010-DF8D`, 66, 153–154, 222–225 | Slot 0 touches to the right at 66. The pass opens on 153 and only slot 0 advances on that cut. Slots 1, 5, 6, 7 and 10 advance on 154 when that same pass resumes. Cuts 222–223 show the old vents being cleared by `$A0:8A6D..8A88`. At 225 the eleven new mounts already hold their waits, zero clocks and zero draw offsets. |
+| `chain-any-0010-DF8D`, 238–241 | At 239 hidden mounts 10–12 advance while the new 16-piece prefix is prepared. Slot 10 runs on the inclusive top edge and slot 2 stays out of range. Cut 240 publishes that prefix while the clocks, cursors and offsets hold. The selected mounts advance again at 241. |
+| `chain-any-0011-DF45`, 1, 6, 27, 96–97 | At 1 the leftward mounted puff is selected and the rightward mount waits. The rightward mount shows at 6 and hides at 27. The older projection witness at 96–97 changes the offset with the carried matrix while reach and the room-grid anchor stay separate. |
+
+The phase comparison skips partial native population contents as a restorable
+room. That timing belongs to the room loader. Match the replacement at the
+first cut with its initialized occupants. Verify the new RNG chain, identities,
+fresh waits and separate mounted participation. This retains the existing
+`ReplaceRoomOccupants` boundary. Exercise the same path in `SP-replacement`
+with the old roster carried and the destination supplied by `answer_population`
+to leave and arrive, or through their room-load owner. Check the same slot,
+fresh placement and outgoing RNG before the first new actor turn.
+
+The partial state at 153 is an observation of the in-progress native pass.
+The existing station entry takes the complete pass once. In the native
+comparison, use each actor's watched opportunity once and declare any schedule
+borrowed to align intermediate cuts. At 153 slot 1's old puff is still displayed
+at picture slot 2. At 154 the resulting puffs for actor slots 1 and 6 are
+prepared and published at picture slots 0 and 3. The group counter alone
+cannot distinguish these receipts.
+
+### Controls and agreement
+
+Four stock captures with the opportunity watch reproduce their lean cache
+streams byte-for-byte. The independent reference agrees on 8,187 carried
+slot cuts, comprising 2,604 selected turns, 2,785 out-of-window decisions and
+2,798 held cuts. The frozen-per-cut phase baseline matches 5,583. The reference
+agrees on 258 visible arrivals, 35 rest arrivals, 769 draw offers and 695 unique
+prepared and published puff spans. The two contact receipts occur at corridor
+cuts 137 and 66. The three loads produce 27 initialized vents with their final
+random numbers. On 937 restore anchors the Python reference matches 37,610
+resumed slot cuts. This proof does not exercise the future Rust save adapter.
+
+| Change at the program's writer | Ordinary corridor, slot 2 | Mounted shaft, slot 11 |
+| --- | --- | --- |
+| First visible hold 3 → 5 | Hold differs on 51. The second row and span move from 54 to 56. Rest moves 72 to 74. | Hold differs on 6. The second row and span move from 9 to 11. Rest moves 27 to 29. |
+| Select figure 6 on the arrival of the first row | At 136 the visible hold and row agree while the published span changes from one piece to two at slot 33. The incoming figure at 137 has no reach and loses the left contact. | At 6 the span changes from one piece to two at slot 43. The first visible hold, eligibility, clock and projected offset agree. |
+| Change the saved first recurring rest | 64 → 66 at 72. The return and visible figure move from 136 to 138. | 64 → 2 at 27. The short hidden hold ends with a visible puff and matching published span at 29. |
+
+All three ordinary controls miss the 137 contact. Later motion and camera
+follow that change, so compare each run with its own sampled inputs. The
+mounted variants keep the clock and offset on all carried comparisons.
+In `SP-authored-rows`, the first turn's changed position intersects the authored
+incoming figure 4 and misses the stale key 1. Its resulting figure and piece
+stay the same. The second turn still detects contact tested against the
+outgoing figure. Run production acceptance through the existing actor owner
+from restored placed, first waiting, visible and resting checkpoints. Plant a hardcoded
+visible hold, a successor inferred from art, entering contact tested against
+the outgoing figure, a lost draw offset, and a cursor that survives room
+replacement. Compare exact first differences at the scope above. Keep the
+qualified next-facing and grown-box controls for the separate figure contact
+and drawing acceptance.
+
+## Elevator pad picture rows (#1155)
+
+B8's elevator pad runs the arrival's lowering turn with its own wait and
+floor test. The pad and its cover use the enemy projectile opportunity.
+Samus's normal movement is withheld by the incoming hold. The cover acts
+later in the same opportunity using the resulting whole-pixel height.
+[Bank 86](https://patrickjohnston.org/bank/86#A28D) ·
+[Bank 90](https://patrickjohnston.org/bank/90#F1E9)
+
+### Import and restore
+
+| Scope | Source and comparison |
+| --- | --- |
+| Placement and wait | Arrival command `$90:F1E9..F23B` puts her at height zero and spawns the pad and cover. `$86:A387` and `$86:A395` are their headers. `$A2EE` installs the pad at her x and y + 28, with the separate wait of 60 written at `$A2FE`. In these rows the pad is slot `22h` and the cover `20h`. The worker visits descending slot offsets. |
+| Pad rows | Read `$86:A28D` and `A291` as timed show pairs, positive hold word then figure key. The map pointers `$B1BA` and `$B1D0` resolve to `First` and `Second`. Their simple spritemaps are in **bank 8D**, each with four pieces. `$A295` is the go-to `81AB, A28D`. Validate both timed rows and the loop to the first show. Import the pad's timed row data through `crates/import` with its existing shaft content. |
+| Fresh or held cursor | In pad offset `22h`, `$1B69 = A28D` with `$1B8D = 8000h` is fresh. `$1B69 = A291` or `A295` names the following instruction for the first or second held row. Check the current map at `$1B8D` against the supplied row. `$1BB1` is the remaining picture hold. Keep it distinct from `$1B21`, the wait before lowering. Decode `$1A6D/$1AB5` for the current pad position. Use typed content-aware restore in `crates/verify/src/replay/shaft.rs`. |
+| Height, fraction and release | `$A328..A332` qualifies the carry before the picture step. The carry at `$A334` stores the incoming y + 28 as the pad's anchor and increments Samus's whole y. The compare `y + 1 − 49h` is the signed wrapping difference from the floor. `$A34A` clamps to the floor and `$A350..A35B` selects the delete row and forces its timer to one. `$90:F2CA` unlocks the player before the slot deletion. These writers leave her `$0AFC` fraction intact. |
+| Independent cover | The cover's fixed map comes from `$86:A299`. Its test at `$A364` removes it when the resulting whole y is 72. It can do this before the pad's own wait has ended. Its current visibility is distinct from its presence on placement. |
+
+The schedule's general enable is bit 15 of `$198D`, read at `$86:8108`.
+`$86:8125` first runs the pad or cover's own rule. The shared instruction
+step advances at `$812B..8153`. The delete instruction at `$A28B` calls
+`$8154`. Release therefore consumes the pad's opportunity without selecting
+or drawing another show, including when a show had several more runs.
+The cover's advance uses its own eligibility and result. There is no new
+station roster replacement for these two transient occupants.
+
+The high-priority projectile draw at `$86:8390..83D6` can use the still held
+look on a drawing opportunity even when the update was withheld. The draw
+uses the camera and projectile position. For the admitted pad windows, quake is
+zero and the origin and pieces are on screen. Compare the observed pad/cover
+start slot at `$0590`, all four low bytes and the two packed high settings for
+each authored piece in prepared WRAM `$0370..058F` and physical OAM. These
+buffers witness native content. The existing clean `PadAndCoverStep::figures`
+is the scope's figure receipt. The played display currently does not append
+it, which is recorded in the gap notes.
+
+### Stock handoff and opportunities
+
+| Row and cut | Witness |
+| --- | --- |
+| Arrival `any-ceres-arrival` 191–194 | 192 places pad and cover with no update or drawn pieces. 193 gets the first look with a full hold and a cover figure, while the separate wait reaches 59. At 194 the next authored look shows while y and anchor stay fixed. |
+| Arrival 222 into `chain-any-0001-DF45` cut 0 | The carried last arrival look is Second and the wait is 30. The next opportunity is already represented in the play seed as First with wait 29. Restore 222, compare exactly one step into seed 0, including the two published spans. |
+| Play 28–30, 99–103 | Wait 1 at 28. At 29 it reaches zero and the same turn lowers her from y 0 to 1. At 100 she reaches y 72 and the later cover removes itself. The pad still draws 28 below the incoming y. At 101 release and delete leave no pad figure. The next play opportunity reads normal player admission. |
+| Play 101–411 | The pad and cover finish before the next room change at 293. No later pad or cover turn appears through the passage and destination cuts in this row. The new room does not place either actor. |
+
+The direct carried checks match all 131 stock offered turns, the placement,
+259 prepared and physical figure spans, and 310 subsequent absent cuts. The
+frozen initial projection matches zero offered turns. The arrival-to-play join
+adds one separately compared opportunity and two spans. The Python reference
+restores on all 131 stock anchors and agrees through 5,485 suffix turns.
+It also resumes altered picture holds, the same-look row and a held skip from
+their changed cuts. The native and constructed receipts do not exercise a
+future Rust checkpoint adapter.
+
+### Private controls
+
+| Intervention | First difference and recurring boundary |
+| --- | --- |
+| Extend the first picture's arrival hold from 1 to 3 at arrival 193 | The hold differs on 193. The first different published map is on 194. The next show starts on 196. Height and placement wait agree throughout. |
+| Substitute the second figure on entry to row one at arrival 193 | Pad drawing differs in its first authored piece on 193 while the pad's row, hold, wait and height remain the same. Row two selects the same figure on 194 without changing the row comparison. |
+| Extend a held show during play at 28 | The hold differs on 28 and the picture first differs on 29. The first descent still occurs on 29 with the held figure. Cover removal and release stay at 100 and 101. |
+| Set the incoming wait from 1 to 3 on play 29 | First descent moves from 29 to 31. The first show divergence is a changed anchor at 30, not a changed look. Cover removal and release move to 102 and 103. |
+| Supply wait zero at play 1 | Lowering begins immediately, cover removal is at 72 and release at 73. |
+| Withhold the projectile opportunity at play 29 | The wait, y, position and picture hold. The draw can still publish the held first look. Resuming the recorded input advances once at 30. Cover removal and release move to 101 and 102. |
+| Supply exact floor height and a nonzero fraction at play 100 | Both occupants leave on that turn. The fraction survives. Whole y still equals the stock result, so compare release and the absent span explicitly. |
+| Supply floor height before the wait runs out at play 27 | The cover leaves at 27 while the pad still carries wait 2. The pad waits and releases at 29. |
+| Extend the active picture hold at the release on play 101 | The control arrives with a hold of four on the current row. Release preempts that hold and preserves the full stock lean stream. |
+| Use the maximum admitted wait at play 29 | Incoming 32,768 counts to 32,767 before the carry decision, preserving height. An out-of-range 32,769 wraps the native signed test, gives one pixel of movement and leaves 32,768. The clean admitted wait excludes that synthetic input. |
+
+For the production comparison, plant an extra tick on placement, motion
+tied to a picture change, a forced advance on a held cut and one last show
+after release. Check the figure receipt,
+the player admission from presence, and the fraction on the same exact cuts.
+Wrap and adjusted floor arithmetic remain in the existing semantic vectors.
+
+## Shaft overlay picture rows (#1155)
+
+### Placement, rows and native checkpoint mapping
+
+| Scope | Source and comparison |
+| --- | --- |
+| Occupants | Room populations `$A1:E88A` and `$A1:E95C` place species `E23F` at the head with parameter 2, followed by a different instance at another anchor. The second instance is the left-facing door (parameter 1) in calm and the shaft door (parameter 4) in escape. Its own list keeps the escape wall hidden. Compare these occupants separately. |
+| Placement | `$A6:F6C5` initializes the figure to a one-piece placeholder at `FAC7`, instruction timer one, and the opening function at `F7BD`. `$A0:8BA3..8BB1` installs the zero-piece placeholder at `804D` after init. The recorded fresh state carries that empty map, next pointer `F610`, hold 1 and actor clock 0. The tile strip request is at `$A6:F739..F764`; the target palette request at `F726` selects the calm set on stage 0 and the escape set on stage 1 or 2. Stock and altered-stage records compare the installed strip and the 15 target colours. |
+| Entry and loop | `$A6:F610` runs the one-entry intangible command at `F68B`. `F612` is a show with a positive hold of one and the 12-piece map at `F921`. `F616` holds the shared jump command to `F612` directly. `$A0:C276` spends the instruction hold; `C2A6` witnesses a new show and `C2B1` the continuing hold. Import the show and return. The entry's contact effect is covered by the overlay's ordinary interaction rule. |
+| Active restore | Read native figure `$0F8E`, next pointer `$0F92` and hold `$0F94` for slot 0. The held show carries next pointer `F616`. Admit its positive remaining hold through the selected show's authored hold. Take the anchor and actor clock independently. The rumble counters remain the phase's state. |
+| Hidden restore | Invisible bit `0100h` with function `F850` maps to the retired picture. On the hide turn and on later lights turns, the generic native worker still visits the instruction list. This hidden cursor and figure have no overlay enqueue or sprite span. See the gap notes. |
+
+The native population's fresh flags are `A800h`. On the first offered turn,
+both witnessed populations briefly add the fresh overlay to the interactive
+list and visit the collision scanner before running the entry command.
+Neither run calls its touch or shot effect. The header points both effects at
+`$A6:F920`, which immediately returns. The first picture entry sets bit
+`0400h`; later stock turns leave the overlay out of interaction. The clean
+overlay offers no contact or movement box. Native fresh solidity under
+synthetic movement during that setup window is outside the actor contract.
+[Bank A0](https://patrickjohnston.org/bank/A0#9021) ·
+[Bank A6](https://patrickjohnston.org/bank/A6#F610)
+
+### Carried rows, effects and publication
+
+| Row and cut | Witness |
+| --- | --- |
+| `any-ceres-arrival` 191–193 | 191 places both actors with the fresh overlay blank. 192 has no overlay turn. At 193 the first entry and show run. The figure is held while the actor is outside the drawing view. The carried native state resumes from arrival 222 into calm play cut 0 with one actor turn. |
+| `chain-any-0001-DF45` 0–292 | The calm phase and cursor keep running until the passage. The viewport brings the overlay into the draw queue independently of the held picture. Prepared and physical spans agree where the renderer admits the overlay. |
+| `chain-any-0010-DF8D` 225, 239–241 | The shaft population installs with a blank overlay at 225. At 239 the ordinary lights request executes, the visible show first runs and the rumble arms. The prepared sprite span and beacon are already in work memory. Cut 240 publishes the held sprite span and the platform's low bytes without another overlay turn. The platform's high bytes carry through. Cut 241 requests the first burst and cue. |
+| `chain-any-0011-DF45` 0, 31, 33–35 | Cut 0 is the single turn from the preceding hall record's final cut. Cut 31 requests its cue and an offscreen burst after one RNG draw. Cut 33 remains visible with zero rumble turns left. Cut 34 hides and requests rotation while its native list still runs. Cut 35 resumes lights. |
+
+The independent check carries from arrivals and across both row boundaries.
+It compares 477 actor turns, 65 held cuts, two placements, all ten burst
+requests, and 97 prepared and 97 published overlay spans. It observes 25
+cuts with publication still pending. It resumes from 544 admitted anchors
+through 50,239 subsequent actor turns. The check watches the frame's
+actual participation; it does not assign a turn to each display cut.
+It observes a burst at the request and cue entry and distinguishes those
+events from effect-slot and sound-queue acceptance.
+
+The draw enqueue at `$A0:9115` reads flags and view. The OAM writer at
+`$A0:94EE` gives the map, anchor after drawing offsets, palette and OAM
+start. The private check assembles each piece's four low bytes and packed
+high settings from those inputs and the imported content. It compares
+prepared WRAM immediately, and compares physical OAM at publication.
+The renderer owns viewport admission, ordering and offsets.
+
+### Private controls
+
+| Intervention | Comparison |
+| --- | --- |
+| Give the visible row an authored hold of three at hall cut 239 | 239 and its publication cut 240 retain the full hold. 241 and 244 consume turns of that hold. 247 visits the show again. Light, phase, burst and cue events are unchanged. The same figure occupies the same span. |
+| Substitute another valid map on every hall show starting at cut 239 | The prepared span changes on 239 and the published span on 240. The other map carries eight pieces. Cursor timing, phase and effects agree with stock. |
+| Present Getaway only for the placement palette selection and first rumble gate | The overlay selects escape colours at 225. On 239 it shows and requests lights but stays Opening. The restored Escape stage starts rumble at 241 and requests the first burst at 244. |
+| Extend the held picture at shaft cut 32 | The timer is still positive when the overlay hides at 34. The native list spends it while the clean picture retires. Neither model offers a figure to drawing after hiding. Rotation and the next lights turn keep their stock boundaries. |
+| Force Calm only at the final rotation test on shaft cut 34 | Native still hides and leaves lights for the next turn, but the rotation write is omitted. This backwards-stage test is outside ordinary progression. See the gap notes. |
+
+Production admission should restore fresh, held and hidden checkpoints
+against the actual supplied clip. Compare the figure receipt and the
+prepared and published spans, including the passage cut without a turn.
+Plant premature stepping at placement or publication-only continuation,
+ignored authored hold, fixed figure selection, advancing a show on hide,
+or continued output from the hidden state. Compare the independent phase
+and burst/light outputs on those boundaries.

@@ -8180,3 +8180,1089 @@ cases = [
   { family = "ridley_body", figures = [{ key = "front", parts = [{ boxes = [{ bounds = [1, 1, 3, 3], touch = "push", shot = "absorb" }] }, { boxes = [{ bounds = [0, 0, 0, 0], touch = "push", shot = "pass" }] }] }], accepted = false },
   { family = "visible_puffs", figures = [{ key = "left_7", boxes = [] }], accepted = true, imported_boxes = [[]] },
 ]
+
+# ---------------------------------------------------------------- the carried door programs
+#
+# These sequences use invented room and Samus positions and the named presentation observations
+# above. Each step is an actor opportunity. advance = false omits the turn. An omitted stage is
+# Calm. An omitted beaten, shaking or random supplies false or zero. The steps' her overrides
+# the vector's default position. The after rows hold the complete door observation at that cut.
+# An omitted sound, shake or drawn_with_ridley means no offer, no shake or no Ridley draw.
+# A named opening cue offers its reference allowance of six. Its frame can also start a quake.
+# restore_after counts completed opportunities from zero, so zero restores the incoming state.
+# At each named point, save and restore the cursor and compare the remaining observations with
+# the same run without a restore. The rejected examples name positions semantically so the
+# test can resolve the named step in its program, construct a types::program::Cursor with
+# the given At position and count, and call the same content-aware admission used by saved
+# engine State. BeyondEnd denotes the first index past the rows. Invalid holds fail during
+# checked Frames construction. Choice and Jump name the continuation after the stated show.
+# Contact vectors project the returned presentation with the
+# supplied radius in whole pixels. Omitted movement_contact means no movement box.
+# authored_show alters one supplied show in the constructed program for the whole sequence.
+# In a content-admission vector, apply each named edit independently to the reference
+# before checking admission. Start and successor edits name the placement or held show
+# by its variant and phase. The StageDetour adds two instant choices on the same turn.
+# borrowed_art supplies the independent closed-door art given to Ridley's drawing.
+
+[[door_program]]
+id = "DP-ordinary-carry"
+source = "constructed"
+entries = ["DoorProgramRows", "DoorProgramRestores", "RoomStart", "Polling", "Opening", "Closing", "Waiting", "Solid", "Shown"]
+door = { kind = "Door", facing = "Left", position = ["0140", "0090"] }
+before = { phase = "Placed", wait = 1 }
+her = ["0149", "0097"]
+restore_after = [0, 1, 2, 8, 15, 18, 19, 20, 26, 28]
+rules = { poll = 3, hold = 2 }
+steps = [
+    { her = ["0500", "0300"], after = { phase = "Starting", wait = 3, figure = { look = "Closed", facing = "Right" }, shown = false, solid = false } },
+    { advance = false, after = { phase = "Starting", wait = 3, figure = { look = "Closed", facing = "Right" }, shown = false, solid = false } },
+    { her = ["0500", "0300"], after = { phase = "Starting", wait = 2, figure = { look = "Closed", facing = "Right" }, shown = false, solid = false } },
+    { her = ["0500", "0300"], after = { phase = "Starting", wait = 1, figure = { look = "Closed", facing = "Right" }, shown = false, solid = false } },
+    { after = { phase = "Open", wait = 3, figure = { look = "Closed", facing = "Left" }, shown = false, solid = false } },
+    { her = ["0500", "0300"], after = { phase = "Open", wait = 2, figure = { look = "Closed", facing = "Left" }, shown = false, solid = false } },
+    { her = ["0500", "0300"], after = { phase = "Open", wait = 1, figure = { look = "Closed", facing = "Left" }, shown = false, solid = false } },
+    { her = ["0500", "0300"], after = { phase = "Closing", wait = 2, step = 1, figure = { look = "Open", facing = "Left" }, shown = true, solid = true } },
+    { after = { phase = "Closing", wait = 1, step = 1, figure = { look = "Open", facing = "Left" }, shown = true, solid = true } },
+    { after = { phase = "Closing", wait = 2, step = 2, figure = { look = "Ajar3", facing = "Left" }, shown = true, solid = true } },
+    { after = { phase = "Closing", wait = 1, step = 2, figure = { look = "Ajar3", facing = "Left" }, shown = true, solid = true } },
+    { after = { phase = "Closing", wait = 2, step = 3, figure = { look = "Ajar2", facing = "Left" }, shown = true, solid = true } },
+    { after = { phase = "Closing", wait = 1, step = 3, figure = { look = "Ajar2", facing = "Left" }, shown = true, solid = true } },
+    { after = { phase = "Closing", wait = 2, step = 4, figure = { look = "Ajar1", facing = "Left" }, shown = true, solid = true } },
+    { after = { phase = "Closing", wait = 1, step = 4, figure = { look = "Ajar1", facing = "Left" }, shown = true, solid = true } },
+    { after = { phase = "Closed", wait = 3, figure = { look = "Closed", facing = "Left" }, shown = true, solid = true } },
+    { after = { phase = "Closed", wait = 2, figure = { look = "Closed", facing = "Left" }, shown = true, solid = true } },
+    { after = { phase = "Closed", wait = 1, figure = { look = "Closed", facing = "Left" }, shown = true, solid = true } },
+    { after = { phase = "Opening", wait = 2, step = 1, figure = { look = "Ajar1", facing = "Left" }, shown = true, solid = true, sound = "OpeningSound" } },
+    { advance = false, after = { phase = "Opening", wait = 2, step = 1, figure = { look = "Ajar1", facing = "Left" }, shown = true, solid = true } },
+    { her = ["0500", "0300"], after = { phase = "Opening", wait = 1, step = 1, figure = { look = "Ajar1", facing = "Left" }, shown = true, solid = true } },
+    { her = ["0500", "0300"], after = { phase = "Opening", wait = 2, step = 2, figure = { look = "Ajar2", facing = "Left" }, shown = true, solid = true } },
+    { her = ["0500", "0300"], after = { phase = "Opening", wait = 1, step = 2, figure = { look = "Ajar2", facing = "Left" }, shown = true, solid = true } },
+    { her = ["0500", "0300"], after = { phase = "Opening", wait = 2, step = 3, figure = { look = "Ajar3", facing = "Left" }, shown = true, solid = true } },
+    { her = ["0500", "0300"], after = { phase = "Opening", wait = 1, step = 3, figure = { look = "Ajar3", facing = "Left" }, shown = true, solid = true } },
+    { her = ["0500", "0300"], after = { phase = "Opening", wait = 2, step = 4, figure = { look = "Open", facing = "Left" }, shown = true, solid = true } },
+    { her = ["0500", "0300"], after = { phase = "Opening", wait = 1, step = 4, figure = { look = "Open", facing = "Left" }, shown = true, solid = true } },
+    { her = ["0500", "0300"], after = { phase = "Open", wait = 3, figure = { look = "Closed", facing = "Left" }, shown = false, solid = false } },
+]
+
+[[door_program]]
+id = "DP-ridley-carry"
+source = "constructed"
+entries = ["DoorProgramRows", "DoorProgramRestores", "SlamShut", "LockedIn", "DrawnWithRidley", "EscapeShakes", "Opening"]
+door = { kind = "RidleyDoor", facing = "Right", position = ["0140", "0090"] }
+before = { phase = "Slamming", wait = 1, step = 4 }
+her = ["0149", "0097"]
+restore_after = [0, 1, 2, 6, 7, 9]
+steps = [
+    { stage = "Escape", beaten = true, random = "0000", after = { phase = "Slammed", wait = 1, figure = { look = "Closed", facing = "Right" }, shown = true, solid = true, drawn_with_ridley = true, shake = { pixels = 3, frames = 4, layers = "Back" } } },
+    { stage = "Escape", beaten = true, shaking = 3, after = { phase = "Locked", wait = 2, figure = { look = "Closed", facing = "Right" }, shown = false, solid = true, drawn_with_ridley = true } },
+    { advance = false, stage = "Escape", beaten = true, after = { phase = "Locked", wait = 2, figure = { look = "Closed", facing = "Right" }, shown = false, solid = true, drawn_with_ridley = true } },
+    { stage = "Escape", beaten = true, shaking = 2, after = { phase = "Locked", wait = 1, figure = { look = "Closed", facing = "Right" }, shown = false, solid = true, drawn_with_ridley = true } },
+    { stage = "Escape", beaten = false, shaking = 1, after = { phase = "Locked", wait = 2, figure = { look = "Closed", facing = "Right" }, shown = false, solid = true, drawn_with_ridley = true } },
+    { stage = "Escape", beaten = true, random = "0080", after = { phase = "Locked", wait = 1, figure = { look = "Closed", facing = "Right" }, shown = false, solid = true, drawn_with_ridley = true, shake = { pixels = 1, frames = 2, layers = "Back" } } },
+    { stage = "Escape", beaten = true, shaking = 1, after = { phase = "Closed", wait = 2, figure = { look = "Closed", facing = "Right" }, shown = true, solid = true } },
+    { stage = "Escape", beaten = true, shaking = 1, after = { phase = "Closed", wait = 1, figure = { look = "Closed", facing = "Right" }, shown = true, solid = true } },
+    { stage = "Escape", beaten = true, random = "0080", after = { phase = "Opening", wait = 5, step = 1, figure = { look = "Ajar1", facing = "Right" }, shown = true, solid = true, sound = "OpeningSound", shake = { pixels = 1, frames = 2, layers = "Back" } } },
+    { stage = "Escape", beaten = true, shaking = 1, after = { phase = "Opening", wait = 4, step = 1, figure = { look = "Ajar1", facing = "Right" }, shown = true, solid = true } },
+]
+
+[[door_program]]
+id = "DP-shaft-left-carry"
+source = "constructed"
+entries = ["DoorProgramRows", "DoorProgramRestores", "RoomStart", "ShaftWall"]
+door = { kind = "ShaftDoor", facing = "Left", position = ["0140", "0090"] }
+before = { phase = "Placed", wait = 1 }
+her = ["0149", "0097"]
+restore_after = [0, 1, 3]
+steps = [
+    { after = { phase = "Starting", wait = 2, figure = { look = "Closed", facing = "Right" }, shown = false, solid = false } },
+    { stage = "Getaway", after = { phase = "Starting", wait = 1, figure = { look = "Closed", facing = "Right" }, shown = false, solid = false } },
+    { stage = "Escape", shaking = 1, after = { phase = "Open", wait = 2, figure = { look = "Closed", facing = "Left" }, shown = false, solid = false } },
+    { stage = "Escape", shaking = 1, after = { phase = "Open", wait = 1, figure = { look = "Closed", facing = "Left" }, shown = false, solid = false } },
+]
+
+[[door_program]]
+id = "DP-shaft-barrier-carry"
+source = "constructed"
+entries = ["DoorProgramRows", "DoorProgramRestores", "ShaftWall", "EscapeShakes"]
+door = { kind = "ShaftDoor", facing = "Left", position = ["0140", "0090"] }
+before = { phase = "Placed", wait = 1 }
+her = ["0149", "0097"]
+restore_after = [0, 1, 3, 4]
+steps = [
+    { stage = "Getaway", after = { phase = "Wall", wait = 1, figure = { look = "Closed", facing = "Left" }, shown = false, solid = true } },
+    { after = { phase = "Wall", wait = 1, figure = { look = "Closed", facing = "Left" }, shown = false, solid = true } },
+    { stage = "Escape", random = "007F", after = { phase = "Wall", wait = 1, figure = { look = "Closed", facing = "Left" }, shown = false, solid = true, shake = { pixels = 3, frames = 4, layers = "Whole" } } },
+    { advance = false, stage = "Escape", random = "007F", after = { phase = "Wall", wait = 1, figure = { look = "Closed", facing = "Left" }, shown = false, solid = true } },
+    { stage = "Escape", shaking = 3, after = { phase = "Wall", wait = 1, figure = { look = "Closed", facing = "Left" }, shown = false, solid = true } },
+]
+
+[[door_program]]
+id = "DP-side-wall-carry"
+source = "constructed"
+entries = ["DoorProgramRows", "DoorProgramRestores", "GetawayWalls", "EscapeShakes"]
+door = { kind = "GetawayWall", facing = "Right", position = ["0140", "0090"] }
+before = { phase = "Placed", wait = 1 }
+her = ["0149", "0097"]
+restore_after = [0, 1, 2, 3, 4]
+steps = [
+    { after = { phase = "Unseen", wait = 1, figure = { look = "Side", facing = "Right" }, shown = false, solid = false } },
+    { stage = "Getaway", after = { phase = "Standing", wait = 1, figure = { look = "Side", facing = "Right" }, shown = true, solid = false } },
+    { stage = "Escape", advance = false, after = { phase = "Standing", wait = 1, figure = { look = "Side", facing = "Right" }, shown = true, solid = false } },
+    { stage = "Escape", after = { phase = "Unseen", wait = 1, figure = { look = "Side", facing = "Right" }, shown = false, solid = false } },
+    { stage = "Escape", after = { phase = "Unseen", wait = 1, figure = { look = "Side", facing = "Right" }, shown = false, solid = false } },
+    { stage = "Getaway", after = { phase = "Standing", wait = 1, figure = { look = "Side", facing = "Right" }, shown = true, solid = false } },
+]
+
+[[door_program]]
+id = "DP-side-wall-long-hold"
+source = "constructed"
+entries = ["DoorProgramRows", "DoorProgramRestores", "GetawayWalls", "Waiting"]
+door = { kind = "GetawayWall", facing = "Left", position = ["0140", "0090"] }
+before = { phase = "Standing", wait = 2 }
+her = ["0149", "0097"]
+restore_after = [0, 1, 2]
+steps = [
+    { stage = "Escape", advance = false, after = { phase = "Standing", wait = 2, figure = { look = "Side", facing = "Left" }, shown = true, solid = false } },
+    { stage = "Escape", after = { phase = "Standing", wait = 1, figure = { look = "Side", facing = "Left" }, shown = true, solid = false } },
+    { stage = "Escape", after = { phase = "Unseen", wait = 1, figure = { look = "Side", facing = "Left" }, shown = false, solid = false } },
+]
+
+[[door_program]]
+id = "DP-long-hold"
+source = "constructed"
+entries = ["DoorProgramRestores", "Waiting"]
+door = { kind = "Door", facing = "Right", position = ["0140", "0090"] }
+before = { phase = "Closed", wait = 65535 }
+her = ["0149", "0097"]
+restore_after = [0, 2]
+steps = [
+    { advance = false, after = { phase = "Closed", wait = 65535, figure = { look = "Closed", facing = "Right" }, shown = true, solid = true } },
+    { after = { phase = "Closed", wait = 65534, figure = { look = "Closed", facing = "Right" }, shown = true, solid = true } },
+    { after = { phase = "Closed", wait = 65533, figure = { look = "Closed", facing = "Right" }, shown = true, solid = true } },
+]
+
+[[door_program]]
+id = "DP-placed-long-hold"
+source = "constructed"
+entries = ["DoorProgramRestores", "Waiting", "RoomStart"]
+door = { kind = "Door", facing = "Right", position = ["0140", "0090"] }
+before = { phase = "Placed", wait = 2 }
+her = ["0149", "0097"]
+restore_after = [0, 1, 2]
+steps = [
+    { after = { phase = "Placed", wait = 1, shown = true, solid = true } },
+    { after = { phase = "Starting", wait = 2, figure = { look = "Closed", facing = "Right" }, shown = false, solid = false } },
+    { after = { phase = "Starting", wait = 1, figure = { look = "Closed", facing = "Right" }, shown = false, solid = false } },
+]
+
+[[door_program]]
+id = "DP-ridley-starting-restore"
+source = "constructed"
+entries = ["DoorProgramRestores", "Waiting", "RoomStart", "EscapeShakes"]
+door = { kind = "RidleyDoor", facing = "Right", position = ["0140", "0090"] }
+before = { phase = "Starting", wait = 2 }
+her = ["0149", "0097"]
+restore_after = [0, 2, 3]
+steps = [
+    { advance = false, stage = "Escape", after = { phase = "Starting", wait = 2, figure = { look = "Closed", facing = "Right" }, shown = false, solid = false } },
+    { stage = "Escape", shaking = 1, after = { phase = "Starting", wait = 1, figure = { look = "Closed", facing = "Right" }, shown = false, solid = false } },
+    { stage = "Escape", random = "0080", after = { phase = "Open", wait = 2, figure = { look = "Open", facing = "Right" }, shown = false, solid = false, shake = { pixels = 1, frames = 2, layers = "Back" } } },
+    { stage = "Escape", shaking = 1, after = { phase = "Open", wait = 1, figure = { look = "Open", facing = "Right" }, shown = false, solid = false } },
+]
+
+[[door_program]]
+id = "DP-authored-show"
+source = "constructed"
+entries = ["DoorProgramRows", "DoorProgramRestores", "Waiting", "RidleyRoomStart"]
+door = { kind = "RidleyDoor", facing = "Right", position = ["0140", "0090"] }
+before = { phase = "Placed", wait = 1 }
+her = ["0149", "0097"]
+restore_after = [0, 1, 2, 3]
+steps = [
+    { after = { phase = "Lingering", wait = 3, figure = { look = "Ajar2", facing = "Right" }, shown = false, solid = false } },
+    { after = { phase = "Lingering", wait = 2, figure = { look = "Ajar2", facing = "Right" }, shown = false, solid = false } },
+    { after = { phase = "Lingering", wait = 1, figure = { look = "Ajar2", facing = "Right" }, shown = false, solid = false } },
+    { after = { phase = "Slamming", wait = 2, step = 1, figure = { look = "Open", facing = "Right" }, shown = true, solid = true } },
+]
+authored_show = { phase = "Lingering", hold = 3, figure = { look = "Ajar2", facing = "Right" } }
+
+[[door_program]]
+id = "DP-contact-placed"
+source = "constructed"
+entries = ["Solid"]
+door = { kind = "Door", facing = "Right", position = ["0140", "0090"] }
+before = { phase = "Placed", wait = 1 }
+her = ["0149", "0097"]
+restore_after = []
+steps = [
+    { advance = false, after = { phase = "Placed", wait = 1, shown = true, solid = true, movement_contact = { centre = ["0140", "0090"], radius = [4, 23] }, power_contact = { kind = "WithoutFigure" } } },
+    { her = ["0500", "0300"], after = { phase = "Starting", wait = 2, figure = { look = "Closed", facing = "Right" }, shown = false, solid = false, power_contact = { kind = "Passable" } } },
+    { her = ["0500", "0300"], after = { phase = "Starting", wait = 1, figure = { look = "Closed", facing = "Right" }, shown = false, solid = false, power_contact = { kind = "Passable" } } },
+    { her = ["0500", "0300"], after = { phase = "Closed", wait = 2, figure = { look = "Closed", facing = "Right" }, shown = true, solid = true, movement_contact = { centre = ["0140", "0090"], radius = [4, 23] }, power_contact = { kind = "Box", box = { centre = ["0140", "0090"], radius = [4, 23] } } } },
+]
+radius = [4, 23]
+
+[[door_program]]
+id = "DP-contact-barrier"
+source = "constructed"
+entries = ["Solid", "ShaftWall"]
+door = { kind = "ShaftDoor", facing = "Left", position = ["0140", "0090"] }
+before = { phase = "Placed", wait = 1 }
+her = ["0149", "0097"]
+restore_after = []
+steps = [
+    { advance = false, stage = "Escape", shaking = 1, after = { phase = "Placed", wait = 1, shown = true, solid = true, movement_contact = { centre = ["0140", "0090"], radius = [4, 23] }, power_contact = { kind = "WithoutFigure" } } },
+    { stage = "Escape", shaking = 1, after = { phase = "Wall", wait = 1, figure = { look = "Closed", facing = "Left" }, shown = false, solid = true, movement_contact = { centre = ["0140", "0090"], radius = [4, 23] }, power_contact = { kind = "Box", box = { centre = ["0140", "0090"], radius = [4, 23] } } } },
+]
+radius = [4, 23]
+
+[[door_program]]
+id = "DP-invalid-restore"
+source = "constructed"
+entries = ["DoorProgramRestores"]
+door = { kind = "Door", facing = "Left", position = ["0140", "0090"] }
+invalid = [
+    { at = "Before", row = "Entry", kind = "ShaftDoor", facing = "Left", hold = 1 },
+    { at = "On", row = "Show", phase = "Closing", facing = "Right", step = 1, hold = 1 },
+    { at = "On", row = "Show", phase = "Slamming", facing = "Right", step = 1, hold = 1, door_kind = "ShaftDoor", door_facing = "Left" },
+    { at = "On", row = "BeyondEnd", hold = 1 },
+    { at = "Before", row = "Show", phase = "Closed", facing = "Left", hold = 1 },
+    { at = "On", row = "Signal", facing = "Left", hold = 1 },
+    { at = "On", row = "Choice", phase = "Closed", facing = "Left", hold = 1 },
+    { at = "On", row = "Jump", phase = "Closing", facing = "Left", step = 4, hold = 1 },
+    { at = "On", row = "Show", phase = "Closed", facing = "Left", hold = 1, counter = 1 },
+    { at = "On", row = "Show", phase = "Closed", facing = "Left", hold = 0 },
+    { at = "On", row = "Show", phase = "Closed", facing = "Left", hold = 65536 },
+]
+
+[[door_program]]
+id = "DP-program-admission"
+source = "constructed"
+entries = ["DoorProgramRows", "DrawnWithRidley"]
+content_admission = [
+    { edit = "EntryJump", variant = "DoorLeft", target = { variant = "DoorRight", phase = "Starting" }, admitted = false },
+    { edit = "EntryJump", variant = "DoorLeft", target = { variant = "DoorLeft", phase = "Closed" }, admitted = false },
+    { edit = "EntryJump", variant = "DoorLeft", target = { variant = "DoorLeft", phase = "Placed" }, admitted = false },
+    { edit = "NearSuccessor", variant = "DoorLeft", phase = "Closed", target = { variant = "DoorRight", phase = "Opening", step = 1 }, admitted = false },
+    { edit = "NearSuccessor", variant = "DoorRight", phase = "Starting", target = { variant = "DoorRight", phase = "Closed" }, admitted = false },
+    { edit = "NearEntryLoop", variant = "DoorLeft", admitted = false },
+    { edit = "StageDetour", variant = "DoorLeft", first = "Getaway", second = "RidleyHasFled", admitted = true },
+    { edit = "RidleyDraw", variant = "DoorRight", phase = "Closed", with_ridley = true, admitted = false },
+    { edit = "RidleyDraw", variant = "RidleyDoor", phase = "Locked", with_ridley = false, admitted = false },
+]
+# EntryJump to Placed returns to the same entrance. NearEntryLoop returns to the
+# entrance when she is near and otherwise goes to ordinary Left Starting.
+# StageDetour checks Getaway first. If true it checks RidleyHasFled, which leads
+# to Left Starting on true and returns to the entrance on false. Getaway false
+# also leads to Left Starting, so no actual stage can take the instant loop.
+
+[[door_program]]
+id = "DP-borrowed-art"
+source = "constructed"
+entries = ["DoorProgramRows", "DrawnWithRidley", "DoorWithHim"]
+door = { kind = "RidleyDoor", facing = "Right", position = ["0010", "007F"] }
+her = ["0011", "0080"]
+before = { phase = "Slammed", wait = 1 }
+restore_after = [0, 1, 2]
+authored_show = { phase = "Slammed", hold = 1, figure = { look = "Ajar2", facing = "Right" } }
+steps = [
+    { advance = false, after = { phase = "Slammed", wait = 1, figure = { look = "Ajar2", facing = "Right" }, shown = true, solid = true, drawn_with_ridley = true } },
+    { after = { phase = "Locked", wait = 2, figure = { look = "Closed", facing = "Right" }, shown = false, solid = true, drawn_with_ridley = true } },
+]
+# Draw both admitted poses through DoorWithHim at shake count 0. The framework's
+# Ajar2 art has its own piece. Both borrowed draws use the independent Door art.
+# Art-piece offsets are signed whole pixels.
+borrowed_art = { Door = [[0, 24, "c1"], [-8, -8, "c2"]], Ajar2 = [[3, 3, "s1"]], expected_pieces = [[16, 151, "c1", 2], [8, 119, "c2", 2]] }
+
+[[door_program]]
+id = "DP-opening-offer-admission"
+source = "constructed"
+entries = ["DoorProgramRows", "Opening"]
+# On the ordinary right door's near branch, replace its one opening signal
+# with the stated count of consecutive identical signals, then keep its first
+# Opening show. Check the program at the usual authored-content admission.
+content_admission = [
+  { edit = "OpeningSignals", variant = "DoorRight", phase = "Closed", count = 1, admitted = true },
+  { edit = "OpeningSignals", variant = "DoorRight", phase = "Closed", count = 0, admitted = false },
+  { edit = "OpeningSignals", variant = "DoorRight", phase = "Closed", count = 2, admitted = false },
+]
+
+[[door_program]]
+id = "DP-hold-role-admission"
+source = "constructed"
+entries = ["DoorProgramRows", "Opening"]
+# Change the named show's hold role while preserving its authored duration of five.
+# The fixed role would give five on arrival even with the slide override set to one.
+content_admission = [
+  { edit = "HoldRole", variant = "DoorLeft", phase = "Opening", step = 1, role = "Fixed", admitted = false },
+]
+
+# --------------------------------------------------- Ridley's roar and takeoff programs
+#
+# Every position here is invented. The phase wait is in actor runs and belongs to the boss
+# phase. The independent show hold is the exact remaining number of eligible picture runs.
+# A settled show has no remaining picture hold. The fraction is in 1/256 px and the speed
+# is signed in 1/256 px per actor run. baby_held is the observed whole-pixel baby anchor.
+# parts_anchor is the early wing and tail offer's body anchor when observed.
+# Advance defaults to true. Entries in restore_after count completed opportunities.
+# For each restore, serialize and admit the actor's picture and phase state, then continue
+# with the same content. All visible state and action outputs are compared without reinjection.
+# An absent show carries other_look as the rest of the existing actor State. A fight table
+# supplies the boss turn its existing her_energy and hits_taken. The random number, when set,
+# is the same turn input used by the existing attack choice. Compare cue presence in RidleyRun.
+# Hop and Lift in the private sequence expectations identify the edge compared by position,
+# fractions, parts anchor, baby, phase and speed. They require no separate output receipt.
+# The authored table supplies changes to the checked test program. A hop or lift_speed edit
+# changes the event entering the named show. For invalid cases, resolve the named position to a step
+# index in the supplied program, construct a shared program Cursor, then use the same
+# admission as ordinary restores. BeyondEnd is the first absent index. A checked hold of
+# zero is refused before a cursor is built. Settled and Absent are the actual corresponding
+# restored forms and also pass through the same actor admission. In a content-admission
+# vector apply each named edit independently and check the edited program in its given role
+# before a boss turn. Entrance additions are immediately before the named held show.
+
+[[ridley_picture_program]]
+id = "FP-roar-program"
+source = "constructed"
+entries = ["ReadyToRoar", "Roars", "RidleyPictureRestores"]
+authored = [{ program = "Roar", row = "Waiting", hold = 3, look = "Wide" }]
+restore_after = [0, 1, 2, 4, 5, 6]
+before = { phase = "ReadyToRoar", position = [151, 145], fraction = [128, 64], speed = [0, 0], baby_held = [135, 167], wait = 0 }
+steps = [
+  { after = { phase = "Roaring", position = [151, 145], fraction = [128, 64], speed = [0, 0], baby_held = [135, 167], wait = 252, show = { program = "Roar", row = "Waiting", hold = 3 }, look = "Wide", roaring = false, events = [] } },
+  { advance = false, after = { phase = "Roaring", position = [151, 145], fraction = [128, 64], speed = [0, 0], baby_held = [135, 167], wait = 252, show = { program = "Roar", row = "Waiting", hold = 3 }, look = "Wide", roaring = false, events = [] } },
+  { after = { phase = "Roaring", position = [151, 145], fraction = [128, 64], speed = [0, 0], baby_held = [135, 167], wait = 251, show = { program = "Roar", row = "Waiting", hold = 2 }, look = "Wide", roaring = false, events = [] } },
+  { after = { phase = "Roaring", position = [151, 145], fraction = [128, 64], speed = [0, 0], baby_held = [135, 167], wait = 250, show = { program = "Roar", row = "Waiting", hold = 1 }, look = "Wide", roaring = false, events = [] } },
+  { after = { phase = "Roaring", position = [151, 145], fraction = [128, 64], speed = [0, 0], baby_held = [135, 167], wait = 249, show = { program = "Roar", row = "Opening", hold = 8 }, look = "Open", roaring = true, events = ["Cue"] } },
+  { advance = false, after = { phase = "Roaring", position = [151, 145], fraction = [128, 64], speed = [0, 0], baby_held = [135, 167], wait = 249, show = { program = "Roar", row = "Opening", hold = 8 }, look = "Open", roaring = true, events = [] } },
+  { after = { phase = "Roaring", position = [151, 145], fraction = [128, 64], speed = [0, 0], baby_held = [135, 167], wait = 248, show = { program = "Roar", row = "Opening", hold = 7 }, look = "Open", roaring = true, events = [] } },
+]
+
+[[ridley_picture_program]]
+id = "FP-roar-deadline"
+source = "constructed"
+entries = ["Roars", "TakesOff", "RidleyPictureRestores"]
+restore_after = [0, 1, 2, 3]
+before = { phase = "Roaring", position = [151, 145], fraction = [128, 64], speed = [0, 0], baby_held = [135, 167], wait = 1, show = { program = "Roar", row = "Waiting", hold = 2 } }
+steps = [
+  { after = { phase = "Roaring", position = [151, 145], fraction = [128, 64], speed = [0, 0], baby_held = [135, 167], wait = 0, show = { program = "Roar", row = "Waiting", hold = 1 }, look = "Rest", roaring = false, events = [] } },
+  { advance = false, after = { phase = "Roaring", position = [151, 145], fraction = [128, 64], speed = [0, 0], baby_held = [135, 167], wait = 0, show = { program = "Roar", row = "Waiting", hold = 1 }, look = "Rest", roaring = false, events = [] } },
+  { after = { phase = "TakingOff", position = [151, 145], fraction = [128, 64], speed = [0, 0], baby_held = [135, 167], show = { program = "Takeoff", row = "Poised", hold = 3 }, look = "Rest", roaring = false, events = [] } },
+  { after = { phase = "TakingOff", position = [151, 145], fraction = [128, 64], speed = [0, 0], baby_held = [135, 167], show = { program = "Takeoff", row = "Poised", hold = 2 }, look = "Rest", roaring = false, events = [] } },
+]
+
+[[ridley_picture_program]]
+id = "FP-roar-live-exit"
+source = "constructed"
+entries = ["Roars", "TakesOff", "RidleyPictureRestores"]
+restore_after = [0, 1, 2, 3]
+before = { phase = "Roaring", position = [151, 145], fraction = [128, 64], speed = [0, 0], baby_held = [135, 167], wait = 0, show = { program = "Roar", row = "Wide", hold = 2 } }
+steps = [
+  { advance = false, after = { phase = "Roaring", position = [151, 145], fraction = [128, 64], speed = [0, 0], baby_held = [135, 167], wait = 0, show = { program = "Roar", row = "Wide", hold = 2 }, look = "Wide", roaring = true, events = [] } },
+  { after = { phase = "TakingOff", position = [151, 145], fraction = [128, 64], speed = [0, 0], baby_held = [135, 167], show = { program = "Takeoff", row = "Poised", hold = 3 }, look = "Rest", roaring = false, events = [] } },
+  { after = { phase = "TakingOff", position = [151, 145], fraction = [128, 64], speed = [0, 0], baby_held = [135, 167], show = { program = "Takeoff", row = "Poised", hold = 2 }, look = "Rest", roaring = false, events = [] } },
+  { after = { phase = "TakingOff", position = [151, 145], fraction = [128, 64], speed = [0, 0], baby_held = [135, 167], show = { program = "Takeoff", row = "Poised", hold = 1 }, look = "Rest", roaring = false, events = [] } },
+]
+
+[[ridley_picture_program]]
+id = "FP-takeoff-program"
+source = "constructed"
+entries = ["Roars", "TakesOff", "Rises", "BabyHeld", "RidleyPictureRestores", "FightParts"]
+authored = [{ program = "Takeoff", row = "Poised", hold = 2, look = "Open" }, { program = "Takeoff", row = "FirstHop", hop = [3, -7] }, { program = "Takeoff", row = "Raised", lift_speed = -320 }]
+restore_after = [0, 1, 2, 3, 4, 8, 12, 13, 14, 15]
+before = { phase = "Roaring", position = [151, 145], fraction = [128, 64], speed = [0, 0], baby_held = [135, 167], wait = 0, show = { program = "Roar", row = "Resting" } }
+steps = [
+  { after = { phase = "TakingOff", position = [151, 145], fraction = [128, 64], speed = [0, 0], baby_held = [135, 167], show = { program = "Takeoff", row = "Poised", hold = 2 }, look = "Open", roaring = false, events = [] } },
+  { after = { phase = "TakingOff", position = [151, 145], fraction = [128, 64], speed = [0, 0], baby_held = [135, 167], show = { program = "Takeoff", row = "Poised", hold = 1 }, look = "Open", roaring = false, events = [] } },
+  { after = { phase = "TakingOff", position = [154, 138], fraction = [128, 64], speed = [0, 0], baby_held = [135, 167], show = { program = "Takeoff", row = "FirstHop", hold = 4 }, look = "TakeOff1", roaring = false, events = ["Hop"], parts_anchor = [151, 145] } },
+  { advance = false, after = { phase = "TakingOff", position = [154, 138], fraction = [128, 64], speed = [0, 0], baby_held = [135, 167], show = { program = "Takeoff", row = "FirstHop", hold = 4 }, look = "TakeOff1", roaring = false, events = [] } },
+  { after = { phase = "TakingOff", position = [154, 138], fraction = [128, 64], speed = [0, 0], baby_held = [138, 160], show = { program = "Takeoff", row = "FirstHop", hold = 3 }, look = "TakeOff1", roaring = false, events = [] } },
+  { after = { phase = "TakingOff", position = [154, 138], fraction = [128, 64], speed = [0, 0], baby_held = [138, 160], show = { program = "Takeoff", row = "FirstHop", hold = 2 }, look = "TakeOff1", roaring = false, events = [] } },
+  { after = { phase = "TakingOff", position = [154, 138], fraction = [128, 64], speed = [0, 0], baby_held = [138, 160], show = { program = "Takeoff", row = "FirstHop", hold = 1 }, look = "TakeOff1", roaring = false, events = [] } },
+  { after = { phase = "TakingOff", position = [150, 130], fraction = [128, 64], speed = [0, 0], baby_held = [138, 160], show = { program = "Takeoff", row = "SecondHop", hold = 5 }, look = "TakeOff2", roaring = false, events = ["Hop"], parts_anchor = [154, 138] } },
+  { after = { phase = "TakingOff", position = [150, 130], fraction = [128, 64], speed = [0, 0], baby_held = [134, 152], show = { program = "Takeoff", row = "SecondHop", hold = 4 }, look = "TakeOff2", roaring = false, events = [] } },
+  { after = { phase = "TakingOff", position = [150, 130], fraction = [128, 64], speed = [0, 0], baby_held = [134, 152], show = { program = "Takeoff", row = "SecondHop", hold = 3 }, look = "TakeOff2", roaring = false, events = [] } },
+  { after = { phase = "TakingOff", position = [150, 130], fraction = [128, 64], speed = [0, 0], baby_held = [134, 152], show = { program = "Takeoff", row = "SecondHop", hold = 2 }, look = "TakeOff2", roaring = false, events = [] } },
+  { after = { phase = "TakingOff", position = [150, 130], fraction = [128, 64], speed = [0, 0], baby_held = [134, 152], show = { program = "Takeoff", row = "SecondHop", hold = 1 }, look = "TakeOff2", roaring = false, events = [] } },
+  { after = { phase = "Rising", position = [150, 130], fraction = [128, 64], speed = [0, -320], baby_held = [134, 152], show = { program = "Takeoff", row = "Raised", hold = 17 }, look = "TakeOff1", roaring = false, events = ["Lift"], parts_anchor = [150, 130] } },
+  { advance = false, after = { phase = "Rising", position = [150, 130], fraction = [128, 64], speed = [0, -320], baby_held = [134, 152], show = { program = "Takeoff", row = "Raised", hold = 17 }, look = "TakeOff1", roaring = false, events = [] } },
+  { after = { phase = "Rising", position = [150, 128], fraction = [128, 240], speed = [0, -336], baby_held = [134, 150], show = { program = "Takeoff", row = "Raised", hold = 16 }, look = "TakeOff1", roaring = false, events = [], parts_anchor = [150, 128] } },
+]
+
+[[ridley_picture_program]]
+id = "FP-takeoff-settled"
+source = "constructed"
+entries = ["TakesOff", "Rises", "RidleyPictureRestores"]
+authored = [{ program = "Takeoff", row = "Settled", look = "TakeOff2" }]
+restore_after = [0, 1, 2]
+before = { phase = "Rising", position = [151, 150], fraction = [0, 0], speed = [0, -400], baby_held = [135, 172], show = { program = "Takeoff", row = "Raised", hold = 1 } }
+steps = [
+  { after = { phase = "Rising", position = [151, 148], fraction = [0, 96], speed = [0, -416], baby_held = [135, 170], show = { program = "Takeoff", row = "Settled" }, look = "TakeOff2", roaring = false, events = [] } },
+  { advance = false, after = { phase = "Rising", position = [151, 148], fraction = [0, 96], speed = [0, -416], baby_held = [135, 170], show = { program = "Takeoff", row = "Settled" }, look = "TakeOff2", roaring = false, events = [] } },
+  { after = { phase = "Rising", position = [151, 146], fraction = [0, 176], speed = [0, -432], baby_held = [135, 168], show = { program = "Takeoff", row = "Settled" }, look = "TakeOff2", roaring = false, events = [] } },
+]
+
+[[ridley_picture_program]]
+id = "FP-takeoff-without-picture"
+source = "constructed"
+entries = ["TakesOff", "Rises", "RidleyPictureRestores"]
+restore_after = [0, 1]
+before = { phase = "Rising", position = [151, 150], fraction = [0, 0], speed = [0, -400], baby_held = [135, 172], other_look = "TakeOff2" }
+steps = [
+  { after = { phase = "Rising", position = [151, 148], fraction = [0, 96], speed = [0, -416], baby_held = [135, 170], other_look = "TakeOff2", look = "TakeOff2", roaring = false, events = [] } },
+  { after = { phase = "Rising", position = [151, 146], fraction = [0, 176], speed = [0, -432], baby_held = [135, 168], other_look = "TakeOff2", look = "TakeOff2", roaring = false, events = [] } },
+]
+
+[[ridley_picture_program]]
+id = "FP-takeoff-flight-exit"
+source = "constructed"
+entries = ["TakesOff", "Hovers", "FliesOutOfReach", "RidleyPictureRestores"]
+restore_after = [0, 1, 2]
+before = { phase = "Hovering", position = [151, 150], fraction = [0, 0], speed = [0, -400], baby_held = [135, 172], show = { program = "Takeoff", row = "Raised", hold = 1 } }
+steps = [
+  { fight = { her_energy = 24, hits_taken = 11 }, after = { phase = "Retreating", position = [151, 148], fraction = [2, 93], speed = [2, -419], baby_held = [135, 170], show = { program = "Takeoff", row = "Raised", hold = 1 }, look = "TakeOff1", roaring = false, events = [] } },
+  { fight = { her_energy = 24, hits_taken = 11 }, after = { phase = "Retreating", position = [151, 146], fraction = [6, 167], speed = [4, -438], baby_held = [135, 168], show = { program = "Takeoff", row = "Raised", hold = 1 }, look = "TakeOff1", roaring = false, events = [] } },
+]
+
+[[ridley_picture_program]]
+id = "FP-takeoff-attack-choice"
+source = "constructed"
+entries = ["TakesOff", "Hovers", "RidleyPictureRestores"]
+restore_after = [0, 1, 2]
+before = { phase = "Hovering", position = [192, 100], fraction = [0, 0], speed = [0, 0], baby_held = [176, 122], show = { program = "Takeoff", row = "Raised", hold = 2 } }
+steps = [
+  { fight = { her_energy = 54, hits_taken = 11 }, random = 4, after = { phase = "Lunge", position = [192, 100], fraction = [0, 0], speed = [0, 0], baby_held = [176, 122], show = { program = "Takeoff", row = "Raised", hold = 1 }, look = "TakeOff1", roaring = false, events = [] } },
+  { fight = { her_energy = 54, hits_taken = 11 }, random = 4, after = { phase = "Lunge", position = [192, 100], fraction = [0, 0], speed = [0, 0], baby_held = [176, 122], show = { program = "Takeoff", row = "Raised", hold = 1 }, look = "TakeOff1", roaring = false, events = [] } },
+]
+
+[[ridley_picture_program]]
+id = "FP-takeoff-fake-retreat"
+source = "constructed"
+entries = ["TakesOff", "Hovers", "RidleyPictureRestores"]
+restore_after = [0, 1]
+before = { phase = "Hovering", position = [151, 150], fraction = [0, 0], speed = [0, -400], baby_held = [135, 172], show = { program = "Takeoff", row = "Raised", hold = 1 } }
+steps = [
+  { fight = { her_energy = 24, hits_taken = 100 }, after = { phase = "FakeRetreat", position = [151, 150], fraction = [0, 0], speed = [0, -400], baby_held = [135, 172], show = { program = "Takeoff", row = "Raised", hold = 1 }, look = "TakeOff1", roaring = false, events = [] } },
+  { fight = { her_energy = 24, hits_taken = 100 }, after = { phase = "FakeRetreat", position = [151, 150], fraction = [0, 0], speed = [0, -400], baby_held = [135, 172], show = { program = "Takeoff", row = "Raised", hold = 1 }, look = "TakeOff1", roaring = false, events = [] } },
+]
+
+[[ridley_picture_program]]
+id = "FP-pre-lift-restore"
+source = "constructed"
+entries = ["TakesOff", "Rises", "RidleyPictureRestores"]
+authored = [{ program = "Takeoff", row = "Raised", hold = 3, lift_speed = -320 }]
+restore_after = [0, 1, 2, 3, 4]
+before = { phase = "TakingOff", position = [151, 150], fraction = [128, 64], speed = [0, 0], baby_held = [135, 172], show = { program = "Takeoff", row = "SecondHop", hold = 2 } }
+steps = [
+  { after = { phase = "TakingOff", position = [151, 150], fraction = [128, 64], speed = [0, 0], baby_held = [135, 172], show = { program = "Takeoff", row = "SecondHop", hold = 1 }, look = "TakeOff2", roaring = false, events = [] } },
+  { after = { phase = "Rising", position = [151, 150], fraction = [128, 64], speed = [0, -320], baby_held = [135, 172], show = { program = "Takeoff", row = "Raised", hold = 3 }, look = "TakeOff1", roaring = false, events = ["Lift"], parts_anchor = [151, 150] } },
+  { advance = false, after = { phase = "Rising", position = [151, 150], fraction = [128, 64], speed = [0, -320], baby_held = [135, 172], show = { program = "Takeoff", row = "Raised", hold = 3 }, look = "TakeOff1", roaring = false, events = [] } },
+  { after = { phase = "Rising", position = [151, 148], fraction = [128, 240], speed = [0, -336], baby_held = [135, 170], show = { program = "Takeoff", row = "Raised", hold = 2 }, look = "TakeOff1", roaring = false, events = [], parts_anchor = [151, 148] } },
+]
+
+[[ridley_picture_program]]
+id = "FP-program-admission"
+source = "constructed"
+entries = ["Roars", "TakesOff"]
+content_admission = [
+  { program = "Takeoff", remove = "Lift", admitted = false },
+  { program = "Takeoff", remove = "Lift", add = "Lift", before = "Settled", admitted = false },
+  { program = "Takeoff", add = "Lift", before = "FirstHop", admitted = false },
+  { program = "Takeoff", add = "Hop", before = "Settled", admitted = false },
+  { program = "Takeoff", add = "Cue", before = "Raised", admitted = false },
+  { program = "Roar", add = "Lift", before = "Opening", admitted = false },
+  { program = "Roar", add = "Hop", before = "Closing", admitted = false },
+  { program = "Roar", add = "Cue", before = "Closing", admitted = false },
+]
+
+[[ridley_picture_program]]
+id = "FP-hop-entrance-admission"
+source = "constructed"
+entries = ["TakesOff"]
+# Move the hop entering SecondHop to the FirstHop entrance, ahead of the
+# existing hop there. Keep both displacements and all shows and holds.
+content_admission = [
+  { program = "Takeoff", move_hop_from = "SecondHop", before = "FirstHop", admitted = false },
+]
+
+[[ridley_picture_program]]
+id = "FP-roar-presence-admission"
+source = "constructed"
+entries = ["Roars"]
+# Override only the named show's voice presence. Keep its timing, look and cue.
+content_admission = [
+  { program = "Roar", row = "Waiting", presence = "Voiced", admitted = false },
+  { program = "Roar", row = "Opening", presence = "Quiet", admitted = false },
+  { program = "Roar", row = "Wide", presence = "Quiet", admitted = false },
+  { program = "Roar", row = "Resting", presence = "Voiced", admitted = false },
+]
+
+[[ridley_picture_program]]
+id = "FP-picture-invalid"
+source = "constructed"
+entries = ["RidleyPictureRestores"]
+invalid = [
+  { phase = "Roaring", program = "Roar", row = "Waiting", at = "Before", hold = 1 },
+  { phase = "Roaring", program = "Roar", row = "Cue", at = "On", hold = 1 },
+  { phase = "Roaring", program = "Roar", row = "Resting", at = "On", hold = 1 },
+  { phase = "TakingOff", program = "Takeoff", row = "Lift", at = "On", hold = 1 },
+  { phase = "Roaring", program = "Takeoff", row = "Poised", at = "On", hold = 1 },
+  { phase = "Roaring", program = "Takeoff", row = "Settled", form = "Settled" },
+  { phase = "Rising", program = "Roar", row = "Resting", form = "Settled" },
+  { phase = "Roaring", form = "Absent" },
+  { phase = "TakingOff", form = "Absent" },
+  { phase = "TakingOff", program = "Takeoff", row = "Settled", form = "Settled" },
+  { phase = "TakingOff", program = "Takeoff", row = "Raised", at = "On", hold = 1 },
+  { phase = "Rising", program = "Takeoff", row = "SecondHop", at = "On", hold = 1 },
+  { phase = "Rising", program = "Takeoff", row = "BeyondEnd", at = "On", hold = 1 },
+  { phase = "Rising", program = "Takeoff", row = "Raised", at = "On", hold = 18 },
+  { phase = "Rising", program = "Takeoff", row = "Raised", at = "On", hold = 1, count = 1 },
+  { phase = "Roaring", program = "Roar", row = "Waiting", at = "On", hold = 0 },
+]
+
+# ---------------------------------------------------------------- the held baby's program
+#
+# These cases use the reference content in §12 with the named authored fields replaced.
+# A show has a routine (Fidget or Glow), step (zero-based), look, and positive hold.
+# Change a glow's entrance colour by show name. Untouched rows and signals use §12.
+# The before form is New, a semantic show with its remaining hold, or a legacy show
+# with elapsed runs. Position is optional. In each after, runs is the projected elapsed
+# count and events lists the boss turn receipts in order. Cry carries queue limit 6.
+# Colour names mean both the selection and its ColourRun over Baby. Any omitted look
+# or position gives no baby drawing for that state.
+#
+# An opportunity supplies the boss's pre-hop whole-pixel body and random number
+# (optional, default 0). advance = false withholds the opportunity. If boss is given,
+# run the existing boss turn from its stated phase, position, fraction and coast_runs,
+# carry the boss state, and compare boss_phase plus the baby projection. A moving body
+# on a direct opportunity is input to the held-baby family.
+#
+# restore_after contains counts of completed turns, starting with 0 for before.
+# For invalid cases use the actual shared cursor admission. Resolve show names and
+# Choice/FirstGlowColour to their actual typed program steps. BeyondEnd means the
+# first absent step. A remaining hold of zero fails Frames construction.
+# Legacy cases use the same content-aware admission as the K/F reader. For content
+# admission apply each described edit separately and check before offering any baby turn.
+
+[[ridley_baby_program]]
+id = "BP-placement"
+source = "constructed"
+entries = ["BabyHeld", "BabyFidgets", "BabyProgramRestores"]
+authored = [{ routine = "Fidget", step = 0, hold = 2, look = "Third" }]
+before = { routine = "New" }
+restore_after = [0, 1, 2, 3, 4, 5]
+steps = [
+  { advance = false, body = [3, 65532], after = { routine = "New", events = [] } },
+  { body = [5, 65533], random = 3, after = { routine = "Fidget", step = 0, hold = 2, runs = 1, look = "Third", position = [65525, 19], events = [] } },
+  { body = [6, 65535], random = 2, after = { routine = "Fidget", step = 0, hold = 1, runs = 2, look = "Third", position = [65526, 21], events = [] } },
+  { advance = false, body = [4, 65530], after = { routine = "Fidget", step = 0, hold = 1, runs = 2, look = "Third", position = [65526, 21], events = [] } },
+  { body = [11, 0], after = { routine = "Fidget", step = 1, hold = 10, runs = 1, look = "Second", position = [65531, 22], events = [] } },
+]
+
+[[ridley_baby_program]]
+id = "BP-quiet-choice"
+source = "constructed"
+entries = ["BabyFidgets", "BabyCries", "BabyProgramRestores"]
+authored = [{ routine = "Fidget", step = 0, hold = 1, look = "Second" }, { routine = "Fidget", step = 7, hold = 2, look = "Third" }]
+before = { routine = "Fidget", step = 7, hold = 2, position = [89, 144] }
+restore_after = [0, 1, 2, 3, 4]
+steps = [
+  { body = [103, 126], random = 2, after = { routine = "Fidget", step = 7, hold = 1, runs = 2, look = "Third", position = [87, 148], events = [] } },
+  { advance = false, body = [104, 130], random = 4, after = { routine = "Fidget", step = 7, hold = 1, runs = 2, look = "Third", position = [87, 148], events = [] } },
+  { body = [107, 127], random = 513, after = { routine = "Fidget", step = 0, hold = 1, runs = 1, look = "Second", position = [91, 149], events = [] } },
+  { body = [106, 129], random = 12, after = { routine = "Fidget", step = 1, hold = 10, runs = 1, look = "Second", position = [90, 151], events = [] } },
+]
+
+[[ridley_baby_program]]
+id = "BP-cry-arrival"
+source = "constructed"
+entries = ["BabyHeld", "BabyCries", "BabyProgramRestores"]
+authored = [{ routine = "Glow", step = 0, hold = 2, look = "Third", colour = "Glow2" }, { routine = "Glow", step = 1, hold = 1, look = "First", colour = "Glow2" }]
+before = { routine = "Fidget", step = 7, hold = 1, position = [91, 142] }
+restore_after = [0, 1, 2, 3, 4, 5]
+steps = [
+  { body = [104, 123], random = 262, after = { routine = "Glow", step = 0, hold = 2, runs = 1, look = "Third", position = [88, 145], events = ["Cry", "Glow2"] } },
+  { advance = false, body = [103, 126], random = 1, after = { routine = "Glow", step = 0, hold = 2, runs = 1, look = "Third", position = [88, 145], events = [] } },
+  { body = [113, 132], random = 1, after = { routine = "Glow", step = 0, hold = 1, runs = 2, look = "Third", position = [97, 154], events = [] } },
+  { body = [114, 131], random = 0, after = { routine = "Glow", step = 1, hold = 1, runs = 1, look = "First", position = [98, 153], events = ["Glow2"] } },
+  { body = [115, 131], random = 3, after = { routine = "Glow", step = 2, hold = 4, runs = 1, look = "Third", position = [99, 153], events = ["Glow3"] } },
+]
+
+[[ridley_baby_program]]
+id = "BP-glow-return"
+source = "constructed"
+entries = ["BabyCries", "BabyProgramRestores"]
+authored = [{ routine = "Glow", step = 11, hold = 2, look = "First", colour = "Glow3" }, { routine = "Fidget", step = 0, hold = 3, look = "Third" }]
+before = { routine = "Glow", step = 10, hold = 1, position = [115, 132] }
+restore_after = [0, 1, 2, 3, 4, 5]
+steps = [
+  { body = [130, 109], after = { routine = "Glow", step = 11, hold = 2, runs = 1, look = "First", position = [114, 131], events = ["Glow3"] } },
+  { body = [131, 110], random = 4, after = { routine = "Glow", step = 11, hold = 1, runs = 2, look = "First", position = [115, 132], events = [] } },
+  { advance = false, body = [132, 109], random = 13, after = { routine = "Glow", step = 11, hold = 1, runs = 2, look = "First", position = [115, 132], events = [] } },
+  { body = [133, 110], random = 12, after = { routine = "Fidget", step = 0, hold = 3, runs = 1, look = "Third", position = [117, 132], events = ["Rest"] } },
+  { body = [135, 111], random = 12, after = { routine = "Fidget", step = 0, hold = 2, runs = 2, look = "Third", position = [119, 133], events = [] } },
+]
+
+[[ridley_baby_program]]
+id = "BP-legacy"
+source = "constructed"
+entries = ["BabyHeld", "BabyCries", "BabyProgramRestores"]
+authored = [{ routine = "Glow", step = 11, hold = 4, look = "First" }]
+before = { routine = "Glow", step = 11, legacy_runs = 3 }
+restore_after = [0, 1, 2, 3]
+steps = [
+  { advance = false, body = [109, 125], after = { routine = "Glow", step = 11, hold = 2, runs = 3, look = "First", events = [] } },
+  { body = [109, 125], after = { routine = "Glow", step = 11, hold = 1, runs = 4, look = "First", position = [93, 147], events = [] } },
+  { body = [110, 126], after = { routine = "Fidget", step = 0, hold = 10, runs = 1, look = "First", position = [94, 148], events = ["Rest"] } },
+]
+
+[[ridley_baby_program]]
+id = "BP-opportunity"
+source = "constructed"
+entries = ["BabyHeld", "BabyFidgets", "BabyCries", "BabyProgramRestores"]
+authored = [{ routine = "Fidget", step = 7, hold = 2 }]
+before = { routine = "Fidget", step = 7, hold = 2, position = [116, 216] }
+boss = { phase = "CoastingAbove", coast_runs = 0, position = [179, 65376], fraction = [37, 48] }
+restore_after = [0, 1, 2]
+steps = [
+  { random = 11, after = { boss_phase = "GetawayReady", routine = "Fidget", step = 7, hold = 1, runs = 2, look = "Second", position = [163, 65398], events = [] } },
+  { random = 4, after = { boss_phase = "FlyingPast", routine = "Fidget", step = 7, hold = 1, runs = 2, look = "Second", position = [163, 65398], events = [] } },
+]
+
+[[ridley_baby_program]]
+id = "BP-program-admission"
+source = "constructed"
+entries = ["BabyFidgets", "BabyCries", "BabyProgramRestores"]
+content_admission = [
+  { edit = "Repeat", after = "FirstFidget", target = "FirstFidget", count = 2, admitted = false },
+  { edit = "End", after = "FirstFidget", admitted = false },
+  { edit = "OddChoice", target = "Choice", admitted = false },
+  { edit = "EvenChoice", target = "BeyondEnd", admitted = false },
+  { edit = "EvenChoice", target = "FirstFidget", admitted = false },
+  { edit = "DuplicateName", routine = "Fidget", step = 1, name = 0, admitted = false },
+]
+
+[[ridley_baby_program]]
+id = "BP-invalid-restore"
+source = "constructed"
+entries = ["BabyProgramRestores"]
+authored = [{ routine = "Fidget", step = 0, hold = 3 }]
+invalid = [
+  { form = "Cursor", at = "Before", routine = "Fidget", step = 0, hold = 1 },
+  { form = "Cursor", at = "On", row = "Choice", hold = 1 },
+  { form = "Cursor", at = "On", row = "FirstGlowColour", hold = 1 },
+  { form = "Cursor", at = "On", row = "BeyondEnd", hold = 1 },
+  { form = "Cursor", at = "On", routine = "Fidget", step = 0, hold = 4 },
+  { form = "Cursor", at = "On", routine = "Fidget", step = 0, hold = 0 },
+  { form = "Cursor", at = "On", routine = "Fidget", step = 0, hold = 1, repeat = 1 },
+  { form = "Settled", routine = "Fidget", step = 0 },
+  { form = "New", hold = 1 },
+  { form = "New", position = [19, 27] },
+  { form = "Legacy", routine = "Fidget", step = 0, legacy_runs = 4 },
+  { form = "Legacy", routine = "Fidget", step = 0, legacy_runs = 0 },
+]
+
+# ---------------------------------------------------------------- the steam vent's picture program
+#
+# Each authored row replaces the named facing and visible row's figure or hold.
+# The remaining rows and hidden rest use §16. Content figures are invented pieces
+# and local boxes where supplied. Omitted figure keys carry no pieces or boxes in
+# these fixtures. The placed invisible figure still has its point box. The
+# before and after show states identify the row and remaining hold, with figure
+# from the supplied content. The legacy figure/hold form identifies the reference
+# row and uses the same content-aware admission as the ST cases.
+#
+# clock is the mounted actor clock, measured in turns. offset is its signed
+# drawing offset. A camera offers the turn. advance = false stays held even
+# if a camera and view are supplied. An offered out-of-view turn is Skipped.
+# A Ran turn may have neither a figure nor a hit. draw_figure and draw_origin
+# describe the selected existing draw offer in room coordinates before the
+# camera and shake. draw_piece, when present, is an invented selected piece with
+# its room origin and tile number. A draw uses the resulting figure, while a hit uses the
+# incoming figure and unprojected anchor. An omitted hit, draw_figure or
+# draw_origin means the output is absent.
+#
+# A rest rule supplied on a step is the rule for a newly started rest.
+# A replacement uses the room's existing placement path. The incoming number,
+# replacement facing and anchor are supplied. Compare the old occupant's
+# removal, the newly placed wait and resulting random number. The replacement
+# takes no turn on that cut. Count restore_after from zero at before. Resolve
+# the show, rest, return and first absent step using the actual typed program
+# before running the invalid cases. Zero fails Frames construction. Canonical mounted
+# vectors carry the actor in the station roster with its overlay. A tagged legacy input
+# separately names the picture facing, and its acceptance is checked at that adapter.
+
+[[steam_program]]
+id = "SP-first-wait"
+source = "constructed"
+entries = ["VentPlaced", "VentInView", "VentWaits", "VentProgramRestores"]
+before = { facing = "Down", anchor = [110, 123], phase = "Placed", hold = 2 }
+authored = [{ facing = "Down", row = 1, figure = 4, hold = 2 }]
+restore_after = [0, 1, 2, 3, 4, 5]
+steps = [
+  { camera = [0, 0], advance = false, after = { phase = "Placed", hold = 2, participation = "Held" } },
+  { camera = [119, 0], after = { phase = "Placed", hold = 2, participation = "Skipped" } },
+  { camera = [118, 0], her = { position = [111, 123], body = [3, 5], protection = 0 }, after = { phase = "Waiting", hold = 2, participation = "Ran", hit = { side = "Right", push = 5 } } },
+  { camera = [100, 10], after = { phase = "Waiting", hold = 1, participation = "Ran" } },
+  { camera = [100, 10], her = { position = [111, 124], body = [3, 5], protection = 0 }, after = { phase = "Puffing", row = 1, figure = 4, hold = 2, participation = "Ran", draw_figure = 4, draw_origin = [110, 123] } },
+]
+
+[[steam_program]]
+id = "SP-authored-rows"
+source = "constructed"
+entries = ["VentPuffs", "PuffReach", "PuffTouches", "VentProgramRestores"]
+before = { facing = "Left", anchor = [101, 149], phase = "Puffing", legacy_figure = 1, hold = 1 }
+authored = [{ facing = "Left", row = 1, figure = 4, hold = 2 }, { facing = "Left", row = 2, figure = 2, hold = 1 }, { facing = "Left", row = 3, figure = 1, hold = 4 }]
+figures = [
+  { facing = "Left", figure = 4, boxes = [[-15, -5, -8, 5]], pieces = [[4, -3, 41]] },
+  { facing = "Left", figure = 2, boxes = [], pieces = [[7, 5, 22]] },
+  { facing = "Left", figure = 1, boxes = [[-12, -4, -8, 4]], pieces = [[11, -1, 35]] },
+]
+restore_after = [0, 1, 2, 3, 4]
+steps = [
+  { camera = [0, 0], her = { position = [84, 149], body = [3, 7], protection = 0 }, after = { phase = "Puffing", row = 2, figure = 2, hold = 1, participation = "Ran", hit = { side = "Left", push = 5 }, draw_figure = 2, draw_origin = [101, 149], draw_piece = [108, 154, 22] } },
+  { camera = [0, 0], her = { position = [91, 149], body = [3, 7], protection = 0 }, after = { phase = "Puffing", row = 3, figure = 1, hold = 4, participation = "Ran", draw_figure = 1, draw_origin = [101, 149], draw_piece = [112, 148, 35] } },
+  { camera = [110, 0], after = { phase = "Puffing", row = 3, figure = 1, hold = 4, participation = "Skipped" } },
+  { camera = [109, 0], after = { phase = "Puffing", row = 3, figure = 1, hold = 3, participation = "Ran", draw_figure = 1, draw_origin = [101, 149], draw_piece = [112, 148, 35] } },
+]
+
+[[steam_program]]
+id = "SP-rest"
+source = "constructed"
+entries = ["VentPuffs", "VentRests", "VentProgramRestores"]
+before = { facing = "Up", anchor = [140, 150], phase = "Resting", hold = 3 }
+authored = [{ facing = "Up", row = 1, figure = 5, hold = 2 }]
+restore_after = [0, 1, 2, 3, 4]
+steps = [
+  { camera = [0, 0], steam_rest = 1, after = { phase = "Resting", hold = 2, participation = "Ran" } },
+  { camera = [0, 0], advance = false, steam_rest = 1, after = { phase = "Resting", hold = 2, participation = "Held" } },
+  { camera = [0, 0], steam_rest = 1, after = { phase = "Resting", hold = 1, participation = "Ran" } },
+  { camera = [0, 0], steam_rest = 1, after = { phase = "Puffing", row = 1, figure = 5, hold = 2, participation = "Ran", draw_figure = 5, draw_origin = [140, 150] } },
+]
+
+[[steam_program]]
+id = "SP-rest-start"
+source = "constructed"
+entries = ["VentPuffs", "VentRests", "VentProgramRestores"]
+before = { facing = "Down", anchor = [175, 151], phase = "Puffing", row = 7, hold = 1 }
+restore_after = [0, 1, 2, 3]
+steps = [
+  { camera = [0, 0], steam_rest = 2, after = { phase = "Resting", hold = 2, participation = "Ran" } },
+  { camera = [0, 0], steam_rest = 4, after = { phase = "Resting", hold = 1, participation = "Ran" } },
+  { camera = [0, 0], steam_rest = 4, after = { phase = "Puffing", row = 1, figure = 1, hold = 3, participation = "Ran", draw_figure = 1, draw_origin = [175, 151] } },
+]
+
+[[steam_program]]
+id = "SP-mounted"
+source = "constructed"
+entries = ["VentInView", "VentPuffs", "PuffReach", "PuffTouches", "VentDrawFollowsShaft", "MountedVentParticipation", "VentProgramRestores"]
+before = { facing = "Left", mounted = true, anchor = [120, 150], phase = "Puffing", row = 2, hold = 2, clock = 8, offset = [3, -4] }
+authored = [{ facing = "Left", row = 2, figure = 5, hold = 2 }, { facing = "Left", row = 3, figure = 4, hold = 4 }]
+figures = [{ facing = "Left", figure = 5, boxes = [[-13, -5, -9, 4]], pieces = [[4, 7, 19]] }]
+restore_after = [0, 1, 2, 3, 4]
+steps = [
+  { camera = [129, 0], view = { pivot = [100, 180], diagonal = 256, cross = 0 }, after = { phase = "Puffing", row = 2, figure = 5, hold = 2, participation = "Skipped", clock = 8, offset = [3, -4] } },
+  { camera = [128, 0], advance = false, view = { pivot = [100, 180], diagonal = 192, cross = 64 }, after = { phase = "Puffing", row = 2, figure = 5, hold = 2, participation = "Held", clock = 8, offset = [3, -4] } },
+  { camera = [128, 0], view = { pivot = [100, 180], diagonal = 192, cross = 64 }, her = { position = [110, 150], body = [3, 6], protection = 0 }, after = { phase = "Puffing", row = 2, figure = 5, hold = 1, participation = "Ran", clock = 9, offset = [2, 13], hit = { side = "Left", push = 5 }, draw_figure = 5, draw_origin = [122, 163], draw_piece = [126, 170, 19] } },
+  { camera = [128, 0], view = { pivot = [100, 180], diagonal = 256, cross = 0 }, after = { phase = "Puffing", row = 3, figure = 4, hold = 4, participation = "Ran", clock = 10, offset = [0, 0], draw_figure = 4, draw_origin = [120, 150] } },
+]
+
+[[steam_program]]
+id = "SP-replacement"
+source = "constructed"
+entries = ["VentPlaced", "VentWaits", "VentProgramRestores", "ActorsLeave", "ActorsArrive"]
+before = { facing = "Left", mounted = true, anchor = [120, 150], phase = "Puffing", row = 7, hold = 1, clock = 12, offset = [4, 9] }
+authored = [{ facing = "Down", row = 1, figure = 3, hold = 4 }]
+restore_after = [0, 1, 2, 3, 4]
+steps = [
+  { camera = [128, 0], advance = false, after = { phase = "Puffing", row = 7, figure = 7, hold = 1, participation = "Held", clock = 12, offset = [4, 9] } },
+  { replacement = { facing = "Down", anchor = [121, 151], random = 3, slot = 2 }, after = { phase = "Placed", hold = 1, participation = "Placed", random = 288 } },
+  { camera = [128, 0], after = { phase = "Waiting", hold = 1, participation = "Ran" } },
+  { camera = [128, 0], after = { phase = "Puffing", row = 1, figure = 3, hold = 4, participation = "Ran", draw_figure = 3, draw_origin = [121, 151] } },
+]
+
+[[steam_program]]
+id = "SP-mounted-facing"
+source = "constructed"
+entries = ["VentProgramRestores", "PuffReach", "VentDrawFollowsShaft", "MountedVentParticipation"]
+before = { facing = "Right", mounted = true, anchor = [120, 150], phase = "Puffing", row = 2, hold = 2, clock = 8, offset = [3, -4] }
+authored = [{ facing = "Right", row = 2, figure = 3, hold = 2 }, { facing = "Right", row = 3, figure = 4, hold = 4 }, { facing = "Left", row = 2, figure = 6, hold = 2 }]
+figures = [{ facing = "Right", figure = 3, boxes = [[5, -4, 13, 4]], pieces = [[4, 7, 31]] }, { facing = "Left", figure = 6, boxes = [], pieces = [[7, 2, 47]] }]
+restore_after = [0, 1, 2]
+steps = [
+  { camera = [128, 0], view = { pivot = [100, 180], diagonal = 192, cross = 64 }, her = { position = [130, 150], body = [3, 6], protection = 0 }, after = { phase = "Puffing", row = 2, figure = 3, hold = 1, participation = "Ran", clock = 9, offset = [2, 13], hit = { side = "Right", push = 5 }, draw_figure = 3, draw_origin = [122, 163], draw_piece = [126, 170, 31] } },
+  { camera = [128, 0], view = { pivot = [100, 180], diagonal = 256, cross = 0 }, after = { phase = "Puffing", row = 3, figure = 4, hold = 4, participation = "Ran", clock = 10, offset = [0, 0], draw_figure = 4, draw_origin = [120, 150] } },
+]
+
+[[steam_program]]
+id = "SP-tagged-facing"
+source = "constructed"
+entries = ["VentProgramRestores"]
+authored = [{ facing = "Right", row = 2, figure = 3, hold = 2 }, { facing = "Left", row = 2, figure = 6, hold = 2 }]
+tagged = [
+  { phase = "Puffing", facing = "Right", program = "Right", row = 2, hold = 2, admitted = true, figure = 3 },
+  { phase = "Puffing", facing = "Right", program = "Left", row = 2, hold = 2, admitted = false },
+]
+
+[[steam_program]]
+id = "SP-invalid-restore"
+source = "constructed"
+entries = ["VentProgramRestores"]
+authored = [{ facing = "Up", row = 1, hold = 4 }]
+invalid = [
+  { phase = "Puffing", facing = "Up", at = "Before", row = 1, hold = 1 },
+  { phase = "Puffing", facing = "Up", at = "On", row = "Return", hold = 1 },
+  { phase = "Puffing", facing = "Up", at = "On", row = "BeyondEnd", hold = 1 },
+  { phase = "Puffing", facing = "Up", at = "On", row = 1, hold = 5 },
+  { phase = "Puffing", facing = "Up", at = "On", row = 1, hold = 0 },
+  { phase = "Puffing", facing = "Up", at = "On", row = 1, hold = 1, repeat = 1 },
+  { phase = "Puffing", facing = "Up", at = "Settled", row = 7, hold = 1 },
+  { phase = "Resting", facing = "Up", at = "On", row = "Rest", hold = 256 },
+  { phase = "Resting", facing = "Up", at = "On", row = 2, hold = 1 },
+  { phase = "Placed", facing = "Up", at = "On", row = 2, hold = 1 },
+  { phase = "Waiting", facing = "Up", at = "On", row = 2, hold = 1 },
+  { phase = "Placed", facing = "Up", at = "Fresh", hold = 33 },
+  { phase = "Waiting", facing = "Up", at = "Fresh", hold = 0 },
+]
+
+# ---------------------------------------------------------------- the elevator pad's clip
+#
+# Authored rows replace either reference show by row number. A hold is in
+# eligible pad turns. The final show loops to the first. The existing pad wait
+# is separate. before and after name the pad's carried wait, location, and
+# optionally its current show and hold. A legacy look admits the reference row
+# with one run left, even when the supplied row has a different look or length.
+#
+# her_y and her_fraction carry in order. The latter is in 1/65,536 px.
+# A placement uses the arrival entry. advance = false withholds the program and
+# carry opportunity. Any current look remains available in the saved projection.
+# drawn is the pad-and-cover turn receipt, empty when the running turn leaves
+# neither, absent when there is no turn. released marks a present-to-absent
+# transition on the floor turn. No new player action occurs in the pad turn.
+#
+# restore_after counts completed turns, with zero at before. For refusals resolve
+# the named row in the supplied clip. Return is the loop control and BeyondEnd
+# the first absent step. Test through actual cursor admission. A zero remaining
+# hold fails Frames construction. A fresh cursor is the shared clip entry.
+
+[[elevator_pad_program]]
+id = "AP-fresh"
+source = "constructed"
+entries = ["PadPlaced", "PadWaits", "PadCarries", "PadFlickers", "PadPictureRestores"]
+authored = [{ row = 1, look = "Second", hold = 2 }, { row = 2, look = "First", hold = 1 }]
+rules = { wait = 0, floor = 8 }
+before = { her_y = 65530, held = false }
+restore_after = [0, 1, 2, 3, 4, 5]
+steps = [
+  { arrival = [14, 65530], after = { her_y = 65530, held = true, pad = { wait = 0, position = [14, 22] }, cover = [14, 97] } },
+  { advance = false, after = { her_y = 65530, held = true, pad = { wait = 0, position = [14, 22] }, cover = [14, 97] } },
+  { after = { her_y = 65531, held = true, pad = { wait = 0, position = [14, 22], row = 1, remaining = 2, look = "Second" }, cover = [14, 97], drawn = { pad = { look = "Second", position = [14, 22] }, cover = [14, 97] } } },
+  { after = { her_y = 65532, held = true, pad = { wait = 0, position = [14, 23], row = 1, remaining = 1, look = "Second" }, cover = [14, 97], drawn = { pad = { look = "Second", position = [14, 23] }, cover = [14, 97] } } },
+  { after = { her_y = 65533, held = true, pad = { wait = 0, position = [14, 24], row = 2, remaining = 1, look = "First" }, cover = [14, 97], drawn = { pad = { look = "First", position = [14, 24] }, cover = [14, 97] } } },
+]
+
+[[elevator_pad_program]]
+id = "AP-independent"
+source = "constructed"
+entries = ["PadWaits", "PadCarries", "PadFlickers", "PadPictureRestores"]
+authored = [{ row = 1, look = "Second", hold = 3 }, { row = 2, look = "First", hold = 2 }]
+before = { her_y = 21, her_fraction = 4660, held = true, pad = { wait = 2, position = [37, 49], row = 1, remaining = 3 }, cover = [38, 97] }
+restore_after = [0, 1, 2, 3, 4, 5, 6]
+steps = [
+  { after = { her_y = 21, her_fraction = 4660, held = true, pad = { wait = 1, position = [37, 49], row = 1, remaining = 2, look = "Second" }, cover = [38, 97], drawn = { pad = { look = "Second", position = [37, 49] }, cover = [38, 97] } } },
+  { advance = false, after = { her_y = 21, her_fraction = 4660, held = true, pad = { wait = 1, position = [37, 49], row = 1, remaining = 2, look = "Second" }, cover = [38, 97] } },
+  { after = { her_y = 22, her_fraction = 4660, held = true, pad = { wait = 0, position = [37, 49], row = 1, remaining = 1, look = "Second" }, cover = [38, 97], drawn = { pad = { look = "Second", position = [37, 49] }, cover = [38, 97] } } },
+  { after = { her_y = 23, her_fraction = 4660, held = true, pad = { wait = 0, position = [37, 50], row = 2, remaining = 2, look = "First" }, cover = [38, 97], drawn = { pad = { look = "First", position = [37, 50] }, cover = [38, 97] } } },
+  { after = { her_y = 24, her_fraction = 4660, held = true, pad = { wait = 0, position = [37, 51], row = 2, remaining = 1, look = "First" }, cover = [38, 97], drawn = { pad = { look = "First", position = [37, 51] }, cover = [38, 97] } } },
+  { after = { her_y = 25, her_fraction = 4660, held = true, pad = { wait = 0, position = [37, 52], row = 1, remaining = 3, look = "Second" }, cover = [38, 97], drawn = { pad = { look = "Second", position = [37, 52] }, cover = [38, 97] } } },
+]
+
+[[elevator_pad_program]]
+id = "AP-duplicate-look"
+source = "constructed"
+entries = ["PadFlickers", "PadPictureRestores"]
+authored = [{ row = 1, look = "Second", hold = 4 }, { row = 2, look = "Second", hold = 2 }]
+before = { her_y = 12, held = true, pad = { wait = 7, position = [82, 40], row = 1, remaining = 1 } }
+restore_after = [0, 1, 2, 3, 4]
+steps = [
+  { after = { her_y = 12, held = true, pad = { wait = 6, position = [82, 40], row = 2, remaining = 2, look = "Second" }, drawn = { pad = { look = "Second", position = [82, 40] } } } },
+  { after = { her_y = 12, held = true, pad = { wait = 5, position = [82, 40], row = 2, remaining = 1, look = "Second" }, drawn = { pad = { look = "Second", position = [82, 40] } } } },
+  { advance = false, after = { her_y = 12, held = true, pad = { wait = 5, position = [82, 40], row = 2, remaining = 1, look = "Second" } } },
+  { after = { her_y = 12, held = true, pad = { wait = 4, position = [82, 40], row = 1, remaining = 4, look = "Second" }, drawn = { pad = { look = "Second", position = [82, 40] } } } },
+]
+
+[[elevator_pad_program]]
+id = "AP-legacy"
+source = "constructed"
+entries = ["PadFlickers", "PadPictureRestores"]
+authored = [{ row = 1, look = "Second", hold = 4 }, { row = 2, look = "First", hold = 2 }]
+before = { her_y = 13, held = true, pad = { wait = 5, position = [107, 41], legacy_look = "Second" } }
+restore_after = [0, 1, 2, 3]
+steps = [
+  { advance = false, after = { her_y = 13, held = true, pad = { wait = 5, position = [107, 41], row = 2, remaining = 1, look = "First" } } },
+  { after = { her_y = 13, held = true, pad = { wait = 4, position = [107, 41], row = 1, remaining = 4, look = "Second" }, drawn = { pad = { look = "Second", position = [107, 41] } } } },
+  { after = { her_y = 13, held = true, pad = { wait = 3, position = [107, 41], row = 1, remaining = 3, look = "Second" }, drawn = { pad = { look = "Second", position = [107, 41] } } } },
+]
+
+[[elevator_pad_program]]
+id = "AP-release"
+source = "constructed"
+entries = ["PadCarries", "PadFlickers", "PadPictureRestores", "CoverHides"]
+authored = [{ row = 1, look = "Second", hold = 4 }]
+rules = { floor = 40 }
+before = { her_y = 39, her_fraction = 62044, held = true, pad = { wait = 0, position = [84, 59], row = 1, remaining = 3 }, cover = [84, 97] }
+restore_after = [0, 1, 2, 3, 4]
+steps = [
+  { after = { her_y = 40, her_fraction = 62044, held = true, pad = { wait = 0, position = [84, 67], row = 1, remaining = 2, look = "Second" }, drawn = { pad = { look = "Second", position = [84, 67] } } } },
+  { advance = false, after = { her_y = 40, her_fraction = 62044, held = true, pad = { wait = 0, position = [84, 67], row = 1, remaining = 2, look = "Second" } } },
+  { after = { her_y = 40, her_fraction = 62044, held = false, released = true, drawn = {} } },
+  { her_y = 41, after = { her_y = 41, her_fraction = 62044, held = false, drawn = {} } },
+]
+
+[[elevator_pad_program]]
+id = "AP-invalid-restore"
+source = "constructed"
+entries = ["PadPictureRestores"]
+authored = [{ row = 1, hold = 4 }]
+invalid = [
+  { form = "On", at = "Before", row = 2, remaining = 1 },
+  { form = "On", at = "On", row = "Return", remaining = 1 },
+  { form = "On", at = "On", row = "BeyondEnd", remaining = 1 },
+  { form = "On", at = "On", row = 1, remaining = 0 },
+  { form = "On", at = "On", row = 1, remaining = 5 },
+  { form = "On", at = "On", row = 2, remaining = 2 },
+  { form = "On", at = "On", row = 1, remaining = 1, repeat = 1 },
+  { form = "Settled", row = 2 },
+  { form = "Absent", row = 1, remaining = 1 },
+  { form = "Fresh", at = "Before", row = 1, remaining = 2 },
+  { form = "Fresh", wait = 32769 },
+]
+
+[[elevator_pad_program]]
+id = "AP-cover-during-wait"
+source = "constructed"
+entries = ["CoverHides", "PadWaits", "PadCarries", "PadPictureRestores"]
+authored = [{ row = 2, look = "First", hold = 3 }]
+rules = { floor = 38 }
+before = { her_y = 38, her_fraction = 8192, held = true, pad = { wait = 2, position = [94, 60], row = 1, remaining = 1 }, cover = [94, 97] }
+restore_after = [0, 1, 2]
+steps = [
+  { after = { her_y = 38, her_fraction = 8192, held = true, pad = { wait = 1, position = [94, 60], row = 2, remaining = 3, look = "First" }, drawn = { pad = { look = "First", position = [94, 60] } } } },
+  { after = { her_y = 38, her_fraction = 8192, held = false, released = true, drawn = {} } },
+]
+
+# [[shaft_overlay_program]] varies one supplied show and its loop using
+# invented figure IDs and positions. "place" places a fresh head actor,
+# "turn" offers one actor turn, and "hold" carries state through a cut.
+# A step's "figure" is the held figure receipt, independent of publication.
+# Lighting records platform as 0/1 and beacon as its zero-based authored step.
+# "placed_door" supplies a separate occupant and "door" reads it back.
+# A before value installs a saved overlay, including its separate phase and
+# cursor, with "Retired" represented by picture = { at = "Retired" }.
+
+[[shaft_overlay_program]]
+id = "OP-placement"
+source = "constructed"
+entries = ["OverlayAppears", "OverlayPicture"]
+program = { figure = "Whole", hold = 2 }
+anchor = [17, 89]
+steps = [
+  { op = "place", stage = "Calm", placed_door = "LeftDoor", upload = true, colours = "Calm", phase = "Opening", clock = 0, picture = { at = "Before", row = 0, hold = 1 }, door = "LeftDoor" },
+  { op = "hold", phase = "Opening", clock = 0, picture = { at = "Before", row = 0, hold = 1 }, door = "LeftDoor" },
+  { op = "place", stage = "Getaway", placed_door = "ShaftDoor", upload = true, colours = "Escape", phase = "Opening", clock = 0, picture = { at = "Before", row = 0, hold = 1 }, door = "ShaftDoor" },
+  { op = "place", stage = "Escape", placed_door = "ShaftDoor", upload = true, colours = "Escape", phase = "Opening", clock = 0, picture = { at = "Before", row = 0, hold = 1 }, door = "ShaftDoor" },
+]
+
+[[shaft_overlay_program]]
+id = "OP-picture"
+source = "constructed"
+entries = ["OverlayStands", "OverlayPicture"]
+program = { figure = "Whole", hold = 3 }
+anchor = [17, 89]
+steps = [
+  { op = "place", stage = "Calm", upload = true, colours = "Calm", phase = "Opening", clock = 0, picture = { at = "Before", row = 0, hold = 1 } },
+  { op = "turn", stage = "Calm", finished = 18, phase = "Opening", clock = 1, picture = { at = "On", row = 0, hold = 3 }, figure = "Whole", origin = [17, 89], platform = 1, beacon = 2 },
+  { op = "hold", phase = "Opening", clock = 1, picture = { at = "On", row = 0, hold = 3 }, figure = "Whole", origin = [17, 89] },
+  { op = "turn", stage = "Getaway", finished = 21, fading = true, phase = "Opening", clock = 2, picture = { at = "On", row = 0, hold = 2 }, figure = "Whole", origin = [17, 89], platform = 0 },
+  { op = "turn", stage = "Getaway", finished = 26, phase = "Opening", clock = 3, picture = { at = "On", row = 0, hold = 1 }, figure = "Whole", origin = [17, 89], platform = 1, beacon = 3 },
+  { op = "turn", stage = "Getaway", finished = 31, phase = "Opening", clock = 4, picture = { at = "On", row = 0, hold = 3 }, figure = "Whole", origin = [17, 89], platform = 1, beacon = 3 },
+]
+
+[[shaft_overlay_program]]
+id = "OP-rumble"
+source = "constructed"
+entries = ["OverlayPicture", "OverlayRumbles"]
+program = { figure = "Whole", hold = 3 }
+anchor = [17, 89]
+before = { phase = "Opening", clock = 2, picture = { at = "On", row = 0, hold = 2 } }
+steps = [
+  { op = "turn", stage = "Escape", finished = 49, phase = "Rumbling", remaining = 48, wait = 0, point = 0, clock = 3, picture = { at = "On", row = 0, hold = 1 }, figure = "Whole", origin = [17, 89], platform = 0, beacon = 6 },
+  { op = "hold", phase = "Rumbling", remaining = 48, wait = 0, point = 0, clock = 3, picture = { at = "On", row = 0, hold = 1 }, figure = "Whole", origin = [17, 89] },
+  { op = "turn", stage = "Escape", drawn = 16383, phase = "Rumbling", remaining = 47, wait = 4, point = 1, clock = 4, picture = { at = "On", row = 0, hold = 3 }, figure = "Whole", origin = [17, 89], particle = "Smoke", centre = [19, 101], sound_limit = 6, draws = 1 },
+  { op = "turn", stage = "Escape", phase = "Rumbling", remaining = 46, wait = 3, point = 1, clock = 5, picture = { at = "On", row = 0, hold = 2 }, figure = "Whole", origin = [17, 89] },
+]
+
+[[shaft_overlay_program]]
+id = "OP-supplied-figure"
+source = "constructed"
+entries = ["OverlayPicture"]
+program = { figure = "Offset", hold = 3 }
+anchor = [17, 89]
+before = { phase = "Rumbling", remaining = 48, wait = 0, point = 0, clock = 3, picture = { at = "On", row = 0, hold = 1 } }
+steps = [
+  { op = "hold", phase = "Rumbling", remaining = 48, wait = 0, point = 0, clock = 3, picture = { at = "On", row = 0, hold = 1 }, figure = "Offset", origin = [17, 89] },
+  { op = "turn", stage = "Escape", drawn = 16383, phase = "Rumbling", remaining = 47, wait = 4, point = 1, clock = 4, picture = { at = "On", row = 0, hold = 3 }, figure = "Offset", origin = [17, 89], particle = "Smoke", centre = [19, 101], sound_limit = 6, draws = 1 },
+  { op = "turn", stage = "Escape", phase = "Rumbling", remaining = 46, wait = 3, point = 1, clock = 5, picture = { at = "On", row = 0, hold = 2 }, figure = "Offset", origin = [17, 89] },
+]
+
+[[shaft_overlay_program]]
+id = "OP-finish"
+source = "constructed"
+entries = ["OverlayAppears", "OverlayPicture", "OverlayPictureRestores", "OverlayRumbles"]
+program = { figure = "Offset", hold = 4 }
+anchor = [17, 89]
+before = { phase = "Rumbling", remaining = 1, wait = 0, point = 3, clock = 61, picture = { at = "On", row = 0, hold = 4 } }
+steps = [
+  { op = "turn", stage = "Escape", drawn = 16384, phase = "Rumbling", remaining = 0, wait = 4, point = 0, clock = 62, picture = { at = "On", row = 0, hold = 3 }, figure = "Offset", origin = [17, 89], particle = "SmallExplosion", centre = [13, 81], sound_limit = 6, draws = 1 },
+  { op = "hold", phase = "Rumbling", remaining = 0, wait = 4, point = 0, clock = 62, picture = { at = "On", row = 0, hold = 3 }, figure = "Offset", origin = [17, 89] },
+  { op = "turn", stage = "Escape", phase = "Hidden", clock = 63, picture = { at = "Retired" }, rotation = true },
+  { op = "hold", phase = "Hidden", clock = 63, picture = { at = "Retired" } },
+  { op = "turn", stage = "Escape", finished = 64, phase = "Hidden", clock = 64, picture = { at = "Retired" }, platform = 0, beacon = 0 },
+  { op = "turn", stage = "Escape", finished = 67, fading = true, phase = "Hidden", clock = 65, picture = { at = "Retired" }, platform = 1 },
+  { op = "place", stage = "Escape", placed_door = "ShaftDoor", upload = true, colours = "Escape", phase = "Opening", clock = 0, picture = { at = "Before", row = 0, hold = 1 }, door = "ShaftDoor" },
+]
+
+[[shaft_overlay_program]]
+id = "OP-restore"
+source = "constructed"
+entries = ["OverlayPictureRestores"]
+program = { figure = "Whole", hold = 3 }
+anchor = [17, 89]
+before = { phase = "Opening", clock = 0, picture = { at = "Before", row = 0, hold = 1 } }
+steps = [
+  { op = "hold", phase = "Opening", clock = 0, picture = { at = "Before", row = 0, hold = 1 } },
+  { op = "turn", stage = "Escape", finished = 48, phase = "Rumbling", remaining = 48, wait = 0, point = 0, clock = 1, picture = { at = "On", row = 0, hold = 3 }, figure = "Whole", origin = [17, 89], platform = 0, beacon = 6 },
+  { op = "turn", stage = "Escape", drawn = 16384, phase = "Rumbling", remaining = 47, wait = 4, point = 1, clock = 2, picture = { at = "On", row = 0, hold = 2 }, figure = "Whole", origin = [17, 89], particle = "SmallExplosion", centre = [19, 101], sound_limit = 6, draws = 1 },
+]
+
+[[shaft_overlay_program]]
+id = "OP-invalid-restore"
+source = "constructed"
+entries = ["OverlayPictureRestores"]
+program = { figure = "Whole", hold = 3 }
+anchor = [17, 89]
+reject = [
+  { phase = "Opening", clock = 1, picture = { at = "On", row = 1, hold = 1 } },
+  { phase = "Opening", clock = 1, picture = { at = "On", row = 2, hold = 1 } },
+  { phase = "Opening", clock = 0, picture = { at = "Before", row = 1, hold = 1 } },
+  { phase = "Opening", clock = 0, picture = { at = "Before", row = 0, hold = 2 } },
+  { phase = "Opening", clock = 1, picture = { at = "On", row = 0, hold = 0 } },
+  { phase = "Opening", clock = 1, picture = { at = "On", row = 0, hold = 4 } },
+  { phase = "Opening", clock = 1, picture = { at = "On", row = 0, hold = 1, repeat = 1 } },
+  { phase = "Opening", clock = 1, picture = { at = "Before", row = 0, hold = 1 } },
+  { phase = "Rumbling", remaining = 48, wait = 0, point = 0, clock = 0, picture = { at = "Before", row = 0, hold = 1 } },
+  { phase = "Opening", clock = 1, picture = { at = "Retired" } },
+  { phase = "Rumbling", remaining = 2, wait = 0, point = 1, clock = 9, picture = { at = "Retired" } },
+  { phase = "Hidden", clock = 63, picture = { at = "On", row = 0, hold = 1 } },
+  { phase = "Hidden", clock = 63, picture = { at = "Before", row = 0, hold = 1 } },
+]

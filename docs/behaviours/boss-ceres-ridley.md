@@ -43,20 +43,88 @@ of their turns in a frame, the one hit a frame gives her, the walls joining the 
 and the actors leaving and arriving with the rooms. Part 7 (§23) puts Ridley's picture
 together, piece by piece, and says whose colours each of his colour sets goes over.
 
+**The Ceres door program.** The `actors::door` family plays the room's imported door rows on
+[`types::program`](world-blocks.md#thescriptsrun). Its placement variants enter that same
+family. It reads `actors::population::inputs::Inputs` for Samus's position and the turn's
+stage, boss outcome, random number and shake time. Its turn gives the opening cue through
+`actors::door::Run` and `actors::population::stage::ShakeStart` to the station. The held
+presentation supplies drawing and the contact exchange below. `actors::population` owns
+placement and turn order.
+The program replaces the phase transitions in `actors::door`, the phase countdown in
+`actors::door::phase` and the duplicate figure choice in `actors::door::figure`.
+[Door passage](world-doors.md) owns the trip between rooms and names the turns it offers.
+[ShaftDoorSeals](world-shaft-entry.md#shaftdoorseals) owns the room's block changes.
+The shaft's overlay has its own turns (§18).
+
 **What the figure rounds read and give.** The `actors` vent and Ridley modules read
 imported `render::sprite::SpriteFigure` values, with `types::ContactBoxOffsets`
-(to add) for the figures' local geometry. The door reads its species' `types::Radius`
-and offers `types::Hitbox` to movement and [contact](contact.md). The vent offers
-a placed `collision::ContactEdges` to `EdgesTouch`. The shaft and fight picture
+(to add) for the figures' local geometry. The door reads its species' `types::Radius`.
+It offers movement a `types::Hitbox` when it blocks and offers
+`collision::DoorContact` to the [power-beam contact owner](contact.md). The vent
+offers a placed `collision::ContactEdges` to `EdgesTouch`. The shaft and fight picture
 give `render::sprite::SpriteDrawRequest` to the draw list, with one ordered request
 for each independently placed part. Their terms for a part's origin and opportunity
 are set here. The receiving draw list owns clipping and the cursor.
+
+**Ridley's roar and takeoff picture.** `actors::bosses::ridley` reads the imported Ceres
+roar and takeoff programs from its `actors::bosses::ridley::waking::RidleyContent`.
+Both use [`types::program`](world-blocks.md#thescriptsrun). The existing
+`RidleyPhase` and flight turns supply the opportunities in `ReadyToRoar`, `Roars`
+and `TakesOff`. The picture gives the actor's drawing its
+`actors::bosses::ridley::roar::RidleyLook`. Its cue goes to `RidleyRun::roar`
+as `actors::bosses::ridley::phase::RoarSound`. Takeoff's movements use the boss's
+existing position, speed and phase. This replaces the figure rows and countdowns
+of `actors::bosses::ridley::roar`, `actors::bosses::ridley::takeoff` and their
+uses of `actors::bosses::ridley::sequence`. The boss, the baby, the tail, the
+wings and the ribs keep their existing turns. The room's drawing and sound
+service retain their own rules.
+
+**The baby Ridley holds.** `actors::bosses::ridley::baby` reads its imported picture
+program from `actors::bosses::ridley::waking::RidleyContent`. It plays the shows with
+[`types::program`](world-blocks.md#thescriptsrun) and uses the boss turn's supplied random
+number. The held show gives Ridley's picture a `BabyLook`, and `BabyHeld` supplies its
+position. The program's entrance signals give `RidleyRun::cry` its `BabyCry` and
+`RidleyRun::colours` its `BabyColours`. `ColourRun` gives the colour selection to the
+existing `Baby` owner (§23.1, `ColoursWhere`). This replaces the handwritten routine,
+figure lengths and transitions in `actors::bosses::ridley::baby`. The boss supplies the
+existing opportunities. [GetawayPicture](#getawaypicture) and the sound service use their own rules.
+
+**The vents' puff programs.** `actors::vent` runs the imported puff shows and
+the hidden rest in [`types::program`](world-blocks.md#thescriptsrun). The facing
+selects the program for both a room vent and a wall-mounted vent. The actor
+keeps its one placement draw, first wait, room anchor and view check. A mounted
+vent also keeps its `ActorClock`, `VentDrawOffset` and the existing
+`MountedVentParticipation` receipt. The incoming `render::sprite::SpriteFigure`
+supplies `collision::ContactEdges` through `PuffReach`. The resulting figure
+supplies the existing draw request. `PuffTouches` gives `types::Hit` through
+`VentTurn`. This replaces the puff countdown and successor selection in
+`actors::vent::puff` and the repeating puff/rest transitions in `actors::vent`.
+The station's actor work still owns turns and replacement.
+
+**The elevator pad's picture.** The elevator pad is owned by `actors::shaft::pad`.
+Its supplied picture rows use [`types::program::clip::Clip`](world-blocks.md#thescriptsrun).
+The [arrival](screens-arrival.md) places the pad and floor cover. The arrival's
+fade-in and later room work supply the existing projectile opportunities. `PadAndCoverStep` reports the
+`types::Fixed` height and the `PadFigure` at its resulting position. Pad presence
+gives `play::PadHold` for the player's next opportunity. The picture program
+replaces the local look toggle in `actors::shaft::pad`. The same actor keeps
+placement, its independent wait, carry and release. The floor cover keeps its own
+test after the pad's work. The later shaft rotation and elevator lock remain in §19.
+
+**The shaft overlay's picture.** The station's head actor, `actors::shaft::overlay`,
+reads its supplied figure and hold through
+[`types::program::clip::Clip`](world-blocks.md#thescriptsrun). Its existing actor
+turn supplies the opportunity. The held show supplies the figure identity and
+the overlay supplies its anchor for the existing shaft draw. The overlay's
+phase controls when the show retires and gives lights, bursts and rotation
+their existing intents. The separate door actor owns its contact and blocking
+through [ShaftWall](#shaftwall) and the door's other rows.
 
 **What the third piece reads and leaves.** Its door and walls read what a door reads (§1.3) and
 whether Ridley is beaten (progress, P1). Ridley reads whether a door's passage is under way
 (world-doors) and the random number. It hands the HUD (interface-hud) that a boss is
 encountered, Ridley in Ceres, as he is placed; the rule that turns the mini-map off for it,
-`BossBlanksTheMap`, is the HUD's own. It hands audio (U1) the music's stop and the baby's cry,
+`BossBlanksTheMap`, is the HUD's own. It gives audio (U1) the music's stop, the boss turn the baby's cry,
 the screen's shaking (R3) the stop of any shake and progress (P1) the stage. Ridley's fight,
 his drawing once he wakes and the getaway that places the walls are later pieces (§5).
 
@@ -89,20 +157,17 @@ things it needs belong to every enemy, so they are the framework's, not this spe
 2. **Drawing.** While a door is shown, the framework draws its figure (§1.4) at its position,
    relative to the camera, in the doors' palette (`TheDoorsColours`), among the other enemies; a
    hidden door is never shown. The figures are imported content: which sprites, where, flipped how.
-3. **Solid contact.** While a door blocks, its box (§1) stops her as a wall does: her motion
-   treats it as it treats a solid enemy (samus-movement), her touch does nothing to
-   her or to it, and her shots that reach it end there (a plasma beam's go through, as with any
-   enemy that doesn't stop plasma) and do nothing to it. While it is passable none of this
-   happens (`Solid`). Her motion reads the solid interaction membership selected when the frame
-   began. Shots use the separate processing membership and the current door contact state
-   before that door runs, as [contact](contact.md) specifies. Her touch
-   has no response. Drawing reads the resulting door state (§4).
+3. **Solid contact.** While a door blocks her motion, its box (§1) stops her as a wall does
+   (samus-movement). Her motion reads the solid interaction membership selected when the frame
+   began. Power shots use the separate processing membership and the door's current
+   `collision::DoorContact` before that door runs, as [contact](contact.md) specifies.
+   Touch has no response. Drawing reads the resulting door state (§4).
 4. **Placing.** When a room starts, the framework places each door from the room's content: its
    kind, its facing and its position, in the state `RoomStart` names. The getaway's walls are
    the exception: Ridley's getaway places them (a later piece), in the same state.
 
-The walls' content, unlike the doors', doesn't make them solid to her: a wall that is solid
-(only ever `Placed`) meets her shots as a blocking door does, and never stops her motion.
+The getaway walls never block her motion. Their placement and drawing remain
+[GetawayWalls](#getawaywalls)'s. [Contact](contact.md) names the doors admitted for power shots.
 
 **Not in this spec** (§6 names who supplies each): the framework's four parts above; what the
 shake does to the view and how it counts down (R3); the sound queue and what happens to a request
@@ -124,18 +189,19 @@ in hex (`0123`). A door's position is the centre of its box. Frames are frames t
 | its facing | `Facing`: `Left` or `Right`: the way it opens, the side its figures are drawn for | which figures it shows | every entry that takes a figure |
 | its position | x, y: px, 16-bit | where it is drawn and where its box is; how near she is | `SheIsNear`; output (drawing, solid contact) |
 | its phase | `Phase` (below) | whether it is shown, solid, opening or closing | every entry |
-| its wait | `Wait`, 1 to 65,535 frames before its next step | when it next looks for her or shows its next figure | `Waiting` |
+| its wait | remaining hold as `types::program::Frames`, 1 to 65,535 actor runs before its next step | when it next looks for her or shows its next figure | `Waiting`, `DoorProgramRestores` |
 
 The door's box is centred on its position and takes the whole-pixel x and y half-sizes
-from its imported species. The phase decides whether the door is [solid](#solid).
+from its imported species. The held presentation supplies its figure and contact state
+([Solid](#solid)).
 
 **Kinds**, listed alphabetically (the order means nothing):
 - `Door`: a door between two rooms.
 - `GetawayWall`: one of the two walls Ridley's getaway puts up at the sides of his room, `Left`
   or `Right`: shown during the getaway only, and never in her way (`GetawayWalls`).
 - `RidleyDoor`: the door of Ridley's room, facing `Right`: it slams shut behind her as the room
-  starts and stays locked until Ridley is beaten; then it is a `Door` (`RidleyRoomStart`,
-  `SlamShut`, `LockedIn`).
+  starts and stays locked until Ridley is beaten. It then uses the ordinary right-facing rows
+  and keeps its own kind and shake reach (`RidleyRoomStart`, `SlamShut`, `LockedIn`).
 - `ShaftDoor`: the shaft's door: a left-facing door until Ridley's getaway, a wall from then on
   (`ShaftWall`).
 
@@ -155,13 +221,11 @@ from its imported species. The phase decides whether the door is [solid](#solid)
 - `Unseen`: a getaway wall outside the getaway: hidden, passable.
 - `Wall`: the shaft's door once Ridley has fled: hidden, solid.
 
-A getaway wall only ever holds `Placed`, `Standing` or `Unseen`; `Lingering`, `Slamming(n)`,
-`Slammed` and `Locked` belong to the door of Ridley's room alone. Any other pairing of kind and
-phase is not one this spec allows (§1.2).
+The admitted presentations are listed under [DoorProgramRestores](#doorprogramrestores).
 
 **Figures**, by look and facing: `Closed`, `Ajar1`, `Ajar2`, `Ajar3` and `Open` (from closed to
 open), and `Side` (a getaway wall), each facing `Left` or `Right`, so twelve figures. Which sprites each is belongs to the doors'
-content; this domain only names which one a door holds. Each phase holds one figure:
+content. The table describes the reference show figures by presentation.
 
 Cells: phase, look, facing
 
@@ -185,51 +249,130 @@ compared: a vector's `after` names it.
 
 ### 1.2 What it remembers: state a caller can hold
 
-A door's kind, facing and position, which never change, its phase and its wait: nothing else. Its
-figure, whether it is shown and whether it is solid follow from its phase and facing. This is state
-the engine carries from one frame to the next, saves and restores, and sets when play starts
-part-way, so a caller can build a door in any phase with any wait this spec allows and read both
-back: a vector's `before` builds it and its `after` reads it.
+A door carries its original kind, facing and room position, and its
+`types::program::Cursor`. A placed door has a cursor before its entry. A running door holds a
+presentation. The presentation gives the phase, figure, visibility, contact and Ridley draw
+participation. The program has one clock and uses no repeat count. The engine carries
+its cursor through runs, saves and restores. A caller may start part-way through as described in
+[DoorProgramRestores](#doorprogramrestores). A vector's `before` and `after` name the
+presentation and hold so they can be checked without depending on the serial form of step indices.
 
-`Wait` uses a [checked range](cleanroom/MECHANISMS.md#checked-ranges). It loads as a
-positive word, so a caller can restore any wait from 1 to 65,535. The waits the door starts
-are at most the largest of the poll, the hold, the slam's hold and 2. A wait of 1 runs out
-on the next run (`Waiting`).
+The cursor's remaining hold is `types::program::Frames`, a positive word from 1 to 65,535
+([checked range](cleanroom/MECHANISMS.md#checked-ranges)). Reference shows have holds of 1,
+2 or 5 actor runs. A hold of 1 runs out on the next run (`Waiting`).
 
 ### 1.3 What it reads (Inputs)
 
+The station gives `actors::population::inputs::Inputs` for each turn.
+
 | Input | Type | Read by |
 | --- | --- | --- |
-| where she was | x, y: px, 16-bit: her position at the end of the last frame, before anything moves her this frame (samus-movement) | `SheIsNear` |
-| the station's stage | `Stage`, listed alphabetically: `Calm` (before Ridley's getaway), `Escape` (from the escape's start to the end of Ceres), `Getaway` (Ridley flees, the escape not yet started) | `RoomStart`, `ShaftWall`, `EscapeShakes`, `TheDoorsColours` |
-| the random number | 16-bit: the frame's random number as it stands when the doors run (the random numbers' owner) | `EscapeShakes` |
-| the shake's frames left | frames, 0 to 65,535: how long the screen's current shake has left when this door runs, after any earlier door's start this frame (R3) | `EscapeShakes` |
-| Ridley beaten | `bool`: the station's boss counts as beaten, from the escape's start on (progress, P1), as it stands when the door runs | `LockedIn` |
+| where she was | `types::Pair<types::Px>`, whole pixels at the end of the last frame (samus-movement) | `SheIsNear` |
+| the station's stage | `actors::population::stage::Stage` | `RoomStart`, `ShaftWall`, `EscapeShakes`, `TheDoorsColours`, `GetawayWalls` |
+| the random number | `u16`, the frame's random number as it stands when the doors run | `EscapeShakes` |
+| the shake's frames left | `u16`, frames as the door runs, after any earlier actor's start this frame (R3) | `EscapeShakes` |
+| Ridley's outcome | `actors::bosses::ridley::outcome::RidleyOutcome` as the door runs (progress, P1) | `LockedIn` |
 
 ### 1.4 What it reports (Outputs)
 
 | Output | Type | Read by |
 | --- | --- | --- |
-| shown | `bool`, from its phase | output: the framework draws its figure (Header) |
-| solid | `bool`, from its phase | output: the framework's solid contact (Header) |
-| its figure | a figure (§1), or none, from its phase and facing | output: drawing |
-| a sound | the doors' opening sound, with a queue limit of 6, or none (`Opening`) | output: audio (U1) |
-| a shake | none, or a shake moving diagonally, 1 px for 2 frames or 3 px for 4 frames, of `ShakeLayers` (listed alphabetically): `Back` (the second background and the enemies, not the first background) or `Whole` (both backgrounds and the enemies) (`EscapeShakes`) | output: the screen's shaking (R3) |
-| drawn with Ridley | `bool`, from its phase: Ridley's drawing draws it, closed (`DrawnWithRidley`) | output: Ridley's drawing (§12.4) |
-| the doors' colours | when the room places a door: which of the doors' two colour sets, `Calm` or `Escape`, it is drawn in, and the owner whose colours the set goes over, `Doors` (the colours every door kind and the overlay share) or `HisDoor` (his door's own), §22.5's owners (`TheDoorsColours`); the colours each set shows are the doors' content | output: the passage's fade brings the screen to them, as the goal of that owner's colours (world-doors) |
+| shown | `bool`, from the held presentation | output: the framework draws its figure (Header) |
+| solid | `bool`, from the held presentation | output: contact offers (`Solid`) |
+| its figure | a figure (§1), or none, from the held presentation | output: drawing |
+| movement contact | `Option<types::Hitbox>` (`Solid`) | samus-movement |
+| power-shot contact | `collision::DoorContact` (`Solid`) | [contact](contact.md) |
+| a sound | `Option<actors::door::OpeningSound>` in the door turn's `Run` (`Opening`) | output: the station reports the cue on that door's turn receipt |
+| a shake | `Option<actors::population::stage::ShakeStart>` (`EscapeShakes`) | output: the station passes it to the shared [quake](world-quake.md) (R3) |
+| drawn with Ridley | `bool`, from the held presentation (`DrawnWithRidley`) | output: Ridley's drawing (§12.4) |
+| the doors' colours | `actors::population::stage::DoorColours` at placement (`TheDoorsColours`) | output: the target colours for the passage fade (world-doors, §22.5) |
 
 ---
 
 ## 2. A door's run
+
+### DoorProgramRows
+- kind: mechanic.
+- summary: one set of door rows gives each placement its first picture, the ordinary slide
+  and the special waits and releases.
+- params: imported shows, their holds and the continuations named by the door entries below.
+- switch: Fixed.
+- A newly placed door → take its authored entry, selected by kind and facing.
+  The first held show is the one named by `RoomStart`, `RidleyRoomStart` or `GetawayWalls`
+  for this placement and stage. The same first-show rule applies through any instant
+  choices or jumps [D-start-first-run, D-start-left-first-run, D-shaft-wall,
+  R-first-run, W-first-run, W-right, DP-program-admission].
+- A running door → give its `types::program::Cursor` one turn of
+  [TheScriptsRun](world-blocks.md#thescriptsrun). `Waiting` governs the point at which a
+  row resumes. The ordinary continuations are `Polling`, `Opening` and `Closing`.
+  The special continuations are `ShaftWall`, `SlamShut`, `LockedIn` and `GetawayWalls`.
+  Their choices read the current actor input. A choice and the start of its selected
+  show occur within the same run [DP-ordinary-carry, DP-ridley-carry, DP-shaft-left-carry,
+  DP-shaft-barrier-carry, DP-side-wall-carry].
+- Admit the authored program before placing actors. From every placement entry and from
+  the end of every show admitted by `DoorProgramRestores`, each possible combination of
+  stage, proximity and Ridley's outcome on one turn must lead to a held show that the
+  actor's kind and facing admit, with the phase and opening cue count given by
+  `Opening` and the other named continuations. All choices on the turn read the same
+  inputs. An instant route that goes outside the program, cycles without reaching
+  a show, reaches an incompatible show or gives a different cue count → refuse
+  the content [DP-opening-offer-admission]. The shaft's
+  ordinary left circuit and Ridley's ordinary right circuit, including the legacy
+  right `Starting` restore, are admitted by `DoorProgramRestores`
+  [DP-program-admission, DP-ordinary-carry, DP-shaft-left-carry, DP-shaft-barrier-carry,
+  DP-ridley-carry, DP-ridley-starting-restore, DP-side-wall-carry].
+- A show begins → start with its supplied hold and apply its override when supplied.
+  `Starting`, `Closed` and `Open` use the poll override from `Polling`. `Opening(n)`
+  and `Closing(n)` use the shared slide override from `Opening` and `Closing`.
+  `Slamming(n)` uses the slam override from `SlamShut`. All other authored shows use their own fixed holds. A show with a
+  different hold role for its phase → refuse the content, even if its supplied length
+  matches the reference length. A saved remaining hold follows `DoorProgramRestores`
+  [DP-hold-role-admission, DP-ordinary-carry, DP-ridley-carry, DP-side-wall-long-hold,
+  DP-authored-show, R-slam-adjusted, R-released-poll].
+- A show → use its supplied figure, visibility and contact. Its Ridley draw participation
+  must agree with `DrawnWithRidley` for its kind and phase. The reference presentations are
+  in §1 and §11. A held show keeps all of those observations
+  [DP-ordinary-carry, DP-ridley-carry, DP-side-wall-long-hold, DP-authored-show,
+  DP-program-admission, DP-borrowed-art].
+- The opening cue is a signal on the ordinary branch defined by `Opening`. A lock release
+  uses the ordinary right-facing closed show as specified by `LockedIn`. The starting show
+  for a door placed in Ridley's room is the lingering show [DP-ridley-carry, R-first-run].
+- checked: oracle (the Ceres chain rows); constructed (carried programs, a changed authored
+  show, and their restores).
+
+### DoorProgramRestores
+- kind: mechanic.
+- summary: when play resumes the door continues from its saved presentation and remaining hold.
+- params: none.
+- switch: Fixed.
+- A cursor before the matching placement entry or on a show admitted for its kind and facing,
+  with an exact positive hold → carry the named presentation. Accept the full positive word,
+  including holds longer than the authored row. On a paused opportunity the saved state stays
+  as it was. A running hold keeps the presentation through its countdown, then follows its usual
+  next row [DP-ordinary-carry, DP-ridley-carry, DP-side-wall-long-hold, DP-long-hold,
+  DP-placed-long-hold].
+- An ordinary door admits its own facing's ordinary shows. A shaft door admits the ordinary left
+  shows and its barrier. Ridley's door admits `Lingering`, the slam and lock shows, and the
+  ordinary right shows. Each getaway wall admits its own two side presentations. Each kind
+  admits its matching placed entry [DP-shaft-left-carry, DP-shaft-barrier-carry, DP-ridley-carry,
+  DP-side-wall-carry, DP-invalid-restore].
+- A legacy semantic restore of Ridley's door in right-facing `Starting` → hold that ordinary
+  show and use its silent first proximity choice. Keep the door's identity and Back quake
+  reach. Authored placement and release follow `RidleyRoomStart` and `LockedIn`
+  [DP-ridley-starting-restore].
+- A cursor on an instant signal, choice or jump, at a before-position other than its designated
+  entry, outside the program, or on a position assigned to another variant → reject it. A cursor carrying a repeat count also fails. A hold
+  outside the positive word range fails before a cursor can be constructed [DP-invalid-restore].
+- checked: constructed (the placed, held, released, legacy and rejected restores).
 
 ### Waiting
 - kind: mechanic.
 - summary: a door counts its wait off by one each run, and steps when it runs out.
 - params: none.
 - switch: Fixed.
-- A run with a wait over 1 → the wait drops by one, and nothing else changes: no sound, and the
-  door looks for nobody [D-start-wait, D-closed-wait, D-opening-wait,
-  D-open-wait]
+- A run with a wait over 1 → the shared program decreases its hold by one and keeps its
+  presentation. It emits no program signal and makes no proximity choice. The turn can still
+  start an escape shake [D-start-wait, D-closed-wait, D-opening-wait, D-open-wait, D-shake-wait].
 - A run with a wait of 1 → the door steps, by its phase's entry below, takes the figure of its new
   phase and starts its new wait [D-closed-far-stays,
   D-open-near-stays, D-shaft-wall-again]
@@ -291,9 +434,12 @@ on the next run (`Waiting`).
   until it is open; then it is hidden and she can pass.
 - params: the hold, `h` = 5 frames for each figure.
 - switch: **Parameter**, the hold (params).
-- `Closed` steps, she is near → `Opening(1)`, its wait `h`, and the doors' opening sound with a
-  queue limit of 6 [D-closed-near-opens, D-closed-left-of, D-closed-edge-y, D-wrap-near,
-  D-hold-adjusted-opening]
+- `Closed` steps, she is near → `Opening(1)`, its wait `h`, and exactly one opening cue
+  from this door. Every other Ceres door continuation gives zero opening cues
+  [D-closed-near-opens, D-closed-left-of, D-closed-edge-y, D-wrap-near,
+  D-hold-adjusted-opening, DP-opening-offer-admission]. The cue means
+  `sound::CueId::Door` with `sound::CueAllowance::Six` at the sound receiver. The proof
+  compares the cue in the station's per-door turn receipt.
 - `Opening(n)` steps, `n` under 4 → `Opening(n + 1)`, its wait `h`, whether she is near or not
   [D-opening-step, D-opening-ignores-her, D-hold-adjusted-opening-step]
 - `Opening(4)` steps → `Open`, its wait the poll [D-opening-last, D-opening-last-left,
@@ -334,26 +480,27 @@ on the next run (`Waiting`).
   or starting let her through.
 - params: the species' `types::Radius` in whole pixels, 8 across and 32 down for the reference door.
 - switch: Fixed.
-- Phase `Closed`, `Opening(n)`, `Closing(n)`, `Placed` or `Wall` → solid; the framework's solid
-  contact applies to its box (Header) [D-closed-far-stays, D-opening-step, D-closing-step,
+- Phase `Closed`, `Opening(n)`, `Closing(n)`, `Placed` or `Wall` → solid for the reference presentation [D-closed-far-stays, D-opening-step, D-closing-step,
   D-start-first-run, D-shaft-wall]
 - Phase `Slamming(n)`, `Slammed` or `Locked` → solid [R-slam-start, R-slam-last, R-locked]
-- A solid door gives a contact box → centre it on the room position and use the species'
-  half-sizes for both contact readers. The reference box extends from −8 to 8 px
-  across and −32 to 32 px down relative to that origin. Each contact reader applies
-  its own overlap rule [D-species-contact].
-- Phase `Open`, `Starting`, `Lingering`, `Standing` or `Unseen` → passable: she, her touch and
-  her shots go through it as through air [D-open-near-stays, D-start-wait, R-first-run,
-  W-first-run, W-hides]
+- A solid presentation of an ordinary, shaft or Ridley door → give movement a
+  `types::Hitbox` centred on the door with its species' half-sizes. The reference
+  box extends from −8 to 8 px across and −32 to 32 px down. A getaway wall supplies
+  no movement box [D-species-contact, DP-contact-placed, DP-contact-barrier].
+- For an ordinary or shaft door, a solid presentation with a figure, including the hidden
+  barrier, → give `collision::DoorContact::Box` using the species box. A solid `Placed`
+  ordinary or shaft door → give `WithoutFigure` [DP-contact-placed, DP-contact-barrier].
+- Phase `Open`, `Starting`, `Lingering`, `Standing` or `Unseen` → give movement no box.
+  An ordinary or shaft door with a passable presentation → give `collision::DoorContact::Passable`
+  [D-open-near-stays, D-start-wait, R-first-run, W-first-run, W-hides, DP-contact-placed].
 - Her touch while it is solid does nothing to her or to it (Header, Solid contact; original
   only).
 - checked: oracle (whether it is solid, every frame of the cached rows); original only (her touch); shot selection and consumption are checked by
-  [contact](contact.md); constructed (D-species-contact).
+  [contact](contact.md); constructed (D-species-contact, DP-contact-placed, DP-contact-barrier).
 
 ### Shown
 - kind: mechanic.
-- summary: a door is shown in the phases it is solid in, except the wall; it is drawn with its
-  phase's figure.
+- summary: the held presentation supplies the figure and whether it is shown.
 - params: none.
 - switch: Fixed.
 - Phase `Closed`, `Opening(n)`, `Closing(n)` or `Placed` → shown: its figure is drawn (Header,
@@ -415,8 +562,9 @@ on the next run (`Waiting`).
   membership. Shots instead meet each processing door with its current contact state before
   that door runs; earlier actors' changes remain visible. Drawing reads the resulting door state
   (`Solid`, `Shown`, [contact](contact.md)).
-- The doors take their turns in the room's order (§22), and a shake one starts is in the frames
-  left the next one reads (`EscapeShakes`).
+- The doors take their turns in the room's order (§22). A shake one starts is visible to the
+  next actor. The opening show, cue and quake can be given on the same turn
+  (`EscapeShakes`, DP-ridley-carry).
 - The opening sound is asked for in the run that takes `Opening(1)`'s figure.
 - Part 2: the pad and the cover run after her own frame (§7.3). So on the pad's last run she is
   let go after her frame, and her own motion first runs the next frame; the view and the HUD
@@ -530,7 +678,7 @@ the floor at 72 px is below her start at 0.
 | the pad | present or gone | whether she is held and the pad is drawn | every entry of §8 |
 | the pad's wait | frames, 0 to the wait `w` (`PadWaits`): the runs before it starts lowering her; 0 once it has | when she starts down | `PadWaits` |
 | the pad's position | x, y: px, 16-bit | where the pad is drawn | output (drawing) |
-| the pad's look | `PadLook`: `First` or `Second`, or none before its first run | which of its two figures is drawn | `PadFlickers`; output (drawing) |
+| the pad's picture | the fresh clip entry or the held show with a positive `types::program::Frames` hold. The row supplies `AlternatingLook::First` or `Second` | which figure is drawn and when it changes | `PadFlickers`, `PadPictureRestores`; output (drawing) |
 | the cover | present or gone | whether the cover is drawn | `CoverHides` |
 | the cover's position | x, y: px, 16-bit | where the cover is drawn | output (drawing) |
 | the beacon's step | 0 to 7: the place in its cycle of eight colour sets, or none | the beacon's colours | output (the screen's colours) |
@@ -538,11 +686,11 @@ the floor at 72 px is below her start at 0.
 
 ### 7.2 What it remembers: state a caller can hold
 
-The pad (present or gone, its wait, its position and its look) and the cover (present or gone,
-its position): nothing else. A caller can build either in any state this spec allows and read it
-back; a vector's `before` builds them and its `after` reads them. Whether she is held follows
-from the pad. The beacon's step and the platform's look have no memory: each follows from the
-count of finished frames on the frame it is shown.
+The pad carries its presence, wait, position and one picture cursor. Its look
+follows from the supplied clip. The cover carries its own presence and position.
+Whether she is held follows from the pad. `PadPictureRestores` states how to
+resume the saved state. The beacon's step and the platform's look continue to
+follow the count of finished frames on the frame they show.
 
 ### 7.3 What it reads (Inputs)
 
@@ -552,7 +700,9 @@ frame they run (§7, Running); a step reads one of these two.
 | Input | Type | Read by |
 | --- | --- | --- |
 | the arrival places the pad | an event, with her position then: x, y, px, 16-bit (the arrival, §5) | `PadPlaced` |
-| her height | y: px, 16-bit, and its fraction of a pixel (1/65,536 px): on a frame they run, her position's y after her own frame (samus-movement) | `PadCarries`, `CoverHides` |
+| the pad's and cover's opportunity | placement, an offered actor turn, or no turn as in §7 | `PadPlaced`, `PadWaits`, `PadFlickers`, `PadCarries`, `CoverHides` |
+| her height | `types::Fixed` y: whole px, 16-bit, and its fraction (1/65,536 px). Read her position's y after her own frame when the pad runs | `PadCarries`, `CoverHides` |
+| the pad's pictures | the supplied loop of authored looks and positive holds in eligible pad turns | `PadFlickers`, `PadPictureRestores` |
 
 **The beacon and the platform.** The caller steps them on each frame the shaft's overlay runs (§7,
 Running); a step reads all three.
@@ -570,9 +720,9 @@ the last two.
 
 | Output | Type | Read by |
 | --- | --- | --- |
-| she is held | `bool`: the pad is present | samus-movement and samus-appearance (§5); output |
-| her height | y: px, 16-bit, as the pad leaves it; the fraction of a pixel below it (1/65,536 px) stays as her own frame left it | samus-movement, as her position; the view and the HUD that frame |
-| the pad's and the cover's figures and positions | the pad's look, or the cover, at its position; none while gone, and the cover none on the frame it is placed, until its first run (`PadPlaced`) | output: drawing (C1) |
+| she is held | pad presence, read as `play::PadHold` | samus-movement and samus-appearance (§5) |
+| her height | `types::Fixed` y in `PadAndCoverStep::her_y`, with its fraction carried through the pad turn | samus-movement, the view and the HUD that turn |
+| the pad's and the cover's figures and positions | `PadAndCoverStep::figures`, with the pad's optional `PadFigure` and the cover's optional position. Neither is drawn on placement. The pad's held look is available from its current row | drawing (C1) |
 | the beacon's step | 0 to 7, or none (`BeaconCycles`) | output: the screen's colours take the step's colour set (the renderer); none leaves them as they are |
 | the platform's look | `PlatformLook`, or none (`PlatformTurns`) | output: the planes (E4); none leaves the picture as it is |
 
@@ -586,10 +736,10 @@ the last two.
 - switch: Fixed.
 - The arrival places the pad, with her at `(x, y)` → the pad present, its wait `w`, its position
   `(x, (y + 28) mod 2^16)`, no look; the cover present at `(x, 97)`, with no figure until its
-  first run; she is held [E-placed, E-placed-low, E-placed-adjusted, E-placed-drawn]
-- So neither runs on the frame it is placed, and that frame draws neither. Their first run is the
-  next frame's (§7, Running): it draws the pad's first look and the cover at its position
-  (E-first-run, E-first-drawn).
+  first run; she is held. The pad's picture is at its fresh entry [E-placed, E-placed-low,
+  E-placed-adjusted, E-placed-drawn, AP-fresh].
+- Placement offers no program run. The next offered turn draws the first authored
+  pad look and the cover at its position [E-first-run, E-first-drawn, AP-fresh].
 - checked: oracle (the arrival, recorded case A1); constructed.
 
 ### PadWaits
@@ -598,11 +748,13 @@ the last two.
 - params: the wait, `w` = 60 frames; a rule from 0 to 32,768 frames.
 - switch: **Parameter**, the wait (params).
 - A run with the pad's wait over 1 → the wait drops by one; her height and the pad's position
-  stay as they are [E-first-run, E-first-drawn, E-wait-counts, E-wait-two]
-- A run with the pad's wait 1 or 0 → the wait is 0, and the pad lowers her in this run
-  (`PadCarries`) [E-wait-last, E-carry]
-- So her first pixel down is on the pad's `w`-th run, `w` frames after its placing
-  (E-placed-adjusted, E-wait-last).
+  stay as they are. Its picture can take its turn [E-first-run, E-first-drawn,
+  E-wait-counts, E-wait-two, AP-independent].
+- A run with the pad's wait 1 or 0 → the wait is 0 and `PadCarries` checks her
+  height on that same turn [E-wait-last, E-carry, AP-fresh, AP-independent].
+- The first opportunity for lowering is the pad's `max(1, w)`th offered turn after
+  placement [E-placed-adjusted, E-wait-last, AP-fresh]. An omitted turn spends
+  neither the wait nor the picture hold [AP-fresh, AP-independent].
 - checked: oracle (recorded cases A2 to A5); constructed (the adjusted wait).
 
 ### PadCarries
@@ -615,7 +767,10 @@ the last two.
   position becomes `(x, (y + 28) mod 2^16)`, her height `y + 1` [E-wait-last, E-carry,
   E-carry-to-floor, E-wrap-above, E-floor-adjusted-above]
 - A run that lowers her, with `(y − f) mod 2^16` under 32,768 → her height becomes `f`, the pad is
-  gone and she is no longer held [E-floor, E-below-floor, E-wrap-below, E-floor-adjusted]
+  gone and she is no longer held. The release takes precedence over advancing a
+  held show, including one with more than one run remaining. Her next ordinary
+  player opportunity uses the released state [E-floor, E-below-floor, E-wrap-below,
+  E-floor-adjusted, AP-release].
 - So she reaches the floor on one run and is let go on the next: from 71 px a run sets her at
   72, and the run after leaves her there and ends the pad (E-carry-to-floor, E-floor).
 - So a `y` past the floor's (lower on the screen) by less than 32,768 puts her on the floor at
@@ -623,20 +778,56 @@ the last two.
   (E-below-floor, E-wrap-below, E-wrap-above).
 - The pad's x never changes.
 - Every run, whatever it does to her height in whole pixels → her fraction of a pixel stays as
-  it was [E-carry-fraction, E-floor-fraction]
+  it was [E-carry-fraction, E-floor-fraction, AP-independent, AP-release].
 - checked: oracle (recorded cases A5 to A8, every run of the pad in the cached rows);
   constructed (the wrap, the heights past the floor, the adjusted floor).
 
 ### PadFlickers
 - kind: mechanic.
-- summary: the pad's two figures take turns, one each run.
-- params: none.
+- summary: the pad shows its supplied pictures in a loop while it holds her.
+- params: the authored rows and their holds. The reference uses `First` for one
+  offered turn, then `Second` for one, then the first row again.
 - switch: Fixed.
-- A run that leaves the pad present, its look `First` → its look `Second` [E-wait-counts,
-  E-wait-last, E-floor-adjusted-above]
-- A run that leaves the pad present, its look `Second` or none → its look `First`
-  [E-first-run, E-first-drawn, E-wait-two, E-carry, E-carry-to-floor, E-wrap-above]
-- checked: oracle (every run of the pad in the cached rows).
+- A present pad that survives an offered turn runs its
+  [picture clip](world-blocks.md#thescriptsrun) once. The first opportunity begins
+  the first show at its authored hold. While a show has more than one turn left,
+  spend one turn and keep its look. With one left, begin the next authored show
+  at its full hold. The last show returns to the first without a blank turn
+  [E-first-run, E-first-drawn, E-wait-counts, E-wait-two, E-wait-last, E-carry,
+  AP-fresh, AP-independent, AP-duplicate-look].
+- The held show gives `PadFigure` the authored look and the position
+  `PadCarries` leaves. Carry can change the position while the figure holds.
+  An omitted pad turn keeps its wait, position and current show. A drawing
+  opportunity can still read that held look and position [E-carry-to-floor,
+  E-wrap-above, AP-fresh, AP-independent].
+- Leaving the pad absent gives no pad figure from that turn, including on
+  release before the held show ends [E-floor, AP-release].
+- checked: oracle (the arrival and early play, including altered hold and
+  figure controls), constructed.
+
+### PadPictureRestores
+- kind: mechanic.
+- summary: a saved pad continues its picture and carries her on the same eligible
+  turns as before saving.
+- params: the admitted clip and the separately saved wait.
+- switch: Fixed.
+- A present pad can carry the fresh entry with no look, or an on-show cursor
+  with one through the selected show's authored hold and no repeat count.
+  Keep its position and `PadWait` in `0..=32,768`, independent of the show.
+  A held show supplies the authored look, including when both rows use
+  the same look. A missing pad has no cursor [AP-fresh, AP-independent,
+  AP-duplicate-look, AP-release, AP-invalid-restore].
+- The legacy `None` look selects the fresh entry. The legacy `First` and
+  `Second` names select reference row 1 and 2 with a remaining hold of one,
+  because the legacy figures held for one turn. Use the supplied row's look
+  and admission when resuming [E-first-run, E-wait-counts, AP-legacy].
+- For an active restore, refuse a cursor before a row, on a return, outside the clip, or
+  with zero hold, more than the authored hold or a repeat count. Refuse a
+  settled picture or a cursor in an absent pad [AP-invalid-restore].
+- A saved pad released at the floor keeps that absence on later room turns.
+  A saved cover on its own can still do its height test. The arrival is the
+  entry that places a new assembly [E-cover-alone, E-cover-stays, AP-release].
+- checked: constructed (fresh, held, same-look, legacy and refused restores).
 
 ### CoverHides
 - kind: mechanic.
@@ -644,10 +835,10 @@ the last two.
 - params: the floor `f` (`PadCarries`).
 - switch: Fixed.
 - A run of the cover with her height `f` → the cover is gone [E-carry-to-floor, E-cover-alone,
-  E-cover-adjusted, E-below-floor, E-floor-adjusted-above]
+  E-cover-adjusted, E-below-floor, E-floor-adjusted-above, AP-release, AP-cover-during-wait]
 - A run of the cover with any other height → the cover stays where it is [E-carry,
   E-wait-last, E-cover-stays]
-- So the cover goes on the frame she reaches the floor, one frame before the pad (§4).
+- On the ordinary descent the cover goes on the frame she reaches the floor, one frame before the pad (§4).
 - checked: oracle (every run of the cover in the cached rows); constructed.
 
 ## 9. The beacon and the platform
@@ -725,11 +916,11 @@ positions in hex, as part 1 does.
 ### RidleyRoomStart
 - kind: mechanic.
 - summary: the door of Ridley's room, placed as the room starts, stands open behind her a moment.
-- params: the pause, 2 frames.
+- params: the authored pause, 2 frames in the reference program.
 - switch: Fixed.
-- `Placed` steps, a `RidleyDoor` → `Lingering`, wait 2, whatever the stage, whether Ridley is
-  beaten and wherever she is [R-first-run, R-first-run-escape]
-- So the door she has come through is hidden and lets her by for its first two frames.
+- `Placed` steps, a `RidleyDoor` → `Lingering` with its authored hold, whatever the stage, whether Ridley is
+  beaten and wherever she is [R-first-run, R-first-run-escape, DP-authored-show]
+- So the door she has come through is hidden and lets her by for its first two runs in the reference program.
 - checked: oracle (recorded case N2, the room start in the cached rows); constructed.
 
 ### SlamShut
@@ -756,8 +947,9 @@ positions in hex, as part 1 does.
 - `Locked` steps, Ridley not beaten → `Locked`, wait 2, wherever she is [R-locked-again,
   R-locked-near]
 - `Locked` steps, Ridley beaten → `Closed`, its wait the poll [R-released, R-released-poll]
-- From then on it steps by part 1's arms as a `Door` that faces right: it opens as she comes near,
-  with the opening's sound [R-released-opens]
+- From then on it steps by the ordinary right-facing rows and can open with the opening sound.
+  The actor still has the `RidleyDoor` kind for [EscapeShakes](#escapeshakes) [R-released-opens,
+  DP-ridley-carry].
 - checked: oracle (recorded cases N7 to N11, every run of the lock in the cached rows);
   constructed.
 
@@ -766,21 +958,27 @@ positions in hex, as part 1 does.
 - summary: while the door of Ridley's room is shut, Ridley's drawing draws it.
 - params: none.
 - switch: Fixed.
-- Phase `Slammed` or `Locked` → drawn with Ridley [R-slam-last, R-locked]
-- Any other phase → Ridley doesn't draw it [R-slam-start, R-released]
-- So from the frame after it is shut, he draws it and the framework no longer does. On the
-  frame it is shut the framework draws it, and before his fight his picture, made during his
-  turn, still reads it as it was before (§23, `PictureOrder`). Where his picture puts it, and
-  how the shake moves it, are §23's (`DoorWithHim`).
-- checked: oracle (every run in the cached rows).
+- Ridley's door in `Slammed` or `Locked` → eligible for Ridley's draw. The framework
+  still reads the show's own visibility and figure. In the reference presentation `Slammed`
+  is visible and `Locked` is hidden [R-slam-last, R-locked, DP-borrowed-art].
+- Any other door presentation → no borrowed draw [R-slam-start, R-released,
+  DP-program-admission].
+- On the reference slam's closing run the framework draws the newly shut door. Before
+  the fight, Ridley's early picture still reads the door as it was when his own turn began.
+  On the next run Ridley can draw it through `DoorWithHim` (§23)
+  [R-slam-last, R-locked, RP-door-still].
+- checked: oracle (every run in the cached rows); constructed (borrowed draw and incompatible
+  authored participation).
 
 ### GetawayWalls
 - kind: mechanic.
 - summary: during Ridley's getaway two walls stand at his room's sides; they look for nobody.
 - params: none.
 - switch: Fixed.
-- A `GetawayWall` steps on every run, as its wait is always 1; the stage `Getaway` → `Standing`,
-  wait 1 [W-first-run, W-right, W-standing, W-near]
+- A `GetawayWall` reaches its choice on every ordinary run because its shows hold 1; the stage
+  `Getaway` → `Standing`, wait 1 [W-first-run, W-right, W-standing, W-near].
+- An externally restored longer hold keeps its saved presentation until that hold expires
+  [DP-side-wall-long-hold].
 - The same, the stage `Calm` or `Escape` → `Unseen`, wait 1 [W-calm, W-hides]
 - So the walls show from their first run in the getaway until the escape starts, and are never
   in her way.
@@ -795,18 +993,18 @@ positions in hex, as part 1 does.
 | his wait | frames, 0 to `w` − 1, while `Waiting` | when he wakes | `RidleyWaits` |
 | his look | `RidleyLook`: `Rest`, facing left; none before his first run | which figure is drawn | output (drawing) |
 | his position | x, y: px, 16-bit | where he is drawn and the baby held | `BabyHeld` |
-| the baby's routine | `BabyRoutine`: `New` (before its first run), `Fidget(i)`, `i` 0 to 7, or `Glow(j)`, `j` 0 to 11, with its runs: how many runs it has shown its figure, 1 to the figure's length | its look, when it cries | `BabyFidgets`, `BabyCries` |
+| the baby's show | `New` before its first run, or a held `Fidget(i)` for `i` 0 to 7 or `Glow(j)` for `j` 0 to 11. Its remaining hold, `types::program::Frames`, counts actor runs | its look, when it cries | `BabyFidgets`, `BabyCries`, `BabyProgramRestores` |
 | the baby's look | `BabyLook`: `First`, `Second` or `Third`; none while `New` | which of its figures is drawn | output (drawing) |
-| the baby's position | x, y: px, 16-bit; none before its first run | where it is drawn | output (drawing) |
+| the baby's position | optional whole-pixel x and y, wrapping at 16 bits | where it is drawn | output (drawing), `BabyProgramRestores` |
 
 He is shown and passable: the framework draws his look at his position, in colours that stay
 black until he wakes; she, her touch and her shots go through him, and he doesn't hurt her.
 
 ### 12.2 What he remembers: state a caller can hold
 
-His phase, wait, look and position, and the baby's routine with its runs and its position:
-nothing else. The baby's look follows from its routine. A caller can build him in any state
-this spec allows and read it back.
+His phase, wait, look and position, and the baby's program cursor and optional position.
+Its look and runs shown follow from the current show and its authored hold. A caller
+can restore the state as `BabyProgramRestores` says.
 
 ### 12.3 What he reads (Inputs)
 
@@ -814,7 +1012,8 @@ this spec allows and read it back.
 | --- | --- | --- |
 | Ridley beaten | `bool` (§1.3), as the room places him | `RidleyPlaced` |
 | a passage under way | `bool`: a door's passage is under way as he runs (world-doors' `passing`) | `RidleyWaits` |
-| the random number | 16-bit, as the doors read it (§1.3) | `BabyCries` |
+| a baby opportunity | one existing ordinary held-baby turn supplied by Ridley, or a skipped turn | `BabyHeld`, `BabyFidgets`, `BabyCries` |
+| the random number | the supplied 16-bit number, as the doors read it (§1.3) | `BabyCries` |
 
 ### 12.4 What he reports (Outputs)
 
@@ -825,8 +1024,8 @@ this spec allows and read it back.
 | the shake's stop | the screen's shake ends, as he is placed | the screen's shaking (R3) |
 | the stage | `Calm`, as he is placed | progress (P1) |
 | his room's colours | as he is placed, these goal colours: `Baby` and `HisDoor` take what his room's content holds for them; every colour `Doors` shows turns black, and with them `Ridley`'s, the colours he is drawn in, because the two share the set (§22.5's owners) | the passage's fade (world-doors) |
-| the baby's colours | none, or one of the baby's colour sets, listed alphabetically: `Glow1`, `Glow2`, `Glow3`, `Rest`; the screen shows them at once over `Baby` (`ColoursWhere`); the sets are content | the screen's colours (the renderer) |
-| the baby's cry | a sound, with a queue limit of 6, or none | audio (U1) |
+| the baby's colours | `Option<BabyColours>` in `RidleyRun::colours`. `Glow1`, `Glow2`, `Glow3` and `Rest` name the supplied colour sets, which the screen shows over `Baby` (`ColoursWhere`) | the screen's colours (the renderer) |
+| the baby's cry | `Option<BabyCry>` in `RidleyRun::cry`, with a queue limit of 6 | the boss turn receipt |
 | his drawing | his look at his position, the baby's look at its position, and the door of his room while it is drawn with Ridley (`DrawnWithRidley`) | his picture (§23) |
 
 ### RidleyPlaced
@@ -864,38 +1063,93 @@ this spec allows and read it back.
 - summary: the baby stays in his hold.
 - params: the hold, 16 px left of him and 22 px down.
 - switch: Fixed.
-- Every run → the baby at `((x − 16) mod 2^16, (y + 22) mod 2^16)`, with `(x, y)` his position
-  [K-first-run, K-held-elsewhere]
-- checked: oracle (every run of him in the cached rows); constructed.
+- An offered baby turn, including one that only counts the current show → its position is
+  `((x − 16) mod 2^16, (y + 22) mod 2^16)`, where `(x, y)` is his whole-pixel position
+  at that opportunity. During flight this is after his move and before the takeoff
+  picture's hop (§15) [K-first-run, K-held-elsewhere, L-hop-first, L-hop-second, BP-placement].
+- A skipped turn → the held position and show stay as they were, with no cry or colour
+  selection. A passage can still offer an ordinary baby turn as in `K-first-run`. A pause
+  supplies no turn. The last coast still offers a baby turn. The getaway picture that follows it stops
+  the ordinary baby turns [K-first-run, BP-placement, BP-opportunity, BP-cry-arrival].
+- checked: oracle (the entry and the two fight routes with interrupted turns, hops and
+  the handoff to the getaway); constructed.
 
 ### BabyFidgets
 - kind: mechanic.
-- summary: the baby fidgets through its figures, ten runs each.
-- params: eight figures of 10 runs each, `Fidget(0)` to `Fidget(7)`, their looks `First`,
-  `Second`, `Third`, `Second`, twice over.
+- summary: the baby fidgets through the supplied shows.
+- params: the imported fidget looks and holds. The reference content has eight shows,
+  `Fidget(0)` to `Fidget(7)`, with ten actor runs each and looks `First`, `Second`,
+  `Third`, `Second` twice over.
 - switch: Fixed.
-- The baby's first run, `New` → `Fidget(0)`, 1 run [K-first-run]
-- A run, its figure shown fewer runs than its length → one run more [K-first-wait,
-  K-wait-counts, K-glow-counts, K-held-elsewhere]
-- A run, `Fidget(i)` shown its 10 runs, `i` under 7 → `Fidget(i + 1)`, 1 run [K-fidget-next]
-- A run, `Fidget(7)` shown its 10 runs → as `BabyCries` says [K-calm, K-cries]
-- checked: oracle (every run of the baby in the cached rows).
+- With a baby opportunity, replay the held baby's family of
+  [TheScriptsRun](world-blocks.md#thescriptsrun). The first turn shows `Fidget(0)` with
+  its full hold and no colour selection or cry. Each later offered turn with a hold
+  above one spends one run of that hold and gives no entrance signal, for both fidget
+  and glow shows [K-first-run, K-first-wait, K-wait-counts, K-glow-counts, BP-placement].
+- From a completed `Fidget(i)` with `i` under 7 → show the next fidget at its full hold
+  with its authored look and no entrance signal. From the completed last fidget →
+  `BabyCries` chooses the next show on this turn [K-fidget-next, K-calm, K-cries, BP-quiet-choice].
+- The held show supplies its look. Drawing reads it and the current held position and
+  follows the boss's existing draw opportunities (§23) [K-first-run, BP-placement,
+  BP-opportunity].
+- Admit the authored program before play when it supplies one positive-held show for
+  every named fidget and glow. Each name identifies just one row for `BabyProgramRestores`.
+  The fresh entry is `Fidget(0)` and the continuations follow these fidgets and
+  `BabyCries`' choice, glow and return. Each arrival gives that continuation's
+  entrance outputs and ends the turn holding its chosen show.
+  An authored repeat count, termination, a missing or duplicate show name, or a
+  route that cannot reach its next held show → refuse the content
+  [BP-program-admission, BP-placement, BP-quiet-choice, BP-cry-arrival, BP-glow-return].
+- checked: oracle (every offered baby turn in both fight routes); constructed.
 
 ### BabyCries
 - kind: mechanic.
-- summary: at the end of each fidget the baby, one time in two, cries and glows.
-- params: the glow, twelve figures `Glow(0)` to `Glow(11)`, lasting 6, 5, 4, 3, 2, 3, 4, 5, 6, 7,
-  8 and 9 runs, their looks `First`, `Second`, `Third`, `Second` three times over and their
-  colour sets `Glow1`, `Glow2`, `Glow3`, `Glow2` three times over.
+- summary: at the end of each fidget cycle the baby may cry and glow, then fidgets again.
+- params: the supplied glow looks, holds and colours. The reference `Glow(0)` to `Glow(11)`
+  hold for 6, 5, 4, 3, 2, 3, 4, 5, 6, 7, 8 and 9 actor runs respectively. Their looks are
+  `First`, `Second`, `Third`, `Second` three times over. They select `Glow1`, `Glow2`,
+  `Glow3`, `Glow2` three times over.
 - switch: Fixed.
-- `Fidget(7)` shown its 10 runs, the random number odd → `Fidget(0)`, 1 run, no cry [K-calm]
-- `Fidget(7)` shown its 10 runs, the random number even → `Glow(0)`, 1 run; the baby's cry and
-  its colours `Glow1` [K-cries]
-- `Glow(j)` shown its length, `j` under 11 → `Glow(j + 1)`, 1 run, and its colour set
-  [K-glow-next]
-- `Glow(11)` shown its 9 runs → `Fidget(0)`, 1 run, its colours `Rest` [K-glow-last]
-- So every 80 runs, one time in two, it cries and glows for 62 runs.
-- checked: oracle (recorded cases K6 to K9, every chance in the cached rows); constructed.
+- The last fidget's hold completed → the family's choice reads the turn's supplied random
+  number. Odd goes straight to the first fidget with no cry or palette selection. Even
+  gives one cry, selects the first glow's colour and begins its show, all on that same
+  turn. The family reads parity only at this choice [K-calm, K-cries, F-baby-cries,
+  BP-quiet-choice, BP-cry-arrival].
+- On completing a glow, except the last → select the next glow's authored colour and show
+  it at its full hold. On completing the last glow → select `Rest` and begin the first
+  fidget on that same turn, regardless of parity. Each palette selection is a turn output,
+  including when the incoming colours already have those values [K-glow-next,
+  K-glow-last, BP-cry-arrival, BP-glow-return].
+- The reference fidget cycle lasts 80 baby turns and a glow lasts 62. The existing
+  `ColourRun` uses the palette selection and `BabyCry` reaches the boss turn receipt
+  (§12.4) [K-cries, K-glow-last, F-baby-cries].
+- checked: oracle (the choice, selected palette and queue-request opportunities on both
+  fight routes); constructed.
+
+### BabyProgramRestores
+- kind: mechanic.
+- summary: a restored baby resumes its held show and chooses the next one on the next eligible turn.
+- params: the supplied picture program.
+- switch: Fixed.
+- `New` is the placed state, with no look or held position. Its first opportunity starts
+  at the program's entry. Restore a current show by admitting an on-show cursor with
+  a remaining hold from one through that show's authored hold and no repeat count.
+  Recover the look from the admitted show and keep the saved optional position. A
+  current look with no saved position gives no drawing until a baby turn supplies the
+  position [K-placed, K-held-elsewhere, BP-placement, BP-opportunity, BP-invalid-restore].
+- A semantic legacy restore names the fidget or glow show and its elapsed runs in
+  `1..=authored hold`. Admit the same show with `authored hold + 1 − elapsed runs`
+  remaining. Use the supplied content's row for the conversion and the look
+  [K-first-wait, K-glow-counts, BP-legacy, BP-invalid-restore].
+- A saved show carries the result of its entrance. Restoring it gives no cry or colour
+  selection. A skipped turn preserves both the admitted state and its position. At
+  the last fidget's next choice use the random number of the newly offered turn
+  [BP-quiet-choice, BP-cry-arrival, BP-glow-return, BP-opportunity].
+- Refuse an active cursor before a row, on a branch or an entrance signal, on an
+  absent row, with a repeat count, or with a hold outside the show. Refuse a settled
+  baby cursor and a `New` state supplied with an active hold or position
+  [BP-invalid-restore].
+- checked: constructed (fresh, active, skipped, legacy and refused checkpoints).
 
 ## 13. Part 4a, Ceres Ridley wakes
 
@@ -907,9 +1161,10 @@ second and a half, then shuts them and sits a while before he takes off. The bab
 part 3 says, held, fidgeting and now and then crying.
 
 **What this part reads and leaves.** It reads nothing beyond part 3's inputs (§12.3), the random
-number for the baby, and the content: his eye's steps and colour sets and his body's colour sets
-(§13.1). It hands the screen his colours, the enemy framework (C1) that he is tangible, audio
-(U1) the fight's music and the roar, and his next part the moment he takes off. Left to others:
+number for the baby, and the content for his fades and the roar picture (§13.1).
+It hands the screen his colours, the enemy framework (C1) that he is tangible,
+the music request the fight's track, and the boss turn receipt the roar cue.
+His next part starts on the takeoff handoff. Left to others:
 his tail and wings, which move from his body's fade on, and the hit his tail gives her (part 4b,
 with health's `TailHit`, H1); her knockback (samus-movement) and her hurt colours
 (samus-appearance); her shots against him and his flash when they hit (C1 and a later part);
@@ -927,8 +1182,8 @@ the frames he runs.
 | the eye's steps shown | count, 1 to the eye's steps' count, while `EyeFading` | how bright his eye is | `EyeFadesIn` |
 | the body's sets shown | count, 0 to the body's sets' count less 1, while `BodyFading` | how far his body has faded in | `BodyFadesIn` |
 | the body's runs | runs since his body last took a set, or since its fade began, 0 to `p` − 1, while `BodyFading` | when it takes its next set | `BodyFadesIn` |
-| his wait | runs, 0 to 4 while `ReadyToRoar`, 0 to 252 while `Roaring` | when he roars, when he takes off | `ReadyToRoar`, `Roars` |
-| the roar's figure | `RoarFigure`, 1 to 5 (`Roars`), with its runs: how many runs it has been shown, 1 to its length; the fifth has no length and no runs | his look, whether he is roaring | `Roars` |
+| his phase wait | existing `ReadyWait` (0 to 4 runs) or `RoarWait` (0 to 252 runs) | when the phase starts or leaves the roar | `ReadyToRoar`, `Roars` |
+| the roar's picture | a `types::program::Cursor` on the chosen show, or its settled last show | his look, whether he is roaring | `Roars`, `RidleyPictureRestores` |
 | his look | `RidleyLook`: part 3's `Rest`, and `Open` (his jaws open) and `Wide` (his jaws wide, roaring), all facing left | which figure is drawn | output (drawing) |
 | the eye's steps | content: a list of at least one step, each naming one of the eye's colour sets; the game's has 64 | how his eye brightens | `EyeFadesIn` |
 | the eye's colour sets | content: sets of three colours | his eye's colours | output |
@@ -936,17 +1191,18 @@ the frames he runs.
 
 ### 13.2 What he remembers: state a caller can hold
 
-His phase with its count, runs, wait, or roar's figure and that figure's runs; his look and
-position; and the baby as part 3 says (§12.2): nothing else. Whether he is tangible, moving or
-roaring follows from his phase (§13.4). A caller can build him in any state this part allows and
-read it back.
+His phase with its count, runs or wait, the current picture and position, and the baby as
+part 3 says (§12.2). While he roars, the selected program's show supplies the look and roaring
+fact (§13.4). The clock for leaving the roar is the boss phase's. The picture's remaining
+hold counts eligible picture runs. A caller can restore both as specified by
+[RidleyPictureRestores](#ridleypicturerestores).
 
 ### 13.3 What he reads (Inputs)
 
 | Input | Type | Read by |
 | --- | --- | --- |
 | the random number | 16-bit, as part 3 (§12.3) | the baby (`BabyCries`) |
-| his content | the eye's steps, the eye's colour sets and the body's colour sets (§13.1), imported | `EyeFadesIn`, `BodyFadesIn` |
+| his content | `actors::bosses::ridley::waking::RidleyContent`, including the fade sets and the two picture programs | `EyeFadesIn`, `BodyFadesIn`, `Roars`, `TakesOff`, `RidleyPictureRestores` |
 
 ### 13.4 What he reports (Outputs)
 
@@ -956,9 +1212,9 @@ read it back.
 | the body's colours | none, or one of the body's colour sets: the screen shows it at once as the first eleven of his colours, over `Ridley` and over `RidleySpecies`, his species' own, which none of his figures in this part wears (`ColoursWhere`) | the screen's colours (the renderer) |
 | tangible | `bool`: phase `ReadyToRoar`, `Roaring` or `TakingOff`; before, she, her touch and her shots go through him (§12) | the enemy framework (C1): her touch and her shots; his tail's hit (part 4b) |
 | moving | `bool`: any phase from `BodyFading` on: his tail and wings move, and the baby is drawn with them | his tail and wings (part 4b); drawing (C1) |
-| roaring | `bool`: phase `Roaring` with the roar's figure 2, 3 or 4 | his tail's whip sound and his fireballs (parts 4b and 4c) |
+| roaring | `bool` from the show while the phase is `Roaring` | his tail's whip sound and his fireballs (parts 4b and 4c) |
 | the fight's music | `sound::MusicRequest` `Track(station_theme)`, `Usual`, on the run he turns tangible | the music request |
-| the roar | a sound, with a queue limit of 6, on the run the roar's second figure starts | audio (U1) |
+| the roar | `Option<actors::bosses::ridley::phase::RoarSound>`, the `Opening` show's entrance signal with a six-sound allowance | boss turn receipt `RidleyRun::roar` |
 | taking off | phase `TakingOff`: from that run on part 4c runs him | part 4c |
 | his drawing | his look at his position, and the baby as in §12.4 | drawing (C1) |
 
@@ -1008,35 +1264,83 @@ read it back.
 - params: the wait, 4 runs (set by `BodyFadesIn`); the roar's wait, 252 runs.
 - switch: Fixed.
 - A run, `ReadyToRoar`, wait over 0 → wait one less [F-ready-counts, F-ready-last]
-- A run, `ReadyToRoar`, wait 0 → `Roaring`, wait 252, the roar's figure 1, its first run
-  [F-ready-roars]
+- A run, `ReadyToRoar`, wait 0 → `Roaring`, phase wait 252, and the first authored
+  show with its full hold [F-ready-roars, FP-roar-program].
 - So he starts his roar on the 5th run after he turns tangible.
 - checked: oracle (recorded cases F9 to F11); constructed.
 
 ### Roars
 - kind: mechanic.
-- summary: he opens his jaws and roars, shuts them, and sits until his roar's wait runs out;
-  then he takes off.
-- params: the roar's figures, in order, with their lengths in runs: 1 `Rest` 6, 2 `Open` 8,
-  3 `Wide` 96, 4 `Open` 8, 5 `Rest`, held for the rest of the roar.
+- summary: he opens his jaws and roars, shuts them, and sits until the phase starts his takeoff.
+- params: the imported shows and holds below. `ReadyToRoar` names the boss phase wait.
 - switch: Fixed.
-- A run, `Roaring`, wait over 0 → wait one less, and its figure moves on as the next arms say
-  [F-roar-counts, F-roar-last]
-- The same, its figure shown fewer runs than its length → one run more [F-roar-counts,
-  F-roar-wide-counts]
-- The same, figure 1 shown its 6 runs → figure 2, its first run; the roar [F-roar-opens]
-- The same, figure 2 or 3 shown its length → the next figure, its first run [F-roar-wide,
-  F-roar-shuts]
-- The same, figure 4 shown its 8 runs → figure 5 [F-roar-rests]
-- The same, figure 5 → figure 5 [F-roar-held]
-- A run, `Roaring`, wait 0 → `TakingOff`, whatever the figure; his figure and all he does on this
-  run and after are part 4c's [F-roar-flies, F-roar-flies-early]
-- Every run, `Roaring` → his look, the figure's [F-roar-counts, F-roar-opens, F-roar-wide,
-  F-roar-shuts, F-roar-rests, F-roar-held]
-- So the roar is heard on the roar's 7th run, his jaws are wide from its 15th run for 96 runs,
-  he stops roaring on its 119th and takes off on its 254th.
-- checked: oracle (recorded cases F12 to F21, every run of the roar in the cached rows);
-  constructed.
+- `ReadyToRoar` gives its start → show the roar's first picture on that run with its full
+  hold. A running `Roaring` turn with phase wait above zero → spend one phase run and give
+  an active picture [TheScriptsRun](world-blocks.md#thescriptsrun) one run
+  [F-ready-roars, F-roar-counts, F-roar-wide-counts, FP-roar-program].
+- Admit the roar as a straight sequence beginning with a quiet positive-held show.
+  The one roar cue enters the timed `Opening` show, the first voiced show.
+  Earlier timed shows are quiet. All timed shows from the cue onward are voiced.
+  The program ends with one quiet settled show. Refuse a different voice progression, a missing or repeated cue, a hop or
+  a lift. Holds and looks come from the authored shows. The settled show keeps its look
+  through the remainder of the phase wait [F-roar-opens, F-roar-wide, F-roar-shuts,
+  F-roar-rests, F-roar-held, FP-roar-program, FP-program-admission, FP-roar-presence-admission].
+- A running `Roaring` turn beginning with phase wait zero → start `TakingOff` and give its
+  first show on that run (`TakesOff`). Drop any pending roar advance. The resulting
+  actor reports roaring false and issues no skipped cue
+  [F-roar-last, F-roar-flies, F-roar-flies-early, FP-roar-deadline, FP-roar-live-exit].
+- For the reference holds the cue is heard on the roar's seventh run, his jaws are wide from
+  its fifteenth for 96 runs, he stops roaring on its 119th and starts takeoff on its 254th
+  [F-roar-opens, F-roar-wide, F-roar-rests, F-roar-flies].
+- checked: oracle (the Ceres fight and alternate route, including the independent cue watch)
+  and constructed (the held, skipped and restored program).
+
+| Roar show | Reference figure | Reference hold in actor runs | Roaring |
+| --- | --- | --- | --- |
+| Waiting | `Rest` | 6 | no |
+| Opening | `Open` | 8 | yes |
+| Wide | `Wide` | 96 | yes |
+| Closing | `Open` | 8 | yes |
+| Resting | `Rest` | settled | no |
+
+### RidleyPictureRestores
+- kind: mechanic.
+- summary: resuming Ridley's active or settled picture preserves the next eligible show and cue.
+- params: the admitted content and the named boss opportunity.
+- switch: Fixed.
+- A matching program with a current timed show → admit its checked cursor on that show.
+  Remaining hold is `types::program::Frames`, from one through that show's authored length
+  in actor runs. There is no repeat count. A checkpoint on the terminal show admits the
+  settled presentation, with no remaining picture hold. Its figure still comes from the
+  terminal show [FP-roar-program, FP-takeoff-program, FP-takeoff-settled].
+- A checkpoint in `Roaring` admits the roar picture, active or settled. Carry the boss phase
+  wait independently of the eligible show's remaining hold. A zero wait is admitted from any roar show. It hands off before the roar advances.
+  No run offered → keep both waits, the held figure and any settled state, and give no cue or
+  movement event [F-roar-flies-early, FP-roar-program, FP-roar-deadline, FP-roar-live-exit].
+- A checkpoint in `TakingOff` admits a held timed takeoff show whose continuation
+  reaches the lift after the saved hold expires. A missing picture or a picture
+  at or beyond the lift's show → refuse the checkpoint
+  [FP-pre-lift-restore, FP-takeoff-program, FP-picture-invalid].
+- `Rising`, `Slowing`, `Hovering`, an attack, `Retreating`, `CoastingAbove`, `FakeRetreat`
+  and a getaway phase admit the takeoff show entered by the lift, a later timed show,
+  or the settled picture. A held show with a lift still ahead fails admission. A
+  phase that offers no picture work keeps its carried state
+  [FP-pre-lift-restore, FP-takeoff-settled, FP-takeoff-flight-exit,
+  FP-takeoff-attack-choice, FP-takeoff-fake-retreat, FP-picture-invalid].
+- A restored takeoff show carries its exact remaining hold, position and speed. A
+  hop or lift on the held show's entrance already happened. Advance from the held
+  show on the next eligible turn without repeating that entrance event
+  [FP-pre-lift-restore, FP-takeoff-program, FP-takeoff-settled].
+- Before the roar begins, the actor has no picture from these two programs. A legacy
+  checkpoint in `Rising` or another phase that admits the lift's show may lack its
+  picture. Keep the existing actor look in this case. A checkpoint that carries an
+  admitted show gets its look from the show alone
+  [FP-takeoff-without-picture, FP-roar-program, FP-takeoff-settled, FP-picture-invalid].
+- A cursor before a show, on an event or outside the program → refuse it. A terminal
+  presentation needs the settled form. Refuse a repeat count, a hold greater than the
+  selected show's authored hold or a zero hold. A `Roaring` restore with no picture or
+  with a takeoff picture fails admission [FP-picture-invalid].
+- checked: constructed (the held, settled, mismatched and refused checkpoints).
 
 **The baby goes on.** On every run of this part the baby runs as part 3's `BabyHeld`,
 `BabyFidgets` and `BabyCries` say, and its colours and cry are reported as in §12.4; every F-
@@ -1153,8 +1457,7 @@ movement's reaction in the same frame starts the push.
 
 ## 15. Part 4c-1a, his take-off and flight
 
-His roar over, Ridley takes off: he crouches and hops twice, up and to the left, then springs
-into the air and rises fast, slows, and hovers near the top right of the room, drifting to a
+His roar over, Ridley takes off. He crouches and hops twice, then springs into the air and rises fast, slows, and hovers near the top right of the room, drifting to a
 point of his own above her, until she is down to her last energy and he gives up (part 4c-2) or
 he turns to an attack (later parts). In the movie he rises for 20 frames, slows for 16 and
 hovers for 79 before he gives up.
@@ -1191,15 +1494,15 @@ with its hops and the lift-off (`TakesOff`). So a hop shows in the baby's place 
 | his phase | `RidleyPhase`, part 4a's and, listed alphabetically: `FakeRetreat`, `Fireballs`, `Lunge`, `Swoop` (later parts run him), `Hovering`, `Retreating` (part 4c-2 runs him), `Rising`, `Slowing`; `TakingOff` is his take-off | how he moves | every entry of this part |
 | his position | x, y: px, 16-bit, each with a fraction, 0 to 255 in 1/256 px | where he is drawn and the baby held | `Flies`, `Rises`, `SlowsDown`, `Hovers`, `PulledToHisPoint`; output |
 | his speed | x, y: 1/256 px per run, each a signed 16-bit number, −32,768 to 32,767; x rightward, y downward | how fast he moves | `Flies`, `Rises`, `SlowsDown`, `PulledToHisPoint` |
-| the take-off's figure | `TakeOffFigure`, 1 to 5 (`TakesOff`), with its runs, 1 to its length; the fifth has no length and no runs | his look, his hops, his lift-off | `TakesOff` |
+| the takeoff picture | a `types::program::Cursor` on the current show, or its settled last show | his look, his hops, his lift-off | `TakesOff`, `RidleyPictureRestores` |
 | his look | `RidleyLook`: part 4a's, and `TakeOff1` and `TakeOff2`, his take-off's two crouches, facing left | which figure is drawn | output (drawing) |
 | his hover's runs | count, 0 to 123: the runs he has hovered without reaching his point; 0 from his placing | when he turns to an attack | `Hovers` |
 | the bound he met | none, or `Bound`, listed alphabetically: `Bottom`, `Left`, `Right`, `Top`, on this run | which side of the room stopped him | output (later parts) |
 
 ### 15.2 What he remembers: state a caller can hold
 
-§14.2's, and his speed, his position's fractions, the take-off's figure with its runs and his
-hover's runs: nothing else. The bound he met is the run's alone. Any speed from −32,768 to 32,767
+§14.2's, and his speed, his position's fractions, the takeoff picture and his
+hover's runs. [RidleyPictureRestores](#ridleypicturerestores) states the picture's admission. The bound he met is the run's alone. Any speed from −32,768 to 32,767
 is allowed in every phase (`PulledToHisPoint` states its cap for each). A caller can build him in
 any state this part allows and read it back.
 
@@ -1226,29 +1529,53 @@ any state this part allows and read it back.
 
 ### TakesOff
 - kind: mechanic.
-- summary: he crouches, hops up and to the left twice, then springs into the air.
-- params: the take-off's figures, in order, with their lengths in runs: 1 `Rest` 3, 2 `TakeOff1`
-  4, 3 `TakeOff2` 5, 4 `TakeOff1` 17, 5 `Rest`, held from then on. The hops, at the start of
-  figure 2 (+1, −12) px and of figure 3 (−4, −8) px. The lift-off speed, (0, −352).
+- summary: he crouches, hops twice, then springs into the air and returns to his resting picture.
+- params: the imported shows, holds and hops below. The reference lift-off speed is
+  (0, −352) in 1/256 px per actor run.
 - switch: Fixed.
-- The run he takes off (§13, `Roars`: `Roaring`, wait 0) → `TakingOff`; the take-off's figure 1,
-  its first run; his speed (0, 0) [L-takeoff]
-- A run, `TakingOff` → his speed (0, 0) before he moves (`Flies`) [L-figure-counts, L-hop-first]
-- At the end of every run after the one he takes off: the figure shown fewer runs than its
-  length → one run more [L-figure-counts, L-rise-counts]
-- The same, figure 1 shown its 3 runs → figure 2, its first run; he hops (+1, −12) [L-hop-first]
-- The same, figure 2 shown its 4 runs → figure 3, its first run; he hops (−4, −8)
-  [L-hop-second]
-- The same, figure 3 shown its 5 runs → figure 4, its first run; `Rising`, his speed
-  (0, −352) [L-lift-off]
-- The same, figure 4 shown its 17 runs → figure 5 [L-figure-rest]
-- The same, figure 5 → figure 5 [L-slow-counts, L-hover-pull]
-- A hop adds to his whole px, each mod 2^16, his fractions kept; it is not held to the room's
-  bounds until his next move [L-hop-first, L-hop-wrap].
-- Every run from his take-off on → his look, the figure's [L-hop-first, L-hop-second,
-  L-lift-off, L-figure-rest]
-- So he hops on his 4th and 8th runs, springs on his 13th and rests from his 30th.
-- checked: oracle (recorded cases L1 to L6, every run 867-994 of the cached rows); constructed.
+- Admit the takeoff as a straight sequence beginning with a positive-held show and ending
+  with one settled show. Each of the two hops enters a distinct timed show. The first
+  hop's show holds before the second hop can occur. The one lift enters a later timed
+  show before settlement. A missing or extra hop or lift, two events entering one show,
+  a hop after the lift, or a roar cue → refuse the content. The supplied holds, looks,
+  hop offsets and lift speed govern the admitted sequence [FP-program-admission,
+  FP-hop-entrance-admission, FP-takeoff-program, FP-takeoff-settled].
+- `Roars` gives the phase handoff → `TakingOff` with speed (0, 0) and the first takeoff
+  show on that run. That first run uses the existing start for the wings and flight tail
+  [L-takeoff, FT-takeoff, FP-start, FP-roar-deadline, FP-roar-live-exit].
+- `TakingOff` → before the move, select speed (0, 0). From the next eligible turn after the
+  first show, while taking off or continuing ordinary flight, give the takeoff picture
+  one run of [TheScriptsRun](world-blocks.md#thescriptsrun)
+  [L-figure-counts, L-rise-counts, FP-takeoff-program].
+- A hop or the lift row comes after the current move, the tail's and wings' placements,
+  and the baby's hold. A hop adds the row's offset to his whole pixels, each mod 2^16,
+  keeping his fractions. The next move is the first to constrain that new position.
+  His body uses the new position and show. The baby follows the hop at its next run
+  [L-hop-first, L-hop-second, L-hop-wrap, FP-hop-picture, FP-takeoff-program].
+- The lift row → give `Rising` with zero horizontal speed and the supplied vertical speed,
+  and start the new show. The first rising movement is the next eligible turn. The raised
+  show continues while the flight owner moves him
+  [L-lift-off, L-rise-counts, FP-takeoff-program].
+- The terminal show → keep its supplied look, with no remaining picture work
+  [L-figure-rest, L-slow-counts, FP-takeoff-settled].
+- A hover turn that selects an attack → advance the picture in that ordinary flight
+  opportunity. A turn starting in the attack keeps the carried show
+  [FP-takeoff-attack-choice].
+- A turn taken by retreat or fake retreat → keep the carried show. A paused turn keeps
+  the entire State [FP-takeoff-flight-exit, FP-takeoff-fake-retreat, FP-takeoff-settled].
+- checked: oracle (the Ceres fight and alternate route, including watched hops and lift)
+  and constructed (changed show content, carry and restore).
+
+| Takeoff show | Reference figure | Reference hold in actor runs | Event entering the show |
+| --- | --- | --- | --- |
+| Poised | `Rest` | 3 | start of takeoff |
+| First hop | `TakeOff1` | 4 | (+1, −12) px hop |
+| Second hop | `TakeOff2` | 5 | (−4, −8) px hop |
+| Raised | `TakeOff1` | 17 | lift |
+| Settled | `Rest` | settled | none |
+
+With these rows he hops on the fourth and eighth takeoff runs, lifts on the thirteenth
+and reaches the resting picture on the thirtieth.
 
 ### Rises
 - kind: mechanic.
@@ -1520,8 +1847,8 @@ step on the following run.
 
 As she runs through the third and second rooms on her way out, steam vents in the station's
 floors, walls and ceilings blow puffs. From the room's start each vent waits a moment, each its
-own, then blows a puff that grows out of it and thins away over 21 frames, rests unseen for 64
-frames, and puffs again; it does all this only while it is in view. A puff that touches her
+own, then blows a puff that grows out of it and thins away over 21 vent turns, rests unseen
+for 64 vent turns, and puffs again. Its turns count while the vent is in view. A puff that touches her
 throws her back as a hit does: she recoils, pushed away from the vent, is protected for a while
 and flashes, but loses no energy. In the movie a puff touches her twice: once in room 3, once in room 2.
 
@@ -1534,13 +1861,15 @@ puff to drawing. Left to others: the push, its poses and its leap (samus-movemen
 protection a hit grants (samus-health's `TailHit`, on the frame's impact, `Impact`, here worth 0
 whole energy); her hurt colours (samus-appearance); drawing the puffs, whose sprites are content
 (C1); her shots meeting a puff (C1); the shaft's vents in the escape, drawn where the turning room
-puts them (part 7).
+puts them (§20).
 
 **Running.** The vents take their turns once on each frame the enemies run, in the room's
-order among its actors (§22, `ActorsTakeTurns`); on a frame they don't (the room loading, a
-door's passage) nothing of a vent changes. Runs below are those frames. On a run, a
-vent in view first meets her with the phase it started the run in (`PuffTouches`), then steps
-(`VentWaits`, `VentPuffs`, `VentRests`); a vent out of view does neither (`VentInView`). Like
+order among its actors (§22, `ActorsTakeTurns`). A cut may capture only part of a pass.
+A vent keeps its state on a cut that gives it no turn. An offered turn first tests the room-grid window (`VentInView`).
+A selected vent tests contact with its incoming state (`PuffTouches`), then advances its
+first wait or picture (`VentWaits`, `VentPuffs`, `VentRests`). The draw sender sees
+the resulting figure. A room load supplies fresh occupants through `ActorsLeave` and
+`ActorsArrive`. Like
 every hitter, the vents read her position, body and protection as the frame starts, before she
 moves this frame, as Ridley's tail does (§14.3): the frame's hit is made before her moves, and
 her movement's reaction later in the frame starts the push.
@@ -1551,15 +1880,17 @@ her movement's reaction later in the frame starts the push.
 | --- | --- | --- | --- |
 | its facing | `VentFacing`, listed alphabetically: `Down`, `Left`, `Right`, `Up`: the way its puff blows | which way the puff grows; where it reaches | `PuffReach`; output (drawing) |
 | its position | x, y: px, 16-bit | where the puff is drawn and reaches | `VentInView`, `PuffReach`, `PuffTouches`; output |
-| its phase | `VentPhase` (below) | whether a puff is out, which figure, when the next comes | every entry of this part |
+| its phase | `VentPhase` (below), and a `types::program` show cursor once the first puff starts | whether a puff is out, which figure, when the next comes | every entry of this part |
 | the puff's reach | local box offsets in signed whole pixels, translated to `collision::ContactEdges` by its room origin | where the puff touches her | `PuffTouches` |
 | the frame's hit | none, or the shared hit (§14.1): its side (`Side`: `Left` or `Right`, the way it pushes her) and its push time (`PushFrames`, frames: 5) | she recoils and flashes, her energy unchanged | output |
 
 **Phases**, listed alphabetically (the order means nothing):
 - `Placed(w)`: as the room placed it, never run; `w` from 1 to 32, its wait. Nothing is drawn,
   but it reaches one pixel (`PuffReach`).
-- `Puffing(k, n)`: its puff out, showing figure `k`, 1 to 7, for `n` more runs, 1 to 3.
-- `Resting(n)`: no puff, for `n` more runs, 1 to 255 (the rest's range, `VentRests`).
+- `Puffing(k, n)`: the visible program row `k`, from 1 to 7, with `n` runs remaining
+  in its authored hold. The row names its figure in that facing's content.
+- `Resting(n)`: the hidden program show, with `n` runs remaining from 1 to 255
+  (`VentRests`).
 - `Waiting(w)`: no puff yet; `w` from 1 to 32, the runs before its first.
 
 The puff's seven figures, from a small puff at the vent to a thin one far from it, are drawn
@@ -1585,9 +1916,10 @@ from the content for its facing. The same keyed figure supplies its pieces and r
 
 ### 16.2 What it remembers: state a caller can hold
 
-Each vent's facing and position, which never change, and its phase with its count: nothing
-else. Whether a puff is shown, its figure and its reach follow from them. A caller can build a
-vent in any phase this part allows and read it back.
+Each vent carries its fixed facing and room anchor, its placement or first wait before the
+first puff, and one current picture cursor once puffing starts. Visibility, the held figure
+and its reach follow from that state and the authored program. A mount also carries its
+drawing offset and actor clock (§20). `VentProgramRestores` states the saved forms.
 
 ### 16.3 What it reads (Inputs)
 
@@ -1595,6 +1927,7 @@ vent in any phase this part allows and read it back.
 | --- | --- | --- |
 | the random number | 16-bit: the number the vent's placing draws, one draw per vent, in the room's order (G2) | `VentPlaced` |
 | the camera | x, y: px, 16-bit: the view's top left as the last frame left it (world-camera) | `VentInView` |
+| the puff program | a facing's ordered visible shows, authored holds and a hidden repeating rest | `VentPuffs`, `VentRests`, `VentProgramRestores` |
 | the puff figures | ordered pieces and local boxes in `render::sprite::SpriteFigure`, keyed by `VentFacing` and `PuffFigure`; the placed phase's own invisible figure | `PuffReach`, drawing |
 | her position | x, y: px, 16-bit: where she is as the frame starts, before she moves this frame (samus-movement) | `PuffTouches` |
 | her body | her half-width and half-height, px, of the body she started the frame in, read from her movement's content | `PuffTouches` |
@@ -1610,8 +1943,8 @@ hands that worth to samus-health with the hit.
 | Output | Type | Read by |
 | --- | --- | --- |
 | the frame's hit | none, or a hit with its side and push time (§16.1) | samus-health, in the same frame, as the frame's impact (`Impact`), an eligible hit worth 0 whole energy: she keeps her energy and gains its protection; samus-movement, in the same frame, in its reaction step (its §12 input, the frame's hit) |
-| shown | `bool`, per vent: phase `Puffing` | drawing (C1) |
-| its figure | none, or the puff's figure 1 to 7 with the vent's facing: phase `Puffing(k, n)` shows `k` | drawing (C1) |
+| shown | `bool`, per vent: a visible program show | drawing (C1) |
+| its figure | optional `PuffFigure` with the vent's facing, selected by the held show | drawing (C1) |
 
 ### VentPlaced
 - kind: mechanic.
@@ -1643,42 +1976,95 @@ hands that worth to samus-health with the hit.
 
 ### VentWaits
 - kind: mechanic.
-- summary: its first run starts its wait; when the wait runs out its first puff comes.
-- params: none.
+- summary: its first turn starts its wait. When the wait runs out its first puff comes.
+- params: the first wait from `VentPlaced`.
 - switch: Fixed.
-- A run, `Placed(w)` → `Waiting(w)` [ST-first-run, ST-placed-touched]
-- A run, `Waiting(w)`, `w` over 1 → `Waiting(w − 1)` [ST-wait]
-- A run, `Waiting(1)` → `Puffing(1, 3)` [ST-wait-ends]
-- So a vent placed with the wait `w` shows its first puff on its `w + 1`th run.
-- checked: oracle (recorded cases ST1 to ST3: 7 first runs, 116 waiting runs and 10 ends in the
-  rows); constructed.
+- A selected turn, `Placed(w)` → test the placed contact as usual and enter the hidden
+  `Waiting(w)` without spending a run of `w` [ST-first-run, ST-placed-touched, SP-first-wait].
+- A selected turn, `Waiting(w)` with `w` over 1 → `Waiting(w − 1)` [ST-wait, SP-first-wait].
+- A selected turn, `Waiting(1)` → start the facing's first visible show with its authored
+  figure and full hold. The first eligible puff is therefore on vent turn `w + 1`
+  [ST-wait-ends, SP-first-wait, SP-replacement].
+- checked: oracle (first selection, wait, and first visible show in the entry, corridor,
+  and mounted rows); constructed.
 
 ### VentPuffs
 - kind: mechanic.
-- summary: a puff shows its seven figures, three runs each, then the vent rests.
-- params: the figures, 7; their runs, 3 each.
+- summary: each puff shows the facing's supplied sequence of pictures, then rests.
+- params: the authored visible shows and holds. Each reference facing has seven rows
+  showing its figures 1 to 7 in order, three vent turns per row.
 - switch: Fixed.
-- A run, `Puffing(k, n)`, `n` over 1 → `Puffing(k, n − 1)` [ST-puff-counts, ST-hit-left]
-- A run, `Puffing(k, 1)`, `k` under 7 → `Puffing(k + 1, 3)` [ST-puff-next, ST-hit-right,
-  ST-touch-before-step]
-- A run, `Puffing(7, 1)` → `Resting(p)`, `p` the rest (`VentRests`) [ST-puff-last,
-  ST-rest-adjusted, ST-rest-adjusted-one]
-- Every run that ends in `Puffing(k, n)` → shown, figure `k` [ST-wait-ends, ST-puff-next]
-- Every run that ends in another phase → not shown, no figure [ST-puff-last, ST-rest]
-- So a puff is out for 21 runs.
-- checked: oracle (recorded cases ST4 to ST6: 261 counting runs, 113 figure changes and 20 ends
-  in the rows); constructed.
+- An eligible turn of the current show follows [TheScriptsRun](world-blocks.md#thescriptsrun).
+  A visible show with remaining hold above one spends one run and keeps its figure
+  [ST-puff-counts, ST-hit-left, SP-authored-rows].
+- With one run remaining on a visible show before the last, the same opportunity installs the
+  next row's authored figure and its full hold. The order and hold are those of the supplied
+  program [ST-puff-next, ST-hit-right, ST-touch-before-step, SP-authored-rows].
+- With one run remaining on the last show, the same opportunity enters the hidden rest with
+  its full hold (`VentRests`). The reference puff is visible for 21 eligible turns
+  [ST-puff-last, ST-rest-adjusted, ST-rest-adjusted-one, SP-rest-start].
+- The resulting visible show selects a `PuffFigure` in the same set for drawing and reach.
+  A hidden show and the first wait give no draw. A retained show outside the view window
+  keeps its figure and hold. The actor's draw opportunity still determines whether it is offered
+  for drawing [ST-wait-ends, ST-puff-last, ST-out-touching, SP-authored-rows, SP-mounted].
+- checked: oracle (every selected ordinary and mounted opportunity in the vent rows);
+  constructed (including altered holds and figure selections).
 
 ### VentRests
 - kind: mechanic.
-- summary: between puffs the vent rests unseen, then puffs again.
-- params: the rest, `p` = 64 runs (rule `steam_rest`); a rule from 1 to 255.
+- summary: between puffs the vent stays hidden until its next visible show.
+- params: the rest, `p` = 64 runs (rule `steam_rest`), with admitted values 1 to 255.
 - switch: **Parameter**, the rest (params).
-- A run, `Resting(n)`, `n` over 1 → `Resting(n − 1)` [ST-rest, ST-rest-first, ST-rest-adjusted-counts]
-- A run, `Resting(1)` → `Puffing(1, 3)` [ST-rest-ends, ST-rest-ends-untouched]
-- So with the rest of 64 a vent puffs every 85 runs: 21 out, 64 resting.
-- checked: oracle (recorded cases ST7 and ST8: 20 first rest runs, 695 resting runs and 5 ends
-  in the rows); constructed (the adjusted rests).
+- The picture program's hidden rest begins → hold it for that turn's `steam_rest` as a
+  `types::program::Frames` hold [ST-puff-last, ST-rest-adjusted, ST-rest-adjusted-one, SP-rest-start].
+- A selected turn with the hidden hold above one spends one run of the carried hold.
+  A selected turn with one remaining loops to the first visible show at its full authored
+  hold. A restored rest keeps its saved count even when a future rest uses a different rule
+  [ST-rest, ST-rest-first, ST-rest-adjusted-counts, ST-rest-ends,
+  ST-rest-ends-untouched, SP-rest].
+- The reference repeating cycle uses 85 eligible vent turns, 21 visible and 64 hidden
+  [ST-puff-last, ST-rest-first, ST-rest-ends].
+- checked: oracle (rest entry, counting and visible return); constructed (adjusted rests
+  and resuming a carried rest).
+
+### VentProgramRestores
+- kind: mechanic.
+- summary: a vent resumes its saved wait or picture on the next eligible turn.
+- params: the vent's facing, mount and admitted program.
+- switch: Fixed.
+- `Placed` and `Waiting` restore the saved first count in `1..=32`, with no active
+  picture cursor. Only `Placed` supplies the invisible placed contact figure
+  [SP-first-wait, SP-invalid-restore, ST-placed-touched, ST-waiting-untouched].
+- A visible restore identifies the current row of the facing's program. Its on-show cursor
+  has no repeat count and holds from one through that row's authored hold. Its figure comes
+  from the row. The legacy visible form `Puffing(k, n)` identifies reference row `k`
+  and remaining hold `n`; admit against that row in the supplied content.
+  A hidden rest restores on the real rest show with its `1..=255` remaining
+  and no repeat count, including a count above the current rest rule
+  [SP-authored-rows, SP-rest, SP-invalid-restore].
+- A restore preserves actor facing, anchor, and any mounted clock and draw offset.
+  No turn or a skipped vent preserves the cursor and mounted state, and gives no new
+  hit or mounted draw. The next selected turn reads contact from the held incoming figure
+  and presents its resulting figure as usual [SP-first-wait, SP-authored-rows, SP-mounted].
+- A canonical station checkpoint, for an ordinary or a mounted vent → use the carried
+  vent facing to select the program, then admit the row and hold against that program.
+  The held row is a position in that facing's program. Canonical state carries one facing,
+  and the selected show supplies its own figure [SP-authored-rows, SP-mounted,
+  SP-mounted-facing].
+- A legacy input that separately identifies the facing of its active picture → require
+  that facing to agree with the vent's facing before admitting the row and hold.
+  An agreeing tag uses the authored figure from that row. A differing tag fails
+  even when both facings have compatible rows and holds
+  [SP-tagged-facing].
+- Refuse an active cursor before a row, on the return control, or
+  outside the program. Refuse a zero hold, a visible hold above the selected show's hold, a
+  rest above 255, a repeat count, a settled picture or an active cursor on a placed or
+  initial-wait state [SP-invalid-restore].
+- A replacement population starts from each new vent's placement draw and facing, even
+  if its slot was occupied by a vent before the load. Its first eligible turn starts the
+  new wait [SP-replacement, P-vents-draw, P-vent-mounted].
+- checked: constructed (new placement, held/visible/hidden restores, mount and invalid
+  cursors).
 
 ### PuffReach
 - kind: mechanic.
@@ -1686,14 +2072,14 @@ hands that worth to samus-health with the hit.
   figures still show and have no reach.
 - params: the placed figure and the facing's puff figures.
 - switch: Fixed.
-- `Puffing(k, n)` as the turn begins → select the figure by the vent's facing and
-  `k`. Adjusted figures may supply several local boxes. Translate the edges of
+- A visible show as the turn begins → select the program's figure for the vent's facing.
+  Adjusted figures may supply several local boxes. Translate the edges of
   each by the vent's room origin modulo 65,536 on each axis and test them through
   [`EdgesTouch`](contact.md#edgestouch). The
   turning wall's projected offset applies to drawing alone. Reference figures
   1 to 5 carry one box and figures 6 and 7 carry none
   [ST-hit-left, ST-hit-right, ST-edge-left-in, ST-edge-right-in, ST-edge-top-in,
-  ST-edge-bottom-in, ST-wrap, ST-figure-6, ST-figure-7, ST-look-and-reach].
+  ST-edge-bottom-in, ST-wrap, ST-figure-6, ST-figure-7, ST-look-and-reach, SP-authored-rows].
 - `Placed(w)` → use the invisible placed figure's one point at the vent's origin
   [ST-placed-touched, ST-placed-missed].
 - `Waiting(w)` or `Resting(n)` → no reach [ST-waiting-untouched, ST-rest-ends-untouched].
@@ -2201,17 +2587,19 @@ actors' state. A passage restore additionally needs the passage owner's state.
 
 ## 18. The overlay in the shaft
 
-The shaft places the overlay at every stage, at the head of its actors: before the escape it is
-the shaft's door standing whole, and in the escape it is the door the rumble blows away. The room
-places the overlay alongside the actor covered by `ShaftWall`. The overlay's figure has an
-anchor in the room, in whole pixels. Its tiles and single figure are content. The caller gives
-the overlay its turn when the room's actors take one, including during the passage while its
-colours come up.
+The shaft places the overlay at every stage, at the head of its actors. The
+whole door above the elevator is its figure. The shaft also places its separate
+door actor, which can become the escape wall. The overlay has no movement
+block, touch hit, or shot response. The caller supplies the overlay's ordinary
+actor opportunity, including while the colours come up in the passage.
 
 | Quantity | Type and units | Read by |
 | --- | --- | --- |
-| Overlay state | `Opening`, `Rumbling` with its counts and next point, or `Hidden` | OverlayStands, OverlayRumbles |
-| Stage | `Stage` (§1.3), as the turn reads it (`StageAsLeft`) | OverlayStands, OverlayRumbles |
+| Overlay phase | `Opening`, `Rumbling` with its counts and next point, or `Hidden` | OverlayStands, OverlayRumbles |
+| Picture | Fresh entry, held show and remaining `types::program::Frames`, or retired | OverlayPicture, OverlayPictureRestores |
+| Picture content | Supplied visible figure identity, positive hold in offered turns, and loop | OverlayPicture, OverlayPictureRestores |
+| Anchor | Whole room pixels from placement | OverlayAppears, OverlayPicture, OverlayRumbles |
+| Stage | `Stage` (§1.3), as the turn reads it (`StageAsLeft`) | OverlayAppears, OverlayStands, OverlayRumbles |
 | Rumble turns | Whole overlay turns remaining, 0 through 48 | OverlayRumbles |
 | Time to next burst | Whole overlay turns, 0 through 4. Zero is due on this turn | OverlayRumbles |
 | Next burst point | One of four points near the anchor, in their order below | OverlayRumbles |
@@ -2220,11 +2608,10 @@ colours come up.
 | Burst intent | `Smoke` or `SmallExplosion`, with centre in whole room pixels | The dust and explosion player |
 | Start rotation | An event at the end of the rumble | The shaft's rotation |
 
-Cells: `Opening` is the overlay before its rumble: the unrun overlay, and before the escape the
-overlay on every turn, as it never starts the rumble there. `Rumbling` holds the visible
-overlay and the three counts. `Hidden` still receives turns for the lights. The caller can
-restore its state and the anchor independently. The burst points in order, relative to the
-anchor, are `(2, 12)`, `(-2, 22)`, `(0, 4)`, and `(-4, -8)` px.
+`Opening` lasts from placement to the first escape turn. `Rumbling` holds
+the counts and the next point. `Hidden` still receives turns for the lights.
+The burst points in order, relative to the anchor, are `(2, 12)`,
+`(-2, 22)`, `(0, 4)`, and `(-4, -8)` px.
 
 ### OverlayAppears
 
@@ -2232,13 +2619,18 @@ anchor, are `(2, 12)`, `(-2, 22)`, `(0, 4)`, and `(-4, -8)` px.
 - summary: the shaft prepares the overlay as its actors arrive.
 - params: the overlay anchor, tiles and picture are content.
 - switch: Fixed.
-- The shaft places the overlay, at any stage → `Opening`. Apply `TheDoorsColours` for the
-  stage and request the overlay's tile upload [C-overlay-placed, C-overlay-placed-calm].
-- checked: oracle (room 2, the shaft's actor placement), constructed.
+- Placement enters `Opening` at the fresh clip entry with no figure. Request
+  the overlay's tile upload and apply `TheDoorsColours` for the stage. Calm
+  uses the calm colours. Getaway and Escape use the escape colours
+  [C-overlay-placed, C-overlay-placed-calm, OP-placement].
+- The overlay remains the head occupant alongside the door actor.
+  Replacement by a room population can create a fresh overlay
+  [OP-placement, OP-finish].
+- checked: oracle (calm arrival, escape passage and stage control), constructed.
 
-The overlay's figure appears on its first actor turn. Its tiles use the sprite plane.
-The platform's looks write only their low part of the affine room tilemap. Both are
-display intents. The renderer and platform own transfers and when the picture appears.
+The overlay's tiles use the sprite plane. The platform's looks write only
+their low part of the affine room tilemap. The renderer and platform own
+transfers and when the prepared picture appears.
 
 ### OverlayStands
 
@@ -2246,14 +2638,58 @@ display intents. The renderer and platform own transfers and when the picture ap
 - summary: before the escape the shaft's door stands whole, and the lights run on its turns.
 - params: none.
 - switch: Fixed.
-- A turn in `Opening`, the stage `Calm` or `Getaway` → show the overlay figure and take one
-  turn of `BeaconCycles` and `PlatformTurns`. It stays `Opening`, with no burst, no sound and no
-  rotation [C-overlay-stands, C-overlay-stands-faded]
-- So before the escape the figure shows on every turn from the first, and the beacon and the
-  platform step on each of them (§7, Running); the rumble starts on the first turn the overlay
-  takes in the escape (`OverlayRumbles`).
-- checked: oracle (the shaft's calm turns in `any-ceres-arrival` and `chain-any-0001-DF45`, as
-  part 2's `BeaconCycles` and `PlatformTurns`); constructed.
+- A turn in `Opening`, the stage `Calm` or `Getaway` → take one turn of
+  `BeaconCycles` and `PlatformTurns` and offer the picture its turn. Keep
+  `Opening`, with no burst, sound or rotation request
+  [C-overlay-stands, C-overlay-stands-faded, OP-picture].
+- checked: oracle (the shaft's calm turns and a Getaway stage control), constructed.
+
+### OverlayPicture
+
+- kind: mechanic.
+- summary: the supplied show gives the overlay's figure from its first turn until the rumble hides it.
+- params: one visible show, its positive hold and a return to that show.
+  The reference uses the whole overlay figure held for one turn.
+- switch: Fixed.
+- An offered turn that leaves the phase `Opening` or `Rumbling` runs the clip
+  once. The first turn enters the show at its full authored hold. With more
+  than one turn left, spend one and keep the figure. With one left, enter
+  the show again at its full authored hold on that turn
+  [OP-picture, OP-rumble, OP-supplied-figure].
+- Give the shaft's figure receipt the selected figure identity and the
+  whole-pixel anchor. The shaft's drawing owner still applies its
+  opportunity, view, shake and composition rules
+  [OP-picture, OP-supplied-figure].
+- Without an offered turn, preserve the picture and phase. A publication
+  can still present a prepared figure. The hide action takes precedence
+  over advancing the show, and later hidden turns carry no picture
+  [OP-picture, OP-finish].
+- checked: oracle (calm and escape shows, held cuts, and altered hold and
+  figure controls), constructed.
+
+### OverlayPictureRestores
+
+- kind: mechanic.
+- summary: a saved overlay continues its picture with its existing phase against the supplied clip.
+- params: the admitted clip, overlay phase, anchor and actor clock.
+- switch: Fixed.
+- A fresh picture is the clip's start cursor and is admitted with the
+  placed phase `Opening` and placement clock. A held picture is on the
+  supplied show, with one through its authored hold and no repeat count.
+  It is admitted with `Opening` or `Rumbling`. The row supplies its figure
+  identity. `Hidden` carries the retired projection with no active
+  cursor [OP-restore, OP-finish].
+- Refuse a cursor on a return or outside the clip, a misplaced before
+  cursor, zero or excessive remaining hold, and a repeat count. Refuse
+  fresh with `Rumbling` or a used placement clock, retired with a
+  visible phase, and any active cursor with `Hidden`
+  [OP-invalid-restore].
+- A restored show continues from its saved hold on its next offered turn.
+  The phase, anchor and actor clock resume with it. A held cut preserves
+  them. A restored hidden overlay still supplies lights on later turns
+  [OP-restore, OP-finish].
+- checked: constructed (fresh, active, retired and refused restores) and
+  oracle (carried suffixes across the phase and publication boundaries).
 
 ### OverlayRumbles
 
@@ -2261,25 +2697,26 @@ display intents. The renderer and platform own transfers and when the picture ap
 - summary: the door rumbles, then the overlay disappears and the shaft can rotate.
 - params: 48 rumble turns, five turns between bursts, smoke for a draw below 16,384.
 - switch: Fixed.
-- A turn in `Opening`, in the escape → show the overlay figure and take one turn
-  of `BeaconCycles` and `PlatformTurns`. Start `Rumbling` with 48 turns, next burst due
-  and the first point selected [C-overlay-first].
+- A turn in `Opening`, in the escape → take one turn of `BeaconCycles` and
+  `PlatformTurns`. Start `Rumbling` with 48 turns, next burst due and the
+  first point selected. The picture receives that turn
+  [C-overlay-first, OP-rumble].
 - A turn in `Rumbling` with turns left and time left to the next burst → subtract one
-  from both counts [C-rumble-waits].
+  from both counts [C-rumble-waits, OP-rumble].
 - A turn in `Rumbling` with turns left and a burst due → subtract one from turns left.
   Draw once from the shared random sequence and ask for smoke below 16,384 or a small
   explosion otherwise, at the next point. Ask for the explosion sound with queue limit 6.
   Wait 4 turns and move to the next point, wrapping after the fourth
-  [C-rumble-smoke, C-rumble-burst].
-- A turn in `Rumbling` with no turns left → `Hidden`. Hide the figure and ask the shaft
-  to start rotating [C-rumble-finishes].
-- A turn in `Hidden` → step the lights and keep the overlay hidden [C-hidden-lights].
+  [C-rumble-smoke, C-rumble-burst, OP-rumble].
+- A turn in `Rumbling` with no turns left → `Hidden`. Retire the picture
+  and ask the shaft to start rotating [C-rumble-finishes, OP-finish].
+- A turn in `Hidden` → step the lights [C-hidden-lights, OP-finish].
 - checked: oracle (the shaft's entry and completed rumble), constructed.
 
-The lights pause through the rumble, including its final turn. A burst is a request to
-the effect player, which controls the slot, picture and lifetime. The sound sender
-controls whether the sound can enter its queue. A cut without an actor turn preserves
-the overlay. Holding the scene between cuts does not advance its counts.
+The lights pause through the rumble, including its final turn. A burst is a
+request to the effect player, which controls the slot, picture and lifetime.
+The sound sender controls whether the sound can enter its queue. A cut
+without an actor turn preserves the overlay and spends none of its counts.
 
 ## 19. The shaft tilts and Samus reaches the elevator
 
@@ -2376,7 +2813,7 @@ puff figure, leaving the figure and its hold to the vent's regular turns.
   cross term `s` → put its drawing offset at
   `(floor(d * u / 256) + floor(s * v / 256) - u, v - floor(-s * u / 256) - floor(d * v / 256))`,
   with `u = x - p` and `v = q - y` [C-vent-offset, C-vent-identity].
-- A mounted vent waits out a turn → keep its drawing offset [C-vent-keeps-offset].
+- A mounted vent waits out a turn → keep its drawing offset [C-vent-keeps-offset, SP-mounted].
 - checked: oracle (all shaft vent opportunities to the last room turn), constructed.
 
 Each product rounds down before the additions and subtractions. The vent reads
@@ -2397,7 +2834,7 @@ the room coordinates used for movement contact.
   no touch. Its phase and projected offset hold, even if it still has a puff from an
   earlier turn [C-mounted-outside-skipped, R-mounted-first-outside].
 - A cut offers no actor turn → the vent has no new turn result and the recipient
-  spends no turn on it [R-mounted-held].
+  spends no turn on it [R-mounted-held, SP-mounted].
 - checked: oracle and constructed.
 
 ## 21. Ridley's ordinary fight picture
@@ -3177,9 +3614,10 @@ numbered as the tip's look.
 - The door he draws is the actor right after him, his room's door: the room's content places
   it there (§22, `ActorsArrive`). The input holds a door only when the actor after him is one
   (23.1); with no door in it → no door draw [RP-order-parts]
-- The door at room position `(x, y)` → its figure is placed at `x` plus the shift, and
-  line `y mod 256`, on the screen: the view doesn't move it [RP-door-still, RP-door-view,
-  RP-recorded-door-still]
+- The door at room position `(x, y)` when eligible for the borrowed draw → use Ridley's
+  supplied closed-door figure at `x` plus the shift and line `y mod 256`. The draw uses
+  the same figure for either eligible beat. The view leaves the screen origin fixed
+  [DP-borrowed-art, RP-door-still, RP-door-view, RP-recorded-door-still].
 - The shake's frames left `f`, `f mod 4` = 2 → the shift is −4 px [RP-door-shift-4,
   RP-recorded-door-shift-4]
 - `f mod 4` = 3 → −1 px [RP-door-shift-1, RP-recorded-door-shift-1]
