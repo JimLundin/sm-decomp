@@ -35,6 +35,8 @@ pub struct Content {
     pub movement: MovementContent,
     pub clips: import::samus::clips::Clips,
     appearance: game::production::AppearanceContent,
+    pub(crate) samus_sources: std::sync::Arc<[data::dma::GraphicsRef]>,
+    pub(crate) standing_sources: import::samus::StandingStripSources,
     pub(crate) assets: data::assets::Content,
     pub(crate) rom: Rom,
 }
@@ -71,6 +73,8 @@ impl Content {
             movement,
             clips,
             appearance,
+            samus_sources: places.samus_sources,
+            standing_sources: places.samus_standing_sources,
             assets,
             rom,
         })

@@ -1,7 +1,7 @@
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
-use data::assets::art::Colour;
-use data::assets::ridley_flyby::{Flyby, PathPicture, Tiles};
+use data::assets::art::{AffineTileIndex, Colour};
+use data::assets::ridley_flyby::{Art, Flyby, MAP_SIDE, MapPatch, PathPicture};
 use data::assets::world::Pair;
 
 const BANK: u8 = 0xa6;
@@ -13,6 +13,8 @@ const BABY: u16 = 0xacda;
 const WINGS: u16 = 0xad45;
 const PICTURES: usize = 112;
 const DESCRIPTOR_BYTES: usize = 9;
+const SIDE: u16 = u16::from_le_bytes([MAP_SIDE, 0]);
+const MAP_CELLS: u16 = SIDE * SIDE;
 
 pub fn import(rom: Lorom<'_>) -> Result<Flyby, Refused> {
     let read = Reader::new(rom, "Ceres flyby path");
@@ -48,8 +50,10 @@ pub fn import(rom: Lorom<'_>) -> Result<Flyby, Refused> {
     Ok(Flyby {
         path,
         body,
-        baby: looks(read.record("Ceres flyby baby"), BABY, 2)?,
-        wings: looks(read.record("Ceres flyby wings"), WINGS, 6)?,
+        art: Art {
+            baby: looks(read.record("Ceres flyby baby"), BABY, 2)?,
+            wings: looks(read.record("Ceres flyby wings"), WINGS, 6)?,
+        },
     })
 }
 
@@ -57,7 +61,7 @@ fn looks<const N: usize>(
     read: Reader<'_>,
     table: u16,
     writes: usize,
-) -> Result<[Vec<Tiles>; N], Refused> {
+) -> Result<[Vec<MapPatch>; N], Refused> {
     (0..N)
         .map(|look: usize| {
             let pointer =
@@ -79,7 +83,7 @@ fn looks<const N: usize>(
         .map_err(|_| read.refused(Why::Layout))
 }
 
-fn tiles(read: Reader<'_>, table: u16, offset: usize) -> Result<Tiles, Refused> {
+fn tiles(read: Reader<'_>, table: u16, offset: usize) -> Result<MapPatch, Refused> {
     let bytes = read.bytes(
         read.advance(Place::new(BANK, table), offset)?,
         DESCRIPTOR_BYTES,
@@ -100,13 +104,21 @@ fn tiles(read: Reader<'_>, table: u16, offset: usize) -> Result<Tiles, Refused> 
     };
     let count = u16::from_le_bytes([count_low, count_high]);
     let start = u16::from_le_bytes([start_low, start_high]);
-    if count == 0 || !matches!(start.checked_add(count), Some(end) if end <= 0x4000) {
+    if count == 0 || !matches!(start.checked_add(count), Some(end) if end <= MAP_CELLS) {
         return Err(read.refused(Why::Layout));
     }
     let source = crate::rom::address_from_long([low, high, bank]);
-    Ok(Tiles {
-        start,
-        low: read.bytes(source, usize::from(count))?.to_vec(),
+    Ok(MapPatch {
+        first: Pair {
+            x: u8::try_from(start % SIDE).map_err(|_| read.refused(Why::Layout))?,
+            y: u8::try_from(start / SIDE).map_err(|_| read.refused(Why::Layout))?,
+        },
+        tiles: read
+            .bytes(source, usize::from(count))?
+            .iter()
+            .copied()
+            .map(AffineTileIndex)
+            .collect(),
     })
 }
 

@@ -1,33 +1,39 @@
 use super::{Content, Fault};
 use crate::exact::direct_dma::Transfer;
-use crate::exact::encode::{display, dma, room, tiles};
+use crate::exact::encode::{display, dma, ridley, room, tiles};
 pub use crate::exact::enemy_tiles::EnemyStaging;
 use crate::exact::enemy_tiles::{self, EnemyUploads};
 use crate::exact::vram_map::{RoomRegion, RoomTarget, VideoLayout::Room, place, room_region};
 use crate::production::blackout::Platform;
 use crate::production::hud;
 use crate::production::systems::shaft_picture::{self, ShaftDraw};
-use crate::state::video::{DmaChannel, VRAM_WORDS, Video, VramSource, VramStep, VramTransfer};
+use crate::state::video::{DmaChannel, VRAM_WORDS, Video, VramTransfer};
 use crate::state::video::{RoomEffects, ShaftRaster, Sprites};
 use ::hud::HudState;
+use actors::bosses::ridley::flyby::GetawayView;
 use actors::shaft::look::AlternatingLook;
 use data::assets::actors::{DoorEnemyTiles, EnemyTilePatch};
 use data::assets::art::TileSheet;
 use data::assets::landing_site::Graphics as StandardGraphics;
-use data::assets::shaft::{OVERLAY_BYTES, OVERLAY_SOURCE, Shaft};
-use data::dma::{BusAddress, Graphics};
+use data::assets::ridley_flyby::Art as FlybyArt;
+use data::assets::shaft::Shaft;
+use data::dma::Graphics;
 use render::level_lines::{BackScroll, BackgroundPicture};
 use rooms::doors::PassagePublication;
 use serde::{Deserialize, Serialize};
 
 const SHADOW_WORDS: usize = 1024;
 
+const fn flyby_fault() -> Fault {
+    Fault::Actor(super::station::ActorFault::RIDLEY_PICTURE)
+}
+
 pub struct ShaftOverlay;
 
 impl ShaftOverlay {
     #[must_use]
     pub fn publish(video: &mut Video, content: &Shaft) -> Option<()> {
-        room::shaft_overlay(video, &content.overlay, super::RoomDisplay::Encode)
+        Self::install(video, content, super::RoomDisplay::Encode)
     }
 
     pub(super) fn install(
@@ -35,7 +41,7 @@ impl ShaftOverlay {
         content: &Shaft,
         display: super::RoomDisplay,
     ) -> Option<()> {
-        room::shaft_overlay(video, &content.overlay, display)
+        room::shaft::install_overlay(video, &content.overlay, display)
     }
 }
 
@@ -55,6 +61,7 @@ pub struct RoomVideo {
     enemy_uploads: Option<EnemyUploads>,
     effects: RoomEffects,
     door_enemy_tiles: Vec<DoorEnemyTiles>,
+    flyby: Option<ridley::FlybyBatch>,
 }
 
 impl Default for RoomVideo {
@@ -74,6 +81,7 @@ impl Default for RoomVideo {
             enemy_uploads: None,
             effects: RoomEffects::Uninitialized,
             door_enemy_tiles: Vec::new(),
+            flyby: None,
         }
     }
 }
@@ -102,6 +110,18 @@ impl RoomVideo {
         if let Some(publishable) = scroll.publishable.filter(|_| publication.publishes()) {
             self.video.publish_back_scroll(publishable);
         }
+    }
+
+    pub(super) fn prepare_flyby(
+        &mut self,
+        view: GetawayView,
+        art: Option<&FlybyArt>,
+    ) -> Result<(), Fault> {
+        ridley::prepare_flyby(&mut self.video, &mut self.flyby, view, art).ok_or_else(flyby_fault)
+    }
+
+    pub(super) fn publish_flyby(&mut self) -> Result<(), Fault> {
+        ridley::publish_flyby(&mut self.video, &mut self.flyby).ok_or_else(flyby_fault)
     }
 
     pub(super) fn reset_ridley_main_screen(&mut self) {
@@ -204,32 +224,12 @@ impl RoomVideo {
             .uploaded(&self.video.memory.vram)
     }
 
-    pub(super) fn queue_beam_tiles(&mut self, from: BusAddress, words: &[u16]) {
-        self.video.batch.vram.push(VramTransfer {
-            to: place(Room(RoomTarget::BeamTiles)),
-            step: VramStep::Row,
-            source: VramSource::Words {
-                from,
-                words: words.to_vec(),
-            },
-        });
+    pub(super) fn queue_beam_tiles(&mut self, sheet: &TileSheet) -> Option<()> {
+        room::shaft::queue_beam(&mut self.video.batch, sheet)
     }
 
-    pub(super) fn queue_overlay_tiles(&mut self, bytes: &[u8; OVERLAY_BYTES]) {
-        self.video.batch.vram.push(VramTransfer {
-            to: place(Room(RoomTarget::ShaftOverlay)),
-            step: VramStep::Row,
-            source: VramSource::Words {
-                from: OVERLAY_SOURCE,
-                words: bytes
-                    .as_chunks::<2>()
-                    .0
-                    .iter()
-                    .copied()
-                    .map(u16::from_le_bytes)
-                    .collect(),
-            },
-        });
+    pub(super) fn queue_overlay_tiles(&mut self, sheet: &TileSheet) -> Option<()> {
+        room::shaft::queue_overlay(&mut self.video.batch, sheet)
     }
 
     pub(super) fn room_loaded(&mut self, door_enemy_tiles: Vec<DoorEnemyTiles>) {
@@ -314,7 +314,7 @@ impl RoomVideo {
 
     pub(super) fn publish_room(
         &mut self,
-        standing: Option<&data::assets::samus::body::Standing>,
+        standing: Option<&crate::content::StandingArt>,
         display: super::RoomDisplay,
     ) -> Result<Vec<VramTransfer>, Fault> {
         display.receive((), || self.publish_picture(standing))?;
@@ -327,11 +327,11 @@ impl RoomVideo {
 
     fn publish_picture(
         &mut self,
-        standing: Option<&data::assets::samus::body::Standing>,
+        standing: Option<&crate::content::StandingArt>,
     ) -> Result<(), Fault> {
-        if let Some(art) = standing.filter(|art| self.video.batch.standing_strips.matches(art)) {
-            self.video.publish_standing_strips(art);
-        }
+        self.video
+            .publish_standing_strips(standing)
+            .map_err(Fault::StandingPicture)?;
         if let Some(platform) = self.pending_platform.take() {
             platform
                 .publish(&mut self.video)
@@ -340,18 +340,19 @@ impl RoomVideo {
         Ok(())
     }
 
+    /// Continues the encoded object sheet with any supplied bytes mapped after the bank wraps.
     #[must_use]
-    pub fn finish_standard_objects(&mut self, source: &[u8]) -> Option<()> {
-        self.finish_standard_objects_with_display(source, super::RoomDisplay::Encode)
+    pub fn finish_standard_objects(&mut self, sheet: &TileSheet, mapped_ram: &[u8]) -> Option<()> {
+        self.finish_standard_objects_with_display((sheet, mapped_ram), super::RoomDisplay::Encode)
     }
 
     pub(super) fn finish_standard_objects_with_display(
         &mut self,
-        source: &[u8],
+        source: (&TileSheet, &[u8]),
         display: super::RoomDisplay,
     ) -> Option<()> {
         let mut transfer = self.standard_objects?;
-        room::finish_standard_objects(&mut self.video, &mut transfer, (source, display))?;
+        room::finish_standard_objects(&mut self.video, &mut transfer, source, display)?;
         self.standard_objects = Some(transfer);
         Some(())
     }

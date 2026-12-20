@@ -32,6 +32,11 @@ pub struct Places {
     pub samus_poses: samus::rom_tables::records::Poses,
     pub samus_clips: samus::clips::Clips,
     pub samus_graphics: data::dma::Graphics,
+    // LEGACY: Remove once exact Samus publication no longer compares channel 1's source.
+    pub samus_sources: std::sync::Arc<[data::dma::GraphicsRef]>,
+    // LEGACY: Drop when the indexed standings compare strip identities without native sources.
+    // Verify uses this association for native receipts and admission at the suspended cut.
+    pub samus_standing_sources: samus::StandingStripSources,
 }
 
 pub fn content(image: &Rom) -> Result<(Content, Places), Refused> {
@@ -48,7 +53,7 @@ pub fn content(image: &Rom) -> Result<(Content, Places), Refused> {
     } = projectile::import(rom)?;
     let samus = samus::read_tables(rom)?;
     let paces = samus::rom_tables::animation::paces(rom)?;
-    let (samus_body, standing_samus, samus_clips) = samus::art_from_tables(&samus, &paces)?;
+    let samus_art = samus::art_from_tables(&samus, &paces)?;
     let content = Content {
         screens: Screens {
             hud: hud::load(rom)?,
@@ -69,8 +74,8 @@ pub fn content(image: &Rom) -> Result<(Content, Places), Refused> {
             flashback: flashback::load(rom)?,
             demo: playback::import(rom)?,
         },
-        samus_body,
-        standing_samus,
+        samus_body: samus_art.body,
+        standing_samus: samus_art.standing,
         ceres: Ceres {
             graphics: std::sync::Arc::new(RoomGraphics {
                 standard: landing_site::import(rom)?,
@@ -105,8 +110,15 @@ pub fn content(image: &Rom) -> Result<(Content, Places), Refused> {
             intro: intro_places,
             projectile,
             samus_poses: samus.poses,
-            samus_clips,
+            samus_clips: samus_art.clips,
             samus_graphics: samus.graphics,
+            samus_sources: samus
+                .tiles
+                .definitions()
+                .iter()
+                .map(|entry| entry.source)
+                .collect(),
+            samus_standing_sources: samus_art.standing_sources,
         },
     ))
 }

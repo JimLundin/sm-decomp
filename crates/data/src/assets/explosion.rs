@@ -1,3 +1,4 @@
+use crate::assets::art::{AffineTileIndex, TileSheet};
 use render::colour_effects::EffectContent;
 pub use render::sprite::{SpriteColourRow, SpriteFigure};
 pub use render::{Colour, Palette};
@@ -10,14 +11,19 @@ pub use scenes::explosion::state::{
 pub use types::Pair;
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
+pub struct StationMap {
+    pub drawing: Vec<AffineTileIndex>,
+    pub outside: AffineTileIndex,
+}
+
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Station {
     pub scene: ExplosionScene,
-    pub station_map: Vec<u8>,
-    pub ship_front: Vec<u8>,
-    pub ship_back: Vec<u8>,
-    pub empty_map: Vec<u8>,
-    pub plane_tiles: Vec<u8>,
-    pub sprite_tiles: Vec<u8>,
+    pub station_map: StationMap,
+    pub ship_front: Vec<AffineTileIndex>,
+    pub empty_map: Vec<AffineTileIndex>,
+    pub plane_tiles: TileSheet,
+    pub sprite_tiles: TileSheet,
     pub palette: Palette,
     pub effects: EffectContent,
 }

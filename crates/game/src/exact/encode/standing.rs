@@ -1,8 +1,7 @@
 use crate::intent::{Placing, SpriteDraw, SpritePiece};
 use crate::production::blackout::Fault;
 use crate::state::video::{NmiBatch, StandingStrips};
-use data::assets::samus::body::Standing;
-use data::dma::RomWords;
+use data::assets::samus::body::{Standing, StandingStripId};
 use data::spritemap::{SpriteAttributes, SpriteSize};
 use player::appearance::{BodyRow, ElevatorBody, ObjectSize};
 use render::budget;
@@ -11,7 +10,7 @@ use types::Pair;
 
 pub(crate) fn queue(
     batch: &mut NmiBatch,
-    body: &ElevatorBody<&RomWords>,
+    body: &ElevatorBody<&StandingStripId>,
     art: &Standing,
 ) -> Result<(), Fault> {
     let start = usize::from(batch.sprites.0);
@@ -78,10 +77,6 @@ impl StandingStrips {
         ]
         .into_iter()
         .flatten()
-        .all(|strip| {
-            (1..=128).contains(&strip.words)
-                && art.uploads.get(&strip).map(|bytes| bytes.len())
-                    == Some(usize::from(strip.words).wrapping_mul(2))
-        })
+        .all(|strip| art.uploads.contains_key(&strip))
     }
 }

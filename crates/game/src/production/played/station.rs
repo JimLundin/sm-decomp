@@ -589,7 +589,11 @@ pub struct FlybyOutput {
 impl super::State {
     pub(in crate::production) fn step_flyby(
         &mut self,
-        (clock, progress): (&mut super::frame::State, &session::progress::Progress),
+        (room_video, clock, progress): (
+            &mut super::RoomVideo,
+            &mut super::frame::State,
+            &session::progress::Progress,
+        ),
         passing: &Passing,
         (content, rules): (&Content, &Rules),
     ) -> Result<FlybyOutput, Fault> {
@@ -633,9 +637,16 @@ impl super::State {
             ridley::flyby_after_moves(requests, run, content, (&mut quake, &mut palette))?;
         }
         let offsets = super::quake::update(&mut quake)?;
+        room_video.prepare_flyby(picture.view, content.ridley_flyby_art.as_ref())?;
+        passing
+            .timing
+            .publishes()
+            .then(|| room_video.publish_flyby())
+            .transpose()?;
         enemies.shake_ridley(offsets.actor_shake);
         self.station.ran(&mut enemies);
         self.palette = palette;
+        self.prepare_room_palette(room_video, passing.timing);
         self.quake = quake;
         *clock = clock.after(rooms::doors::Finishing::Finished, random);
         Ok(FlybyOutput {

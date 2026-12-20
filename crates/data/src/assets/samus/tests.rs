@@ -79,3 +79,25 @@ fn the_selected_sprite_picks_the_art_of_one_pose() {
         None
     );
 }
+
+#[test]
+fn samus_strip_content_round_trips_and_refuses_invalid_tiles() {
+    use crate::assets::art::Tile;
+
+    let tiles = TileSheet(vec![Tile([[15; 8]; 8])]);
+    let upload = TileUpload {
+        first: TileStrip::new(tiles).unwrap(),
+        second: None,
+    };
+    let bytes = canonical::try_to_bytes(&upload).unwrap();
+    assert_eq!(canonical::from_bytes::<TileUpload>(&bytes), Ok(upload));
+    for tiles in [
+        TileSheet::default(),
+        TileSheet(vec![Tile::default(); 9]),
+        TileSheet(vec![Tile([[16; 8]; 8])]),
+    ] {
+        let bytes = canonical::try_to_bytes(&tiles).unwrap();
+        assert!(TileStrip::new(tiles).is_none());
+        assert!(canonical::from_bytes::<TileStrip>(&bytes).is_err());
+    }
+}

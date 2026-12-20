@@ -1,174 +1,102 @@
 mod native;
-mod plane;
-use self::plane::{Plane, publish_tiles};
+
 use super::super::played;
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
 use actors::bosses::ridley::flyby::{GetawayEffects, GetawayView};
 use actors::bosses::ridley::getaway::progress::{FlybyBabyBeat, FlybyWingBeat, GetawayState};
 use actors::bosses::ridley::phase::RidleyPhase;
-use data::assets::ridley_flyby::Flyby;
+use game::state::video::{Registers, Video};
 use oracle_record::FrameRecord;
 
 pub(crate) use self::native::expected;
 
-#[derive(Clone)]
-pub(crate) struct Drawing {
-    pub(crate) art: Flyby,
-    plane: Plane,
-    vram: Vec<u16>,
-}
-
-impl Drawing {
-    pub(crate) fn unpublished(art: Flyby) -> Self {
-        Self {
-            art,
-            plane: Plane::default(),
-            vram: Vec::from_iter(std::iter::repeat_n(0, game::state::video::VRAM_WORDS)),
-        }
-    }
-
-    pub(crate) fn new(art: Flyby, seed: &FrameRecord) -> Self {
-        use game::state::video::{Mode7, Mode7Select, Scroll};
-        let [aa, bb, cc, dd, pivot_x, pivot_y] = seed.ppu.m7;
-        let [scroll_x, scroll_y] = seed.ppu.bg_scroll.first().copied().unwrap_or_default();
-        Self {
-            art,
-            plane: Plane {
-                transform: Mode7 {
-                    matrix: [aa, bb, cc, dd],
-                    centre: [pivot_x, pivot_y],
-                    select: Mode7Select(seed.ppu.m7sel),
-                },
-                scroll: Scroll {
-                    x: scroll_x,
-                    y: scroll_y,
-                },
-            },
-            vram: seed.vram.to_vec(),
-        }
-    }
-
-    #[cfg(test)]
-    pub(crate) fn retained(&self) -> Result<(Plane, Vec<Observation>), Outcome> {
-        Ok((self.plane, native::tile_fields(&self.vram)?))
-    }
-
-    pub(crate) fn actual(
-        &mut self,
-        room: &played::State,
-        effects: GetawayEffects,
-    ) -> Result<Vec<Observation>, Outcome> {
-        let bad = || data_failure(None, "Ridley flyby publication");
-        let RidleyPhase::Getaway(state) = room.station.actors.last_ridley().ok_or_else(bad)?.phase
-        else {
-            return Err(bad());
-        };
-        let mut fields = native::owned(owned(state));
-        let transform = effects.view.transform();
-        let mut matrix = [0; 4];
-        for (coefficient, bits) in matrix.iter_mut().zip(transform.matrix) {
-            *coefficient = i16::try_from(bits).map_err(|_| bad())?;
-        }
-        let pivot = [transform.pivot.x, transform.pivot.y];
-        let scroll = [transform.scroll.x, transform.scroll.y];
-        let active = observe_view(effects.view, room, self, &mut fields)?;
-        self.plane.publish(if active {
-            Some((matrix, pivot, scroll))
-        } else {
-            None
-        });
-        fields.extend(native::geometry(
-            if active { 7 } else { 9 },
-            if active { 0x80 } else { 0 },
-            scroll,
-            packed(matrix, pivot),
-        ));
-        fields.extend(self.published()?);
-        fields.push(Observation::quantity(
-            "ridley.flyby.sound",
-            i64::from(effects.sound.is_some()),
-        ));
-        fields.push(Observation::quantity(
-            "ridley.flyby.push",
-            i64::from(effects.push.is_some()),
-        ));
-        Ok(fields)
-    }
-    fn published(&self) -> Result<Vec<Observation>, Outcome> {
-        let mut fields = Vec::from(native::physical(
-            9,
-            self.plane.transform.select.0,
-            [self.plane.scroll.x, self.plane.scroll.y],
-            packed(self.plane.transform.matrix, self.plane.transform.centre),
-        ));
-        fields.extend(native::tile_fields(&self.vram)?);
-        Ok(fields)
-    }
-
-    pub(crate) fn origin(&self, room: &played::State) -> Result<Vec<Observation>, Outcome> {
-        let mut fields = self.published()?;
-        if let Some(RidleyPhase::Getaway(state)) =
-            room.station.actors.last_ridley().map(|ridley| ridley.phase)
-        {
-            fields.extend(native::owned(owned(state)));
-        }
-        Ok(fields)
-    }
-}
-
-fn observe_view(
-    view: GetawayView,
-    room: &played::State,
-    drawing: &mut Drawing,
-    fields: &mut Vec<Observation>,
-) -> Result<bool, Outcome> {
-    let GetawayView::Flyby {
-        zoom,
-        baby_look,
-        wing_look,
-        ..
-    } = view
-    else {
-        return Ok(false);
-    };
-    let looks = [
-        (baby_look, drawing.art.baby.as_slice()),
-        (wing_look, drawing.art.wings.as_slice()),
-    ];
-    let batches = looks.into_iter().filter_map(|(look, table)| {
-        look.map(|look| table.get(usize::from(look.index())).map(Vec::as_slice))
-    });
-    publish_batches(&mut drawing.vram, batches)?;
-    let shades = room
-        .palette
-        .current
-        .0
-        .get(81..96)
-        .ok_or_else(|| data_failure(None, "Ridley flyby publication"))?;
-    fields.push(Observation::quantity(
-        "ridley.flyby.zoom",
-        i64::from(zoom.units()),
-    ));
-    fields.extend(
-        ["ridley.flyby.body.current", "ridley.flyby.body.cgram"]
-            .map(|field| native::words(field, shades.iter().map(|colour| colour.bits()))),
-    );
-    Ok(true)
-}
-
-fn publish_batches<'a>(
-    vram: &mut [u16],
-    batches: impl IntoIterator<Item = Option<&'a [data::assets::ridley_flyby::Tiles]>>,
-) -> Result<(), Outcome> {
-    let bad = || data_failure(None, "Ridley flyby publication");
-    for batch in batches {
-        let uploads = batch.ok_or_else(bad)?;
-        publish_tiles(vram, uploads).ok_or_else(bad)?;
+pub(crate) fn admit(video: &mut Video, seed: &FrameRecord) -> Result<(), Outcome> {
+    native::seed_tiles(&mut video.memory.vram, seed)?;
+    let physical = crate::ppu::registers(&seed.ppu);
+    for registers in [&mut video.committed, &mut video.published] {
+        registers.mode = physical.mode;
+        registers.mode7 = physical.mode7;
+        registers.scroll[0] = physical.scroll[0];
     }
     Ok(())
 }
 
-const fn packed([aa, bb, cc, dd]: [i16; 4], [pivot_x, pivot_y]: [i16; 2]) -> [i16; 6] {
+pub(crate) fn actual(
+    room: &played::State,
+    video: &Video,
+    effects: GetawayEffects,
+) -> Result<Vec<Observation>, Outcome> {
+    let bad = || data_failure(None, "Ridley flyby publication");
+    let RidleyPhase::Getaway(state) = room.station.actors.last_ridley().ok_or_else(bad)?.phase
+    else {
+        return Err(bad());
+    };
+    let mut fields = native::owned(owned(state));
+    let prepared = &video.batch.registers;
+    fields.extend(native::geometry(
+        u16::from(prepared.mode.0),
+        u16::from(prepared.mode7.select.0),
+        scroll(prepared).map(u16::cast_signed),
+        matrix_and_pivot(prepared),
+    ));
+    fields.extend(published(video)?);
+    if let GetawayView::Flyby { zoom, .. } = effects.view {
+        let shades = room.palette.current.0.get(81..96).ok_or_else(bad)?;
+        let cgram = video.memory.cgram.get(81..96).ok_or_else(bad)?;
+        fields.push(Observation::quantity(
+            "ridley.flyby.zoom",
+            i64::from(zoom.units()),
+        ));
+        fields.push(native::words(
+            "ridley.flyby.body.current",
+            shades.iter().map(|colour| colour.bits()),
+        ));
+        fields.push(native::words(
+            "ridley.flyby.body.cgram",
+            cgram.iter().map(|word| word.0),
+        ));
+    }
+    fields.push(Observation::quantity(
+        "ridley.flyby.sound",
+        i64::from(effects.sound.is_some()),
+    ));
+    fields.push(Observation::quantity(
+        "ridley.flyby.push",
+        i64::from(effects.push.is_some()),
+    ));
+    Ok(fields)
+}
+
+pub(crate) fn published(video: &Video) -> Result<Vec<Observation>, Outcome> {
+    let registers = &video.published;
+    let mut fields = Vec::from(native::physical(
+        registers.mode.0,
+        registers.mode7.select.0,
+        scroll(registers),
+        matrix_and_pivot(registers),
+    ));
+    fields.extend(native::tile_fields(&video.memory.vram)?);
+    Ok(fields)
+}
+
+pub(crate) fn origin(room: &played::State, video: &Video) -> Result<Vec<Observation>, Outcome> {
+    let mut fields = published(video)?;
+    if let Some(RidleyPhase::Getaway(state)) =
+        room.station.actors.last_ridley().map(|ridley| ridley.phase)
+    {
+        fields.extend(native::owned(owned(state)));
+    }
+    Ok(fields)
+}
+
+const fn scroll(registers: &Registers) -> [u16; 2] {
+    let [front, ..] = registers.scroll;
+    [front.x, front.y]
+}
+
+const fn matrix_and_pivot(registers: &Registers) -> [i16; 6] {
+    let [aa, bb, cc, dd] = registers.mode7.matrix;
+    let [pivot_x, pivot_y] = registers.mode7.centre;
     [aa, bb, cc, dd, pivot_x, pivot_y]
 }
 

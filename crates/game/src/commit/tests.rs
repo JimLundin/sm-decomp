@@ -1,4 +1,4 @@
-use data::assets::samus::{TileUpload, TilesId};
+use data::assets::samus::{TileStrip, TileUpload, TilesId};
 use data::dma::{Graphics, GraphicsRef};
 
 use crate::state::video::{
@@ -137,35 +137,46 @@ fn content_uploads_write_the_rom_graphics_the_content_holds() {
     assert_eq!(video.batch.vram, []);
 }
 
-fn samus_tiles(second: &[u8]) -> [TileUpload; 1] {
-    [TileUpload {
-        source: at(0x8000).into(),
-        first: vec![1, 2, 3, 4],
-        second: second.to_vec(),
-    }]
+fn samus_strip(pixel: u8) -> TileStrip {
+    use data::assets::art::{Tile, TileSheet};
+
+    TileStrip::new(TileSheet(vec![Tile([[pixel; 8]; 8])])).unwrap()
+}
+
+fn samus_tiles(second: Option<u8>) -> crate::content::SamusUploads {
+    crate::content::SamusUploads {
+        art: [TileUpload {
+            first: samus_strip(1),
+            second: second.map(samus_strip),
+        }]
+        .into(),
+        observed_source: [at(0x8000)].into(),
+    }
 }
 
 #[test]
 fn samus_halves_upload_both_parts_through_dma_1() {
     let mut video = Video::default();
     video.dma_mut()[1].table = 0x1234;
+    video.dma_mut()[1].source_bank = 0x56;
+    video.dma_mut()[1].source = 0xabcd;
     video.batch.samus_tiles = SamusTileUploads {
         top: Some(TilesId(0)),
         bottom: Some(TilesId(0)),
     };
-    video.transfer_samus_tiles(&samus_tiles(&[5, 6, 7, 8]));
-    assert_eq!(video.memory.vram[0x6000..0x6002], [0x0201, 0x0403]);
-    assert_eq!(video.memory.vram[0x6100..0x6102], [0x0605, 0x0807]);
-    assert_eq!(video.memory.vram[0x6080..0x6082], [0x0201, 0x0403]);
-    assert_eq!(video.memory.vram[0x6180..0x6182], [0x0605, 0x0807]);
+    video.transfer_samus_tiles(&samus_tiles(Some(2))).unwrap();
+    assert_eq!(video.memory.vram[0x6000..0x6008], [0xff; 8]);
+    assert_eq!(video.memory.vram[0x6100..0x6108], [0xff00; 8]);
+    assert_eq!(video.memory.vram[0x6080..0x6088], [0xff; 8]);
+    assert_eq!(video.memory.vram[0x6180..0x6188], [0xff00; 8]);
     assert_eq!(
         video.dma()[1],
         DmaChannel {
             control: DmaControl::TO_TWO_REGISTERS,
             destination: BBusRegister::VramData,
-            source: 0x8008,
-            source_bank: 0x9E,
             count: 0,
+            source_bank: 0x9e,
+            source: 0x8040,
             table: 0x1234,
             ..DmaChannel::default()
         }
@@ -174,15 +185,34 @@ fn samus_halves_upload_both_parts_through_dma_1() {
 }
 
 #[test]
-fn a_part_2_of_size_0_and_an_empty_queue_transfer_nothing_more() {
+fn an_absent_second_strip_and_an_empty_queue_transfer_nothing_more() {
     let mut video = Video::default();
-    video.transfer_samus_tiles(&samus_tiles(&[]));
+    video.transfer_samus_tiles(&samus_tiles(None)).unwrap();
     assert_eq!(video.dma()[1], DmaChannel::default());
     video.batch.samus_tiles.top = Some(TilesId(0));
-    video.transfer_samus_tiles(&samus_tiles(&[]));
-    assert_eq!(video.memory.vram[0x6000..0x6002], [0x0201, 0x0403]);
+    video.dma_mut()[1].count = 256;
+    video.transfer_samus_tiles(&samus_tiles(None)).unwrap();
+    assert_eq!(video.memory.vram[0x6000..0x6008], [0xff; 8]);
     assert_eq!(video.memory.vram[0x6100], 0);
-    assert_eq!(video.dma()[1].source, 0x8004);
+    assert_eq!(video.dma()[1].count, 0);
+    assert_eq!(video.dma()[1].source_bank, 0x9e);
+    assert_eq!(video.dma()[1].source, 0x8020);
+}
+
+#[test]
+fn a_missing_samus_upload_refuses_the_whole_batch() {
+    let mut video = Video::default();
+    video.batch.samus_tiles = SamusTileUploads {
+        top: Some(TilesId(0)),
+        bottom: Some(TilesId(1)),
+    };
+    let before = video.clone();
+    let mut missing_source = samus_tiles(None);
+    missing_source.art = vec![missing_source.art[0].clone(); 2].into();
+    for incomplete in [samus_tiles(None), missing_source] {
+        assert_eq!(video.transfer_samus_tiles(&incomplete), Err(TilesId(1)));
+        assert_eq!(video, before);
+    }
 }
 
 #[test]

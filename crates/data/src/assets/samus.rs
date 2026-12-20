@@ -2,7 +2,7 @@ pub mod body;
 pub mod map;
 pub mod palettes;
 
-use crate::dma::BusAddress;
+use crate::assets::art::TileSheet;
 use crate::pose::PoseId;
 use crate::spritemap::{SpriteAttributes, Spritemap};
 use core::num::NonZeroU16;
@@ -13,11 +13,41 @@ pub struct SpriteId(pub u16);
 
 pub use player::appearance::{FrameTiles, TilesId};
 
-#[derive(serde::Serialize, Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TileUpload {
-    pub source: BusAddress,
-    pub first: Vec<u8>,
-    pub second: Vec<u8>,
+    pub first: TileStrip,
+    pub second: Option<TileStrip>,
+}
+
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq, Hash)]
+#[serde(try_from = "TileSheet")]
+pub struct TileStrip(TileSheet);
+
+impl TileStrip {
+    #[must_use]
+    pub fn new(tiles: TileSheet) -> Option<Self> {
+        Self::try_from(tiles).ok()
+    }
+
+    #[must_use]
+    pub const fn tiles(&self) -> &TileSheet {
+        &self.0
+    }
+}
+
+impl TryFrom<TileSheet> for TileStrip {
+    type Error = &'static str;
+
+    fn try_from(tiles: TileSheet) -> Result<Self, Self::Error> {
+        const TILES_PER_STRIP: usize = 8;
+        if !(1..=TILES_PER_STRIP).contains(&tiles.0.len()) {
+            return Err("Samus strip tile count");
+        }
+        if !tiles.fits_4bpp() {
+            return Err("Samus strip pixel");
+        }
+        Ok(Self(tiles))
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize)]

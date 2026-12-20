@@ -252,20 +252,46 @@ fn an_unpublished_departure_cannot_be_admitted_as_finished() {
     );
 }
 
+fn standing_uploads() -> crate::content::StandingArt {
+    let art = standing_art();
+    let observed_source = art
+        .uploads
+        .keys()
+        .map(|&id| {
+            (
+                id,
+                data::dma::RomWords {
+                    from: data::dma::GraphicsRef {
+                        bank: 0x90,
+                        offset: 0x8000_u16.wrapping_add(id.0.wrapping_mul(32)),
+                    },
+                    words: 16,
+                },
+            )
+        })
+        .collect();
+    crate::content::StandingArt {
+        art,
+        observed_source,
+    }
+}
+
 fn standing_art() -> data::assets::samus::body::Standing {
-    use data::dma::GraphicsRef;
+    use data::assets::art::{Tile, TileSheet};
+    use data::assets::samus::TileStrip;
+    use data::assets::samus::body::{Standing, StandingStripId};
     use player::appearance::{
         ArtDisplacement, BodyHalf, BodyPiece, ElevatorArt, ObjectSize, ObjectStyle,
         StandingPoseArt, StandingStepArt, Step,
     };
     use types::Pair;
 
-    use crate::state::video::RomWords;
-    use data::assets::samus::body::Standing;
-
-    let source = |offset| RomWords {
-        from: GraphicsRef { bank: 0xa0, offset },
-        words: 1,
+    let strip = |count| {
+        let mut tile = Tile::default();
+        for pixel in tile.0[0].iter_mut().rev().take(count) {
+            *pixel = 1;
+        }
+        TileStrip::new(TileSheet(vec![tile])).unwrap()
     };
     let piece = BodyPiece {
         position: Pair { x: -3, y: -4 },
@@ -284,13 +310,13 @@ fn standing_art() -> data::assets::samus::body::Standing {
             StandingStepArt {
                 upper: BodyHalf {
                     pieces: vec![piece],
-                    first_strip: source(0x8000),
+                    first_strip: StandingStripId(0),
                     second_strip: None,
                 },
                 lower: BodyHalf {
                     pieces: vec![piece],
-                    first_strip: source(0x8002),
-                    second_strip: Some(source(0x8004)),
+                    first_strip: StandingStripId(1),
+                    second_strip: Some(StandingStripId(2)),
                 },
             },
         )]
@@ -302,9 +328,9 @@ fn standing_art() -> data::assets::samus::body::Standing {
             right: standing,
         },
         uploads: [
-            (source(0x8000), Box::<[u8]>::from([1, 0])),
-            (source(0x8002), Box::<[u8]>::from([2, 0])),
-            (source(0x8004), Box::<[u8]>::from([3, 0])),
+            (StandingStripId(0), strip(1)),
+            (StandingStripId(1), strip(2)),
+            (StandingStripId(2), strip(3)),
         ]
         .into(),
     }
@@ -348,7 +374,7 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
         &mut state,
         BlackoutPhase::Hold(WaitPasses::new(37).unwrap()),
     );
-    content.standing = Some(standing_art());
+    content.standing = Some(standing_uploads());
     video.memory.vram[0x6100] = 0x55;
     video.batch.oam.low[2] = OamEntry {
         x: 11,
@@ -403,7 +429,7 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
         ..suspended
     };
     let mut incomplete = content.clone();
-    incomplete.standing.as_mut().unwrap().uploads.clear();
+    incomplete.standing.as_mut().unwrap().art.uploads.clear();
     let saved = canonical::try_to_bytes(&(&state, &video, &cartridge, &clock)).unwrap();
     assert_eq!(
         state.advance(
@@ -427,7 +453,9 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
     assert_eq!(video.memory.oam, expected_oam);
     assert_eq!(video.batch.sprites, SlotsUsed(0));
     assert_eq!(published.standing_publication, strips);
-    for (word, expected) in [(0x6000, 1), (0x6100, 0x55), (0x6080, 2), (0x6180, 3)] {
+    assert_eq!(video.dma()[1].source_bank, 0x90);
+    assert_eq!(video.dma()[1].source, 0x8060);
+    for (word, expected) in [(0x6000, 1), (0x6100, 0x55), (0x6080, 3), (0x6180, 7)] {
         assert_eq!(video.memory.vram[word], expected);
     }
     let repeated = state
@@ -446,7 +474,7 @@ fn unsupported_standing_looks_leave_the_room_unchanged() {
         &mut state,
         BlackoutPhase::Hold(WaitPasses::new(37).unwrap()),
     );
-    content.standing = Some(standing_art());
+    content.standing = Some(standing_uploads());
     let before = state.clone();
     let frame = standing_frame();
     let wrong_aim = StandingFrame {

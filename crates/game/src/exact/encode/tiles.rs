@@ -1,14 +1,16 @@
-use crate::exact::art::{cell_word, planar_4bpp};
+use crate::exact::art::{TILE_WORDS, cell_word, planar_words};
 use crate::exact::vram_map::{
-    LandingTarget, RIDLEY_RIBS, RoomTarget,
-    VideoLayout::{LandingLoad, RidleyWarning, Room},
-    WarningTarget, index, place,
+    LandingTarget, RoomTarget, StationTarget,
+    VideoLayout::{LandingLoad, RidleyWarning, Room, Station, Zebes},
+    WarningTarget, ZebesTarget, index, place,
 };
 use crate::state::video::{
     NmiBatch, VRAM_WORDS, Video, VramSource, VramStep, VramTransfer, VramWord,
 };
-use data::assets::art::{BackgroundPriority, Cell, PaletteRow, TileRef};
-use data::assets::ridley_ribs::Strips;
+use data::assets::art::{
+    AffineTileIndex, BackgroundPriority, Cell, PaletteRow, TileRef, TileSheet,
+};
+use data::assets::explosion::StationMap;
 use data::assets::ridley_warning::{Letter, Line, Place, SheetPatch};
 use data::dma::{BusAddress, HUD_TILEMAP_BUFFER};
 use data::map::MapCells;
@@ -20,7 +22,6 @@ mod exposure;
 
 pub use exposure::{ExposureTarget, commit_exposures, expose};
 
-const TILE_WORDS: usize = 16;
 const MAP_SIDE: usize = 32;
 
 #[must_use]
@@ -40,9 +41,8 @@ pub fn warning_sheet_span(patch: &SheetPatch) -> Option<Range<usize>> {
 pub fn warning_sheet(vram: &mut [u16], patch: &SheetPatch) -> Option<Range<usize>> {
     let span = warning_sheet_span(patch)?;
     let words = vram.get_mut(span.clone())?;
-    let bytes = planar_4bpp(&patch.tiles);
-    for (word, &source) in words.iter_mut().zip(bytes.as_chunks::<2>().0) {
-        *word = u16::from_le_bytes(source);
+    for (word, source) in words.iter_mut().zip(planar_words(&patch.tiles)) {
+        *word = source;
     }
     Some(span)
 }
@@ -97,15 +97,6 @@ pub fn warning_text_span(place: Place, width: usize) -> Option<Range<usize>> {
         .checked_add(row.checked_mul(MAP_SIDE)?)?
         .checked_add(column)?;
     Some(start..start.checked_add(width)?)
-}
-
-pub fn queue_ribs(batch: &mut NmiBatch, strips: &Strips) {
-    batch.vram.extend(
-        RIDLEY_RIBS
-            .into_iter()
-            .zip(strips)
-            .map(|(to, strip)| row_upload(to, strip.source, strip.words.to_vec())),
-    );
 }
 
 const HUD_BUFFER_ROW: u16 = 1;
@@ -204,30 +195,93 @@ pub(crate) fn map_cells<'a>(squares: impl IntoIterator<Item = &'a MapSquare>) ->
 #[cfg(test)]
 mod tests;
 
-impl crate::production::played::zebes::Pages {
-    pub(crate) fn install_video(&self, video: &mut Video) {
-        self.install(&mut video.memory.vram);
-    }
+const AFFINE_PAGE_CELLS: usize = 0x4000;
+const AFFINE_DRAWING_CELLS: usize = 0x300;
+const SCENE_SHEET_TILES: usize = 512;
 
-    pub fn install(&self, vram: &mut [u16]) {
-        use crate::commit::write_words;
-        use crate::exact::vram_map::{VideoLayout, ZebesTarget};
+pub(crate) fn station_pages(
+    video: &mut Video,
+    map: &StationMap,
+    graphics: &TileSheet,
+    sprites: &TileSheet,
+) -> Option<()> {
+    use data::assets::art::TILE_SIDE;
 
-        for (word, &low) in vram.iter_mut().zip(&self.ship_map) {
-            let [_, high] = word.to_le_bytes();
-            *word = u16::from_le_bytes([low, high]);
-        }
-        write_words(
-            vram,
-            place(VideoLayout::Zebes(ZebesTarget::FlatMap)),
-            1,
-            self.flat_map.iter().copied(),
-        );
-        write_words(
-            vram,
-            place(VideoLayout::Zebes(ZebesTarget::Tiles)),
-            1,
-            self.zebes_tiles.iter().copied(),
-        );
+    if map.drawing.len() > AFFINE_PAGE_CELLS
+        || graphics.0.len() != AFFINE_PAGE_CELLS / (TILE_SIDE * TILE_SIDE)
+        || sprites.0.len() != SCENE_SHEET_TILES
+        || !sprites.fits_4bpp()
+        || video.memory.vram.len() != VRAM_WORDS
+    {
+        return None;
     }
+    let base = index(Station(StationTarget::UpperMap));
+    let map_cells = map.drawing.iter().chain(std::iter::repeat(&map.outside));
+    let pixels = graphics.0.iter().flat_map(|tile| tile.0).flatten();
+    let words = video
+        .memory
+        .vram
+        .get_mut(base..base.checked_add(AFFINE_PAGE_CELLS)?)?;
+    for ((word, cell), pixel) in words.iter_mut().zip(map_cells).zip(pixels) {
+        *word = u16::from_le_bytes([cell.0, pixel]);
+    }
+    crate::commit::write_words(
+        &mut video.memory.vram,
+        place(Station(StationTarget::SpritePage)),
+        1,
+        planar_words(sprites),
+    );
+    Some(())
+}
+
+pub(crate) fn station_drawing(
+    video: &mut Video,
+    region: scenes::explosion::MapRegion,
+    map: &[AffineTileIndex],
+) -> Option<()> {
+    use scenes::explosion::MapRegion;
+
+    let target = match region {
+        MapRegion::Upper => StationTarget::UpperMap,
+        MapRegion::Lower => StationTarget::LowerMap,
+    };
+    affine_drawing(video, target, map)
+}
+
+fn affine_drawing(video: &mut Video, target: StationTarget, map: &[AffineTileIndex]) -> Option<()> {
+    if map.len() != AFFINE_DRAWING_CELLS {
+        return None;
+    }
+    crate::exact::art::affine_map_patch(
+        &mut video.memory.vram,
+        index(Station(target)),
+        map.iter().copied(),
+    )
+}
+
+pub(crate) fn zebes_pages(video: &mut Video, pages: &data::assets::zebes::Zebes) -> Option<()> {
+    use crate::commit::write_words;
+
+    if pages.flat_map.len() != MAP_SIDE * MAP_SIDE
+        || pages.zebes_tiles.0.len() != SCENE_SHEET_TILES
+        || !pages.zebes_tiles.fits_4bpp()
+        || video.memory.vram.len() != VRAM_WORDS
+    {
+        return None;
+    }
+    affine_drawing(video, StationTarget::UpperMap, &pages.ship_map)?;
+    let vram = &mut video.memory.vram;
+    write_words(
+        vram,
+        place(Zebes(ZebesTarget::FlatMap)),
+        1,
+        pages.flat_map.iter().copied().map(cell_word),
+    );
+    write_words(
+        vram,
+        place(Zebes(ZebesTarget::Tiles)),
+        1,
+        planar_words(&pages.zebes_tiles),
+    );
+    Some(())
 }

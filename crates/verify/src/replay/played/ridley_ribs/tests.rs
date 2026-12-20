@@ -6,9 +6,9 @@ const FIRST_REVEAL: u64 = 577;
 use super::super::{open_rows, read_lock, tests};
 use super::*;
 use crate::source::VRAM_WRITE_QUEUE_TAIL;
-use data::assets::ridley_ribs::{Art, Strips};
+use actors::bosses::ridley::fight::RibLook;
 use data::dma::Graphics;
-use game::exact::encode::tiles::queue_ribs;
+use game::exact::encode::ridley::queue_ribs;
 use import::rom::Rom;
 
 use super::super::{Run, Stop, appearance, movement, ordinary, seed_controller};
@@ -54,16 +54,6 @@ fn production_ribs_advance_all_thirty_reveals() {
     ));
 }
 
-fn selected_art(art: &Art, native: &[Receipt]) -> Option<Strips> {
-    [art.closed, art.partly_open, art.wide]
-        .into_iter()
-        .find(|look| {
-            look.iter()
-                .map(|strip| strip.source)
-                .eq(native.iter().map(|write| write.source))
-        })
-}
-
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn ordinary_ribs_object_strips_match_native_reveals() {
@@ -75,10 +65,9 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
         .unwrap()
         .looks
         .ridley_ribs;
+    let seed = rows.record(0).unwrap();
     let mut video = Video::default();
-    for (start, strip) in STRIP_STARTS.into_iter().zip(art.closed) {
-        video.memory.vram[span(start)].copy_from_slice(&strip.words);
-    }
+    admit(&mut video, &seed).unwrap();
 
     let mut held = None;
     let mut null_cuts = 0_usize;
@@ -118,14 +107,27 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
                 "two native ribs descriptors at fight cut {cut}"
             );
             assert_eq!(VRAM_WRITE_QUEUE_TAIL.read(&record.wram).unwrap(), 0);
-            let strips = selected_art(&art, &native).unwrap();
-            check_first_reveal((cut, reveals), &record, &video, (&strips, &art.closed));
-
-            queue_ribs(&mut video.batch, &strips);
+            let revealed = match clock.0 {
+                Beat::Opening => RibLook::Closed,
+                Beat::Wide | Beat::Closed => RibLook::PartlyOpen,
+                Beat::Closing => RibLook::Wide,
+            };
+            if reveals == 0 {
+                assert_eq!(cut, FIRST_REVEAL);
+                assert_eq!(revealed, RibLook::Closed);
+                for start in STRIP_STARTS {
+                    assert!(
+                        video.memory.vram[span(start)] == record.vram[span(start)],
+                        "doorway picture already shows the first reveal at {start:#06x}"
+                    );
+                }
+            }
+            queue_ribs(&mut video.batch, revealed, &art).unwrap();
             check_reveal_receipt(cut, &mut video, &native);
+            compare_cartridge_strips(rom.lorom(), &native, &video, cut);
             reveals += 1;
         }
-        for (start, closed) in STRIP_STARTS.into_iter().zip(art.closed) {
+        for start in STRIP_STARTS {
             assert!(
                 video.memory.vram[span(start)] == record.vram[span(start)],
                 "ribs strip at fight cut {cut}, VRAM {start:#06x}"
@@ -133,7 +135,7 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
             retain_omission(
                 &mut first_omitted_difference,
                 cut,
-                &closed.words,
+                &seed.vram[span(start)],
                 &record.vram[span(start)],
             );
         }
@@ -149,29 +151,34 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
     ));
 }
 
-fn retain_omission(found: &mut Option<u64>, cut: u64, closed: &[u16], current: &[u16]) {
-    if closed != current {
-        found.get_or_insert(cut);
+fn compare_cartridge_strips(
+    rom: import::rom::Lorom<'_>,
+    native: &[Receipt],
+    video: &Video,
+    cut: u64,
+) {
+    for receipt in native {
+        let rom_bytes = rom
+            .read(
+                import::rom::RomAddress::new(receipt.source.bank, receipt.source.offset),
+                usize::from(receipt.bytes),
+            )
+            .unwrap();
+        let wrote = &video.memory.vram[span(receipt.destination)];
+        assert!(
+            wrote
+                .iter()
+                .copied()
+                .flat_map(u16::to_le_bytes)
+                .eq(rom_bytes.iter().copied()),
+            "published strip matches independent ROM source at fight cut {cut}"
+        );
     }
 }
 
-fn check_first_reveal(
-    (cut, reveals): (u64, usize),
-    record: &FrameRecord,
-    video: &Video,
-    (strips, closed): (&Strips, &Strips),
-) {
-    if reveals != 0 {
-        return;
-    }
-    assert_eq!(cut, FIRST_REVEAL);
-    let closed = strips == closed;
-    assert!(closed, "the first receipt names the closed art");
-    for start in STRIP_STARTS {
-        assert!(
-            video.memory.vram[span(start)] == record.vram[span(start)],
-            "doorway picture already shows the first reveal at {start:#06x}"
-        );
+fn retain_omission(found: &mut Option<u64>, cut: u64, closed: &[u16], current: &[u16]) {
+    if closed != current {
+        found.get_or_insert(cut);
     }
 }
 

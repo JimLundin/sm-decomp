@@ -1,7 +1,7 @@
 use super::{
-    actors, audio, countdown, discovery, explosion, flashback, flight, hud, intro, landing_site,
-    playback, projectile, ridley_flyby, ridley_picture, ridley_ribs, ridley_warning, room_effects,
-    samus, shaft, start, tilesets, world, zebes,
+    actors, art, audio, countdown, discovery, explosion, flashback, flight, hud, intro,
+    landing_site, playback, projectile, ridley_flyby, ridley_picture, ridley_ribs, ridley_warning,
+    room_effects, samus, shaft, start, tilesets, world, zebes,
 };
 use crate::{blocks, dma, level::slope, map, save_files};
 
@@ -75,9 +75,9 @@ pub struct Looks {
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct RoomGraphics {
     pub standard: landing_site::Graphics,
-    pub beam: (dma::BusAddress, Vec<u16>),
+    pub beam: art::TileSheet,
     pub shaft: shaft::Shaft,
-    pub shaft_effects: Vec<u16>,
+    pub shaft_effects: Vec<art::Cell>,
     pub shaft_raster: [countdown::IndirectHdmaProgram; 3],
     pub ridley_main_screen: dma::DirectHdmaProgram,
 }

@@ -597,6 +597,7 @@ fn advance_video_mode(
         ) => state
             .step_flyby(
                 (
+                    video.and_then(VideoState::room_mut).ok_or(missing)?,
                     clock.and_then(Option::as_mut).ok_or(missing)?,
                     progress.ok_or(missing)?,
                 ),
@@ -648,7 +649,7 @@ fn validate_escape(
                 .map_err(AdmissionFault::Departure)
         }
         (Escape::Zebes(state), SceneContent::Zebes(content))
-            if progress.is_some() && clock.is_some() =>
+            if progress.is_some() && clock.is_some() && Video::has_valid_image(video) =>
         {
             state.validate(content).map_err(AdmissionFault::Zebes)
         }
@@ -702,7 +703,7 @@ fn advance_escape(
             .map_err(|fault| ProductionFault::Unsupported(Unsupported::Departure(fault))),
         (Escape::Zebes(state), SceneContent::Zebes(content), SceneFrame::Zebes(cut)) => state
             .advance(
-                content,
+                (video.ok_or(missing)?, content),
                 (
                     flight::Frame {
                         rules: rules.zebes,

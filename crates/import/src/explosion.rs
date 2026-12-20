@@ -1,11 +1,14 @@
+use crate::art::{Depth, sheet};
 use crate::frames::{Entry, FrameList, SheetBuilder};
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
 use core::num::{NonZeroU8, Wrapping};
+use data::assets::art::AffineTileIndex;
 use data::assets::explosion::{
     ArtSet, AsteroidContent, AsteroidField, BackdropContent, BackdropFrame, BurstGroup, BurstShow,
     BurstTrack, DrawingReference, ExplosionScene, MapDrawing, Pair, Palette, PictureColours,
     SkyContent, SpacePalette, SpriteColourRow, SpriteDrawing, Station, StationFlashStyle,
+    StationMap,
 };
 use data::assets::zebes::EffectContent;
 use enum_map::enum_map;
@@ -193,16 +196,13 @@ pub fn import(rom: Lorom<'_>) -> Result<Station, Refused> {
     let maps = read.decompressed(Place::new(0x96, 0xfe69))?;
     let region = |range| {
         maps.get(range)
-            .map(<[u8]>::to_vec)
+            .map(|cells: &[u8]| cells.iter().copied().map(AffineTileIndex).collect())
             .ok_or_else(|| read.refused(Why::Layout))
     };
-    let mut station_map = region(0x600..0xc00)?;
-    let empty = read
-        .bytes(Place::new(0x8b, 0xc1b8), 1)?
-        .first()
-        .copied()
-        .ok_or_else(|| read.refused(Why::Layout))?;
-    station_map.resize(0x4000, empty);
+    let station_map = StationMap {
+        drawing: region(0x600..0xc00)?,
+        outside: AffineTileIndex(read.byte(Place::new(0x8b, 0xc1b8))?),
+    };
     let mut sprite_tiles = read.decompressed(Place::new(0x96, 0xd10a))?;
     sprite_tiles.truncate(0x4000);
     let common = read.bytes(Place::new(0x9a, 0xd200), 0x1a00)?;
@@ -210,14 +210,16 @@ pub fn import(rom: Lorom<'_>) -> Result<Station, Refused> {
         .get_mut(..common.len())
         .ok_or_else(|| read.refused(Why::Layout))?
         .copy_from_slice(common);
-    let plane_tiles = read
-        .decompressed(Place::new(0x95, 0xa82f))?
+    let plane_bytes = read.decompressed(Place::new(0x95, 0xa82f))?;
+    let plane_tiles = plane_bytes
         .get(..0x4000)
-        .ok_or_else(|| read.refused(Why::Layout))?
-        .to_vec();
+        .and_then(|bytes| sheet(bytes, Depth::Eight))
+        .ok_or_else(|| read.refused(Why::Layout))?;
     if sprite_tiles.len() != 0x4000 {
         return Err(read.refused(Why::Layout));
     }
+    let sprite_tiles =
+        sheet(&sprite_tiles, Depth::Four).ok_or_else(|| read.refused(Why::Layout))?;
     let palette = Palette(
         read.record("station palette")
             .colours(Place::new(ART_BANK, 0xe5e9))?,
@@ -226,7 +228,6 @@ pub fn import(rom: Lorom<'_>) -> Result<Station, Refused> {
         scene,
         station_map,
         ship_front: region(0..0x300)?,
-        ship_back: region(0x300..0x600)?,
         empty_map: region(0xc00..0xf00)?,
         plane_tiles,
         sprite_tiles,

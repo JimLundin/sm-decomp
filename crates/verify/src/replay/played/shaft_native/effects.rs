@@ -157,8 +157,8 @@ pub(crate) fn actual(turn: Option<OverlayTurn>) -> Result<[Observation; 3], Outc
 fn native_shaft_lights_reach_the_palette_and_platform_on_their_own_cuts() {
     use super::super::{open_rows, read_lock, tests::sources};
     use super::HALL;
-    use data::assets::actors::BeaconColours;
-    use import::rom::Rom;
+    use data::assets::{actors::BeaconColours, shaft::PlatformTile};
+    use import::rom::{Rom, RomAddress};
 
     let platform =
         |record: &FrameRecord| -> [u16; 4] { record.vram[0x060e..=0x0611].try_into().unwrap() };
@@ -167,6 +167,11 @@ fn native_shaft_lights_reach_the_palette_and_platform_on_their_own_cuts() {
     let rom = Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
     let assets = crate::replay::cartridge::from_rom(&rom).unwrap();
     let art = &assets.ceres.graphics.shaft;
+    let platform_rom = [0xf918, 0xf91c].map(|address| {
+        <[u8; 4]>::try_from(rom.lorom().read(RomAddress::new(0xa6, address), 4).unwrap()).unwrap()
+    });
+    let decoded = platform_rom.map(|row| row.map(PlatformTile));
+    assert!(art.platform == decoded, "both platform looks match ROM");
     let beacon = &assets.rooms.actors.beacon;
     let show_beacon = |cut: &FrameRecord, request: Lights| {
         let step = request.beacon.unwrap();
@@ -183,7 +188,7 @@ fn native_shaft_lights_reach_the_palette_and_platform_on_their_own_cuts() {
             AlternatingLook::Second => 1,
         };
         let words = platform(after);
-        let matches = words.map(|word| word.to_le_bytes()[0]) == art.platform[asset_index];
+        let matches = words.map(|word| word.to_le_bytes()[0]) == platform_rom[asset_index];
         assert!(matches, "platform tiles at {}", after.index);
         let preserved = words.map(|word| word.to_le_bytes()[1])
             == platform(before).map(|word| word.to_le_bytes()[1]);

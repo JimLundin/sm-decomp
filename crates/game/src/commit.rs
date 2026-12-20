@@ -1,6 +1,7 @@
+use crate::content::{SamusUploads, StandingArt};
+use crate::exact::art::{TILE_WORDS, planar_words};
 use crate::exact::vram_map::{SAMUS_BOTTOM, SAMUS_TOP};
-use data::assets::samus::TileUpload;
-use data::assets::samus::body::Standing as StandingArt;
+use data::assets::samus::{TileStrip, TilesId};
 use data::dma::{Graphics, GraphicsRef};
 use data::dma::{OAM_BUFFER, PALETTE_BUFFER};
 
@@ -119,60 +120,78 @@ impl Video {
         serviced
     }
 
-    pub(crate) fn publish_standing_strips(&mut self, art: &StandingArt) -> StandingStrips {
+    pub(crate) fn publish_standing_strips(
+        &mut self,
+        standing: Option<&StandingArt>,
+    ) -> Result<StandingStrips, crate::production::blackout::Fault> {
         let strips = self.batch.standing_strips;
+        if strips == StandingStrips::default() {
+            return Ok(strips);
+        }
+        let missing = crate::production::blackout::Fault::StandingPicture;
+        let art = standing
+            .filter(|art| strips.matches(&art.art))
+            .ok_or(missing)?;
+        let upload = |id| {
+            let strip = art.art.uploads.get(&id).ok_or(missing)?;
+            let span = art.observed_source.get(&id).ok_or(missing)?;
+            if usize::from(span.words) != strip.tiles().0.len().wrapping_mul(TILE_WORDS) {
+                return Err(missing);
+            }
+            Ok((strip, span.from))
+        };
         let transfers = [
-            (SAMUS_TOP, [strips.upper_first, strips.upper_second]),
-            (SAMUS_BOTTOM, [strips.lower_first, strips.lower_second]),
+            (SAMUS_TOP[0], strips.upper_first.map(upload).transpose()?),
+            (SAMUS_TOP[1], strips.upper_second.map(upload).transpose()?),
+            (SAMUS_BOTTOM[0], strips.lower_first.map(upload).transpose()?),
+            (
+                SAMUS_BOTTOM[1],
+                strips.lower_second.map(upload).transpose()?,
+            ),
         ];
-        let (dma, memory, _) = self.dma_parts();
-        let Some(channel) = dma.get_mut(VRAM_CHANNEL) else {
-            return StandingStrips::default();
-        };
-        let uploads = transfers
-            .into_iter()
-            .flat_map(|(to, strips)| to.into_iter().zip(strips));
-        let defined = uploads.filter_map(|(to, strip)| {
-            let strip = strip?;
-            Some((to, strip, art.uploads.get(&strip)?))
-        });
-        for (to, strip, bytes) in defined {
-            channel.select_vram();
-            write_words(&mut memory.vram, to, 1, words(bytes));
-            channel.transferred(strip.from.into(), bytes.len());
+        for (to, transfer) in transfers {
+            if let Some((strip, source)) = transfer {
+                self.publish_samus_strip(to, strip, source.into());
+            }
         }
-        strips
+        Ok(strips)
     }
 
-    pub fn transfer_samus_tiles(&mut self, uploads: &[TileUpload]) {
+    pub fn transfer_samus_tiles(&mut self, uploads: &SamusUploads) -> Result<(), TilesId> {
         let queued = self.batch.samus_tiles;
-        let halves = [(queued.top, SAMUS_TOP), (queued.bottom, SAMUS_BOTTOM)];
-        let transfers = halves
-            .into_iter()
-            .filter_map(|(id, to)| Some((uploads.get(usize::from(id?.0))?, to)));
-        for (upload, destinations) in transfers {
-            self.transfer_samus_half(upload, destinations);
+        let lookup = |id: TilesId| {
+            let index = usize::from(id.0);
+            let art = uploads.art.get(index).ok_or(id)?;
+            let source = uploads.observed_source.get(index).ok_or(id)?;
+            Ok((art, *source))
+        };
+        let transfers = [
+            (queued.top.map(lookup).transpose()?, SAMUS_TOP),
+            (queued.bottom.map(lookup).transpose()?, SAMUS_BOTTOM),
+        ];
+        for (upload, [first, second]) in transfers {
+            if let Some((upload, source)) = upload {
+                let next = self.publish_samus_strip(first, &upload.first, source.into());
+                if let Some(strip) = &upload.second {
+                    self.publish_samus_strip(second, strip, next);
+                }
+            }
         }
+        Ok(())
     }
 
-    fn transfer_samus_half(&mut self, upload: &TileUpload, [first, second]: [VramWord; 2]) {
-        let source = upload.source;
+    fn publish_samus_strip(
+        &mut self,
+        to: VramWord,
+        strip: &TileStrip,
+        source: BusAddress,
+    ) -> BusAddress {
         let (dma, memory, _) = self.dma_parts();
-        let Some(channel) = dma.get_mut(VRAM_CHANNEL) else {
-            return;
-        };
+        let channel = &mut dma[VRAM_CHANNEL];
         channel.select_vram();
-        let vram = &mut memory.vram;
-        let mut transfer = |bytes: &[u8], source, to| {
-            write_words(vram, to, 1, words(bytes));
-            channel.transferred(source, bytes.len());
-        };
-        transfer(&upload.first, source, first);
-        if !upload.second.is_empty() {
-            let [low, high, ..] = upload.first.len().to_le_bytes();
-            let source = source.advanced(u16::from_le_bytes([low, high]));
-            transfer(&upload.second, source, second);
-        }
+        write_words(&mut memory.vram, to, 1, planar_words(strip.tiles()));
+        let bytes = strip.tiles().0.len().wrapping_mul(TILE_WORDS * 2);
+        channel.transferred(source, bytes)
     }
 }
 
@@ -204,12 +223,13 @@ impl DmaChannel {
         self.transferred(OAM_BUFFER, OAM_BYTES);
     }
 
-    pub(crate) const fn transferred(&mut self, from: BusAddress, bytes: usize) {
+    pub(crate) const fn transferred(&mut self, from: BusAddress, bytes: usize) -> BusAddress {
         let [low, high, ..] = bytes.to_le_bytes();
         let past = from.advanced(u16::from_le_bytes([low, high]));
         self.source = past.offset;
         self.source_bank = past.bank;
         self.count = 0;
+        past
     }
 }
 

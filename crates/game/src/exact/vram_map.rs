@@ -17,6 +17,7 @@ pub(crate) enum RoomTarget {
     Tileset,
     Bg1Map,
     OverlayMap,
+    StandardBg3,
     SpritePage,
     ShaftPlatform,
     ShaftOverlay,
@@ -73,7 +74,7 @@ pub(crate) const fn place(layout: VideoLayout) -> VramWord {
         Room(RoomTarget::ShaftOverlay) => 0x7000,
         Room(RoomTarget::EnemySheet) => 0x6c00,
         Room(RoomTarget::BeamTiles) => 0x6300,
-        LandingLoad(LandingTarget::HudPage) => 0x4000,
+        Room(RoomTarget::StandardBg3) | LandingLoad(LandingTarget::HudPage) => 0x4000,
         Zebes(ZebesTarget::FlatMap) => 0x5c00,
         Station(StationTarget::LowerMap) => 0x0300,
         Room(RoomTarget::SamusTop(Half::Second)) => 0x6100,
@@ -102,7 +103,7 @@ pub(crate) enum RoomRegion {
 pub(crate) fn room_region(region: RoomRegion) -> Range<usize> {
     match region {
         RoomRegion::ShaftBg2Staging => 0x0800..0x0c00,
-        RoomRegion::StandardBg3 => 0x4000..0x4800,
+        RoomRegion::StandardBg3 => index(VideoLayout::Room(RoomTarget::StandardBg3))..0x4800,
         RoomRegion::OpeningHud => 0x5800..0x5880,
         RoomRegion::ShaftOverlay => index(VideoLayout::Room(RoomTarget::ShaftOverlay))..0x7200,
         RoomRegion::EffectsPreparation => 0x5880..0x6000,

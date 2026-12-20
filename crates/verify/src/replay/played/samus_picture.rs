@@ -152,3 +152,71 @@ fn picture(
         },
     ]
 }
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn ordinary_samus_strips_publish_through_restore() -> Result<(), Outcome> {
+    use super::{Run, appearance, movement, ordinary, rows::Playback, seed_controller};
+
+    let sources = super::tests::sources();
+    let lock = super::read_lock(&sources)?;
+    let row = "chain-any-0003-DFD7";
+    let mut rows = super::open_rows(&sources, &lock, row)?;
+    let seed = rows.record(6)?;
+    let content = ordinary::Content {
+        movement: movement::Content::load(&sources.rom)?,
+        appearance: appearance::Content::load(&sources.rom)?,
+    };
+    let witnesses = rows.witnesses()?;
+    let mut run = Run::from_record(&seed, &content, &witnesses)?;
+    let live = run.view()?;
+    let mut video = live.video.clone();
+    let strips = [
+        ("upper-first", 0x6000..0x6080),
+        ("upper-second", 0x6100..0x6180),
+        ("lower-first", 0x6080..0x6100),
+        ("lower-second", 0x6180..0x6200),
+    ];
+    for (_, range) in &strips {
+        video.video.memory.vram[range.clone()].copy_from_slice(&seed.vram[range.clone()]);
+    }
+    run.production = run
+        .played
+        .admit((
+            live.state.clone(),
+            Box::new(video),
+            run.production.world().cartridge.clone(),
+            live.clock,
+            live.progress.clone(),
+        ))
+        .map_err(|_| data_failure(Some(6), "ordinary Samus live strip seed"))?;
+    let controller = seed_controller(&seed)?;
+    let mut changed = 0_usize;
+    rows.replay(
+        Playback::new(seed, controller, 7..=15),
+        (),
+        |(), turn, _| {
+            let mut restored = run.restore_room(turn.cut.saturating_sub(1))?;
+            let direct = turn.advance(&mut run)?;
+            turn.check_continuation(&mut restored, &run, &direct)?;
+            let video = &run.view()?.video.video;
+            for (name, range) in &strips {
+                let expected = &turn.current.vram[range.clone()];
+                if &video.memory.vram[range.clone()] != expected {
+                    return Err(Outcome::Difference {
+                        cut: turn.cut,
+                        field: format!("ordinary-samus-strips.{name}"),
+                    });
+                }
+                changed = changed
+                    .saturating_add(usize::from(&turn.previous.vram[range.clone()] != expected));
+            }
+            Ok(())
+        },
+    )?;
+    assert!(changed > 0, "the native run must change a Samus strip");
+    super::tests::diagnostic(format_args!(
+        "ORDINARY SAMUS STRIPS row={row} cuts=7..15 changed={changed} restored=9"
+    ));
+    Ok(())
+}

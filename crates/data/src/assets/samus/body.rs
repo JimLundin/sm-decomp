@@ -1,10 +1,9 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use crate::dma::RomWords;
 use player::appearance::{BodyLook, Clip, ElevatorArt, Figure, MountedFrame, Paces};
 
-use super::{TileUpload, map};
+use super::{TileStrip, TileUpload, map};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Body {
@@ -56,6 +55,11 @@ impl Clips {
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Standing {
-    pub pictures: ElevatorArt<RomWords>,
-    pub uploads: BTreeMap<RomWords, Box<[u8]>>,
+    pub pictures: ElevatorArt<StandingStripId>,
+    pub uploads: BTreeMap<StandingStripId, TileStrip>,
 }
+
+#[derive(
+    serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord,
+)]
+pub struct StandingStripId(pub u16);

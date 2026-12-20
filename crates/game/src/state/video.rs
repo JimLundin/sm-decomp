@@ -1,5 +1,6 @@
 use data::assets::art::Cell;
 use data::assets::samus::TilesId;
+use data::assets::samus::body::StandingStripId;
 pub use data::dma::BusAddress;
 pub use data::dma::{GraphicsRef, RomWords};
 use serde::{Deserialize, Serialize};
@@ -541,10 +542,10 @@ pub enum VramSource {
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct StandingStrips {
-    pub upper_first: Option<RomWords>,
-    pub upper_second: Option<RomWords>,
-    pub lower_first: Option<RomWords>,
-    pub lower_second: Option<RomWords>,
+    pub upper_first: Option<StandingStripId>,
+    pub upper_second: Option<StandingStripId>,
+    pub lower_first: Option<StandingStripId>,
+    pub lower_second: Option<StandingStripId>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]

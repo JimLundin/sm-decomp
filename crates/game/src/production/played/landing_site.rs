@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
-use data::assets::landing_site::Graphics;
+use data::assets::landing_site::{BACKGROUND_TILES, Graphics};
 use data::map::MapCells;
 pub use data::room::Area;
 use enum_map::EnumMap;
@@ -16,7 +16,7 @@ use types::NamedStart;
 use super::zebes::Flow;
 use crate::exact::direct_dma::{self, Transfer, TransferPosition};
 pub use crate::exact::encode::display::VideoControl;
-use crate::exact::encode::{colours, display, tiles};
+use crate::exact::encode::{colours, display, room, tiles};
 use crate::state::video::Video;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -139,10 +139,11 @@ impl State {
             video,
             content,
         } = loader;
-        if content.background.len() != 4096 {
+        if content.background.0.len() != BACKGROUND_TILES {
             return Err(Fault::Content);
         }
-        let supplied = model_content(content)?;
+        let objects = room::standard_object_bytes(&content.sprites).ok_or(Fault::Content)?;
+        let supplied = model_content(content, objects.len())?;
         let (mut load, crateria) = match self {
             Self::Pending(carried) => {
                 (pending(carried, destination, video)?, carried.maps.crateria)
@@ -164,14 +165,18 @@ impl State {
         {
             return Err(Fault::Carried);
         }
-        progress(&mut load, content, position.accepted())?;
-        let mut transfer = Transfer::new(
-            content.sprite_source,
+        let background = room::StandardBackground::prepare(
+            &content.background,
+            (tiles::upload_page(hud.destination), hud.accepted),
+        )
+        .ok_or(Fault::Content)?;
+        progress(&mut load, &supplied, position.accepted())?;
+        let mut transfer = room::standard_object_transfer(
             tiles::upload_page(upload.destination),
             u16::try_from(upload.length.0).map_err(|_| Fault::Carried)?,
         );
         transfer
-            .validate(&video.memory.vram, &content.sprites, position)
+            .validate(&video.memory.vram, &objects, position)
             .map_err(Fault::Dma)?;
         let mut live = video.committed;
         let mut next = video.batch.registers;
@@ -185,12 +190,9 @@ impl State {
 
         shared_random::advance_random(random);
         video.install_landing_display(live, next);
-        video.install_row(
-            tiles::upload_page(hud.destination),
-            content.background.iter().copied(),
-        );
+        background.install(video, display::RoomDisplay::Encode);
         transfer
-            .advance_video(video, &content.sprites, position)
+            .advance_video(video, &objects, position)
             .map_err(Fault::Dma)?;
         crate::exact::encode::dma::project_vram_channel(video, &transfer);
         *self = Self::Begun(Box::new(Begun {
@@ -296,9 +298,10 @@ impl Begun {
             .accepted()
             .checked_sub(transfer.accepted)
             .ok_or(Fault::Dma(direct_dma::Fault::Position))?;
-        progress(&mut load, content, bytes)?;
+        let objects = room::standard_object_bytes(&content.sprites).ok_or(Fault::Content)?;
+        progress(&mut load, &model_content(content, objects.len())?, bytes)?;
         transfer
-            .advance_video(video, &content.sprites, position)
+            .advance_video(video, &objects, position)
             .map_err(Fault::Dma)?;
         crate::exact::encode::dma::project_vram_channel(video, &transfer);
         self.load = load;
@@ -320,23 +323,27 @@ impl Begun {
     }
 }
 
-fn progress(load: &mut LandingLoadState, content: &Graphics, bytes: u16) -> Result<(), Fault> {
-    match rooms::landing_load::accept(load, &model_content(content)?, Bytes(u32::from(bytes))) {
+fn progress(
+    load: &mut LandingLoadState,
+    content: &LandingContent,
+    bytes: u16,
+) -> Result<(), Fault> {
+    match rooms::landing_load::accept(load, content, Bytes(u32::from(bytes))) {
         Ok(Progress::Accepted) => Ok(()),
         Ok(Progress::Ready | Progress::Refused) => Err(Fault::Work),
         Err(rooms::landing_load::Unsupported) => Err(Fault::Dma(direct_dma::Fault::Source)),
     }
 }
 
-fn model_content(content: &Graphics) -> Result<LandingContent, Fault> {
+fn model_content(content: &Graphics, readable_sprites: usize) -> Result<LandingContent, Fault> {
     let tile = |number| types::Picture::new(number).ok_or(Fault::Content);
     let fills = content.fills;
     Ok(LandingContent {
         lengths: EnumMap::from_array([
-            tiles::word_bytes(content.background.len()).ok_or(Fault::Content)?,
-            Bytes(u32::from(content.sprite_length)),
+            room::StandardBackground::byte_len(&content.background).ok_or(Fault::Content)?,
+            Bytes(u32::from(room::STANDARD_OBJECT_LENGTH)),
         ]),
-        readable_sprites: Bytes(u32::try_from(content.sprites.len()).map_err(|_| Fault::Content)?),
+        readable_sprites: Bytes(u32::try_from(readable_sprites).map_err(|_| Fault::Content)?),
         fills: EnumMap::from_array([
             tile(fills.top_band)?,
             tile(fills.first_blank)?,

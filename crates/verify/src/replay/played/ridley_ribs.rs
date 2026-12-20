@@ -2,7 +2,6 @@ use super::Frame;
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
 use crate::source::{VRAM_WRITE_QUEUE, WramWord};
 use actors::bosses::ridley::fight::ribs::{FightRibs, RibBeat as Beat, RibWait};
-use data::assets::ridley_ribs::STRIP_WORDS;
 use data::dma::BusAddress;
 use game::production::played;
 use game::state::video::{Video, VramSource, VramStep, VramTransfer};
@@ -11,6 +10,7 @@ use std::ops::Range;
 
 const STRIP_STARTS: [u16; 2] = [0x7220, 0x7320];
 const STRIP_BYTES: u16 = 64;
+const STRIP_WORDS: usize = 32;
 const NEXT_BEAT: WramWord = WramWord {
     name: "CERES_RIDLEY_RIBS_NEXT_BEAT",
     offset: 0x780a,

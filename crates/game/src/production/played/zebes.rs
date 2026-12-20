@@ -9,9 +9,9 @@ use serde::{Deserialize, Serialize};
 use types::NamedStart;
 
 use crate::exact::checkpoint::StoredSubtitles;
-use crate::exact::encode::colours;
+use crate::exact::encode::{colours, tiles};
 pub use crate::production::systems::zebes::Cut;
-use crate::state::video::{CgramWord, NmiBatch, Oam};
+use crate::state::video::{CgramWord, NmiBatch, Oam, Video};
 use data::spritemap::{Spritemap, wrapping_column};
 use render::budget::Placing;
 use render::piece::PieceOffset;
@@ -87,15 +87,6 @@ pub struct State {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Output {
     pub scene: ZebesReport,
-    pub pages: Option<Box<Pages>>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Pages {
-    pub ship_map: Vec<u8>,
-    pub inherited_ship_tiles: Vec<u8>,
-    pub flat_map: Vec<u16>,
-    pub zebes_tiles: Vec<u16>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -144,7 +135,7 @@ impl State {
 
     pub(in crate::production) fn advance(
         &mut self,
-        content: &Zebes,
+        (video, content): (&mut Video, &Zebes),
         (frame, clock): (Frame, &mut super::frame::State),
         capacity: types::WholeEnergy,
     ) -> Result<Output, Fault> {
@@ -177,12 +168,12 @@ impl State {
             self.health = self.health.refilled(capacity);
             self.flow = Flow::Loading(self.flow.destination());
         }
-        let pages = scene
+        scene
             .requests
             .pages
-            .map(|pages| load_pages(content, pages))
+            .map(|pages| install_pages(video, content, pages))
             .transpose()?;
-        Ok(Output { scene, pages })
+        Ok(Output { scene })
     }
 
     fn play_colours(
@@ -268,19 +259,15 @@ fn append_picture(
         .map_err(Fault::Sprites)
 }
 
-fn load_pages(
+fn install_pages(
+    video: &mut Video,
     content: &Zebes,
     pages: scenes::zebes::content::DrawingPages,
-) -> Result<Box<Pages>, Fault> {
+) -> Result<(), Fault> {
     if pages != content.scene.pages {
         return Err(Fault::Pages);
     }
-    Ok(Box::new(Pages {
-        ship_map: content.ship_map.clone(),
-        inherited_ship_tiles: content.ship_tiles.clone(),
-        flat_map: content.flat_map.clone(),
-        zebes_tiles: content.zebes_tiles.clone(),
-    }))
+    tiles::zebes_pages(video, content).ok_or(Fault::Pages)
 }
 
 #[cfg(test)]

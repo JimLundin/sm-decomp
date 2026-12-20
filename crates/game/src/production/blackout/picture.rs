@@ -3,6 +3,7 @@ use crate::exact::oam::attributes;
 use crate::production::hud::countdown_art;
 use crate::state::video::{CGRAM_COLOURS, CgramWord, NmiBatch, Video, VramWord};
 use data::assets::countdown::Figures;
+use data::assets::shaft::PlatformTile;
 use hud::{CountdownContribution, CountdownPicture};
 use render::budget::{Rules, SlotsUsed};
 use scenes::blackout::TimerSprite;
@@ -11,7 +12,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Platform {
     pub start: VramWord,
-    pub tiles: [u8; 4],
+    pub tiles: [PlatformTile; 4],
 }
 
 impl Platform {

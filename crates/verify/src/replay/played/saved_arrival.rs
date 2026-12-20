@@ -242,6 +242,8 @@ fn saved_ceres_reaches_rooms_through_ordinary_production() {
     let lock = super::read_lock(&sources).unwrap();
     let mut rows = super::open_rows(&sources, &lock, "any-ceres-arrival").unwrap();
     let native = rows.record(1).unwrap();
+    let first_upload = rows.record(2).unwrap();
+    let standard_bg3 = &first_upload.vram[0x4000..0x4800];
     let imported = ordinary::Content {
         movement: movement::Content::load(&sources.rom).unwrap(),
         appearance: appearance::Content::load(&sources.rom).unwrap(),
@@ -254,7 +256,7 @@ fn saved_ceres_reaches_rooms_through_ordinary_production() {
     let rules = Arc::new(borrowed.played.rules().clone());
     let battery = ::save_files::BatteryImage::new(native.sram.to_vec()).unwrap();
     let (slot, original) = exercise(
-        (&native, &borrowed),
+        (&native, &borrowed, standard_bg3),
         (&content, &rules),
         &opening_scenes.content,
         (&battery, LanguageChoice::Change),
@@ -285,7 +287,7 @@ fn saved_ceres_reaches_rooms_through_ordinary_production() {
         .unwrap();
     let saved = writer.image(&content.cartridge_format);
     let (_, loaded) = exercise(
-        (&native, &borrowed),
+        (&native, &borrowed, standard_bg3),
         (&content, &rules),
         &opening_scenes.content,
         (&saved, LanguageChoice::Keep),
@@ -296,7 +298,7 @@ fn saved_ceres_reaches_rooms_through_ordinary_production() {
 }
 
 fn exercise(
-    (native, borrowed): (&oracle_record::FrameRecord, &Run<'_>),
+    (native, borrowed, standard_bg3): (&oracle_record::FrameRecord, &Run<'_>, &[u16]),
     (content, rules): (&Arc<played::Content>, &Arc<played::Rules>),
     opening_scenes: &scenes::intro::IntroContent,
     (battery, language): (&::save_files::BatteryImage, LanguageChoice),
@@ -320,7 +322,7 @@ fn exercise(
     };
     opening(&mut production, language, first_cut);
     let saved = selected(&production, content, (battery, language));
-    let restored = first_room(&mut production, first_cut, &saved);
+    let restored = first_room(&mut production, first_cut, &saved, standard_bg3);
     continue_in_rooms((&mut production, restored), owners, content, &saved);
     (saved.slot, saved.original)
 }
@@ -453,6 +455,7 @@ fn first_room(
     production: &mut Production,
     first_cut: FirstCut<'_>,
     saved: &Selected,
+    standard_bg3: &[u16],
 ) -> Production {
     let content = first_cut.content;
     let mut restored = production
@@ -497,7 +500,12 @@ fn first_room(
     assert_eq!(start.station.destination, types::NamedStart::StationStart);
     assert_eq!(start.station.station, types::StationId(0));
     assert_eq!(start.room.room.cartridge_work, None);
-    check_first_room(production, content, saved, before_clock.finished_frames);
+    check_first_room(
+        production,
+        saved,
+        before_clock.finished_frames,
+        standard_bg3,
+    );
     assert!(
         production.advance(cut.into()).is_err(),
         "saved entry consumed once"
@@ -511,9 +519,9 @@ fn first_room(
 
 fn check_first_room(
     production: &Production,
-    content: &played::Content,
     saved: &Selected,
     before_finished: u16,
+    standard_bg3: &[u16],
 ) {
     let expected = &saved.expected;
     assert_eq!(
@@ -551,8 +559,7 @@ fn check_first_room(
     let video = production.state().video.as_ref().unwrap().image();
     assert_eq!(video.memory.vram[0x7fff], 0xbeef, "saved inherited VRAM");
     assert!(
-        video.memory.vram[0x4000..0x4800]
-            == content.graphics.as_ref().unwrap().standard.background[..0x800],
+        &video.memory.vram[0x4000..0x4800] == standard_bg3,
         "saved first standard graphics"
     );
     assert_eq!(

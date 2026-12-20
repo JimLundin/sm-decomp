@@ -95,14 +95,21 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         Origin::Suspended | Origin::SuspendedStanding
     ));
     let (state, mut video, cartridge, clock) = seed::read(&previous, rom.lorom(), &format, entry)?;
-    let locked_look = if body && entry == Entry::Ordinary {
-        Some(standing::LockedLook::read(&previous, &places.samus_clips)?)
-    } else {
-        None
-    };
+    let locked_look = (body && entry == Entry::Ordinary)
+        .then(|| standing::LockedLook::read(&previous, &places.samus_clips))
+        .transpose()?;
     let art = if body {
-        standing::prepare_art(&previous, &mut video, rom.lorom(), entry)?;
-        Some(assets.standing_samus)
+        standing::prepare_art(
+            &previous,
+            &mut video,
+            rom.lorom(),
+            entry,
+            &places.samus_standing_sources,
+        )?;
+        Some(game::content::StandingArt {
+            art: assets.standing_samus,
+            observed_source: places.samus_standing_sources.clone(),
+        })
     } else {
         None
     };
@@ -166,7 +173,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         inputs: InputReader::Blackout(CutTape::new(first, inputs)),
         expected: ExpectedReader::RecordedCuts(CutTape::new(first, expected)),
         actual: if body {
-            ActualReader::StandingBody
+            ActualReader::StandingBody(places.samus_standing_sources.into())
         } else {
             ActualReader::Blackout(entry)
         },

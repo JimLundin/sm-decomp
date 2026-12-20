@@ -34,6 +34,63 @@ pub(crate) fn admit_enemy_staging(wram: &[u8]) -> Option<EnemyStaging> {
     Some(EnemyStaging::Cleared)
 }
 
+#[cfg(test)]
+pub(super) fn rom_words_match(bytes: &[u8], words: &[u16]) -> bool {
+    words
+        .iter()
+        .copied()
+        .flat_map(u16::to_le_bytes)
+        .eq(bytes.iter().copied())
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn arrival_sprite_strips_match_rom_and_native_publication() -> Result<(), Outcome> {
+    use super::{Run, Stop, appearance, movement, ordinary, seed_controller};
+    use import::rom::RomAddress;
+
+    let sources = sources();
+    let rom = Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
+    let rom = rom.lorom();
+    let word = rom.read(RomAddress::new(0x90, 0xc3b1), 2).unwrap();
+    let beam = u16::from_le_bytes(word.try_into().unwrap());
+    let beam = rom.read(RomAddress::new(0x9a, beam), 0x100).unwrap();
+    let overlay = rom.read(RomAddress::new(0xb0, 0xc400), 0x400).unwrap();
+    let lock = read_lock(&sources)?;
+    let mut rows = open_rows(&sources, &lock, "any-ceres-arrival")?;
+    let seed = rows.record(0)?;
+    let content = ordinary::Content {
+        movement: movement::Content::load(&sources.rom)?,
+        appearance: appearance::Content::load(&sources.rom)?,
+    };
+    let witnesses = crate::replay::played::witnesses::indexed()?;
+    let mut run = Run::from_record(&seed, &content, &witnesses)?;
+    let mut prior = seed;
+    for (first, cut, range, rom) in [
+        (1, 86, 0x6300..0x6380, beam),
+        (87, 191, 0x7000..0x7200, overlay),
+    ] {
+        let controller = seed_controller(&prior)?;
+        assert_eq!(
+            run.through(&mut rows, Playback::new(prior, controller, first..=cut))?,
+            (cut.saturating_sub(first).saturating_add(1), Stop::End)
+        );
+        prior = rows.record(cut)?;
+        assert!(
+            rom_words_match(rom, &prior.vram[range.clone()]),
+            "native strip at {cut}"
+        );
+        let actual = &run.view()?.video.video.memory.vram[range];
+        assert!(rom_words_match(rom, actual), "published strip at {cut}");
+    }
+    let controller = seed_controller(&prior)?;
+    assert_eq!(
+        run.through(&mut rows, Playback::new(prior, controller, 192..=222))?,
+        (31, Stop::End)
+    );
+    Ok(())
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn shaft_overlay_placement_publishes_its_complete_strip() {
@@ -58,6 +115,14 @@ fn shaft_overlay_placement_publishes_its_complete_strip() {
     assert_eq!(ShaftOverlay::publish(&mut video, art), Some(()));
     let matches = video.memory.vram[strip.clone()] == placed.vram[strip.clone()];
     assert!(matches, "published strip");
+    let source = rom
+        .lorom()
+        .read(import::rom::RomAddress::new(0xb0, 0xc400), 0x400)
+        .unwrap();
+    assert!(
+        rom_words_match(source, &video.memory.vram[strip.clone()]),
+        "ROM strip"
+    );
     let matches = video.memory.vram[..strip.start] == before.memory.vram[..strip.start];
     assert!(matches, "prefix retained");
     let matches = video.memory.vram[strip.end..] == before.memory.vram[strip.end..];
@@ -686,11 +751,11 @@ fn arrival_object_upload_reads_through_the_source_wrap() {
     let mut video = RoomVideo::default();
     video.video.memory.vram.fill(0x1234);
     assert_eq!(video.standard_graphics(graphics, accepted), Some(()));
-    let length = usize::from(video.standard_objects().unwrap().length);
-    let mut source = graphics.sprites.clone();
-    let wrapped = length.checked_sub(source.len()).unwrap();
-    source.extend_from_slice(interrupted.wram.get(..wrapped).unwrap());
-    assert_eq!(video.finish_standard_objects(&source), Some(()));
+    let mapped_ram = interrupted.wram.get(..0x1200).unwrap();
+    assert_eq!(
+        video.finish_standard_objects(&graphics.sprites, mapped_ram),
+        Some(())
+    );
     let transfer = video.standard_objects().unwrap();
     assert_eq!((transfer.accepted, transfer.committed), (0x4000, 0x4000));
     assert!(transfer.pending.is_none() && transfer.selected.is_none());
@@ -1076,11 +1141,8 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
     let rom = Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
     let first_locked = 444;
     let final_overrun = 518;
-    let vents = &crate::replay::cartridge::from_rom(&rom)
-        .unwrap()
-        .looks
-        .shaft_vents
-        .figures;
+    let (assets, places) = crate::replay::cartridge::with_places(&rom)?;
+    let vents = &assets.looks.shaft_vents.figures;
     let mut retained = 24;
     for cut in 1..=final_overrun {
         let current = rows.record(cut)?;
@@ -1100,6 +1162,7 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
                 &current,
                 rom.lorom(),
                 local,
+                &places.samus_standing_sources,
             )?;
             super::steam::mounted_picture::compare_live_written(
                 (&previous, &current),

@@ -95,7 +95,8 @@ pub fn encode(
                     .standing
                     .as_ref()
                     .ok_or(Fault::StandingPicture(blackout::Fault::StandingArt))?;
-                blackout::body::prepare(batch, standing, body).map_err(Fault::StandingPicture)?;
+                blackout::body::prepare(batch, standing, &body.art)
+                    .map_err(Fault::StandingPicture)?;
             }
             ShaftSprite::Body(body) => batch.append_body(&body).map_err(Fault::Sprites)?,
             ShaftSprite::Vent(request) => batch

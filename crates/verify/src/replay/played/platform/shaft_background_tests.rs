@@ -39,6 +39,10 @@ fn shaft_background_carries_across_native_fetch_cuts() {
         .ceres
         .graphics
         .shaft_effects;
+    let source = rom
+        .lorom()
+        .read(import::rom::RomAddress::new(0x8a, 0xb279), 0x840)
+        .unwrap();
     let mut video = game::state::video::Video::default();
     let origin = rows.record(221).unwrap();
     video.memory.vram = origin.vram.to_vec();
@@ -56,6 +60,15 @@ fn shaft_background_carries_across_native_fetch_cuts() {
                 .unwrap();
         }
         compare_shaft_background(trace, (background, &video), &current, cut).unwrap();
+        if before != background
+            && background == game::production::played::ShaftBackground::EffectsTransferred
+        {
+            let words = &video.memory.vram[0x5be0..0x6000];
+            assert!(
+                super::super::room_video::rom_words_match(source, words),
+                "ROM effects at {cut}"
+            );
+        }
         if (225..=227).contains(&cut) {
             assert_eq!(
                 video.memory.vram.get(0x4800..0x5000),

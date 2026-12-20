@@ -1,13 +1,8 @@
-use crate::dma::BusAddress;
+use super::art::Tile;
 
-pub const STRIP_WORDS: usize = 32;
+pub const STRIP_TILES: usize = 2;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
-pub struct Strip {
-    pub source: BusAddress,
-    pub words: [u16; STRIP_WORDS],
-}
-
+pub type Strip = [Tile; STRIP_TILES];
 pub type Strips = [Strip; 2];
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]

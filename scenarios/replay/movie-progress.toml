@@ -717,6 +717,11 @@ issues = [1153]
 
 [[admitted]]
 kind = "seed-held"
+item = "carried video including the affine graphics"
+issues = [1153]
+
+[[admitted]]
+kind = "seed-held"
 item = "elevator blackout, completed save, Health, destination, caption, shaft room, explored maps, RNG and video memory"
 issues = [1153]
 

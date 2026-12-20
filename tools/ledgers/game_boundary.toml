@@ -11,7 +11,7 @@ decisions = 3
 decisions = 0
 
 ["crates/game/src/production/blackout.rs"]
-decisions = 55
+decisions = 53
 
 ["crates/game/src/production/blackout/body.rs"]
 decisions = 2
@@ -65,7 +65,7 @@ decisions = 4
 decisions = 3
 
 ["crates/game/src/production/played/departure.rs"]
-decisions = 17
+decisions = 14
 
 ["crates/game/src/production/played/departure/display.rs"]
 decisions = 1
@@ -140,7 +140,7 @@ decisions = 10
 decisions = 4
 
 ["crates/game/src/production/played/ridley_ribs.rs"]
-decisions = 3
+decisions = 0
 
 ["crates/game/src/production/played/room_bg1.rs"]
 decisions = 10
@@ -149,7 +149,7 @@ decisions = 10
 decisions = 1
 
 ["crates/game/src/production/played/room_video.rs"]
-decisions = 14
+decisions = 13
 
 ["crates/game/src/production/played/samus.rs"]
 decisions = 5

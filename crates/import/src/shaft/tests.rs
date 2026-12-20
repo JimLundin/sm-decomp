@@ -9,7 +9,7 @@ fn station_assets_preserve_order_and_signed_coefficients() {
     let overlay_at = empty.file_offset(OVERLAY).unwrap();
     let platform_at = empty.file_offset(PLATFORM).unwrap();
     let rotation_at = empty.file_offset(ROTATION).unwrap();
-    image.truncate(overlay_at + OVERLAY_BYTES);
+    image.truncate(overlay_at + OVERLAY_TILES * Depth::Four.tile_bytes());
     image[rotation_at..rotation_at + 6].copy_from_slice(&[2, 1, 254, 255, 0, 1]);
     image[platform_at..platform_at + 8].copy_from_slice(&[1, 2, 3, 4, 8, 7, 6, 5]);
     image[overlay_at] = 0x42;
@@ -30,8 +30,11 @@ fn station_assets_preserve_order_and_signed_coefficients() {
             diagonal: 256
         }
     );
-    assert_eq!(shaft.platform, [[1, 2, 3, 4], [8, 7, 6, 5]]);
-    assert_eq!(shaft.overlay[0], 0x42);
+    assert_eq!(
+        shaft.platform,
+        [[1, 2, 3, 4], [8, 7, 6, 5]].map(|row| row.map(PlatformTile))
+    );
+    assert_eq!(shaft.overlay.0[0].0[0], [0, 1, 0, 0, 0, 0, 1, 0]);
     assert_eq!(
         import(Lorom::new(&image[..image.len() - 1])),
         Err(Refused::new(

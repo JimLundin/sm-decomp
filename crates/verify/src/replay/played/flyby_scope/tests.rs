@@ -33,7 +33,7 @@ fn flyby_restores_both_native_paths_through_the_warning_handoff() {
         .unwrap();
         assert!(history.turns_changed > 0);
         let settled = run.view().unwrap().state.clone();
-        let settled_drawing = run.drawing.retained().unwrap();
+        let settled_drawing = ridley::flyby::published(&run.view().unwrap().video.video).unwrap();
         assert_eq!(
             settled.station.actors.last_ridley().unwrap().phase,
             actors::bosses::ridley::phase::RidleyPhase::Getaway(GetawayState::WarningReady)
@@ -52,7 +52,7 @@ fn flyby_restores_both_native_paths_through_the_warning_handoff() {
                     |_, _, _| Ok(()),
                 )
                 .unwrap();
-            resumed.restore_flyby(&record).unwrap();
+            resumed = resumed.restore_room(cut).unwrap();
             resumed
                 .flyby_scope(
                     &mut rows,
@@ -68,7 +68,8 @@ fn flyby_restores_both_native_paths_through_the_warning_handoff() {
                 "{row} restored flyby state at {cut}"
             );
             assert!(
-                resumed.drawing.retained().unwrap() == settled_drawing,
+                ridley::flyby::published(&resumed.view().unwrap().video.video).unwrap()
+                    == settled_drawing,
                 "{row} restored flyby drawing at {cut}"
             );
         }
@@ -83,8 +84,7 @@ fn flyby_restores_both_native_paths_through_the_warning_handoff() {
             "{row} live flyby"
         );
         let passed = rows.record(1270).unwrap();
-        let mut restored = live.clone();
-        restored.restore_flyby(&passed).unwrap();
+        let mut restored = live.restore_room(1270).unwrap();
         let controller = seed_controller(&passed).unwrap();
         for candidate in [&mut live, &mut restored] {
             assert_eq!(
@@ -138,24 +138,108 @@ impl HeldFlyby {
     }
 }
 
-impl Run<'_> {
-    fn restore_flyby(&mut self, record: &FrameRecord) -> Result<(), Outcome> {
-        use super::super::station;
-        let wram = &record.wram;
-        let station = station::seed(
-            wram,
-            ceres_doors::seed(wram, &self.played.door_program)?,
-            self.view()?.state.station.stage,
-            &self.played,
-        )?;
-        let time = frame::seed(wram)?;
-        let shake = quake::seed(wram)?;
-        self.edit_room(|(state, _, _, clock, _)| {
-            state.station = station;
-            *clock = time;
-            state.quake = shake;
-        });
-        self.drawing = ridley::flyby::Drawing::new(self.drawing.art.clone(), record);
-        Ok(())
-    }
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn all_flyby_looks_publish_the_cartridge_tiles_into_the_live_room() {
+    let sources = super::super::tests::sources();
+    let lock = super::super::read_lock(&sources).unwrap();
+    let content = ordinary::Content {
+        movement: movement::Content::load(&sources.rom).unwrap(),
+        appearance: appearance::Content::load(&sources.rom).unwrap(),
+    };
+    let (baby, wings) = cartridge_patches(content.movement.rom.lorom());
+    let witnesses = crate::replay::played::witnesses::indexed().unwrap();
+    let mut rows = super::super::open_rows(&sources, &lock, "samus-ceres-push").unwrap();
+    let seed = rows.record(1156).unwrap();
+    let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
+    let expected_origin = run.prepare_flyby_origin(&mut rows, seed, 1157).unwrap();
+    let initial = &expected_origin.vram;
+    let mut shown_looks = [0; 2];
+    rows.replay(
+        Playback::new(
+            expected_origin.clone(),
+            seed_controller(&expected_origin).unwrap(),
+            1158..=1270,
+        ),
+        (),
+        |(), turn, _| {
+            run.flyby_scoped_turn(turn)?;
+            if turn.cut == 1270 {
+                return Ok(());
+            }
+            let finished = frame::seed(&turn.previous.wram)?.finished_frames;
+            let native_beat = |address: usize| {
+                let bytes = turn.current.wram[address..address + 2].try_into().unwrap();
+                usize::from(u16::from_le_bytes(bytes))
+            };
+            let looks = [[0, 1, 2, 1][native_beat(0x802c)], native_beat(0x802e)];
+            let live = &run.view()?.video.video.memory.vram;
+            for (((period, patches), look), seen) in [4, 8]
+                .into_iter()
+                .zip([&baby, &wings])
+                .zip(looks)
+                .zip(&mut shown_looks)
+            {
+                if finished.is_multiple_of(period) {
+                    *seen |= 1 << look;
+                    for &(start, tiles) in &patches[look] {
+                        let span = start..start + tiles.len();
+                        assert!(
+                            live[span.clone()]
+                                .iter()
+                                .zip(&initial[span])
+                                .zip(tiles)
+                                .all(|((&word, &entry), &tile)| word
+                                    == ((entry & 0xff00) | u16::from(tile))),
+                            "cartridge tile patch and retained upper lane at cut {}",
+                            turn.cut
+                        );
+                    }
+                }
+            }
+            Ok(())
+        },
+    )
+    .unwrap();
+    assert_eq!(shown_looks, [0b111, 0b11]);
+}
+
+type Patches<'a> = Vec<Vec<(usize, &'a [u8])>>;
+
+fn cartridge_patches(rom: import::rom::Lorom<'_>) -> (Patches<'_>, Patches<'_>) {
+    use import::rom::RomAddress;
+
+    let looks = |table: u16, looks: u16, patches: u16| {
+        let native_word = |offset| {
+            u16::from_le_bytes(
+                rom.read(RomAddress::new(0xa6, offset), 2)
+                    .unwrap()
+                    .try_into()
+                    .unwrap(),
+            )
+        };
+        (0..looks)
+            .map(|look| {
+                let address = native_word(table.wrapping_add(look.wrapping_mul(2)));
+                (0..patches)
+                    .map(|patch| {
+                        let row = rom
+                            .read(
+                                RomAddress::new(0xa6, address.wrapping_add(patch.wrapping_mul(9))),
+                                9,
+                            )
+                            .unwrap();
+                        let [kind, low, high, bank, len_lo, len_hi, cell_lo, cell_hi, end]: [u8;
+                            9] = row.try_into().unwrap();
+                        assert_eq!((kind, end), (0x80, 0));
+                        let source = RomAddress::new(bank, u16::from_le_bytes([low, high]));
+                        let bytes = usize::from(u16::from_le_bytes([len_lo, len_hi]));
+                        let cell = usize::from(u16::from_le_bytes([cell_lo, cell_hi]));
+                        (cell, rom.read(source, bytes).unwrap())
+                    })
+                    .collect()
+            })
+            .collect()
+    };
+    (looks(0xacda, 3, 2), looks(0xad45, 2, 6))
 }

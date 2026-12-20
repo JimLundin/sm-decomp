@@ -1,19 +1,18 @@
 pub mod vent;
 
+use crate::art::Depth;
 use crate::frames::FrameList;
 use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, RomAddress};
 use actors::shaft::look::{AlternatingLook, FigureId};
 use actors::shaft::overlay::OverlayProgram;
 use actors::shaft::pad::PadProgram;
-use data::assets::shaft::{OVERLAY_BYTES, ROTATION_SAMPLES, RotationSample, Shaft};
+use data::assets::shaft::{PlatformTile, ROTATION_SAMPLES, RotationSample, Shaft};
 use data::spritemap::SpriteFigure;
 
 const OVERLAY_RADIUS: RomAddress = RomAddress::new(0xa0, 0xe247);
-const OVERLAY: RomAddress = RomAddress::new(
-    data::assets::shaft::OVERLAY_SOURCE.bank,
-    data::assets::shaft::OVERLAY_SOURCE.offset,
-);
+const OVERLAY: RomAddress = RomAddress::new(0xb0, 0xc400);
+const OVERLAY_TILES: usize = 32;
 const DOOR_BANK: u8 = 0xa6;
 const OVERLAY_LIST: u16 = 0xf610;
 const OVERLAY_FIGURES: [(FigureId, u16, usize); 2] = [
@@ -32,9 +31,12 @@ const ROTATION: RomAddress = RomAddress::new(0x89, 0xad5f);
 
 pub fn import(rom: Lorom<'_>) -> Result<Shaft, Refused> {
     let read = Reader::new(rom, "shaft overlay strip");
-    let overlay = read.array::<OVERLAY_BYTES>(OVERLAY)?;
-    let bytes: [u8; 8] = read.record("shaft platform looks").array(PLATFORM)?;
-    let (platform, _) = bytes.as_chunks::<4>();
+    let overlay = read.sheet(OVERLAY, Depth::Four, OVERLAY_TILES)?;
+    let platform = read.record("shaft platform looks");
+    let looks = [PLATFORM, platform.advance(PLATFORM, 4)?];
+    let [first, second] =
+        looks.map(|source| platform.array::<4>(source).map(|row| row.map(PlatformTile)));
+    let platform = [first?, second?];
 
     let mut rotation = [RotationSample::default(); ROTATION_SAMPLES];
     let (samples, _) = read
@@ -64,7 +66,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Shaft, Refused> {
         overlay,
         overlays: overlays(rom)?,
         overlay_radius: read.record("shaft overlay radius").word(OVERLAY_RADIUS)?,
-        platform: platform.try_into().map_err(|_| read.refused(Why::Layout))?,
+        platform,
         rotation,
     })
 }

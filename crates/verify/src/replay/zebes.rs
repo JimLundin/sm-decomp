@@ -5,7 +5,7 @@ use game::production::played::zebes::{Colours, Flow, Output, SceneSeed, State};
 use game::production::{Production, ProductionFault, ProductionOutputs, Unsupported};
 use game::production::{SceneContent, SceneFrame};
 
-use game::state::video::Oam;
+use game::state::video::{NmiBatch, Oam, VideoMemory};
 use oracle_record::FrameRecord;
 use render::light::{FadeCount, ScreenLight};
 use scenes::zebes::content::{StarField, SubtitleChoice};
@@ -122,10 +122,28 @@ pub(crate) fn seed_state(
         .ok_or_else(|| data_failure(Some(seed.index), "flight seed energy capacity"))?;
     let mut progress = session::progress::Progress::default();
     progress.inventory.supplies.energy_capacity = capacity;
+    let display = crate::ppu::registers(&seed.ppu);
+    let cgram = flight.colours.cgram();
+    let video = game::exact::encode::dma::seeded(
+        VideoMemory {
+            vram: seed.vram.to_vec(),
+            oam,
+            cgram,
+        },
+        display,
+        seed.ppu.dma.map(super::landing_site::channel),
+        NmiBatch {
+            registers: display,
+            cgram,
+            oam,
+            ..NmiBatch::default()
+        },
+    );
     let world = game::State {
         mode: Some(game::ModeState::Escape(Box::new(Escape::Zebes(Box::new(
             flight,
         ))))),
+        video: Some(Box::new(video).into()),
         frame_clock: Some(crate::replay::played::frame::seed(&seed.wram)?),
         progress: Some(progress),
         ..game::State::default()
@@ -321,11 +339,15 @@ pub(crate) fn actual(
         });
         fields.push(packed(field, at.into_iter().flatten()));
     }
-    fields.extend(actual_outputs(state, output));
+    fields.extend(actual_outputs(production, state, output)?);
     Ok(fields)
 }
 
-fn actual_outputs(state: &State, output: &Output) -> Vec<Observation> {
+fn actual_outputs(
+    production: &Production,
+    state: &State,
+    output: &Output,
+) -> Result<Vec<Observation>, Outcome> {
     let mut fields = Vec::new();
     let request = match (
         output.scene.requests.colour_effect,
@@ -338,14 +360,11 @@ fn actual_outputs(state: &State, output: &Output) -> Vec<Observation> {
         (None, false) => 0,
     };
     fields.push(quantity("request", request));
-    if let Some(pages) = &output.pages {
-        fields.push(bytes("pages.ship", pages.ship_map.clone()));
-        fields.push(bytes(
-            "pages.ship-tiles",
-            pages.inherited_ship_tiles.clone(),
-        ));
-        fields.push(packed("pages.flat", pages.flat_map.iter().copied()));
-        fields.push(packed("pages.tiles", pages.zebes_tiles.iter().copied()));
+    if output.scene.requests.pages.is_some() {
+        let video = production
+            .video()
+            .ok_or_else(|| data_failure(None, "flight published video"))?;
+        fields.extend(page_observations(&video.memory.vram)?);
         fields.push(packed(
             "palette.setup",
             state.colours.palette.0.iter().map(|colour| colour.bits()),
@@ -366,7 +385,7 @@ fn actual_outputs(state: &State, output: &Output) -> Vec<Observation> {
             &state.oam.high,
         ),
     ));
-    fields
+    Ok(fields)
 }
 
 pub(crate) const fn flow_word(flow: Flow) -> u16 {
@@ -590,28 +609,8 @@ fn expected_outputs(
     };
     let mut outputs = Vec::from([quantity("request", request)]);
     if setup {
-        outputs.extend([
-            bytes(
-                "pages.ship",
-                vram(current, 0..0x300)?
-                    .iter()
-                    .map(|word| word.to_le_bytes().first().copied().unwrap_or_default())
-                    .collect(),
-            ),
-            bytes(
-                "pages.ship-tiles",
-                vram(current, 0..0x4000)?
-                    .iter()
-                    .map(|word| word.to_le_bytes().last().copied().unwrap_or_default())
-                    .collect(),
-            ),
-            packed("pages.flat", vram(current, 0x5c00..0x6000)?.iter().copied()),
-            packed(
-                "pages.tiles",
-                vram(current, 0x6000..0x8000)?.iter().copied(),
-            ),
-            packed("palette.setup", previous.cgram.iter().copied()),
-        ]);
+        outputs.extend(page_observations(&current.vram)?);
+        outputs.push(packed("palette.setup", previous.cgram.iter().copied()));
     }
     if !matches!(turn, FlightTurn::Held) {
         let low = current
@@ -644,11 +643,29 @@ fn words_at<const N: usize>(record: &FrameRecord, at: [usize; N]) -> Result<Vec<
     at.into_iter().map(|index| word(record, index)).collect()
 }
 
-fn vram(record: &FrameRecord, range: core::ops::Range<usize>) -> Result<&[u16], Outcome> {
-    record
-        .vram
-        .get(range)
-        .ok_or_else(|| data_failure(Some(record.index), "flight recorded drawing pages"))
+fn page_observations(vram: &[u16]) -> Result<[Observation; 4], Outcome> {
+    let read = |range| {
+        vram.get(range)
+            .ok_or_else(|| data_failure(None, "flight drawing pages"))
+    };
+    Ok([
+        bytes(
+            "pages.ship",
+            read(0..0x300)?
+                .iter()
+                .map(|&word| word.to_le_bytes()[0])
+                .collect(),
+        ),
+        bytes(
+            "pages.ship-tiles",
+            read(0..0x4000)?
+                .iter()
+                .map(|&word| word.to_le_bytes()[1])
+                .collect(),
+        ),
+        packed("pages.flat", read(0x5c00..0x6000)?.iter().copied()),
+        packed("pages.tiles", read(0x6000..0x8000)?.iter().copied()),
+    ])
 }
 
 pub(crate) fn play_cut(

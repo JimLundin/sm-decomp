@@ -4,22 +4,23 @@ pub mod dust;
 mod elevator;
 pub mod rom_tables;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use self::rom_tables::POSE_COUNT;
+use crate::art::{Depth, sheet};
 use crate::reader::{Refused, Why};
 use crate::rom::Lorom;
 use crate::samus::rom_tables::records::animation::{AnimationDelays, AnimationFrame};
 use crate::samus::rom_tables::records::spritemap::{Half, PositionOffsets, SamusSpritemaps};
 use crate::samus::rom_tables::records::tiles::{SamusTiles, TileDefinition};
 use crate::samus::rom_tables::records::{MovementType, PoseDefinition, Poses};
-use data::assets::samus::body::{Body, Standing};
+use data::assets::samus::body::{Body, Standing, StandingStripId};
 use data::assets::samus::map;
 use data::assets::samus::{
-    Chest, ChestLayer, Frame, FrameTiles, PoseArt, SamusAssets, SpriteId, SpriteSheet, TileUpload,
-    TilesId, Unkeyed,
+    Chest, ChestLayer, Frame, FrameTiles, PoseArt, SamusAssets, SpriteId, SpriteSheet, TileStrip,
+    TileUpload, TilesId, Unkeyed,
 };
-use data::dma::Graphics;
+use data::dma::{Graphics, RomWords};
 use data::pose::PoseId;
 use data::spritemap::{SpriteAttributes, Spritemap};
 
@@ -46,18 +47,31 @@ pub fn import(rom: Lorom<'_>) -> Result<SamusAssets, Refused> {
     from_tables(&read_tables(rom)?)
 }
 
+pub type StandingStripSources = BTreeMap<StandingStripId, RomWords>;
+
+pub(super) struct ImportedArt {
+    pub body: Body,
+    pub standing: Standing,
+    pub clips: clips::Clips,
+    pub standing_sources: StandingStripSources,
+}
+
 pub(super) fn art_from_tables(
     tables: &Tables,
     paces: &rom_tables::records::animation::RunPaces,
-) -> Result<(Body, Standing, clips::Clips), Refused> {
+) -> Result<ImportedArt, Refused> {
     let raw = from_tables(tables)?;
-    let standing = elevator::from_tables(tables, &raw)?;
+    let (standing, standing_sources) = elevator::from_tables(tables, &raw)?;
     let (clips, positions) = clips::project(tables, paces, &raw)?;
-    let body = Body {
-        clips: clips.into(),
-        uploads: raw.sheet.uploads.into(),
-    };
-    Ok((body, standing, positions))
+    Ok(ImportedArt {
+        body: Body {
+            clips: clips.into(),
+            uploads: raw.sheet.uploads.into(),
+        },
+        standing,
+        clips: positions,
+        standing_sources,
+    })
 }
 
 pub fn read_tables(rom: Lorom<'_>) -> Result<Tables, Refused> {
@@ -93,7 +107,7 @@ pub fn from_tables(tables: &Tables) -> Result<SamusAssets, Refused> {
         .enumerate()
         .map(|(index, definition)| {
             upload(&tables.graphics, *definition)
-                .ok_or_else(|| Refused::new(&format!("Samus tile upload {index}"), Why::Outside))
+                .map_err(|why| Refused::new(&format!("Samus tile upload {index}"), why))
         })
         .collect::<Result<_, _>>()?;
     let clips = map::MAP
@@ -149,21 +163,22 @@ impl Pools {
     }
 }
 
-fn upload(graphics: &Graphics, definition: TileDefinition) -> Option<TileUpload> {
+fn upload(graphics: &Graphics, definition: TileDefinition) -> Result<TileUpload, Why> {
+    let strip = |source, count| {
+        let bytes = graphics.bytes(source, count).ok_or(Why::Outside)?;
+        sheet(bytes, Depth::Four)
+            .and_then(TileStrip::new)
+            .ok_or(Why::Layout)
+    };
     let first = match definition.first {
         0 => 0x1_0000,
         size => usize::from(size),
     };
-    let second = usize::from(definition.second);
-    Some(TileUpload {
-        source: definition.source.into(),
-        first: graphics.bytes(definition.source, first)?.to_vec(),
-        second: if second == 0 {
-            Vec::new()
-        } else {
-            graphics.bytes(definition.second_source(), second)?.to_vec()
-        },
-    })
+    let first = strip(definition.source, first)?;
+    let second = (definition.second != 0)
+        .then(|| strip(definition.second_source(), usize::from(definition.second)))
+        .transpose()?;
+    Ok(TileUpload { first, second })
 }
 
 fn frames(tables: &Tables, id: PoseId, pools: &mut Pools) -> Result<Vec<Frame>, Refused> {

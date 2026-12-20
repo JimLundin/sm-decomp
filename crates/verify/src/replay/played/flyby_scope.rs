@@ -24,7 +24,8 @@ impl Run<'_> {
             .filter(|&cut| cut >= start)
             .ok_or_else(|| data_failure(Some(start), "flyby origin"))?;
         let previous = self.prepare_flyby_origin(rows, previous, ready)?;
-        let mut held = self.drawing.origin(self.view()?.state)?;
+        let view = self.view()?;
+        let mut held = ridley::flyby::origin(view.state, &view.video.video)?;
         held.extend(ceres_doors::actual(
             &self.view()?.state.station,
             &self.played.door_program,
@@ -143,7 +144,7 @@ impl Run<'_> {
         expected.extend(frame::expected(&current.wram)?);
 
         let live = super::room(&self.production)?;
-        let mut actual = self.drawing.actual(live.state, effects.picture)?;
+        let mut actual = ridley::flyby::actual(live.state, &live.video.video, effects.picture)?;
         actual.extend(ridley::actual(&live.state.station, &self.played.ridley));
         actual.extend(ceres_doors::actual(
             &live.state.station,

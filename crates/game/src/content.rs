@@ -1,12 +1,32 @@
 use crate::production::played::{Content, arrival, shaft, warning};
 use crate::production::{AppearanceContent, MovementContent, ridley};
+use data::assets::samus::body::{Standing, StandingStripId};
+use data::dma::{GraphicsRef, RomWords};
 use hud::{HerMap, HudPictures};
 use rooms::doors::ColourGroup;
+use std::collections::BTreeMap;
+use std::sync::Arc;
 use types::options::Language;
 
 pub mod loader;
 
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct SamusUploads {
+    pub art: Arc<[data::assets::samus::TileUpload]>,
+    // LEGACY: Only the exact DMA cursor depends on the observed first source for each upload.
+    pub observed_source: Arc<[GraphicsRef]>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct StandingArt {
+    pub art: Standing,
+    // LEGACY: Remove these receipts when channel 1's terminal source is no longer compared.
+    pub observed_source: BTreeMap<StandingStripId, RomWords>,
+}
+
 pub struct RoomIntake {
+    pub samus_sources: Arc<[GraphicsRef]>,
+    pub standing_sources: BTreeMap<StandingStripId, RomWords>,
     pub movement: MovementContent,
     pub colour_groups: [ColourGroup; render::PALETTE_SLOTS],
     pub hud: HudPictures,
@@ -56,7 +76,10 @@ impl Content {
         Ok(Self {
             cartridge_format: crate::exact::save_files::Format(assets.save.clone()),
             clock_figures: looks.clock.clone(),
-            standing: Some(assets.standing_samus.clone()),
+            standing: Some(StandingArt {
+                art: assets.standing_samus.clone(),
+                observed_source: intake.standing_sources,
+            }),
             graphics: Some(ceres.graphics.clone()),
             shaft_track: Some(shaft::track(shaft)),
             wall_jump_dust_art: Some(ceres.wall_jump_dust),
@@ -71,7 +94,10 @@ impl Content {
             ),
             movement: intake.movement,
             appearance: AppearanceContent::from_cartridge(assets),
-            samus_uploads: Some(assets.samus_body.uploads.clone()),
+            samus_uploads: Some(SamusUploads {
+                art: assets.samus_body.uploads.clone(),
+                observed_source: intake.samus_sources,
+            }),
             ridley_picture: Some(looks.ridley.ordinary.clone()),
             colour_groups: intake.colour_groups,
             loader: loader::loader_content(
@@ -98,6 +124,7 @@ impl Content {
                     .ok_or(ImportFault::Start)?,
             ),
             ridley,
+            ridley_flyby_art: Some(ceres.flyby.art.clone()),
             ridley_ribs_art: Some(looks.ridley_ribs.clone()),
             warning,
         })

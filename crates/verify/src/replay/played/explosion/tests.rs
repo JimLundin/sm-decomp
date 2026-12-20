@@ -1,3 +1,5 @@
+mod pages;
+
 use crate::replay::played::rows::Playback;
 
 #[test]
@@ -40,8 +42,15 @@ fn shaft_bg2_scroll_reaches_the_station_and_flight() {
     shaft_video.committed.scroll[1] = video.committed.scroll[1];
     shaft_video.batch.registers.scroll[1] = video.batch.registers.scroll[1];
     let mut movie = open_rows(&sources, &lock, "any-power-on").unwrap();
+    let cartridge = crate::replay::cartridge::open(&sources.rom).unwrap();
+    let object_rom = super::object_rom(cartridge.lorom()).unwrap();
     assert_eq!(
-        super::through_shaft((shaft, assets), &mut movie, (prepared, 13_312..=15_196)).unwrap(),
+        super::through_shaft(
+            (shaft, assets),
+            (&mut movie, object_rom),
+            (prepared, 13_312..=15_196),
+        )
+        .unwrap(),
         (1885, Stop::End)
     );
     let mut flight = open_rows(&sources, &lock, "chain-any-0011-DF45").unwrap();
@@ -61,8 +70,13 @@ fn owned_shaft_uses_the_existing_movie_coordinates() {
     );
     let previous = rows.record(13_311).unwrap();
     let (shaft, assets) = super::shaft::seed(&sources.rom, &previous).unwrap();
-    let (held, stop) =
-        super::through_shaft((shaft, assets), &mut rows, (previous, 13_312..=15_197)).unwrap();
+    let rom = crate::replay::cartridge::open(&sources.rom).unwrap();
+    let (held, stop) = super::through_shaft(
+        (shaft, assets),
+        (&mut rows, super::object_rom(rom.lorom()).unwrap()),
+        (previous, 13_312..=15_197),
+    )
+    .unwrap();
     assert_eq!(held, 1885);
     assert!(matches!(
         stop,
