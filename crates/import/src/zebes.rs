@@ -192,7 +192,6 @@ fn effect(
     let start = cursor.offset;
     let mut rows = Vec::with_capacity(count.saturating_add(1));
     for _ in 0..count {
-        // The high bit distinguishes an instruction from a hold in these lists.
         let duration = Frames::new(read.word(cursor)?)
             .filter(|frames| frames.get() < 0x8000)
             .ok_or_else(|| read.refused(Why::Range))?;

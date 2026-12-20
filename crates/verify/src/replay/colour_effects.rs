@@ -94,7 +94,6 @@ fn places_of(
     Ok(ColourEffectsState { places })
 }
 
-/// Read the observed sample count independently of the engine's cursor.
 enum Recorded {
     Free,
     Running {

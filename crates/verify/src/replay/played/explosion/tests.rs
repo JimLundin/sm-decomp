@@ -295,7 +295,6 @@ fn navigation_light_progress_and_look_are_checked_at_both_checkpoint_boundaries(
             AdmissionFault::Zebes(zebes::Fault::ColourEffect(InvalidPlace(1))),
         ),
     ] {
-        // Construct the last legal show, then overrun its hold by one.
         let running = |cursor| {
             render::colour_effects::Place::Running(render::colour_effects::RunningEffect {
                 effect: navigation,
