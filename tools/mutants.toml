@@ -535,7 +535,7 @@ case = "chain-any-0003-DFD7/0-2541"
 name = "played-pad-carry-dropped"
 rule = "boss-ceres-ridley/PadCarries"
 responsibility = "played"
-file = "crates/game/src/production/shaft.rs"
+file = "crates/game/src/production/played/shaft.rs"
 before = "samus.position.y = step.her_y;"
 after = "drop(step.her_y);"
 case = "chain-any-0001-DF45/0-41"
@@ -620,8 +620,14 @@ case = "chain-any-0006-E0B5/0-620"
 name = "played-tail-not-compared"
 responsibility = "played"
 file = "crates/verify/src/replay/played/ridley.rs"
-before = "let tail = ridley::modelled_tail_segments(ridley);"
-after = "let tail = vec![None; 7];"
+before = "ridley::actual(station.actors.last_ridley(), content)"
+after = """let mut fields = ridley::actual(station.actors.last_ridley(), content);
+    for field in &mut fields {
+        if field.field == "ridley.tail.0" {
+            *field = Observation::quantity("ridley.tail.0", -1);
+        }
+    }
+    fields"""
 case = "chain-any-0006-E0B5/0-620"
 
 [[fault]]
@@ -630,7 +636,7 @@ rule = "boss-ceres-ridley/SlamShut"
 responsibility = "played"
 file = "crates/verify/src/replay/played.rs"
 before = "ceres: actors.population_rules(),"
-after = "ceres: actors::population::rules::Rules { slam: actors::door::phase::Wait::new(3).unwrap_or(actors.population_rules().slam), ..actors.population_rules() },"
+after = "ceres: actors::population::rules::Rules { slam: types::program::Frames::new(3), ..actors.population_rules() },"
 case = "chain-any-0005-E06B/0-320"
 
 [[fault]]
@@ -1016,6 +1022,7 @@ before = '''        let view = exports.scene.camera;
             &mut frame::PassageReceivers {
                 state: self,
                 passing,
+                pad_program: &content.pad_program,
                 held: JumpButton::of(inputs.held),
                 rules,
             },
@@ -1033,6 +1040,7 @@ after = '''        let intended_position = exports.scene.her;
             &mut frame::PassageReceivers {
                 state: self,
                 passing,
+                pad_program: &content.pad_program,
                 held: JumpButton::of(inputs.held),
                 rules,
             },
@@ -3112,3 +3120,74 @@ after = '''        let mut report = report;
         }
         let mut effects = EventEffects::default();'''
 case = "explosion/dark-light-and-draws"
+
+[[fault]]
+name = "ridley-roar-opening-delayed"
+rule = "boss-ceres-ridley/Roars"
+responsibility = "played"
+file = "crates/game/src/production/ridley.rs"
+before = "pictures: pictures.pictures.clone(),"
+after = '''pictures: {
+            use actors::bosses::ridley::picture_program::{PictureHold, PictureProgramKind, RidleyPictures};
+            let mut roar = pictures.pictures.program(PictureProgramKind::Roar).rows().clone();
+            if let Some(types::program::Step::Show { hold: PictureHold::Timed(frames), .. }) = roar.0.first_mut() {
+                *frames = types::program::Frames::new(frames.get().saturating_add(1)).ok_or(ColourFault)?;
+            }
+            let takeoff = pictures.pictures.program(PictureProgramKind::Takeoff).rows().clone();
+            RidleyPictures::new(roar, takeoff).ok_or(ColourFault)?
+        },'''
+case = "chain-any-0006-E0B5/0-896"
+
+[[fault]]
+name = "shaft-pad-picture-held"
+rule = "boss-ceres-ridley/PadFlickers"
+responsibility = "played"
+file = "crates/game/src/production/played/shaft.rs"
+before = '''        samus.position.y = step.her_y;
+        step.pad_and_cover'''
+after = '''        samus.position.y = step.her_y;
+        let mut carried = step.pad_and_cover;
+        if let (Some(previous), Some(next)) = (self.pad_and_cover.pad, &mut carried.pad) {
+            next.cursor = previous.cursor;
+        }
+        carried'''
+case = "chain-any-0001-DF45/0-41"
+
+[[fault]]
+name = "shaft-overlay-drawing-withheld"
+rule = "enemy-interactions/ShaftActorDraw"
+responsibility = "shaft-picture"
+file = "crates/game/src/production/played/shaft/composition.rs"
+before = '''                .overlay
+                .map(|figure| sprite(figure.order, ShaftSprite::Overlay(figure))),'''
+after = '''                .overlay
+                .filter(|_| false)
+                .map(|figure| sprite(figure.order, ShaftSprite::Overlay(figure))),'''
+case = "enemy-interactions/shaft-actor-picture"
+
+[[fault]]
+name = "shaft-overlay-picture-hold-tripled"
+rule = "boss-ceres-ridley/OverlayPicture"
+responsibility = "shaft-picture"
+file = "crates/game/src/production/played/station.rs"
+before = "overlay_program: &content.overlay_program,"
+after = "overlay_program: &actors::shaft::overlay::OverlayProgram::new(actors::shaft::look::FigureId(1), types::program::Frames::of::<3>()),"
+case = "enemy-interactions/shaft-actor-picture"
+
+[[fault]]
+name = "ridley-roar-receipt-dropped"
+rule = "boss-ceres-ridley/Roars"
+responsibility = "played"
+file = "crates/game/src/production/played/station.rs"
+before = "ridley: enemies.ridley,"
+after = "ridley: enemies.ridley.map(|run| RidleyRun { roar: None, ..run }),"
+case = "chain-any-0006-E0B5/0-620"
+
+[[fault]]
+name = "ridley-cry-receipt-dropped"
+rule = "boss-ceres-ridley/BabyCries"
+responsibility = "played"
+file = "crates/game/src/production/played/station.rs"
+before = "ridley: enemies.ridley,"
+after = "ridley: enemies.ridley.map(|run| RidleyRun { cry: None, ..run }),"
+case = "chain-any-0006-E0B5/0-300"

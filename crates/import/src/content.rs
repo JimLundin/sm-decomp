@@ -91,6 +91,9 @@ pub fn content(image: &Rom) -> Result<(Content, Places), Refused> {
         looks: Looks {
             depths: actors::drawing_depths(rom)?,
             clock: countdown::import(rom)?,
+            door_program: actors::door_program(rom)?,
+            overlay_program: shaft::overlay_program(rom)?,
+            pad_program: shaft::pad_program(rom)?,
             shaft_vents: shaft::vent::import(rom)?,
             ridley: ridley_picture::import(rom)?,
             ridley_ribs: ridley_ribs::import(rom)?,
@@ -106,4 +109,68 @@ pub fn content(image: &Rom) -> Result<(Content, Places), Refused> {
             samus_graphics: samus.graphics,
         },
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::content;
+    use crate::rom::{Rom, test_rom_path};
+    use actors::bosses::ridley::picture_program::PictureProgramKind;
+    use actors::door::DoorVariant;
+    use actors::vent::puff::VentFacing;
+    use types::program::Step;
+
+    #[test]
+    #[ignore = "player ROM"]
+    fn imports_the_six_actor_program_families_with_their_content() {
+        let image = Rom::new(std::fs::read(test_rom_path()).unwrap()).unwrap();
+        let (assets, _) = content(&image).unwrap();
+        let looks = &assets.looks;
+        assert_ne!(
+            looks.door_program.entry(DoorVariant::DoorRight),
+            looks.door_program.entry(DoorVariant::RidleyDoor)
+        );
+        for kind in [PictureProgramKind::Roar, PictureProgramKind::Takeoff] {
+            assert_eq!(
+                looks
+                    .ridley
+                    .pictures
+                    .program(kind)
+                    .rows()
+                    .0
+                    .iter()
+                    .filter(|row| matches!(row, Step::Show { .. }))
+                    .count(),
+                5
+            );
+        }
+        assert_eq!(
+            looks
+                .ridley
+                .baby_program
+                .rows()
+                .0
+                .iter()
+                .filter(|row| matches!(row, Step::Show { .. }))
+                .count(),
+            20
+        );
+        assert_eq!(
+            looks.shaft_vents.programs[VentFacing::Left].rows().0.len(),
+            9
+        );
+        assert_eq!(looks.pad_program.rows().0.len(), 3);
+        let Some(Step::Show { shows, .. }) = looks.overlay_program.rows().0.first() else {
+            panic!("missing overlay show");
+        };
+        assert!(
+            assets
+                .ceres
+                .graphics
+                .shaft
+                .overlays
+                .iter()
+                .any(|(key, art)| key == shows && !art.pieces().is_empty())
+        );
+    }
 }

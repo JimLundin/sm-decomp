@@ -72,6 +72,7 @@ impl State {
             (&palettes, clock.random),
             (
                 &content.ceres_colours,
+                &content.door_program,
                 actors::population::stage::Stage::Calm,
             ),
         )?;

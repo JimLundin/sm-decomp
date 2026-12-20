@@ -64,7 +64,10 @@ pub struct Ceres {
 pub struct Looks {
     pub depths: actors::DrawingDepths,
     pub clock: countdown::Figures,
-    pub shaft_vents: ::actors::vent::figures::VentFigures,
+    pub door_program: ::actors::door::DoorProgram,
+    pub overlay_program: ::actors::shaft::overlay::OverlayProgram,
+    pub pad_program: ::actors::shaft::pad::PadProgram,
+    pub shaft_vents: ::actors::vent::VentContent,
     pub ridley: ridley_picture::Art,
     pub ridley_ribs: ridley_ribs::Art,
 }

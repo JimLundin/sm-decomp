@@ -1,9 +1,12 @@
 use super::{compare::Observation, data_failure, result::Outcome};
 use crate::source::{self, SlotField};
 use actors::door::figure::{Figure, FigureLook};
-use actors::door::phase::{Phase, Quarter, Wait};
-use actors::door::{CeresDoor, DoorKind};
+use actors::door::phase::{Phase, Quarter};
+use actors::door::{
+    CeresDoor, DoorProgram, DoorVariant, Presentation, RidleyDraw, Solidity, Visibility,
+};
 use core::num::Wrapping;
+use types::program::{At, Cursor, Frames, Step, StepIndex};
 use types::{Pair, Side};
 
 #[derive(Clone, Copy)]
@@ -27,7 +30,7 @@ impl TryFrom<u16> for Slot {
     }
 }
 
-fn word(wram: &[u8], slot: Slot, field: SlotField) -> Result<u16, Outcome> {
+pub(super) fn word(wram: &[u8], slot: Slot, field: SlotField) -> Result<u16, Outcome> {
     source::ENEMY_DATA
         .word(field, slot.0)
         .and_then(|field| field.read(wram))
@@ -65,100 +68,156 @@ pub(crate) fn doors(wram: &[u8]) -> Result<Vec<Slot>, Outcome> {
         .collect()
 }
 
-pub(crate) fn shaft_overlay(wram: &[u8]) -> Result<bool, Outcome> {
+pub(super) fn shaft_overlay_slot(wram: &[u8]) -> Result<Option<Slot>, Outcome> {
     for slot in (0..SLOTS).map(Slot) {
         if word(wram, slot, source::ENEMY_SPECIES)? == SPECIES
             && word(wram, slot, source::ENEMY_PARAMETER_1)? == SHAFT_OVERLAY
         {
-            return Ok(true);
+            return Ok(Some(slot));
         }
     }
-    Ok(false)
+    Ok(None)
 }
 
-fn identity(wram: &[u8], slot: Slot) -> Result<(DoorKind, Side), Outcome> {
+#[cfg(test)]
+pub(crate) fn shaft_overlay(wram: &[u8]) -> Result<bool, Outcome> {
+    Ok(shaft_overlay_slot(wram)?.is_some())
+}
+
+fn identity(wram: &[u8], slot: Slot) -> Result<DoorVariant, Outcome> {
     if word(wram, slot, source::ENEMY_SPECIES)? != SPECIES {
         return Err(unsupported("Ceres door actor identity"));
     }
     match word(wram, slot, source::ENEMY_PARAMETER_1)? {
-        0 => Ok((DoorKind::Door, Side::Right)),
-        1 => Ok((DoorKind::Door, Side::Left)),
-        3 => Ok((DoorKind::RidleyDoor, Side::Right)),
-        4 => Ok((DoorKind::ShaftDoor, Side::Left)),
-        5 => Ok((DoorKind::GetawayWall, Side::Left)),
-        6 => Ok((DoorKind::GetawayWall, Side::Right)),
+        0 => Ok(DoorVariant::DoorRight),
+        1 => Ok(DoorVariant::DoorLeft),
+        3 => Ok(DoorVariant::RidleyDoor),
+        4 => Ok(DoorVariant::ShaftDoor),
+        5 => Ok(DoorVariant::WallLeft),
+        6 => Ok(DoorVariant::WallRight),
         _ => Err(unsupported("Ceres actor kind")),
     }
 }
 
-fn phase(wram: &[u8], slot: Slot) -> Result<Phase, Outcome> {
-    let wait = Wait::new(word(wram, slot, source::ENEMY_INSTRUCTION_TIMER)?)
-        .ok_or_else(|| data_failure(None, "Ceres nonzero wait"))?;
-    let slam = |quarter| Phase::Slamming { quarter, wait };
-    Ok(match word(wram, slot, source::ENEMY_INSTRUCTION)? {
-        0xF56C | 0xF5BE | 0xF61A | 0xF53A | 0xF62A | 0xF634 => Phase::Placed { wait },
-        0xF542 => Phase::Lingering { wait },
-        0xF54A => slam(Quarter::First),
-        0xF54E => slam(Quarter::Second),
-        0xF552 => slam(Quarter::Third),
-        0xF556 => slam(Quarter::Fourth),
-        0xF55C => Phase::Slammed { wait },
-        0xF562 => Phase::Locked { wait },
-        0xF630 | 0xF63A if word(wram, slot, source::ENEMY_PROPERTIES)? & HIDDEN == 0 => {
-            Phase::Standing { wait }
+fn phase(wram: &[u8], slot: Slot, variant: DoorVariant) -> Result<Phase, Outcome> {
+    use DoorVariant::{DoorLeft, DoorRight, RidleyDoor, ShaftDoor, WallLeft, WallRight};
+    let instruction = word(wram, slot, source::ENEMY_INSTRUCTION)?;
+    let phase = match (variant, instruction) {
+        (DoorRight, 0xF56C)
+        | (DoorLeft, 0xF5BE)
+        | (ShaftDoor, 0xF61A)
+        | (RidleyDoor, 0xF53A)
+        | (WallLeft, 0xF62A)
+        | (WallRight, 0xF634) => Phase::Placed,
+        (RidleyDoor, 0xF542) => Phase::Lingering,
+        (RidleyDoor, 0xF54A) => Phase::Slamming(Quarter::First),
+        (RidleyDoor, 0xF54E) => Phase::Slamming(Quarter::Second),
+        (RidleyDoor, 0xF552) => Phase::Slamming(Quarter::Third),
+        (RidleyDoor, 0xF556) => Phase::Slamming(Quarter::Fourth),
+        (RidleyDoor, 0xF55C) => Phase::Slammed,
+        (RidleyDoor, 0xF562) => Phase::Locked,
+        (WallLeft, 0xF630) | (WallRight, 0xF63A) => {
+            if word(wram, slot, source::ENEMY_PROPERTIES)? & HIDDEN == 0 {
+                Phase::Standing
+            } else {
+                Phase::Unseen
+            }
         }
-        0xF630 | 0xF63A => Phase::Unseen { wait },
-        0xF574 | 0xF5C6 => Phase::Starting { wait },
-        0xF57C | 0xF5CE => Phase::Open { wait },
-        0xF58C | 0xF5DE => Phase::Closing {
-            quarter: Quarter::First,
-            wait,
-        },
-        0xF590 | 0xF5E2 => Phase::Closing {
-            quarter: Quarter::Second,
-            wait,
-        },
-        0xF594 | 0xF5E6 => Phase::Closing {
-            quarter: Quarter::Third,
-            wait,
-        },
-        0xF598 | 0xF5EA => Phase::Closing {
-            quarter: Quarter::Fourth,
-            wait,
-        },
-        0xF5A0 | 0xF5F2 => Phase::Closed { wait },
-        0xF5AA | 0xF5FC => Phase::Opening {
-            quarter: Quarter::First,
-            wait,
-        },
-        0xF5AE | 0xF600 => Phase::Opening {
-            quarter: Quarter::Second,
-            wait,
-        },
-        0xF5B2 | 0xF604 => Phase::Opening {
-            quarter: Quarter::Third,
-            wait,
-        },
-        0xF5B6 | 0xF608 => Phase::Opening {
-            quarter: Quarter::Fourth,
-            wait,
-        },
-        0xF626 => Phase::Wall { wait },
+        (ShaftDoor, 0xF626) => Phase::Wall,
+        (DoorRight | RidleyDoor, 0xF574..=0xF5B6) | (DoorLeft | ShaftDoor, 0xF5C6..=0xF608) => {
+            ordinary_phase(instruction)?
+        }
+        _ => return Err(unsupported("Ceres phase observation")),
+    };
+    Ok(phase)
+}
+
+fn ordinary_phase(instruction: u16) -> Result<Phase, Outcome> {
+    Ok(match instruction {
+        0xF574 | 0xF5C6 => Phase::Starting,
+        0xF57C | 0xF5CE => Phase::Open,
+        0xF58C | 0xF5DE => Phase::Closing(Quarter::First),
+        0xF590 | 0xF5E2 => Phase::Closing(Quarter::Second),
+        0xF594 | 0xF5E6 => Phase::Closing(Quarter::Third),
+        0xF598 | 0xF5EA => Phase::Closing(Quarter::Fourth),
+        0xF5A0 | 0xF5F2 => Phase::Closed,
+        0xF5AA | 0xF5FC => Phase::Opening(Quarter::First),
+        0xF5AE | 0xF600 => Phase::Opening(Quarter::Second),
+        0xF5B2 | 0xF604 => Phase::Opening(Quarter::Third),
+        0xF5B6 | 0xF608 => Phase::Opening(Quarter::Fourth),
         _ => return Err(unsupported("Ceres phase observation")),
     })
 }
 
-pub(crate) fn seed(wram: &[u8], slot: Slot) -> Result<CeresDoor, Outcome> {
-    let (kind, facing) = identity(wram, slot)?;
-    Ok(CeresDoor {
-        kind,
-        facing,
-        position: Pair {
-            x: Wrapping(word(wram, slot, source::ENEMY_X_POS)?),
-            y: Wrapping(word(wram, slot, source::ENEMY_Y_POS)?),
-        },
-        phase: phase(wram, slot)?,
+pub(super) fn position(wram: &[u8], slot: Slot) -> Result<Pair<types::Px>, Outcome> {
+    Ok(Pair {
+        x: Wrapping(word(wram, slot, source::ENEMY_X_POS)?),
+        y: Wrapping(word(wram, slot, source::ENEMY_Y_POS)?),
     })
+}
+
+pub(crate) fn placed_wall(
+    wram: &[u8],
+    slot: Slot,
+) -> Result<Option<(Side, Pair<types::Px>)>, Outcome> {
+    let variant = identity(wram, slot)?;
+    Ok(
+        if matches!(variant, DoorVariant::WallLeft | DoorVariant::WallRight)
+            && phase(wram, slot, variant)? == Phase::Placed
+        {
+            Some((variant.facing(), position(wram, slot)?))
+        } else {
+            None
+        },
+    )
+}
+
+fn show(program: &DoorProgram, variant: DoorVariant, phase: Phase) -> Result<At, Outcome> {
+    if phase == Phase::Placed {
+        return Ok(At::Before(program.entry(variant)));
+    }
+    let mut found = program
+        .rows()
+        .0
+        .iter()
+        .enumerate()
+        .filter_map(|(index, row)| {
+            let Step::Show { shows, .. } = row else {
+                return None;
+            };
+            if shows.variant.facing() == variant.facing() && shows.presentation.phase == phase {
+                Some(At::On(StepIndex(index)))
+            } else {
+                None
+            }
+        });
+    match (found.next(), found.next()) {
+        (Some(at), None) => Ok(at),
+        _ => Err(unsupported("Ceres door show identity")),
+    }
+}
+
+pub(crate) fn seed(wram: &[u8], slot: Slot, program: &DoorProgram) -> Result<CeresDoor, Outcome> {
+    let variant = identity(wram, slot)?;
+    let presented = read_presentation(wram, slot, variant)?;
+    let door = CeresDoor {
+        variant,
+        position: position(wram, slot)?,
+        cursor: Cursor {
+            at: show(program, variant, presented.phase)?,
+            hold: wait(wram, slot)?,
+            counter: None,
+        },
+    };
+    if door.presentation(program) != Some(&presented) {
+        return Err(unsupported("Ceres door presentation at seed"));
+    }
+    Ok(door)
+}
+
+fn wait(wram: &[u8], slot: Slot) -> Result<Frames, Outcome> {
+    Frames::new(word(wram, slot, source::ENEMY_INSTRUCTION_TIMER)?)
+        .ok_or_else(|| data_failure(None, "Ceres nonzero wait"))
 }
 
 const fn quarter(value: Quarter) -> i64 {
@@ -172,37 +231,19 @@ const fn quarter(value: Quarter) -> i64 {
 
 const fn phase_value(value: Phase) -> i64 {
     match value {
-        Phase::Placed { .. } => 0,
-        Phase::Starting { .. } => 1,
-        Phase::Open { .. } => 2,
-        Phase::Closing { quarter: part, .. } => 10_i64.saturating_add(quarter(part)),
-        Phase::Closed { .. } => 3,
-        Phase::Opening { quarter: part, .. } => 20_i64.saturating_add(quarter(part)),
-        Phase::Wall { .. } => 4,
-        Phase::Lingering { .. } => 5,
-        Phase::Locked { .. } => 6,
-        Phase::Slammed { .. } => 7,
-        Phase::Slamming { quarter: part, .. } => 30_i64.saturating_add(quarter(part)),
-        Phase::Standing { .. } => 8,
-        Phase::Unseen { .. } => 9,
-    }
-}
-
-const fn wait_value(value: Phase) -> u16 {
-    match value {
-        Phase::Placed { wait }
-        | Phase::Wall { wait }
-        | Phase::Slammed { wait }
-        | Phase::Standing { wait }
-        | Phase::Unseen { wait }
-        | Phase::Starting { wait }
-        | Phase::Open { wait }
-        | Phase::Closing { wait, .. }
-        | Phase::Closed { wait }
-        | Phase::Opening { wait, .. }
-        | Phase::Lingering { wait }
-        | Phase::Locked { wait }
-        | Phase::Slamming { wait, .. } => wait.frames(),
+        Phase::Placed => 0,
+        Phase::Starting => 1,
+        Phase::Open => 2,
+        Phase::Closing(part) => 10_i64.saturating_add(quarter(part)),
+        Phase::Closed => 3,
+        Phase::Opening(part) => 20_i64.saturating_add(quarter(part)),
+        Phase::Wall => 4,
+        Phase::Lingering => 5,
+        Phase::Locked => 6,
+        Phase::Slammed => 7,
+        Phase::Slamming(part) => 30_i64.saturating_add(quarter(part)),
+        Phase::Standing => 8,
+        Phase::Unseen => 9,
     }
 }
 
@@ -226,80 +267,95 @@ const fn figure_value(figure: Option<Figure>) -> i64 {
     }
 }
 
-pub(crate) fn expected(wram: &[u8], slot: Slot) -> Result<Vec<Observation>, Outcome> {
-    identity(wram, slot)?;
+fn read_presentation(
+    wram: &[u8],
+    slot: Slot,
+    variant: DoorVariant,
+) -> Result<Presentation, Outcome> {
+    use FigureLook::{Ajar1, Ajar2, Ajar3, Closed, Open, Side as Wall};
+    let left = |look| {
+        Some(Figure {
+            facing: Side::Left,
+            look,
+        })
+    };
+    let right = |look| {
+        Some(Figure {
+            facing: Side::Right,
+            look,
+        })
+    };
     let figure = match word(wram, slot, source::ENEMY_SPRITEMAP)? {
-        0x804D => 0,
-        0xF95F => 1,
-        0xF989 => 2,
-        0xF9B3 => 3,
-        0xF9D3 => 4,
-        0xF9F3 => 5,
-        0xFA13 => 11,
-        0xFA3D => 12,
-        0xFA67 => 13,
-        0xFA87 => 14,
-        0xFAA7 => 15,
-        0xFACE => 6,
-        0xFB2F => 16,
+        0x804D => None,
+        0xF95F => left(Closed),
+        0xF989 => left(Ajar1),
+        0xF9B3 => left(Ajar2),
+        0xF9D3 => left(Ajar3),
+        0xF9F3 => left(Open),
+        0xFA13 => right(Closed),
+        0xFA3D => right(Ajar1),
+        0xFA67 => right(Ajar2),
+        0xFA87 => right(Ajar3),
+        0xFAA7 => right(Open),
+        0xFACE => left(Wall),
+        0xFB2F => right(Wall),
         _ => return Err(unsupported("Ceres figure observation")),
     };
     let properties = word(wram, slot, source::ENEMY_PROPERTIES)?;
-    Ok(observations(
-        phase_value(phase(wram, slot)?),
-        word(wram, slot, source::ENEMY_INSTRUCTION_TIMER)?,
+    Ok(Presentation {
+        phase: phase(wram, slot, variant)?,
         figure,
-        DoorFlags {
-            shown: i64::from(properties & HIDDEN == 0),
-            solid: i64::from(properties & INTANGIBLE == 0),
+        visibility: if properties & HIDDEN == 0 {
+            Visibility::Shown
+        } else {
+            Visibility::Hidden
         },
-    ))
+        solidity: if properties & INTANGIBLE == 0 {
+            Solidity::Solid
+        } else {
+            Solidity::Passable
+        },
+        ridley_draw: if word(wram, slot, source::ENEMY_AI_VARIABLES[1])? == 0 {
+            RidleyDraw::Separate
+        } else {
+            RidleyDraw::WithRidley
+        },
+    })
 }
 
-pub(crate) fn drawn_with_ridley(wram: &[u8], slot: Slot) -> Result<Observation, Outcome> {
-    let [_, flag, ..] = source::ENEMY_AI_VARIABLES;
-    Ok(drawn_with_ridley_observation(i64::from(
-        word(wram, slot, flag)? != 0,
-    )))
+pub(crate) fn expected(wram: &[u8], slot: Slot) -> Result<Vec<Observation>, Outcome> {
+    let show = read_presentation(wram, slot, identity(wram, slot)?)?;
+    Ok(observations(show, wait(wram, slot)?))
 }
 
-pub(crate) const fn drawn_with_ridley_of(state: &CeresDoor) -> bool {
-    state.phase.drawn_with_ridley()
+pub(crate) fn initial(
+    state: &CeresDoor,
+    program: &DoorProgram,
+) -> Result<Vec<Observation>, Outcome> {
+    let show = state
+        .presentation(program)
+        .ok_or_else(|| unsupported("Ceres door cursor"))?;
+    Ok(observations(*show, state.cursor.hold))
 }
 
-pub(crate) fn drawn_with_ridley_observation(drawn: i64) -> Observation {
-    Observation::quantity("ceres.drawn-with-ridley", drawn)
-}
-
-#[derive(Clone, Copy)]
-struct DoorFlags {
-    shown: i64,
-    solid: i64,
-}
-
-fn observations(phase: i64, wait: u16, figure: i64, flags: DoorFlags) -> Vec<Observation> {
+fn observations(show: Presentation, wait: Frames) -> Vec<Observation> {
     [
-        ("ceres.phase", phase),
-        ("ceres.wait", i64::from(wait)),
-        ("ceres.figure", figure),
-        ("ceres.shown", flags.shown),
-        ("ceres.solid", flags.solid),
+        ("ceres.phase", phase_value(show.phase)),
+        ("ceres.wait", i64::from(wait.get())),
+        ("ceres.figure", figure_value(show.figure)),
+        (
+            "ceres.shown",
+            i64::from(show.visibility == Visibility::Shown),
+        ),
+        ("ceres.solid", i64::from(show.solidity == Solidity::Solid)),
+        (
+            "ceres.drawn-with-ridley",
+            i64::from(show.ridley_draw == RidleyDraw::WithRidley),
+        ),
     ]
     .into_iter()
     .map(|(field, value)| Observation::quantity(field, value))
     .collect()
-}
-
-pub(crate) fn initial(state: &CeresDoor) -> Vec<Observation> {
-    observations(
-        phase_value(state.phase),
-        wait_value(state.phase),
-        figure_value(state.figure()),
-        DoorFlags {
-            shown: i64::from(state.phase.shown()),
-            solid: i64::from(state.phase.solid()),
-        },
-    )
 }
 
 #[cfg(test)]

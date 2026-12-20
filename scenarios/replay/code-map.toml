@@ -1003,6 +1003,16 @@ targets = [
 ]
 
 [[rule]]
+id = "boss-ceres-ridley/OverlayPicture"
+targets = [
+  { role = "model", path = "crates/clean/actors/src/shaft/overlay.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/station.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/shaft.rs" },
+  { role = "navigation", path = "crates/verify/src/replay/played/shaft_native/overlay_picture.rs" },
+  { role = "navigation", path = "crates/verify/src/replay/played/shaft_native/indexed.rs" },
+]
+
+[[rule]]
 id = "boss-ceres-ridley/OverlayRumbles"
 targets = [
   { role = "model", path = "crates/clean/actors/src/shaft/overlay.rs" },

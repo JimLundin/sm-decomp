@@ -71,7 +71,7 @@ fn restoring_the_escape_requires_the_overlay_and_its_shaft_together() {
         admission.restore(&saved)
     };
     let mut room = state(Vec::new());
-    set_station_head(&mut room.station.actors, HeadActor::Lights);
+    set_station_head(&mut room.station.actors, &HeadActor::Lights);
     assert!(restore(&room).is_ok());
 
     room.station.stage = Stage::Escape;
@@ -89,7 +89,7 @@ fn restoring_the_escape_requires_the_overlay_and_its_shaft_together() {
         },
     )
     .overlay;
-    set_station_head(&mut room.station.actors, HeadActor::Overlay(overlay));
+    set_station_head(&mut room.station.actors, &HeadActor::Overlay(overlay));
     assert_eq!(restore(&room).err(), refused());
     room.station.stage = Stage::Calm;
     assert_eq!(restore(&room).unwrap().0.station, room.station);
@@ -106,7 +106,7 @@ fn with_the_shafts_overlay_the_beacon_sets_its_colours_from_the_count_of_finishe
     let mut shaft = state(Vec::new());
     crate::production::played::tests::set_station_head(
         &mut shaft.station.actors,
-        actors::population::roster::HeadActor::Lights,
+        &actors::population::roster::HeadActor::Lights,
     );
     let mut clock = crate::production::played::tests::clock();
     clock.finished_frames = 24;
@@ -155,7 +155,7 @@ fn the_beacon_shows_before_the_fade_in_takes_its_step_and_not_once_the_fade_out_
         let mut shaft = state(Vec::new());
         crate::production::played::tests::set_station_head(
             &mut shaft.station.actors,
-            actors::population::roster::HeadActor::Lights,
+            &actors::population::roster::HeadActor::Lights,
         );
         shaft.passage.doors = Doors::Passing(Passage {
             phase,

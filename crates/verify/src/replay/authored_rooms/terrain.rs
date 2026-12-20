@@ -300,9 +300,13 @@ fn block_at(world: &MovementWorld, [x, y]: [u16; 2]) -> Block {
     world.room().span(Span::one(GridCell::new(x, y).unwrap()))().unwrap()
 }
 
-fn load(case: &Terrain) -> Result<passage::Room, game::production::played::Fault> {
+fn load(
+    case: &Terrain,
+    assets: &data::assets::Content,
+) -> Result<passage::Room, game::production::played::Fault> {
     let [width, height] = case.size;
-    let (mut rooms, mut room) = super::authored_room(width, height);
+    let mut rooms = assets.rooms.clone();
+    let mut room = super::authored_room(&rooms, width, height);
     assert_eq!(case.version, "HallOpen");
     let blank = LevelShape::Square(Square::default());
     let slots = case
@@ -343,7 +347,7 @@ fn load(case: &Terrain) -> Result<passage::Room, game::production::played::Fault
     }
     rooms.slopes = Slopes::from_shapes(shapes);
     super::install(&mut rooms, room, Vec::new(), Vec::new());
-    super::load(&rooms)
+    super::load(&rooms, &assets.looks.door_program)
 }
 
 fn replace_terrain(world: &MovementWorld, replace: &Replacement) -> MovementWorld {
@@ -368,7 +372,8 @@ fn replace_terrain(world: &MovementWorld, replace: &Replacement) -> MovementWorl
 }
 
 pub(crate) fn run(case: &Terrain) {
-    let loaded = load(case);
+    let assets = super::assets();
+    let loaded = load(case, &assets);
     if matches!(case.refused, LoadExpectation::Refused) {
         assert!(matches!(
             loaded,
@@ -409,7 +414,9 @@ pub(crate) fn run(case: &Terrain) {
         };
         match &stage.action {
             StageAction::Replace { replace, save } => replay.replace(replace, *save, rule),
-            StageAction::Restore(stage) => replay.restore(load(case).unwrap(), stage, rule),
+            StageAction::Restore(stage) => {
+                replay.restore(load(case, &assets).unwrap(), stage, rule);
+            }
         }
     }
 }

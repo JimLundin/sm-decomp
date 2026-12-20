@@ -3,40 +3,43 @@ use crate::production::played::tests::{
     clock, content, hud_frame, inputs, passing, play, rules, state,
 };
 use crate::production::tests::fixtures;
-use actors::door::phase::{Phase, Quarter, Wait};
-use actors::door::{CeresDoor, DoorKind};
+use actors::door::phase::{Phase, Quarter};
+use actors::door::{CeresDoor, DoorVariant};
 use actors::population::stage::Stage;
 use core::num::Wrapping;
-use types::{Pair, Parts, Side};
+use types::{Pair, Parts};
 
-fn door(phase: Phase) -> CeresDoor {
+fn door(phase: Phase, hold: u16) -> CeresDoor {
     let her = fixtures::samus().position;
-    CeresDoor {
-        kind: DoorKind::Door,
-        facing: Side::Left,
-        position: Pair {
+    crate::production::played::tests::held_door(
+        DoorVariant::DoorLeft,
+        phase,
+        hold,
+        Pair {
             x: Wrapping(her.x.pixel().0.wrapping_add(13)),
             y: her.y.pixel(),
         },
-        phase,
-    }
+    )
 }
 
-fn opening_ends() -> Phase {
-    Phase::Opening {
-        quarter: Quarter::Fourth,
-        wait: Wait::new(1).unwrap(),
-    }
+fn opening_ends() -> CeresDoor {
+    door(Phase::Opening(Quarter::Fourth), 1)
 }
 
 #[test]
 fn a_door_that_opens_this_frame_still_blocks_her_moves() {
-    let mut blocked = state(vec![door(opening_ends())]);
+    let mut blocked = state(vec![opening_ends()]);
     play(&mut blocked, types::button::RIGHT, Stage::Calm).unwrap();
-    assert!(!blocked.station.doors().next().unwrap().phase.solid());
-    let mut open = state(vec![door(Phase::Open {
-        wait: Wait::new(2).unwrap(),
-    })]);
+    assert!(
+        blocked
+            .station
+            .doors()
+            .next()
+            .unwrap()
+            .blocking(&rules().ceres, &content().door_program)
+            .is_none()
+    );
+    let mut open = state(vec![door(Phase::Open, 2)]);
     play(&mut open, types::button::RIGHT, Stage::Calm).unwrap();
     let start = fixtures::samus().position.x;
     assert!(open.samus.movement.position.x.0 > start.0);
@@ -45,9 +48,9 @@ fn a_door_that_opens_this_frame_still_blocks_her_moves() {
 
 #[test]
 fn in_the_escape_the_first_door_starts_a_shake_and_the_next_finds_it_under_way() {
-    let mut far = door(opening_ends());
+    let mut far = opening_ends();
     far.position.x = Wrapping(far.position.x.0.wrapping_add(200));
-    let mut escaping = state(vec![door(opening_ends()), far]);
+    let mut escaping = state(vec![opening_ends(), far]);
     escaping.station.stage = Stage::Escape;
     let outputs = play(&mut escaping, types::Buttons::default(), Stage::Escape).unwrap();
     let shakes: Vec<_> = outputs
@@ -92,11 +95,11 @@ fn a_doors_shake_moves_what_its_kind_moves_by_its_strength_diagonally_for_its_le
 
 #[test]
 fn the_escape_refuses_the_shafts_overlay_and_leaves_state_as_it_was() {
-    let mut escaping = state(vec![door(opening_ends())]);
+    let mut escaping = state(vec![opening_ends()]);
     escaping.station.stage = Stage::Escape;
     crate::production::played::tests::set_station_head(
         &mut escaping.station.actors,
-        actors::population::roster::HeadActor::Lights,
+        &actors::population::roster::HeadActor::Lights,
     );
     let before = escaping.clone();
     assert_eq!(
@@ -112,7 +115,7 @@ fn a_player_refusal_leaves_the_staged_door_turn_uncommitted() {
     use crate::production::played::room_video::RoomVideo;
     use session::progress::Progress;
 
-    let mut room = state(vec![door(opening_ends())]);
+    let mut room = state(vec![opening_ends()]);
     room.station.stage = Stage::Escape;
     room.samus.figure.sprite = player::pose::Sprite::OtherSuit;
     let mut video = RoomVideo::default();

@@ -11,11 +11,11 @@ use types::{Pair, Parts as _, Position, Px};
 use super::{Content, Fault, State, station::Enemies};
 use crate::state::video::NmiBatch;
 
-fn door_beside(actors: &StationActors) -> Option<Pair<Px>> {
+fn door_beside(actors: &StationActors, program: &actors::door::DoorProgram) -> Option<Pair<Px>> {
     let RoomActor::Door(door) = actors.room_actors().next()? else {
         return None;
     };
-    door.position_beside_ridley()
+    door.position_beside_ridley(program)
 }
 
 fn pixels(view: Position) -> Pair<Px> {
@@ -63,8 +63,11 @@ impl State {
         else {
             return Ok(None);
         };
-        let after = enemies.actors.as_ref().and_then(door_beside);
-        let drawing = run.ridley.drawing();
+        let after = enemies
+            .actors
+            .as_ref()
+            .and_then(|actors| door_beside(actors, &content.door_program));
+        let drawing = run.ridley.drawing(&content.ridley);
         let picture = HisPicture {
             parts: run.parts,
             order: run.ridley.picture_order(),
@@ -73,7 +76,7 @@ impl State {
         };
         let early = RoomAsDrawn {
             view: self.vent_camera(),
-            door: door_beside(&self.station.actors),
+            door: door_beside(&self.station.actors, &content.door_program),
             shaking: self.quake.remaining().0,
         };
         let late = RoomAsDrawn {

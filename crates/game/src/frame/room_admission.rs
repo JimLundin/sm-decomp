@@ -425,7 +425,17 @@ pub(super) fn validate(
             ActorFault::WARNING_STATE,
         )));
     }
-    if !state.station.accepts_shaft() {
+    let actors = &state.station.actors;
+    if !state.station.accepts_shaft()
+        || !actors.doors_admitted(&content.door_program)
+        || !actors.vents_admitted(&content.vent_content.programs)
+        || !actors.overlay_admitted(&content.overlay_program)
+        || !actors.ridley_picture_admitted(&content.ridley)
+        || !state
+            .station
+            .pad_and_cover
+            .admitted_by(&content.pad_program)
+    {
         return Err(AdmissionFault::Played(Fault::Actor(
             ActorFault::STATION_STATE,
         )));

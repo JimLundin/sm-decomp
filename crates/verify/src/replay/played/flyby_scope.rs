@@ -25,8 +25,14 @@ impl Run<'_> {
             .ok_or_else(|| data_failure(Some(start), "flyby origin"))?;
         let previous = self.prepare_flyby_origin(rows, previous, ready)?;
         let mut held = self.drawing.origin(self.view()?.state)?;
-        held.extend(ceres_doors::actual(&self.view()?.state.station));
-        held.extend(ridley::actual(&self.view()?.state.station));
+        held.extend(ceres_doors::actual(
+            &self.view()?.state.station,
+            &self.played.door_program,
+        )?);
+        held.extend(ridley::actual(
+            &self.view()?.state.station,
+            &self.played.ridley,
+        ));
         held.extend(frame::actual(self.view()?.clock));
         hold_flyby_outputs(self.view()?.state, &mut held);
         let controller = super::Controller::seeded(&previous.wram)?;
@@ -127,7 +133,7 @@ impl Run<'_> {
             return Err(Outcome::CheckpointFailure { cut });
         };
         let mut expected = ridley::flyby::expected(previous, current)?;
-        expected.extend(ridley::expected(&current.wram)?);
+        expected.extend(ridley::expected(&current.wram, &self.played.ridley)?);
         expected.extend(ceres_doors::expected(&current.wram)?);
         expected.extend(quake::expected(
             previous,
@@ -138,8 +144,11 @@ impl Run<'_> {
 
         let live = super::room(&self.production)?;
         let mut actual = self.drawing.actual(live.state, effects.picture)?;
-        actual.extend(ridley::actual(&live.state.station));
-        actual.extend(ceres_doors::actual(&live.state.station));
+        actual.extend(ridley::actual(&live.state.station, &self.played.ridley));
+        actual.extend(ceres_doors::actual(
+            &live.state.station,
+            &self.played.door_program,
+        )?);
         actual.extend(quake::actual(live.state, Some(effects.quake)));
         actual.extend(frame::actual(live.clock));
         compare(&expected, &actual).map_err(|fault| comparison_failure(cut, fault))?;

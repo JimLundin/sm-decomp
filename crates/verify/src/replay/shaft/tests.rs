@@ -12,18 +12,62 @@ fn the_pad_and_the_cover_are_read_from_their_slots_and_hold_her() {
     write(&mut wram, TIMER + 0x22, 29);
     write(&mut wram, X + 0x22, 128);
     write(&mut wram, Y + 0x22, 28);
+    write(&mut wram, INSTRUCTION + 0x22, 0xa295);
+    write(&mut wram, HOLD + 0x22, 2);
     write(&mut wram, SPRITEMAP + 0x22, SECOND_LOOK);
+    let program = PadProgram::new(
+        (AlternatingLook::First, Frames::ONE),
+        [(AlternatingLook::Second, Frames::of::<3>())],
+    );
     write(&mut wram, ID + 0x20, COVER);
     write(&mut wram, X + 0x20, 128);
     write(&mut wram, Y + 0x20, 97);
-    assert!(pad_and_cover(&wram).is_err(), "the pad without her lock");
+    assert!(
+        pad_and_cover(&wram, &program).is_err(),
+        "the pad without her lock"
+    );
     write(&mut wram, SAMUS_NEW_STATE_HANDLER, HELD_HANDLER);
-    let read = pad_and_cover(&wram).unwrap();
+    let read = pad_and_cover(&wram, &program).unwrap();
     let pad = read.pad.unwrap();
     assert_eq!(pad.wait, PadWait::new(29).unwrap());
     assert_eq!(pad.position.y, Wrapping(28));
-    assert_eq!(pad.look, Some(AlternatingLook::Second));
+    assert_eq!(pad.cursor.hold.get(), 2);
+    assert_eq!(pad.figure(&program).unwrap().look, AlternatingLook::Second);
+    assert_eq!(
+        actual(&read, &program).unwrap(),
+        expected(&wram, ElevatorHold::Absent).unwrap()
+    );
+    write(&mut wram, HOLD + 0x22, 4);
+    assert!(pad_and_cover(&wram, &program).is_err());
+    write(&mut wram, HOLD + 0x22, 2);
+    write(&mut wram, SPRITEMAP + 0x22, FIRST_LOOK);
+    assert!(pad_and_cover(&wram, &program).is_err());
     assert_eq!(read.cover.unwrap().position.y, Wrapping(97));
     write(&mut wram, ID + 0x22, 0);
-    assert!(pad_and_cover(&wram).is_err(), "her lock without the pad");
+    assert!(
+        pad_and_cover(&wram, &program).is_err(),
+        "her lock without the pad"
+    );
+}
+
+#[test]
+fn equal_art_does_not_hide_a_different_pad_row_or_hold() {
+    let mut wram = vec![0; 0x2000];
+    write(&mut wram, ID, PAD);
+    write(&mut wram, SAMUS_NEW_STATE_HANDLER, HELD_HANDLER);
+    write(&mut wram, INSTRUCTION, 0xa295);
+    write(&mut wram, SPRITEMAP, FIRST_LOOK);
+    write(&mut wram, HOLD, 2);
+    let show = (AlternatingLook::First, Frames::of::<3>());
+    let program = PadProgram::new(show, [show]);
+    let held = pad_and_cover(&wram, &program).unwrap();
+    let observed = actual(&held, &program).unwrap();
+    assert_eq!(observed, expected(&wram, ElevatorHold::Absent).unwrap());
+    for (address, value) in [(HOLD, 1), (INSTRUCTION, 0xa291)] {
+        let mut changed = wram.clone();
+        write(&mut changed, address, value);
+        let other = expected(&changed, ElevatorHold::Absent).unwrap();
+        assert_ne!(observed[0], other[0]);
+        assert_eq!(observed[1], other[1]);
+    }
 }

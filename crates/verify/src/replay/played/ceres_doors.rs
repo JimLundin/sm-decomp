@@ -1,10 +1,14 @@
 use crate::replay::compare::Observation;
 use crate::replay::result::Outcome;
 use crate::replay::{ceres, movement};
+use actors::door::DoorProgram;
 use game::production::played;
 use types::Hitbox;
 
-pub(crate) fn seed(seed: &[u8]) -> Result<Vec<actors::door::CeresDoor>, Outcome> {
+pub(crate) fn seed(
+    seed: &[u8],
+    program: &DoorProgram,
+) -> Result<Vec<actors::door::CeresDoor>, Outcome> {
     let slots = ceres::doors(seed)?;
     let roster = movement::roster_slots(seed)?;
     let refuse = |dependency: &str| Outcome::Unsupported {
@@ -24,7 +28,7 @@ pub(crate) fn seed(seed: &[u8]) -> Result<Vec<actors::door::CeresDoor>, Outcome>
     }
     slots
         .into_iter()
-        .map(|slot| ceres::seed(seed, slot))
+        .map(|slot| ceres::seed(seed, slot, program))
         .collect()
 }
 
@@ -32,8 +36,10 @@ pub(crate) fn seed_with_roster(
     seed: &[u8],
     native_boxes: &[Hitbox],
     return_fetch: Option<&super::seed::ReturnFetch>,
-    rules: &actors::population::rules::Rules,
+    content: &game::production::RoomAdmission,
 ) -> Result<(Vec<actors::door::CeresDoor>, bool), Outcome> {
+    let rules = &content.rules().ceres;
+    let program = &content.door_program;
     let slots = ceres::doors(seed)?;
     let roster = movement::roster_slots(seed)?;
     let refuse = |dependency: &str| Outcome::Unsupported {
@@ -60,13 +66,13 @@ pub(crate) fn seed_with_roster(
     }
     let doors = slots
         .into_iter()
-        .map(|slot| ceres::seed(seed, slot))
+        .map(|slot| ceres::seed(seed, slot, program))
         .collect::<Result<Vec<_>, _>>()?;
     if owns_roster
         && return_fetch.is_none()
         && !doors
             .iter()
-            .filter_map(|door| door.blocking(rules))
+            .filter_map(|door| door.blocking(rules, program))
             .eq(native_boxes.iter().copied())
     {
         return Err(refuse(
@@ -80,28 +86,21 @@ pub(crate) fn expected(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
     Ok(observations(
         ceres::doors(wram)?
             .into_iter()
-            .map(|slot| {
-                let mut parts = ceres::expected(wram, slot)?;
-                parts.push(ceres::drawn_with_ridley(wram, slot)?);
-                Ok(parts)
-            })
+            .map(|slot| ceres::expected(wram, slot))
             .collect::<Result<_, _>>()?,
     ))
 }
 
-pub(crate) fn actual(station: &played::station::State) -> Vec<Observation> {
-    observations(
+pub(crate) fn actual(
+    station: &played::station::State,
+    program: &DoorProgram,
+) -> Result<Vec<Observation>, Outcome> {
+    Ok(observations(
         station
             .doors()
-            .map(|door| {
-                let mut parts = ceres::initial(door);
-                parts.push(ceres::drawn_with_ridley_observation(i64::from(
-                    ceres::drawn_with_ridley_of(door),
-                )));
-                parts
-            })
-            .collect(),
-    )
+            .map(|door| ceres::initial(door, program))
+            .collect::<Result<_, _>>()?,
+    ))
 }
 
 fn observations(doors: Vec<Vec<Observation>>) -> Vec<Observation> {

@@ -2,15 +2,18 @@ use super::{compare::Observation, data_failure, result::Outcome};
 use crate::source::WramWord;
 use actors::shaft::look::AlternatingLook;
 use actors::shaft::pad::wait::PadWait;
-use actors::shaft::pad::{Cover, Pad, PadAndCover};
+use actors::shaft::pad::{Cover, Pad, PadAndCover, PadProgram};
 use core::num::Wrapping;
 use types::Pair;
+use types::program::{At, Cursor, Frames, StepIndex};
 
 const SLOTS: core::ops::RangeInclusive<u16> = 0..=0x22;
 const ID: u16 = 0x1997;
 const TIMER: u16 = 0x1aff;
 const X: u16 = 0x1a4b;
 const Y: u16 = 0x1a93;
+const INSTRUCTION: u16 = 0x1b47;
+const HOLD: u16 = 0x1b8f;
 const SPRITEMAP: u16 = 0x1b6b;
 const PAD: u16 = 0xa387;
 const COVER: u16 = 0xa395;
@@ -53,20 +56,38 @@ fn position(wram: &[u8], slot: u16) -> Result<Pair<types::Px>, Outcome> {
     })
 }
 
-fn pad(wram: &[u8], slot: u16) -> Result<Pad, Outcome> {
+fn pad(wram: &[u8], slot: u16) -> Result<(Pad, Option<AlternatingLook>), Outcome> {
     let wait = PadWait::new(word(wram, TIMER.wrapping_add(slot))?)
         .ok_or_else(|| unsupported("Ceres pad's wait past the longest"))?;
+    let at = match word(wram, INSTRUCTION.wrapping_add(slot))? {
+        0xa28d => At::Before(StepIndex(0)),
+        0xa291 => At::On(StepIndex(0)),
+        0xa295 => At::On(StepIndex(1)),
+        _ => return Err(unsupported("Ceres pad's instruction")),
+    };
     let look = match word(wram, SPRITEMAP.wrapping_add(slot))? {
         NO_SPRITEMAP => None,
         FIRST_LOOK => Some(AlternatingLook::First),
         SECOND_LOOK => Some(AlternatingLook::Second),
-        _ => return Err(unsupported("Ceres pad's look")),
+        _ => return Err(unsupported("Ceres pad's picture")),
     };
-    Ok(Pad {
-        wait,
-        position: position(wram, slot)?,
+    if matches!(at, At::On(_)) != look.is_some() {
+        return Err(unsupported("Ceres pad's instruction and look"));
+    }
+    let hold = Frames::new(word(wram, HOLD.wrapping_add(slot))?)
+        .ok_or_else(|| unsupported("Ceres pad's picture hold"))?;
+    Ok((
+        Pad {
+            wait,
+            position: position(wram, slot)?,
+            cursor: Cursor {
+                at,
+                hold,
+                counter: None,
+            },
+        },
         look,
-    })
+    ))
 }
 
 #[derive(Clone, Copy)]
@@ -81,15 +102,22 @@ impl From<bool> for ElevatorHold {
     }
 }
 
-pub(crate) fn pad_and_cover(wram: &[u8]) -> Result<PadAndCover, Outcome> {
-    pad_cover_with_elevator(wram, ElevatorHold::Absent)
+pub(crate) fn pad_and_cover(wram: &[u8], program: &PadProgram) -> Result<PadAndCover, Outcome> {
+    let (state, look) = read(wram, ElevatorHold::Absent)?;
+    if !state.admitted_by(program) || shown(&state, program) != look {
+        return Err(unsupported("Ceres pad's imported picture"));
+    }
+    Ok(state)
 }
 
-pub(crate) fn pad_cover_with_elevator(
+fn read(
     wram: &[u8],
     elevator: ElevatorHold,
-) -> Result<PadAndCover, Outcome> {
-    let pad = slot(wram, PAD)?.map(|slot| pad(wram, slot)).transpose()?;
+) -> Result<(PadAndCover, Option<AlternatingLook>), Outcome> {
+    let (pad, look) = slot(wram, PAD)?
+        .map(|slot| pad(wram, slot))
+        .transpose()?
+        .unzip();
     let cover = slot(wram, COVER)?
         .map(|slot| position(wram, slot).map(|position| Cover { position }))
         .transpose()?;
@@ -99,13 +127,39 @@ pub(crate) fn pad_cover_with_elevator(
             "her lock without the Ceres pad, or the pad without her lock",
         ));
     }
-    Ok(PadAndCover { pad, cover })
+    Ok((PadAndCover { pad, cover }, look.flatten()))
 }
 
-pub(crate) fn observations(pad_and_cover: &PadAndCover) -> Result<[Observation; 2], Outcome> {
+pub(crate) fn expected(wram: &[u8], elevator: ElevatorHold) -> Result<[Observation; 2], Outcome> {
+    let (state, look) = read(wram, elevator)?;
+    observations(&state, look)
+}
+
+fn shown(state: &PadAndCover, program: &PadProgram) -> Option<AlternatingLook> {
+    state
+        .pad
+        .and_then(|pad| pad.figure(program))
+        .map(|figure| figure.look)
+}
+
+pub(crate) fn actual(
+    state: &PadAndCover,
+    program: &PadProgram,
+) -> Result<[Observation; 2], Outcome> {
+    if !state.admitted_by(program) {
+        return Err(unsupported("Ceres pad cursor"));
+    }
+    observations(state, shown(state, program))
+}
+
+fn observations(
+    state: &PadAndCover,
+    look: Option<AlternatingLook>,
+) -> Result<[Observation; 2], Outcome> {
+    let picture = state.pad.map(|pad| (pad, look));
     Ok([
-        Observation::encoded("shaft.pad", &pad_and_cover.pad)?,
-        Observation::encoded("shaft.cover", &pad_and_cover.cover)?,
+        Observation::encoded("shaft.pad", &picture)?,
+        Observation::encoded("shaft.cover", &state.cover)?,
     ])
 }
 

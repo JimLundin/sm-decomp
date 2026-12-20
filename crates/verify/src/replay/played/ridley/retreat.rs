@@ -4,11 +4,11 @@ use crate::replay::{ceres, data_failure};
 use actors::bosses::ridley::RidleyRun;
 use actors::bosses::ridley::flight::Bound;
 use actors::bosses::ridley::phase::RidleyPhase;
-use actors::door::phase::Phase;
-use actors::door::{CeresDoor, DoorKind};
+use actors::door::DoorKind;
 use actors::population::stage::Stage;
 use game::production::played;
 use oracle_record::FrameRecord;
+use types::program::At;
 
 const PALETTES: [(&str, &str, std::ops::Range<usize>); 3] = [
     ("ridley.backdrop.body", "ridley.backdrop.cgram.body", 81..96),
@@ -52,10 +52,10 @@ pub(crate) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome
     }
     let walls = ceres::doors(wram)?
         .into_iter()
-        .map(|slot| ceres::seed(wram, slot))
+        .map(|slot| ceres::placed_wall(wram, slot))
         .collect::<Result<Vec<_>, _>>()?;
     let mut fields = state(word(wram, 0x093f)?, word(wram, 0x2000)?);
-    fields.extend(wall_fields(&walls));
+    fields.extend(wall_fields(walls.into_iter().flatten()));
     fields.push(Observation::quantity(
         "ridley.retreat.bound",
         i64::from(word(wram, 0x783e)?),
@@ -90,7 +90,12 @@ pub(crate) fn actual(own: &played::State, run: Option<&RidleyRun>) -> Vec<Observ
     let backdrop = backdrop(own, run);
     let mut fields = state(stage, u16::from(!backdrop));
     fields.extend(wall_fields(
-        &own.station.doors().copied().collect::<Vec<_>>(),
+        own.station
+            .doors()
+            .filter(|door| {
+                door.kind() == DoorKind::GetawayWall && matches!(door.cursor.at, At::Before(_))
+            })
+            .map(|door| (door.facing(), door.position)),
     ));
     fields.push(Observation::quantity(
         "ridley.retreat.bound",
@@ -163,20 +168,19 @@ fn state(stage: u16, swings: u16) -> Vec<Observation> {
     ])
 }
 
-fn wall_fields(doors: &[CeresDoor]) -> [Observation; 2] {
-    [
-        ("ridley.backdrop.left-wall", types::Side::Left),
-        ("ridley.backdrop.right-wall", types::Side::Right),
-    ]
-    .map(|(field, side)| {
-        let Some(door) = doors.iter().find(|door| {
-            door.kind == DoorKind::GetawayWall
-                && door.facing == side
-                && matches!(door.phase, Phase::Placed { .. })
-        }) else {
-            return Observation::quantity(field, -1);
+fn wall_fields(
+    walls: impl Iterator<Item = (types::Side, types::Pair<types::Px>)>,
+) -> [Observation; 2] {
+    let [mut left, mut right] = [-1, -1];
+    for (side, position) in walls {
+        let entry = match side {
+            types::Side::Left => &mut left,
+            types::Side::Right => &mut right,
         };
-        let position = (i64::from(door.position.x.0) << 16) | i64::from(door.position.y.0);
-        Observation::quantity(field, position)
-    })
+        *entry = (i64::from(position.x.0) << 16) | i64::from(position.y.0);
+    }
+    [
+        Observation::quantity("ridley.backdrop.left-wall", left),
+        Observation::quantity("ridley.backdrop.right-wall", right),
+    ]
 }

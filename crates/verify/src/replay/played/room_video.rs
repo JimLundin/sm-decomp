@@ -1079,7 +1079,8 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
     let vents = &crate::replay::cartridge::from_rom(&rom)
         .unwrap()
         .looks
-        .shaft_vents;
+        .shaft_vents
+        .figures;
     let mut retained = 24;
     for cut in 1..=final_overrun {
         let current = rows.record(cut)?;

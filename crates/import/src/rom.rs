@@ -8,6 +8,14 @@ pub(crate) fn test_rom_path() -> std::path::PathBuf {
     path.into()
 }
 
+#[cfg(test)]
+pub(crate) fn write_test_words(image: &mut [u8], address: RomAddress, words: &[u16]) {
+    let start = Lorom::new(image).file_offset(address).unwrap();
+    for (bytes, word) in image[start..].as_chunks_mut::<2>().0.iter_mut().zip(words) {
+        bytes.copy_from_slice(&word.to_le_bytes());
+    }
+}
+
 const BANK_BYTES: usize = 0x8000;
 
 pub use data::address::RomAddress;

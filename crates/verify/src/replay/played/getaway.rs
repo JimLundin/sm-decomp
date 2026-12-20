@@ -58,7 +58,7 @@ fn input(wram: &[u8], content: &movement::Content) -> Result<Opportunity, Outcom
             slowdown,
             carry,
         },
-        doors: ceres_doors::seed(wram)?,
+        doors: ceres_doors::seed(wram, &content.assets.looks.door_program)?,
     })
 }
 
@@ -188,13 +188,17 @@ fn actual(
 fn advance(
     state: &mut player::State,
     input: &Opportunity,
-    (content, doors): (TurnContent<'_>, &actors::population::rules::Rules),
+    (content, doors, program): (
+        TurnContent<'_>,
+        &actors::population::rules::Rules,
+        &actors::door::DoorProgram,
+    ),
     cut: u64,
 ) -> Result<player::movement::Outcome, Outcome> {
     played::samus::step_getaway(
         state,
         (&input.samus, input.getaway),
-        (&input.doors, doors),
+        (&input.doors, doors, program),
         content,
     )
     .map_err(|fault| Outcome::Unsupported {
@@ -228,6 +232,7 @@ pub(crate) fn run(
     let movement = movement::Content::load(&sources.rom)?;
     let appearance = appearance::Content::load(&sources.rom)?;
     let door_rules = movement.assets.rooms.actors.population_rules();
+    let program = &movement.assets.looks.door_program;
     let movement_rules = player::movement::MovementRules::default();
     let appearance_rules = player::appearance::AppearanceRules::VANILLA;
     let content = TurnContent {
@@ -266,12 +271,12 @@ pub(crate) fn run(
             let input = input(&turn.previous.wram, &movement)?;
             let body = radius(&state)?;
             let null = actual(&state, &appearance, body)?;
-            let publication = advance(&mut state, &input, (content, &door_rules), cut)?;
+            let publication = advance(&mut state, &input, (content, &door_rules, program), cut)?;
             let expected = expected(&records.record(cut)?.wram, &appearance)?;
             compared(cut, &expected.fields, &actual(&state, &appearance, body)?)?;
             result.record(&expected, &null, cut)?;
             restored.check(prior, saved, |_, continuation| {
-                let output = advance(continuation, &input, (content, &door_rules), cut)?;
+                let output = advance(continuation, &input, (content, &door_rules, program), cut)?;
                 checkpoint_matches(cut, (continuation, &state), (&output, &publication))
             })
         },

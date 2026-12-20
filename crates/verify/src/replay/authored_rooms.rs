@@ -52,9 +52,11 @@ fn case<T: DeserializeOwned>(id: &str) -> T {
         .unwrap()
 }
 
-fn authored_room(width: u16, height: u16) -> (Rooms, world::Room) {
-    let assets = super::cartridge::load(&super::played::tests::sources().rom).unwrap();
-    let rooms = assets.rooms;
+fn assets() -> data::assets::Content {
+    super::cartridge::load(&super::played::tests::sources().rom).unwrap()
+}
+
+fn authored_room(rooms: &Rooms, width: u16, height: u16) -> world::Room {
     let template = rooms.world.room(world::rooms::CERES_ELEVATOR_ROOM).unwrap();
     let size = data::room::Screens {
         width: u8::try_from(width.div_ceil(16)).unwrap(),
@@ -76,7 +78,7 @@ fn authored_room(width: u16, height: u16) -> (Rooms, world::Room) {
         population: Vec::new(),
         setup: RoomSetup::Nothing,
     };
-    let source = world::Room {
+    world::Room {
         id: SOURCE,
         place: template.place,
         size,
@@ -85,8 +87,7 @@ fn authored_room(width: u16, height: u16) -> (Rooms, world::Room) {
         doors: Vec::new(),
         conditional: Vec::new(),
         default: version,
-    };
-    (rooms, source)
+    }
 }
 
 fn doorway(id: DoorwayId, room: RoomId, way: Heading) -> Doorway {
@@ -126,8 +127,11 @@ fn geometry(room: &passage::Room) -> game::production::world::MovementWorld {
     .unwrap()
 }
 
-fn load(rooms: &Rooms) -> Result<passage::Room, played::Fault> {
-    load_through(rooms, ENTRY)
+fn load(
+    rooms: &Rooms,
+    program: &actors::door::DoorProgram,
+) -> Result<passage::Room, played::Fault> {
+    load_through(rooms, program, ENTRY)
 }
 
 fn loader(
@@ -147,7 +151,11 @@ fn loader(
     game::content::loader::loader_content(rooms, flashbacks, |_| None)
 }
 
-fn load_through(rooms: &Rooms, through: DoorwayId) -> Result<passage::Room, played::Fault> {
+fn load_through(
+    rooms: &Rooms,
+    program: &actors::door::DoorProgram,
+    through: DoorwayId,
+) -> Result<passage::Room, played::Fault> {
     use room_loading::LoadFault;
 
     let content = |fault| played::Fault::Load(LoadFault::Content(fault));
@@ -178,7 +186,11 @@ fn load_through(rooms: &Rooms, through: DoorwayId) -> Result<passage::Room, play
             game::production::shaft_entry::View::default(),
         ),
         (&palettes, random),
-        (&ceres_colours, actors::population::stage::Stage::Calm),
+        (
+            &ceres_colours,
+            program,
+            actors::population::stage::Stage::Calm,
+        ),
     )?;
     Ok(destination.room)
 }

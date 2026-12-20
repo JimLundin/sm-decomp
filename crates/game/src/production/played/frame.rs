@@ -173,7 +173,11 @@ impl play::OrdinaryRoom for OrdinaryReceivers<'_, '_> {
     type Refusal = Fault;
 
     fn pad(&mut self, candidate: &mut OrdinaryCandidate) {
-        candidate.pad_and_cover = self.state.station.pad(&mut candidate.movement, self.rules);
+        candidate.pad_and_cover = self.state.station.pad(
+            &mut candidate.movement,
+            self.rules,
+            &self.content.pad_program,
+        );
     }
 
     fn completed_camera_subject(&self, candidate: &OrdinaryCandidate) -> Option<camera::Samus> {
@@ -264,6 +268,7 @@ impl play::OrdinaryRoom for OrdinaryReceivers<'_, '_> {
 pub(super) struct PassageReceivers<'a, 'input> {
     pub state: &'a PlayedState,
     pub passing: &'input passage::Passing,
+    pub pad_program: &'a actors::shaft::pad::PadProgram,
     pub held: JumpButton,
     pub rules: &'a Rules,
 }
@@ -282,7 +287,9 @@ impl play::PassageRoom for PassageReceivers<'_, '_> {
     }
 
     fn pad(&mut self, moved: &mut Samus, report: &Report) -> PadAndCover {
-        self.state.passage_pad(moved, report, self.rules)
+        play::passage_pad(report, self.state.station.pad_and_cover, |_| {
+            self.state.station.pad(moved, self.rules, self.pad_program)
+        })
     }
 
     fn hud(&mut self, report: &Report) -> Self::Hud {

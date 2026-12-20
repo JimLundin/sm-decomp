@@ -4,12 +4,12 @@ use crate::production::played::tests::{content, passing, play, rules, state};
 use crate::production::tests::fixtures;
 use actors::bosses::ridley::CeresRidley;
 use actors::bosses::ridley::phase::{FlightPhase, RidleyPhase};
-use actors::door::phase::{Phase, Wait};
-use actors::door::{CeresDoor, DoorKind};
+use actors::door::phase::Phase;
+use actors::door::{CeresDoor, DoorVariant};
 use actors::population::stage::Stage;
 use core::num::Wrapping;
 use effects::quake::{QuakeDirection, QuakeReach};
-use types::{Pair, Parts as _, Side};
+use types::{Pair, Parts as _};
 
 fn flying(phase: FlightPhase, position: Pair<i16>, speed: Pair<i16>) -> CeresRidley {
     CeresRidley {
@@ -33,7 +33,7 @@ fn his_room(ridley: CeresRidley, energy: u16, doors: Vec<CeresDoor>) -> State {
     let mut room = state(doors);
     crate::production::played::tests::set_station_head(
         &mut room.station.actors,
-        actors::population::roster::HeadActor::Ridley(ridley),
+        &actors::population::roster::HeadActor::Ridley(ridley),
     );
     room.health.energy.whole = types::WholeEnergy::new(energy).unwrap();
     room
@@ -49,17 +49,15 @@ fn into_the_left_side() -> CeresRidley {
 
 fn far_door() -> CeresDoor {
     let her = fixtures::samus().position;
-    CeresDoor {
-        kind: DoorKind::Door,
-        facing: Side::Left,
-        position: Pair {
+    crate::production::played::tests::held_door(
+        DoorVariant::DoorLeft,
+        Phase::Open,
+        2,
+        Pair {
             x: Wrapping(her.x.pixel().0.wrapping_add(200)),
             y: her.y.pixel(),
         },
-        phase: Phase::Open {
-            wait: Wait::new(2).unwrap(),
-        },
-    }
+    )
 }
 
 #[test]
@@ -144,20 +142,25 @@ fn the_shaft_door_reads_the_overlay_bursts_draw() {
     use actors::shaft::rotation::{ShaftRotation, ShaftRotationMode, TiltDirection};
     use types::ceres_shaft::ShaftView;
 
-    let door = CeresDoor {
-        kind: DoorKind::ShaftDoor,
-        phase: Phase::Wall {
-            wait: Wait::new(1).unwrap(),
-        },
-        ..far_door()
-    };
+    use types::program::{At, Cursor, Frames, StepIndex};
+    let door = crate::production::played::tests::held_door(
+        DoorVariant::ShaftDoor,
+        Phase::Wall,
+        1,
+        far_door().position,
+    );
     let mut room = state(vec![door]);
     room.station.stage = Stage::Escape;
     crate::production::played::tests::set_station_head(
         &mut room.station.actors,
-        actors::population::roster::HeadActor::Overlay(ShaftOverlay {
+        &actors::population::roster::HeadActor::Overlay(ShaftOverlay {
             clock: actors::clock::ActorClock::PLACED,
             anchor: door.position,
+            picture: Some(Cursor {
+                at: At::On(StepIndex(0)),
+                hold: Frames::ONE,
+                counter: None,
+            }),
             phase: ShaftOverlayPhase::Rumbling {
                 remaining: RumbleTurns::MAX,
                 wait: BurstWait::ZERO,

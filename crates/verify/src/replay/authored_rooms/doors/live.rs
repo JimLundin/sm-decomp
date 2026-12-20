@@ -18,7 +18,7 @@ struct Scenario {
 impl Scenario {
     fn fresh(&self) -> played::State {
         let mut state = self.source.clone();
-        state.passage.room = load(&self.admitted.rooms).unwrap();
+        state.passage.room = load(&self.admitted.rooms, &self.admitted.door_program).unwrap();
         state
     }
 
@@ -77,7 +77,7 @@ impl Scenario {
 
     fn restore(&self, state: &played::State) -> played::State {
         let mut fresh = state.clone();
-        fresh.passage.room = load(&self.admitted.rooms).unwrap();
+        fresh.passage.room = load(&self.admitted.rooms, &self.admitted.door_program).unwrap();
         fresh.passage.doors = Doors::Play;
         fresh.passage.station = self.source.passage.station;
         fresh.passage.map_room = self.source.passage.map_room;
@@ -295,7 +295,7 @@ pub(crate) fn run(case: &DoorCase) {
     source.passage.doors = Doors::Play;
     input.held = button::RIGHT;
     input.pressed = button::RIGHT;
-    content.rooms = case.rooms(None);
+    content.rooms = case.rooms(content.rooms, None);
     content.loader = loader(&content.rooms).unwrap();
     let admitted = RoomAdmission::new(content, rules).unwrap();
     let mut scenario = Scenario {
@@ -312,7 +312,7 @@ pub(crate) fn run(case: &DoorCase) {
     for stage in &case.stage {
         if let Some(redirect) = &stage.redirect {
             let mut content = (*scenario.admitted).clone();
-            content.rooms = case.rooms(Some(redirect));
+            content.rooms = case.rooms(content.rooms, Some(redirect));
             content.loader = loader(&content.rooms).unwrap();
             scenario.admitted =
                 RoomAdmission::new(content, scenario.admitted.rules().clone()).unwrap();

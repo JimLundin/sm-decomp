@@ -317,6 +317,17 @@ fn loader(rooms: &Rooms) -> rooms::loader::LoaderContent {
     crate::content::loader::loader_content(&roomless, flashbacks, |_| None).unwrap()
 }
 
+#[path = "../../../../clean/actors/tests/door_fixture/mod.rs"]
+mod door_fixture;
+#[path = "../../../../clean/actors/tests/pad_fixture/mod.rs"]
+mod pad_fixture;
+#[path = "../../../../clean/actors/tests/ridley_fixture/content.rs"]
+mod ridley_content;
+#[path = "../../../../clean/actors/tests/ridley_fixture/mod.rs"]
+mod ridley_fixture;
+#[path = "../../../../clean/actors/tests/vent_fixture/mod.rs"]
+mod vent_fixture;
+
 fn depths() -> data::assets::actors::DrawingDepths {
     data::assets::actors::DrawingDepths {
         overlay: render::sprite::SpriteActorDepth::new(2).unwrap(),
@@ -325,14 +336,37 @@ fn depths() -> data::assets::actors::DrawingDepths {
     }
 }
 
-fn vent_figures() -> actors::vent::figures::VentFigures {
-    actors::vent::figures::VentFigures {
-        placed: render::sprite::SpriteFigure::EMPTY,
-        placed_reactions: None,
-        puffs: enum_map::EnumMap::from_fn(|_| {
-            core::array::from_fn(|_| render::sprite::SpriteFigure::EMPTY)
-        }),
-        puff_reactions: None,
+pub(super) fn held_door(
+    variant: actors::door::DoorVariant,
+    phase: actors::door::phase::Phase,
+    hold: u16,
+    position: types::Pair<types::Px>,
+) -> actors::door::CeresDoor {
+    use types::program::{At, Cursor, Frames, StepIndex};
+    let program = door_fixture::reference();
+    (0..program.rows().0.len())
+        .map(|index| actors::door::CeresDoor {
+            variant,
+            position,
+            cursor: Cursor {
+                at: At::On(StepIndex(index)),
+                hold: Frames::new(hold).unwrap(),
+                counter: None,
+            },
+        })
+        .find(|door| matches!(door.presentation(&program),Some(show) if show.phase==phase))
+        .unwrap()
+}
+
+fn rooms() -> Rooms {
+    Rooms {
+        world: world(),
+        starts: data::assets::start::Starts::default(),
+        tilesets: data::assets::tilesets::Tilesets::default(),
+        actors: data::assets::actors::Actors::default(),
+        samus: data::assets::samus::palettes::SamusPalettes::default(),
+        slopes: data::level::slope::Slopes::default(),
+        reactions: data::blocks::Reactions::default(),
     }
 }
 
@@ -344,15 +378,7 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
             words: [word; STRIP_WORDS],
         })
     };
-    let rooms = Rooms {
-        world: world(),
-        starts: data::assets::start::Starts::default(),
-        tilesets: data::assets::tilesets::Tilesets::default(),
-        actors: data::assets::actors::Actors::default(),
-        samus: data::assets::samus::palettes::SamusPalettes::default(),
-        slopes: data::level::slope::Slopes::default(),
-        reactions: data::blocks::Reactions::default(),
-    };
+    let rooms = rooms();
     Content {
         loader: loader(&rooms),
         owner_sets: crate::content::loader::owner_sets().unwrap(),
@@ -366,7 +392,13 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
         graphics: None,
         wall_jump_dust_art: None,
         depths: depths(),
-        vent_figures: vent_figures(),
+        door_program: door_fixture::reference(),
+        vent_content: vent_fixture::vent_content(),
+        pad_program: pad_fixture::reference(),
+        overlay_program: actors::shaft::overlay::OverlayProgram::new(
+            actors::shaft::look::FigureId(1),
+            types::program::Frames::ONE,
+        ),
         shaft_burst_art: None,
         movement: MovementContent::new(
             poses
@@ -438,41 +470,15 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
 }
 
 fn ridley_content() -> actors::bosses::ridley::waking::RidleyContent {
-    actors::bosses::ridley::waking::RidleyContent {
-        baby_sets: enum_map::EnumMap::from_fn(|_| render::SeenColours::BLACK),
-        flyby: actors::bosses::ridley::flyby::FlybyContent {
-            path: actors::bosses::ridley::flyby::FlybyPath {
-                first: actors::bosses::ridley::flyby::FlybyFrame {
-                    shift: types::Pair { x: 0, y: 0 },
-                    zoom: actors::bosses::ridley::flyby::FlybyZoom::new(0).unwrap(),
-                },
-                rest: Vec::new(),
-            },
-            body_shades: [[render::Colour::BLACK; 15]; 9],
-            baby_looks: enum_map::EnumMap::default(),
-            wing_looks: enum_map::EnumMap::default(),
-        },
-        getaway: actors::bosses::ridley::getaway::GetawayContent {
-            left_wall: types::Pair {
-                x: Wrapping(8),
-                y: Wrapping(127),
-            },
-            right_wall: types::Pair {
-                x: Wrapping(248),
-                y: Wrapping(127),
-            },
-            body_colours: [render::Colour::BLACK; 15],
-            wall_colours: [render::Colour::BLACK; 8],
-        },
-        eye_steps: actors::bosses::ridley::waking::FadeSets::new(vec![
-            actors::bosses::ridley::waking::EyeColours([render::Colour::BLACK; 3]),
-        ])
-        .unwrap(),
-        body_sets: actors::bosses::ridley::waking::FadeSets::new(vec![
-            actors::bosses::ridley::waking::BodyColours([render::Colour::BLACK; 11]),
-        ])
-        .unwrap(),
-    }
+    let wall = |x| types::Pair {
+        x: Wrapping(x),
+        y: Wrapping(127),
+    };
+    ridley_content::basic_content(
+        wall(8),
+        wall(248),
+        actors::bosses::ridley::flyby::FlybyZoom::new(0).unwrap(),
+    )
 }
 
 fn clock_figures() -> data::assets::countdown::Figures {
@@ -865,11 +871,11 @@ fn production_restores_a_room_and_advances_without_the_original_owner() {
 
 pub(super) fn set_station_head(
     actors: &mut actors::population::roster::StationActors,
-    head: actors::population::roster::HeadActor,
+    head: &actors::population::roster::HeadActor,
 ) {
     use actors::population::roster::StationActor;
     let rest = actors.room_actors().copied().map(StationActor::Room);
-    let roster = core::iter::once(StationActor::Head(Box::new(head)))
+    let roster = core::iter::once(StationActor::Head(Box::new(*head)))
         .chain(rest)
         .collect();
     actors.replace(roster).unwrap();

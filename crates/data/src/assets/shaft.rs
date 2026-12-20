@@ -1,3 +1,4 @@
+use actors::shaft::look::FigureId;
 use render::sprite::SpriteColourRow;
 
 pub const OVERLAY_COLOUR_ROW: SpriteColourRow = SpriteColourRow::of::<7>();
@@ -21,7 +22,7 @@ pub struct RotationSample {
 pub struct Shaft {
     #[serde(serialize_with = "serialize_array")]
     pub overlay: [u8; OVERLAY_BYTES],
-    pub figure: crate::spritemap::Spritemap,
+    pub overlays: [(FigureId, crate::spritemap::SpriteFigure); 2],
     pub overlay_radius: u16,
     pub platform: [[u8; 4]; 2],
     #[serde(serialize_with = "serialize_array")]

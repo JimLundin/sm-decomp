@@ -1,6 +1,6 @@
 #[cfg(test)]
 use super::super::{open_rows, read_lock, tests::sources};
-use super::{decode_shaft, slots};
+use super::{Place, read_vent, slots};
 use crate::replay::blackout::word;
 #[cfg(test)]
 use crate::replay::blackout::{observe::oam_bytes, seed, standing::packed_oam};
@@ -35,7 +35,7 @@ fn mounted_vents_preserve_the_hidden_sprite_suffix() -> Result<(), Outcome> {
     let image = Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
     let rom = image.lorom();
     let assets = crate::replay::cartridge::from_rom(&image)?;
-    let art = &assets.looks.shaft_vents;
+    let art = &assets.looks.shaft_vents.figures;
     let format = game::exact::save_files::Format(assets.save.clone());
     let mut previous = rows.record(164)?;
     let (_, mut video, _, _) = seed::read(
@@ -108,11 +108,9 @@ fn observed_draws(
         y: word(&current.wram, 0x915)?,
     };
     let mut draws = Vec::new();
-    for (slot, vent) in slots(&current.wram)?
-        .into_iter()
-        .zip(decode_shaft(&current.wram)?)
-    {
-        let Some(figure) = vent.shown_puff_figure() else {
+    for slot in slots(&current.wram)? {
+        let vent = read_vent(&current.wram, slot, Place::TurningShaft)?;
+        let Some(figure) = vent.puff() else {
             continue;
         };
         let offset = 0x7010_usize.wrapping_add(usize::from(slot).wrapping_mul(64));

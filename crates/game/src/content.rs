@@ -40,8 +40,12 @@ impl Content {
         let ceres = &assets.ceres;
         let looks = &assets.looks;
         let shaft = &ceres.graphics.shaft;
-        let ridley = ridley::content(&assets.rooms.actors.ceres_ridley, &ceres.flyby)
-            .map_err(|ridley::ColourFault| ImportFault::Ridley)?;
+        let ridley = ridley::content(
+            &assets.rooms.actors.ceres_ridley,
+            &ceres.flyby,
+            &looks.ridley,
+        )
+        .map_err(|ridley::ColourFault| ImportFault::Ridley)?;
         let warning = match intake.language {
             Language::English => Some(
                 warning::Content::new(ceres.warning.clone(), intake.language)
@@ -57,7 +61,10 @@ impl Content {
             shaft_track: Some(shaft::track(shaft)),
             wall_jump_dust_art: Some(ceres.wall_jump_dust),
             depths: looks.depths,
-            vent_figures: looks.shaft_vents.clone(),
+            door_program: looks.door_program.clone(),
+            vent_content: looks.shaft_vents.clone(),
+            overlay_program: looks.overlay_program.clone(),
+            pad_program: looks.pad_program.clone(),
             shaft_burst_art: Some(
                 shaft::BurstArt::new(ceres.shaft_burst.clone())
                     .map_err(|_| ImportFault::ShaftBurstEncoding)?,
