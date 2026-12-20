@@ -40,7 +40,9 @@ before the upload, so the register shows 8Fh from cut 168.
 
 Source: Bank 80 `$80:8482..856E` (the common boot section: forced blank, bank `$7E` cleared,
 NMI and auto-joypad off, CPU and PPU registers initialised, sound queues and OAM cleared, NMI
-enabled, three frames waited, the random number seeded with 61h, the music queue cleared, the
+enabled, the remainder of that display frame and three further frames waited, the
+[shared random reset](shared-random.decode.md#power-on-reset-and-title-continuation), the music
+queue cleared, the
 NTSC/PAL and SRAM mapping check `$80:85F6`, the demo sets `$80:8261` loading the three SRAM
 slots, sounds enabled, then the main game loop `$82:893D`, whose first finished frame is game
 state 1, the title). The NMI handler `$80:9583` counts every NMI at `$05B8` and the requested
@@ -51,11 +53,11 @@ ones at `$05B6`; the clear of bank `$7E` resets both.
 | Quantity | Source | Notes |
 | --- | --- | --- |
 | screen | the record's PPU registers, `inidisp` (`$2100`) at the cut | bit 7 forced blank (`Blank`), low nibble the level; at finished cuts it equals the mirror `$7E:0051` |
-| frames of the hold left | `$7E:0DE2` | the logo timer; stale (0) at the cut that reaches 0Fh, so compared only at cuts where the stage was `Held` before and after |
+| frames of the hold left | `$7E:0DE2` | the logo timer is stale (0) at the cut that reaches 0Fh. The record supplies a comparison on cuts 33 through 152. |
 | finished frames | `$7E:05B6` | 16 bits; 0 from the clear at cut 4's interval to the first NMI at 18 |
 | stage | none | the main thread's place in the boot; compared through its effects only |
 | whether the frame's work finished (borrowed) | the record's cut | `NmiReturn` with kind `Requested`: finished; `VblankWithoutNmi` and kind `Overrun`: not finished |
-| the boot's driver upload ended in this frame (borrowed) | the record's `apu_log` for the interval | looked for only while the stage is `SoundLoading`: the interval holding a CPU write of 0 to port 1 right after the writes to ports 2-3, which is the CPU sending the upload's end-of-data block. It is in interval 253 alone among cuts 0 to 270. The runner asserts exactly one per power-on run |
+| the boot's driver upload ended in this frame (borrowed) | the record's `apu_log` for the interval | during boot, the interval holding a CPU write of 0 to port 1 right after the writes to ports 2-3, which is the CPU sending the upload's end-of-data block. It is in interval 253 alone among cuts 0 to 270. The runner requires the end once, during loading. |
 
 Two vectors give a field that differs from the record at the cut they are modelled on, so they
 are `constructed`. C-full (cut 32) carries the whole hold left, because the game sets its timer
@@ -66,23 +68,22 @@ busy cuts 253 to 255. The record's `$05B6` is 150 at those cuts and 0 from 256.
 ## Harness contract
 
 Row `any-power-on`, `Start::PowerOn`, no seed record: the run admits the spec's power-on
-State without reading cut 0, and plays cuts 1 to 270; cut 271 is the title's first finished
-frame (game state 1) and stops the run as Unsupported until the title is owned.
+State without borrowing boot fields from cut 0. Boot owns cuts 1 to 270. The title takes cut
+271, its first finished frame (game state 1), on the ordinary production runner.
 
-Compared, per cut:
-- Cuts where the stage is `BeforeLogo` before and after the frame (1 to 17): only whether the
-  screen is blank. The level under forced blank comes first from the platform's power-on value
-  of `inidisp` (8Fh at cuts 0 to 4 in lsnes), before the game's own write of 8Fh in cut 5's
-  interval. Another core or the hardware may hold another level, and it cannot be seen.
-- Every other cut: `screen` (blank or lit, and the level) from `inidisp`.
-- `finished frames` (`$05B6`):
-  - at finished cuts and at every cut while `SoundLoading`;
-  - while `Settling`, at every cut from the third after the upload ended onward. The upload's
-    cut `L` and the two after it form an exclusion window: the clear of bank `$7E` is still
-    running there. The window is counted from `L`, not from fixed cuts. In the record it
-    covers 253 to 255, and the count is compared at 256 to 270, where it is 0.
-- `frames of the hold left` (`$0DE2`): at cuts where the stage is `Held` before and after the
-  frame.
+The record fixes the comparison windows independently of the boot cursor.
+
+- On cuts 1 through 17 compare only whether the screen is blank. The level under
+  forced blank comes from the platform's power-on value of `inidisp` (8Fh at cuts
+  0 to 4 in lsnes) before the game's own write of 8Fh during cut 5. Other cores
+  can hold a different invisible level.
+- From cut 18 compare the blank flag and level in `inidisp`.
+- Compare finished frames (`$05B6`) on each finished cut and from cut 167 onward.
+  Exclude the upload's last cut and the next two cuts while the clear of bank
+  `$7E` runs. The observed end packet locates this window. On this recording
+  it covers 253 through 255. The count is 0 from 256 through 270.
+- Compare the hold left (`$0DE2`) from 33 through 152. A missing hold during
+  that interval also fails the comparison.
 
 Planted fault for the case (the integrator's): move the upload's end one cut earlier, to 252.
 The run must then fail on `finished frames` at cut 255, the first compared cut after the moved
@@ -96,8 +97,8 @@ them, and they are simply not compared:
 - the clear of bank `$7E` across the busy cuts from the upload's end (253 to 255 here). The
   NMI interrupts it: `$05B8` is 1 at cut 256 because the NMI landed after the clear had
   passed it;
-- the settle's later steps, all within busy cuts: the random seed (set by cut 263), the SRAM
-  mapping test (263 to 267), and the save slots checked and written (268 to 270). Their timing
+- the settle's later steps, all within busy cuts: the random seed (first visible at cut 262), the SRAM
+  mapping test (262 to 267), and the save slots checked and written (268 to 270). Their timing
   is T1's (MODEL decision 35), and their owners are shared-random and P2.
 
 Not compared, and why:
@@ -112,14 +113,15 @@ Not compared, and why:
   `tm` (main screen: sprites only). These are left to the picture's owners.
 - `$05B8` (every NMI counted) and `$05BA`/`$05BB` (the lag counts): no gameplay rule in this
   stretch reads them.
-- SRAM (the mapping test and the slot writes at 263 to 270) and the random seed: inside the
-  exclusion window above; P2's and shared-random's.
+- SRAM (the mapping test and the slot writes at 262 to 270) belongs to the save-files owner.
+  The shared-random owner initializes the opening sequence at release. Its earlier native
+  write has [a separate comparison boundary](shared-random.gaps.md#g1-the-native-reset-precedes-its-first-production-read).
 - The APU port contents: the upload is the audio side's, and only its end is borrowed.
 - The pad: the movie alternates Start and A from frame 0, and the game reads it from cut 18
   (`$8B`, `$8F`). No boot rule acts on it, and the soft-reset combination is never held.
 - The emulator's power-on fill: work RAM at cut 0 is 55h throughout, and SRAM is one value
   throughout until cut 263. The engine reads none of it. SRAM at power-on is the movie's
-  starting save memory, which P2 reads at 263 to 270.
+  starting save memory, which P2 reads at 262 to 270.
 
 Borrowed (named in the runner's `BORROWED`), both under MODEL decisions 35 and 37:
 - whether each frame's work finished (the existing lag input, extended to vblanks without NMI);

@@ -1,5 +1,5 @@
-# The power-on sequence, one frame end at a time: the State before it, how the frame ended, and
-# the State after it.
+# The power-on sequence: the observed place, light and finished count before
+# and after each opportunity. The place is a reading of the timeline cursor.
 #
 # State: `stage` ("before-logo", "brightening", "held", "dimming", "sound-loading",
 # "settling"), `hold_left` (frames of the hold still to show, only while "held"), `screen`
@@ -7,8 +7,11 @@
 # Input: `finished`, whether the frame's work finished, and `upload_ended`, whether the boot's
 # driver upload ended within the frame (false when absent).
 # `rules` overrides the reference rules for the vector: `fade_step` (levels per frame, reference
-# 1) and `hold` (frames, reference 120). `unsupported = true` in `after` means the frame end
-# belongs to the title, which this spec leaves to it.
+# 1) and `hold` (frames, reference 120). A `hand_on` in `after` gives the
+# receiver and the carried light and count. `handoff` checks the first title result.
+# A vector with `steps` gives each opportunity and its expected `after` observation.
+# Start from `before` once, apply the same rules throughout, and restore each actual
+# cursor, light and count before the next opportunity.
 
 [[vector]]
 id = "R-before-logo"
@@ -129,7 +132,7 @@ source = "constructed"
 entries = ["Settling"]
 before = { stage = "settling", screen = ["blank", 15], frames = 0 }
 finished = true
-after = { unsupported = true }
+after = { hand_on = "title", screen = ["blank", 15], frames = 0 }
 
 [[vector]]
 id = "C-unfinished-before-logo"
@@ -219,11 +222,13 @@ after = { stage = "held", hold_left = 5, screen = ["lit", 15], frames = 15 }
 [[vector]]
 id = "A-hold-0"
 source = "constructed"
-entries = ["LogoBrightens", "LogoHeld"]
+entries = ["LogoBrightens", "LogoHeld", "LogoDims"]
 rules = { hold = 0 }
 before = { stage = "brightening", screen = ["lit", 14], frames = 14 }
-finished = true
-after = { stage = "held", hold_left = 0, screen = ["lit", 15], frames = 15 }
+steps = [
+    { finished = true, after = { stage = "held", hold_left = 0, screen = ["lit", 15], frames = 15 } },
+    { finished = true, after = { stage = "dimming", screen = ["lit", 14], frames = 16 } },
+]
 
 [[vector]]
 id = "A-step-4-dims-to-dark"
@@ -268,3 +273,56 @@ before = { stage = "sound-loading", screen = ["blank", 15], frames = 150 }
 finished = true
 upload_ended = true
 after = { stage = "settling", screen = ["blank", 15], frames = 0 }
+
+[[vector]]
+id = "A-hold-max"
+source = "constructed"
+entries = ["LogoBrightens", "LogoHeld", "FramesCounted"]
+rules = { hold = 65535, fade_step = 15 }
+before = { stage = "before-logo", screen = ["blank", 15], frames = 0 }
+steps = [
+    { finished = true, after = { stage = "held", hold_left = 65535, screen = ["lit", 15], frames = 1 } },
+    { finished = true, after = { stage = "held", hold_left = 65534, screen = ["lit", 15], frames = 2 } },
+]
+
+[[vector]]
+id = "C-count-wrap-before-upload"
+source = "constructed"
+entries = ["FramesCounted", "SoundLoads"]
+before = { stage = "sound-loading", screen = ["blank", 15], frames = 65535 }
+finished = true
+after = { stage = "sound-loading", screen = ["blank", 15], frames = 0 }
+
+[[vector]]
+id = "C-count-wrap-at-upload"
+source = "constructed"
+entries = ["FramesCounted", "SoundLoads"]
+before = { stage = "sound-loading", screen = ["blank", 15], frames = 65535 }
+finished = true
+upload_ended = true
+after = { stage = "settling", screen = ["blank", 15], frames = 0 }
+
+[[vector]]
+id = "C-restored-brightening-at-blank-full"
+source = "constructed"
+entries = ["LogoBrightens"]
+before = { stage = "brightening", screen = ["blank", 15], frames = 0 }
+finished = true
+after = { stage = "held", hold_left = 120, screen = ["lit", 15], frames = 1 }
+
+[[vector]]
+id = "C-restored-unfinished-before-logo"
+source = "constructed"
+entries = ["QuietUntilTheLogo", "FramesCounted"]
+before = { stage = "before-logo", screen = ["lit", 7], frames = 321 }
+finished = false
+after = { stage = "before-logo", screen = ["blank", 15], frames = 321 }
+
+[[handoff]]
+id = "R-boot-title"
+source = "recorded"
+entries = ["Settling", "FramesCounted"]
+before = { stage = "settling", screen = ["blank", 15], frames = 0 }
+finished = true
+handoff = { receiver = "title", first_work = "this-cut", screen = ["blank", 15], frames = 0 }
+after = { owner = "title", place = "loading", screen = ["blank", 15], frames = 1 }

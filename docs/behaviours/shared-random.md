@@ -2,32 +2,35 @@
 
 Mechanisms: none
 
-Each completed random draw advances one shared sequence and returns its new
-number. [Vectors](../../scenarios/vectors/shared-random.toml).
+Power-on sets the shared sequence. Each completed draw advances it and
+returns the new number. [Vectors](../../scenarios/vectors/shared-random.toml).
 
 ## Header
 
-**Scope.** The numeric advance of the game's shared random sequence,
+**Scope.** The power-on reset and numeric advance of the game's shared random sequence,
 including consecutive ordinary gameplay draws in Ceres and the work-start draws
 between a passage's load and population placement. It replaces the
-borrowed terminal number for these draws.
+borrowed terminal number for these draws and the borrowed settled number at the
+boot-to-title hand-on.
 
-**Reads.** The caller supplies the current shared sequence and an admitted
-draw. The room, boss and enemy systems may request or read a number from
-the same sequence through their respective integrations.
+**Owner.** The `shared_random` crate owns `RandomNumber` and `RandomSequence`.
 
-**Leaves to others.** The frame's order owns the placement of each
-consumer's request. The platform supplies whether new work begins on a cut.
-The integration with physical timing owns
-ordered requests, samples, interrupted work and completion. Consumers
-own what a random number means for their own behaviour. The spec grants
-no new draw outside the schedule stated here.
+**Reads.** The caller admits initialization, or supplies a carried
+`shared_random::RandomSequence` and admits a draw. Room, boss and enemy consumers
+use the same sequence through their respective integrations.
+
+**Leaves to others.** The opening frame owner admits initialization at
+[boot's release](screens-boot.md#settling) and owns when ordinary opening work
+starts and its draws complete. [Flow](modes.md#titleafterboot) gives the first
+work on release to the title. Outside opening, the frame owner places each
+consumer's request. The physical timing owner supplies ordered requests, samples,
+resumption and completion. Consumers own how a draw affects their behaviour.
 
 ## Memory and boundary
 
 | Quantity | Units and domain type | Read by |
 | --- | --- | --- |
-| number | whole sequence value, 0..65535, `RandomNumber` | AdvanceRandom, next consumer |
+| number | whole sequence value, 0..65535, `RandomNumber` | PowerOnRandomReset, AdvanceRandom, next consumer |
 | drawn number | whole sequence value, 0..65535, `RandomNumber` | current consumer |
 
 The current number is the complete sequence state. Every value can start
@@ -40,6 +43,17 @@ Here `div` is whole-number division and `mod` is the nonnegative remainder.
 
 ## Rules
 
+### PowerOnRandomReset
+
+- kind: mechanic
+- summary: a power-on initialization starts the shared sequence at a fixed number.
+- params: none
+- switch: fixed
+- Power-on initialization is admitted → start the existing
+  `shared_random::RandomSequence` at `shared_random::RandomNumber(97)`
+  [R-power-on-reset, C-power-on-replaces-prior].
+- checked: oracle (R-power-on-reset) and constructed replacement.
+
 ### AdvanceRandom
 
 - kind: mechanic
@@ -50,9 +64,11 @@ Here `div` is whole-number division and `mod` is the nonnegative remainder.
   current number to `(biased + 17 + (biased div 65536)) mod 65536` and
   return that value [R-first, R-adjacent, C-zero, C-carry-low-product,
   C-before-final-wrap, C-final-wrap, C-before-carried-overflow,
-  C-carried-overflow, C-high-product-overflow, C-max, C-restored].
-- checked: oracle (R-first, R-adjacent), with constructed initial states,
-  boundaries and a restored continuation.
+  C-carried-overflow, C-high-product-overflow, C-max, C-restored, R-power-on-first-draw,
+  R-power-on-title-load-draw, R-power-on-title-load-completes,
+  R-power-on-title-following-draw, C-power-on-restored].
+- checked: oracle (R-first, R-adjacent and opening draw continuations), with constructed
+  initial states, boundaries and a restored continuation.
 
 ### PassageWorkStarts
 
@@ -69,11 +85,21 @@ Here `div` is whole-number division and `mod` is the nonnegative remainder.
 
 ## Order that matters
 
-The result becomes available when a draw completes. The next opportunity uses that result, including after a restore. Multiple consumers draw from
-the same state in the order their caller establishes. A current-number
-read observes the most recent completed draw and leaves the state intact.
+The opening frame owner initializes the sequence as boot releases, before the
+first ordinary draw on that opportunity [R-power-on-reset, R-power-on-first-draw].
+A checkpoint restored before release still initializes on release. A checkpoint
+restored after release resumes with its carried sequence [C-power-on-restored].
+With neither initialization nor a draw, a carried number holds [R-power-on-checks].
+Each later draw uses the current sequence [R-power-on-title-load-draw,
+R-power-on-title-load-completes, R-power-on-title-following-draw].
+
+The result becomes available when a draw completes. The next opportunity uses it,
+including after a restore. Multiple consumers draw from the same state in the order
+their caller establishes. A current-number read observes the most recent completed draw
+and leaves the state intact.
 
 ## Source references
 
 - [src/lib.rs](../../crates/clean/shared_random/src/lib.rs)
+  - `PowerOnRandomReset` (`POWER_ON_NUMBER`, `power_on_random_reset`)
   - `AdvanceRandom` (`DIGIT_BASE`, `RandomNumber`, `RandomSequence`, `advance_random`)

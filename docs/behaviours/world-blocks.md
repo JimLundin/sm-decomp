@@ -263,7 +263,7 @@ has; the program's owner, the part that runs it, answers those. The steps of any
 | a show | what it shows, and its hold | what it shows begins, and the program holds on it for its hold, which its owner turns into frames |
 | a signal | what it hands over | hands it to the owner, and goes on to the next step in the same frame |
 | a spawn | what it asks for | asks the owner to start it, and goes on to the next step in the same frame |
-| the family's own step | the family's | its owner carries it out and answers where the program goes: on to the next step, on from a step `k`, a hold of some frames on this step, a stay before this step, or the end |
+| the family's own step | the family's | its owner carries it out and answers where the program goes, as in [TheScriptsRun](#thescriptsrun) |
 | go on from | a step `k` | goes on from step `k` in the same frame |
 | repeat | a step `k` and a count `n`, 1 to 65,535 | plays the stretch from step `k` to this one `n` times in all, keeping one count of the times left, then goes on past it, in the same frame |
 | end | nothing | the program ends |
@@ -424,8 +424,8 @@ form the vector file's header states.
 - A script whose hold `h` is over 1 → the hold `h − 1`; it stands where it stood, with its count
   [C-run-wait, C-pb-first-wait, PR-before-counts, PR-own-hold-counts]
 - A script whose hold is 1 → it walks on in this frame, from the step after the one it is on, or
-  from the step it stands before, through the steps that take no time, until a step that holds or
-  its end [C-run-sound-then-show, C-run-order]
+  from the step it stands before, through the steps that take no time, until it holds, defers
+  or ends [C-run-sound-then-show, C-run-order, PR-own-next-opportunity]
 - A show → what it shows begins, and the script stands on it, holding for its hold, which the
   owner turns into frames; a blocks show's pattern's cells change (`PatternCells`), and its hold
   is its frames [C-run-sound-then-show, C-pattern-1x2-air, C-pattern-2x1-regrow,
@@ -440,6 +440,8 @@ form the vector file's header states.
   [PR-repeat-last, PR-repeat-once]
 - The family's own step → the owner carries it out once and answers, and the script:
   - goes on to the next step at once [PR-own-next];
+  - finishes this step and stops before the next with a hold of 1 and the same repeat count.
+    The next admitted run starts there [PR-own-next-opportunity, PR-own-next-opportunity-resumes];
   - goes on from the step `k` it names, at once [PR-own-goto];
   - stands on the step, holding the frames it names as they are, which the owner doesn't turn as
     it turns a show's hold [PR-own-hold, C-regrow-air];
@@ -486,7 +488,7 @@ steps from 0; a cursor is where it stands (`on k` or `before k`), its hold and i
 hold, a count and a repeat's `n` are each 1 to 65,535. The result is the cursor after the frame, or
 "ended"; what was handed out, in order (`A@k`: the show at step `k` began); and how many times the
 owner was asked to carry out `own`. A program named in a row (`R`, `O`) is the same in the rows that
-name it.
+name it. The next-opportunity pair carries the first result into the second run.
 
 | Case | Program | Cursor | Owner | After | Handed out | `own` |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -501,6 +503,8 @@ name it.
 | PR-repeat-no-hold | 0 show `A` 1; 1 repeat from 1, 65,535 times; 2 show `B` 2 | on 0, 1, none | any | on 2, 2, none | `B@2` | 0 |
 | PR-spawn | 0 show `A` 1; 1 spawn `x`; 2 show `B` 2 | on 0, 1, none | any | on 2, 2, none | `x`, `B@2` | 0 |
 | PR-own-next | O: 0 show `A` 3; 1 `own`; 2 repeat from 0, 2 times; 3 show `B` 2 | on 0, 1, 1 | on to the next | on 3, 2, none | `B@3` | 1 |
+| PR-own-next-opportunity | O | on 0, 1, 1 | on to the next on the next opportunity | before 2, 1, 1 | nothing | 1 |
+| PR-own-next-opportunity-resumes | O | the result of PR-own-next-opportunity | any | on 3, 2, none | `B@3` | 0 |
 | PR-own-goto | O | on 0, 1, none | on from 3 | on 3, 2, none | `B@3` | 1 |
 | PR-own-hold | O | on 0, 1, 1 | a hold of 5; a hold is twice its frames | on 1, 5, 1 | nothing | 1 |
 | PR-own-hold-counts | O | on 1, 5, 1 | any | on 1, 4, 1 | nothing | 0 |
@@ -526,6 +530,9 @@ Worked by hand:
 - **PR-spawn:** after step 0, `x` is asked for, and step 2 shows `B` for 2.
 - **O** asks the owner at step 1, inside the stretch from 0 that plays twice.
   **PR-own-next:** on to step 2, the repeat with count 1: the count none, on to `B`.
+  **PR-own-next-opportunity:** step 1 finishes. The walk stands before step 2 and leaves
+  the repeat count at 1. **PR-own-next-opportunity-resumes:** the next run starts at step 2.
+  The repeat then clears its count and step 3 shows `B` for 2.
   **PR-own-goto:** on from 3, past the repeat, with no count: `B`.
   **PR-own-hold:** the script stands on step 1, holding 5 as the owner named it, not 10, with its
   count 1.

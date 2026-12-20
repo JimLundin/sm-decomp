@@ -1,0 +1,336 @@
+# Screen timeline cases use a named program and its visible position, light and
+# holds. A position at a row means it is the next eligible work. Each element
+# of opportunities is one call to the runner in the caller's order. An unfinished
+# opportunity may carry a signal or phase reply where its row admits it. Absent
+# offers and hand-on fields are empty. demo_countdown is the title's countdown,
+# separate from the program hold. fast_step adjusts the title's reference fade.
+# A continuation resumes the actual position and scene state of the prior result.
+#
+# Programs named "press-control", "track-control" and "phase-control" contain
+# invented rows:
+# - press-control: wait for a fresh A; when it arrives brighten by 3 from black
+#   every finished frame.
+# - track-control: offer an opening track, then wait for a reply with no track
+#   pending, then brighten by 3 from black on the same finished opportunity.
+# - phase-control: listen to an invented host phase on every cut; while it is
+#   going, its work can publish blank-at-zero. When it completes, the
+#   following brightening starts on a later finished opportunity.
+
+[[vector]]
+id = "R-boot-hold-progress"
+source = "recorded"
+entries = ["TimelineHold"]
+program = "boot"
+before = { at = "hold", light = ["lit", 15], hold_left = 119 }
+opportunities = [{ work = "finished" }]
+after = { at = "hold", light = ["lit", 15], hold_left = 118 }
+
+[[vector]]
+id = "R-boot-last-hold"
+source = "recorded"
+entries = ["TimelineHold"]
+program = "boot"
+before = { at = "hold", light = ["lit", 15], hold_left = 1 }
+opportunities = [{ work = "finished" }]
+after = { at = "hold", light = ["lit", 15], hold_left = 0 }
+
+[[vector]]
+id = "R-boot-dark"
+source = "recorded"
+entries = ["TimelineFade"]
+program = "boot"
+before = { at = "dim", light = ["lit", 1] }
+opportunities = [{ work = "finished" }]
+after = { at = "upload", light = ["blank", 0] }
+
+[[vector]]
+id = "R-boot-title"
+source = "recorded"
+entries = ["TimelineHandOn"]
+program = "boot"
+before = { at = "settle", light = ["blank", 15] }
+opportunities = [{ work = "finished" }]
+after = { at = "ended", light = ["blank", 15], hand_on = "title", first_work = "this-cut" }
+
+[[vector]]
+id = "R-title-load-holds"
+source = "recorded"
+entries = ["TimelinePhase"]
+program = "title"
+before = { at = "load", light = ["blank", 15] }
+opportunities = [{ work = "unfinished" }]
+after = { at = "load", light = ["blank", 0] }
+
+[[vector]]
+id = "R-title-two-works"
+source = "recorded"
+entries = ["TimelineWork", "TimelineWaits", "TimelineMusic", "TimelinePhase"]
+program = "title"
+before = { at = "load", light = ["blank", 0] }
+opportunities = [{ work = "finished", pressed = ["A"] }, { work = "finished", pressed = ["A"] }]
+after = { at = "skip-dim", light = ["lit", 11], offered = ["title-music", "opening-theme"] }
+
+[[vector]]
+id = "C-title-load-finish-first"
+source = "constructed"
+entries = ["TimelineWork", "TimelineWaits", "TimelineMusic", "TimelinePhase"]
+program = "title"
+before = { at = "load", light = ["blank", 0] }
+opportunities = [{ work = "finished", pressed = ["A"] }]
+after = { at = "skip-dim", light = ["lit", 13], offered = ["title-music", "opening-theme"] }
+
+[[vector]]
+id = "C-title-load-no-press"
+source = "constructed"
+entries = ["TimelineWaits", "TimelineMusic", "TimelinePhase"]
+program = "title"
+before = { at = "load", light = ["blank", 0] }
+opportunities = [{ work = "finished" }]
+after = { at = "opening-plays", light = ["lit", 15], offered = ["title-music", "opening-theme"] }
+
+[[vector]]
+id = "C-title-load-other-button"
+source = "constructed"
+entries = ["TimelineWaits", "TimelineMusic", "TimelinePhase"]
+program = "title"
+before = { at = "load", light = ["blank", 0] }
+opportunities = [{ work = "finished", pressed = ["X"] }]
+after = { at = "opening-plays", light = ["lit", 15], offered = ["title-music", "opening-theme"] }
+
+[[vector]]
+id = "C-title-second-work"
+source = "constructed"
+entries = ["TimelineWork", "TimelineFade", "TimelineMusic"]
+program = "title"
+before = { at = "skip-dim", light = ["lit", 13] }
+opportunities = [{ work = "finished", pressed = ["A"] }]
+after = { at = "skip-dim", light = ["lit", 11] }
+continues = "C-title-load-finish-first"
+
+[[vector]]
+id = "R-title-dark-and-music"
+source = "recorded"
+entries = ["TimelineFade", "TimelineMusic"]
+program = "title"
+before = { at = "skip-dim", light = ["lit", 1] }
+opportunities = [{ work = "finished", pressed = ["A"] }]
+after = { at = "prepare", light = ["blank", 0], offered = ["title-theme"] }
+
+[[vector]]
+id = "R-title-prepared"
+source = "recorded"
+entries = ["TimelinePhase", "TimelineMusic"]
+program = "title"
+before = { at = "prepare", light = ["blank", 0] }
+opportunities = [{ work = "finished", pressed = ["Start"] }]
+after = { at = "brighten", light = ["blank", 0] }
+continues = "R-title-dark-and-music"
+
+[[vector]]
+id = "R-title-count-and-press"
+source = "recorded"
+entries = ["TimelinePhase", "TimelineWork"]
+program = "title"
+before = { at = "title-wait", light = ["lit", 15], demo_countdown = 900 }
+opportunities = [{ work = "finished", pressed = ["A"] }]
+after = { at = "leave", light = ["lit", 15], fade_count = 2, demo_countdown = 899 }
+
+[[vector]]
+id = "C-title-demo-before-press"
+source = "constructed"
+entries = ["TimelinePhase", "TimelineWork"]
+program = "title"
+before = { at = "title-wait", light = ["lit", 15], demo_countdown = 1 }
+opportunities = [{ work = "finished", pressed = ["A"] }]
+after = { at = "demo-begins", light = ["lit", 15] }
+
+[[vector]]
+id = "R-title-leaving-keeps-countdown"
+source = "recorded"
+entries = ["TimelineFade", "TimelinePhase"]
+program = "title"
+before = { at = "leave", light = ["lit", 15], fade_count = 2, demo_countdown = 899 }
+opportunities = [{ work = "finished" }]
+after = { at = "leave", light = ["lit", 15], fade_count = 1, demo_countdown = 899 }
+continues = "R-title-count-and-press"
+
+[[vector]]
+id = "R-title-file-select"
+source = "recorded"
+entries = ["TimelineHandOn"]
+program = "title"
+before = { at = "leave", light = ["lit", 1], fade_count = 1, demo_countdown = 899 }
+opportunities = [{ work = "finished" }]
+after = { at = "ended", light = ["blank", 0], hand_on = "file-select", first_work = "following-cut" }
+
+[[vector]]
+id = "C-short-fade"
+source = "constructed"
+entries = ["TimelineFade"]
+program = "boot"
+before = { at = "brighten", light = ["lit", 1] }
+opportunities = [{ work = "finished" }]
+after = { at = "brighten", light = ["lit", 2] }
+
+[[vector]]
+id = "C-fade-stops"
+source = "constructed"
+entries = ["TimelineFade", "TimelineHold"]
+program = "boot"
+rules = { hold = 2 }
+before = { at = "brighten", light = ["lit", 14] }
+opportunities = [{ work = "finished" }]
+after = { at = "hold", light = ["lit", 15], hold_left = 2 }
+
+[[vector]]
+id = "C-after-fade-unfinished"
+source = "constructed"
+entries = ["TimelineFade", "TimelineHold"]
+program = "boot"
+rules = { hold = 2 }
+before = { at = "hold", light = ["lit", 15], hold_left = 2 }
+opportunities = [{ work = "unfinished" }]
+after = { at = "hold", light = ["lit", 15], hold_left = 2 }
+continues = "C-fade-stops"
+
+[[vector]]
+id = "C-zero-hold"
+source = "constructed"
+entries = ["TimelineHold"]
+program = "boot"
+rules = { hold = 0 }
+before = { at = "hold", light = ["lit", 15], hold_left = 0 }
+opportunities = [{ work = "finished" }]
+after = { at = "dim", light = ["lit", 14] }
+
+[[vector]]
+id = "C-maximum-hold"
+source = "constructed"
+entries = ["TimelineHold"]
+program = "boot"
+rules = { hold = 65535 }
+before = { at = "hold", light = ["lit", 15], hold_left = 65535 }
+opportunities = [{ work = "finished" }]
+after = { at = "hold", light = ["lit", 15], hold_left = 65534 }
+
+[[vector]]
+id = "C-after-last-hold"
+source = "constructed"
+entries = ["TimelineHold"]
+program = "boot"
+before = { at = "hold", light = ["lit", 15], hold_left = 0 }
+opportunities = [{ work = "finished" }]
+after = { at = "dim", light = ["lit", 14] }
+
+[[vector]]
+id = "C-unfinished-holds"
+source = "constructed"
+entries = ["TimelineHold", "TimelineWork"]
+program = "boot"
+before = { at = "hold", light = ["lit", 15], hold_left = 37 }
+opportunities = [{ work = "unfinished" }]
+after = { at = "hold", light = ["lit", 15], hold_left = 37 }
+
+[[vector]]
+id = "C-upload-can-finish"
+source = "constructed"
+entries = ["TimelineWaits", "TimelineWork"]
+program = "boot"
+before = { at = "upload", light = ["blank", 0] }
+opportunities = [{ work = "unfinished", signal = "driver-ended" }]
+after = { at = "settle", light = ["blank", 15] }
+
+[[vector]]
+id = "C-unfinished-press"
+source = "constructed"
+entries = ["TimelineWork", "TimelineWaits"]
+program = "press-control"
+before = { at = "press", light = ["blank", 0] }
+opportunities = [{ work = "unfinished", pressed = ["A"] }]
+after = { at = "press", light = ["blank", 0] }
+
+[[vector]]
+id = "C-press-other"
+source = "constructed"
+entries = ["TimelineWaits"]
+program = "press-control"
+before = { at = "press", light = ["blank", 0] }
+opportunities = [{ work = "finished", pressed = ["Start"] }]
+after = { at = "press", light = ["blank", 0] }
+
+[[vector]]
+id = "C-press-admits"
+source = "constructed"
+entries = ["TimelineWaits"]
+program = "press-control"
+before = { at = "press", light = ["blank", 0] }
+opportunities = [{ work = "finished", pressed = ["A"] }]
+after = { at = "brighten", light = ["lit", 3] }
+
+[[vector]]
+id = "C-fade-then-offer"
+source = "constructed"
+entries = ["TimelineFade", "TimelineMusic"]
+program = "title"
+rules = { fast_step = 4 }
+before = { at = "skip-dim", light = ["lit", 3] }
+opportunities = [{ work = "finished" }]
+after = { at = "prepare", light = ["blank", 0], offered = ["title-theme"] }
+
+[[vector]]
+id = "C-music-pending"
+source = "constructed"
+entries = ["TimelineWaits", "TimelineMusic"]
+program = "track-control"
+before = { at = "offer", light = ["blank", 0] }
+opportunities = [{ work = "finished", music = "pending" }]
+after = { at = "track", light = ["blank", 0], offered = ["opening-theme"] }
+
+[[vector]]
+id = "C-music-keeps-waiting"
+source = "constructed"
+entries = ["TimelineWaits", "TimelineMusic"]
+program = "track-control"
+before = { at = "track", light = ["blank", 0] }
+opportunities = [{ work = "finished", music = "pending" }]
+after = { at = "track", light = ["blank", 0] }
+continues = "C-music-pending"
+
+[[vector]]
+id = "C-music-ready"
+source = "constructed"
+entries = ["TimelineWaits", "TimelineMusic"]
+program = "track-control"
+before = { at = "track", light = ["blank", 0] }
+opportunities = [{ work = "finished", music = "ready" }]
+after = { at = "brighten", light = ["lit", 3] }
+continues = "C-music-keeps-waiting"
+
+[[vector]]
+id = "C-phase-while-unfinished"
+source = "constructed"
+entries = ["TimelinePhase", "TimelineWork"]
+program = "phase-control"
+before = { at = "phase", light = ["blank", 15] }
+opportunities = [{ work = "unfinished", phase = "going" }]
+after = { at = "phase", light = ["blank", 0] }
+
+[[vector]]
+id = "C-phase-done-later"
+source = "constructed"
+entries = ["TimelinePhase"]
+program = "phase-control"
+before = { at = "phase", light = ["blank", 0] }
+opportunities = [{ work = "unfinished", phase = "done" }]
+after = { at = "brighten", light = ["blank", 0] }
+continues = "C-phase-while-unfinished"
+
+[[vector]]
+id = "C-phase-after-done"
+source = "constructed"
+entries = ["TimelinePhase"]
+program = "phase-control"
+before = { at = "brighten", light = ["blank", 0] }
+opportunities = [{ work = "finished" }]
+after = { at = "brighten", light = ["lit", 3] }
+continues = "C-phase-done-later"

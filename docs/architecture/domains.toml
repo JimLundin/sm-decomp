@@ -123,6 +123,10 @@ name = "screens-boot"
 crate = "scenes"
 
 [[model]]
+name = "screens-timeline"
+crate = "scenes"
+
+[[model]]
 name = "screens-arrival"
 crate = "scenes"
 
@@ -508,7 +512,7 @@ name = "Title, intro, file select, options"
 area = "screens"
 wave = 3
 rounds = 8
-model = ["screens-boot", "screens-title", "screens-file-select", "screens-options", "screens-intro", "screens-flashback", "screens-playback", "screens-discovery"]
+model = ["screens-boot", "screens-timeline", "screens-title", "screens-file-select", "screens-options", "screens-intro", "screens-flashback", "screens-playback", "screens-discovery"]
 status = "in-progress"
 
 [[domain]]

@@ -106,3 +106,77 @@ before = { number = 273 }
 work_begun = false
 after = { number = 273 }
 continues = "R-passage-start"
+
+# Each reset vector admits initialization. The recorded number pair is the native
+# observation around the write, projected without its timing. A power_on_wait
+# vector exercises a carried sequence when neither operation is admitted. Each
+# opening draw vector admits one numeric advance. The opening frame owner
+# accounts for how many advances to publish at a work boundary.
+# A continuation consumes the actual prior result across tables. Preserve it
+# through a restore and check the next result without borrowing a new value.
+
+[[power_on_reset]]
+id = "R-power-on-reset"
+source = "recorded"
+entries = ["PowerOnRandomReset"]
+before = { number = 0 }
+after = { number = 97 }
+
+[[power_on_reset]]
+id = "C-power-on-replaces-prior"
+source = "constructed"
+entries = ["PowerOnRandomReset"]
+before = { number = 65535 }
+after = { number = 97 }
+
+[[power_on_wait]]
+id = "R-power-on-checks"
+source = "recorded"
+entries = ["PowerOnRandomReset"]
+before = { number = 97 }
+after = { number = 97 }
+continues = "R-power-on-reset"
+
+[[vector]]
+id = "R-power-on-first-draw"
+source = "recorded"
+entries = ["AdvanceRandom"]
+before = { number = 97 }
+after = { number = 758 }
+drawn = 758
+continues = "R-power-on-checks"
+
+[[vector]]
+id = "R-power-on-title-load-draw"
+source = "recorded"
+entries = ["AdvanceRandom"]
+before = { number = 758 }
+after = { number = 4063 }
+drawn = 4063
+continues = "R-power-on-first-draw"
+
+[[vector]]
+id = "R-power-on-title-load-completes"
+source = "recorded"
+entries = ["AdvanceRandom"]
+before = { number = 4063 }
+after = { number = 20588 }
+drawn = 20588
+continues = "R-power-on-title-load-draw"
+
+[[vector]]
+id = "R-power-on-title-following-draw"
+source = "recorded"
+entries = ["AdvanceRandom"]
+before = { number = 20588 }
+after = { number = 37677 }
+drawn = 37677
+continues = "R-power-on-title-load-completes"
+
+[[vector]]
+id = "C-power-on-restored"
+source = "constructed"
+entries = ["AdvanceRandom"]
+before = { number = 12345 }
+after = { number = 61998 }
+drawn = 61998
