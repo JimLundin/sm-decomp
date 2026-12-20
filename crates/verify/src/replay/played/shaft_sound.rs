@@ -20,10 +20,10 @@ pub(crate) fn service(
     current: &oracle_record::FrameRecord,
 ) -> game::production::played::passage::RoomSoundService {
     use game::production::played::passage::RoomSoundService;
-    trace.filter(|_| super::finished(current)).map_or(
-        RoomSoundService::All(sound::EffectService::Withheld),
-        |trace| RoomSoundService::Ambient(trace.reply(cut)),
-    )
+    match trace.filter(|_| super::finished(current)) {
+        Some(trace) => RoomSoundService::Ambient(trace.reply(cut)),
+        None => RoomSoundService::All(sound::EffectService::Withheld),
+    }
 }
 
 fn permission(wram: &[u8]) -> Result<Sounds, Outcome> {

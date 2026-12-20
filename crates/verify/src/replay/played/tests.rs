@@ -1230,9 +1230,8 @@ fn darkening_applies_only_reported_actor_turns() {
 fn room_offers_keep_actor_landing_warning_and_drawing_order() {
     use sound::{
         CueAllowance, CueId, EffectDisposition, EffectOccasion, EffectOfferResult, OfferPermission,
-        SenderCheckpoint, SoundGroup, SoundsWaiting,
+        SoundGroup, SoundsWaiting,
     };
-    use std::collections::VecDeque;
 
     let joined = |cue, queue, allowance, waiting| EffectOfferResult {
         cue,
@@ -1264,25 +1263,32 @@ fn room_offers_keep_actor_landing_warning_and_drawing_order() {
             ],
         ),
     ] {
-        at_station(row, cut..=cut, |mut run, mut records, playback| {
-            let mut expected = SenderCheckpoint::new(sound::OfferCurrent::ENABLED);
-            for group in [SoundGroup::Contact, SoundGroup::Action] {
-                expected.senders[group].queue = offers
-                    .iter()
-                    .filter(|offer| offer.queue == group)
-                    .map(|offer| offer.cue)
-                    .collect::<VecDeque<_>>()
-                    .try_into()
-                    .unwrap();
-            }
-            records
-                .replay(playback, (), |(), turn, _| {
-                    let out = turn.advance_checked(&mut run)?;
-                    assert_eq!(out.effects, offers, "{row} at {cut}");
-                    assert_eq!(run.view()?.state.sender, expected, "{row} at {cut}");
-                    Ok(())
-                })
-                .unwrap();
-        });
+        check_room_offers(row, cut, offers);
     }
+}
+
+fn check_room_offers(row: &str, cut: u64, offers: [sound::EffectOfferResult; 2]) {
+    use sound::{SenderCheckpoint, SoundGroup};
+    use std::collections::VecDeque;
+
+    at_station(row, cut..=cut, |mut run, mut records, playback| {
+        let mut expected = SenderCheckpoint::new(sound::OfferCurrent::ENABLED);
+        for group in [SoundGroup::Contact, SoundGroup::Action] {
+            expected.senders[group].queue = offers
+                .iter()
+                .filter(|offer| offer.queue == group)
+                .map(|offer| offer.cue)
+                .collect::<VecDeque<_>>()
+                .try_into()
+                .unwrap();
+        }
+        records
+            .replay(playback, (), |(), turn, _| {
+                let out = turn.advance_checked(&mut run)?;
+                assert_eq!(out.effects, offers, "{row} at {cut}");
+                assert_eq!(run.view()?.state.sender, expected, "{row} at {cut}");
+                Ok(())
+            })
+            .unwrap();
+    });
 }
