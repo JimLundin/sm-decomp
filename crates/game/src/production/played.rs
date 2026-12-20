@@ -119,7 +119,7 @@ pub struct Content {
     pub shaft_burst_art: Option<shaft::BurstArt>,
     pub movement: MovementContent,
     pub appearance: AppearanceContent,
-    pub samus_sheet: Option<std::sync::Arc<data::assets::samus::SpriteSheet>>,
+    pub samus_uploads: Option<std::sync::Arc<[data::assets::samus::TileUpload]>>,
     #[serde(with = "serde_big_array::BigArray")]
     pub colour_groups: [ColourGroup; PALETTE_SLOTS],
     #[serde(serialize_with = "serialize_rooms")]
@@ -369,10 +369,10 @@ impl State {
 
     fn publish_sprites(room_video: &mut RoomVideo, content: &Content) {
         room_video.publish_sprites();
-        let Some(sheet) = &content.samus_sheet else {
+        let Some(uploads) = &content.samus_uploads else {
             return;
         };
-        room_video.video.transfer_samus_tiles(sheet);
+        room_video.video.transfer_samus_tiles(uploads);
         room_video.video.batch.samus_tiles = crate::state::video::SamusTileUploads::default();
     }
 

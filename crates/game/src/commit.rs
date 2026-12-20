@@ -1,6 +1,6 @@
 use crate::exact::vram_map::{SAMUS_BOTTOM, SAMUS_TOP};
+use data::assets::samus::TileUpload;
 use data::assets::samus::body::Standing as StandingArt;
-use data::assets::samus::{SpriteSheet, TileUpload};
 use data::dma::{Graphics, GraphicsRef};
 use data::dma::{OAM_BUFFER, PALETTE_BUFFER};
 
@@ -141,13 +141,13 @@ impl Video {
         strips
     }
 
-    pub fn transfer_samus_tiles(&mut self, sheet: &SpriteSheet) {
+    pub fn transfer_samus_tiles(&mut self, uploads: &[TileUpload]) {
         let queued = self.batch.samus_tiles;
         let halves = [(queued.top, SAMUS_TOP), (queued.bottom, SAMUS_BOTTOM)];
-        let uploads = halves
+        let transfers = halves
             .into_iter()
-            .filter_map(|(id, to)| Some((sheet.upload(id?)?, to)));
-        for (upload, destinations) in uploads {
+            .filter_map(|(id, to)| Some((uploads.get(usize::from(id?.0))?, to)));
+        for (upload, destinations) in transfers {
             self.transfer_samus_half(upload, destinations);
         }
     }

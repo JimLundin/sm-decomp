@@ -1,4 +1,4 @@
-use data::assets::samus::{SpriteSheet, TileUpload, TilesId};
+use data::assets::samus::{TileUpload, TilesId};
 use data::dma::{Graphics, GraphicsRef};
 
 use crate::state::video::{
@@ -137,15 +137,12 @@ fn content_uploads_write_the_rom_graphics_the_content_holds() {
     assert_eq!(video.batch.vram, []);
 }
 
-fn samus_tiles(second: &[u8]) -> SpriteSheet {
-    SpriteSheet {
-        uploads: vec![TileUpload {
-            source: at(0x8000).into(),
-            first: vec![1, 2, 3, 4],
-            second: second.to_vec(),
-        }],
-        ..SpriteSheet::default()
-    }
+fn samus_tiles(second: &[u8]) -> [TileUpload; 1] {
+    [TileUpload {
+        source: at(0x8000).into(),
+        first: vec![1, 2, 3, 4],
+        second: second.to_vec(),
+    }]
 }
 
 #[test]

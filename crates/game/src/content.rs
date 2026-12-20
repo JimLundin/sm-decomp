@@ -63,7 +63,7 @@ impl Content {
             ),
             movement: intake.movement,
             appearance: AppearanceContent::from_cartridge(assets),
-            samus_sheet: Some(assets.samus_body.sheet.clone()),
+            samus_uploads: Some(assets.samus_body.uploads.clone()),
             ridley_picture: Some(looks.ridley.clone()),
             colour_groups: intake.colour_groups,
             loader: loader::loader_content(

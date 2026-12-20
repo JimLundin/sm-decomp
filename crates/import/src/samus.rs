@@ -55,7 +55,7 @@ pub(super) fn art_from_tables(
     let (clips, positions) = clips::project(tables, paces, &raw)?;
     let body = Body {
         clips: clips.into(),
-        sheet: raw.sheet.into(),
+        uploads: raw.sheet.uploads.into(),
     };
     Ok((body, standing, positions))
 }

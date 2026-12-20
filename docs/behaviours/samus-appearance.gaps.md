@@ -8,7 +8,8 @@ The integrator files them; the observer, or the neighbouring domain's observer, 
 
 The [importer](../../crates/import/src/samus/clips.rs) builds one checked program
 per figure. Each position carries its picture and tile material, including a control
-that can stay selected. The runtime content holds the programs, paces and sheet.
+that can stay selected. Runtime content holds the programs, paces and tile uploads.
+The importer discards raw sprite maps after projecting the body pictures.
 Only the verifier uses the map from recorded frame numbers to compact steps. It
 refuses an unknown pose or step, a time above 255 or a boost stage above 4.
 

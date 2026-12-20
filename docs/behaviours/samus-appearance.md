@@ -1334,9 +1334,10 @@ late tilt step (§13).
 
 ### OrdinaryBodyAppends
 
-The migration covers the ordinary Ridley fight. Shaft, passage, held and locked
-pictures and tile uploads keep their existing paths. The constructed rotating
-case checks the conversion from appearance coordinates to the sprite plane.
+The ordinary Ridley fight, shaft, passage and held pictures share one body encoder.
+Each retains its own drawing opportunities and order. Locked standing pictures and
+tile uploads keep their separate routes. The constructed rotating case checks the
+conversion from appearance coordinates to the sprite plane.
 [Vectors](../../scenarios/vectors/samus-appearance.toml).
 
 - kind: output.

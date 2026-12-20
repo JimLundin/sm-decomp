@@ -4,12 +4,12 @@ use std::sync::Arc;
 use crate::dma::RomWords;
 use player::appearance::{BodyLook, Clip, ElevatorArt, Figure, MountedFrame, Paces};
 
-use super::{SpriteSheet, map};
+use super::{TileUpload, map};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Body {
     pub clips: Arc<Clips>,
-    pub sheet: Arc<SpriteSheet>,
+    pub uploads: Arc<[TileUpload]>,
 }
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
