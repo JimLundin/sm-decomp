@@ -15,7 +15,7 @@ use game::production::played::{discovery::CutEnd, frame::State as FrameClock, fr
 use game::state::video::{DmaChannel, Registers};
 use oracle_record::{ApuAccess, ApuAccessKind, FrameRecord};
 use render::light::ScreenLight;
-use scenes::boot::{DriverUpload, PowerOnStage, PowerOnState};
+use scenes::boot::{DriverUpload, PowerOnState, SOUND_LOADING};
 use std::sync::Arc;
 use std::{ops::RangeInclusive, path::Path};
 use types::file_select::Slot;
@@ -39,7 +39,6 @@ pub(crate) const BORROWED: &[&str] = &[
     "lag: whether each cut's frame of work finished, a vblank without NMI as not finished",
     "the boot's driver upload ended in the frame (CPU and audio timing until T1), from the interval's APU port writes: looked for at every cut, and an end outside the sound's load is bad data",
     "lag from the title on: how many frames of work finished in the interval, from the cut kind and the indexed extra requested NMI inside an interval; the total interrupt count must cover the work",
-    "the random number as the game settles (shared-random's seeding of the boot), read from the record as the title begins",
     "audio from the intro on: the sound count read by Samus at the start of her playable turn",
     "opening timing: the indexed opportunities for music set loads to return and menu work to end early",
     "Intro work, room advance and picture publication opportunities from the indexed cut declarations",
@@ -298,7 +297,7 @@ fn compare_battery(
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Boundary {
-    Boot(PowerOnStage),
+    Boot(types::program::At),
     Menu,
     Intro(
         std::mem::Discriminant<scenes::intro::state::IntroStage>,
@@ -323,7 +322,7 @@ impl Run {
 
     fn boundary(&self) -> Result<Boundary, Outcome> {
         Ok(match self.state()? {
-            front_end::State::PowerOn(boot) => Boundary::Boot(boot.model.stage),
+            front_end::State::PowerOn(boot) => Boundary::Boot(boot.position.at),
             front_end::State::Screens(front_end::Screens {
                 screen: front_end::Screen::Intro(intro),
                 ..
@@ -455,7 +454,7 @@ impl Run {
         } = observed;
         let before = self.state()?.clone();
         let ended = matches!(before, front_end::State::PowerOn(_)) && upload_ended(&record.apu_log);
-        let loading = matches!(before, front_end::State::PowerOn(power_on) if power_on.model.stage == PowerOnStage::SoundLoading);
+        let loading = matches!(before, front_end::State::PowerOn(power_on) if power_on.position == SOUND_LOADING);
         if ended && !loading {
             return Err(data_failure(
                 Some(cut),
@@ -496,8 +495,7 @@ impl Run {
             front_end::State::PowerOn(_) => crate::replay::music_request::Window::BootRelease,
             front_end::State::Screens(_) => observed.music_window(work, timing.as_deref())?,
         };
-        let answers =
-            Borrowed::read(began, previous, timing).map_err(|outcome| super::at(cut, outcome))?;
+        let answers = Borrowed::read(began, timing).map_err(|outcome| super::at(cut, outcome))?;
         let was_started = self.cartridge()?.started().is_some();
         let report = self.advance(
             front_end::Cut {
@@ -522,8 +520,8 @@ impl Run {
             self.ended = Some(cut);
         }
         match (&before, self.state()?.clone()) {
-            (front_end::State::PowerOn(before), front_end::State::PowerOn(after)) => {
-                self.compare_power_on(before.model, after.model, observed)
+            (front_end::State::PowerOn(_), front_end::State::PowerOn(after)) => {
+                self.compare_power_on(after, observed)
             }
             (_, front_end::State::Screens(after)) => {
                 self.admit_queues(observed)?;
@@ -628,7 +626,6 @@ impl Run {
 
     fn compare_power_on(
         &self,
-        before: PowerOnState,
         after: PowerOnState,
         observed: ObservedCut<'_>,
     ) -> Result<(), Outcome> {
@@ -638,8 +635,7 @@ impl Run {
             ending,
             ..
         } = observed;
-        let timing = UploadTiming::at(ending, self.ended, cut);
-        let compared = Compared::at(before, after, timing);
+        let compared = Compared::at(ending, self.ended, cut);
         let expected = compared.observations(&Fields::recorded(record)?);
         let actual = compared.observations(&Fields::played(after));
         differs(&expected, &actual, cut)
@@ -970,9 +966,12 @@ const fn intro_picture_boundary(cut: u64) -> Option<bool> {
 fn differs(expected: &[Observation], actual: &[Observation], cut: u64) -> Result<(), Outcome> {
     compare(expected, actual).map_err(|fault| match fault {
         CompareFault::Difference(field) => Outcome::Difference { cut, field },
-        CompareFault::EmptyExpected
-        | CompareFault::DuplicateField(_)
-        | CompareFault::MissingActual(_) => data_failure(Some(cut), "played comparison schema"),
+        CompareFault::MissingActual(field) => {
+            data_failure(Some(cut), &format!("played comparison missing {field}"))
+        }
+        CompareFault::EmptyExpected | CompareFault::DuplicateField(_) => {
+            data_failure(Some(cut), "played comparison schema")
+        }
     })
 }
 
@@ -1006,47 +1005,28 @@ enum Counter {
     Hold,
 }
 
-#[derive(Clone, Copy)]
-struct UploadTiming {
-    ending: CutEnd,
-    elapsed: Option<u64>,
-}
-
-impl UploadTiming {
-    fn at(ending: CutEnd, ended: Option<u64>, cut: u64) -> Self {
-        Self {
-            ending,
-            elapsed: ended.map(|ended| cut.saturating_sub(ended)),
-        }
-    }
-}
-
 impl Compared {
-    fn at(before: PowerOnState, after: PowerOnState, timing: UploadTiming) -> Self {
-        let quiet =
-            before.stage == PowerOnStage::BeforeLogo && after.stage == PowerOnStage::BeforeLogo;
-        let finished_frames = match after.stage {
-            PowerOnStage::Settling => {
-                matches!(timing.elapsed, Some(elapsed) if elapsed >= CLEARING)
-            }
-            PowerOnStage::SoundLoading => true,
-            PowerOnStage::BeforeLogo
-            | PowerOnStage::Brightening
-            | PowerOnStage::Held(_)
-            | PowerOnStage::Dimming => matches!(timing.ending, CutEnd::Finished),
+    fn at(ending: CutEnd, ended: Option<u64>, cut: u64) -> Self {
+        let finished = match (ended, ending) {
+            (Some(upload), _) if cut.saturating_sub(upload) < CLEARING => None,
+            (None, CutEnd::Unfinished) if cut < 167 => None,
+            _ => Some(Counter::FinishedFrames),
         };
-        let finished_frames = if finished_frames {
-            Some(Counter::FinishedFrames)
-        } else {
-            None
-        };
-        let hold = match (before.stage, after.stage) {
-            (PowerOnStage::Held(_), PowerOnStage::Held(_)) => Some(Counter::Hold),
-            _ => None,
-        };
+        let counters = [
+            finished,
+            if (33..=152).contains(&cut) {
+                Some(Counter::Hold)
+            } else {
+                None
+            },
+        ];
         Self {
-            screen: if quiet { Screen::Blank } else { Screen::Whole },
-            counters: [finished_frames, hold],
+            screen: if cut < 18 {
+                Screen::Blank
+            } else {
+                Screen::Whole
+            },
+            counters,
         }
     }
 
@@ -1104,14 +1084,10 @@ impl Fields {
         Self {
             screen: display(state.screen),
             finished_frames: state.frames.0,
-            hold: match state.stage {
-                PowerOnStage::Held(left) => Some(left.0),
-                PowerOnStage::BeforeLogo
-                | PowerOnStage::Brightening
-                | PowerOnStage::Dimming
-                | PowerOnStage::SoundLoading
-                | PowerOnStage::Settling => None,
-            },
+            hold: RULES
+                .power_on
+                .logo_hold_left(state.position)
+                .map(|frames| frames.0),
         }
     }
 }

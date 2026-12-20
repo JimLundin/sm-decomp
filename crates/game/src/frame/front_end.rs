@@ -115,9 +115,8 @@ impl State {
                 work: *completion,
                 upload: end.upload,
             };
-            let outcome = scenes::boot::step(rules.power_on, boot.model, frame);
-            let event = self.apply_boot(outcome, answers, output)?;
-            return Ok(Report::PowerOn(event));
+            let outcome = scenes::boot::step(rules.power_on, *boot, frame);
+            return Ok(Report::PowerOn(self.apply_boot(outcome, output)));
         }
         let Self::Screens(screens) = self else {
             return Err(Fault::ModeEnd);
@@ -149,27 +148,17 @@ impl State {
         }
     }
 
-    fn apply_boot(
-        &mut self,
-        outcome: Outcome,
-        answers: &impl Answers,
-        output: &mut ScreenOutput,
-    ) -> Result<Option<ModeEnd>, Fault> {
-        let Self::PowerOn(boot) = self else {
-            return Err(Fault::ModeEnd);
-        };
+    fn apply_boot(&mut self, outcome: Outcome, output: &mut ScreenOutput) -> Option<ModeEnd> {
         match outcome {
-            Outcome::PowerOn(model) => {
-                boot.model = model;
-                Ok(None)
+            Outcome::PowerOn(next) => {
+                *self = Self::PowerOn(next);
+                None
             }
-            Outcome::TitleBegins => {
-                output.clock = Some(FrameClock::opening(
-                    boot.model.frames.0,
-                    answers.settled_random(),
-                ));
-                *self = Self::Screens(Screens::settled(*boot));
-                Ok(Some(ModeEnd::BootSettled))
+            Outcome::TitleBegins { screen, frames } => {
+                let sequence = shared_random::power_on_random_reset();
+                output.clock = Some(FrameClock::opening(frames.0, sequence));
+                *self = Self::Screens(Screens::settled(screen));
+                Some(ModeEnd::BootSettled)
             }
         }
     }

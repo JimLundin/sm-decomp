@@ -9,7 +9,6 @@ use scenes::file_select::{FileSelectStage, MenuState};
 use scenes::file_select::{MenuItem, MenuPhase, WayOut as FileSelectWayOut};
 use scenes::options::{DissolveCursor, OptionsItem, OptionsStage, SpecialItem, WayOut};
 use scenes::title::TitleStage;
-use shared_random::RandomSequence;
 use types::file_select::Slot;
 use types::options::{Language, Settings};
 use types::{ControllerButton, Set};
@@ -116,7 +115,6 @@ pub(crate) fn finished_frames(
 }
 
 pub(crate) struct Borrowed {
-    settled_random: RandomSequence,
     appearance: game::production::played::front_end::AppearanceObservations,
     declarations: Option<Vec<scenes::intro::CutPermissions>>,
 }
@@ -124,7 +122,6 @@ pub(crate) struct Borrowed {
 impl Borrowed {
     pub(crate) fn read(
         began: &FrameRecord,
-        previous: &FrameRecord,
         declarations: Option<Vec<scenes::intro::CutPermissions>>,
     ) -> Result<Self, Outcome> {
         Ok(Self {
@@ -133,7 +130,6 @@ impl Borrowed {
                 waiting: crate::replay::appearance::sounds_waiting(&began.wram)?,
                 hurt: crate::replay::appearance::hurt(&began.wram).ok(),
             },
-            settled_random: super::frame::random(&previous.wram)?,
         })
     }
 }
@@ -150,9 +146,6 @@ impl Platform for Borrowed {
     }
     fn hurt(&self) -> Option<player::appearance::PulseObservations> {
         self.appearance.hurt
-    }
-    fn settled_random(&self) -> RandomSequence {
-        self.settled_random
     }
 }
 

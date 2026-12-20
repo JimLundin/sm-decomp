@@ -1,4 +1,4 @@
-use super::{Compared, Counter, CutEnd, ObservedCut, Screen, UploadTiming, upload_ended};
+use super::{Compared, Counter, CutEnd, ObservedCut, Screen, upload_ended};
 use game::production::{Production, ProductionRules, SceneContent};
 use oracle_record::{ApuAccess, ApuAccessKind};
 
@@ -24,9 +24,6 @@ fn with_opening(
     )
     .unwrap()
 }
-
-use render::light::{Level, ScreenLight};
-use scenes::boot::{FinishedFrames, LogoHoldFrames, PowerOnStage, PowerOnState};
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
@@ -107,7 +104,7 @@ fn flashback_hide_finishes_room_turn_and_suppresses_live_shot() {
     room.actor.shots.count = projectiles::ShotCount(1);
     room.actor.health.protection = ProtectionFrames::new(2).unwrap();
 
-    let answers = super::Borrowed::read(&began, &previous, None).unwrap();
+    let answers = super::Borrowed::read(&began, None).unwrap();
     let pressed = super::screens::pressed(run.controller);
     let input = super::front_end::Cut {
         end: super::FrameInput {
@@ -214,7 +211,10 @@ fn power_on_resumes_after_opening_and_battle_setup() {
     let mut uninterrupted =
         super::Run::begin(&sources.rom, &previous, &rows, "any-power-on").unwrap();
     let mut restored = 0;
-    let checkpoints = [569, 2219, 2320, 2325, 2350, 3517, 4323];
+    let unfinished = [569, 2219, 2320, 2325, 2350, 3517, 4323];
+    let checkpoints = [
+        0, 17, 32, 33, 152, 167, 168, 252, 253, 270, 271, 307, 308, 309, 2474, 2614, 2615,
+    ];
     for cut in 1..=LAST_HELD_CUT {
         let frame = rows.record(cut).unwrap();
         if cut == FIRST_MISSILE {
@@ -222,8 +222,8 @@ fn power_on_resumes_after_opening_and_battle_setup() {
             assert_ne!(super::word(&frame.wram, DEMO_NEW_KEYS).unwrap() & SHOOT, 0);
         }
         let prior = cut.saturating_sub(1);
-        let checkpoint = Some(prior)
-            .filter(|prior| checkpoints.contains(prior) || [2474, 2614, 2615].contains(prior));
+        let checkpoint =
+            Some(prior).filter(|prior| checkpoints.contains(prior) || unfinished.contains(prior));
         let (_, journey, _) = uninterrupted
             .step(&began, ObservedCut::new(&previous, &frame, cut), checkpoint)
             .unwrap();
@@ -239,7 +239,8 @@ fn power_on_resumes_after_opening_and_battle_setup() {
         if cut == 2219 || cut == 2220 {
             compare_live_fight_entry(&mut uninterrupted.state().unwrap().clone(), &frame, cut);
         }
-        if checkpoints.contains(&cut) {
+        check_title_sequence(&uninterrupted.production, cut);
+        if unfinished.contains(&cut) {
             assert!(!super::super::finished(&frame));
         }
         if super::super::finished(&frame) {
@@ -247,7 +248,21 @@ fn power_on_resumes_after_opening_and_battle_setup() {
         }
         previous = frame;
     }
-    assert_eq!(restored, checkpoints.len() + 3);
+    assert_eq!(restored, checkpoints.len() + unfinished.len());
+}
+
+fn check_title_sequence(production: &Production, cut: u64) {
+    let expected = match cut {
+        271 => 758,
+        308 => 20588,
+        309 => 37677,
+        _ => return,
+    };
+    let clock = production.world().frame_clock.unwrap();
+    assert_eq!(clock.random.number.0, expected, "title cut {cut}");
+    if cut == 271 {
+        assert_eq!(clock.finished_frames, 1);
+    }
 }
 
 fn check_flight_entry(
@@ -284,7 +299,7 @@ fn check_flight_entry(
 fn refuse_retired_intro(opening: &Production, observed: ObservedCut<'_>) {
     let saved = opening.save().unwrap();
     let mut restored = opening.restore_from(&saved).unwrap();
-    let platform = super::Borrowed::read(observed.record, observed.record, None).unwrap();
+    let platform = super::Borrowed::read(observed.record, None).unwrap();
     let frame = super::front_end::Cut {
         end: super::front_end::FrameInput {
             work: scenes::menu::FrameEnd::OneFinished(types::Set::default()),
@@ -694,7 +709,7 @@ fn discovery_entry_cuts(first: u64, cut: u64) -> Option<Vec<scenes::intro::CutPe
 
 fn check_held_discovery_return(
     run: &super::Run,
-    (began, previous): (&oracle_record::FrameRecord, &oracle_record::FrameRecord),
+    began: &oracle_record::FrameRecord,
     (controller, cut): (super::Controller, u64),
 ) {
     use flow::modes::OpeningWorkTiming::{AtFrameEnd, MayEnd};
@@ -702,7 +717,7 @@ fn check_held_discovery_return(
     use scenes::intro::{CutPermissions, Offer};
 
     let advance = |run: &mut super::Run, permissions, work_end| {
-        let answers = super::Borrowed::read(began, previous, Some(vec![permissions])).unwrap();
+        let answers = super::Borrowed::read(began, Some(vec![permissions])).unwrap();
         let frame = super::front_end::Cut {
             end: super::FrameInput {
                 load: flow::modes::MusicLoadTiming::MayReturn,
@@ -793,8 +808,7 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
         let observed = ObservedCut::new(&previous, &current, cut);
         let finished = observed.finished();
         let answers =
-            super::Borrowed::read(&began, &previous, discovery_entry_cuts(*cuts.start(), cut))
-                .unwrap();
+            super::Borrowed::read(&began, discovery_entry_cuts(*cuts.start(), cut)).unwrap();
         let frame = discovery_frame(observed.ending, controller, &answers);
         let releases_control =
             crate::replay::playback::discovery_released(&previous.wram, &current.wram).unwrap();
@@ -803,7 +817,7 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
             releases += 1;
         }
         if cut == *cuts.end() {
-            check_held_discovery_return(&run, (&began, &previous), (controller, cut));
+            check_held_discovery_return(&run, &began, (controller, cut));
         }
         let report = run.production.advance_front_end(frame).unwrap();
         for fork in restored.iter_mut().chain(&mut restored_release) {
@@ -885,20 +899,10 @@ fn the_upload_ends_with_a_zero_size_after_the_entry() {
     assert!(!upload_ended(&[]));
 }
 
-fn state(stage: PowerOnStage) -> PowerOnState {
-    PowerOnState {
-        stage,
-        screen: ScreenLight::Blank(Level::FULL),
-        frames: FinishedFrames::ZERO,
-    }
-}
-
 #[test]
-fn the_count_is_compared_from_the_third_cut_after_the_upload_ends() {
-    let settling = state(PowerOnStage::Settling);
+fn the_record_selects_the_visible_logo_timer_and_count() {
     let counted = |cut| {
-        let timing = UploadTiming::at(CutEnd::Unfinished, Some(253), cut);
-        Compared::at(settling, settling, timing)
+        Compared::at(CutEnd::Unfinished, Some(253), cut)
             .counters
             .contains(&Some(Counter::FinishedFrames))
     };
@@ -906,32 +910,17 @@ fn the_count_is_compared_from_the_third_cut_after_the_upload_ends() {
         [253, 254, 255, 256].map(counted),
         [false, false, false, true]
     );
-    let loading = state(PowerOnStage::SoundLoading);
-    let unfinished = UploadTiming::at(CutEnd::Unfinished, None, 200);
-    assert!(
-        Compared::at(loading, loading, unfinished)
-            .counters
-            .contains(&Some(Counter::FinishedFrames))
-    );
-    let quiet = state(PowerOnStage::BeforeLogo);
-    let compared = Compared::at(quiet, quiet, unfinished);
-    assert_eq!(
-        (compared.screen, compared.counters),
-        (Screen::Blank, [None, None])
-    );
-    let held = state(PowerOnStage::Held(LogoHoldFrames(5)));
-    let finished = UploadTiming::at(CutEnd::Finished, None, 40);
-    assert!(
-        Compared::at(held, held, finished)
+    let before = |cut| Compared::at(CutEnd::Unfinished, None, cut);
+    assert_eq!(before(17).screen, Screen::Blank);
+    assert_eq!(before(18).screen, Screen::Whole);
+    assert_eq!(before(166).counters, [None, None]);
+    assert_eq!(before(167).counters, [Some(Counter::FinishedFrames), None]);
+    let hold = |cut| {
+        Compared::at(CutEnd::Finished, None, cut)
             .counters
             .contains(&Some(Counter::Hold))
-    );
-    let full = state(PowerOnStage::Brightening);
-    assert!(
-        !Compared::at(full, held, finished)
-            .counters
-            .contains(&Some(Counter::Hold))
-    );
+    };
+    assert_eq!([32, 33, 152, 153].map(hold), [false, true, true, false]);
 }
 
 #[test]
@@ -965,7 +954,7 @@ fn intro_required_cut_rejects_missing_and_conflicting_offers() {
         ),
     ] {
         let mut forked = run.fork(568).unwrap();
-        let answers = super::Borrowed::read(&began, &previous, Some(declarations)).unwrap();
+        let answers = super::Borrowed::read(&began, Some(declarations)).unwrap();
         let cut = super::front_end::Cut {
             end: super::FrameInput {
                 load: flow::modes::MusicLoadTiming::MayReturn,
@@ -985,4 +974,23 @@ fn intro_required_cut_rejects_missing_and_conflicting_offers() {
     }
     run.step(&began, ObservedCut::new(&previous, &current, 569), None)
         .unwrap();
+}
+
+#[test]
+fn a_missing_logo_hold_names_the_expected_field() {
+    let at_hold = Compared::at(CutEnd::Finished, None, 33);
+    let mut fields = super::Fields {
+        screen: 15,
+        finished_frames: 16,
+        hold: Some(119),
+    };
+    let expected = at_hold.observations(&fields);
+    fields.hold = None;
+    assert_eq!(
+        super::differs(&expected, &at_hold.observations(&fields), 33),
+        Err(super::data_failure(
+            Some(33),
+            "played comparison missing power-on.hold"
+        ))
+    );
 }

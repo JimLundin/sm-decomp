@@ -41,12 +41,15 @@ impl Continuation {
         &self,
         video: Option<&Video>,
         content: &CheckpointContent,
+        boot: scenes::boot::Rules,
     ) -> Result<(), Fault> {
         if !Video::has_valid_image(video) {
             return Err(Fault::CheckpointContent);
         }
-        let State::Screens(screens) = &self.state else {
-            return Ok(());
+        let screens = match &self.state {
+            State::PowerOn(state) if boot.admits_position(state.position) => return Ok(()),
+            State::PowerOn(_) => return Err(Fault::CheckpointContent),
+            State::Screens(screens) => screens,
         };
         screens
             .opening

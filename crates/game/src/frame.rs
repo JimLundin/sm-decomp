@@ -465,12 +465,14 @@ fn validate_scene(
             super::room_admission::validate(state, video, content)
         }
         (Some(ModeState::FrontEnd(state)), Some(SceneContent::FrontEnd(content)))
-            if rules.front_end.is_some()
-                && world.cartridge.is_some()
-                && state.has_clock(world.frame_clock) =>
+            if world.cartridge.is_some() && state.has_clock(world.frame_clock) =>
         {
             state
-                .validate(world.video.as_ref().and_then(VideoState::platform), content)
+                .validate(
+                    world.video.as_ref().and_then(VideoState::platform),
+                    content,
+                    rules.front_end.ok_or(AdmissionFault::WrongScope)?.power_on,
+                )
                 .map_err(AdmissionFault::FrontEnd)
         }
         (Some(ModeState::CeresFlight(state)), Some(SceneContent::CeresFlight(content)))
