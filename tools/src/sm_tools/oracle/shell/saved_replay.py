@@ -1,9 +1,10 @@
 from os import environ
 from pathlib import Path, PurePosixPath
 from sys import stdout
-from typing import Final, NotRequired, TypedDict
+from typing import Final, NotRequired, TypedDict, final
 
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
+from std.record import record
 from std.schema import TomlValue
 
 from sm_tools.ci.core.replay_selection import INDEX
@@ -18,7 +19,9 @@ from sm_tools.shell.repository_data import read, unique_ids
 REFERENCE: Final = PurePosixPath("camera-reference.toml")
 
 
-class Manifest(TypedDict, closed=True):
+@final
+@record
+class Manifest:
     cases: FrozenList[str]
     input_sha256: str
     recording_sha256: str
@@ -51,12 +54,27 @@ class Receipt(TypedDict, extra_items=TomlValue):
 def verified(folder: Path) -> FrozenOrderedDict[str, Reference]:
     path = folder / "case.toml"
     manifest = read(path, schema=Manifest)
-    ids = manifest.get("cases")
+    ids = manifest.cases
     if not ids:
         message = f"{path}: no replay cases"
         raise ValueError(message)
     unique_ids(path, ids=ids)
-    files = manifest.get("files")
+    check_files(folder, manifest)
+    window = read(folder / REFERENCE, schema=Window)
+    reference_sha256 = window.get("reference_sha256")
+    if not (
+        manifest.input_sha256 and manifest.recording_sha256 and reference_sha256
+    ):
+        message = f"{path}: missing recording identity"
+        raise ValueError(message)
+    return FrozenOrderedDict(
+        map(case_reference, ids, window.get("cuts"), strict=True)
+    )
+
+
+def check_files(folder: Path, manifest: Manifest) -> None:
+    path = folder / "case.toml"
+    files = manifest.files
     if REFERENCE not in files:
         message = f"{path}: missing camera reference pin"
         raise ValueError(message)
@@ -69,8 +87,13 @@ def verified(folder: Path) -> FrozenOrderedDict[str, Reference]:
         ):
             message = f"{path}: recording pin differs for {name}"
             raise ValueError(message)
-    cuts = read(folder / REFERENCE, schema=Window).get("cuts")
-    return FrozenOrderedDict(map(case_reference, ids, cuts, strict=True))
+    if any(
+        digest != manifest.recording_sha256
+        for part, digest in files.items()
+        if part.name == "lean.bin"
+    ):
+        message = f"{path}: recording digest differs from the pinned cache"
+        raise ValueError(message)
 
 
 def case_reference(name: str, point: Reference) -> tuple[str, Reference]:

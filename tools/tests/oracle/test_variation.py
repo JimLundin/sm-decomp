@@ -161,3 +161,24 @@ def test_recording_must_still_match_the_manifest(tmp_path: Path) -> None:
     _ = (tmp_path / "camera-reference.toml").write_bytes(b"changed")
     with pytest.raises(ValueError, match="recording pin differs"):
         _ = verified(tmp_path)
+
+
+def test_saved_recording_rejects_a_different_pinned_cache(
+    tmp_path: Path,
+) -> None:
+    replay_case(tmp_path, ("one",))
+    cache = b"different recording"
+    _ = (tmp_path / "lean.bin").write_bytes(cache)
+    with (tmp_path / "case.toml").open("a", encoding="utf-8") as manifest:
+        _ = manifest.write(f'"lean.bin" = "{sha256(cache).hexdigest()}"\n')
+    with pytest.raises(ValueError, match="recording digest differs"):
+        _ = verified(tmp_path)
+
+
+def test_saved_recording_requires_an_input_identity(tmp_path: Path) -> None:
+    replay_case(tmp_path, ("one",))
+    manifest = tmp_path / "case.toml"
+    text = manifest.read_text(encoding="utf-8")
+    _ = manifest.write_text(text.replace('"inputs"', '""'), encoding="utf-8")
+    with pytest.raises(ValueError, match="missing recording identity"):
+        _ = verified(tmp_path)
