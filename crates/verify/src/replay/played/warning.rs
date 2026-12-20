@@ -26,7 +26,7 @@ pub(crate) struct Picture {
 impl Picture {
     pub(super) fn at_entry(
         origin: &super::Start<'_>,
-        source: &crate::replay::movement::Content,
+        source: &crate::replay::ordinary::Content,
         video: &mut played::room_video::RoomVideo,
     ) -> Result<Self, Outcome> {
         let plane = match origin {
@@ -42,7 +42,7 @@ impl Picture {
     }
 
     pub(super) fn new(
-        source: &crate::replay::movement::Content,
+        source: &crate::replay::ordinary::Content,
         plane: WarningPlane,
     ) -> Result<Self, Outcome> {
         let footprint = Footprint::new(source.rom.lorom())

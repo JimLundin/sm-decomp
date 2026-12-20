@@ -1,6 +1,6 @@
 use crate::replay::played::rows::Playback;
 
-use super::{Run, Stop, appearance, movement, open_rows, ordinary, read_lock, seed_controller};
+use super::{Run, Stop, open_rows, ordinary, read_lock, seed_controller};
 use crate::replay::landing_site;
 use game::state::video::Oam;
 
@@ -37,11 +37,7 @@ fn ridley_body_and_door_take_the_native_slots() {
     let lock = read_lock(&sources).unwrap();
     let mut rows = open_rows(&sources, &lock, ROW).unwrap();
     let witnesses = rows.witnesses().unwrap();
-    let movement = movement::Content::load(&sources.rom).unwrap();
-    let content = ordinary::Content {
-        appearance: appearance::Content::from_rom(&movement.rom).unwrap(),
-        movement,
-    };
+    let content = ordinary::Content::load(&sources.rom).unwrap();
     let seed = rows.record(0).unwrap();
     let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
     let controller = seed_controller(&seed).unwrap();

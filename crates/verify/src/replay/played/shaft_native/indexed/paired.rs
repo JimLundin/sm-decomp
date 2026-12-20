@@ -2,7 +2,7 @@ use super::{PictureScope, Selection, check_hall_publication, picture};
 use crate::replay::played::room;
 use crate::replay::{
     data_failure,
-    played::{Run, ordinary, read_lock, rows::Turn, seed_controller, tests, witnesses},
+    played::{Run, rows::Turn, seed_controller, tests},
     result::Outcome,
 };
 use game::production::{Production, RoomCut, SceneFrame, SceneOutputs, played};
@@ -236,17 +236,9 @@ fn compare(
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
-    let sources = tests::sources();
-    let lock = read_lock(&sources)?;
-    let mut rows = super::super::super::open_rows(&sources, &lock, super::super::HALL)?;
-    let mut previous = rows.record(0)?;
+    let fixture = tests::RoomFixture::load()?;
+    let (mut run, mut rows, mut previous) = fixture.start(super::super::HALL, 0)?;
     let mut controller = seed_controller(&previous)?;
-    let content = ordinary::Content {
-        movement: crate::replay::movement::Content::load(&sources.rom)?,
-        appearance: crate::replay::appearance::Content::load(&sources.rom)?,
-    };
-    let witnesses = witnesses::indexed()?;
-    let mut run = Run::from_record(&previous, &content, &witnesses)?;
     run.picture_scope = PictureScope::ShaftActors;
     let mut checked_pictures = 0_usize;
     for cut in 1..=434 {
@@ -269,9 +261,9 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
         };
         turn.fields(&mut run)?;
         if let Some((video, station)) = prior {
-            let selected = Selection::at(&witnesses, &turn)?;
+            let selected = Selection::at(run.witnesses, &turn)?;
             check_hall_publication((&video, &station), &run, cut, selected.writer)?;
-            let retained = usize::from(witnesses.shaft()?.locked_prefix);
+            let retained = usize::from(run.witnesses.shaft()?.locked_prefix);
             let (physical, _) = picture((run.view()?.video, &video), &turn, &selected, retained)?;
             checked_pictures = checked_pictures.saturating_add(physical.len());
         }
@@ -309,17 +301,9 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn carried_passage_jump_history_without_front_scroll_writes() -> Result<(), Outcome> {
-    let sources = tests::sources();
-    let lock = read_lock(&sources)?;
-    let mut rows = super::super::super::open_rows(&sources, &lock, "chain-any-0009-DFD7")?;
-    let mut previous = rows.record(0)?;
+    let fixture = tests::RoomFixture::load()?;
+    let (mut run, mut rows, mut previous) = fixture.start("chain-any-0009-DFD7", 0)?;
     let mut controller = seed_controller(&previous)?;
-    let content = ordinary::Content {
-        movement: crate::replay::movement::Content::load(&sources.rom)?,
-        appearance: crate::replay::appearance::Content::load(&sources.rom)?,
-    };
-    let witnesses = witnesses::indexed()?;
-    let mut run = Run::from_record(&previous, &content, &witnesses)?;
     let front = FrontScrollEvidence {
         enabled: run.view()?.video.video.batch.registers.scroll[0],
         ..FrontScrollEvidence::default()
@@ -338,7 +322,7 @@ fn carried_passage_jump_history_without_front_scroll_writes() -> Result<(), Outc
         };
         turn.fields(&mut run)?;
         if cut >= 171 {
-            history_checks = history_checks.saturating_add(check_jump(&turn, &run, &content)?);
+            history_checks = history_checks.saturating_add(check_jump(&turn, &run)?);
         }
         if cut == 291 {
             restore_front_pair(&mut run, cut)?;
@@ -385,11 +369,7 @@ fn restore_front_pair(run: &mut Run<'_>, cut: u64) -> Result<(), Outcome> {
     Ok(())
 }
 
-fn check_jump(
-    turn: &Turn<'_>,
-    run: &Run<'_>,
-    content: &ordinary::Content,
-) -> Result<usize, Outcome> {
+fn check_jump(turn: &Turn<'_>, run: &Run<'_>) -> Result<usize, Outcome> {
     use crate::replay::{compare::compare, played::samus};
     let keep = |field: &crate::replay::compare::Observation| {
         matches!(
@@ -397,12 +377,15 @@ fn check_jump(
             "movement.jump-held" | "movement.last-draw-jump"
         )
     };
-    let expected: Vec<_> =
-        samus::expected(&turn.previous.wram, &turn.current.wram, &content.appearance)?
-            .into_iter()
-            .filter(keep)
-            .collect();
-    let actual: Vec<_> = samus::actual(&run.view()?.state.samus, &content.appearance)?
+    let expected: Vec<_> = samus::expected(
+        &turn.previous.wram,
+        &turn.current.wram,
+        &run.content.appearance,
+    )?
+    .into_iter()
+    .filter(keep)
+    .collect();
+    let actual: Vec<_> = samus::actual(&run.view()?.state.samus, &run.content.appearance)?
         .into_iter()
         .filter(keep)
         .collect();
@@ -414,17 +397,9 @@ fn check_jump(
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn fresh_arrival_keeps_transfer_progress_with_display_discarded() -> Result<(), Outcome> {
-    let sources = tests::sources();
-    let lock = read_lock(&sources)?;
-    let mut rows = super::super::super::open_rows(&sources, &lock, "any-ceres-arrival")?;
-    let mut previous = rows.record(0)?;
+    let fixture = tests::RoomFixture::load()?;
+    let (mut run, mut rows, mut previous) = fixture.start("any-ceres-arrival", 0)?;
     let mut controller = seed_controller(&previous)?;
-    let content = ordinary::Content {
-        movement: crate::replay::movement::Content::load(&sources.rom)?,
-        appearance: crate::replay::appearance::Content::load(&sources.rom)?,
-    };
-    let witnesses = witnesses::indexed()?;
-    let mut run = Run::from_record(&previous, &content, &witnesses)?;
     assert!(run.view()?.state.arrival.preparing());
     run.paired_gameplay = Some(Witness::new(&run, 0, None)?);
     let initial = run.view()?.video.video.memory.clone();
@@ -475,17 +450,9 @@ fn fresh_arrival_keeps_transfer_progress_with_display_discarded() -> Result<(), 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(), Outcome> {
-    let sources = tests::sources();
-    let lock = read_lock(&sources)?;
-    let mut rows = super::super::super::open_rows(&sources, &lock, super::super::HALL)?;
-    let mut previous = rows.record(0)?;
+    let fixture = tests::RoomFixture::load()?;
+    let (mut run, mut rows, mut previous) = fixture.start(super::super::HALL, 0)?;
     let mut controller = seed_controller(&previous)?;
-    let content = ordinary::Content {
-        movement: crate::replay::movement::Content::load(&sources.rom)?,
-        appearance: crate::replay::appearance::Content::load(&sources.rom)?,
-    };
-    let witnesses = witnesses::indexed()?;
-    let mut run = Run::from_record(&previous, &content, &witnesses)?;
     for cut in 1..=442 {
         let current = rows.record(cut)?;
         let (row, local) = rows.place(cut)?;

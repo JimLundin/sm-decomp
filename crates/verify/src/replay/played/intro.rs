@@ -15,7 +15,6 @@ use game::production::{
 };
 use game::{IntroState as GameIntro, ModeState};
 use import::intro::{ListPlaces, Places};
-use import::rom::Rom;
 use oracle_record::FrameRecord;
 use render::light::{FadeCount, Level, ScreenLight};
 use render::{Colour, Palette};
@@ -225,14 +224,13 @@ pub(crate) struct Scenes {
 impl Scenes {
     pub(crate) fn import(rom: &Path, part: Part) -> Result<Self, Outcome> {
         let image = crate::replay::cartridge::open(rom)?;
-        Self::from_rom(&image, part)
+        let (assets, places) = crate::replay::cartridge::with_places(&image)?;
+        Ok(Self::from_import(&assets, places.intro, part))
     }
 
-    pub(crate) fn from_rom(image: &Rom, part: Part) -> Result<Self, Outcome> {
-        let (assets, places) = crate::replay::cartridge::with_places(image)?;
-        let places = places.intro;
+    pub(crate) fn from_import(assets: &data::assets::Content, places: Places, part: Part) -> Self {
         let content = intro::content(&assets.scenes.intro);
-        Ok(Self {
+        Self {
             reading: Reading {
                 places,
                 repeat_times: repeat_times(&content),
@@ -242,7 +240,7 @@ impl Scenes {
                 previous_flashback: None,
             },
             content,
-        })
+        }
     }
 
     #[cfg(test)]

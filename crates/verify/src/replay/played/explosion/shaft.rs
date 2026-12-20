@@ -41,9 +41,8 @@ pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(game::State, Co
     blackout::standing::prepare_art(
         record,
         &mut video,
-        rom,
+        (rom, &places.samus_standing_sources),
         entry,
-        &places.samus_standing_sources,
     )?;
     let standing = game::content::StandingArt {
         art: assets.standing_samus.clone(),

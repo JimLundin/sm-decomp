@@ -11,14 +11,7 @@ use data::dma::Graphics;
 use game::exact::encode::ridley::queue_ribs;
 use import::rom::Rom;
 
-use super::super::{Run, Stop, appearance, movement, ordinary, seed_controller};
-
-fn content(sources: &crate::replay::Sources) -> ordinary::Content {
-    ordinary::Content {
-        movement: movement::Content::load(&sources.rom).unwrap(),
-        appearance: appearance::Content::load(&sources.rom).unwrap(),
-    }
-}
+use super::super::{Run, Stop, ordinary, seed_controller};
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
@@ -28,7 +21,7 @@ fn production_ribs_advance_all_thirty_reveals() {
     let mut rows = open_rows(&sources, &lock, FIGHT).unwrap();
     let seed = rows.record(0).unwrap();
     let controller = seed_controller(&seed).unwrap();
-    let content = content(&sources);
+    let content = ordinary::Content::load(&sources.rom).unwrap();
     let witnesses = crate::replay::played::witnesses::indexed().unwrap();
     let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
     let mut reveals = 0_usize;
@@ -112,16 +105,7 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
                 Beat::Wide | Beat::Closed => RibLook::PartlyOpen,
                 Beat::Closing => RibLook::Wide,
             };
-            if reveals == 0 {
-                assert_eq!(cut, FIRST_REVEAL);
-                assert_eq!(revealed, RibLook::Closed);
-                for start in STRIP_STARTS {
-                    assert!(
-                        video.memory.vram[span(start)] == record.vram[span(start)],
-                        "doorway picture already shows the first reveal at {start:#06x}"
-                    );
-                }
-            }
+            check_first_reveal(reveals, (cut, revealed), &video, &record.vram);
             queue_ribs(&mut video.batch, revealed, &art).unwrap();
             check_reveal_receipt(cut, &mut video, &native);
             compare_cartridge_strips(rom.lorom(), &native, &video, cut);
@@ -149,6 +133,24 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
              Omitted and shifted receipts differ at c{FIRST_REVEAL}. \
              The omitted picture first differs at c597."
     ));
+}
+
+fn check_first_reveal(
+    reveals: usize,
+    (cut, revealed): (u64, RibLook),
+    video: &Video,
+    native: &[u16],
+) {
+    if reveals != 0 {
+        return;
+    }
+    assert_eq!((cut, revealed), (FIRST_REVEAL, RibLook::Closed));
+    for start in STRIP_STARTS {
+        assert!(
+            video.memory.vram[span(start)] == native[span(start)],
+            "doorway picture already shows the first reveal at {start:#06x}"
+        );
+    }
 }
 
 fn compare_cartridge_strips(

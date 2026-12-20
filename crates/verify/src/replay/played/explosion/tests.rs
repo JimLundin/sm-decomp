@@ -5,19 +5,14 @@ use crate::replay::played::rows::Playback;
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn shaft_bg2_scroll_reaches_the_station_and_flight() {
-    use super::super::{
-        Run, Stop, appearance, movement, open_rows, ordinary, read_lock, seed_controller,
-    };
+    use super::super::{Run, Stop, open_rows, ordinary, read_lock, seed_controller};
 
     let sources = super::super::tests::sources();
     let lock = read_lock(&sources).unwrap();
     let row = "chain-any-0010-DF8D";
     let mut rows = open_rows(&sources, &lock, row).unwrap();
     let start = rows.record(0).unwrap();
-    let content = ordinary::Content {
-        movement: movement::Content::load(&sources.rom).unwrap(),
-        appearance: appearance::Content::load(&sources.rom).unwrap(),
-    };
+    let content = ordinary::Content::load(&sources.rom).unwrap();
     let witnesses = crate::replay::played::witnesses::indexed().unwrap();
     let mut room = Run::from_record(&start, &content, &witnesses).unwrap();
     let controller = seed_controller(&start).unwrap();

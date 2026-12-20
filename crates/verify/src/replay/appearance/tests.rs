@@ -68,8 +68,8 @@ fn at_step(run: &Production, figure: Figure) -> (Appearance, Ahead, &MountedFram
 fn one_figure(content: &Content, figure: Figure, clip: Clip) -> AppearanceContent {
     AppearanceContent::new(
         vec![game::production::FigureClip { figure, clip }],
-        content.appearance.paces().clone(),
-        *content.appearance.pulse_colours(),
+        content.model.paces().clone(),
+        *content.model.pulse_colours(),
     )
     .unwrap()
 }
@@ -85,13 +85,13 @@ fn standing_look_changes_only_its_picture_and_tiles_across_restore() {
     let figure = figure(&prior.wram, &content).unwrap().figure;
     let step = initial.animation.progress.step();
     assert!(initial.animation.progress.time_left() > Frames::LAST);
-    let base = content.appearance.get(figure).unwrap();
+    let base = content.model.get(figure).unwrap();
     let original = base.frame(step).unwrap();
     let replacement = data::assets::samus::map::MAP
         .iter()
         .filter_map(|entry| {
             content
-                .appearance
+                .model
                 .get(entry.figure())?
                 .frame(player::appearance::Step::FIRST)
         })

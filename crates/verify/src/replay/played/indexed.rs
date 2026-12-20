@@ -2,11 +2,11 @@ use crate::replay::played::rows::Playback;
 
 use super::{Run, Stop, contact, fight_picture, open_rows, read_lock, ridley, seed_controller};
 use crate::replay::{
-    Sources, appearance,
+    Sources,
     compare::{Observation, compare},
     data_failure,
     index::{Case, Checkpoints, ExpectedProvider, InputProvider, Start},
-    movement, music_request, ordinary,
+    music_request, ordinary,
     readers::{ExpectedCut, FieldRole},
     result::Outcome,
     runner,
@@ -130,10 +130,7 @@ fn run(
     let mut rows = open_rows(sources, &lock, &case.row)?;
     let seed = rows.record(start)?;
     let controller = seed_controller(&seed)?;
-    let content = ordinary::Content {
-        movement: movement::Content::load(&sources.rom)?,
-        appearance: appearance::Content::load(&sources.rom)?,
-    };
+    let content = ordinary::Content::load(&sources.rom)?;
     let run = Run::for_case(&seed, &content, case)?;
     adapter(
         AdmittedRoom {

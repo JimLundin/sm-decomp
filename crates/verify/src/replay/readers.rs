@@ -22,7 +22,7 @@ pub(crate) enum InputReader {
     Audio(Box<audio::InputTape>),
     Movement {
         cache: Box<Cache>,
-        content: Box<movement::Content>,
+        content: Box<super::ordinary::Content>,
     },
 }
 
@@ -177,7 +177,7 @@ impl InputReader {
 fn advance_movement(
     production: &mut Production,
     cache: &mut Cache,
-    content: &movement::Content,
+    content: &super::ordinary::Content,
     cut: u64,
 ) -> Result<ProductionOutputs, Outcome> {
     let Some(samus) = production.world().movement.as_ref() else {

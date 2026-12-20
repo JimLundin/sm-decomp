@@ -1,7 +1,7 @@
 use crate::replay::played::rows::Playback;
 
 use super::*;
-use crate::replay::{appearance, movement, ordinary};
+use crate::replay::ordinary;
 use actors::bosses::ridley::getaway::progress::GetawayState;
 
 #[test]
@@ -9,10 +9,7 @@ use actors::bosses::ridley::getaway::progress::GetawayState;
 fn flyby_restores_both_native_paths_through_the_warning_handoff() {
     let sources = super::super::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
-    let content = ordinary::Content {
-        movement: movement::Content::load(&sources.rom).unwrap(),
-        appearance: appearance::Content::load(&sources.rom).unwrap(),
-    };
+    let content = ordinary::Content::load(&sources.rom).unwrap();
     let witnesses = crate::replay::played::witnesses::indexed().unwrap();
     for row in ["chain-any-0006-E0B5", "samus-ceres-push"] {
         let mut rows = super::super::open_rows(&sources, &lock, row).unwrap();
@@ -143,11 +140,8 @@ impl HeldFlyby {
 fn all_flyby_looks_publish_the_cartridge_tiles_into_the_live_room() {
     let sources = super::super::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
-    let content = ordinary::Content {
-        movement: movement::Content::load(&sources.rom).unwrap(),
-        appearance: appearance::Content::load(&sources.rom).unwrap(),
-    };
-    let (baby, wings) = cartridge_patches(content.movement.rom.lorom());
+    let content = ordinary::Content::load(&sources.rom).unwrap();
+    let (baby, wings) = cartridge_patches(content.rom.lorom());
     let witnesses = crate::replay::played::witnesses::indexed().unwrap();
     let mut rows = super::super::open_rows(&sources, &lock, "samus-ceres-push").unwrap();
     let seed = rows.record(1156).unwrap();
@@ -174,28 +168,13 @@ fn all_flyby_looks_publish_the_cartridge_tiles_into_the_live_room() {
             };
             let looks = [[0, 1, 2, 1][native_beat(0x802c)], native_beat(0x802e)];
             let live = &run.view()?.video.video.memory.vram;
-            for (((period, patches), look), seen) in [4, 8]
-                .into_iter()
-                .zip([&baby, &wings])
-                .zip(looks)
-                .zip(&mut shown_looks)
-            {
-                if finished.is_multiple_of(period) {
-                    *seen |= 1 << look;
-                    for &(start, tiles) in &patches[look] {
-                        let span = start..start + tiles.len();
-                        assert!(
-                            live[span.clone()]
-                                .iter()
-                                .zip(&initial[span])
-                                .zip(tiles)
-                                .all(|((&word, &entry), &tile)| word
-                                    == ((entry & 0xff00) | u16::from(tile))),
-                            "cartridge tile patch and retained upper lane at cut {}",
-                            turn.cut
-                        );
-                    }
-                }
+            if finished.is_multiple_of(4) {
+                shown_looks[0] |= 1 << looks[0];
+                compare_patches(&baby[looks[0]], live, initial, turn.cut);
+            }
+            if finished.is_multiple_of(8) {
+                shown_looks[1] |= 1 << looks[1];
+                compare_patches(&wings[looks[1]], live, initial, turn.cut);
             }
             Ok(())
         },
@@ -204,42 +183,47 @@ fn all_flyby_looks_publish_the_cartridge_tiles_into_the_live_room() {
     assert_eq!(shown_looks, [0b111, 0b11]);
 }
 
+fn compare_patches(patches: &[(usize, &[u8])], live: &[u16], initial: &[u16], cut: u64) {
+    for &(start, tiles) in patches {
+        let span = start..start.checked_add(tiles.len()).unwrap();
+        assert!(
+            live[span.clone()]
+                .iter()
+                .zip(&initial[span])
+                .zip(tiles)
+                .all(|((&word, &entry), &tile)| word == ((entry & 0xff00) | u16::from(tile))),
+            "cartridge tile patch and retained upper lane at cut {cut}"
+        );
+    }
+}
+
 type Patches<'a> = Vec<Vec<(usize, &'a [u8])>>;
 
 fn cartridge_patches(rom: import::rom::Lorom<'_>) -> (Patches<'_>, Patches<'_>) {
     use import::rom::RomAddress;
 
-    let looks = |table: u16, looks: u16, patches: u16| {
-        let native_word = |offset| {
-            u16::from_le_bytes(
-                rom.read(RomAddress::new(0xa6, offset), 2)
-                    .unwrap()
-                    .try_into()
-                    .unwrap(),
-            )
-        };
-        (0..looks)
+    let looks = |table: u16, count: u16, patches: u16| {
+        (0..count)
             .map(|look| {
-                let address = native_word(table.wrapping_add(look.wrapping_mul(2)));
+                let pointer = RomAddress::new(0xa6, table.wrapping_add(look.wrapping_mul(2)));
+                let address = u16::from_le_bytes(rom.read(pointer, 2).unwrap().try_into().unwrap());
                 (0..patches)
-                    .map(|patch| {
-                        let row = rom
-                            .read(
-                                RomAddress::new(0xa6, address.wrapping_add(patch.wrapping_mul(9))),
-                                9,
-                            )
-                            .unwrap();
-                        let [kind, low, high, bank, len_lo, len_hi, cell_lo, cell_hi, end]: [u8;
-                            9] = row.try_into().unwrap();
-                        assert_eq!((kind, end), (0x80, 0));
-                        let source = RomAddress::new(bank, u16::from_le_bytes([low, high]));
-                        let bytes = usize::from(u16::from_le_bytes([len_lo, len_hi]));
-                        let cell = usize::from(u16::from_le_bytes([cell_lo, cell_hi]));
-                        (cell, rom.read(source, bytes).unwrap())
-                    })
+                    .map(|patch| cartridge_patch(rom, address.wrapping_add(patch.wrapping_mul(9))))
                     .collect()
             })
             .collect()
     };
     (looks(0xacda, 3, 2), looks(0xad45, 2, 6))
+}
+
+fn cartridge_patch(rom: import::rom::Lorom<'_>, address: u16) -> (usize, &[u8]) {
+    use import::rom::RomAddress;
+    let row = rom.read(RomAddress::new(0xa6, address), 9).unwrap();
+    let [kind, low, high, bank, len_lo, len_hi, cell_lo, cell_hi, end]: [u8; 9] =
+        row.try_into().unwrap();
+    assert_eq!((kind, end), (0x80, 0));
+    let source = RomAddress::new(bank, u16::from_le_bytes([low, high]));
+    let bytes = usize::from(u16::from_le_bytes([len_lo, len_hi]));
+    let cell = usize::from(u16::from_le_bytes([cell_lo, cell_hi]));
+    (cell, rom.read(source, bytes).unwrap())
 }

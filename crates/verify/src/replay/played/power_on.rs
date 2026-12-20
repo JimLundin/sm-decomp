@@ -367,10 +367,9 @@ impl Run {
     ) -> Result<Self, Outcome> {
         let battery = BatteryImage::new(power_on.sram.to_vec())
             .ok_or_else(|| data_failure(Some(0), "power-on platform battery"))?;
-        let path = rom;
-        let rom = crate::replay::cartridge::open(path)?;
-        let assets = crate::replay::cartridge::from_rom(&rom)?;
-        let scenes = Scenes::from_rom(&rom, Part::Opening)?;
+        let rom = crate::replay::cartridge::open(rom)?;
+        let (assets, places) = crate::replay::cartridge::with_places(&rom)?;
+        let scenes = Scenes::from_import(&assets, places.intro, Part::Opening);
         let format = Format(assets.save.clone());
         let admitted = Arc::new(CheckpointContent {
             format,
@@ -378,7 +377,11 @@ impl Run {
                 music: crate::replay::music_request::bank()?,
                 intro: scenes.content.clone(),
                 actors: Some(front_end::ActorsContent {
-                    room: crate::replay::intro_rooms::room_content(path, &rom)?.0,
+                    room: game::production::played::intro_rooms::ScopedContent {
+                        rooms: crate::replay::intro_rooms::room_content(&assets)?,
+                        movement: crate::replay::movement::from_poses(&places.samus_poses)?,
+                        appearance: game::production::AppearanceContent::from_cartridge(&assets),
+                    },
                     rules: game::production::played::intro_rooms::ScopedRules {
                         movement: player::movement::MovementRules::default(),
                         appearance: player::appearance::AppearanceRules::VANILLA,

@@ -411,10 +411,7 @@ fn check_room_entry(mut trial: Production, rules: game::production::flight_admis
     let lock = played::read_lock(&sources).unwrap();
     let mut rows = played::open_rows(&sources, &lock, "any-ceres-arrival").unwrap();
     let seed = rows.record(0).unwrap();
-    let content = played::ordinary::Content {
-        movement: played::movement::Content::load(&sources.rom).unwrap(),
-        appearance: played::appearance::Content::load(&sources.rom).unwrap(),
-    };
+    let content = played::ordinary::Content::load(&sources.rom).unwrap();
     let witnesses = rows.witnesses().unwrap();
     let rooms = played::Run::from_record(&seed, &content, &witnesses)
         .unwrap()

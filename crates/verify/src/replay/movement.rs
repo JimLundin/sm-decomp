@@ -3,10 +3,10 @@ use crate::source::{self, WramWord};
 use core::num::Wrapping;
 use data::assets::samus::map;
 
+use super::ordinary::Content;
 use data::pose::PoseId;
 use game::production::world::MovementWorld;
 use game::production::{MovementContent, PoseContent};
-use import::rom::Rom;
 use import::samus::rom_tables::records::Shot;
 use import::samus::rom_tables::records::animation::AnimationFrame;
 use player::movement::{
@@ -31,54 +31,29 @@ fn unsupported(dependency: &str) -> Outcome {
     }
 }
 
-pub struct Content {
-    pub movement: MovementContent,
-    pub clips: import::samus::clips::Clips,
-    appearance: game::production::AppearanceContent,
-    pub(crate) samus_sources: std::sync::Arc<[data::dma::GraphicsRef]>,
-    pub(crate) standing_sources: data::dma::StandingStripSources,
-    pub(crate) assets: data::assets::Content,
-    pub(crate) rom: Rom,
-}
-
-impl Content {
-    pub fn load(path: &std::path::Path) -> Result<Self, Outcome> {
-        let rom = super::cartridge::open(path)?;
-        let (assets, places) = super::cartridge::with_places(&rom)?;
-        let poses = &places.samus_poses;
-        let clips = places.samus_clips;
-        let entries = map::MAP
-            .iter()
-            .map(|entry| {
-                let definition = poses
-                    .get(entry.id)
-                    .ok_or_else(|| data_failure(None, "selectable pose content"))?;
-                Ok(PoseContent {
-                    pose: entry.key,
-                    radius: Radius {
-                        x: Wrapping(5),
-                        y: Wrapping(u16::from(definition.y_radius)),
-                    },
-                    cannon_heading: match definition.shot {
-                        Shot::Fires(direction) => Some(direction),
-                        Shot::Withheld(_) => None,
-                    },
-                })
+pub(super) fn from_poses(
+    poses: &import::samus::rom_tables::records::Poses,
+) -> Result<MovementContent, Outcome> {
+    let entries = map::MAP
+        .iter()
+        .map(|entry| {
+            let definition = poses
+                .get(entry.id)
+                .ok_or_else(|| data_failure(None, "selectable pose content"))?;
+            Ok(PoseContent {
+                pose: entry.key,
+                radius: Radius {
+                    x: Wrapping(5),
+                    y: Wrapping(u16::from(definition.y_radius)),
+                },
+                cannon_heading: match definition.shot {
+                    Shot::Fires(direction) => Some(direction),
+                    Shot::Withheld(_) => None,
+                },
             })
-            .collect::<Result<Vec<_>, Outcome>>()?;
-        let movement = MovementContent::new(entries)
-            .map_err(|_| data_failure(None, "movement content relation"))?;
-        let appearance = game::production::AppearanceContent::from_cartridge(&assets);
-        Ok(Self {
-            movement,
-            clips,
-            appearance,
-            samus_sources: places.samus_sources,
-            standing_sources: places.samus_standing_sources,
-            assets,
-            rom,
         })
-    }
+        .collect::<Result<Vec<_>, Outcome>>()?;
+    MovementContent::new(entries).map_err(|_| data_failure(None, "movement content relation"))
 }
 
 pub fn seed(wram: &[u8]) -> Result<Samus, Outcome> {
@@ -363,10 +338,12 @@ pub(crate) fn input_at(
 ) -> Result<Input, Outcome> {
     let raw_pose = PoseId(word(wram, source::SAMUS_POSE)?);
     let observed_figure = content
+        .appearance
         .clips
         .of(raw_pose)
         .ok_or_else(|| unsupported("appearance figure observation"))?;
     let imported = content
+        .appearance
         .clips
         .poses()
         .iter()
@@ -396,8 +373,9 @@ pub(crate) fn input_at(
         },
         ..player::appearance::Appearance::initialized(super::appearance::energy(wram)?)
     };
-    let ahead = player::appearance::Ahead::of(&appearance, imported.figure, &content.appearance)
-        .map_err(|_| unsupported("actual movement pose animation content"))?;
+    let ahead =
+        player::appearance::Ahead::of(&appearance, imported.figure, &content.appearance.model)
+            .map_err(|_| unsupported("actual movement pose animation content"))?;
     Ok(Input {
         sprite: observed_figure.figure.sprite,
         cinematic: Cinematic::from(word(wram, source::CINEMATIC_ACTIVE)? != 0),

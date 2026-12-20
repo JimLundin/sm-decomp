@@ -1,20 +1,12 @@
-use super::{Run, appearance, colours, movement, open_rows, ordinary, read_lock, seed_controller};
+use super::{colours, seed_controller};
 use crate::replay::landing_site;
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn arrival_writes_the_first_oam_word_and_publishes_the_room_palette() {
-    let sources = super::tests::sources();
-    let lock = read_lock(&sources).unwrap();
     let row = "any-ceres-arrival";
-    let mut rows = open_rows(&sources, &lock, row).unwrap();
-    let seed = rows.record(0).unwrap();
-    let content = ordinary::Content {
-        movement: movement::Content::load(&sources.rom).unwrap(),
-        appearance: appearance::Content::load(&sources.rom).unwrap(),
-    };
-    let witnesses = crate::replay::played::witnesses::indexed().unwrap();
-    let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
+    let fixture = super::tests::RoomFixture::load().unwrap();
+    let (mut run, mut rows, seed) = fixture.start(row, 0).unwrap();
     let mut controller = seed_controller(&seed).unwrap();
     let carried = landing_site::oam(&seed).unwrap();
     run.edit_room(|(_, room, ..)| {

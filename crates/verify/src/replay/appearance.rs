@@ -1,7 +1,6 @@
 use super::{compare::Observation, data_failure, result::Outcome};
 use data::pose::PoseId;
 use game::production::AppearanceContent;
-use import::rom::Rom;
 use import::samus::clips::{Clips, Imported};
 use import::samus::rom_tables::records::animation::AnimationFrame;
 use import::samus::rom_tables::records::{MovementType, Poses};
@@ -16,7 +15,7 @@ use types::suit::Suit;
 use types::{Item, Set, WholeEnergy};
 
 pub struct Content {
-    pub appearance: AppearanceContent,
+    pub model: AppearanceContent,
     pub(crate) clips: Clips,
     poses: Poses,
 }
@@ -24,16 +23,20 @@ pub struct Content {
 impl Content {
     pub fn load(path: &std::path::Path) -> Result<Self, Outcome> {
         let rom = super::cartridge::open(path)?;
-        Self::from_rom(&rom)
+        let (assets, places) = super::cartridge::with_places(&rom)?;
+        Ok(Self::from_import(
+            &assets,
+            places.samus_clips,
+            places.samus_poses,
+        ))
     }
 
-    pub(crate) fn from_rom(rom: &Rom) -> Result<Self, Outcome> {
-        let (assets, places) = super::cartridge::with_places(rom)?;
-        Ok(Self {
-            appearance: AppearanceContent::from_cartridge(&assets),
-            clips: places.samus_clips,
-            poses: places.samus_poses,
-        })
+    pub(super) fn from_import(assets: &data::assets::Content, clips: Clips, poses: Poses) -> Self {
+        Self {
+            model: AppearanceContent::from_cartridge(assets),
+            clips,
+            poses,
+        }
     }
 }
 
@@ -63,7 +66,7 @@ fn figure<'a>(wram: &[u8], content: &'a Content) -> Result<&'a Imported, Outcome
         .of(PoseId(id))
         .ok_or_else(|| data_failure(None, "appearance figure content"))?;
     let clip = content
-        .appearance
+        .model
         .get(imported.figure)
         .ok_or_else(|| data_failure(None, "standing clip content"))?;
     if clip.marks != player::appearance::ClipMarks::default()

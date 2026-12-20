@@ -120,6 +120,17 @@ impl Turn<'_> {
         run.step_with_outputs(self)
     }
 
+    #[cfg(test)]
+    pub(crate) fn advance_checked(
+        &self,
+        run: &mut super::Run<'_>,
+    ) -> Result<game::production::played::Outputs, Outcome> {
+        let mut restored = run.restore_room(self.cut.saturating_sub(1))?;
+        let direct = self.advance(run)?;
+        self.check_continuation(&mut restored, run, &direct)?;
+        Ok(direct.1)
+    }
+
     pub(crate) fn check_continuation(
         &self,
         restored: &mut super::Run<'_>,

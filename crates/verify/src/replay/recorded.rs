@@ -276,7 +276,7 @@ fn appearance_recipe(wram: &[u8], sources: &Sources) -> Result<Recipe, Outcome> 
         ..game::State::default()
     };
     let clips = WorldContent {
-        appearance: Some(Box::new(content.appearance.clone())),
+        appearance: Some(Box::new(content.model.clone())),
         ..WorldContent::default()
     };
     Ok(Recipe {
