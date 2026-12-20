@@ -38,7 +38,6 @@ enum Load {
     IndexedPowerBeam,
 }
 
-/// Resolve the admitted native cue number within its sender's queue.
 #[must_use]
 pub fn cue_for_native(group: SoundGroup, byte: u8) -> Option<CueId> {
     native_source(CueAlias { group, byte }).map(|source| source.cue)
@@ -98,7 +97,6 @@ fn add_rows(
                 return Err(read.refused(Why::Layout));
             }
             rows.push(row(EffectOccasion::PassageSpinRestart, allowance));
-            // The retained hurt rule uses six at the same native restart.
             rows.push(row(EffectOccasion::HurtSpinRestart, CueAllowance::Six));
         }
         Source::Block {
@@ -109,7 +107,6 @@ fn add_rows(
             let allowance = block_allowance(read, alias, opcode, scripts)?;
             rows.push(row(occasion, allowance));
         }
-        // Authored for the constructed Shutter. Door supplies its native identity.
         Source::Shutter => {
             rows.push(row(EffectOccasion::ShutterOpening, CueAllowance::One));
         }
@@ -198,7 +195,6 @@ fn read_call(
             if table != 0xc28f {
                 return Err(read.refused(Why::Unknown));
             }
-            // The ordinary uncharged Power beam uses the first table entry.
             read.word(Place::new(bank, table))?
         }
     };

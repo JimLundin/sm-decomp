@@ -248,7 +248,6 @@ impl SenderCheckpoint {
         }
     }
 
-    /// Checks the saved queues, delivery progress and request lines for resumption.
     pub fn check(&self, bank: &EffectBank) -> Result<(), EffectRefusal> {
         self.check_senders(bank)?;
         self.check_lines(bank)
@@ -471,7 +470,6 @@ impl EffectSender {
     }
 
     #[must_use]
-    /// Stages work on this sender. Clone it first when a refusal must leave a carried sender available.
     pub const fn batch(self) -> EffectBatch {
         EffectBatch {
             sender: self,

@@ -68,7 +68,6 @@ const SLOWS_ABOVE: Px = Wrapping(112);
 pub struct CeresRidley {
     pub clock: ActorClock,
     pub phase: RidleyPhase,
-    /// The actor's look when no authored picture is carried.
     pub look: Option<RidleyLook>,
     pub position: Pair<Px>,
     pub fraction: Pair<u8>,

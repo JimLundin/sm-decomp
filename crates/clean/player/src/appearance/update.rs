@@ -102,7 +102,6 @@ impl PlayerSoundOffers {
         drawing: None,
     };
 
-    /// Ordinary appearance offers in the order they were made.
     pub fn offers(self) -> impl Iterator<Item = EffectOffer> {
         self.with_passage_entry(None)
     }

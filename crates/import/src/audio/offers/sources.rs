@@ -12,8 +12,6 @@ use data::assets::audio::{
     SoundGroup::{self, Action, Ambient, Contact},
 };
 
-// A cue has one native identity. Its call sites and script dispatches supply the limits
-// for each admitted occasion.
 pub(super) const CUES: &[CueSource] = &[
     cue(Footstep, Contact, 0x06, &[usual(&[0x90_a41e])]),
     cue(

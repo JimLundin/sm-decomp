@@ -31,7 +31,6 @@ pub fn resident_ceres(rom: &Rom, selected: RoomId) -> Result<ResidentAudio, Refu
     decode(image, selection)
 }
 
-/// Import the carried sender's bank independently of resident playback.
 pub fn effect_bank(rom: &Rom) -> Result<EffectBank, Refused> {
     offers::decode(rom.lorom())
 }

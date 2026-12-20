@@ -67,14 +67,12 @@ impl RoomPlayerAdmission {
         matches!(self.lock, RoomLock::Locked) || matches!(self.pad, PadHold::Holding)
     }
 
-    /// Keeps the starting action on the admitted preparation of locked work.
     pub const fn prepare_held(self, player: &mut State) {
         if matches!(self.lock, RoomLock::Locked) {
             player.appearance.prepare_action(player.figure.pose.action);
         }
     }
 
-    /// Supplies the held player's sound when ordinary Play reaches normal drawing.
     #[must_use]
     pub const fn held_drawing(self, player: &State) -> Option<EffectOffer> {
         if self.holds_player() {
