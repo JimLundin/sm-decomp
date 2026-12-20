@@ -50,4 +50,5 @@ exercise dormant history when later playback consumes it.
 
 Native cases supply observed CPU offers and service order. A partially completed effect turn
 finishes in the next frame, so replies already published at the cut can differ. The played
-shaft supplies its burst offer. The Ambient service opportunity and reply are replay inputs. Resident SPC state, effect playback and waveform remain unproved.
+shaft supplies its burst offer. The Ambient service opportunity and reply are replay inputs.
+Resident SPC state, effect playback and waveform remain unproved.

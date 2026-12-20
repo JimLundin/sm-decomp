@@ -37,7 +37,7 @@ continues to give its own `HurtSpinRestart` occasion.
 ### PassageSpinRestart
 
 - kind: output
-- summary: when the passage lets sound through, Samus's held spin figure determines which spin sound resumes.
+- summary: Samus's held spin figure determines which sound resumes at passage release.
 - params: the clip's wall-jump section starts.
 - switch: **Parameter**, the authored clip.
 - checked: oracle (passage release cuts), constructed (C-held-opportunity,
@@ -61,5 +61,6 @@ continues to give its own `HurtSpinRestart` occasion.
 
 Use the same [wall-jump branch](samus-appearance.md#walljumpbranch) that selects the
 clip sections. Its three destinations name the three shown starts in order. Use the
-clip's own section boundaries when a clip changes. The current figure and clip position stay in place.
+clip's own section boundaries when a clip changes.
+The current figure and clip position stay in place.
 Every selected cue uses the same named restart occasion.

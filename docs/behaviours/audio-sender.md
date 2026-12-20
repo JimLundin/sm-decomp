@@ -13,7 +13,8 @@ Mechanisms: types::bounded
 `sound::CueId` and a `sound::EffectOccasion`. Sound reads the corresponding row in
 `sound::EffectBank` admitted for the carried sender. Rooms and scenes can supply
 authored offers. A frame gives Sound the `sound::OfferCurrent` facts that apply when
-an offer is made. Room passages supply their hold and release opportunities. A sender that has no cue gives no offer.
+an offer is made. Room passages supply their hold and release opportunities.
+A sender that has no cue gives no offer.
 
 **Reports.** `sound::EffectOfferResult` identifies the cue, occasion, resolved queue
 and allowance, its waiting count and sampled permission, and whether it joined.
@@ -89,7 +90,8 @@ content identity.
   occasion. Reject repeated definitions of a cue or occasion, conflicting or missing
   queues, and allowances outside the declared choices [C-malformed-bank].
 - An offer names an admitted cue and occasion → read that row once for the offer.
-  Any other admitted cue or occasion uses its own row [C-resolve, C-altered-allowance, C-altered-queue].
+  Any other admitted cue or occasion uses its own row
+  [C-resolve, C-altered-allowance, C-altered-queue].
 - A cue or occasion has no row → return a typed content refusal for the selected
   work. Roll back its preceding queue changes, permission changes, request or
   playback state changes and unpublished offer results [C-unknown-cue,
@@ -270,7 +272,8 @@ trigger conditions and how they select among cues.
 and make the selection sound on the same opportunity. The constructed Shutter uses a
 row supplied with its room content. Discovery's and the blocks'
 ordered content signals carry the offer. A plain bomb can skip a block script's leading
-sound as described by [world blocks](world-blocks.md). The [cinematic missile](weapons-projectiles.md#missilerelease)
+sound as described by [world blocks](world-blocks.md). The
+[cinematic missile](weapons-projectiles.md#missilerelease)
 has no firing or impact offer. The warning typewriter and the intro typewriter have
 different cues. The baby's discovery cry and the cry heard at Ceres also have different cues.
 
