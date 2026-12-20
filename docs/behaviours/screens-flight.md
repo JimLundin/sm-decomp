@@ -31,7 +31,7 @@ stage and sprite motion. The drawing origin comes from the scene content and sta
 from the transform.
 
 **What it reads.**
-- **Whether a request waits** (`sound::MusicReply`'s `waiting`, borrowed): the flight waits in the
+- **Whether a request waits** (`sound::MusicReply`'s `waiting`): the flight waits in the
   dark while one does.
 - **The scene** (content, the flight's scene in our format): how it is made ready (the plane's
   angle, zoom and place, the gunship drawing's origin in whole pixels, and the rushing stars'
@@ -55,7 +55,9 @@ place on the screen or that it is hidden, to the sprite drawing, and each sprite
 capped draw of its pieces to the budget of pieces (#1012); each letter as its step begins, to
 the tile writing; the screen's brightness, to the renderer; one draw of the game's random
 number, to shared-random. On the first finished frame it asks audio to load and play the Ceres
-flight tune. The flight reports when it is done, and from then hands on what the new game
+flight tune. `scenes::flight::FlightReport::music_sample` (add, `Option<sound::MusicReply>`)
+reports the actual readiness read to Flow and replay. The flight reports when it is done,
+and from then hands on what the new game
 begins with: the screen's brightness as the flight left it, to the new game (screens-arrival).
 Its next frame of work is the new game's.
 
@@ -64,8 +66,8 @@ lights) are the colour cycles' (the plan's R4). The pictures on the plane (the g
 front, then from behind), how the picture's layers mix as each stage sets them, and the sprites'
 pictures are content, drawn by the platform, and not compared here. Loading the flight's content
 (its colours included), its length and the lag frames are the platform's (T1). Its music is
-asked through the music request (`sound::MusicRequest`). The flight borrows its reply's `waiting`
-(`sound::MusicReply`). Saving the file as the new game begins is P2's. Which pieces the screen
+asked through the music request (`sound::MusicRequest`). The opening schedule supplies the
+live reply at the flight's read. Saving the file as the new game begins is P2's. Which pieces the screen
 has room for in a frame is the budget's (#1012). The flight hands it each sprite drawn, in order,
 as one capped draw with its count of pieces. Writing a piece's picture, flips, size and colour
 row into the screen's sprite table is the engine's encoding. What the random number is used for
@@ -120,7 +122,8 @@ of them in any value this spec allows, read them back, carry them and restore th
 
 | Input | Type | Read by |
 | --- | --- | --- |
-| a track waits | `sound::MusicReply`'s `waiting`: a request waits in the music request's queue as the frame's step runs (borrowed) | `PictureAppears` |
+| a track waits | `sound::MusicReply`'s `waiting`: a request waits in the music request's queue as the frame's step runs | `PictureAppears` |
+| sampled reply | `Option<sound::MusicReply>`, one reply per reached readiness read | `PictureAppears`, Flow and replay |
 | the sprites' looks | content: for each kind its look, the vortex its first and its second, each a list of pieces in order; each piece its offset from the sprite's place, x −256 to 255 and y −128 to 127 whole px, and its picture (carried, not read) | `PiecesArePlaced`, `SpritesDrawFrontToBack` |
 | the scene | content: made ready, the angle, the zoom (0 to 32,767), the plane's place (whole px) and the rushing stars' place and speed; the turn, the angle, the plane's place and the sprites placed, at most one of each kind (each a kind, a place, a drift and a wrap); the label and vortex programs, whose shows hold for 1 to 65,535 frames | `FlightIsMadeReady`, `ViewTurnsAway`, `StationComesIntoView`, `LabelIsTyped` |
 
@@ -180,7 +183,11 @@ of them in any value this spec allows, read them back, carry them and restore th
   none is, the picture comes on at full brightness and the gunship starts to rush in.
 - params: none.
 - switch: Fixed.
-- While a track waits, nothing of the flight changes and the screen stays dark (R-wait).
+- Work starting in `WaitingForMusic` → read the current reply once and return it in
+  `FlightReport::music_sample` [R-wait, R-appear, C-appear-from-lit].
+- Work starting in any other stage, or a cut with no readiness work → no sampled reply
+  [R-setup, C-setup-lit, R-rush-first, C-done].
+- `WaitingForMusic`, a track waits → the stage and picture hold [R-wait].
 - `WaitingForMusic`, no track waits → the stage `RushingIn`, the brightness level 15, `Shown`
   [R-appear, C-appear-from-lit]
 - So the stars take their first rush on that same frame (`StarsRushPast`). The picture appears
@@ -475,7 +482,7 @@ Draw list: these sprites are rows of [the sprite draw list](sprite-draw-list.md)
 - **The flight's loading and its lag (T1):** how long the first frame takes, and the frames that
   lag while the music loads.
 - **The music request** takes the flight's requests (`sound::MusicRequest`) and supplies the
-  borrowed reply's `waiting` (`sound::MusicReply`).
+  reply (`sound::MusicReply`) through [Mode's opening work](modes.md#openingmusicscenework).
 - **The plane's drawing (E4, the platform):** the picture on the plane and its swap at the turn,
   and how the picture's layers mix as each stage sets them. E4 receives the scene's
   [shared transform](plane.md#planetransforms).
@@ -521,6 +528,7 @@ Draw list: these sprites are rows of [the sprite draw list](sprite-draw-list.md)
   - `EachFrameDrawsOnce` (`FlightReport::random_draws`, `random_draws`)
   - `FlightEnds` (`FlightReport::done`, `hands_on`)
   - `FlightIsMadeReady` (`FlightReport::music`)
+  - `PictureAppears` (`FlightReport::music_sample`, add)
   - `LabelIsTyped` (`FlightReport::typed`)
   - `PlaneTransforms` (`FlightReport::plane`)
   - `SpritesDrawFrontToBack` (`FlightReport::budget`, `FlightReport::sprites`)

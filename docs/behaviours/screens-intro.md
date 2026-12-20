@@ -370,6 +370,7 @@ and its `after` reads them back.
   no page, no eyes, no caret, no glow, the click turn off, the stage's wait 0, the brightness
   `Blanked` at level 0, the fade's count 3; `Silence` and `Set(opening_first)` asked, each
   `Usual`; the equipment lent [R-begins, C-begins-clears]
+- Across cuts, `IntroOpeningSetupCompletes` gives the two offers their delivery opportunity.
 - checked: oracle (recorded case S0); constructed.
 
 ### SlowFade
@@ -711,18 +712,36 @@ durable profile. It uses `player::intro_entry` for the waiting actor and the Int
 and sound outputs. `shared_random` owns the random sequence. The scene's new-work result asks
 for one draw from it. The receiving `scenes::intro` module owns the typed
 `scenes::intro::CutPermissions` payload. Its independently offered permissions are to begin
-new work, advance the room actors, and publish the prepared frame. Flow checks the active
+new work, end scene-only work, advance the room actors, and publish the prepared frame.
+The new `scenes::intro::CutPermissions::scene_work_end` uses the same typed opportunity as the
+other permissions. Flow checks the active
 recipient and first-work eligibility under [IntroCutAdmission](modes.md#introcutadmission)
 before admitting that payload. The current completion
 input stays separate. The Intro decides the effects of admitted work from its state and input.
 Rendering, room loading, audio queues, playback, health and projectile mechanics retain the
 responsibilities named in the Intro and encounter specs.
 
+`scenes::intro::IntroCutEvent::WorkCompleted` (add) is emitted once when the frame's
+scene effects and any room work have completed and its picture is ready. A successful room
+turn reports completion after those effects. Scene-only work, including opening setup,
+reports completion on its admitted end. A prepared scene-only frame can wait for this end.
+Flow uses the report to admit the enclosing pass's effect step. Room refusal or unfinished
+preparation leaves the event pending. Publication uses the completed frame and issues no
+additional work completion [C-no-waiting-room, C-opening-setup-split, R-advanced-held].
+
+`scenes::intro::Publication` (add) reports the picture status of completed work to
+Flow. The cut-entry status comes from the scene's existing prepared-frame state.
+A cut may return pending publication or publish the picture through the existing
+`IntroCutEvent::Published`. The published frame carries the scene result for the
+hand-on. Use the restored scene state for a picture waiting past its requested
+frame end under [OpeningMusicPass](modes.md#openingmusicpass).
+
 **Quantities.** A work frame is the unit of new work and consumes at most one random draw.
 One work frame can span multiple refreshes, and one prepared frame can publish at most once
 (`IntroWorkBegins`, `IntroPicturePublishes`). The pending frame carries the sampled pad and
-music reply, the scene and room effects already applied, what room work still awaits, and the
-prepared result if it awaits publication. These are checkpoint state (`IntroRoomAdvances`,
+music reply, the scene and room effects already applied, pending opening setup with its ordered
+`sound::MusicRequest` offers, what room work still awaits, and the prepared result if it awaits
+publication. These are checkpoint state (`IntroOpeningSetupCompletes`, `IntroRoomAdvances`,
 `IntroPicturePublishes`). Fight participation reads pre-turn visibility; the prepared picture
 uses the final visibility. The encounter receives the opposite parity from the pre-completion
 frame count (`VisibleFightTurn`). The existing Intro stage and scene owners keep their units.
@@ -748,6 +767,27 @@ frame count (`VisibleFightTurn`). The existing Intro stage and scene owners keep
   and make no new start or random request [C-hold, C-no-waiting-room].
 - checked: oracle (named cuts in the decode note) and constructed.
 
+### IntroOpeningSetupCompletes
+
+- summary: The Intro lends its opening equipment while the screen is dark and asks for music when setup finishes.
+- kind: timing and output
+- switch: none
+- New `Begins` work → lend the equipment at `IntroWorkBegins` and prepare the two
+  `IntroBegins` offers. While the setup-completion opportunity waits, carry the offers with
+  the pending frame and keep the previous picture, even on a cut admitting publication
+  [R-opening-loan, C-opening-setup-split].
+- Pending opening setup with completion admitted → finish that work and emit the two
+  `scenes::intro::IntroCutEvent::Music` events in `IntroBegins` order. Report the reached
+  work end as `scenes::intro::IntroCutEvent::WorkCompleted`. The picture can publish
+  on this cut or wait for its own opportunity [R-opening-publishes, C-opening-setup-split,
+  C-opening-setup-whole].
+- The setup already completed, or there is no opening setup pending → the setup opportunity
+  reports no completion or opening offer. A checkpoint preserves the pending setup and the
+  effects already delivered. The whole-frame result reports both offers on its first frame
+  [C-opening-setup-split, C-opening-setup-whole, R-begins].
+- checked: oracle (R-opening-loan, R-opening-publishes); constructed (C-opening-setup-split,
+  C-opening-setup-whole).
+
 ### IntroRoomAdvances
 
 - summary: A room can be installed before its first turn, and a turn can finish before it is shown.
@@ -761,7 +801,7 @@ frame count (`VisibleFightTurn`). The existing Intro stage and scene owners keep
   turn. Later ordinary actor participation ends at the hide or finish. Any remaining encounter
   work follows its own rules. A retained room alone does not require a turn. The sampled Intro
   press remains the work frame's press, and the demo supplies the room's controls.
-  Keep the resulting prepared frame if publication must wait [R-fight-first-turn,
+  Report `WorkCompleted` and keep the resulting prepared frame if publication must wait [R-fight-first-turn,
   R-discovery-first-turn, R-advanced-held,
   R-text-resume, R-return-resume].
 - The pending frame needs room work but room advance waits → retain the pending frame and any
@@ -775,16 +815,20 @@ frame count (`VisibleFightTurn`). The existing Intro stage and scene owners keep
 - summary: The previous displayed picture holds until the prepared frame can be shown.
 - kind: timing and output
 - switch: none
-- The frame is prepared and publication is admitted → publish once and clear its pending
+- Work is completed, the frame is prepared and publication is admitted → publish once and clear its pending
   publication. Completing an interrupted publication issues no second random draw, room turn
-  or already delivered start [R-opening-publishes, R-display-resumes, C-uninterrupted].
-- The frame is still preparing or publication waits → keep the previous published picture and
+  or already delivered effect [R-opening-publishes, R-display-resumes, C-uninterrupted,
+  C-opening-setup-split].
+- Work is still pending or publication waits → keep the previous published picture and
   retain the pending work. An admission without a ready frame leaves the picture unchanged
   [R-advanced-held, C-publish-too-soon].
 - Restoring after installation or after room work → preserve the effects already delivered
   and publish the same result once from the restored continuation. Compare the shown
   picture against both the held prior picture and the prepared content [C-restore-installed,
   C-restore-prepared].
+- When a completed picture waits past its requested frame end → keep it for the
+  next admitted publication. Publication consumes only that prepared result. If
+  it shows the final dark Intro frame, report the Flight hand-on then [C-final-picture-held].
 - checked: oracle (named cuts in the decode note) and constructed.
 
 ### VisibleFightTurn
@@ -806,7 +850,8 @@ A room installation comes before its first room turn. The stage's music offers, 
 encounter sound offers, and text clicks retain that order when those owners make offers.
 `BattleBegins` makes no stage music offer. The
 ordinary turn and encounter reply precede a final hide. The Intro's existing script order
-applies before preparation is complete. When all three opportunities occur on one cut, the
-same effects occur in the same order [C-uninterrupted]. An interruption can leave installed
+applies before preparation is complete. Opening setup completion follows new work and precedes
+publication when they share a cut. When the needed opportunities occur on one cut, the
+whole-frame effects retain their order [C-uninterrupted, C-opening-setup-whole]. An interruption can leave installed
 actors or prepared changes observable while previously published video holds. Keep published
 picture, stage work and prepared effects separately observable at their existing seams.

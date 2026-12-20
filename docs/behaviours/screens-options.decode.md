@@ -17,6 +17,15 @@ the options menu index `$0DE2`, then the menu objects and, from index 2, BG1.
   border objects, index 2, the language highlight. The pass runs as lag 466 to 471 and ends at
   472 (the index already reads 2 at the lag cut 471).
 
+### OptionsLoadWorkCompletes
+
+`any-power-on:471` interrupts finalisation in Bank 80 at `$8A2E`, called from
+`$82:8972`, after the effect sender. The menu has already reached its second loading
+step's end at that cut. Compare the returned work end alongside the advanced menu
+stage and blank screen. The requested end at 472 consumes that pass. The first
+brightening step remains at 473. Preserve this distinction in the live Options
+harness without furnishing the expected stage or returned work result as timing.
+
 ### OptionsBrighten
 
 - Index 2 `$82:ECE4`: handle fading in (`$80:894D`, delay 0: one level per finished frame) until

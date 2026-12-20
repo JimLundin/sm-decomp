@@ -25,6 +25,9 @@
 # `weapon_reset` (false when absent), or `start = false` when save memory's owner has no way to
 # start it. `after.begun = false` means the menu did not begin. In the other vectors
 # `input.begins` is save memory's report at a start-game press.
+#
+# A work_cut_vector calls the Options load work end and checks its typed report and scene
+# state. Modes vectors check the enclosing pass's later retirement.
 
 [[vector]]
 id = "R-load-first"
@@ -49,6 +52,16 @@ entries = ["OptionsLoad"]
 before = { stage = "loading", load_step = 1, screen = ["blank", 0], japanese = false, moonwalk = false, weapon_reset = false }
 finished = 1
 after = { stage = "brightening", screen = ["blank", 0], cursor = "start-game" }
+
+[[work_cut_vector]]
+id = "C-load-work-ends-early"
+source = "constructed"
+entries = ["OptionsLoadWorkCompletes"]
+before = { stage = "loading", load_step = 1, screen = ["blank", 0] }
+cuts = [
+  { load_work_end = true, report = "Ended", expect = { stage = "brightening", screen = ["blank", 0], cursor = "start-game" } },
+  { load_work_end = true, report = "NoWork", expect = { stage = "brightening", screen = ["blank", 0], cursor = "start-game" } },
+]
 
 [[vector]]
 id = "R-brighten-first"

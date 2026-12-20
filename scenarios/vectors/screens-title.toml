@@ -8,7 +8,7 @@
 # Input: `finished`, how many frames of work finished since the last frame end (0, 1 or 2), and
 # `pressed`, one list per finished frame of the buttons just pressed as it began (none when
 # absent).
-# `after` lists the fields the vector checks, and `requests`, the tunes asked for in the frame
+# `after` lists the fields the vector checks, and `music`, the tunes asked for in the frame
 # end, oldest first (none when absent). `stage` in `after` may be a way out: "opening-plays",
 # "demo-begins" or "file-select-begins". `unsupported = true` in `after` means the frame end
 # belongs to the piece after a way out.
@@ -55,7 +55,7 @@ entries = ["TitleLoads", "OpeningSkipped", "SkipDims"]
 before = { stage = "loading", screen = ["blank", 0] }
 finished = 2
 pressed = [["A"], ["A"]]
-after = { stage = "skip-dimming", screen = ["lit", 11], requests = ["title-music", "opening-theme"] }
+after = { stage = "skip-dimming", screen = ["lit", 11], music = [{ change = { Set = "title" }, delay = 8, admission = "DropAtSeven" }, { change = { Track = "opening_theme" }, delay = 8, admission = "DropAtSeven" }] }
 
 [[vector]]
 id = "R-skip-dims"
@@ -73,7 +73,7 @@ entries = ["SkipDims"]
 before = { stage = "skip-dimming", screen = ["lit", 1] }
 finished = 1
 pressed = [["A"]]
-after = { stage = "preparing", screen = ["blank", 0], requests = ["title-theme"] }
+after = { stage = "preparing", screen = ["blank", 0], music = [{ change = { Track = "title_theme" }, delay = 8, admission = "DropAtSeven" }] }
 
 [[vector]]
 id = "R-prepared"
@@ -157,7 +157,7 @@ entries = ["TitleLoads", "OpeningSkipped", "SkipDims"]
 before = { stage = "loading", screen = ["blank", 0] }
 finished = 1
 pressed = [["A"]]
-after = { stage = "skip-dimming", screen = ["lit", 13], requests = ["title-music", "opening-theme"] }
+after = { stage = "skip-dimming", screen = ["lit", 13], music = [{ change = { Set = "title" }, delay = 8, admission = "DropAtSeven" }, { change = { Track = "opening_theme" }, delay = 8, admission = "DropAtSeven" }] }
 
 [[vector]]
 id = "C-load-done-b"
@@ -166,7 +166,7 @@ entries = ["OpeningSkipped"]
 before = { stage = "loading", screen = ["blank", 0] }
 finished = 1
 pressed = [["B"]]
-after = { stage = "skip-dimming", screen = ["lit", 13], requests = ["title-music", "opening-theme"] }
+after = { stage = "skip-dimming", screen = ["lit", 13], music = [{ change = { Set = "title" }, delay = 8, admission = "DropAtSeven" }, { change = { Track = "opening_theme" }, delay = 8, admission = "DropAtSeven" }] }
 
 [[vector]]
 id = "C-load-done-start"
@@ -175,7 +175,7 @@ entries = ["OpeningSkipped"]
 before = { stage = "loading", screen = ["blank", 0] }
 finished = 1
 pressed = [["Start", "X"]]
-after = { stage = "skip-dimming", screen = ["lit", 13], requests = ["title-music", "opening-theme"] }
+after = { stage = "skip-dimming", screen = ["lit", 13], music = [{ change = { Set = "title" }, delay = 8, admission = "DropAtSeven" }, { change = { Track = "opening_theme" }, delay = 8, admission = "DropAtSeven" }] }
 
 [[vector]]
 id = "C-load-done-no-press"
@@ -183,7 +183,7 @@ source = "constructed"
 entries = ["TitleLoads"]
 before = { stage = "loading", screen = ["blank", 0] }
 finished = 1
-after = { stage = "opening-plays", screen = ["lit", 15], requests = ["title-music", "opening-theme"] }
+after = { stage = "opening-plays", screen = ["lit", 15], music = [{ change = { Set = "title" }, delay = 8, admission = "DropAtSeven" }, { change = { Track = "opening_theme" }, delay = 8, admission = "DropAtSeven" }] }
 
 [[vector]]
 id = "C-load-done-other-button"
@@ -192,7 +192,7 @@ entries = ["TitleLoads"]
 before = { stage = "loading", screen = ["blank", 0] }
 finished = 1
 pressed = [["X", "Y", "Select", "Up"]]
-after = { stage = "opening-plays", screen = ["lit", 15], requests = ["title-music", "opening-theme"] }
+after = { stage = "opening-plays", screen = ["lit", 15], music = [{ change = { Set = "title" }, delay = 8, admission = "DropAtSeven" }, { change = { Track = "opening_theme" }, delay = 8, admission = "DropAtSeven" }] }
 
 [[vector]]
 id = "C-skip-ignores-press"
@@ -209,7 +209,7 @@ source = "constructed"
 entries = ["SkipDims"]
 before = { stage = "skip-dimming", screen = ["lit", 2] }
 finished = 1
-after = { stage = "preparing", screen = ["blank", 0], requests = ["title-theme"] }
+after = { stage = "preparing", screen = ["blank", 0], music = [{ change = { Track = "title_theme" }, delay = 8, admission = "DropAtSeven" }] }
 
 [[vector]]
 id = "C-unfinished-skip"
@@ -312,7 +312,7 @@ rules = { fast_step = 15 }
 before = { stage = "loading", screen = ["blank", 0] }
 finished = 1
 pressed = [["A"]]
-after = { stage = "preparing", screen = ["blank", 0], requests = ["title-music", "opening-theme", "title-theme"] }
+after = { stage = "preparing", screen = ["blank", 0], music = [{ change = { Set = "title" }, delay = 8, admission = "DropAtSeven" }, { change = { Track = "opening_theme" }, delay = 8, admission = "DropAtSeven" }, { change = { Track = "title_theme" }, delay = 8, admission = "DropAtSeven" }] }
 
 [[vector]]
 id = "A-fast-step-3-brightens"

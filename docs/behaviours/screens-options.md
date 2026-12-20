@@ -24,6 +24,10 @@ This introduces the options menu's owner. There is no old production owner to re
   the buttons just pressed as it began, oldest first (borrowed until timing is modelled; MODEL
   decision 35). In the original two never finish by one frame end in the menu, and no record
   reaches one; the spec still states what such a frame end does.
+- The opening schedule can separately admit the second loading step's end during an
+  otherwise unfinished cut. `scenes::options::LoadWorkEnd` (add) returns `Ended`
+  when that work completes or `NoWork` when no second loading step is pending.
+  See `OptionsLoadWorkCompletes`.
 - From the controller, for each finished frame: the pad's buttons just pressed as it began, the
   shared type `types::ControllerButton`. A, B, Start, Up, Down, Left and Right are acted on
   (`OptionsButtons`).
@@ -41,9 +45,12 @@ This introduces the options menu's owner. There is no old production owner to re
 the sounds asked for in each frame (`CursorMoved`, `Selected`), and the way out. The ways out
 are three hand-offs of start game, back to file select, and the controller settings:
 - `IntroBegins` (a new file; the any% movie's way): the intro reads the language, weapon-reset
-  and moonwalk, the chosen file, and the controls unchanged. The frame that ends
-  after the hand-off (568 in the movie) belongs to the intro and changes nothing on screen, so
-  the intro's first piece starts with it;
+  and moonwalk, the chosen file, and the controls unchanged. The final fade reaches
+  `HandedOn(IntroBegins)` at 567. The following dispatch reports
+  `scenes::options::NextPiece(IntroBegins)` and admits Intro at 568. Intro's first
+  work is at 569 in that run. Dispatch from `HandedOn` can report `NextPiece` with
+  zero or one requested end. Flow keeps the dispatch pass's remaining timing under
+  [OpeningMusicPass](modes.md#openingmusicpass).
 - `EscapeBegins` (a file saved after the station's escape), `CeresBegins` (a file saved at the
   arrival at Ceres) and `PlayContinues` (a file that goes straight on in play), each with the
   same settings and file; the run refuses each as Unsupported until its piece is owned;
@@ -130,7 +137,8 @@ The dissolve grows or shrinks it as `Dissolve` specifies.
 - switch: fixed
 - `Loading` at step 0, a finished frame → step 1 [R-load-first].
 - `Loading` at step 1, a finished frame → `Brightening`, the cursor on start game [R-load-done].
-- `Loading`, a frame end with no frame finished → no change [R-load-busy].
+- `Loading`, a frame end with no frame finished or separately admitted work end → no change
+  [R-load-busy].
 - `Loading` at step 0, two finished frames → `Brightening`, the screen still `Blank(0)`, the
   cursor on start game [C-two-load]; at step 1, two → `Brightening` at `Lit(1)`
   [C-two-load-brightens].
@@ -257,6 +265,25 @@ The dissolve grows or shrinks it as `Dissolve` specifies.
 
 ## Order that matters
 
+### OptionsLoadWorkCompletes
+
+- kind: timing and output
+- summary: The second loading step can finish while the menu's published picture is still dark.
+- switch: none
+- The second loading step with its early work end admitted → apply that same loading step once,
+  enter `Brightening` with the start-game cursor, and return `LoadWorkEnd::Ended` to Flow.
+  The screen stays blank. Flow spends the pass's effects and awaits the requested frame end
+  [C-load-work-ends-early].
+- Flow consumes the outstanding requested end under
+  [OpeningMusicPass](modes.md#openingmusicpass). The next Options work begins brightening.
+- An ordinary unfinished cut supplies no load-work end; the step and screen hold
+  [R-load-busy, C-load-work-ends-early].
+- An early work-end opportunity with no second loading step pending → `NoWork`.
+  The menu remains where it was [C-load-work-ends-early].
+- checked: constructed (C-load-work-ends-early).
+
+### Menu work and departures
+
 In `Choosing` and `Special` the cursor moves first, then B, then the choice acts on the item the
 cursor is on after its move, so Up and A in one frame choose the item above [R-up-then-a] and
 Down and Left switch the setting below [R-moonwalk-on]. B wins over A in the same frame
@@ -269,13 +296,19 @@ When two frames finish by one frame end, the whole of the first comes before the
 each reads the buttons just pressed as it began, as in the title spec. The sounds asked for are
 the first frame's, then the second's [C-two-moves, C-two-language-then-start].
 
-A frame end whose first finished frame takes a way out (`IntroBegins`, `EscapeBegins`,
+A frame end whose first finished frame reaches a way out (`IntroBegins`, `EscapeBegins`,
 `CeresBegins`, `PlayContinues`, `FileSelectAgain` or `ControlsBegin`) is Unsupported here:
 its second finished frame is the first of the piece that follows, and that piece states it. The
 menu refuses the frame end as it refuses one after a way out, and plays no part of it: the State
 is left as it was before that frame end, and no sound is asked for [C-two-intro-begins,
 C-two-escape-begins, C-two-ceres-begins, C-two-play-continues, C-two-file-select-again,
-C-two-controls-begin]. A way out on the second frame is the menu's [C-two-leave-to-dark].
+C-two-controls-begin]. The second frame may reach a way out. Its dispatch still
+belongs to the next opportunity [C-two-leave-to-dark].
+
+At cut entry already in `HandedOn`, Options reports `NextPiece` before stepping
+any of the cut's finished frames. The opening schedule accepts a supported
+dispatch with zero or one requested end. A two-end cut at that boundary refuses
+atomically [C-after-way-out-two-frames].
 
 ## Source references
 

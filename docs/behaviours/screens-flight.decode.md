@@ -157,7 +157,7 @@ changes in the label layer between adjacent cuts.
 | transformation (output) | `0078`, `007A`, `007C`, `007E` (M7A-D mirrors) | |
 | scroll (output) | `00B1`, `00B3` | |
 | music requests (output) | queue entries `0619..0628`, corresponding initial delays `0629..0638`, next index `0639` | read the slots appended between adjacent cuts by walking the previous next index to the current one in order, advancing two bytes modulo 16. At cut 32 the slots contain `$FF2D` (load, 8 frames), then `$0005` (play, 14 frames). The next index is unchanged at every other cut. |
-| a track waits (input) | music queue timers `0629..0637` | false from cut 84 |
+| sampled music reply | queue timers `0629..0638`, current set `07F3`, current track `07F5` | Within the reached wait arm, independently observe Pending at 69 and Ready at 84. |
 | the vortex's look | slot 12's instruction pointer `1B1D`+24: `$CC5B` First, `$CC5F` Second | from cut 116 |
 | the sprites drawn (output) | the slots with a spritemap `1A5D`+slot, 15 down to 0, culled by row | kinds by slot as above |
 | the sprite table (output) | OAM mirror `0370..056F` (low) and `0570..058F` (high), equal to the PPU's OAM at every cut | written by E1's encoder at the budget's slots |
@@ -172,11 +172,13 @@ The row is `any-fly-to-ceres` (seed at movie frame 7,512, 803 cuts). What it nee
    brightness blanked at 0; decode nothing else from the seed.
 2. **The owner in the loop:** the flight, stepped once per finished frame. Lag cuts (1-31, 41-68,
    59 in all) are T1's, read from the record (`BORROWED`'s lag line).
-3. **The borrowed input:** "a track waits", through `BORROWED`'s existing producer ("audio:
-   whether a track waits in the queue of tracks as the frame of work begins", the previous
-   record's queue stepped once), not a second reader. The reference model reads the cut's own
-   record's timers; the two agree on this row (the queue's last timer leaves 1 for 0 at cut 84).
-   The reply lets the picture appear. The flight's music requests are a separate output.
+3. **The readiness read for the joined opening:** Flow gives the scene the post-service
+   reply. Read `FlightReport::music_sample` at actual wait work and compare the observed
+   set, track and pending values at local 69 and 84. On 69 the set load has returned
+   and the queued track keeps the scene waiting. On 84 the track retires before the
+   readiness call at `$8B:BDE4` and the scene starts its rush. Both samples precede
+   any further offer. The scoped legacy input may remain until its own owner-backed
+   replay is ready. The flight's music requests are a separate output.
 4. **Music output at every cut after the seed.** Give the ordered requests in the flight's
    `FrameReport` to U1 through `production::played::flight`. In the played comparison
    use the index, entries and initial delays in the RAM mapping. Compare the fresh report

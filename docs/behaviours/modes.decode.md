@@ -42,8 +42,9 @@ first takes work on 242. Its raw phase word alone cannot identify that hand-on.
 
 ## Integration comparison
 
-Compare the current owner and hand-on only. Use the above observations of the outgoing cuts and
-existing scene witnesses for the carried values. Leave each scene's individual field masks
+For the hand-on receipt, compare the current owner and hand-on. Use the above observations
+of the outgoing cuts and existing scene witnesses for the carried values. The opening music
+receipt below has its own observed fields. Leave each scene's individual field masks
 where its writer is compared. T1 supplies cut timing on lag. Partial display, actor and loader
 writes during a hand-on stay with their existing producers and masks. For the blackout compare
 the owner through the final room publication, and compare station dispatch on the following
@@ -121,3 +122,140 @@ rule-label migration. Measure the first differing cut if the receipt moves. Pres
 the existing fault `game-mode-intro-delays-flight` against
 `played any-power-on 0 15196`. If its adapter moves, replant it against the receiving
 cut, record the actual first difference and restore the control.
+
+## Music opportunities from power-on through flight
+
+The [music request evidence](audio-music-request.decode.md) gives the queue, offer,
+reply and effect-hold observations. The mode schedule's evidence comes from the
+main loop, hand-on reports and cut boundaries. The source calls already order a
+single outer pass. Bank 82 `$82:8948..897F` enters the service through Bank 88
+`$88:84BD`, advances the random sequence, calls the selected work and then calls
+the effect sender at `$82:896E`. The final wait is `$82:897A`. A screen may use the
+same wait interface during its work. The stack return destination and the random
+sequence distinguish those waits in the original. They are reference evidence.
+
+| Entry | Original evidence and producer |
+| --- | --- |
+| `OpeningMusicPass` | The boot alone runs before the main loop. Bank 80 `$80:856E` enters Bank 82's main loop. Its first pass ends at `any-power-on:271`, already reported as Title. The service occurs before Title's work begins. |
+| `OpeningMusicPass`, title continuation | Title is `Loading` after the first finished cut at 271. Title work on `any-power-on:272` begins and suspends. With no requested end, the owner applies the hold's blank display at 272, before any effect step. No new pass begins through 307. At 308, two requests appear when the first work of this cut finishes. It reaches effects and the next pass starts service before its own work. The first delay is already counting at this cut. The source offer sites are in [Title][title]. |
+| `OpeningMusicPass`, file select continuation | Bank 81 `$81:944E..94A2` and `$81:9ED6..A052` wait inside file select work. The expected wait return is to Bank 80 `$80:837E` or `$80:8391`, through its internal wait helpers. These are `any-power-on:393` and 400, the menu's `FrameOfWork::GoesOn` reports. The enclosing passes close at 395 and 401. Between the two, 396 is an ordinary pass and 397 opens the next one before its cut goes busy. The service at 397 precedes the internal wait on 400. There is no second service or early effect step at either internal wait. |
+| `OpeningMusicPass`, completed work with final wait ahead | The Options setup is busy at `any-power-on:466..471`. Cut 471 is inside Bank 80's OAM finalisation at `$80:8A2E`, called by `$82:8972` after the effect sender. The pass reaches its final wait at 472. In Intro, `any-intro-2219:101/106` (movie 2320/2325) also interrupt that finalisation, at `$80:8A37/$80:8985`. Its live room work is done and the picture is still held. The publication cuts 102/107 retire those passes. |
+| `OpeningMusicLoad`, first selection | At `any-power-on:316` the music service has entered Bank 80 `$80:8024` and published the set. It has yet to draw a random number or enter the scene. Cuts 316–353 are inside that service. At 354 the same service returns, the scene finishes and the effect step consumes the first held unit. The next service is at 355. |
+| `OpeningMusicSceneWork`, launching Intro | `any-intro-0568:0` (movie 568) finishes Options' launch dispatch. At local 1 (movie 569), the next pass has serviced music and reached the Intro's first work. The equipment loan and random change are visible while the queue and picture hold. Setup finishes before the offer sites in `$8B:A395..A5A7`. The offers, setup completion and publication all occur at local 54 (movie 622). Use the existing requested end there. The constructed split distinguishes how [Intro][intro] reports the reached work independently of publication. |
+| `OpeningMusicSceneWork`, held Intro sample | The report `IntroCutEvent::Sampled` identifies work's actual post-service read. The Intro's own [work witness][intro] distinguishes the early work, resumed room turn and picture publication. For example `any-intro-2219:0` samples on entry to the interrupted pass and local 1 resumes the pending frame without another service or sample. A restore after the sample carries it and the already delivered events. |
+| `OpeningMusicLoad`, ready for opening work | `any-intro-0568:71..104` remains in the load. At 105 the set request retires, the Intro's own readiness call at `$8B:A5A7` reads ready, and the effect step leaves seven held steps. Local 412–435 and 739–773 are the other two suspended Intro loads, which return at 436 and 774 respectively. |
+| `OpeningMusicSceneWork`, flight join and setup | `any-fly-to-ceres:0` (movie 7512) is the final Intro pass. The current Intro set and silence are still carried. `IntroFinished` admits flight for the following opportunity. Local 1 opens the new pass and reaches the flight's prolonged setup. Bank 8B `$8B:BDD2..BDE3` supplies the flight offers at 32. That cut closes the pass. Local 33 is the next service and starts the set delay. |
+| `OpeningMusicLoad`, flight continuation | `any-fly-to-ceres:41` begins the set load before work and exposes the new set with both requests pending. Through 68 the pass remains held. At 69 the same service retires the set request, work sees the track still pending, and one effect step leaves hold seven. At 70 the following pass's service starts the track delay. Local 84 retires the track before the flight's readiness read at `$8B:BDE4`. The scene leaves its wait on that cut. The comparison ends at 802 before Arrival's work. |
+| `OpeningMusicSceneWork`, final flight pass | `any-fly-to-ceres:802` (movie 8314) finishes Flight with `$C100` installed. The last Flight pass spends its effects and the music owner carries the current Ceres set and track. `any-ceres-arrival:0` (8315) starts Arrival with both still current. Local 3 is the first separate startup reset. Compare carried state at the boundary without scheduling Arrival's own music. |
+
+### Retained publication and menu exits
+
+All 6,784 requested ends from the first eligible Intro work through movie 7512 admit
+publication under the existing witness declaration. Movie 7511 is the last fade record in
+`any-intro-6012`. The next record, `any-fly-to-ceres:0` (7512), reaches the outer wait
+with the final Intro fade complete and the Flight cinematic function installed. The
+random sequence advances for the next pass at 7513. The capture has no final Intro picture
+retained past its requested end. The new publication variants are constructed compositions
+of the existing scene's separate work and picture opportunities. The scene keeps the one
+prepared picture. Flow uses this state before service and spends no fresh service or effects
+on the release. Prove the scene's real pending and published states in the Intro harness and
+compare a changing countdown and effect hold across release in the Flow harness.
+No capture shows the final picture publishing before its requested end either. The
+constructed before-end case uses the same separate opportunities. Keep the outgoing
+Intro owner through that end, even if its already published final picture has reported
+`IntroFinished`. The report can survive a checkpoint. The enclosing effect was spent
+when work completed, so this case observes neither another effect nor an early Flight
+service.
+
+In Options the fade reaches the dark way out at `any-power-on:567`. The source's next pass
+dispatches that outcome and sets the Intro mode in `any-intro-0568:0` (568). Its first work
+is local 1 (569). See the dispatch and report boundary in [Options][opts].
+The source reaches none of the out-of-scope menu branches on this joined walk. Their scoped
+scene vectors already establish the outgoing result. Title and File Select accept the
+outgoing work and refuse a further end from those terminal states. Options reaches
+`HandedOn` and reports `NextPiece` when the next operation takes the way out. The
+constructed schedule vectors keep those boundaries, including the first-of-two atomic
+refusal. Known saved starts still use their existing admission contracts.
+The existing Options producer returns `NextPiece` before stepping any finished frame.
+The established Game caller takes that exit on a zero-end or one-end call and refuses a
+two-end call. The capture has only the one-end dispatch at 568. In the new zero-end
+variant, the scene's readiness report admits the receiver before the requested end,
+while the enclosing dispatch pass still owes its effect and end. Use the real producer
+with zero, one and two ends through the public schedule to prove that distinction.
+
+The malformed restore cases are constructed. An internally valid Sound load can be
+paired with an invalid Flow pass. A saved `ModeEnd` can also be valid on its own but
+belong to another active scene or another pass boundary. Check the combined continuation
+before producing a cut event. Compare the stored state on refusal, including the pending
+load or end. The cases exercise checked construction or a defensive check before the
+first public cut. The stored end is never discarded to manufacture a successful call.
+
+### Admitted timing and validation
+
+Use the run's existing requested and lag cut timing, its ordered completions including the
+extra end inside `any-power-on:308`, and its Intro permissions. The live File Select
+report identifies internal continuations. Retain each report separately when processing
+multiple requested ends on one cut. Power-on keeps its separate driver upload input.
+An ordinary service or a later continuation gets no additional start bit. Options needs one
+independently measured menu work-end permission at 471, before its requested frame end.
+Use its return context in finalisation as attribution. Options reports `LoadWorkEnd::Ended`
+after reaching the second load step, then the retirement cut 472 consumes the prior pass and
+leaves the menu stage alone. The Intro already has independent
+`begin_and_room` and `publish_only` timing at the two comparable cuts. Its returned
+completed scene work report gives the effect opportunity. The publication cuts finish those same passes.
+
+T1 supplies when a still-pending set load may return. The independently measured return
+permissions for this run are `any-power-on:354`, `any-intro-0568:105/436/774`, and
+`any-fly-to-ceres:69`. These are the first cuts after the call through `$80:8F7C` to
+`$80:8024` has returned. During the hold, interrupted execution remains inside that
+upload or its return, with call ancestry back to the music service. The listed cuts
+return to the main loop's final wait. This attribution gives a timing observation
+independent of queue occupancy, selected set or track, readiness and effect hold. Keep
+the permissions as admitted timing facts alongside the existing timing declaration.
+The opening proof supplies no extra list of service-start cuts, load-start cuts, scene
+owners or effects. A new capture with incomplete timing must provide its timing coverage
+before the live production comparison can claim the affected cut.
+
+The expected starts were independently counted by advancement of `$05E5` or entry
+into a suspended set load. The expected ends came from the requested wait with a
+return to the outer loop, plus the extra end at 308. An interruption after the effect
+call moves that pass's effect observation to its earlier cut. There were three such cuts. These sources belong only to
+the reference and the independent review of the timing declaration. In particular,
+the observed random number is not fed back to choose whether a service runs.
+The record's mode and cinematic position continue to identify expected owners only.
+At capture-row joins, keep both the open pass and the live music state.
+
+### Replay separation and proof
+
+- Compare the live reply at every eligible cut, including busy cuts with no scene report.
+  Start after the initial RAM clear, at `any-power-on:4`. The power-up fill belongs to
+  [Boot][boot]. Pending comes from occupancy in the cut itself, with no service forecast.
+  Compare held effect count against its music writer. The effect sender and driver
+  retain their own delivery and acknowledgement scopes.
+- Compare the actual sample at each selected readiness read using the reported Intro event
+  or `FlightReport::music_sample`. Intro local 105 and flight local 69 and 84
+  have no subsequent offer before the observation. Compare those samples against the
+  post-service live values at their cut, and preserve the old Intro sample at resumed work.
+  The first Intro setup's clean interface sample is visible at movie 569. Its first offers
+  reach the owner at 622. Native setup has no readiness read at 569. The cut union or sorted
+  bag of offers cannot distinguish the loan and offer times.
+- Compare per-cut ordered offers including their delays, and selections once at the
+  scheduled service. Preserve each sender's typed offer report. Restore during title
+  setup, after early Intro work, and during the flight set wait. Continue through the
+  joined capture with one carried music owner. An Intro-to-Flight reset changes the set
+  at `any-fly-to-ceres:0`. A reset on Flight's end changes the final Flight cut at local
+  802. The following boundary at `any-ceres-arrival:0` must retain the same set and track.
+- The private reference used source-supported scene report placements. The constructed
+  vectors supply fixture reports and controlled music state. The production witness
+  must use live producers and the actual Flow entry with declared platform timing.
+  Keep existing indexed results, picture masks, and post-flight loans until their
+  own reviewed replacements. The selected proof covers the music request schedule
+  through flight. CPU timing prediction, waveforms, transport replies and new-game
+  Arrival setup are separate claims.
+
+The preceding private schedule receipt holds 18 constructed vectors and 57 cuts. It matches all
+8,311 eligible recorded cuts for the carried music state, 7,739 service starts, 7,739
+effect steps and five load returns. The preceding-record control matches the fuller
+music state at 8,101 cuts. The schedule also checks three selected scene reads.
+The capture evidence puts three effect steps before the final requested end, in
+addition to ruling out extra effects at the two internal File Select waits.

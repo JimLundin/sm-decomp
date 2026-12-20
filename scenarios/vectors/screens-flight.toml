@@ -19,7 +19,9 @@
 #   vortex_hold is the current picture's hold left in frames (defaults to 1).
 # - begins (optional): true for a vector of the State the flight begins with (FlightBegins): it
 #   has no before, inputs or output, runs no frame, and its after is that State.
-# - inputs (optional): track_waits, bool (absent means false); scene, the scene's content:
+# - inputs (optional): track_waits, bool (absent means false), or music_reply, the full
+#   supplied reply with waiting, set and track in the audio music request reply form.
+#   Use one of the two. Scene content:
 #   ready = { angle, zoom, plane = [x, y], stars = [x, y], speed }, turn = { angle,
 #   plane = [x, y], sprites = { Kind = [x, y, drift, wraps] } }, label = the label's steps in
 #   order, each { letter, column, row, hold }, letter absent for a step that types none;
@@ -33,7 +35,8 @@
 #   frame as [{ letter, column, row }]; done, bool; hands_on, what the flight hands the new
 #   game: { level, screen }, the brightness the new game begins with, once the flight is done,
 #   or "none" while it plays, not checked when absent; music, the requests this frame in order,
-#   each { request, delay }, with delay in frames. An absent music field expects no requests.
+#   each with change, delay in services and admission. An absent music field expects no requests.
+#   music_sample, the actual readiness read as a full reply or "none".
 #   drawn, the sprites drawn this frame, front first, each { kind, x, y, look, pieces }: look
 #   for the vortex only; pieces (optional, not checked when absent), each [x, y] shown or
 #   "hidden"; [] when none is drawn. budget, the draws handed to the sprite budget in order,
@@ -60,34 +63,34 @@ entries = ["FlightIsMadeReady", "PlaneTransforms", "SpritesDrawFrontToBack", "Ea
 before = { stage = "Starting", angle = "00", zoom = 0, plane = [[0, "0000"], [0, "0000"]], sprites = {}, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0 }
 inputs = { scene = { ready = { angle = "C0", zoom = 400, plane = [-50, -90], stars = [100, 70], speed = -900 } } }
 after = { stage = "WaitingForMusic", angle = "C0", zoom = 400, plane = [[-50, "0000"], [-90, "0000"]], sprites = { RushingStars = [100, "0000", 70, "0000", -900] }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0 }
-output = { hands_on = "none", transform = [0, -400, 400, 0], scroll = [-50, -90], music = [{ request = "LoadCeresFlightTune", delay = 8 }, { request = "PlayCeresFlightTune", delay = 14 }], drawn = [{ kind = "RushingStars", x = 100, y = 70 }], random_draws = 1 }
+output = { hands_on = "none", transform = [0, -400, 400, 0], scroll = [-50, -90], music = [{ change = { Set = "ceres" }, delay = 8, admission = "DropAtSeven" }, { change = { Track = "station_theme" }, delay = 14, admission = "KeepAtSeven" }], drawn = [{ kind = "RushingStars", x = 100, y = 70 }], random_draws = 1 }
 
 [[vector]]
 id = "C-setup-lit"
 source = "constructed"
 entries = ["FlightIsMadeReady", "PlaneTransforms"]
 before = { stage = "Starting", angle = "41", zoom = 300, plane = [[5, "4000"], [-3, "C000"]], sprites = {}, flash = [2, 3, 4], level = 9, screen = "Shown", count = 6 }
-inputs = { track_waits = true, scene = { ready = { angle = "40", zoom = 1000, plane = [3, 4], stars = [5, 6], speed = 7 } } }
+inputs = { music_reply = { waiting = true, set = "sample_set", track = { Shared = "sample_track" } }, scene = { ready = { angle = "40", zoom = 1000, plane = [3, 4], stars = [5, 6], speed = 7 } } }
 after = { stage = "WaitingForMusic", angle = "40", zoom = 1000, plane = [[3, "0000"], [4, "0000"]], sprites = { RushingStars = [5, "0000", 6, "0000", 7] }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 6 }
-output = { transform = [0, 1000, -1000, 0], scroll = [3, 4], music = [{ request = "LoadCeresFlightTune", delay = 8 }, { request = "PlayCeresFlightTune", delay = 14 }] }
+output = { transform = [0, 1000, -1000, 0], scroll = [3, 4], music = [{ change = { Set = "ceres" }, delay = 8, admission = "DropAtSeven" }, { change = { Track = "station_theme" }, delay = 14, admission = "KeepAtSeven" }], music_sample = "none" }
 
 [[vector]]
 id = "R-wait"
 source = "recorded"
 entries = ["PictureAppears", "StarsRushPast", "FlightIsMadeReady", "EachFrameDrawsOnce", "FlightEnds"]
 before = { stage = "WaitingForMusic", angle = "E0", zoom = 512, plane = [[-72, "0000"], [-104, "0000"]], sprites = { RushingStars = [112, "0000", 87, "0000", -1024] }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0 }
-inputs = { track_waits = true }
+inputs = { music_reply = { waiting = true, set = "sample_set", track = "silence" } }
 after = { stage = "WaitingForMusic", angle = "E0", zoom = 512, plane = [[-72, "0000"], [-104, "0000"]], sprites = { RushingStars = [112, "0000", 87, "0000", -1024] }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0 }
-output = { hands_on = "none", random_draws = 1 }
+output = { hands_on = "none", random_draws = 1, music_sample = { waiting = true, set = "sample_set", track = "silence" } }
 
 [[vector]]
 id = "R-appear"
 source = "recorded"
 entries = ["PictureAppears", "StarsRushPast", "FlightIsMadeReady", "SpritesDrawFrontToBack"]
 before = { stage = "WaitingForMusic", angle = "E0", zoom = 512, plane = [[-72, "0000"], [-104, "0000"]], sprites = { RushingStars = [112, "0000", 87, "0000", -1024] }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0 }
-inputs = { track_waits = false }
+inputs = { music_reply = { waiting = false, set = "sample_set", track = { Shared = "sample_track" } } }
 after = { stage = "RushingIn", angle = "E0", zoom = 512, plane = [[-76, "8000"], [-108, "8000"]], sprites = { RushingStars = [108, "8000", 83, "8000", -896] }, flash = [0, 0, 0], level = 15, screen = "Shown", count = 0 }
-output = { transform = [362, -362, 362, 362], scroll = [-76, -108], drawn = [{ kind = "RushingStars", x = 108, y = 83 }] }
+output = { transform = [362, -362, 362, 362], scroll = [-76, -108], drawn = [{ kind = "RushingStars", x = 108, y = 83 }], music_sample = { waiting = false, set = "sample_set", track = { Shared = "sample_track" } } }
 
 [[vector]]
 id = "C-appear-from-lit"
@@ -104,7 +107,7 @@ source = "recorded"
 entries = ["GunshipRushesIn", "StarsRushPast", "PlaneTransforms", "FlightEnds"]
 before = { stage = "RushingIn", angle = "E0", zoom = 512, plane = [[-76, "8000"], [-108, "8000"]], sprites = { RushingStars = [108, "8000", 83, "8000", -896] }, flash = [0, 0, 0], level = 15, screen = "Shown", count = 0 }
 after = { stage = "RushingIn", angle = "E0", zoom = 496, plane = [[-79, "8000"], [-111, "8000"]], sprites = { RushingStars = [105, "8000", 80, "8000", -768] }, flash = [0, 0, 0], level = 15, screen = "Shown", count = 0 }
-output = { hands_on = "none", transform = [350, -351, 351, 350], scroll = [-79, -111] }
+output = { hands_on = "none", transform = [350, -351, 351, 350], scroll = [-79, -111], music_sample = "none" }
 
 [[vector]]
 id = "R-rush-mid"
@@ -294,7 +297,7 @@ entries = ["FlightEnds", "PlaneTransforms", "FlightIsMadeReady", "EachFrameDraws
 before = { stage = "Done", angle = "E0", zoom = 3, plane = [[7, "0000"], [-2, "0000"]], sprites = {}, flash = [1, 2, 3], level = 0, screen = "Blanked", count = 0 }
 inputs = { track_waits = true }
 after = { stage = "Done", angle = "E0", zoom = 3, plane = [[7, "0000"], [-2, "0000"]], sprites = {}, flash = [1, 2, 3], level = 0, screen = "Blanked", count = 0 }
-output = { transform = [2, -3, 3, 2], scroll = [7, -2], done = true, hands_on = { level = 0, screen = "Blanked" }, drawn = [], random_draws = 0 }
+output = { transform = [2, -3, 3, 2], scroll = [7, -2], done = true, hands_on = { level = 0, screen = "Blanked" }, drawn = [], random_draws = 0, music_sample = "none" }
 
 [[vector]]
 id = "C-done-lit"
