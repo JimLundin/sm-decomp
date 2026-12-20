@@ -6,6 +6,7 @@ use data::dma::RomWords;
 use data::spritemap::{SpriteAttributes, SpriteSize};
 use player::appearance::{BodyRow, ElevatorBody, ObjectSize};
 use render::budget;
+use render::sprite::SpriteLayer;
 use types::Pair;
 
 pub(crate) fn queue(
@@ -54,9 +55,11 @@ pub(crate) fn queue(
     if batch.reaches_the_table_end(&draw) || !strips.matches(art) {
         return Err(Fault::StandingPicture);
     }
-    super::sprites::clear_high_oam_slots(&mut batch.oam, start..end);
+    let group = batch
+        .plan_sprite_draw(&draw, budget::Placing::Wrapping, SpriteLayer::HeldSamus)
+        .map_err(Fault::Sprites)?;
     batch
-        .draw_sprites(budget::Placing::Wrapping, &draw)
+        .write_sprite_group(&group, start..end)
         .map_err(Fault::Sprites)?;
     batch.standing_strips = strips;
     Ok(())

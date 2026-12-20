@@ -132,10 +132,7 @@ fn track(
         });
     }
     steps.push(Step::End);
-    Ok(BurstTrack {
-        program: Program(steps),
-        palette: colours.clone(),
-    })
+    BurstTrack::new(Program(steps), colours.clone()).map_err(|_| read.refused(Why::Layout))
 }
 
 fn positive(read: Reader<'_>, word: u16) -> Result<NonZeroU8, Refused> {

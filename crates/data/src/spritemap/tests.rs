@@ -28,14 +28,14 @@ fn a_spritemap_entry_is_a_figure_piece() {
         panic!("one entry is one piece");
     };
     assert_eq!((piece.offset.x(), piece.offset.y()), (-3, -2));
-    assert_eq!(piece.size, sprite::SpriteSize::Large);
+    assert_eq!(piece.look.size, sprite::SpriteSize::Large);
     assert_eq!(
         (
-            piece.picture.get(),
-            piece.colour_row.get(),
-            piece.priority.get()
+            piece.look.picture.get(),
+            piece.look.colour_row.get(),
+            piece.look.priority.get()
         ),
         (0x121, 6, 1)
     );
-    assert_eq!(piece.flip, Flip::Across);
+    assert_eq!(piece.look.flip, Flip::Across);
 }

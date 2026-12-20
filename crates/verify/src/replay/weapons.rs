@@ -64,6 +64,7 @@ pub(crate) fn heading(code: u16) -> Result<FiringDirection, Outcome> {
 pub struct Content {
     pub weapons: PowerContent,
     places: import::projectile::Places,
+    door_radius: types::Radius,
 }
 
 impl Content {
@@ -85,6 +86,7 @@ impl Content {
         Ok(Self {
             weapons,
             places: places.projectile,
+            door_radius: assets.rooms.actors.ceres_door_radius,
         })
     }
 }
@@ -183,7 +185,9 @@ pub(crate) fn ordinary_input(
     let world = terrain(wram)?;
     let opportunities = slots
         .enumerate()
-        .map(|(occurrence, slot)| opportunity(wram, occurrence, usize::from(slot)))
+        .map(|(occurrence, slot)| {
+            opportunity(wram, occurrence, usize::from(slot), content.door_radius)
+        })
         .collect::<Result<Vec<_>, _>>()?;
     Ok(Input {
         update,
@@ -225,7 +229,12 @@ pub(crate) fn terrain(wram: &[u8]) -> Result<QuietBeamWorld, Outcome> {
         .map_err(|_| unsupported("weapons terrain production capability"))
 }
 
-fn opportunity(wram: &[u8], occurrence: usize, slot: usize) -> Result<DoorOpportunity, Outcome> {
+fn opportunity(
+    wram: &[u8],
+    occurrence: usize,
+    slot: usize,
+    radius: types::Radius,
+) -> Result<DoorOpportunity, Outcome> {
     let offset = slot.saturating_mul(64);
     let w = |at: usize| word(wram, at.saturating_add(offset));
     if w(0x0f78)? != 0xe23f || !matches!(w(0x0fb4)?, 0 | 1 | 4) || w(0x0f88)? & 4 != 0 {
@@ -236,15 +245,15 @@ fn opportunity(wram: &[u8], occurrence: usize, slot: usize) -> Result<DoorOpport
     } else if matches!(w(0x0f8e)?, 0 | 0x804d) {
         collision::DoorContact::WithoutFigure
     } else {
+        if radius.x.0 != w(0x0f82)? || radius.y.0 != w(0x0f84)? {
+            return Err(unsupported("Ceres door box differs from its species"));
+        }
         collision::DoorContact::Box(types::Hitbox {
             centre: types::Pair {
                 x: Wrapping(w(0x0f7a)?),
                 y: Wrapping(w(0x0f7e)?),
             },
-            radius: types::Pair {
-                x: Wrapping(w(0x0f82)?),
-                y: Wrapping(w(0x0f84)?),
-            },
+            radius,
         })
     };
     Ok(DoorOpportunity {

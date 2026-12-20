@@ -135,7 +135,7 @@ fn room_video_restore_keeps_shaft_shadow_and_pending_publication() {
         },
         PassagePublication::Publishes,
     );
-    room.publish_sprites();
+    room.publish_sprites().unwrap();
     assert_eq!(room.video.memory.vram[enemy_sheet], 0x4567);
     assert_eq!(room.video.memory.vram[shadow.start], 0);
     assert_eq!(room.shaft_bg2_shadow().unwrap()[0], 0x00ff);
@@ -165,4 +165,35 @@ fn discarded_tileset_keeps_its_staging_source_for_later_shaft_work() {
         restore(discarded.clone()).shaft_bg2_shadow(),
         discarded.shaft_bg2_shadow()
     );
+}
+
+#[test]
+fn restoring_and_finishing_a_pending_picture_share_the_physical_reach() {
+    use crate::production::sprite_budget::Refusal;
+    use render::budget::{Rules, SlotsUsed};
+
+    let mut room = RoomVideo::default();
+    room.begin_ordinary_sprites();
+    let reach = Rules::REFERENCE.slots.reach();
+    room.video.batch.oam.low[0].x = 17;
+    room.video.batch.sprites = SlotsUsed(reach.strict_add(1));
+    let before = room.clone();
+    let invalid = canonical::try_to_bytes(&room).unwrap();
+    assert!(canonical::from_bytes::<RoomVideo>(&invalid).is_err());
+    assert!(!room.video.valid_image());
+    assert_eq!(
+        room.publish_sprites(),
+        Err(Fault::Sprites(Refusal::InvalidCursor))
+    );
+    assert_eq!(room, before);
+
+    room.video.batch.sprites = SlotsUsed(reach);
+    let mut room = restore(room);
+    assert!(room.video.valid_image());
+    room.publish_sprites().unwrap();
+    assert_eq!(room.video.batch.sprites, SlotsUsed::NONE);
+    assert_eq!(room.video.memory.oam.low[0].x, 17);
+    room.video.batch.oam.low[0].x = 21;
+    room.publish_sprites().unwrap();
+    assert_eq!(room.video.memory.oam.low[0].x, 17);
 }

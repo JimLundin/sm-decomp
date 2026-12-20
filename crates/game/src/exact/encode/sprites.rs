@@ -1,9 +1,9 @@
 use core::ops::{Range, RangeInclusive};
 
-use crate::intent::{Placing, SpriteDraw, SpritePiece};
+use crate::intent::{SpriteDraw, SpritePiece};
 use crate::production::sprite_budget::Refusal;
 use crate::state::video::{NmiBatch, OAM_HIGH_BYTES, OAM_SPRITES, Oam, OamEntry};
-use data::spritemap::{SpriteAttributes, SpriteSize};
+use data::spritemap::SpriteAttributes;
 use hud::CountdownContribution;
 use player::appearance::BodyDraw;
 use render::budget::Placing as Budget;
@@ -23,19 +23,22 @@ pub enum RidleyBodySink {
 }
 
 impl RidleyBodySink {
-    pub(crate) fn write<T, E>(
+    pub(crate) fn write(
         self,
-        draw: Option<&T>,
-        encode: impl FnOnce(&T) -> Result<(), E>,
-    ) -> Result<(), E> {
-        match (self, draw) {
-            (Self::Encode, Some(draw)) => encode(draw),
-            (Self::Encode | Self::Discard, _) => Ok(()),
+        batch: &mut NmiBatch,
+        body: &[SpriteDrawRequest<'_>],
+    ) -> Result<(), Refusal> {
+        if matches!(self, Self::Discard) {
+            return Ok(());
         }
+        for draw in body {
+            batch.append_sprite_request(draw)?;
+        }
+        Ok(())
     }
 }
 
-pub(crate) fn clear_high_oam_slots(oam: &mut Oam, slots: Range<usize>) {
+fn clear_high_oam_slots(oam: &mut Oam, slots: Range<usize>) {
     for index in slots {
         if let Some(high) = oam.high.get_mut(index / 4) {
             *high &= !(3 << ((index % 4).wrapping_mul(2)));
@@ -49,12 +52,17 @@ impl NmiBatch {
     }
 
     pub fn write_sprite_frame(&mut self, frame: &SpriteFrame) -> Result<(), Refusal> {
-        if !frame.refused.is_empty() {
+        if frame.refusal().is_some() {
             return Err(Refusal::PastTheReach);
         }
-        check_placed(&frame.pieces)?;
+        check_placed(&frame.writes)?;
+        if let Some(hidden) = frame.hidden
+            && (hidden.first > hidden.last || usize::from(hidden.last.get()) >= OAM_SPRITES)
+        {
+            return Err(Refusal::Unencodable(Unencodable::OutsideTheTable));
+        }
         self.clear_high_oam();
-        self.write_placed(&frame.pieces);
+        self.write_placed(&frame.writes);
         if let Some(hidden) = frame.hidden {
             self.oam.hide(hidden.first.get()..=hidden.last.get());
         }
@@ -62,13 +70,43 @@ impl NmiBatch {
         Ok(())
     }
 
+    pub fn append_sprite_request(
+        &mut self,
+        request: &SpriteDrawRequest<'_>,
+    ) -> Result<(), Refusal> {
+        let placed = sprite::contribution(
+            Rules::REFERENCE,
+            &SpriteFrameOrder::only(request.layer),
+            self.sprites,
+            core::slice::from_ref(request),
+        )
+        .map_err(|_| Refusal::PastTheReach)?;
+        self.append_sprite_writes(&placed)
+    }
+
     pub(crate) fn append_sprite_writes(
         &mut self,
         contribution: &SpriteContribution,
     ) -> Result<(), Refusal> {
-        check_placed(&contribution.pieces)?;
-        self.write_placed(&contribution.pieces);
-        self.sprites = contribution.next;
+        self.write_sprite_group(contribution, 0..0)
+    }
+
+    /// Replace settings only for the slots this producer resets. All other
+    /// settings carry across contributions, including wrapped writes.
+    pub fn write_sprite_group(
+        &mut self,
+        contribution: &SpriteContribution,
+        reset: Range<usize>,
+    ) -> Result<(), Refusal> {
+        check_placed(&contribution.writes)?;
+        if reset.start > reset.end || reset.end > OAM_SPRITES {
+            return Err(Refusal::Unencodable(Unencodable::OutsideTheTable));
+        }
+        let next = SlotsUsed::restore(Rules::REFERENCE, contribution.next.0)
+            .map_err(|_| Refusal::InvalidCursor)?;
+        clear_high_oam_slots(&mut self.oam, reset);
+        self.write_placed(&contribution.writes);
+        self.sprites = next;
         Ok(())
     }
 
@@ -78,17 +116,18 @@ impl NmiBatch {
         layer: SpriteLayer,
     ) -> Result<(), Refusal> {
         for visit in visits {
-            self.append_archived_draw(visit, Budget::Wrapping, layer)?;
+            let group = self.plan_sprite_draw(visit, Budget::Wrapping, layer)?;
+            self.append_sprite_writes(&group)?;
         }
         Ok(())
     }
 
-    pub(crate) fn append_archived_draw(
-        &mut self,
+    pub(crate) fn plan_sprite_draw(
+        &self,
         picture: &SpriteDraw,
         mode: Budget,
         layer: SpriteLayer,
-    ) -> Result<(), Refusal> {
+    ) -> Result<SpriteContribution, Refusal> {
         let runs = picture.runs(mode).map_err(|_| Refusal::Pieces)?;
         let figures = runs
             .into_iter()
@@ -102,36 +141,36 @@ impl NmiBatch {
             })
             .collect();
         let order = SpriteFrameOrder::only(layer);
-        let placed = sprite::contribution(Rules::REFERENCE, &order, self.sprites, &requests)
-            .map_err(|_| Refusal::PastTheReach)?;
-        self.append_sprite_writes(&placed)
+        sprite::contribution(Rules::REFERENCE, &order, self.sprites, &requests)
+            .map_err(|_| Refusal::PastTheReach)
     }
 
     pub(crate) fn append_body(&mut self, groups: &[BodyDraw]) -> Result<(), Refusal> {
-        let order = SpriteFrameOrder::new(vec![SpriteLayer::Samus]).ok_or(Refusal::Pieces)?;
         for draw in groups {
             let group = draw.sprite_group().ok_or(Refusal::Pieces)?;
-            let placed =
-                sprite::contribution(Rules::REFERENCE, &order, self.sprites, &[group.request()])
-                    .map_err(|_| Refusal::PastTheReach)?;
-            self.append_sprite_writes(&placed)?;
+            self.append_sprite_request(&group.request())?;
         }
         Ok(())
     }
 
     fn write_placed(&mut self, pieces: &[SpritePlacedPiece]) {
         for piece in pieces {
-            let [x, _] = piece.column.to_le_bytes();
-            let look = SpriteAttributes {
-                tile: piece.look.picture.get(),
-                palette: piece.look.colour_row.get(),
-                priority: piece.look.priority.get(),
-                flip: piece.look.flip,
-            };
-            let entry = low_entry(x, piece.row, look);
+            let (column, row) = piece.decoded.encoded_position();
+            let [x, _] = column.to_le_bytes();
+            let look = attributes(piece.look);
+            let entry = low_entry(x, row, look);
             self.oam
                 .write_entry(piece.placement, entry, placed_high(piece));
         }
+    }
+}
+
+pub(crate) const fn attributes(look: sprite::SpriteLook) -> SpriteAttributes {
+    SpriteAttributes {
+        tile: look.picture.get(),
+        palette: look.colour_row.get(),
+        priority: look.priority.get(),
+        flip: look.flip,
     }
 }
 
@@ -142,6 +181,7 @@ fn archived_figure(pieces: &[SpritePiece]) -> Option<SpriteFigure> {
             .copied()
             .map(SpritePiece::wrapping_piece)
             .collect::<Option<_>>()?,
+        Vec::new(),
     )
 }
 
@@ -157,7 +197,8 @@ fn placed_high(piece: &SpritePlacedPiece) -> u8 {
     if piece.mode == Budget::Lone {
         return 0;
     }
-    let [_, x_high] = piece.column.to_le_bytes();
+    let (column, _) = piece.decoded.encoded_position();
+    let [_, x_high] = column.to_le_bytes();
     mapped_high(
         x_high,
         u8::from(piece.look.size == sprite::SpriteSize::Large),
@@ -178,10 +219,6 @@ impl Oam {
         }
     }
 
-    pub(crate) fn encodable(piece: &SpritePiece, placement: Placement) -> Result<(), Unencodable> {
-        Self::check_destination(placement, high_bits(piece))
-    }
-
     fn check_destination(placement: Placement, high: u8) -> Result<(), Unencodable> {
         match placement {
             Placement::Slot(slot) if usize::from(slot.get()) < OAM_SPRITES => Ok(()),
@@ -192,12 +229,6 @@ impl Oam {
             Placement::Beyond(_) => Err(Unencodable::StrayWrite),
             Placement::Slot(_) => Err(Unencodable::OutsideTheTable),
         }
-    }
-
-    pub(crate) fn write(&mut self, piece: &SpritePiece, placement: Placement) {
-        let [x, ..] = piece.at.x.to_le_bytes();
-        let [y, ..] = piece.at.y.to_le_bytes();
-        self.write_entry(placement, low_entry(x, y, piece.look), high_bits(piece));
     }
 
     fn write_entry(&mut self, placement: Placement, entry: OamEntry, high: u8) {
@@ -251,16 +282,6 @@ fn setting_bytes(setting: SettingIndex) -> Range<usize> {
     start..start.saturating_add(SETTING_BYTES)
 }
 
-fn high_bits(piece: &SpritePiece) -> u8 {
-    match piece.placing {
-        Placing::Mapped(size) => {
-            let [_, x_high, ..] = piece.at.x.to_le_bytes();
-            mapped_high(x_high, u8::from(size == SpriteSize::Large))
-        }
-        Placing::Lone => 0,
-    }
-}
-
 const fn mapped_high(column: u8, size: u8) -> u8 {
     (column & 1) | (size << 1)
 }
@@ -286,7 +307,7 @@ pub(crate) fn clock(picture: CountdownContribution) -> Result<Option<Vec<ClockSp
             batch.append_sprite_writes(&contribution)?;
             Ok(Some(
                 timer_sprites(&batch)
-                    .take(contribution.pieces.len())
+                    .take(contribution.writes.len())
                     .collect(),
             ))
         }

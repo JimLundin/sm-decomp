@@ -1,8 +1,10 @@
 use super::Fault;
-use crate::production::hud::CountdownFigures;
+use crate::exact::oam::attributes;
+use crate::production::hud::countdown_art;
 use crate::state::video::{CGRAM_COLOURS, CgramWord, NmiBatch, Video, VramWord};
 use data::assets::countdown::Figures;
-use hud::CountdownPicture;
+use hud::{CountdownContribution, CountdownPicture};
+use render::budget::{Rules, SlotsUsed};
 use scenes::blackout::TimerSprite;
 use serde::{Deserialize, Serialize};
 
@@ -23,17 +25,27 @@ pub(super) fn draw(
     figures: &Figures,
     picture: CountdownPicture,
 ) -> Result<Vec<TimerSprite>, Fault> {
-    let (count, draw) = CountdownFigures::new(figures)
-        .map_err(|_| Fault::Picture)?
-        .sprites(picture)
-        .ok_or(Fault::Timer)?;
-    crate::exact::encode::sprites::clear_high_oam_slots(&mut batch.oam, 0..draw.pieces.len());
-    batch.restart_sprites();
-    batch.draw_counted(count, &draw).map_err(Fault::Sprites)?;
-    Ok(draw
-        .pieces
+    let art = countdown_art(figures).map_err(|_| Fault::Picture)?;
+    let planned = picture
+        .sprite_contribution(|| Ok::<_, Fault>(&art), Rules::REFERENCE, SlotsUsed::NONE)
+        .map_err(|_| Fault::Timer)?;
+    let CountdownContribution::Placed(placed) = planned else {
+        return Err(Fault::Timer);
+    };
+    let layout = picture.layout(&art.pieces()).ok_or(Fault::Timer)?;
+    batch
+        .write_sprite_group(&placed, 0..placed.writes.len())
+        .map_err(Fault::Sprites)?;
+    // The handoff describes every intended piece, including any capped suffix.
+    Ok(layout
+        .figures
         .iter()
-        .map(|piece| TimerSprite(piece.look.word()))
+        .flat_map(|part| art.of(part.figure).pieces())
+        .map(|piece| {
+            let mut look = attributes(piece.look);
+            look.palette = layout.colours.number();
+            TimerSprite(look.word())
+        })
         .collect())
 }
 

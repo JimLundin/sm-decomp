@@ -66,7 +66,7 @@ use platform::{
 use rooms::doors::Doors;
 use std::path::Path;
 
-fn reference_rules() -> played::Rules {
+fn reference_rules(actors: &data::assets::actors::Actors) -> played::Rules {
     played::Rules {
         movement: player::movement::MovementRules::default(),
         appearance: player::appearance::AppearanceRules::VANILLA,
@@ -74,7 +74,7 @@ fn reference_rules() -> played::Rules {
         doors: rooms::doors::Rules::default(),
         health: player::health::HealthRules::REFERENCE,
         hud: ::hud::Rules::reference(),
-        ceres: actors::population::rules::Rules::default(),
+        ceres: actors.population_rules(),
         arrival: scenes::arrival::Rules::REFERENCE,
     }
 }
@@ -390,7 +390,7 @@ fn room_content(
             &format!("room content {}", crate::replay::failure_text(&fault)),
         )
     })?;
-    game::production::RoomAdmission::new(played, reference_rules())
+    game::production::RoomAdmission::new(played, reference_rules(&assets.rooms.actors))
         .map_err(|fault| data_failure(None, &crate::replay::failure_text(&fault)))
 }
 
@@ -663,8 +663,12 @@ impl<'a> Run<'a> {
         let (mut room, mut seeded, progress) = seed::room(seed, content, &rooms.world)?;
         let (map_room, _) = room.map;
         let pending = seed::return_fetch(seed, &rooms.world)?;
-        let (ceres_doors, owns_roster) =
-            ceres_doors::seed_with_roster(&seed.wram, &seeded.enemies, pending.as_ref())?;
+        let (ceres_doors, owns_roster) = ceres_doors::seed_with_roster(
+            &seed.wram,
+            &seeded.enemies,
+            pending.as_ref(),
+            &rooms.actors.population_rules(),
+        )?;
         if owns_roster {
             seeded.enemies = Vec::new();
             room.inputs.geometry.set_enemies(Vec::new());

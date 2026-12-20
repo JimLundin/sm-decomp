@@ -8,8 +8,6 @@ use crate::replay::{Outcome, data_failure};
 use crate::source::{ENEMY_DATA, ENEMY_FRAME_COUNTER, ENEMY_SHAKE_TIMER, SlotField};
 use actors::vent::puff::{PuffFigure, VentFacing};
 #[cfg(test)]
-use game::production::played::shaft::vent;
-#[cfg(test)]
 use game::state::video::Video;
 #[cfg(test)]
 use import::rom::Rom;
@@ -52,7 +50,7 @@ fn mounted_vents_preserve_the_hidden_sprite_suffix() -> Result<(), Outcome> {
             prepare_mounted_vents((&previous, &current), &mut video, art)?;
         }
         if matches!(current.cut, Cut::NmiReturn(nmi) if nmi.kind == NmiKind::Requested) {
-            video.batch.finalise_oam();
+            video.batch.finalise_oam().unwrap();
             video.upload_oam_and_cgram();
         }
         compare_suffix(&current, &video)?;
@@ -68,12 +66,28 @@ fn mounted_vents_preserve_the_hidden_sprite_suffix() -> Result<(), Outcome> {
 fn prepare_mounted_vents(
     (previous, current): (&FrameRecord, &FrameRecord),
     video: &mut Video,
-    art: &data::assets::shaft::VentPictures,
+    art: &actors::vent::figures::VentFigures,
 ) -> Result<(), Outcome> {
     video.batch.sprites = SlotsUsed(PREFIX_SLOTS);
     video.batch.clear_high_oam();
     for (facing, figure, origin) in observed_draws(previous, current)? {
-        vent::append(&mut video.batch, art, (facing, figure), origin).unwrap();
+        use render::sprite::{
+            SpriteActorDepth, SpriteClip, SpriteColourRow, SpriteColours, SpriteDrawRequest,
+            SpriteLayer,
+        };
+        let request = SpriteDrawRequest {
+            clip: SpriteClip::Sinks,
+            colours: SpriteColours::Joined(
+                SpriteColourRow::new(data::assets::actors::SpriteRow::COMMON.get()).unwrap(),
+            ),
+            ..SpriteDrawRequest::unclipped(
+                SpriteLayer::Actors(SpriteActorDepth::new(5).unwrap()),
+                art.puff(facing, figure),
+                origin,
+                render::budget::Placing::Wrapping,
+            )
+        };
+        video.batch.append_sprite_request(&request).unwrap();
     }
     Ok(())
 }
@@ -81,7 +95,7 @@ fn prepare_mounted_vents(
 fn observed_draws(
     previous: &FrameRecord,
     current: &FrameRecord,
-) -> Result<Vec<(VentFacing, PuffFigure, Pair<i32>)>, Outcome> {
+) -> Result<Vec<(VentFacing, PuffFigure, Pair<i16>)>, Outcome> {
     let bad = || data_failure(Some(current.index), "mounted vent draw inputs");
     let read = |frame: &FrameRecord, slot, field: SlotField| {
         ENEMY_DATA
@@ -125,14 +139,7 @@ fn observed_draws(
             .wrapping_add(word(&current.wram, offset.wrapping_add(2))?)
             .cast_signed();
         if (-128..384).contains(&x) && (-128..384).contains(&y) {
-            draws.push((
-                vent.facing,
-                figure,
-                Pair {
-                    x: i32::from(x),
-                    y: i32::from(y),
-                },
-            ));
+            draws.push((vent.facing, figure, Pair { x, y }));
         }
     }
     Ok(draws)
@@ -178,7 +185,7 @@ fn compare_range(
 pub(crate) fn compare_live_written(
     (previous, current): (&FrameRecord, &FrameRecord),
     video: &Video,
-    art: &data::assets::shaft::VentPictures,
+    art: &actors::vent::figures::VentFigures,
     retained: &mut usize,
 ) -> Result<(), Outcome> {
     *retained = (*retained).max(live_end(previous, current, art)?);
@@ -188,24 +195,13 @@ pub(crate) fn compare_live_written(
 pub(crate) fn live_end(
     previous: &FrameRecord,
     current: &FrameRecord,
-    art: &data::assets::shaft::VentPictures,
+    art: &actors::vent::figures::VentFigures,
 ) -> Result<usize, Outcome> {
     let observed = observed_draws(previous, current)?;
     let written = observed
-        .iter()
-        .map(|(facing, figure, _)| {
-            let maps = match facing {
-                VentFacing::Up => &art.up,
-                VentFacing::Down => &art.down,
-                VentFacing::Left => &art.left,
-                VentFacing::Right => &art.right,
-            };
-            maps.get(usize::from(figure.get().saturating_sub(1)))
-                .map(|map| map.entries.len())
-                .ok_or_else(|| data_failure(Some(current.index), "mounted vent figure"))
-        })
-        .try_fold(0_usize, |total, count| {
-            count.map(|count| total.saturating_add(count))
-        })?;
-    Ok(usize::from(PREFIX_SLOTS).saturating_add(written))
+        .into_iter()
+        .fold(usize::from(PREFIX_SLOTS), |total, (facing, figure, _)| {
+            total.saturating_add(art.puff(facing, figure).pieces().len())
+        });
+    Ok(written)
 }

@@ -85,6 +85,17 @@ pub fn import(rom: Lorom<'_>) -> Result<Actors, Refused> {
         beacon: beacon(rom)?,
         ceres_ridley: ceres_ridley_colours(rom)?,
         ceres_tail_worth: ceres_tail_worth(rom)?,
+        ceres_door_radius: door_radius(rom)?,
+    })
+}
+
+fn door_radius(rom: Lorom<'_>) -> Result<types::Radius, Refused> {
+    let read = Reader::new(rom, "Ceres door species");
+    let door = RomAddress::new(SPECIES_BANK, CERES_DOOR_PLACE);
+    let [x, y] = read.word_array(read.advance(door, 8)?)?;
+    Ok(types::Pair {
+        x: Wrapping(x),
+        y: Wrapping(y),
     })
 }
 

@@ -1,0 +1,317 @@
+#![cfg(test)]
+
+use std::collections::BTreeMap;
+
+use data::spritemap::{SpriteAttributes, SpriteSize, SpritemapEntry};
+use game::exact::oam::Unencodable;
+use game::production::sprite_budget::Refusal;
+use game::state::video::{NmiBatch, Oam, Video};
+use render::budget::{Placing, Rules, SlotsUsed, TableSize};
+use render::sprite::{
+    self, SpriteClip, SpriteDrawRequest, SpriteFigure, SpriteFrameOrder, SpriteLayer, SpritePiece,
+};
+use serde::Deserialize;
+use types::Pair;
+
+const VECTORS: &str = include_str!("../../../scenarios/vectors/sprite-draw-list.toml");
+
+#[derive(Deserialize)]
+struct Cases {
+    publication: Vec<Publication>,
+    append: Vec<Append>,
+    vector: Vec<Frame>,
+}
+
+type Slots<T> = BTreeMap<String, T>;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Publication {
+    id: String,
+    source: String,
+    entries: Vec<String>,
+    plan: String,
+    start: Option<u16>,
+    publish: Option<bool>,
+    #[serde(default)]
+    before_settings: Slots<u8>,
+    before_settings_bytes: Option<[u8; 4]>,
+    #[serde(default)]
+    preclear: Vec<[usize; 1]>,
+    refusal: Option<String>,
+    prepared_retained: Option<bool>,
+    display_retained: Option<bool>,
+    cursor: Option<u16>,
+    #[serde(default)]
+    after_settings: Slots<u8>,
+    after_settings_bytes: Option<[u8; 4]>,
+    #[serde(default)]
+    final_rows: Slots<u8>,
+    #[serde(default)]
+    final_columns: Slots<u16>,
+    #[serde(default)]
+    final_sizes: Slots<String>,
+    #[serde(default)]
+    final_low: Slots<[u8; 4]>,
+    #[serde(default)]
+    display_rows: Slots<u8>,
+}
+
+#[derive(Deserialize)]
+struct Append {
+    id: String,
+    start: u16,
+    groups: Vec<Group>,
+}
+
+#[derive(Deserialize)]
+struct Group {
+    runs: Vec<(Placing, usize)>,
+    pieces: Option<Vec<(i16, u8, u16, u8)>>,
+}
+
+#[derive(Deserialize)]
+struct Frame {
+    id: String,
+    slots: Option<u16>,
+    order: SpriteFrameOrder,
+    figures: BTreeMap<String, Vec<Piece>>,
+    requests: Vec<Request>,
+}
+
+#[derive(Deserialize)]
+struct Piece {
+    x: i16,
+    y: i8,
+    picture: u16,
+    count: Option<usize>,
+}
+
+#[derive(Deserialize)]
+struct Request {
+    layer: SpriteLayer,
+    figure: String,
+    place: Pair<i16>,
+    placing: String,
+    clip: SpriteClip,
+}
+
+fn piece(x: i16, y: u8, tile: u16, size: u8) -> SpritePiece {
+    SpritemapEntry {
+        x,
+        y,
+        size: match size {
+            0 => SpriteSize::Small,
+            1 => SpriteSize::Large,
+            _ => panic!("invalid size"),
+        },
+        attributes: SpriteAttributes {
+            tile,
+            ..SpriteAttributes::default()
+        },
+    }
+    .wrapping_piece()
+    .unwrap()
+}
+
+fn append(batch: &mut NmiBatch, groups: &[Group], resets: &[[usize; 1]]) -> Result<(), Refusal> {
+    let layer = SpriteLayer::SceneObjects;
+    let order = SpriteFrameOrder::only(layer);
+    for (index, group) in groups.iter().enumerate() {
+        let mut input = group
+            .pieces
+            .as_ref()
+            .expect("explicit publication pieces")
+            .iter()
+            .copied()
+            .map(|(x, y, tile, size)| piece(x, y, tile, size));
+        let figures: Vec<_> = group
+            .runs
+            .iter()
+            .map(|&(_, count)| {
+                let pieces: Vec<_> = input.by_ref().take(count).collect();
+                assert_eq!(pieces.len(), count);
+                SpriteFigure::new(pieces, vec![]).unwrap()
+            })
+            .collect();
+        assert_eq!(input.len(), 0);
+        let requests: Vec<_> = figures
+            .iter()
+            .zip(group.runs.iter().copied())
+            .map(|(figure, (mode, _))| {
+                SpriteDrawRequest::unclipped(layer, figure, Pair { x: 0, y: 0 }, mode)
+            })
+            .collect();
+        let placed = sprite::contribution(Rules::REFERENCE, &order, batch.sprites, &requests)
+            .map_err(|_| Refusal::PastTheReach)?;
+        let reset = match resets.get(index) {
+            Some(&[i]) => i..i.strict_add(1),
+            None => 0..0,
+        };
+        batch.write_sprite_group(&placed, reset)?;
+    }
+    batch.finalise_oam()?;
+    Ok(())
+}
+
+impl Piece {
+    fn repeated(&self) -> impl Iterator<Item = SpritePiece> {
+        let item = piece(self.x, self.y.cast_unsigned(), self.picture, 0);
+        std::iter::repeat_n(item, self.count.unwrap_or(1))
+    }
+}
+
+impl Frame {
+    fn write(&self, batch: &mut NmiBatch) -> Result<(), Refusal> {
+        let figures = self
+            .figures
+            .iter()
+            .map(|(name, rows)| {
+                let pieces = rows.iter().flat_map(Piece::repeated);
+                (name, SpriteFigure::new(pieces.collect(), vec![]).unwrap())
+            })
+            .collect::<BTreeMap<_, _>>();
+        let requests: Vec<_> = self
+            .requests
+            .iter()
+            .map(|row| {
+                let mode = match row.placing.as_str() {
+                    "lone" => Placing::Lone,
+                    "wrapping" => Placing::Wrapping,
+                    "capped" => Placing::Capped,
+                    _ => panic!("unknown placement"),
+                };
+                SpriteDrawRequest {
+                    clip: row.clip,
+                    ..SpriteDrawRequest::unclipped(
+                        row.layer,
+                        &figures[&row.figure],
+                        row.place,
+                        mode,
+                    )
+                }
+            })
+            .collect();
+        let slots = TableSize::new(self.slots.unwrap_or(TableSize::REFERENCE.slots())).unwrap();
+        batch.write_sprite_frame(&sprite::frame(Rules { slots }, &self.order, &requests))
+    }
+}
+
+fn slots<T>(map: &Slots<T>) -> impl Iterator<Item = (usize, &T)> {
+    map.iter()
+        .map(|(slot, value)| (slot.parse().unwrap(), value))
+}
+
+const fn setting(oam: &Oam, i: usize) -> u8 {
+    (oam.high[i / 4] >> ((i % 4).strict_mul(2))) & 3
+}
+
+impl Publication {
+    fn check(&self, video: &Video, prepared: &Oam, display: &Oam) {
+        let oam = &video.batch.oam;
+        let shown = &video.memory.oam;
+        let id = &self.id;
+        assert_eq!(video.batch.sprites.0, self.cursor.unwrap_or(0), "{id}");
+        if let Some(kept) = self.prepared_retained {
+            assert_eq!(oam == prepared, kept, "{id}");
+        }
+        if let Some(kept) = self.display_retained {
+            assert_eq!(shown == display, kept, "{id}");
+        }
+        if self.publish != Some(false) && self.refusal.is_none() {
+            assert_eq!(shown, oam, "{id}");
+        }
+        for (i, &expected) in slots(&self.after_settings) {
+            assert_eq!(setting(oam, i), expected, "{id} settings {i}");
+        }
+        if let Some(bytes) = self.after_settings_bytes {
+            assert_eq!(oam.high[..4], bytes, "{id}");
+        }
+        for (i, &expected) in slots(&self.final_rows) {
+            assert_eq!(oam.low[i].y, expected, "{id} row {i}");
+        }
+        for (i, &expected) in slots(&self.display_rows) {
+            assert_eq!(shown.low[i].y, expected, "{id} display {i}");
+        }
+        for (i, &expected) in slots(&self.final_low) {
+            let entry = oam.low[i];
+            assert_eq!(
+                [entry.x, entry.y, entry.tile, entry.attributes],
+                expected,
+                "{id} low {i}"
+            );
+        }
+        for (i, &expected) in slots(&self.final_columns) {
+            assert_eq!(
+                u16::from_le_bytes([oam.low[i].x, setting(oam, i) & 1]),
+                expected,
+                "{id} column {i}"
+            );
+        }
+        for (i, expected) in slots(&self.final_sizes) {
+            assert_eq!(
+                if setting(oam, i) & 2 == 0 {
+                    "small"
+                } else {
+                    "large"
+                },
+                expected,
+                "{id} size {i}"
+            );
+        }
+    }
+
+    fn expected(&self) -> Result<(), Refusal> {
+        match self.refusal.as_deref() {
+            None => Ok(()),
+            Some("PastTheReach") => Err(Refusal::PastTheReach),
+            Some("OutsideTheTable") => Err(Refusal::Unencodable(Unencodable::OutsideTheTable)),
+            Some("StrayWrite") => Err(Refusal::Unencodable(Unencodable::StrayWrite)),
+            _ => panic!("unknown refusal"),
+        }
+    }
+
+    fn run(&self, cases: &Cases) {
+        assert_eq!(self.source, "constructed");
+        assert_eq!(self.entries, ["SpritePicturePublication"]);
+        let appends: Vec<_> = cases.append.iter().filter(|a| a.id == self.plan).collect();
+        let frames: Vec<_> = cases.vector.iter().filter(|v| v.id == self.plan).collect();
+        let mut video = Video::default();
+        let batch = &mut video.batch;
+        batch.sprites = SlotsUsed(
+            self.start
+                .or_else(|| appends.first().map(|a| a.start))
+                .unwrap_or(0),
+        );
+        for row in &mut batch.oam.low {
+            row.y = 200;
+        }
+        for (i, &value) in slots(&self.before_settings) {
+            batch.oam.high[i / 4] |= value << ((i % 4).strict_mul(2));
+        }
+        if let Some(bytes) = self.before_settings_bytes {
+            batch.oam.high[..4].copy_from_slice(&bytes);
+        }
+        let (prepared, display) = (batch.oam, video.memory.oam);
+        let result = match (appends.as_slice(), frames.as_slice()) {
+            ([group], []) => append(batch, &group.groups, &self.preclear),
+            ([], [_]) if self.publish == Some(false) => Ok(()),
+            ([], [frame]) => frame.write(batch),
+            _ => panic!("no unique plan for {}", self.id),
+        };
+        assert_eq!(result, self.expected(), "{}", self.id);
+        if result.is_ok() && self.publish != Some(false) {
+            video.upload_oam_and_cgram();
+        }
+        self.check(&video, &prepared, &display);
+    }
+}
+
+#[test]
+fn ordered_sprite_writes_reach_the_display_only_on_success() {
+    let cases: Cases = toml::from_str(VECTORS).unwrap();
+    assert_eq!(cases.publication.len(), 11);
+    for row in &cases.publication {
+        row.run(&cases);
+    }
+}

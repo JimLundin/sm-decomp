@@ -61,7 +61,14 @@ impl Run {
         };
         let observation = match &self.scene {
             Scene::Station(station) => SceneObservation::Station(
-                station.model.observe(FinishedPasses(clock.finished_frames)),
+                station
+                    .model
+                    .observe(
+                        FinishedPasses(clock.finished_frames),
+                        Some(&content.station.scene.tracks),
+                    )
+                    .map_err(explosion::Fault::Scene)
+                    .map_err(Fault::Station)?,
             ),
             Scene::Flight(_) => SceneObservation::Flight,
         };

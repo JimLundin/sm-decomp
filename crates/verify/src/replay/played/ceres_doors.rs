@@ -32,6 +32,7 @@ pub(crate) fn seed_with_roster(
     seed: &[u8],
     native_boxes: &[Hitbox],
     return_fetch: Option<&super::seed::ReturnFetch>,
+    rules: &actors::population::rules::Rules,
 ) -> Result<(Vec<actors::door::CeresDoor>, bool), Outcome> {
     let slots = ceres::doors(seed)?;
     let roster = movement::roster_slots(seed)?;
@@ -65,8 +66,7 @@ pub(crate) fn seed_with_roster(
         && return_fetch.is_none()
         && !doors
             .iter()
-            .filter(|door| door.phase.solid())
-            .map(|door| door.hitbox())
+            .filter_map(|door| door.blocking(rules))
             .eq(native_boxes.iter().copied())
     {
         return Err(refuse(

@@ -1,5 +1,6 @@
 use render::piece::PieceOffset;
-use render::sprite::{self, SpriteColourRow, SpriteFigure, SpritePicture, SpritePriority};
+pub use render::sprite::SpriteFigure;
+use render::sprite::{self, SpriteColourRow, SpritePicture, SpritePriority};
 use types::{Flip, Pair};
 
 #[derive(
@@ -71,14 +72,16 @@ impl SpritemapEntry {
         } = self.attributes;
         Some(sprite::SpritePiece {
             offset: PieceOffset::new(self.x, self.y.cast_signed())?,
-            size: match self.size {
-                SpriteSize::Small => sprite::SpriteSize::Small,
-                SpriteSize::Large => sprite::SpriteSize::Large,
+            look: sprite::SpriteLook {
+                size: match self.size {
+                    SpriteSize::Small => sprite::SpriteSize::Small,
+                    SpriteSize::Large => sprite::SpriteSize::Large,
+                },
+                picture: SpritePicture::new(tile)?,
+                colour_row: SpriteColourRow::new(palette)?,
+                priority: SpritePriority::new(priority)?,
+                flip,
             },
-            picture: SpritePicture::new(tile)?,
-            colour_row: SpriteColourRow::new(palette)?,
-            priority: SpritePriority::new(priority)?,
-            flip,
         })
     }
     #[must_use]
@@ -106,25 +109,13 @@ impl Spritemap {
     #[must_use]
     pub fn figure(&self) -> Option<SpriteFigure> {
         let pieces = self.entries.iter().map(|entry| entry.piece());
-        SpriteFigure::new(pieces.collect::<Option<_>>()?)
+        SpriteFigure::new(pieces.collect::<Option<_>>()?, Vec::new())
     }
     #[must_use]
     pub fn wrapping_figure(&self) -> Option<SpriteFigure> {
         let pieces = self.entries.iter().map(|entry| entry.wrapping_piece());
-        SpriteFigure::new(pieces.collect::<Option<_>>()?)
+        SpriteFigure::new(pieces.collect::<Option<_>>()?, Vec::new())
     }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
-pub struct ExtendedPiece {
-    pub sprite: SpritemapEntry,
-    pub x_word: u16,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
-pub struct ExtendedMap {
-    pub offset: Pair<i16>,
-    pub pieces: Vec<ExtendedPiece>,
 }
 
 #[cfg(test)]

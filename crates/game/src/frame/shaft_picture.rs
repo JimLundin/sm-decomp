@@ -1,16 +1,16 @@
 use crate::production::blackout;
 use crate::production::hud::countdown_art;
-use crate::production::played::shaft::{dust, vent};
+use crate::production::played::shaft::dust;
 use crate::production::played::{Content, Fault};
 use crate::production::sprite_budget::Refusal;
 use crate::state::video::NmiBatch;
 use actors::shaft::picture::{FigureRequest, ScreenPoint, ShaftContribution, ShaftPictureOrder};
-use actors::vent::puff::{PuffFigure, VentFacing};
+
 use data::assets::shaft::{OVERLAY_COLOUR_ROW, Shaft};
 use hud::{CountdownContribution, CountdownPicture, CountdownRefusal};
 use player::appearance::BodyDraw;
 use render::budget::{Placing, Rules};
-use render::sprite::{self, SpriteColours, SpriteDrawRequest, SpriteFrameOrder, SpriteLayer};
+use render::sprite::{SpriteActorDepth, SpriteColours, SpriteDrawRequest, SpriteLayer};
 use types::Pair;
 
 #[derive(Clone, Copy, Debug)]
@@ -28,19 +28,19 @@ impl ShaftPictureSink {
     }
 }
 
-pub type ShaftDraw = ShaftContribution<ShaftSprite, u8>;
+pub type ShaftDraw<'a> = ShaftContribution<ShaftSprite<'a>, u8>;
 
-pub enum ShaftSprite {
+pub enum ShaftSprite<'a> {
     Countdown(CountdownPicture),
     Effect(FigureRequest),
     Overlay(ScreenPoint),
     Dust(dust::Placement),
     Standing(blackout::StandingFrame),
     Body(Vec<BodyDraw>),
-    Vent(VentFacing, PuffFigure, ScreenPoint),
+    Vent(SpriteDrawRequest<'a>),
 }
 
-pub const fn countdown_draw(picture: CountdownPicture) -> Option<ShaftDraw> {
+pub const fn countdown_draw(picture: CountdownPicture) -> Option<ShaftDraw<'static>> {
     let CountdownPicture::Shown { .. } = picture else {
         return None;
     };
@@ -50,7 +50,7 @@ pub const fn countdown_draw(picture: CountdownPicture) -> Option<ShaftDraw> {
     })
 }
 
-pub const fn dust_draw(dust: dust::Placement) -> Option<ShaftDraw> {
+pub const fn dust_draw(dust: dust::Placement) -> Option<ShaftDraw<'static>> {
     use dust::Placement;
     match dust {
         Placement::None => None,
@@ -62,14 +62,13 @@ pub const fn dust_draw(dust: dust::Placement) -> Option<ShaftDraw> {
     }
 }
 
-pub fn encode(batch: &mut NmiBatch, draws: Vec<ShaftDraw>, content: &Content) -> Result<(), Fault> {
+pub fn encode(
+    batch: &mut NmiBatch,
+    draws: Vec<ShaftDraw<'_>>,
+    content: &Content,
+) -> Result<(), Fault> {
     let art = &content.graphics.as_deref().ok_or(Fault::Escape)?.shaft;
-    let vent_art = content.shaft_vent_art.as_ref().ok_or(Fault::Escape)?;
     let effects = content.shaft_burst_art.as_ref().ok_or(Fault::Escape)?;
-    let point = |origin: ScreenPoint| Pair {
-        x: i32::from(origin.x),
-        y: i32::from(origin.y),
-    };
     for draw in draws {
         let draw = match draw {
             ShaftContribution::Sprite { draw, .. } => draw,
@@ -97,30 +96,23 @@ pub fn encode(batch: &mut NmiBatch, draws: Vec<ShaftDraw>, content: &Content) ->
                 blackout::body::prepare(batch, standing, body).map_err(Fault::StandingPicture)?;
             }
             ShaftSprite::Body(body) => batch.append_body(&body).map_err(Fault::Sprites)?,
-            ShaftSprite::Vent(facing, figure, origin) => {
-                vent::append(batch, vent_art, (facing, figure), point(origin))
-                    .map_err(Fault::Sprites)?;
-            }
+            ShaftSprite::Vent(request) => batch
+                .append_sprite_request(&request)
+                .map_err(Fault::Sprites)?,
         }
     }
     Ok(())
 }
 
 fn overlay(batch: &mut NmiBatch, art: &Shaft, at: ScreenPoint) -> Result<(), Refusal> {
+    const OVERLAY: SpriteActorDepth = SpriteActorDepth::new(2).expect("shaft overlay layer");
     let figure = art.figure.wrapping_figure().ok_or(Refusal::Pieces)?;
-    let layer = SpriteLayer::ActorsDuringTurns;
+    let layer = SpriteLayer::Actors(OVERLAY);
     let request = SpriteDrawRequest {
         colours: SpriteColours::Replaced(OVERLAY_COLOUR_ROW),
         ..SpriteDrawRequest::unclipped(layer, &figure, Pair { x: at.x, y: at.y }, Placing::Wrapping)
     };
-    let placed = sprite::contribution(
-        Rules::REFERENCE,
-        &SpriteFrameOrder::only(layer),
-        batch.sprites,
-        &[request],
-    )
-    .map_err(|_| Refusal::PastTheReach)?;
-    batch.append_sprite_writes(&placed)
+    batch.append_sprite_request(&request)
 }
 
 fn countdown(

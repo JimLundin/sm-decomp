@@ -4,8 +4,8 @@ use data::assets::{discovery as assets, intro::CARET_COLOUR_ROW};
 use data::spritemap::Spritemap;
 use render::budget::{Placing, Rules};
 use render::sprite::{
-    self, SpriteClip, SpriteColourRow, SpriteColours, SpriteDrawRequest, SpriteFigure, SpriteFrame,
-    SpriteFrameOrder, SpriteLayer, SpritePicture, SpriteRank,
+    self, SpriteArtBase, SpriteClip, SpriteColourRow, SpriteColours, SpriteDrawRequest,
+    SpriteFigure, SpriteFrame, SpriteFrameOrder, SpriteLayer, SpriteRank,
 };
 use scenes::discovery::scene::{DiscoveryScene, SoundOffer};
 pub use scenes::discovery::state::{DiscoveryOrder, DiscoveryState};
@@ -256,7 +256,7 @@ const fn cinematic_request(
         figure,
         place,
         colours: SpriteColours::Replaced(row),
-        art_base: SpritePicture::FIRST,
+        art_base: SpriteArtBase::ZERO,
         placing: Placing::Capped,
         clip: SpriteClip::Parks,
         window: Some(CINEMATIC_SPRITE_WINDOW),

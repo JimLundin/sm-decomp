@@ -31,3 +31,24 @@ fn station_assets_preserve_order_and_signed_coefficients() {
         ))
     );
 }
+
+#[test]
+#[ignore = "player ROM"]
+fn the_placed_vent_and_all_four_puff_directions_use_separate_contact_families() {
+    let rom = crate::rom::Rom::new(std::fs::read(crate::rom::test_rom_path()).unwrap()).unwrap();
+    let figures = vent::import(rom.lorom()).unwrap();
+    assert_eq!(figures.placed.pieces().len(), 0);
+    assert_eq!(figures.placed.contact_boxes().len(), 1);
+    assert_eq!(<[i16; 4]>::from(figures.placed.contact_boxes()[0]), [0; 4]);
+    assert_ne!(
+        figures.placed_reactions.unwrap().touch,
+        figures.puff_reactions.unwrap().touch
+    );
+    for (_, direction) in &figures.puffs {
+        assert_eq!(direction.len(), 7);
+        assert_eq!(
+            direction.each_ref().map(|art| art.contact_boxes().len()),
+            [1, 1, 1, 1, 1, 0, 0]
+        );
+    }
+}

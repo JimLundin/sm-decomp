@@ -290,7 +290,9 @@ fn check_hall_publication(
             before.pending_platform().is_some(),
         )?;
         let mut batch = previous.batch.clone();
-        batch.finalise_oam();
+        batch
+            .finalise_oam()
+            .map_err(crate::replay::sprite_refusal(Some(cut)))?;
         held!(
             cut,
             "shaft-picture.publish-held-batch",
@@ -355,11 +357,7 @@ pub(crate) fn run(
             selected.elevator,
             ElevatorCut::Locked | ElevatorCut::LockedAndSuspended
         ) {
-            let art = run
-                .played
-                .shaft_vent_art
-                .as_ref()
-                .ok_or_else(|| data_failure(Some(cut), "mounted vent art"))?;
+            let art = &run.played.vent_figures;
             retained = retained.max(super::super::steam::mounted_picture::live_end(
                 previous, current, art,
             )?);

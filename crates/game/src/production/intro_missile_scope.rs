@@ -1,8 +1,5 @@
 use super::{ProductionFault, Unsupported, played::intro_missiles, weapons::QuietBeamWorld};
-use crate::{
-    state::video::{NmiBatch, Oam},
-    weapons_projectiles_bridge::Fault,
-};
+use crate::{state::video::Oam, weapons_projectiles_bridge::Fault};
 use hud::Selection;
 use projectiles as w1;
 use serde::{Deserialize, Serialize};
@@ -138,9 +135,7 @@ pub(super) fn advance(
         }
         Presentation::Hidden => {
             state.pending = None;
-            let mut batch = NmiBatch::default();
-            batch.finalise_oam();
-            Some(batch.oam)
+            Some(intro_missiles::prepare_sprite_visits(&[]).map_err(sprite_refusal)?)
         }
         Presentation::Publish => Some(state.pending.take().ok_or(ProductionFault::Unsupported(
             Unsupported::MissingIntroMissilePicture,
@@ -156,6 +151,9 @@ fn prepare(
 ) -> Result<Oam, ProductionFault> {
     let visits =
         intro_missiles::draw_twice(weapons, view, content).map_err(ProductionFault::Weapons)?;
-    intro_missiles::prepare_sprite_visits(&visits)
-        .map_err(|refusal| ProductionFault::Unsupported(Unsupported::Sprites(refusal)))
+    intro_missiles::prepare_sprite_visits(&visits).map_err(sprite_refusal)
+}
+
+const fn sprite_refusal(refusal: super::sprite_budget::Refusal) -> ProductionFault {
+    ProductionFault::Unsupported(Unsupported::Sprites(refusal))
 }

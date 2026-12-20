@@ -1,15 +1,17 @@
 use render::budget::{Draw, Pieces, Placing, SlotsUsed};
-use render::budget::{PastTheReach, Placement, Rules, TooManyPieces};
+use render::budget::{PastTheReach, Placement, Rules};
+use render::sprite::SpriteLayer;
 
 use crate::exact::oam::Unencodable;
-use crate::intent::{SpriteDraw, SpritePiece};
-use crate::state::video::{NmiBatch, Oam};
+use crate::intent::SpriteDraw;
+use crate::state::video::NmiBatch;
 
 pub const NO_SLOTS: SlotsUsed = SlotsUsed::NONE;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal {
     PastTheReach,
+    InvalidCursor,
     Unencodable(Unencodable),
     Pieces,
     LeftoverPastTheEnd,
@@ -31,41 +33,21 @@ impl NmiBatch {
     }
 
     pub fn draw_sprites(&mut self, placing: Placing, draw: &SpriteDraw) -> Result<(), Refusal> {
-        let draws = draw
-            .runs(placing)
-            .map_err(|TooManyPieces| Refusal::Pieces)?;
-        self.place_draws(&draws)
+        let group = self.plan_sprite_draw(draw, placing, SpriteLayer::SceneObjects)?;
+        self.append_sprite_writes(&group)
     }
 
-    pub fn draw_counted(&mut self, draw: Draw, sprites: &SpriteDraw) -> Result<(), Refusal> {
-        if usize::from(draw.pieces().0) != sprites.pieces.len() {
-            return Err(Refusal::Pieces);
-        }
-        self.place_draws(&[(draw, sprites.pieces.as_slice())])
+    pub(crate) const fn valid_cursor(&self) -> bool {
+        SlotsUsed::restore(Rules::REFERENCE, self.sprites.0).is_ok()
     }
 
-    fn place_draws(&mut self, requests: &[(Draw, &[SpritePiece])]) -> Result<(), Refusal> {
-        let mut used = self.sprites;
-        let mut placed = Vec::new();
-        for &(run, pieces) in requests {
-            let drawn = render::budget::draw(Rules::REFERENCE, &mut used, run)
-                .map_err(|PastTheReach| Refusal::PastTheReach)?;
-            placed.extend(pieces.iter().zip(drawn.placements));
-        }
-        for &(piece, placement) in &placed {
-            Oam::encodable(piece, placement).map_err(Refusal::Unencodable)?;
-        }
-        for (piece, placement) in placed {
-            self.oam.write(piece, placement);
-        }
-        self.sprites = used;
-        Ok(())
-    }
-
-    pub fn finalise_oam(&mut self) {
-        if let Some(hidden) = render::budget::finish_frame(Rules::REFERENCE, &mut self.sprites) {
+    pub fn finalise_oam(&mut self) -> Result<(), Refusal> {
+        let cleanup = render::budget::finish_checked(Rules::REFERENCE, &mut self.sprites)
+            .map_err(|_| Refusal::InvalidCursor)?;
+        if let Some(hidden) = cleanup {
             self.oam.hide(hidden.first.get()..=hidden.last.get());
         }
+        Ok(())
     }
 
     pub fn write_clipped_puff_x(&mut self, x: u8) -> Result<(), Refusal> {

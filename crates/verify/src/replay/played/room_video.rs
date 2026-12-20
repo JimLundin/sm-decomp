@@ -1010,7 +1010,7 @@ fn return_hall_prepares_then_publishes_the_shaft_picture() {
     );
     let video = &run.view().unwrap().video.video;
     let mut finished = pending;
-    finished.finalise_oam();
+    finished.finalise_oam().unwrap();
     assert!(
         video.memory.oam == finished.oam,
         "publish the interrupted OAM once"

@@ -764,7 +764,7 @@ const fn work_counts(report: Option<&FlightReport>) -> ModelWork {
         };
     };
     ModelWork::FlightToCeres {
-        sprites_drawn: report.sprite_frame.pieces.len(),
+        sprites_drawn: report.sprite_frame.writes.len(),
         music_requests: report.music.len(),
     }
 }

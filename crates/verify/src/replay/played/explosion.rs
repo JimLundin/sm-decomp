@@ -245,7 +245,7 @@ fn departure_work(output: &ProductionOutputs) -> Option<ModelWork> {
     } else if let Some(EscapeOutput::Explosion(output)) = output.escape() {
         Some(ModelWork::Station {
             page_transfers: output.pages.len(),
-            events: output.events.len(),
+            events: output.scene.events.len(),
         })
     } else if let Some(EscapeOutput::Zebes(output)) = output.escape() {
         Some(ModelWork::FlightToZebes {

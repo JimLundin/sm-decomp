@@ -188,14 +188,19 @@ fn actual(
 fn advance(
     state: &mut player::State,
     input: &Opportunity,
-    content: TurnContent<'_>,
+    (content, doors): (TurnContent<'_>, &actors::population::rules::Rules),
     cut: u64,
 ) -> Result<player::movement::Outcome, Outcome> {
-    played::samus::step_getaway(state, (&input.samus, input.getaway), &input.doors, content)
-        .map_err(|fault| Outcome::Unsupported {
-            cut: Some(cut),
-            dependency: format!("scoped getaway {}", crate::replay::failure_text(&fault)),
-        })
+    played::samus::step_getaway(
+        state,
+        (&input.samus, input.getaway),
+        (&input.doors, doors),
+        content,
+    )
+    .map_err(|fault| Outcome::Unsupported {
+        cut: Some(cut),
+        dependency: format!("scoped getaway {}", crate::replay::failure_text(&fault)),
+    })
 }
 
 fn checkpoint_matches(
@@ -222,6 +227,7 @@ pub(crate) fn run(
     let mut records = open_rows(sources, &lock, &case.row)?;
     let movement = movement::Content::load(&sources.rom)?;
     let appearance = appearance::Content::load(&sources.rom)?;
+    let door_rules = movement.assets.rooms.actors.population_rules();
     let movement_rules = player::movement::MovementRules::default();
     let appearance_rules = player::appearance::AppearanceRules::VANILLA;
     let content = TurnContent {
@@ -260,12 +266,12 @@ pub(crate) fn run(
             let input = input(&turn.previous.wram, &movement)?;
             let body = radius(&state)?;
             let null = actual(&state, &appearance, body)?;
-            let publication = advance(&mut state, &input, content, cut)?;
+            let publication = advance(&mut state, &input, (content, &door_rules), cut)?;
             let expected = expected(&records.record(cut)?.wram, &appearance)?;
             compared(cut, &expected.fields, &actual(&state, &appearance, body)?)?;
             result.record(&expected, &null, cut)?;
             restored.check(prior, saved, |_, continuation| {
-                let output = advance(continuation, &input, content, cut)?;
+                let output = advance(continuation, &input, (content, &door_rules), cut)?;
                 checkpoint_matches(cut, (continuation, &state), (&output, &publication))
             })
         },

@@ -1064,7 +1064,7 @@ countdown as the frame leaves it.
   - `NewFileMiniMap` (`the_setup_state_carries_into_play`)
   - `NewFileStatusBar` (`the_setup_state_carries_into_play`)
 - [game/src/production/hud.rs](../../crates/game/src/production/hud.rs)
-  - `CountdownLayout` (`CountdownFigures<'a>::sprites`)
+  - `CountdownLayout` (`countdown_art`)
 - [game/src/production/played/clock_picture.rs](../../crates/game/src/production/played/clock_picture.rs)
   - `CountdownLayout` (`ClockPicture::prepare`)
   - `CountdownShown` (`ClockPicture::prepare`)

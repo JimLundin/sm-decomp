@@ -178,6 +178,7 @@ pub struct Actors {
     pub beacon: BeaconColours,
     pub ceres_ridley: CeresRidleyColours,
     pub ceres_tail_worth: u16,
+    pub ceres_door_radius: types::Radius,
 }
 
 impl Default for Actors {
@@ -190,11 +191,20 @@ impl Default for Actors {
             beacon: BeaconColours::default(),
             ceres_ridley: CeresRidleyColours::default(),
             ceres_tail_worth: 0,
+            ceres_door_radius: actors::door::REFERENCE_DOOR_RADIUS,
         }
     }
 }
 
 impl Actors {
+    #[must_use]
+    pub fn population_rules(&self) -> actors::population::rules::Rules {
+        actors::population::rules::Rules {
+            door_radii: enum_map::enum_map! { _ => self.ceres_door_radius },
+            ..actors::population::rules::Rules::default()
+        }
+    }
+
     #[must_use]
     pub fn species(&self, id: SpeciesId) -> Option<&Species> {
         self.species.get(usize::from(id.0))

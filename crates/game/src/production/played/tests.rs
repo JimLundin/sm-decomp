@@ -317,6 +317,17 @@ fn loader(rooms: &Rooms) -> rooms::loader::LoaderContent {
     crate::content::loader::loader_content(&roomless, flashbacks, |_| None).unwrap()
 }
 
+fn vent_figures() -> actors::vent::figures::VentFigures {
+    actors::vent::figures::VentFigures {
+        placed: render::sprite::SpriteFigure::EMPTY,
+        placed_reactions: None,
+        puffs: enum_map::EnumMap::from_fn(|_| {
+            core::array::from_fn(|_| render::sprite::SpriteFigure::EMPTY)
+        }),
+        puff_reactions: None,
+    }
+}
+
 pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalettes) -> Content {
     let poses = data::assets::samus::map::MAP.iter().map(|entry| entry.key);
     let strips = |top, bottom| {
@@ -346,7 +357,7 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
         shaft_track: None,
         graphics: None,
         wall_jump_dust_art: None,
-        shaft_vent_art: None,
+        vent_figures: vent_figures(),
         shaft_burst_art: None,
         movement: MovementContent::new(
             poses

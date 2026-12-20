@@ -7,7 +7,11 @@ use crate::production::played::{
 use crate::production::systems::shaft_picture::{
     ShaftDraw, ShaftSprite, countdown_draw, dust_draw,
 };
-use actors::shaft::ActorPictures;
+use actors::shaft::{ActorPictures, ShaftDrawViews};
+use actors::vent::figures::VentDrawStyle;
+use data::assets::actors::SpriteRow;
+use render::sprite::{SpriteActorDepth, SpriteArtBase, SpriteClip, SpriteColourRow, SpriteRank};
+
 use actors::shaft::look::AlternatingLook;
 use actors::shaft::picture::{
     BodyChoice, DrawView, PreScrollView, ShaftContribution, ShaftPictureOpportunity,
@@ -17,6 +21,15 @@ use effects::quake::ActorShake;
 use hud::CountdownPicture;
 use player::appearance::BodyDraw;
 use types::{Pair, Parts, Position};
+
+const VENT_STYLE: VentDrawStyle = VentDrawStyle {
+    depth: SpriteActorDepth::new(5).expect("mounted vent layer"),
+    rank: SpriteRank::of::<0>(),
+    colour_row: SpriteColourRow::new(SpriteRow::COMMON.get()).expect("common sprite row"),
+    art_base: SpriteArtBase::ZERO,
+    placing: render::budget::Placing::Wrapping,
+    clip: SpriteClip::Sinks,
+};
 
 pub(in crate::production::played) struct PictureFrame<'a> {
     pub(in crate::production::played) view: Position,
@@ -28,9 +41,9 @@ pub(in crate::production::played) struct PictureFrame<'a> {
     pub(in crate::production::played) samus_turn: Option<&'a mut player::PlayerReport>,
 }
 
-struct SampledPicture {
+struct SampledPicture<'art> {
     platform: Option<AlternatingLook>,
-    draws: Vec<ShaftDraw>,
+    draws: Vec<ShaftDraw<'art>>,
 }
 
 impl State {
@@ -135,12 +148,12 @@ impl State {
         sink.write(|| room_video.prepare_shaft_picture(sampled.platform, sampled.draws, content))
     }
 
-    fn sample_shaft_picture(
+    fn sample_shaft_picture<'art>(
         &self,
         enemies: &mut Enemies,
         (preparation, frame): (ShaftPreparation, PictureFrame<'_>),
-        content: &Content,
-    ) -> Result<SampledPicture, Fault> {
+        content: &'art Content,
+    ) -> Result<SampledPicture<'art>, Fault> {
         let shaft = enemies.shaft.as_mut().ok_or(Fault::Escape)?;
         let turn = enemies.shaft_actors.ok_or(Fault::Escape)?;
         let art = &content.graphics.as_deref().ok_or(Fault::Escape)?.shaft;
@@ -154,9 +167,12 @@ impl State {
             (turn, art.overlay_radius),
             &enemies.frame.as_ref().ok_or(Fault::Escape)?.turns,
             (
-                PreScrollView(self.vent_camera().into()),
-                DrawView(view.into()),
-                frame.refresh,
+                ShaftDrawViews {
+                    before: PreScrollView(self.vent_camera().into()),
+                    draw: DrawView(view.into()),
+                    refresh: frame.refresh,
+                },
+                (&content.vent_figures, |_| VENT_STYLE),
             ),
         )
         .ok_or(Fault::Escape)?;
@@ -181,8 +197,8 @@ impl State {
                 .map(|figure| sprite(figure.order, ShaftSprite::Overlay(figure.origin))),
         );
         draws.extend(dust_draw(dust));
-        draws.extend(actors.vents.into_iter().map(|(facing, look, figure)| {
-            sprite(figure.order, ShaftSprite::Vent(facing, look, figure.origin))
+        draws.extend(actors.vents.into_iter().map(|(slot, request)| {
+            sprite(ShaftPictureOrder::Vent(slot), ShaftSprite::Vent(request))
         }));
         Ok(SampledPicture {
             platform: turn.lights.and_then(|lights| lights.platform),
@@ -195,7 +211,7 @@ impl State {
         preparation: ShaftPreparation,
         view: Position,
         (body, held): (Option<Vec<BodyDraw>>, Option<Vec<BodyDraw>>),
-    ) -> Vec<ShaftDraw> {
+    ) -> Vec<ShaftDraw<'static>> {
         let standing = preparation.visit(ShaftPictureOrder::Body(BodyChoice::Standing), || {
             StandingFrame::from_locked(&self.samus, view, self.passage.room.entry.view.transform())
         });
@@ -220,6 +236,6 @@ impl State {
     }
 }
 
-const fn sprite(order: ShaftPictureOrder, draw: ShaftSprite) -> ShaftDraw {
+const fn sprite(order: ShaftPictureOrder, draw: ShaftSprite<'_>) -> ShaftDraw<'_> {
     ShaftContribution::Sprite { order, draw }
 }

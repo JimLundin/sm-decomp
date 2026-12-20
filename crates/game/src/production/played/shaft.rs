@@ -1,6 +1,5 @@
 use super::passage::Timing;
 use rooms::doors::PassagePublication;
-pub mod vent;
 
 use super::{Fault, Rules, station};
 use crate::production::shaft;

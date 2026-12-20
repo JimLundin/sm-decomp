@@ -415,7 +415,7 @@ pub(super) fn validate(
 ) -> Result<(), AdmissionFault> {
     use played::Fault;
     content.movement.validate()?;
-    if !video.video.has_vram() {
+    if !video.video.valid_image() {
         return Err(AdmissionFault::Played(Fault::VideoMemory));
     }
     if let Some(warning) = state.station.actors.warning()
