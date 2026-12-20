@@ -91,8 +91,6 @@ impl NmiBatch {
         self.write_sprite_group(contribution, 0..0)
     }
 
-    /// Replace settings only for the slots this producer resets. All other
-    /// settings carry across contributions, including wrapped writes.
     pub fn write_sprite_group(
         &mut self,
         contribution: &SpriteContribution,

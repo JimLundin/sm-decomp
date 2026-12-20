@@ -205,7 +205,6 @@ pub(crate) fn actual(
             requests.push(9);
         }
     }
-    // The no-step control retains the ordered picture, with no new publication.
     let held;
     let descriptions = if let Some(output) = output {
         &output.scene.draws

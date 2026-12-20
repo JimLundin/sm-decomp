@@ -33,7 +33,6 @@ fn write_all(
     for draw in draws {
         let start = usize::from(batch.sprites.0);
         batch.append_sprite_request(draw).map_err(Fault::Sprites)?;
-        // Only the door stops at the end of the sprite table.
         if draw.placing == Placing::Capped {
             door = Some(start..usize::from(batch.sprites.0));
         }
