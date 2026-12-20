@@ -13,8 +13,8 @@ pub use colours::{ColourGroup, FadeTime};
 pub use contents::{ContentsOpportunity, ContentsProgress};
 pub use io::{
     Activity, DoorActivity, Exports, Finishing, HerSound, Inputs, PassageLineEffects,
-    PassageMiniMap, PassagePublication, PassageSounds, PassageTimer, PassageWork, Report,
-    RoomSound, Scene, SlideScreen,
+    PassageMiniMap, PassagePublication, PassageSoundPermission, PassageSounds, PassageTimer,
+    PassageWork, Report, Scene, SlideScreen,
 };
 pub use load::{PendingRoomLoad, RoomLoadCompletion, RoomLoadCompletionRefusal};
 pub use music::RoomMusic;

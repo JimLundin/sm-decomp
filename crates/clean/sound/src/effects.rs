@@ -1,8 +1,9 @@
 use crate::audio::{
-    Content, CueId, EffectPartContent, EffectSpan, EffectVoiceId, GroupState, LivePart, PartState,
-    Playback, ReleaseMemory, Request, VoiceId, count_down,
+    CueId, EffectClip, EffectPartContent, EffectSpan, EffectVoiceId, GroupState, LivePart,
+    PartState, Playback, ReleaseMemory, Request, VoiceId, count_down,
 };
-use std::collections::BTreeSet;
+use crate::pitch::EffectPitch;
+use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU8;
 const POOL: [EffectVoiceId; 6] = [
     EffectVoiceId::V7,
@@ -12,22 +13,34 @@ const POOL: [EffectVoiceId; 6] = [
     EffectVoiceId::V3,
     EffectVoiceId::V2,
 ];
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum EffectTurnError {
+    MissingClip(CueId),
+    InsufficientVoices(CueId),
+}
+
 pub fn turn(
     group: &mut GroupState,
-    content: &Content,
+    clips: &BTreeMap<CueId, EffectClip>,
     occupied: &BTreeSet<EffectVoiceId>,
     echo_voices: &mut BTreeSet<VoiceId>,
-) {
-    if group.staged != group.handled {
-        group.handled = group.staged;
-        if let Request::Cue(cue) = group.staged
-            && !protected(&group.playback)
-        {
-            group.playback = Playback::Prepared { cue };
-            return;
-        }
+) -> Result<(), EffectTurnError> {
+    let next = staged_selection(group);
+    group.handled = group.staged;
+    if let Some(cue) = next {
+        clips.get(&cue).ok_or(EffectTurnError::MissingClip(cue))?;
+        group.playback = Playback::Prepared { cue };
+        return Ok(());
     }
-    play(group, content, occupied, echo_voices);
+    play(group, clips, occupied, echo_voices)
+}
+fn staged_selection(group: &GroupState) -> Option<CueId> {
+    match group.staged {
+        Request::Cue(cue) if group.staged != group.handled && !protected(&group.playback) => {
+            Some(cue)
+        }
+        Request::Absent | Request::Cue(_) => None,
+    }
 }
 fn protected(playback: &Playback) -> bool {
     match playback {
@@ -40,52 +53,58 @@ fn protected(playback: &Playback) -> bool {
 }
 fn play(
     group: &mut GroupState,
-    content: &Content,
+    clips: &BTreeMap<CueId, EffectClip>,
     occupied: &BTreeSet<EffectVoiceId>,
     echo_voices: &mut BTreeSet<VoiceId>,
-) {
-    if let Playback::Prepared { cue } = group.playback
-        && let Some(clip) = content.effects.get(&cue)
-    {
-        let parts = allocate(clip.parts.len(), occupied, echo_voices);
+) -> Result<(), EffectTurnError> {
+    let cue = match group.playback {
+        Playback::Empty => return Ok(()),
+        Playback::Prepared { cue } | Playback::Active { cue, .. } => cue,
+    };
+    let clip = clips.get(&cue).ok_or(EffectTurnError::MissingClip(cue))?;
+    if matches!(group.playback, Playback::Prepared { .. }) {
+        let parts = allocate(clip.parts.len(), occupied, echo_voices)
+            .ok_or(EffectTurnError::InsufficientVoices(cue))?;
         group.playback = Playback::Active { cue, parts };
     }
-    let Playback::Active { cue, parts } = &mut group.playback else {
-        return;
-    };
-    let Some(clip) = content.effects.get(cue) else {
-        return;
-    };
-    for ((part, graph), release) in parts.iter_mut().zip(&clip.parts).zip(&mut group.history) {
-        advance_part(part, release, graph);
+    if let Playback::Active { parts, .. } = &mut group.playback {
+        for ((part, graph), release) in parts.iter_mut().zip(&clip.parts).zip(&mut group.history) {
+            advance_part(part, release, graph);
+        }
     }
+    Ok(())
 }
 fn allocate(
     count: usize,
     occupied: &BTreeSet<EffectVoiceId>,
     echo_voices: &mut BTreeSet<VoiceId>,
-) -> Vec<PartState> {
+) -> Option<Vec<PartState>> {
     let voices: Vec<_> = POOL
         .into_iter()
         .filter(|voice| !occupied.contains(voice))
         .take(count)
         .collect();
+    if voices.len() != count {
+        return None;
+    }
     for voice in &voices {
         echo_voices.remove(&VoiceId::Effect(*voice));
     }
-    voices
-        .into_iter()
-        .map(|voice| {
-            PartState::Live(LivePart {
-                voice,
-                cursor: 0,
-                instruction: 1,
-                pitch: crate::EffectPitch::PRENOTE,
-                fraction: 0,
-                motion: None,
+    Some(
+        voices
+            .into_iter()
+            .map(|voice| {
+                PartState::Live(LivePart {
+                    voice,
+                    cursor: 0,
+                    instruction: 1,
+                    pitch: EffectPitch::PRENOTE,
+                    fraction: 0,
+                    motion: None,
+                })
             })
-        })
-        .collect()
+            .collect(),
+    )
 }
 fn advance_part(part: &mut PartState, release: &mut ReleaseMemory, graph: &EffectPartContent) {
     let PartState::Live(live) = part else {

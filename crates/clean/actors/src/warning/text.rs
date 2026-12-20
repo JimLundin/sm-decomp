@@ -12,11 +12,6 @@ pub struct PositionedGlyph {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WarningStroke;
 
-impl WarningStroke {
-    pub const EFFECTS_CHANNEL: u8 = 2;
-    pub const QUEUE_LIMIT: u8 = 3;
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WarningEnglishCell {
     Blank(Pair<u16>),

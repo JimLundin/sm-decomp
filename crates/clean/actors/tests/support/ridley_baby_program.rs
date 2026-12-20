@@ -1,7 +1,6 @@
 use actors::ColourRun;
 use actors::bosses::ridley::baby::{
-    Baby, BabyChoice, BabyColours, BabyCry, BabyFamily, BabyFigure, BabyLook, BabyProgram,
-    BabySignal,
+    Baby, BabyChoice, BabyColours, BabyFamily, BabyFigure, BabyLook, BabyProgram, BabySignal,
 };
 use actors::bosses::ridley::colours::RidleyColours;
 use actors::bosses::ridley::flight::Fight;
@@ -15,6 +14,7 @@ use actors::population::rules::Rules;
 use enum_map::enum_map;
 use render::{Colour, ColourOwner, SeenColours};
 use serde::Deserialize;
+use sound::{CueId, EffectOffer, SoundGroup};
 use types::Pair;
 use types::program::{At, Cursor, Frames, Program, Step, StepIndex, Times};
 
@@ -89,7 +89,7 @@ impl AuthoredShow {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct SavedBaby {
+pub(super) struct SavedBaby {
     routine: BabyRoutineName,
     step: Option<usize>,
     hold: Option<Frames>,
@@ -98,7 +98,7 @@ struct SavedBaby {
 }
 
 impl SavedBaby {
-    fn admitted(&self, program: &BabyProgram) -> Baby {
+    pub(super) fn admitted(&self, program: &BabyProgram) -> Baby {
         let position = self.position.map(point);
         let baby = match (self.routine.figure(self.step), self.hold, self.legacy_runs) {
             (None, None, None) => Baby {
@@ -198,11 +198,17 @@ impl BabyAfter {
         let program = &content.baby_program;
         let show = baby.showing(program);
         let (routine, step) = BabyRoutineName::from_figure(show.map(|show| show.figure));
-        let cry = run.and_then(|run| run.cry);
+        let cry = run.into_iter().filter_map(|run| run.baby_cry);
         let colours = run.and_then(|run| run.colours);
         let events = cry
-            .map(|_| BabyEvent::Cry)
-            .into_iter()
+            .map(|offer| {
+                let result = super::effects::resolve(offer, CueId::CeresBabyCry);
+                assert_eq!(
+                    (result.queue, result.allowance.cues()),
+                    (SoundGroup::Contact, 6)
+                );
+                BabyEvent::Cry
+            })
             .chain(colours.map(BabyEvent::Colours))
             .collect();
         let actual = Self {
@@ -216,13 +222,6 @@ impl BabyAfter {
             boss_phase: self.boss_phase.map(|_| BossPhase::observed(ridley.phase)),
         };
         assert_eq!(&actual, self, "{id} cut {cut}: held baby");
-        if cry.is_some() {
-            assert_eq!(
-                BabyCry::QUEUE_LIMIT,
-                6,
-                "{id} cut {cut}: offered queue limit"
-            );
-        }
         self.check_picture((ridley, run), content, (id, cut));
     }
 
@@ -710,7 +709,7 @@ pub fn check_longest_hold() {
     .hold_baby(0, &program);
     assert_eq!(run.ridley.baby.cursor.unwrap().hold.get(), 65_535);
     assert_eq!(run.ridley.baby.position, Some(point([65_521, 21])));
-    assert_eq!((run.cry, run.colours), (None, None));
+    assert_eq!((run.sounds, run.colours), (Vec::<EffectOffer>::new(), None));
     for (runs, hold) in [(1, 65_535), (2, 65_534), (65_534, 2), (65_535, 1)] {
         let baby = Baby::from_legacy(BabyFigure::Fidget(0), runs, None, &program).unwrap();
         assert_eq!(baby.cursor.unwrap().hold.get(), hold);

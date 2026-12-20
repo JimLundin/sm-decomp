@@ -1,5 +1,6 @@
 #![cfg(test)]
 
+mod menu_offers;
 mod support;
 
 use render::light::{FadeCount, Level, ScreenLight};
@@ -10,8 +11,9 @@ use scenes::options::OptionsState;
 use scenes::options::{
     BlockSize, DissolveCursor, Dissolving, LoadStep, OptionsItem, OptionsStage, SpecialItem, WayOut,
 };
-use scenes::options::{FileStart, LoadWorkEnd, MenuBegins, MenuSound, begin, end_load_work, step};
+use scenes::options::{FileStart, LoadWorkEnd, MenuBegins, begin, end_load_work, step};
 use serde::{Deserialize, Deserializer};
+use sound::EffectOffer;
 use support::Support;
 use types::file_select::Slot;
 use types::options::{FileBegins, Language, Settings, SpecialSetting};
@@ -405,21 +407,6 @@ fn observed(state: OptionsState) -> After {
     after
 }
 
-fn sound_names(sounds: &[MenuSound]) -> Vec<String> {
-    sounds
-        .iter()
-        .map(|sound| {
-            match sound {
-                MenuSound::CursorMoved => "cursor-moved",
-                MenuSound::Selected => "selected",
-                MenuSound::MenuOpens => "menu-opens",
-                MenuSound::ChoiceMade => "choice-made",
-            }
-            .to_owned()
-        })
-        .collect()
-}
-
 fn compare_named_field<T: PartialEq + core::fmt::Debug>(
     differences: &mut Vec<String>,
     key: &str,
@@ -434,7 +421,7 @@ fn compare_named_field<T: PartialEq + core::fmt::Debug>(
 }
 
 enum Outcome {
-    Played(OptionsState, Vec<MenuSound>),
+    Played(OptionsState, Vec<EffectOffer>),
     Unsupported,
     NotBegun,
 }
@@ -488,11 +475,10 @@ fn differences(vector: &Vector) -> Vec<String> {
         }
     };
     let mut differences = Vec::new();
-    let actual_sounds = sound_names(&sounds);
-    if after.requests != actual_sounds {
+    let expected_sounds = menu_offers::expected(&after.requests);
+    if expected_sounds != sounds {
         differences.push(format!(
-            "requests: expected {:?}, got {actual_sounds:?}",
-            after.requests
+            "requests: expected {expected_sounds:?}, got {sounds:?}"
         ));
     }
     compare_state(state, after, &mut differences);

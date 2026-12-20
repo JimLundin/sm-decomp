@@ -28,6 +28,7 @@ use crate::support::shaft::{
 };
 use crate::support::shaft_overlay_program::OverlayProgramVector;
 use crate::support::source::Source;
+use crate::support::station_effect_turn::StationEffectVector;
 use crate::support::steam_program::SteamProgramVector;
 use crate::support::warning::program::ProgramVector;
 use crate::support::warning::{
@@ -37,7 +38,7 @@ use crate::support::warning::{
 use core::num;
 use core::num::Wrapping;
 
-use sound::{MusicChange, MusicRequest, MusicTrack};
+use sound::{CueId, EffectOffer, MusicChange, MusicRequest, MusicTrack, SoundGroup};
 
 const RIDLEY_PLACED_MUSIC: MusicRequest = MusicRequest::stop();
 const BODY_FADES_IN_MUSIC: MusicRequest =
@@ -58,7 +59,7 @@ use actors::bosses::ridley::flight::Speed;
 use actors::bosses::ridley::flight::{Bound, Fight, HoverRuns};
 use actors::bosses::ridley::flyby::QuakeRequest;
 use actors::bosses::ridley::flyby::{
-    FlybyBabyLook, FlybyContent, FlybyFrame, FlybyPath, FlybyZoom, GetawaySound, GetawayView,
+    FlybyBabyLook, FlybyContent, FlybyFrame, FlybyPath, FlybyZoom, GetawayView,
 };
 use actors::bosses::ridley::getaway::GetawayContent;
 use actors::bosses::ridley::getaway::progress::{
@@ -127,6 +128,7 @@ struct VectorFile {
     fight_picture: Vec<FightPictureVector>,
     fight_ribs: Vec<FightRibsVector>,
     station: Vec<StationVector>,
+    station_effect_turn: Vec<StationEffectVector>,
     station_rooms: Vec<RoomsVector>,
     ridley_picture: Vec<PictureVector>,
     ridley_picture_program: Vec<PictureProgramVector>,
@@ -284,6 +286,11 @@ impl VectorFile {
             )
             .chain(
                 self.elevator_pad_program
+                    .iter()
+                    .map(|v| (v.id.as_str(), v.entries.as_slice())),
+            )
+            .chain(
+                self.station_effect_turn
                     .iter()
                     .map(|v| (v.id.as_str(), v.entries.as_slice())),
             )
@@ -882,7 +889,7 @@ fn door(row: &DoorRow, before: &PhaseRow) -> CeresDoor {
 
 fn after(
     door: CeresDoor,
-    sound: Option<actors::door::OpeningSound>,
+    sounds: &[EffectOffer],
     shake: Option<ShakeStart>,
     program: &actors::door::DoorProgram,
 ) -> After {
@@ -890,6 +897,15 @@ fn after(
         .presentation(program)
         .expect("an admitted door presentation");
     let (phase, step) = phase_row(show.phase);
+    if let [offer] = sounds {
+        let result = support::effects::resolve(*offer, CueId::Door);
+        assert_eq!(
+            (result.queue, result.allowance.cues()),
+            (SoundGroup::Contact, 6)
+        );
+    } else {
+        assert!(sounds.is_empty(), "unexpected additional Door offers");
+    }
     After {
         phase,
         step,
@@ -897,7 +913,7 @@ fn after(
         figure: door.figure(program),
         shown: (show.visibility == Visibility::Shown).into(),
         solid: (show.solidity == Solidity::Solid).into(),
-        sound: sound.is_some().into(),
+        sound: (!sounds.is_empty()).into(),
         shake: shake.map(shake_row),
         movement_contact: None,
         power_contact: None,
@@ -931,7 +947,7 @@ fn placed(vector: &Vector) -> After {
     After {
         colours: Some(colours_name(placement.colours.colours)),
         over: Some(placement.colours.over),
-        ..after(placement.door, None, None, program)
+        ..after(placement.door, &[], None, program)
     }
 }
 
@@ -949,7 +965,7 @@ fn run(vector: &Vector) -> After {
     let answer = door(door_row(vector), before)
         .run(&inputs, &rules(&vector.rules), program)
         .unwrap();
-    after(answer.door, answer.sound, answer.shake, program)
+    after(answer.door, &answer.sounds, answer.shake, program)
 }
 
 fn check_door(vector: &Vector, expected: &After) -> Option<String> {
@@ -1740,14 +1756,14 @@ fn flight_after(run: &RidleyRun, vector: &Vector, content: &RidleyContent) -> Ri
         moving: Some(ridley.phase.moving()),
         roaring: Some(ridley.roaring(content)),
         music: Some(run.music.as_ref() == Some(&BODY_FADES_IN_MUSIC)),
-        roar: Some(run.roar.is_some()),
+        roar: Some(run.sounds.contains(&EffectOffer::usual(CueId::RidleyRoar))),
         held: ridley.baby.position.map(point_row),
         bound: run.bound.map(bound_name),
         shake: run.shake.map(flight_shake_row),
         whip: vector
             .flight_tail_after
             .as_ref()
-            .map(|_| run.swish.is_some()),
+            .map(|_| run.sounds.contains(&EffectOffer::usual(CueId::TailSwish))),
         hit: run.hit.map(|hit| HitRow {
             worth: if retreat {
                 Some(actors::bosses::ridley::tail::TAIL_DAMAGE)
@@ -1828,7 +1844,7 @@ fn ridley_run(vector: &Vector) -> RidleyAfter {
         return flight_after(&run, vector, &content);
     }
     let part_3 = RidleyAfter {
-        cry: Some(run.cry.is_some()),
+        cry: Some(run.baby_cry == Some(EffectOffer::usual(CueId::CeresBabyCry))),
         colours: run.colours.map(RidleyColoursRow::Baby),
         ..ridley_after(run.ridley, &content)
     };
@@ -1841,7 +1857,7 @@ fn ridley_run(vector: &Vector) -> RidleyAfter {
         moving: Some(phase.moving()),
         roaring: Some(run.ridley.roaring(&content)),
         music: Some(run.music.as_ref() == Some(&BODY_FADES_IN_MUSIC)),
-        roar: Some(run.roar.is_some()),
+        roar: Some(run.sounds.contains(&EffectOffer::usual(CueId::RidleyRoar))),
         eye_colours: run
             .eye_colours
             .map(|EyeColours([colour, ..])| colour.bits()),
@@ -1927,15 +1943,19 @@ enum LagRow {
     Passed(PassedRow),
 }
 
+fn swing_pace(pace: u8) -> SwingPace {
+    match pace {
+        1 => SwingPace::Slow,
+        2 => SwingPace::Quick,
+        8 => SwingPace::Whip,
+        pace => panic!("unknown swing pace {pace}"),
+    }
+}
+
 impl FlightTailRow {
     fn shape(&self) -> FlightTail {
         FlightTail {
-            pace: match self.pace {
-                1 => SwingPace::Slow,
-                2 => SwingPace::Quick,
-                8 => SwingPace::Whip,
-                pace => panic!("unknown swing pace {pace}"),
-            },
+            pace: swing_pace(self.pace),
             mark: self
                 .mark
                 .map(|mark| TailMark::new(TailAngle(mark)).expect("mark in aim arc")),
@@ -2359,10 +2379,11 @@ fn effects_row(
             Stage::Escape => StageName::Escape,
             Stage::Getaway => StageName::Getaway,
         }),
-        sound: effects.sound.map(|GetawaySound| {
+        sound: effects.sound.map(|offer| {
+            let result = support::effects::resolve(offer, CueId::RidleyGetaway);
             assert_eq!(
-                (GetawaySound::EFFECTS_CHANNEL, GetawaySound::QUEUE_LIMIT),
-                (2, 6)
+                (result.queue, result.allowance.cues()),
+                (SoundGroup::Ambient, 6)
             );
             GetawaySoundRow::Getaway
         }),
@@ -2469,7 +2490,8 @@ fn check_getaway(vector: &Vector, expected: &GetawayRow) -> Option<String> {
     let RidleyPhase::Getaway(state) = run.ridley.phase else {
         panic!("{}: lost the flyby state", vector.id)
     };
-    assert_eq!((run.hit, run.shake, run.cry), (None, None, None));
+    assert_eq!(run.sounds, []);
+    assert_eq!((run.hit, run.shake), (None, None));
     assert!(!run.ridley.phase.tangible());
     let drawing = run.ridley.drawing(&content);
     assert_eq!(
@@ -2612,9 +2634,10 @@ fn retreat_hands_off_to_the_flyby_on_the_next_run() {
             ..saved
         }
     );
+    assert_eq!(fake.sounds, []);
     assert_eq!(
-        (fake.hit, fake.swish, fake.tail_places, fake.backdrop),
-        (None, None, None, None)
+        (fake.hit, fake.tail_places, fake.backdrop),
+        (None, None, None)
     );
 
     let coast = vectors
@@ -2649,12 +2672,11 @@ fn retreat_hands_off_to_the_flyby_on_the_next_run() {
         run.ridley.picture_order().baby,
         actors::bosses::ridley::fight::picture::BabyPicture::Separate
     );
-    assert_eq!(
-        (run.hit, run.swish, run.tail_places, run.backdrop),
-        (None, None, None, None)
-    );
+    assert_eq!(run.sounds, []);
+    assert_eq!((run.hit, run.tail_places, run.backdrop), (None, None, None));
     let effects = run.getaway.unwrap();
-    assert_eq!(effects.sound, Some(GetawaySound));
+    let getaway = EffectOffer::usual(CueId::RidleyGetaway);
+    assert_eq!(effects.sound, Some(getaway));
     assert!(matches!(effects.view, GetawayView::Flyby { .. }));
     let inputs = Inputs {
         stage: effects.stage.unwrap(),
@@ -4135,6 +4157,19 @@ fn the_door_program_carries_and_restores_its_presentations() {
         );
         vector.source.check(|| vector.check());
     }
+}
+
+#[test]
+fn restored_station_turns_offer_effects_in_order() {
+    let vectors = vector_file().station_effect_turn;
+    assert_eq!(vectors.len(), 3);
+    let content = ridley_content(&stand_in_content());
+    let doors = door_fixture::reference();
+    vector_file::check_cases(
+        vectors
+            .iter()
+            .map(|vector| vector.source.check(|| vector.check(&content, &doors))),
+    );
 }
 
 #[test]

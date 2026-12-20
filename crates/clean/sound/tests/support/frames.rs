@@ -7,7 +7,7 @@ fn progress_named(name: &str) -> SenderProgress {
             assert_eq!(name, "AwaitClear");
             SenderProgress::AwaitClear
         }
-        Some(("AwaitCue", cue)) => SenderProgress::AwaitCue(named(cue)),
+        Some(("AwaitCue", cue)) => SenderProgress::AwaitCue(named_cue(cue)),
         Some(("ClearDelay", value)) => SenderProgress::ClearDelay(turns(value)),
         Some((kind, value)) => {
             assert_eq!(kind, "ResetDelay");
@@ -50,8 +50,8 @@ fn every_cue_clip() -> BTreeMap<CueId, EffectClip> {
     };
     [
         CueId::Footstep,
-        CueId::Spin,
-        CueId::EndSpin,
+        CueId::PlainSpin,
+        CueId::SpinEnded,
         CueId::Land,
         CueId::Beam,
         CueId::SamusSilence,
@@ -73,11 +73,11 @@ fn frame_state(row: &FrameRow, mix: &MixFixture) -> (State, Vec<TrackContent>) {
     let (song, tracks) = frame_song(row, mix);
     let group = row.group;
     let mut state = fresh_state(song);
-    state.senders[group] = SenderState {
+    state.sender.senders[group] = SenderState {
         queue: queue_named(&row.queue),
         progress: progress_named(&row.progress),
     };
-    state.request_lines[group] = request_named(&row.request);
+    state.sender.request_lines[group] = request_named(&row.request);
     let audio = &mut state.groups[group];
     audio.staged = request_named(&row.staged);
     audio.handled = request_named(&row.handled);
@@ -90,17 +90,17 @@ fn frame_state(row: &FrameRow, mix: &MixFixture) -> (State, Vec<TrackContent>) {
 }
 fn check_frame_cut(expect: &FrameCut, state: &State, group: SoundGroup, label: &str) {
     assert_eq!(
-        state.senders[group].progress,
+        state.sender.senders[group].progress,
         progress_named(&expect.progress),
         "{label} progress"
     );
     assert_eq!(
-        state.senders[group].queue,
+        state.sender.senders[group].queue,
         queue_named(&expect.queue),
         "{label} queue"
     );
     assert_eq!(
-        state.request_lines[group],
+        state.sender.request_lines[group],
         request_named(&expect.request),
         "{label} request"
     );
@@ -125,17 +125,20 @@ fn check_frame_cut(expect: &FrameCut, state: &State, group: SoundGroup, label: &
 pub fn frame_vector(row: &FrameRow, mix: &MixFixture) {
     let group = row.group;
     let (mut state, tracks) = frame_state(row, mix);
-    let content = content(every_cue_clip(), tracks);
+    let mut content = content(every_cue_clip(), tracks);
+    let mut rows = Vec::<EffectBankRow>::from(content.effect_bank);
+    for row in &mut rows {
+        if row.occasion == EffectOccasion::Usual {
+            row.allowance = 3;
+        }
+    }
+    content.effect_bank = EffectBank::new(rows).unwrap();
     assert_eq!(row.frames.len(), row.expect.len());
     for (number, (step, expect)) in row.frames.iter().zip(&row.expect).enumerate() {
         let offers: Vec<_> = step
             .offers
             .iter()
-            .map(|&cue| Offer {
-                cue,
-                allowance: QueueAllowance::Three,
-                permission: OfferPermission::Enabled,
-            })
+            .map(|&cue| EffectWork::Offer(EffectOffer::usual(cue)))
             .collect();
         play(&mut state, &content, &offers, frame_cadence(step));
         let label = format!("{} frame {}", row.id, number.saturating_add(1));

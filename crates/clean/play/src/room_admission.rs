@@ -1,4 +1,6 @@
+use player::State;
 use rooms::doors::{Activity, Report};
+use sound::EffectOffer;
 use types::Position;
 
 use crate::population::ContactGeometry;
@@ -54,9 +56,31 @@ impl RoomPlayerAdmission {
     }
 
     fn player<P>(self, ordinary: impl FnOnce() -> P) -> ScheduledTurn<P> {
-        match (self.lock, self.pad) {
-            (RoomLock::Open, PadHold::Released) => ScheduledTurn::Admitted(ordinary()),
-            (RoomLock::Locked, _) | (_, PadHold::Holding) => ScheduledTurn::Held,
+        if self.holds_player() {
+            ScheduledTurn::Held
+        } else {
+            ScheduledTurn::Admitted(ordinary())
+        }
+    }
+
+    const fn holds_player(self) -> bool {
+        matches!(self.lock, RoomLock::Locked) || matches!(self.pad, PadHold::Holding)
+    }
+
+    /// Keeps the starting action on the admitted preparation of locked work.
+    pub const fn prepare_held(self, player: &mut State) {
+        if matches!(self.lock, RoomLock::Locked) {
+            player.appearance.prepare_action(player.figure.pose.action);
+        }
+    }
+
+    /// Supplies the held player's sound when ordinary Play reaches normal drawing.
+    #[must_use]
+    pub const fn held_drawing(self, player: &State) -> Option<EffectOffer> {
+        if self.holds_player() {
+            player.drawing_sound()
+        } else {
+            None
         }
     }
 

@@ -1190,8 +1190,16 @@ fn intro_outcome(
         .unwrap_or(0);
     let sounds = events
         .iter()
-        .filter(|e| matches!(e, Event::FireSound(_) | Event::ImpactSound(_)))
-        .map(|e| format!("{e:?}"))
+        .filter_map(|event| match event {
+            Event::FireSound { slot, .. } => Some(format!("FireSound({slot:?})")),
+            Event::ImpactSound { slot, .. } => Some(format!("ImpactSound({slot:?})")),
+            Event::Protection(_)
+            | Event::PendingAimConsumed
+            | Event::Trail { .. }
+            | Event::MissileDebit
+            | Event::ClearSelection
+            | Event::PuffRequest { .. } => None,
+        })
         .collect::<Vec<_>>();
     let exhaust = events
         .iter()
@@ -1464,14 +1472,20 @@ fn state_value(s: &State) -> StateRecord {
 }
 fn event_value(e: &Event) -> EventRecord {
     match e {
-        Event::FireSound(s) => EventRecord::FireSound {
-            slot: slot_number(*s),
-        },
+        Event::FireSound { slot, offer } => {
+            assert_eq!(*offer, EffectOffer::usual(CueId::Beam));
+            EventRecord::FireSound {
+                slot: slot_number(*slot),
+            }
+        }
         Event::Protection(n) => EventRecord::Protection { updates: n.0 },
         Event::PendingAimConsumed => EventRecord::PendingAimConsumed,
-        Event::ImpactSound(s) => EventRecord::ImpactSound {
-            slot: slot_number(*s),
-        },
+        Event::ImpactSound { slot, offer } => {
+            assert_eq!(*offer, EffectOffer::usual(CueId::BeamImpact));
+            EventRecord::ImpactSound {
+                slot: slot_number(*slot),
+            }
+        }
         Event::Trail {
             slot,
             position,
@@ -1618,7 +1632,10 @@ fn refused_beam_contact_leaves_the_whole_turn_available_for_retry() {
     assert_eq!(
         events,
         [
-            Event::FireSound(ShotSlot::Slot0),
+            Event::FireSound {
+                slot: ShotSlot::Slot0,
+                offer: EffectOffer::usual(CueId::Beam),
+            },
             Event::Protection(PROTECTION),
             Event::PendingAimConsumed
         ]
@@ -1799,6 +1816,7 @@ fn spawning(r: &SpawnBefore) -> Result<SpawnAfter, String> {
         ..SpawnAfter::default()
     };
     let Some((s, b)) = spawned.and_then(|s| Some((s, state.slots[s].body()?))) else {
+        assert!(events.is_empty(), "a refused beam spawn emits no events");
         return Ok(out);
     };
     let protection = events
@@ -1821,7 +1839,10 @@ fn spawning(r: &SpawnBefore) -> Result<SpawnAfter, String> {
         remaining: Some(b.remaining_hold.0),
         next: Some(b.next_frame.index()),
         radius: Some(pair(b.radius).map(|v| v.0)),
-        fire_sound: Some(events.contains(&Event::FireSound(s))),
+        fire_sound: Some(events.contains(&Event::FireSound {
+            slot: s,
+            offer: EffectOffer::usual(CueId::Beam),
+        })),
         invincibility: Some(protection),
         ..out
     })
@@ -1960,7 +1981,10 @@ fn bursting(r: &BodyRecord) -> Result<BodyAfter, String> {
         &mut events,
     );
     Ok(BodyAfter {
-        impact_sound: Some(events.contains(&Event::ImpactSound(ShotSlot::Slot0))),
+        impact_sound: Some(events.contains(&Event::ImpactSound {
+            slot: ShotSlot::Slot0,
+            offer: EffectOffer::usual(CueId::BeamImpact),
+        })),
         ..body_after(shot.body().ok_or("burst lost body")?, &shot)
     })
 }
@@ -1985,7 +2009,10 @@ fn diagonal(r: &DiagonalBefore, rules: Rules) -> Result<BodyAfter, String> {
     turn.0.move_beam(&mut shot, ShotSlot::Slot0).unwrap();
     let events = turn.0.events;
     Ok(BodyAfter {
-        impact_sound: Some(events.contains(&Event::ImpactSound(ShotSlot::Slot0))),
+        impact_sound: Some(events.contains(&Event::ImpactSound {
+            slot: ShotSlot::Slot0,
+            offer: EffectOffer::usual(CueId::BeamImpact),
+        })),
         vertical_checked: Some(world.visits.iter().any(|(c, _)| c.axis == Axis::Vertical)),
         ..body_after(shot.body().ok_or("diagonal lost body")?, &shot)
     })
@@ -2112,7 +2139,7 @@ fn mode_observation(r: &SpacingBefore, rules: Rules) -> Result<ModeAfter, String
     Ok(ModeAfter {
         cooldown: Some(s.cooldown.0),
         shots_updated: Some(s.slots[ShotSlot::Slot0] != before),
-        shoot: Some(events.iter().any(|e| matches!(e, Event::FireSound(_)))),
+        shoot: Some(events.iter().any(|e| matches!(e, Event::FireSound { .. }))),
     })
 }
 fn spacing(r: &SpacingBefore, rules: Rules) -> Result<SpacingAfter, String> {
@@ -2385,6 +2412,62 @@ fn intro_fight_lock_shots_only_hit_and_hide() -> Result<(), String> {
     Ok(())
 }
 #[test]
+fn power_beam_and_cinematic_missile_offers_at_release_and_impact() {
+    let input = intro_input(
+        &IntroInputRecord {
+            held: Some(true),
+            fresh: Some(true),
+            ..IntroInputRecord::default()
+        },
+        UpdateMode::CannonAndShots,
+    );
+    let content = arsenal(invented_content(radius(TEST_RADIUS)));
+    let mut beam = empty_state();
+    let mut beam_world = ScriptedWorld::new(vec![vec![true]]);
+    let beam_events = BeamTurn::new(&input, &content.beam, Rules::REFERENCE, &mut beam_world)
+        .update(&mut beam)
+        .unwrap();
+    assert!(matches!(
+        beam.slots[ShotSlot::Slot0],
+        ShotState::Impact { .. }
+    ));
+    assert_eq!(
+        beam_events,
+        [
+            Event::FireSound {
+                slot: ShotSlot::Slot0,
+                offer: EffectOffer::usual(CueId::Beam),
+            },
+            Event::Protection(PROTECTION),
+            Event::ImpactSound {
+                slot: ShotSlot::Slot0,
+                offer: EffectOffer::usual(CueId::BeamImpact),
+            },
+        ],
+    );
+
+    let mut missile = empty_state();
+    let mut missile_world = ScriptedWorld::new(Vec::new());
+    missile_world.point_response = ContactResponse::Blocks;
+    let supply = MissileSupply {
+        release: MissileRelease::Allowed,
+        selection: MissileSelection::Selected,
+        ammo: MISSILE_AMMO,
+    };
+    let result = IntroFightTurn::new(&input, &content, Rules::REFERENCE, &mut missile_world)
+        .update(&mut missile, supply)
+        .unwrap();
+    assert!(matches!(
+        missile.slots[ShotSlot::Slot0],
+        ShotState::Impact { .. }
+    ));
+    assert_eq!(
+        result.events,
+        [Event::MissileDebit, Event::Protection(MISSILE_PROTECTION)]
+    );
+}
+
+#[test]
 fn fresh_muzzle_impact_outside_view() -> Result<(), String> {
     const FAR_CAMERA: [u16; 2] = [500, 500];
     const TEST_CENTRE: [u16; 2] = [100, 200];
@@ -2413,9 +2496,15 @@ fn fresh_muzzle_impact_outside_view() -> Result<(), String> {
     assert_eq!(
         events,
         vec![
-            Event::FireSound(ShotSlot::Slot0),
+            Event::FireSound {
+                slot: ShotSlot::Slot0,
+                offer: EffectOffer::usual(CueId::Beam),
+            },
             Event::Protection(PROTECTION),
-            Event::ImpactSound(ShotSlot::Slot0)
+            Event::ImpactSound {
+                slot: ShotSlot::Slot0,
+                offer: EffectOffer::usual(CueId::BeamImpact),
+            }
         ]
     );
     let contact = Contact {

@@ -1,5 +1,14 @@
+use sound::{CueId, EffectOccasion, EffectOffer};
+use types::program;
+
 use crate::appearance::body::{BodyContent, BodyDraw, BodyDrawing, MissingLook};
+use crate::appearance::clip::{Branch, Clip, Control};
 use crate::appearance::flicker::OrdinaryBodyDraw;
+use crate::appearance::inputs::{AppearanceContent, Figure};
+use crate::appearance::progress::ClipProgress;
+use crate::appearance::sounds::spin_cue;
+use crate::equipment::Spin;
+use crate::pose::{Action, Sprite};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PassageDrawing {
@@ -24,5 +33,73 @@ impl PassageDrawing {
             },
             held: pieces,
         })
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PassageSpinOpportunity {
+    Held,
+    Restart,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
+pub enum PassageSpinRefusal {
+    UnavailableWallJumpSections,
+}
+
+pub fn passage_spin_restart(
+    opportunity: PassageSpinOpportunity,
+    figure: Figure,
+    progress: ClipProgress,
+    content: &impl AppearanceContent,
+) -> Result<Option<EffectOffer>, PassageSpinRefusal> {
+    if opportunity == PassageSpinOpportunity::Held {
+        return Ok(None);
+    }
+    let cue = match (figure.pose.action, figure.sprite) {
+        (Action::Spinning, Sprite::SpaceJump) => CueId::SpaceJump,
+        (Action::Spinning, Sprite::ScrewAttack) => CueId::ScrewAttack,
+        (Action::Spinning, Sprite::Plain | Sprite::OtherSuit) => CueId::PlainSpin,
+        (Action::WallJumping, _) => spin_cue(wall_jump_spin(content.clip(&figure), progress)?),
+        _ => return Ok(None),
+    };
+    Ok(Some(EffectOffer::new(
+        cue,
+        EffectOccasion::PassageSpinRestart,
+    )))
+}
+
+fn wall_jump_spin(clip: Option<&Clip>, progress: ClipProgress) -> Result<Spin, PassageSpinRefusal> {
+    let refusal = PassageSpinRefusal::UnavailableWallJumpSections;
+    let clip = clip.ok_or(refusal)?;
+    let branch = wall_jump_sections(clip).ok_or(refusal)?;
+    let step = progress.step();
+    let spin = if step < branch.space_jump {
+        Spin::Plain
+    } else if step < branch.screw_attack {
+        Spin::SpaceJump
+    } else {
+        Spin::ScrewAttack
+    };
+    Ok(spin)
+}
+
+fn wall_jump_sections(clip: &Clip) -> Option<Branch> {
+    let mut branches = clip.program().0.iter().filter_map(|row| {
+        if let program::Step::Family(Control::Branch(branch)) = row {
+            Some(*branch)
+        } else {
+            None
+        }
+    });
+    let branch = branches.next()?;
+    if branch.spin < branch.space_jump
+        && branch.space_jump < branch.screw_attack
+        && branch.shown_in(clip)
+        && branches.all(|other| other == branch)
+    {
+        Some(branch)
+    } else {
+        None
     }
 }

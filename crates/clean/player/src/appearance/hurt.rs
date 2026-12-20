@@ -1,9 +1,10 @@
 use render::RowColours;
+use sound::{CueId, EffectOccasion, EffectOffer};
 use types::WholeEnergy;
 
 use crate::appearance::colours::{HurtCount, PulseObservations, Reading, Unrecognized};
 use crate::appearance::inputs::{Activity, GrappleActivity, Inputs, MoveEvent, PulseColours};
-use crate::appearance::sounds::{Sound, spin_sound};
+use crate::appearance::sounds::spin_cue;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum PulseTint {
@@ -24,7 +25,7 @@ const HURT_SOUND_COUNT: u8 = 2;
 
 const SPIN_AGAIN_COUNT: u8 = 40;
 
-pub type Pulse = (HurtCount, Option<RowColours>, Option<Sound>);
+pub type Pulse = (HurtCount, Option<RowColours>, Option<EffectOffer>);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Pulsed;
@@ -58,7 +59,11 @@ pub fn pulse(
     };
     let next = count.next();
     let sound = if count.frames() == HURT_SOUND_COUNT {
-        if cinematic { None } else { Some(Sound::Hurt) }
+        if cinematic {
+            None
+        } else {
+            Some(EffectOffer::usual(CueId::Hurt))
+        }
     } else {
         spin_again(next, observed.grapple, inputs)?
     };
@@ -84,14 +89,17 @@ fn spin_again(
     reached: HurtCount,
     grapple: Reading<GrappleActivity>,
     inputs: &Inputs,
-) -> Result<Option<Sound>, Unrecognized> {
+) -> Result<Option<EffectOffer>, Unrecognized> {
     if reached.frames() != SPIN_AGAIN_COUNT {
         return Ok(None);
     }
     let again =
         grapple.read()? == GrappleActivity::Dormant && inputs.figure_after.pose.action.spins();
     Ok(if again {
-        Some(spin_sound(inputs.items.spin()))
+        Some(EffectOffer::new(
+            spin_cue(inputs.items.spin()),
+            EffectOccasion::HurtSpinRestart,
+        ))
     } else {
         None
     })

@@ -20,7 +20,7 @@ mod touchdown;
 mod travel;
 mod vertical;
 
-pub use types::{QueueAllowance, SoundIdentity, SoundLibrary, SoundRequest, VerticalSpeed};
+pub use types::VerticalSpeed;
 
 pub use travel::{Direction, DirectionalTravels, TravelDistance, TravelKind, TravelledDistances};
 

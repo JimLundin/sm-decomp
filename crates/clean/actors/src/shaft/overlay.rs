@@ -1,6 +1,7 @@
 use core::num::Wrapping;
 
 use serde::{Deserialize, Serialize};
+use sound::{CueId, EffectOffer};
 use types::program::clip::{self, Clip};
 use types::program::{At, Cursor, Frames, Program, Step, StepIndex};
 use types::{Pair, Px, bounded_end_steps, bounded_quantity};
@@ -12,7 +13,6 @@ use crate::shaft::lights::{Lights, LightsInputs};
 use crate::shaft::look::FigureId;
 
 const SMOKE_LIMIT: u16 = 16_384;
-const EXPLOSION_QUEUE_LIMIT: u8 = 6;
 
 const RUMBLE_LENGTH: u16 = 48;
 const TURNS_BETWEEN_BURSTS: u16 = 4;
@@ -164,7 +164,7 @@ pub enum RumbleParticle {
 pub struct RumbleBurst {
     pub particle: RumbleParticle,
     pub centre: Pair<Px>,
-    pub sound_limit: u8,
+    pub sound: EffectOffer,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -263,7 +263,7 @@ fn burst(anchor: Pair<Px>, point: BurstPoint, random: u16) -> RumbleBurst {
             x: anchor.x + Wrapping(x.cast_unsigned()),
             y: anchor.y + Wrapping(y.cast_unsigned()),
         },
-        sound_limit: EXPLOSION_QUEUE_LIMIT,
+        sound: EffectOffer::usual(CueId::ShaftExplosion),
     }
 }
 

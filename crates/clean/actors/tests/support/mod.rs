@@ -1,3 +1,4 @@
+pub mod effects;
 pub mod elevator_pad_program;
 pub mod fade;
 pub mod figure_vectors;
@@ -8,5 +9,6 @@ pub mod ridley_picture_program;
 pub mod shaft;
 pub mod shaft_overlay_program;
 pub mod source;
+pub mod station_effect_turn;
 pub mod steam_program;
 pub mod warning;

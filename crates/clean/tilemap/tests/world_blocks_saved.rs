@@ -6,12 +6,12 @@ use std::fmt::Debug;
 use enum_map::enum_map;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
+use sound::{CueId, EffectOccasion, EffectOffer};
 use tilemap::{
     Answer, Becomes, Blocks, Direction, DoorExit, DoorLeads, Family, Frame, Meeting, OtherParts,
     OwnStep, PLACE_COUNT, PackedSlope, PatternCell, PatternLine, Place, PlaceNumber, Places,
     Reaction, Report, Request, RoomCells, RoomContent, Rules, Run, Running, SCREEN_COUNT,
-    ScreenChange, Screens, ScreensSize, Script, ScrollReaction, SoundRequest, State, SurfaceDepth,
-    Touched, View,
+    ScreenChange, Screens, ScreensSize, Script, ScrollReaction, State, SurfaceDepth, Touched, View,
 };
 use types::program::{At, Cursor, Frames, Program, Step, StepIndex, Times};
 use types::room_cell::{
@@ -145,10 +145,10 @@ fn reaction() -> Reaction {
         }]),
         hold: frames(u16::MAX),
     };
-    let sound = Step::Signal(SoundRequest {
-        sound: "crumble".into(),
-        queue_limit: 6,
-    });
+    let sound = Step::Signal(EffectOffer::new(
+        CueId::BlockCrumbles,
+        EffectOccasion::BombBlock,
+    ));
     Reaction {
         family: Family::Bomb,
         whole_look: Picture::new(0x052),
@@ -457,4 +457,70 @@ fn the_screens_load_only_as_50() {
     assert!(!loads::<Screens>(&saved_screens(SCREEN_COUNT + 1)));
     let no_room = saved_screens(SCREEN_COUNT).replace("across = 1", "across = 0");
     assert!(!loads::<Screens>(&no_room), "a room of no screens");
+}
+
+#[test]
+fn block_programs_keep_the_authored_cue_and_occasion_in_place_order() {
+    let crumble = EffectOffer::usual(CueId::BlockCrumbles);
+    let speed = EffectOffer::usual(CueId::BlockBreaksOnContact);
+    let super_missile = EffectOffer::new(CueId::BlockCrumbles, EffectOccasion::SuperMissileBlock);
+    let bomb_contact = EffectOffer::new(CueId::BlockBreaksOnContact, EffectOccasion::BombBlock);
+    let bomb_break = EffectOffer::new(CueId::BlockCrumbles, EffectOccasion::BombBlock);
+    let rows: [(Family, &[EffectOffer]); 4] = [
+        (Family::Crumble, &[crumble]),
+        (Family::Speed, &[speed]),
+        (Family::SuperMissile, &[super_missile]),
+        (Family::Bomb, &[bomb_contact, bomb_break]),
+    ];
+    let mut state = State {
+        cells: room_cells(),
+        places: Places::default(),
+        screens: screens(),
+    };
+    let mut reactions = BTreeMap::new();
+    for (place, (family, offers)) in rows.into_iter().enumerate() {
+        let name = ReactionName(format!("place-{place}"));
+        reactions.insert(
+            name.clone(),
+            Reaction {
+                family,
+                whole_look: None,
+                first_wait: Frames::ONE,
+                scripts: enum_map! {
+                    Script::Broken => Program(offers.iter().copied().map(Step::Signal).collect()),
+                    Script::Revealed | Script::Touched => Program(Vec::new()),
+                },
+            },
+        );
+        state.places.0[place] = Place::Running(Running {
+            reaction: name,
+            script: Script::Broken,
+            grows_back_as: None,
+            cell: Cell { x: 0, y: 0 },
+            cursor: Cursor {
+                at: At::Before(StepIndex(0)),
+                hold: Frames::ONE,
+                counter: None,
+            },
+        });
+    }
+    let frame = Frame {
+        requests: &[],
+        moving: Set::default(),
+        run: Run::Runs,
+        view: View(Pair { x: 0, y: 0 }),
+        others: &OtherParts {
+            transfers_before: 0,
+            draws: Vec::new(),
+        },
+    };
+    let content = RoomContent {
+        reactions,
+        doors: Vec::new(),
+    };
+    let report = state.step(&Rules::default(), &content, frame).unwrap();
+    assert_eq!(
+        report.sounds,
+        [bomb_contact, bomb_break, super_missile, speed, crumble]
+    );
 }

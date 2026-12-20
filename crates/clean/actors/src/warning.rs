@@ -8,7 +8,7 @@ use crate::population::inputs::GameFrames;
 use crate::warning::state::{
     HeadingHold, WarningArtProgress, WarningPhase, WarningState, WarningTypingProgress,
 };
-use sound::{MusicChange, MusicRequest, MusicTrack};
+use sound::{CueId, EffectOffer, MusicChange, MusicRequest, MusicTrack};
 use types::options::Language;
 use types::program::{self, Cursor, clip};
 
@@ -83,7 +83,7 @@ impl WarningInputs {
 pub struct WarningEffects<'a, T> {
     pub picture: WarningPictureUpdates<'a, T>,
     pub music: Option<MusicRequest>,
-    pub stroke: Option<WarningStroke>,
+    pub stroke: Option<EffectOffer>,
     pub activation: Option<EscapeActivation>,
 }
 
@@ -150,7 +150,7 @@ impl<'a, T> WarningEffects<'a, T> {
         }) = ran.handed.first()
         {
             self.picture.letter = Some(*glyph);
-            self.stroke = *stroke;
+            self.stroke = stroke.map(|WarningStroke| EffectOffer::usual(CueId::WarningStroke));
         }
         match (ran.after, subtitle) {
             (Some(english), Some(subtitle)) => WarningPhase::SubtitleWait { subtitle, english },

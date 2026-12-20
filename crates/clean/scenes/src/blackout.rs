@@ -11,7 +11,7 @@ pub use hud::{
 pub use scene::{
     BlackoutCut, CarriedOwners, DepartureHandoff, PLAY_FRAMES_PER_PASS, PassSprite,
     RANDOM_DRAWS_PER_PASS, Reach, Request, RoomGrant, RoomOpportunity, RoomPass, RoomPassResult,
-    RoomWork, SILENCED_CHANNELS, SoundChannel, Surroundings, advance, offer,
+    RoomWork, Surroundings, advance, offer,
 };
 pub use state::{
     BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, CompletedFrames, Counts,

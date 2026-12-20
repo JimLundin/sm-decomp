@@ -9,12 +9,12 @@ use scenes::blackout::{
     BlackoutCut, BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, CarriedOwners,
     CountdownRuns, Counts, DepartureHandoff, ElevatorEntry, ElevatorReach, FinishedPasses,
     FlightRoute, Health, Mover, OrdinaryHudInputs, PassSprite, PreparedPicture, Reach, Request,
-    RoomName, RoomOpportunity, RoomPass, RoomPassResult, RoomWork, ShaftStage, SoundChannel,
-    StatusBarFrames, StatusBarStock, Surroundings, TimerActivity, TimerCentiseconds, TimerSprite,
-    WaitPasses, WorkPass, advance, offer,
+    RoomName, RoomOpportunity, RoomPass, RoomPassResult, RoomWork, ShaftStage, StatusBarFrames,
+    StatusBarStock, Surroundings, TimerActivity, TimerCentiseconds, TimerSprite, WaitPasses,
+    WorkPass, advance, offer,
 };
 use serde::Deserialize;
-use sound::{MusicAdmission, MusicChange, MusicRequest};
+use sound::{CueId, EffectOccasion, EffectOffer, MusicAdmission, MusicChange, MusicRequest};
 use types::options::Language;
 use types::save_files::ExploredCells;
 use types::supplies::{Ammo, Reserve, ReserveMode, Stock, Supplies};
@@ -381,9 +381,19 @@ const fn request_name(request: &Request) -> Option<&'static str> {
             admission: MusicAdmission::DropAtSeven,
         }) if delay.get() == 8 => "StopMusic",
         Request::Music(_) => "Music",
-        Request::Silence(SoundChannel::One) => "SilenceOne",
-        Request::Silence(SoundChannel::Two) => "SilenceTwo",
-        Request::Silence(SoundChannel::Three) => "SilenceThree",
+        Request::Effect(EffectOffer {
+            cue: CueId::SamusSilence,
+            occasion: EffectOccasion::Usual,
+        }) => "SilenceOne",
+        Request::Effect(EffectOffer {
+            cue: CueId::BackgroundSilence,
+            occasion: EffectOccasion::Usual,
+        }) => "SilenceTwo",
+        Request::Effect(EffectOffer {
+            cue: CueId::ContactSilence,
+            occasion: EffectOccasion::Blackout,
+        }) => "SilenceThree",
+        Request::Effect(_) => "UnexpectedEffect",
         Request::PrepareStationExplosion(_) => "PrepareStationExplosion",
         Request::DispatchExplosion(_) => "DispatchExplosion",
     })
@@ -733,7 +743,7 @@ fn observed_name(request: &Request) -> Option<&'static str> {
         | Request::CaptureEscapeSave(_)
         | Request::FinishSaveWrite
         | Request::Music(_)
-        | Request::Silence(_)
+        | Request::Effect(_)
         | Request::PrepareStationExplosion(_)
         | Request::DispatchExplosion(_)) => request_name(other),
     }

@@ -1,7 +1,7 @@
 use core::num::Wrapping;
 
 use serde::{Deserialize, Serialize};
-use sound::{CueAllowance, CueId, Offer, OfferPermission};
+use sound::{CueId, EffectOccasion, EffectOffer};
 use types::{Hitbox, Pair, Px, Radius};
 
 use crate::population::roster::HerPresence;
@@ -24,11 +24,7 @@ const SHUTTER_FAMILY: slots::Family = slots::Family {
     turns: TurnOrder::Ascending,
 };
 
-const DOOR_CLICK: Offer = Offer {
-    cue: CueId::Door,
-    allowance: CueAllowance::One,
-    permission: OfferPermission::Enabled,
-};
+const DOOR_CLICK: EffectOffer = EffectOffer::new(CueId::Door, EffectOccasion::ShutterOpening);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ShutterState {
@@ -65,7 +61,7 @@ impl Shutter {
         }
     }
 
-    fn turn(self, presence: HerPresence, deferred: &mut Vec<Offer>) -> Self {
+    fn turn(self, presence: HerPresence, deferred: &mut Vec<EffectOffer>) -> Self {
         match (presence, self.state) {
             (HerPresence::InTheRoom, ShutterState::Closed) => {
                 deferred.push(DOOR_CLICK);
@@ -113,7 +109,7 @@ impl ShutterSlots {
         self.occupants().filter_map(Shutter::hitbox)
     }
 
-    pub(crate) fn turn(self, presence: HerPresence, deferred: &mut Vec<Offer>) -> Self {
+    pub(crate) fn turn(self, presence: HerPresence, deferred: &mut Vec<EffectOffer>) -> Self {
         let mut slots = self.slots();
         slots.take_turns(|_, shutter| Turned::alone(Some(shutter.turn(presence, deferred))));
         Self::from(&slots)

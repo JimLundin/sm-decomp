@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::appearance::art::MountedFrame;
+use crate::equipment::Spin;
 use crate::pose::ClipEnd;
 use enum_map::{Enum, EnumMap};
 use types::bounded::Bounded;
@@ -122,6 +123,22 @@ pub struct Branch {
     pub spin: Step,
     pub space_jump: Step,
     pub screw_attack: Step,
+}
+
+impl Branch {
+    pub(crate) const fn start(self, spin: Spin) -> Step {
+        match spin {
+            Spin::Plain => self.spin,
+            Spin::SpaceJump => self.space_jump,
+            Spin::ScrewAttack => self.screw_attack,
+        }
+    }
+
+    pub(crate) fn shown_in(self, clip: &Clip) -> bool {
+        [self.spin, self.space_jump, self.screw_attack]
+            .into_iter()
+            .all(|step| clip.hold(step).is_some())
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]

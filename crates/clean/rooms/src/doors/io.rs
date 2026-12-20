@@ -2,7 +2,7 @@ use camera::{ExposureTurn, ViewPosition};
 use enum_map::Enum;
 use render::level_lines::{BackPreparation, PassagePicture, ShaftDeparture};
 use render::{PALETTE_SLOTS, Palettes};
-use sound::{MusicReply, MusicRequest};
+use sound::{EffectOffer, MusicReply, MusicRequest};
 use types::{DoorwayId, Fixed, Heading, Pair, Position, Px, Set, Side};
 
 use crate::doors::colours::ColourGroup;
@@ -141,11 +141,10 @@ pub enum Activity {
     Timer,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
-pub enum RoomSound {
-    Held,
-    LetThrough,
-    Silence,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PassageSoundPermission {
+    Hold,
+    Release,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -184,7 +183,8 @@ pub struct Report {
     pub load: Option<DoorwayId>,
     pub lines_end: PassageLineEffects,
     pub music: Vec<MusicRequest>,
-    pub room_sounds: Set<RoomSound>,
+    pub sound_offer: Option<EffectOffer>,
+    pub sound_permission: Option<PassageSoundPermission>,
     pub her_sound: Option<HerSound>,
     pub finishing: Finishing,
     pub minimap_on: PassageMiniMap,
@@ -214,7 +214,8 @@ impl Report {
             load: None,
             lines_end: PassageLineEffects::Continue,
             music: Vec::new(),
-            room_sounds: Set::default(),
+            sound_offer: None,
+            sound_permission: None,
             her_sound: None,
             finishing,
             minimap_on: PassageMiniMap::Unchanged,

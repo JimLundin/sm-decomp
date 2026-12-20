@@ -5,6 +5,7 @@ mod program;
 
 use collision::DoorContact;
 use serde::{Deserialize, Serialize};
+use sound::{CueId, EffectOffer};
 use types::program::{self as steps, At, Cursor, Frames};
 use types::{Hitbox, Pair, Px, Side};
 
@@ -54,10 +55,10 @@ pub struct Placement {
     pub colours: DoorColours,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Run {
     pub door: CeresDoor,
-    pub sound: Option<OpeningSound>,
+    pub sounds: Vec<EffectOffer>,
     pub shake: Option<ShakeStart>,
 }
 
@@ -119,13 +120,17 @@ impl CeresDoor {
         let cursor = ran
             .after
             .filter(|&cursor| program.admits(self.variant, cursor))?;
-        let sound = ran.handed.iter().find_map(|event| match event {
-            steps::Event::Signal(sound) => Some(**sound),
-            steps::Event::Show { .. } | steps::Event::Spawn(_) => None,
-        });
+        let sounds = ran
+            .handed
+            .iter()
+            .filter_map(|event| match event {
+                steps::Event::Signal(OpeningSound) => Some(EffectOffer::usual(CueId::Door)),
+                steps::Event::Show { .. } | steps::Event::Spawn(_) => None,
+            })
+            .collect();
         Some(Run {
             door: Self { cursor, ..self },
-            sound,
+            sounds,
             shake: self.kind().shake_layers().and_then(|layers| {
                 inputs.escape_shake(rules).map(|shake| ShakeStart {
                     shake,

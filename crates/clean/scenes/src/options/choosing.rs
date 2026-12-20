@@ -2,16 +2,17 @@ use crate::options::stage::{DissolveCursor, OptionsItem, OptionsStage, WayOut};
 use crate::options::state::OptionsState;
 use types::options::{FileBegins, Language, Settings};
 
-use crate::menu::{MenuAction, MenuSound};
+use crate::menu::MenuAction;
 use crate::options::cursor;
 use crate::options::dissolve;
+use sound::{CueId, EffectOffer};
 use types::Set;
 
 pub fn choose(
     state: &mut OptionsState,
     actions: Set<MenuAction>,
     begins: FileBegins,
-    sounds: &mut Vec<MenuSound>,
+    sounds: &mut Vec<EffectOffer>,
 ) -> OptionsStage {
     let OptionsStage::Choosing(cursor) = state.stage else {
         return state.stage;
@@ -23,7 +24,7 @@ pub fn choose(
     if !actions[MenuAction::Choose] {
         return OptionsStage::Choosing(cursor);
     }
-    sounds.push(MenuSound::Selected);
+    sounds.push(EffectOffer::usual(CueId::MenuSelected));
     match cursor {
         OptionsItem::StartGame => start_game(begins),
         OptionsItem::EnglishText | OptionsItem::JapaneseText => {

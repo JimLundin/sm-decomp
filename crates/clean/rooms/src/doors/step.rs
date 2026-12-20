@@ -1,4 +1,5 @@
 use render::Palettes;
+use sound::{CueId, EffectOffer};
 use types::{Heading, Position, Set, px, set_of};
 
 use crate::doors::ItemVisibility;
@@ -6,8 +7,8 @@ use crate::doors::colours::{ColourGroup, FadeTime, fade, head_for_dark, light_vi
 use crate::doors::contents::{ContentsOpportunity, ContentsProgress};
 use crate::doors::io::{
     Activity, AskedLoad, Exports, Finishing, HerSound, Inputs, PassageLineEffects, PassageMiniMap,
-    PassagePublication, PassageSounds, PassageTimer, PassageWork, Report, RoomSound, Scene,
-    SlideScreen,
+    PassagePublication, PassageSoundPermission, PassageSounds, PassageTimer, PassageWork, Report,
+    Scene, SlideScreen,
 };
 use crate::doors::passage::{
     Arrival, ArrivalMusic, ArrivalPlacement, Door, Doors, LAST_ARRIVING, LAST_BEFORE_THE_SLIDE,
@@ -257,7 +258,8 @@ fn leave(palettes: &mut Palettes, report: &mut Report, door: Door, inputs: &Inpu
         &inputs.groups,
         kept_lit(door, inputs.timer_running),
     );
-    report.room_sounds = set_of([RoomSound::Silence, RoomSound::Held]);
+    report.sound_offer = Some(EffectOffer::usual(CueId::BackgroundSilence));
+    report.sound_permission = Some(PassageSoundPermission::Hold);
     report.her_sound = Some(HerSound::AtTheDoor);
     report.minimap_on = PassageMiniMap::TurnOn;
     Phase::Quieting {
@@ -314,7 +316,7 @@ fn brighten(t: FadeTime, palettes: &mut Palettes, report: &mut Report, steps: u8
     fade(palettes, t, steps);
     let next = t.next(steps);
     if next.is_none() {
-        report.room_sounds = set_of([RoomSound::LetThrough]);
+        report.sound_permission = Some(PassageSoundPermission::Release);
         report.her_sound = Some(HerSound::SpinAgain);
     }
     next.map(Phase::Brightening)

@@ -1,8 +1,26 @@
 use player::health::{
-    EnergyAmount, HealthRules, Impact, PlayedFrame, ProtectionFrames, State, Warning, WarningSound,
+    EnergyAmount, HealthRules, Impact, PlayedFrame, ProtectionFrames, State, Warning,
 };
 use serde::Deserialize;
+use sound::{CueId, EffectOffer};
 use types::WholeEnergy;
+
+#[derive(Clone, Copy, Deserialize)]
+enum WarningSound {
+    None,
+    Start,
+    Stop,
+}
+
+impl WarningSound {
+    const fn offer(self) -> Option<EffectOffer> {
+        match self {
+            Self::None => None,
+            Self::Start => Some(EffectOffer::usual(CueId::LowEnergyWarning)),
+            Self::Stop => Some(EffectOffer::usual(CueId::ContactSilence)),
+        }
+    }
+}
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -164,7 +182,11 @@ fn verify_frame(vector: &Vector, start: State) -> Result<State, Box<dyn std::err
     assert_eq!(vector.play(restored_start), played, "{id} restored frame");
     let expected = State::from(vector.after.ok_or("admitted vector lacks after")?);
     assert_eq!(played.state, expected, "{id} after");
-    assert_eq!(Some(played.warning_sound), vector.sound, "{id} sound");
+    assert_eq!(
+        Some(played.warning_sound),
+        vector.sound.map(WarningSound::offer),
+        "{id} sound"
+    );
     if let Some(drawn) = vector.protection_drawn {
         assert_eq!(played.protection_drawn, drawn, "{id} protection drawn");
     }
@@ -177,7 +199,7 @@ fn verify_frame(vector: &Vector, start: State) -> Result<State, Box<dyn std::err
             next.state.pending_loss,
             next.warning_sound
         ),
-        (played.state.energy, EnergyAmount::ZERO, WarningSound::None),
+        (played.state.energy, EnergyAmount::ZERO, None),
         "{id} following frame"
     );
     Ok(played.state)
@@ -412,7 +434,7 @@ fn excess_fractional_loss_clears_nonzero_starting_fraction() -> TestResult {
             protection: ProtectionFrames::new(95).ok_or("95 frames is in range")?,
         }
     );
-    assert_eq!(played.warning_sound, WarningSound::Start);
+    assert_eq!(played.warning_sound, WarningSound::Start.offer());
     assert_eq!(played.protection_drawn, ProtectionFrames::HIT_GRANT);
     Ok(())
 }

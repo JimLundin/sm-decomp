@@ -84,6 +84,10 @@ impl Appearance {
         }
     }
 
+    pub const fn prepare_action(&mut self, action: Action) {
+        self.kept_action = action;
+    }
+
     #[must_use]
     pub fn after_item_controls(self, outcome: ItemControlOutcome) -> Self {
         Self {

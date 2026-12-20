@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use sound::{CueId, EffectOffer};
 use types::WholeEnergy;
 use types::bounded::Bounded;
 
@@ -52,13 +53,6 @@ pub enum Warning {
     On,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum WarningSound {
-    None,
-    Start,
-    Stop,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Impact {
     Absent,
@@ -85,12 +79,12 @@ impl ProtectionFrames {
 }
 
 impl Warning {
-    const fn judged(self, whole: WholeEnergy, rules: HealthRules) -> (Self, WarningSound) {
+    const fn judged(self, whole: WholeEnergy, rules: HealthRules) -> (Self, Option<EffectOffer>) {
         let low = whole.get() <= rules.warning_threshold.get();
         match (self, low) {
-            (Self::Off, true) => (Self::On, WarningSound::Start),
-            (Self::On, false) => (Self::Off, WarningSound::Stop),
-            (Self::Off, false) | (Self::On, true) => (self, WarningSound::None),
+            (Self::Off, true) => (Self::On, Some(EffectOffer::usual(CueId::LowEnergyWarning))),
+            (Self::On, false) => (Self::Off, Some(EffectOffer::usual(CueId::ContactSilence))),
+            (Self::Off, false) | (Self::On, true) => (self, None),
         }
     }
 }
@@ -106,7 +100,7 @@ pub struct State {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PlayedFrame {
     pub state: State,
-    pub warning_sound: WarningSound,
+    pub warning_sound: Option<EffectOffer>,
     pub protection_drawn: ProtectionFrames,
 }
 

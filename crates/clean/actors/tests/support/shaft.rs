@@ -299,7 +299,11 @@ impl OverlayVector {
                     RumbleParticle::SmallExplosion => ParticleRow::SmallExplosion,
                 }),
                 centre: turn.burst.map(|burst| coordinates(burst.centre)),
-                sound_limit: turn.burst.map(|burst| burst.sound_limit),
+                sound_limit: turn.burst.map(|burst| {
+                    let result = super::effects::resolve(burst.sound, sound::CueId::ShaftExplosion);
+                    assert_eq!(result.queue, sound::SoundGroup::Ambient);
+                    result.allowance.cues()
+                }),
                 start_rotation: turn.start_rotation.is_some().into(),
                 ..OverlayOutput::default()
             },

@@ -25,8 +25,8 @@ fn clip(spans: Vec<EffectSpan>) -> EffectClip {
             .collect(),
     }
 }
-fn prepared_footstep(root: &Vectors, retained: ReleaseHistory) -> State {
-    let (song, _) = song(&root.progress[0].tracks, &root.fixture_mix);
+fn prepared_footstep(root: &Vectors, retained: ReleaseHistory) -> (State, Vec<TrackContent>) {
+    let (song, tracks) = song(&root.progress[0].tracks, &root.fixture_mix);
     let mut state = fresh_state(song);
     state.groups[GROUP] = GroupState {
         history: retained,
@@ -37,14 +37,15 @@ fn prepared_footstep(root: &Vectors, retained: ReleaseHistory) -> State {
             cue: CueId::Footstep,
         },
     };
-    state.request_lines[GROUP] = Request::Cue(CueId::Footstep);
-    state
+    state.sender.request_lines[GROUP] = Request::Cue(CueId::Footstep);
+    (state, tracks)
 }
 fn stage(state: &mut State, cue: CueId) {
-    state.request_lines[GROUP] = Request::Cue(cue);
+    state.sender.request_lines[GROUP] = Request::Cue(cue);
     state.groups[GROUP].staged = Request::Cue(cue);
 }
 pub fn history_vector(row: &HistoryRow, root: &Vectors) {
+    let (mut state, tracks) = prepared_footstep(root, history(&row.initial_history));
     let content = content(
         BTreeMap::from([
             (
@@ -57,9 +58,8 @@ pub fn history_vector(row: &HistoryRow, root: &Vectors) {
             (CueId::Land, clip(Vec::from([span(&row.one_span)]))),
             (CueId::Door, clip(row.door_spans.iter().map(span).collect())),
         ]),
-        Vec::new(),
+        tracks,
     );
-    let mut state = prepared_footstep(root, history(&row.initial_history));
     assert_eq!(row.steps.len(), row.history.len());
     assert_eq!(row.steps.len(), row.owned.len());
     let expected = row.history.iter().zip(&row.owned);
@@ -68,14 +68,14 @@ pub fn history_vector(row: &HistoryRow, root: &Vectors) {
             Step::AllocatePrior => assert_eq!(i, 0),
             Step::Advance => {}
             Step::PrepareOne => stage(&mut state, CueId::Land),
-            Step::PrepareDoor => {
-                stage(&mut state, CueId::Door);
-                state
-                    .reservations
-                    .insert(effect_voice(row.door_external_voice));
-            }
+            Step::PrepareDoor => stage(&mut state, CueId::Door),
         }
         play(&mut state, &content, &[], ONE_EFFECT_TURN);
+        if matches!(step, Step::PrepareDoor) {
+            state
+                .reservations
+                .insert(effect_voice(row.door_external_voice));
+        }
         let audio = &state.groups[GROUP];
         let label = format!("{} step {i}", row.id);
         assert_eq!(audio.history, history(counts), "{label}");
@@ -83,7 +83,7 @@ pub fn history_vector(row: &HistoryRow, root: &Vectors) {
     }
 }
 pub fn echo_vector(row: &EchoRow, root: &Vectors) {
-    let mut state = prepared_footstep(root, history(&row.release_history));
+    let (mut state, tracks) = prepared_footstep(root, history(&row.release_history));
     state.song.mix.echo_voices = voices(&row.initial_echo);
     state.reservations = effect_voices(&row.external_voices);
     let effects = BTreeMap::from([(
@@ -93,7 +93,7 @@ pub fn echo_vector(row: &EchoRow, root: &Vectors) {
             row.parts,
         ))),
     )]);
-    let effect_content = content(effects.clone(), Vec::new());
+    let effect_content = content(effects.clone(), tracks);
     for turn in 0..row.turns {
         play(&mut state, &effect_content, &[], ONE_EFFECT_TURN);
         assert_eq!(state.song.mix.echo_voices, voices(&row.after_echo));
@@ -127,7 +127,7 @@ fn reselect_echo(reselected: &[u8], state: &mut State, effects: BTreeMap<CueId, 
         track.note = MusicTurns(nz(1));
         track.position = TrackPosition::Root { cursor: 0 };
     }
-    let music_content = content(effects, Vec::from_iter(std::iter::repeat_n(selecting, 2)));
+    let music_content = content(effects, vec![selecting; state.song.tracks.len()]);
     play(state, &music_content, &[], ONE_MUSIC_TURN);
     assert_eq!(state.song.mix.echo_voices, voices(reselected));
     assert_eq!(state.reservations, reservations);
@@ -136,7 +136,8 @@ fn reselect_echo(reselected: &[u8], state: &mut State, effects: BTreeMap<CueId, 
 #[test]
 fn restoring_and_idle_frames_keep_caller_supplied_dormant_history() {
     let root = vectors();
-    let content = content(BTreeMap::new(), Vec::new());
+    let row = &root.effect_echo[0];
+    let effects = BTreeMap::from([(CueId::Footstep, clip(vec![span(&row.span)]))]);
     for count in 0u8..=u8::MAX {
         let retained = release_memory(count);
         for playback in [
@@ -149,14 +150,17 @@ fn restoring_and_idle_frames_keep_caller_supplied_dormant_history() {
                 parts: Vec::from([PartState::Finished]),
             },
         ] {
-            let mut state =
+            let (mut state, tracks) =
                 prepared_footstep(&root, Vec::from([ReleaseMemory::Inactive, retained]));
+            let content = content(effects.clone(), tracks);
+            let song = state.song.clone();
             state.groups[GROUP].playback = playback;
             state.groups[SoundGroup::Action].history = Vec::from([retained]);
             state.groups[SoundGroup::Ambient].history = Vec::from([retained]);
             let groups = state.groups.clone();
             play(&mut state, &content, &[], SERVICE_ONLY);
             assert_eq!(state.groups, groups);
+            assert_eq!(state.song, song);
         }
     }
 }

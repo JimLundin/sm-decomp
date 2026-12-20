@@ -600,7 +600,7 @@ impl DoorProgramVector {
                 (door.variant, door.position)
             );
             door = turn.door;
-            let actual = observe(turn, contact_rules, program);
+            let actual = observe(&turn, contact_rules, program);
             assert_eq!(actual, step.after, "{}: {:?}", self.id, door.cursor);
             states.push(door);
         }
@@ -618,7 +618,7 @@ impl Opportunity {
         if !self.advance.unwrap_or(true) {
             return Run {
                 door: *actors.doors().next().unwrap(),
-                sound: None,
+                sounds: Vec::new(),
                 shake: None,
             };
         }
@@ -645,12 +645,9 @@ impl Opportunity {
     }
 }
 
-fn observe(turn: Run, contact_rules: Option<&Rules>, program: &DoorProgram) -> After {
+fn observe(turn: &Run, contact_rules: Option<&Rules>, program: &DoorProgram) -> After {
     let door = turn.door;
-    let mut actual = after(door, turn.sound, turn.shake, program);
-    if turn.sound.is_some() {
-        assert_eq!(OpeningSound::QUEUE_LIMIT, 6);
-    }
+    let mut actual = after(door, &turn.sounds, turn.shake, program);
     if let Some(rules) = contact_rules {
         actual.movement_contact = door.blocking(rules, program).map(Into::into);
         actual.power_contact = door.shot_contact(rules, program).map(Into::into);

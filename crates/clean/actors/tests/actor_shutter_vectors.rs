@@ -19,7 +19,10 @@ use enum_map::enum_map;
 use render::{ActorOwner, SeenColours};
 use serde::{Deserialize, Serialize};
 use shared_random::RandomNumber;
-use sound::CueQueue;
+use sound::{
+    CueAllowance, CueId, EffectBank, EffectBankRow, EffectDisposition, EffectOccasion, EffectOffer,
+    EffectRefusal, EffectSender, EffectWork, OfferCurrent, SoundGroup,
+};
 use types::{Pair, Px, Side};
 
 mod flag;
@@ -31,6 +34,19 @@ const PLACE: Pair<Px> = Pair {
     y: Wrapping(0x60),
 };
 const SHUTTER: ActorFamily = ActorFamily::Shutter;
+const SHUTTER_OFFER: EffectOffer = EffectOffer::new(CueId::Door, EffectOccasion::ShutterOpening);
+const DOOR_ROW: EffectBankRow = EffectBankRow::new(
+    CueId::Door,
+    SoundGroup::Contact,
+    EffectOccasion::Usual,
+    CueAllowance::Six,
+);
+const SHUTTER_ROW: EffectBankRow = EffectBankRow::new(
+    CueId::Door,
+    SoundGroup::Contact,
+    EffectOccasion::ShutterOpening,
+    CueAllowance::One,
+);
 const STATION_SLOTS: usize = 32;
 const CALM: StationProgress = StationProgress {
     stage: Stage::Calm,
@@ -116,9 +132,9 @@ struct Observed {
     proposed: usize,
 }
 
-struct Room {
+struct Room<'a> {
     actors: SupplementaryActors,
-    queue: CueQueue,
+    sound: EffectSender<'a>,
     before_turn: SupplementaryActors,
     after_turn: SupplementaryActors,
 }
@@ -158,11 +174,11 @@ fn flag(boxes: &[types::Hitbox]) -> RecordedFlag {
     RecordedFlag::from(!boxes.is_empty())
 }
 
-impl Room {
-    fn fixture() -> Self {
+impl<'a> Room<'a> {
+    fn fixture(bank: &'a EffectBank) -> Self {
         Self {
             actors: admit_shutters(1).expect("the fixture admits its Shutter"),
-            queue: CueQueue::default(),
+            sound: EffectSender::new(bank, OfferCurrent::ENABLED),
             before_turn: SupplementaryActors::empty(),
             after_turn: SupplementaryActors::empty(),
         }
@@ -193,21 +209,52 @@ impl Room {
     }
 
     fn commit(&mut self, turn: SupplementaryTurn) -> Observed {
-        let queued = self.queue.len();
+        let queued = self.sound.waiting(CueId::Door).unwrap().get();
         let proposed = turn.deferred.len();
-        for offer in turn.deferred {
-            sound::offer(&mut self.queue, offer);
-        }
+        assert_eq!(turn.deferred, vec![SHUTTER_OFFER; proposed]);
+        let work: Vec<_> = turn
+            .deferred
+            .into_iter()
+            .map(|offer| EffectWork::Offer(offer).into())
+            .collect();
+        let reports = self.sound.apply(&work).unwrap();
+        let clicks = reports
+            .iter()
+            .filter(|report| {
+                assert_eq!(
+                    (report.cue, report.occasion),
+                    (CueId::Door, EffectOccasion::ShutterOpening)
+                );
+                assert_eq!(
+                    (report.queue, report.allowance),
+                    (SoundGroup::Contact, CueAllowance::One)
+                );
+                report.result == EffectDisposition::Joined
+            })
+            .count();
+        let remaining = self.sound.waiting(CueId::Door).unwrap().get();
+        assert_eq!(usize::from(remaining.checked_sub(queued).unwrap()), clicks);
         self.actors = turn.candidate;
         Observed {
             state: seen(&self.actors),
             blocking: flag(&turn.blocking),
-            clicks: self.queue.len().saturating_sub(queued),
+            clicks,
             proposed,
         }
     }
 
     fn refuse(&self, turn: &SupplementaryTurn) -> Observed {
+        assert_eq!(turn.deferred, [SHUTTER_OFFER]);
+        let incomplete_bank = EffectBank::new([DOOR_ROW]).unwrap();
+        let mut sender =
+            EffectSender::restore(&incomplete_bank, self.sound.state().clone()).unwrap();
+        let before = sender.state().clone();
+        let work = [
+            EffectWork::Offer(EffectOffer::usual(CueId::Door)).into(),
+            EffectWork::Offer(turn.deferred[0]).into(),
+        ];
+        assert_eq!(sender.apply(&work), Err(EffectRefusal::UnknownOccasion));
+        assert_eq!(sender.into_state(), before);
         Observed {
             state: seen(&self.actors),
             blocking: flag(&turn.blocking),
@@ -267,7 +314,8 @@ fn saved_and_loaded(actors: &SupplementaryActors) -> SupplementaryActors {
 
 fn check(vector: &Vector) {
     let id = &vector.id;
-    let mut room = Room::fixture();
+    let bank = EffectBank::new([DOOR_ROW, SHUTTER_ROW]).unwrap();
+    let mut room = Room::fixture(&bank);
     let observed: Vec<Observed> = vector.takes.iter().map(|&take| room.take(take)).collect();
     let proposed: &[usize] = vector.proposed_clicks.as_deref().unwrap_or(&vector.clicks);
     let expected: Vec<Observed> = (0..vector.takes.len())

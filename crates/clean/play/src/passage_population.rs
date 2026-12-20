@@ -1,5 +1,6 @@
 use rooms::doors::{Doors, PassageWork, Report};
 use session::modes::WorkStart;
+use sound::PopulationSoundOffers;
 use types::Position;
 
 use crate::after_door::{ActorsAfterDoor, actors_after_door_report};
@@ -35,6 +36,7 @@ pub struct PassageCandidates<I, C, D, X> {
     pub inputs: I,
     pub population: Option<OwnerCandidate<C, D>>,
     pub export: X,
+    pub sounds: PopulationSoundOffers,
 }
 
 pub type PassageOutcome<A, E> = Result<
@@ -99,10 +101,15 @@ where
             ),
             (None, _) | (_, ActorsAfterDoor::Held) => None,
         };
+        let (population, sounds) = early.or(late).map_or_else(
+            || (None, PopulationSoundOffers::default()),
+            |receipt| (Some(receipt.owner), receipt.sounds),
+        );
         Ok(PassageCandidates {
             inputs,
-            population: early.or(late).map(|receipt| receipt.owner),
+            population,
             export,
+            sounds,
         })
     }
 }

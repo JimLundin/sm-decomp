@@ -1,7 +1,8 @@
 use crate::options::stage::{OptionsItem, SpecialItem};
+use sound::{CueId, EffectOffer};
 use types::Set;
 
-use crate::menu::{self, CursorStep, MenuAction, MenuSound};
+use crate::menu::{self, CursorStep, MenuAction};
 
 pub trait CursorRing: Copy + PartialEq + 'static {
     const TOP_TO_BOTTOM: &'static [Self];
@@ -21,7 +22,11 @@ impl CursorRing for SpecialItem {
     const TOP_TO_BOTTOM: &'static [Self] = &[Self::WeaponReset, Self::Moonwalk, Self::End];
 }
 
-pub fn moved<I: CursorRing>(cursor: I, actions: Set<MenuAction>, sounds: &mut Vec<MenuSound>) -> I {
+pub fn moved<I: CursorRing>(
+    cursor: I,
+    actions: Set<MenuAction>,
+    sounds: &mut Vec<EffectOffer>,
+) -> I {
     let step = if actions[MenuAction::Up] {
         CursorStep::Up
     } else if actions[MenuAction::Down] {
@@ -29,6 +34,6 @@ pub fn moved<I: CursorRing>(cursor: I, actions: Set<MenuAction>, sounds: &mut Ve
     } else {
         return cursor;
     };
-    sounds.push(MenuSound::CursorMoved);
+    sounds.push(EffectOffer::usual(CueId::MenuCursor));
     menu::neighbour(I::TOP_TO_BOTTOM, cursor, step)
 }

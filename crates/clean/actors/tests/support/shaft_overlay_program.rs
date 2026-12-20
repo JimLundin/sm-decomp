@@ -236,7 +236,14 @@ impl OverlayRow {
             self.particle.map(Into::into)
         );
         assert_eq!(burst.map(|burst| burst.centre), self.centre.map(point));
-        assert_eq!(burst.map(|burst| burst.sound_limit), self.sound_limit);
+        assert_eq!(
+            burst.map(|burst| {
+                let result = super::effects::resolve(burst.sound, sound::CueId::ShaftExplosion);
+                assert_eq!(result.queue, sound::SoundGroup::Ambient);
+                result.allowance.cues()
+            }),
+            self.sound_limit
+        );
         assert_eq!(draws, self.draws.unwrap_or(0));
         assert_eq!(
             turn.and_then(|turn| turn.start_rotation).is_some(),

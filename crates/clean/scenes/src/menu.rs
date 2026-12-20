@@ -29,14 +29,6 @@ pub(crate) enum MenuAction {
     Sideways,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum MenuSound {
-    MenuOpens,
-    CursorMoved,
-    ChoiceMade,
-    Selected,
-}
-
 const fn action_of(button: ControllerButton) -> Option<MenuAction> {
     match button {
         ControllerButton::A | ControllerButton::Start => Some(MenuAction::Choose),

@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use sound::Offer;
+use sound::EffectOffer;
 use types::Hitbox;
 
 use crate::population::exchange::{ActorFamily, Population};
@@ -20,7 +20,7 @@ pub enum SupplementaryActor {
 pub struct SupplementaryTurn {
     pub candidate: SupplementaryActors,
     pub blocking: Vec<Hitbox>,
-    pub deferred: Vec<Offer>,
+    pub deferred: Vec<EffectOffer>,
 }
 
 impl SupplementaryActors {

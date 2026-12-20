@@ -1,10 +1,22 @@
+use player::State;
 use rooms::doors::{Activity, Doors, Report};
 use session::modes::WorkStart;
+use sound::EffectOffer;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum JumpHistoryVisit {
     Offered,
     Held,
+}
+
+impl JumpHistoryVisit {
+    #[must_use]
+    pub const fn drawing_sound(self, player: &State) -> Option<EffectOffer> {
+        match self {
+            Self::Offered => player.drawing_sound(),
+            Self::Held => None,
+        }
+    }
 }
 
 #[must_use]

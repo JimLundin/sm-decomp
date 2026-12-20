@@ -17,6 +17,7 @@ pub use domain::{
     ShotBody, ShotConsumption, ShotCount, ShotKind, ShotSlot, ShotState, State, TrailAppearanceId,
     UpdateInput, WeaponContent, World,
 };
+use sound::{CueId, EffectOffer};
 use types::Pair;
 use types::weapons::{FiringDirection, UpdateMode};
 
@@ -212,7 +213,10 @@ pub fn prepare_shot(
     } else {
         HELD_SPACING
     });
-    events.push(Event::FireSound(slot));
+    events.push(Event::FireSound {
+        slot,
+        offer: EffectOffer::usual(CueId::Beam),
+    });
     events.push(Event::Protection(PROTECTION));
     if input.pending_aim.is_some() {
         events.push(Event::PendingAimConsumed);
@@ -391,7 +395,10 @@ pub fn burst(shot: &mut ShotState, slot: ShotSlot, impact_clip: &ClipId, events:
     body.next_frame = ClipFrame::at(0);
     body.remaining_hold = FrameWord(1);
     *shot = ShotState::Impact { body: body.clone() };
-    events.push(Event::ImpactSound(slot));
+    events.push(Event::ImpactSound {
+        slot,
+        offer: EffectOffer::usual(CueId::BeamImpact),
+    });
 }
 pub fn update_trail(body: &mut ShotBody, slot: ShotSlot, rules: Rules, events: &mut Vec<Event>) {
     if !body.trail.tick_to_zero() {

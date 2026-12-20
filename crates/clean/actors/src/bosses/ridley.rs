@@ -23,12 +23,13 @@ use crate::bosses::ridley::getaway::progress::GetawayState;
 use crate::bosses::ridley::outcome::RidleyOutcome;
 use crate::clock::{ActorClock, Participation};
 use crate::population::inputs::GameFrames;
-use sound::MusicRequest;
+use sound::{CueId, EffectOffer, MusicRequest};
 use types::{Hit, Pair, Px};
 
-use crate::bosses::ridley::baby::{Baby, BabyColours, BabyCry, BabyLook, BabyProgram, BabySignal};
+use crate::bosses::ridley::baby::{Baby, BabyColours, BabyLook, BabyProgram, BabySignal};
 use crate::bosses::ridley::fight::picture::{
-    FightParts, FightPictureInputs, FightPictureOrder, FightPictureStage, TailIntent,
+    BabyPicture, FightParts, FightPictureInputs, FightPictureOrder, FightPictureStage,
+    RoomLayerOrder, TailIntent,
 };
 use crate::bosses::ridley::fight::ribs::FightRibs;
 use crate::bosses::ridley::fight::wings::FightWings;
@@ -38,7 +39,7 @@ use crate::bosses::ridley::flight::{
 use crate::bosses::ridley::flyby::GetawayEffects;
 use crate::bosses::ridley::getaway::GetawayBackdrop;
 use crate::bosses::ridley::phase::{
-    FlightPhase, PhaseRun, PhaseStep, RidleyPassage, RidleyPhase, RoarSound, RoarTurn,
+    FlightPhase, PhaseRun, PhaseStep, RidleyPassage, RidleyPhase, RoarTurn,
 };
 use crate::bosses::ridley::picture_program::{
     PictureProgramKind, PictureProgress, PictureSignal, RidleyPicture, RidleyPictureShow,
@@ -46,7 +47,7 @@ use crate::bosses::ridley::picture_program::{
 };
 use crate::bosses::ridley::roar::RidleyLook;
 use crate::bosses::ridley::tail::aim::TailAim;
-use crate::bosses::ridley::tail::flight::{FlightTail, TAIL_SEGMENTS, TailSwish};
+use crate::bosses::ridley::tail::flight::{FlightTail, TAIL_SEGMENTS};
 use crate::bosses::ridley::tail::{TailCurl, place_at_rest, tail_hit};
 use crate::bosses::ridley::waking::{BodyColours, EyeColours, RidleyContent, RoarWait};
 use crate::door::DoorProgram;
@@ -67,6 +68,7 @@ const SLOWS_ABOVE: Px = Wrapping(112);
 pub struct CeresRidley {
     pub clock: ActorClock,
     pub phase: RidleyPhase,
+    /// The actor's look when no authored picture is carried.
     pub look: Option<RidleyLook>,
     pub position: Pair<Px>,
     pub fraction: Pair<u8>,
@@ -104,15 +106,14 @@ pub struct RidleyFrame {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RidleyRun {
     pub ridley: CeresRidley,
-    pub cry: Option<BabyCry>,
+    pub sounds: Vec<EffectOffer>,
+    pub baby_cry: Option<EffectOffer>,
     pub colours: Option<BabyColours>,
     pub eye_colours: Option<EyeColours>,
     pub body_colours: Option<BodyColours>,
     pub music: Option<MusicRequest>,
-    pub roar: Option<RoarSound>,
     pub hit: Option<Hit>,
     pub tail_places: Option<[Pair<Px>; TAIL_SEGMENTS]>,
-    pub swish: Option<TailSwish>,
     pub bound: Option<Bound>,
     pub shake: Option<ShakeStart>,
     pub backdrop: Option<GetawayBackdrop>,
@@ -126,15 +127,14 @@ impl RidleyRun {
     const fn handoff(ridley: CeresRidley) -> Self {
         Self {
             ridley,
-            cry: None,
+            sounds: Vec::new(),
+            baby_cry: None,
             colours: None,
             eye_colours: None,
             body_colours: None,
             music: None,
-            roar: None,
             hit: None,
             tail_places: None,
-            swish: None,
             bound: None,
             shake: None,
             backdrop: None,
@@ -142,6 +142,15 @@ impl RidleyRun {
             parts: None,
             rib_reveal: None,
             hurt_refresh: None,
+        }
+    }
+
+    #[must_use]
+    pub const fn baby_picture_sound(&self) -> Option<(RoomLayerOrder, EffectOffer)> {
+        let order = self.ridley.picture_order();
+        match (order.baby, self.baby_cry) {
+            (BabyPicture::WithRidley, Some(cry)) => Some((order.opportunity, cry)),
+            _ => None,
         }
     }
 
@@ -326,10 +335,22 @@ impl CeresRidley {
 
     #[must_use]
     pub fn hold_baby(self, random: u16, program: &BabyProgram) -> RidleyRun {
-        let mut run = RidleyRun::handoff(self);
+        self.hold_baby_after(random, program, Vec::new())
+    }
+
+    fn hold_baby_after(
+        self,
+        random: u16,
+        program: &BabyProgram,
+        sounds: Vec<EffectOffer>,
+    ) -> RidleyRun {
+        let mut run = RidleyRun {
+            sounds,
+            ..RidleyRun::handoff(self)
+        };
         for signal in run.ridley.baby.run(self.position, random, program) {
             match signal {
-                BabySignal::Cry => run.cry = Some(BabyCry),
+                BabySignal::Cry => run.baby_cry = Some(EffectOffer::usual(CueId::CeresBabyCry)),
                 BabySignal::Colours(colours) => run.colours = Some(colours),
             }
         }
@@ -406,12 +427,12 @@ impl CeresRidley {
         (content, rules): (&RidleyContent, &Rules),
     ) -> RidleyRun {
         let program = PictureProgramKind::Roar;
-        let mut roar = None;
+        let mut sounds = Vec::new();
         let mut record_cue = |signal| {
-            roar = match signal {
-                PictureSignal::Roar => Some(RoarSound),
-                PictureSignal::Hop(_) | PictureSignal::Lift(_) => roar,
-            };
+            sounds.extend(match signal {
+                PictureSignal::Roar => Some(EffectOffer::usual(CueId::RidleyRoar)),
+                PictureSignal::Hop(_) | PictureSignal::Lift(_) => None,
+            });
         };
         let (wait, progress) = match turn {
             RoarTurn::Starts => (RoarWait::FULL, content.picture_program(program).start()),
@@ -429,14 +450,13 @@ impl CeresRidley {
             picture: progress.map(|progress| RidleyPicture { program, progress }),
             ..self
         };
-        RidleyRun {
-            roar,
-            ..ridley.waking(
-                PhaseRun::at_rest(RidleyPhase::Roaring { wait }),
-                (random, her),
-                (rules, &content.baby_program),
-            )
-        }
+        let mut run = ridley.waking(
+            PhaseRun::at_rest(RidleyPhase::Roaring { wait }),
+            (random, her),
+            (rules, &content.baby_program),
+        );
+        sounds.append(&mut run.sounds);
+        RidleyRun { sounds, ..run }
     }
 
     fn took_off(
@@ -559,8 +579,7 @@ impl CeresRidley {
             shake: moved.shake,
             hit,
             tail_places: Some(tail_places),
-            swish,
-            ..ridley.hold_baby(random, baby_program)
+            ..ridley.hold_baby_after(random, baby_program, swish.into_iter().collect())
         }
     }
 

@@ -275,6 +275,8 @@ impl Answer {
     }
 }
 
+const SHAFT_BURST: sound::EffectOffer = sound::EffectOffer::usual(sound::CueId::ShaftExplosion);
+
 struct Actors {
     log: Sender<Received>,
     reply: PopulationEncounter,
@@ -305,6 +307,10 @@ impl PopulationTurn for Actors {
         self.answer.give(PopulationReceipt {
             owner,
             encounter: self.reply,
+            sounds: sound::PopulationSoundOffers {
+                turns: vec![SHAFT_BURST],
+                ..sound::PopulationSoundOffers::default()
+            },
         })
     }
 }
@@ -318,7 +324,11 @@ impl EncounteredPlayerTurn for Movement {
     type Candidate = ();
     type Refusal = Refused;
 
-    fn turn(self, encounter: &PopulationEncounter) -> Result<(), Refused> {
+    fn turn(
+        self,
+        encounter: &PopulationEncounter,
+        _: Option<&mut sound::EffectBatch>,
+    ) -> Result<(), Refused> {
         record(&self.log, Received::Player(encounter.clone()));
         self.answer.give(())
     }
@@ -504,7 +514,7 @@ fn run_running(row: &RunningVector) -> (Vec<Received>, RunningResult) {
         contact_geometry: row.contact_geometry,
     };
     let original = carried();
-    let result = cut.run(original.clone());
+    let result = cut.run(original.clone(), None);
     assert_eq!(original, carried(), "{}: the caller's owner inputs", row.id);
     (transcript.try_iter().collect(), result)
 }
@@ -661,6 +671,15 @@ fn assert_passage_candidates(
     assert_eq!(row.refused, None, "{id}: expected the refusal");
     let population = candidates.population.as_ref();
     assert_eq!(population, expected_population(log).as_ref(), "{id}");
+    assert_eq!(
+        candidates.sounds.turns.as_slice(),
+        if population.is_some() {
+            &[SHAFT_BURST][..]
+        } else {
+            &[]
+        },
+        "{id}: admitted actor offers",
+    );
     let export = ExportCandidate {
         report: row.report.clone(),
     };

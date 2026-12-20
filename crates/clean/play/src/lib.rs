@@ -9,6 +9,7 @@ mod passage_load;
 mod passage_population;
 mod population;
 mod room_admission;
+mod room_sound;
 mod room_work;
 mod running_frame;
 mod running_population;
@@ -31,6 +32,10 @@ pub use population::{
     PopulationView,
 };
 pub use room_admission::{PadHold, RoomLock, RoomPlayerAdmission, passage_pad};
+pub use room_sound::{
+    OrdinarySoundOffers, PassageRoomSound, PassageSoundAppearance, RoomSound, RoomSoundRefusal,
+    RoomSoundReport, RoomSoundService,
+};
 pub use room_work::{
     RoomCounts, RoomPreparation, RoomSequences, RoomTurn, RoomWork, SelectedSystems,
 };
@@ -44,5 +49,5 @@ pub use selected_continuation::{
     OrdinaryDoors, OrdinaryRoom, OrdinarySamples, PassageRoom, PassageSamples, ordinary_doors,
     ordinary_samples, passage_samples,
 };
-pub use shot_audio::{ShotOwner, ShotWork, ShotWorkReport, room_sound_work};
+pub use shot_audio::{ShotOwner, ShotWork, ShotWorkReport};
 pub use touchdown::{TouchdownPublication, TouchdownReceivers};

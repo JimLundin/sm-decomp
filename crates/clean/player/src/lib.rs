@@ -8,6 +8,7 @@ pub mod intro_entry;
 pub mod intro_turns;
 pub mod movement;
 
+pub use appearance::PlayerSoundOffers;
 pub use frame::{
     HerPoses, PlayerContent, PlayerFrame, PlayerReport, State, Unplayed, appearance_inputs,
 };

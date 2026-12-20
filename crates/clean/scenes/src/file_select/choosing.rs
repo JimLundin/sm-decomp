@@ -5,9 +5,11 @@ use types::file_select::Slot;
 
 use crate::file_select::cursor;
 use crate::file_select::report::FileSelectReport;
-use crate::menu::{CursorStep, MenuAction, MenuSound};
+use crate::menu::{CursorStep, MenuAction};
+use sound::{CueId, EffectOffer};
 
-const BACK_SOUNDS: &[MenuSound] = &[MenuSound::CursorMoved, MenuSound::CursorMoved];
+const CURSOR_OFFER: EffectOffer = EffectOffer::usual(CueId::MenuCursor);
+const BACK_OFFERS: &[EffectOffer] = &[CURSOR_OFFER, CURSOR_OFFER];
 
 pub fn choose(
     menu: &mut MenuState,
@@ -21,7 +23,7 @@ pub fn choose(
         Some(MenuAction::Choose) => press_item(menu, turn),
         Some(MenuAction::Up) => move_cursor(menu, CursorStep::Up),
         Some(MenuAction::Down) => move_cursor(menu, CursorStep::Down),
-        Some(MenuAction::Back) => go_out(menu, WayOut::TitleReturns, BACK_SOUNDS),
+        Some(MenuAction::Back) => go_out(menu, WayOut::TitleReturns, BACK_OFFERS),
         Some(MenuAction::Sideways) | None => FileSelectReport::NOTHING,
     }
 }
@@ -29,8 +31,8 @@ pub fn choose(
 fn press_item(menu: &mut MenuState, turn: HelmetTurn) -> FileSelectReport {
     match menu.cursor {
         MenuItem::File(slot) => choose_file(menu, slot, turn),
-        MenuItem::Copy => go_out(menu, WayOut::CopyBegins, &[MenuSound::CursorMoved]),
-        MenuItem::Clear => go_out(menu, WayOut::ClearBegins, &[MenuSound::CursorMoved]),
+        MenuItem::Copy => go_out(menu, WayOut::CopyBegins, &[CURSOR_OFFER]),
+        MenuItem::Clear => go_out(menu, WayOut::ClearBegins, &[CURSOR_OFFER]),
         MenuItem::Exit => go_out(menu, WayOut::TitleReturns, &[]),
     }
 }
@@ -40,15 +42,15 @@ fn choose_file(menu: &mut MenuState, slot: Slot, turn: HelmetTurn) -> FileSelect
         chosen: slot,
         turn_left: TurnLeft::whole(turn),
     };
-    FileSelectReport::asking(&[MenuSound::ChoiceMade])
+    FileSelectReport::asking(&[EffectOffer::usual(CueId::FileChosen)])
 }
 
 fn move_cursor(menu: &mut MenuState, step: CursorStep) -> FileSelectReport {
     menu.cursor = cursor::stepped(menu.cursor, step, menu.copy_and_clear);
-    FileSelectReport::asking(&[MenuSound::CursorMoved])
+    FileSelectReport::asking(&[CURSOR_OFFER])
 }
 
-fn go_out(menu: &mut MenuState, way: WayOut, sounds: &[MenuSound]) -> FileSelectReport {
+fn go_out(menu: &mut MenuState, way: WayOut, sounds: &[EffectOffer]) -> FileSelectReport {
     menu.phase = MenuPhase::Out(way);
     FileSelectReport::asking(sounds)
 }

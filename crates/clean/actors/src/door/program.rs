@@ -123,10 +123,6 @@ pub struct DoorChoice {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OpeningSound;
 
-impl OpeningSound {
-    pub const QUEUE_LIMIT: u8 = 6;
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DoorFamily;
 
@@ -256,6 +252,7 @@ impl DoorProgram {
         &self.rows
     }
 
+    /// A saved hold is exact, including a hold longer than its authored show.
     #[must_use]
     pub fn admits(&self, variant: DoorVariant, cursor: Cursor) -> bool {
         self.presentation(variant, cursor).is_some()

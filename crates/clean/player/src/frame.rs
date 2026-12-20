@@ -1,7 +1,8 @@
 use crate::appearance::{
-    Activity, Appearance, AppearanceContent, AppearanceFrame, AppearanceMoves, AppearanceRules,
-    BodyLook, Charge, DustDrawing, DustPlacement, ElevatorReach, Figure, GraphicalContact, Inputs,
-    Liquid, MissingClip, PulseObservations, RotatingView, SoundOffer, SoundsWaiting,
+    Activity, Appearance, AppearanceContent, AppearanceFrame, AppearanceMoves, AppearanceRefusal,
+    AppearanceRules, BodyLook, BoostSound, Charge, DustDrawing, DustPlacement, ElevatorReach,
+    Figure, GraphicalContact, Inputs, Liquid, MissingClip, PlayerSoundOffers, PulseObservations,
+    RotatingView,
 };
 use crate::equipment::Equipment;
 use crate::movement::{
@@ -12,6 +13,7 @@ use crate::pose::{Pose, Sprite};
 use core::num::Wrapping;
 use render::RowColours;
 use serde::{Deserialize, Serialize};
+use sound::{EffectBatch, EffectOffer, EffectRefusal, SoundsWaiting};
 use types::item_controls::ItemControlOutcome;
 use types::weapons::FiringDirection;
 use types::{
@@ -55,7 +57,7 @@ pub struct PlayerFrame {
     pub items: Equipment,
     pub parity: Parity,
     pub liquid: Liquid,
-    pub sounds_waiting: SoundsWaiting,
+    pub boost_waiting: SoundsWaiting,
     pub activities: Set<Activity>,
     pub charge: Charge,
     pub hurt: PulseObservations,
@@ -76,12 +78,13 @@ pub struct PlayerReport {
     pub figure: Figure,
     pub colours: Option<RowColours>,
     pub contact: Option<GraphicalContact>,
-    pub sounds: Vec<SoundOffer>,
+    pub sound_offers: PlayerSoundOffers,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Unplayed<R> {
     Clip(Figure),
+    Sound(EffectRefusal),
     Pose(Pose),
     Body(Pose),
     Refused(Refused<R>),
@@ -90,6 +93,15 @@ pub enum Unplayed<R> {
 impl<R> From<MissingClip> for Unplayed<R> {
     fn from(MissingClip(figure): MissingClip) -> Self {
         Self::Clip(figure)
+    }
+}
+
+impl<R> From<AppearanceRefusal> for Unplayed<R> {
+    fn from(refused: AppearanceRefusal) -> Self {
+        match refused {
+            AppearanceRefusal::Clip(clip) => clip.into(),
+            AppearanceRefusal::Sound(refusal) => Self::Sound(refusal),
+        }
     }
 }
 
@@ -125,7 +137,7 @@ impl State {
             figure: self.figure,
             colours: None,
             contact: None,
-            sounds: Vec::new(),
+            sound_offers: PlayerSoundOffers::NONE,
         }
     }
 
@@ -137,6 +149,11 @@ impl State {
             self.last_draw_jump = jump;
             self.travelled.travels = outcome.travelled;
         }
+    }
+
+    #[must_use]
+    pub const fn drawing_sound(&self) -> Option<EffectOffer> {
+        crate::appearance::spin_end(self.appearance.kept_action, self.figure.pose.action)
     }
 
     pub fn passage_draw(&mut self, jump: JumpButton) {
@@ -151,7 +168,7 @@ impl State {
 
     pub fn frame<W: World, P: HerPoses, A: AppearanceContent>(
         &self,
-        inputs: &PlayerFrame,
+        (inputs, sound): (&PlayerFrame, Option<&mut EffectBatch>),
         world: &W,
         content: PlayerContent<'_, P, A>,
     ) -> Result<PlayerReport, Unplayed<W::Reason>> {
@@ -172,7 +189,10 @@ impl State {
         frame.item_controls = inputs.item_controls;
         let (appearance, shown) = crate::appearance::update(
             self.appearance,
-            &frame,
+            (
+                &frame,
+                sound.map_or(BoostSound::Observed(inputs.boost_waiting), BoostSound::Live),
+            ),
             content.appearance,
             content.appearance_rules,
         )?;
@@ -184,7 +204,7 @@ impl State {
             figure: after,
             colours: shown.her_colours,
             contact: shown.contact,
-            sounds: shown.sounds,
+            sound_offers: shown.sounds,
         })
     }
 
@@ -269,7 +289,6 @@ pub fn appearance_inputs(
         energy: inputs.energy,
         items: inputs.items,
         liquid: inputs.liquid,
-        sounds_waiting: inputs.sounds_waiting,
         activities: inputs.activities,
         shoot_held: inputs.held.any(types::button::SHOOT).into(),
         charge: inputs.charge,

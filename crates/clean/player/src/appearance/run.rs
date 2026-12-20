@@ -1,11 +1,25 @@
 use crate::pose::Action;
+use sound::{CueId, EffectBatch, EffectOffer, EffectRefusal, SoundsWaiting};
 use types::Item;
 
 use crate::appearance::clip::{BoostStage, Pace, Paces};
-use crate::appearance::inputs::{Inputs, SoundsWaiting};
+use crate::appearance::inputs::Inputs;
 use crate::appearance::rules::AppearanceRules;
-use crate::appearance::sounds::Sound;
 use crate::appearance::state::{Animation, LapsLeft};
+
+pub enum BoostSound<'turn> {
+    Observed(SoundsWaiting),
+    Live(&'turn mut EffectBatch),
+}
+
+impl BoostSound<'_> {
+    pub(super) fn at_offer(&mut self, offer: EffectOffer) -> Result<SoundsWaiting, EffectRefusal> {
+        match self {
+            Self::Observed(waiting) => Ok(*waiting),
+            Self::Live(batch) => Ok(batch.offer(offer)?.waiting),
+        }
+    }
+}
 
 #[must_use]
 pub fn stride<'p>(inputs: &Inputs, paces: &'p Paces, stage: BoostStage) -> Option<&'p Pace> {
@@ -30,6 +44,7 @@ pub const fn next_stage(stage: BoostStage) -> BoostStage {
     }
 }
 
+/// The retained first-lap pace for five or more waiting cues.
 const BOOSTING_LAP_STAGE_MANY_WAITING: BoostStage = BoostStage::Stage3;
 
 #[must_use]
@@ -74,30 +89,33 @@ pub enum LapEnd {
     RestartPlain,
     RestartBoosted {
         pace: BoostStage,
-        sound: Option<Sound>,
+        sound: Option<EffectOffer>,
     },
 }
 
-pub fn lap_end(inputs: &Inputs, animation: &mut Animation, rules: &AppearanceRules) -> LapEnd {
+pub fn lap_end(
+    inputs: &Inputs,
+    animation: &mut Animation,
+    rules: &AppearanceRules,
+    sound: &mut BoostSound<'_>,
+) -> Result<LapEnd, EffectRefusal> {
     if !inputs.items.switched_on()[Item::SpeedBooster] {
-        return LapEnd::RestartPlain;
+        return Ok(LapEnd::RestartPlain);
     }
     if let Some(laps) = animation.laps_left.after_lap() {
         animation.laps_left = LapsLeft::WithBooster(laps);
-        return LapEnd::ContinueClip;
+        return Ok(LapEnd::ContinueClip);
     }
     let new_stage = next_stage(animation.stage);
     let starts_boosting =
         new_stage == BoostStage::Boosting && animation.stage != BoostStage::Boosting;
     let (pace, sound) = if starts_boosting {
-        (
-            boosting_lap_stage(inputs.sounds_waiting),
-            Some(Sound::Boosting),
-        )
+        let offer = EffectOffer::usual(CueId::Boosting);
+        (boosting_lap_stage(sound.at_offer(offer)?), Some(offer))
     } else {
         (new_stage, None)
     };
     animation.stage = new_stage;
     animation.laps_left = LapsLeft::WithBooster(rules.laps_per_stage[pace]);
-    LapEnd::RestartBoosted { pace, sound }
+    Ok(LapEnd::RestartBoosted { pace, sound })
 }

@@ -1,11 +1,12 @@
+use sound::{EffectOffer, EffectRefusal};
 use types::program::{self, Event, Flow, Frames};
 
 use crate::appearance::clip::{AppearanceProgram, Branch, Clip, Control, Hold, Pace, Paces, Step};
 use crate::appearance::inputs::{ButtonHold, Inputs, Submersion};
 use crate::appearance::progress::ClipProgress;
 use crate::appearance::rules::AppearanceRules;
-use crate::appearance::run::{LapEnd, lap_end, stride};
-use crate::appearance::sounds::{Sound, spin_sound};
+use crate::appearance::run::{BoostSound, LapEnd, lap_end, stride};
+use crate::appearance::sounds::spin_cue;
 use crate::appearance::state::Animation;
 use crate::equipment::Spin;
 
@@ -17,18 +18,27 @@ pub struct ClipPlay<'a> {
 }
 
 impl ClipPlay<'_> {
-    pub fn play(&self, animation: Animation) -> (Animation, Option<Sound>) {
+    pub fn play(
+        &self,
+        animation: Animation,
+        sound: &mut BoostSound<'_>,
+    ) -> Result<(Animation, Option<EffectOffer>), EffectRefusal> {
         let mut turn = ClipTurn {
             playing: self,
+            offers: sound,
             animation,
             pace: stride(self.inputs, self.paces, animation.stage),
             sound: None,
+            refused: None,
         };
         let ran = program::run(
             animation.progress.for_playback(),
             self.clip.program(),
             &mut turn,
         );
+        if let Some(refusal) = turn.refused {
+            return Err(refusal);
+        }
         let left = ran
             .after
             .and_then(|cursor| ClipProgress::try_from(cursor).ok());
@@ -37,18 +47,20 @@ impl ClipPlay<'_> {
             (Some(left), _) => left,
             (None, _) => animation.progress,
         };
-        (turn.animation.with_progress(progress), turn.sound)
+        Ok((turn.animation.with_progress(progress), turn.sound))
     }
 }
 
-struct ClipTurn<'a> {
+struct ClipTurn<'a, 'turn> {
     playing: &'a ClipPlay<'a>,
+    offers: &'a mut BoostSound<'turn>,
     animation: Animation,
     pace: Option<&'a Pace>,
-    sound: Option<Sound>,
+    sound: Option<EffectOffer>,
+    refused: Option<EffectRefusal>,
 }
 
-impl<'a> ClipTurn<'a> {
+impl<'a> ClipTurn<'a, '_> {
     fn slowed_show(&self, shown: ClipProgress) -> ClipProgress {
         let step = shown.step();
         let hold = self.pace.and_then(|pace| pace.hold(step));
@@ -60,12 +72,21 @@ impl<'a> ClipTurn<'a> {
     }
 
     fn restart_lap(&mut self) -> Option<&'a Pace> {
-        match lap_end(self.playing.inputs, &mut self.animation, self.playing.rules) {
-            LapEnd::ContinueClip => None,
-            LapEnd::RestartPlain => Some(&self.playing.paces.plain),
-            LapEnd::RestartBoosted { pace, sound } => {
+        match lap_end(
+            self.playing.inputs,
+            &mut self.animation,
+            self.playing.rules,
+            self.offers,
+        ) {
+            Ok(LapEnd::ContinueClip) => None,
+            Ok(LapEnd::RestartPlain) => Some(&self.playing.paces.plain),
+            Ok(LapEnd::RestartBoosted { pace, sound }) => {
                 self.sound = sound;
                 Some(&self.playing.paces.boosted[pace])
+            }
+            Err(refusal) => {
+                self.refused = Some(refusal);
+                None
             }
         }
     }
@@ -94,17 +115,17 @@ impl<'a> ClipTurn<'a> {
         } else {
             inputs.items.spin()
         };
-        let step = match spin {
-            Spin::Plain => branch.spin,
-            Spin::SpaceJump => branch.space_jump,
-            Spin::ScrewAttack => branch.screw_attack,
-        };
-        self.sound = Some(spin_sound(spin));
+        let step = branch.start(spin);
+        let offer = EffectOffer::usual(spin_cue(spin));
+        match self.offers.at_offer(offer) {
+            Ok(_) => self.sound = Some(offer),
+            Err(refusal) => self.refused = Some(refusal),
+        }
         Flow::Goto(step.into())
     }
 }
 
-impl program::Owner<AppearanceProgram> for ClipTurn<'_> {
+impl program::Owner<AppearanceProgram> for ClipTurn<'_, '_> {
     fn frames(&self, hold: &Hold) -> Frames {
         Frames::new(u16::from(hold.get())).unwrap_or(Frames::ONE)
     }
@@ -113,6 +134,9 @@ impl program::Owner<AppearanceProgram> for ClipTurn<'_> {
         let running = self.pace.take().is_some();
         if running && self.playing.inputs.run_held == ButtonHold::Held {
             self.pace = self.restart_lap();
+        }
+        if self.refused.is_some() {
+            return Flow::Stay;
         }
         if self.pace.is_some() {
             return Flow::Goto(Step::FIRST.into());

@@ -202,3 +202,6 @@ fn advance_ramp(track: &mut TrackState) {
         track.ramp = None;
     }
 }
+
+#[cfg(test)]
+mod tests;

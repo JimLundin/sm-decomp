@@ -37,7 +37,10 @@ fn every_echo_subset_leaves_effect_ownership_alone() {
         state.song = song.clone();
         state.song.mix.echo_voices.clone_from(&selected);
         state.reservations.clone_from(&reservations);
-        play(&mut state, &fixture.content, &[], ONE_EFFECT_TURN);
+        let retained_song = state.song.clone();
+        let effect_content = content(fixture.content.effects.clone(), tracks.clone());
+        play(&mut state, &effect_content, &[], ONE_EFFECT_TURN);
+        assert_eq!(state.song.tracks, retained_song.tracks);
         let owned = BTreeSet::from([EffectVoiceId::V7]);
         assert_eq!(state.groups[fixture.group].playback.owned_voices(), owned);
         let mut remaining = selected.clone();

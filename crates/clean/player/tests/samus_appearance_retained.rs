@@ -4,20 +4,20 @@ use core::num::Wrapping;
 use enum_map::EnumMap;
 use player::appearance::{
     Activity, Animation, Appearance, AppearanceContent, AppearanceFrame, AppearanceProgram,
-    AppearanceRules, BoostStage, CannonDelay, Charge, ChargeGlowPosition, Clip, ClipMarks,
-    ClipProgress, ColourSequences, Control, Dash, Figure, FrameOutputs, FramePart, Frames,
-    GrappleActivity, Hold, HurtCount, Inputs, Laps, LapsLeft, Liquid, MoveEvent, Pace, Paces,
-    PaletteObservations, PaletteOpportunity, PulseColours, PulseObservations, Reading, RoomColours,
-    ShownFrames, Sound, SoundQueue, SoundsWaiting, Step, Unrecognized, VisorDelay, VisorStep,
-    update,
+    AppearanceRules, BoostSound, BoostStage, CannonDelay, Charge, ChargeGlowPosition, Clip,
+    ClipMarks, ClipProgress, ColourSequences, Control, Dash, Figure, FrameOutputs, FramePart,
+    Frames, GrappleActivity, Hold, HurtCount, Inputs, Laps, LapsLeft, Liquid, MoveEvent, Pace,
+    Paces, PaletteObservations, PaletteOpportunity, PulseColours, PulseObservations, Reading,
+    RoomColours, ShownFrames, Step, Unrecognized, VisorDelay, VisorStep, update,
 };
 use player::equipment::{Equipment, Spin};
 use player::pose::{Action, Aim, Body, Gun, Legs, Pose, Sprite};
 use render::{Colour, RowColours};
+use sound::{CueId, EffectOffer, SoundsWaiting};
 use types::item_controls::{ItemControlAnswer, ItemControlOutcome, ItemSwitchEligibility};
 use types::program::{self, Program};
 use types::suit::Suit;
-use types::{Facing, Item, QueueAllowance, Set, WholeEnergy, ZERO, set_of};
+use types::{Facing, Item, Set, WholeEnergy, ZERO, set_of};
 
 const fn upright(action: Action) -> Figure {
     Figure {
@@ -123,7 +123,6 @@ fn inputs(figure: Figure, figure_after: Figure) -> Inputs {
         energy: energy(),
         items: Set::default().into(),
         liquid: Liquid::NONE,
-        sounds_waiting: SoundsWaiting::new(0).expect("expected 0 sounds waiting in range"),
         activities: Set::default(),
         shoot_held: player::appearance::ButtonHold::Released,
         charge: Charge::new(0).expect("expected no charge in range"),
@@ -150,15 +149,15 @@ fn on_contact(stage: BoostStage, laps_left: LapsLeft) -> Animation {
 fn play(state: Appearance, frame: &AppearanceFrame) -> (Appearance, FrameOutputs) {
     update(
         state,
-        frame,
+        (frame, BoostSound::Observed(SoundsWaiting::NONE)),
         &OneClip::of(stride_clip()),
         &AppearanceRules::VANILLA,
     )
     .expect("expected a clip for every figure")
 }
 
-fn asked(outputs: &FrameOutputs) -> Vec<Sound> {
-    outputs.sounds.iter().map(|offer| offer.sound).collect()
+fn asked(outputs: &FrameOutputs) -> Vec<CueId> {
+    outputs.offers().map(|offer| offer.cue).collect()
 }
 
 fn assert_saved_animation(text: &str) {
@@ -327,14 +326,14 @@ impl types::World for Floor {
     }
 }
 
-fn player_frame(given: Inputs) -> player::PlayerFrame {
+fn player_frame(given: Inputs, boost_waiting: SoundsWaiting) -> player::PlayerFrame {
     player::PlayerFrame {
         held: types::button::RIGHT,
         pressed: types::Buttons::default(),
         items: given.items,
         parity: types::Parity::Even,
         liquid: given.liquid,
-        sounds_waiting: given.sounds_waiting,
+        boost_waiting,
         activities: given.activities,
         charge: given.charge,
         hurt: PulseObservations {
@@ -362,9 +361,10 @@ fn played_frame_reports_the_graphical_contact_from_its_start() {
     let floor = Floor {
         solid_from_row: None,
     };
+    let boost_waiting = SoundsWaiting::NONE;
     let frame = player::PlayerFrame {
         activities: set_of([Activity::Boss]),
-        ..player_frame(given)
+        ..player_frame(given, boost_waiting)
     };
     let clip = OneClip::of(stride_clip());
     let rules = player::movement::MovementRules::default();
@@ -378,10 +378,10 @@ fn played_frame_reports_the_graphical_contact_from_its_start() {
         figure: state.figure,
         progress: state.appearance.animation.progress,
     };
-    let played = state.frame(&frame, &floor, content).unwrap();
+    let played = state.frame((&frame, None), &floor, content).unwrap();
 
     assert_eq!(played.contact, Some(expected));
-    assert!(!played.sounds.contains(&Sound::Footstep.offer()));
+    assert!(played.sound_offers.stride.is_none());
     assert_eq!(state.held().contact, None);
 }
 
@@ -396,10 +396,11 @@ fn a_player_turn_uses_the_same_spin_for_its_figure_and_offer() {
     state.figure = running;
     state.movement.pose = running.pose;
     state.movement.run.speed = types::fixed(Wrapping(2), 0xc000);
+    let boost_waiting = SoundsWaiting::NONE;
     let frame = player::PlayerFrame {
         held: types::Buttons(types::button::RIGHT.0 | types::button::JUMP.0),
         pressed: types::button::JUMP,
-        ..player_frame(inputs(running, running))
+        ..player_frame(inputs(running, running), boost_waiting)
     };
     let floor = Floor {
         solid_from_row: Some(10),
@@ -413,26 +414,29 @@ fn a_player_turn_uses_the_same_spin_for_its_figure_and_offer() {
         appearance_rules: &AppearanceRules::VANILLA,
     };
     for (items, sprite, sound) in [
-        (Set::default(), Sprite::Plain, Sound::PlainSpin),
+        (Set::default(), Sprite::Plain, CueId::PlainSpin),
         (
             set_of([Item::SpaceJump]),
             Sprite::SpaceJump,
-            Sound::SpaceJump,
+            CueId::SpaceJump,
         ),
         (
             set_of([Item::SpaceJump, Item::ScrewAttack]),
             Sprite::ScrewAttack,
-            Sound::ScrewAttack,
+            CueId::ScrewAttack,
         ),
     ] {
         let frame = player::PlayerFrame {
             items: items.into(),
             ..frame
         };
-        let played = state.frame(&frame, &floor, content).unwrap();
+        let played = state.frame((&frame, None), &floor, content).unwrap();
         assert_eq!(played.figure.pose.action, Action::Spinning);
         assert_eq!(played.figure.sprite, sprite);
-        assert_eq!(played.sounds, [sound.offer()]);
+        assert_eq!(
+            played.sound_offers.selected_figure,
+            Some(EffectOffer::usual(sound))
+        );
     }
 }
 
@@ -462,7 +466,13 @@ fn ordinary_play_uses_the_pulse_suit_with_no_completed_selection() {
         hurt_count: HurtCount::new(2).unwrap(),
         ..Appearance::initialized(given.energy)
     };
-    let (after, shown) = update(before, &frame, &content, &AppearanceRules::VANILLA).unwrap();
+    let (after, shown) = update(
+        before,
+        (&frame, BoostSound::Observed(SoundsWaiting::NONE)),
+        &content,
+        &AppearanceRules::VANILLA,
+    )
+    .unwrap();
     assert_eq!(shown.dry_colours, Some(Err(Unrecognized)));
     assert_eq!(shown.her_colours, Some(varia));
     assert_eq!(after.hurt_count, HurtCount::new(3).unwrap());
@@ -544,7 +554,7 @@ fn contact_suppressor_combinations_keep_graphics() {
             "expected the contact's progress as she starts the frame"
         );
         let quiet = cinematic || boss || colours;
-        let footstep = if quiet { None } else { Some(Sound::Footstep) };
+        let footstep = if quiet { None } else { Some(CueId::Footstep) };
         assert_eq!(
             asked(&outputs),
             footstep.into_iter().collect::<Vec<_>>(),
@@ -564,7 +574,10 @@ fn a_contact_on_a_control_is_none() {
     let running = upright(Action::Running);
     let (_, outputs) = update(
         appearance(animation),
-        &frame(inputs(running, running), [FramePart::Movement]),
+        (
+            &frame(inputs(running, running), [FramePart::Movement]),
+            BoostSound::Observed(SoundsWaiting::NONE),
+        ),
         &OneClip::of(clip),
         &AppearanceRules::VANILLA,
     )
@@ -583,7 +596,7 @@ fn drawing_and_passage_have_no_hidden_engine_admission_guards() {
                 inputs(spinning, upright(Action::Unmorphing)),
                 [FramePart::Drawing],
             ),
-            Vec::from([Sound::SpinEnded]),
+            Vec::from([CueId::SpinEnded]),
         ),
         (
             frame(
@@ -594,7 +607,7 @@ fn drawing_and_passage_have_no_hidden_engine_admission_guards() {
                 },
                 [FramePart::PassageEntry],
             ),
-            Vec::from([Sound::SpinEnded]),
+            Vec::from([CueId::SpinEnded]),
         ),
         (
             frame(
@@ -631,7 +644,7 @@ fn a_frozen_passage_frame_asks_at_the_door_then_draws() {
     assert_eq!(after, before, "expected the State as it was");
     assert_eq!(
         asked(&outputs),
-        [Sound::SamusSilence, Sound::SpinEnded],
+        [CueId::SamusSilence, CueId::SpinEnded],
         "expected the door's request, then drawing's"
     );
 }
@@ -691,7 +704,7 @@ fn drawing_reads_the_action_her_last_prepared_frame_kept() {
         );
         assert_eq!(
             asked(&outputs),
-            [Sound::SpinEnded],
+            [CueId::SpinEnded],
             "expected the kept spin's end"
         );
         assert_eq!(
@@ -732,10 +745,10 @@ fn the_frames_sounds_come_in_the_frames_order() {
     assert_eq!(
         asked(&outputs),
         [
-            Sound::Footstep,
-            Sound::Boosting,
-            Sound::PlainSpin,
-            Sound::SpinEnded
+            CueId::Footstep,
+            CueId::Boosting,
+            CueId::PlainSpin,
+            CueId::SpinEnded
         ],
         "expected the stride's, the update's, the spin start's and the door's, in order"
     );
@@ -795,7 +808,7 @@ fn the_pushs_poses_start_their_clips_as_any_pose_does() {
     assert!(outputs.her_colours.is_some(), "expected her hurt colours");
     assert_eq!(
         asked(&outputs),
-        [Sound::Footstep],
+        [CueId::Footstep],
         "expected the stride's sound alone"
     );
     let second = AppearanceFrame {
@@ -808,31 +821,11 @@ fn the_pushs_poses_start_their_clips_as_any_pose_does() {
         "expected the leap's clip from its first step"
     );
     assert_eq!(after.hurt_count.frames(), 3, "expected the pulse going on");
-    assert_eq!(asked(&outputs), [Sound::Hurt], "expected the hurt sound");
+    assert_eq!(asked(&outputs), [CueId::Hurt], "expected the hurt sound");
 }
 
 #[test]
-fn each_request_carries_its_queue_and_allowance() {
-    let rows = [
-        (Sound::Footstep, SoundQueue::Footsteps, 6),
-        (Sound::Boosting, SoundQueue::Footsteps, 6),
-        (Sound::PlainSpin, SoundQueue::Samus, 6),
-        (Sound::SpaceJump, SoundQueue::Samus, 6),
-        (Sound::ScrewAttack, SoundQueue::Samus, 6),
-        (Sound::SpinEnded, SoundQueue::Samus, 15),
-        (Sound::SamusSilence, SoundQueue::Samus, 15),
-        (Sound::Hurt, SoundQueue::Samus, 6),
-    ];
-    for (sound, queue, allowance) in rows {
-        let offer = sound.offer();
-        assert_eq!(offer.sound, sound, "expected the request of {sound:?}");
-        assert_eq!(offer.queue, queue, "expected the queue of {sound:?}");
-        assert_eq!(
-            offer.allowance,
-            QueueAllowance(allowance),
-            "expected the allowance of {sound:?}"
-        );
-    }
+fn footstep_offer_names_its_usual_occasion() {
     let running = upright(Action::Running);
     let before = appearance(on_contact(BoostStage::Stage0, LapsLeft::WithoutBooster));
     let (_, outputs) = play(
@@ -840,8 +833,8 @@ fn each_request_carries_its_queue_and_allowance() {
         &frame(inputs(running, running), [FramePart::Movement]),
     );
     assert_eq!(
-        outputs.sounds,
-        [Sound::Footstep.offer()],
-        "expected the footstep's request, with its queue and allowance"
+        outputs.offers().collect::<Vec<_>>(),
+        [EffectOffer::usual(CueId::Footstep)],
+        "expected the footstep's usual offer"
     );
 }

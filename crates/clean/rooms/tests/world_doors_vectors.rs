@@ -7,15 +7,15 @@ use std::collections::{BTreeMap, BTreeSet};
 use render::{Colour, PALETTE_SLOTS, Palette, Palettes};
 use rooms::doors::{
     Activity, Arrival, Axis, ColourGroup, ContentsOpportunity, ContentsProgress, Door, DoorCell,
-    Doors, Exports, FadeTime, Finishing, FrameOfPlay, HerSound, Inputs, Leads, Passage, Phase,
-    RoomLoadCompletion, RoomLoadCompletionRefusal, RoomMusic, RoomSound, Rules, Scene, SlideScreen,
-    WorkFrames,
+    Doors, Exports, FadeTime, Finishing, FrameOfPlay, HerSound, Inputs, Leads, Passage,
+    PassageSoundPermission, Phase, RoomLoadCompletion, RoomLoadCompletionRefusal, RoomMusic, Rules,
+    Scene, SlideScreen, WorkFrames,
 };
 use serde::de::{IgnoredAny, MapAccess, Visitor};
 use serde::{Deserialize, Serialize};
 use sound::{
-    MusicAdmission, MusicChange, MusicHeard, MusicPasses, MusicPlace, MusicReply, MusicRequest,
-    MusicSet, MusicTrack, MusicTrackSelection,
+    CueId, EffectOffer, MusicAdmission, MusicChange, MusicHeard, MusicPasses, MusicPlace,
+    MusicReply, MusicRequest, MusicSet, MusicTrack, MusicTrackSelection,
 };
 use types::{Cell, DoorwayId, Fixed, Heading, Pair, Parts, Position, Px, Set, Touch, Way, fixed};
 
@@ -752,16 +752,17 @@ fn runs(names: &[RunName]) -> Set<Activity> {
     set
 }
 
-fn sounds(names: &[SoundName]) -> Set<RoomSound> {
-    let mut set = Set::default();
+fn sounds(names: &[SoundName]) -> (Option<EffectOffer>, Option<PassageSoundPermission>) {
+    let mut offer = None;
+    let mut permission = None;
     for &name in names {
-        set[match name {
-            SoundName::Held => RoomSound::Held,
-            SoundName::LetThrough => RoomSound::LetThrough,
-            SoundName::Silence => RoomSound::Silence,
-        }] = true;
+        match name {
+            SoundName::Held => permission = Some(PassageSoundPermission::Hold),
+            SoundName::LetThrough => permission = Some(PassageSoundPermission::Release),
+            SoundName::Silence => offer = Some(EffectOffer::usual(CueId::BackgroundSilence)),
+        }
     }
-    set
+    (offer, permission)
 }
 
 fn her_sound(names: &[HerSoundName]) -> Option<HerSound> {
@@ -984,7 +985,7 @@ fn differences(vector: &Vector, doors_before: &Doors, stepped: &Stepped) -> Vec<
     check(
         "sounds",
         format!("{:?}", sounds(&after.sounds)),
-        format!("{:?}", report.room_sounds),
+        format!("{:?}", (report.sound_offer, report.sound_permission)),
     );
     check(
         "her_sounds",

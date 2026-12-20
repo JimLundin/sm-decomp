@@ -6,7 +6,7 @@ use types::file_select::LoadStep;
 use crate::file_select::cursor;
 use crate::file_select::input::SaveMemory;
 use crate::file_select::report::{FileSelectReport, FrameOfWork};
-use crate::menu::MenuSound;
+use sound::{CueId, EffectOffer};
 
 #[derive(Clone, Copy)]
 enum LoadNext {
@@ -17,7 +17,7 @@ enum LoadNext {
 struct LoadWork {
     next: LoadNext,
     screen: Option<ScreenLight>,
-    sound: Option<MenuSound>,
+    sound: Option<EffectOffer>,
     frame: FrameOfWork,
 }
 
@@ -32,7 +32,7 @@ const fn load_work(from: LoadStep) -> LoadWork {
         LoadStep::Step1 => LoadWork {
             next: LoadNext::Step(LoadStep::Step2),
             screen: None,
-            sound: Some(MenuSound::MenuOpens),
+            sound: Some(EffectOffer::usual(CueId::ContactSilence)),
             frame: FrameOfWork::Ends,
         },
         LoadStep::Step2 => LoadWork {
