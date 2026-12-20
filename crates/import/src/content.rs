@@ -36,7 +36,8 @@ pub struct Places {
     pub samus_sources: std::sync::Arc<[data::dma::GraphicsRef]>,
     // LEGACY: Drop when the indexed standings compare strip identities without native sources.
     // Verify uses this association for native receipts and admission at the suspended cut.
-    pub samus_standing_sources: samus::StandingStripSources,
+    pub samus_standing_sources: data::dma::StandingStripSources,
+    pub samus_tile_pointers: Vec<u16>,
 }
 
 pub fn content(image: &Rom) -> Result<(Content, Places), Refused> {
@@ -119,6 +120,7 @@ pub fn content(image: &Rom) -> Result<(Content, Places), Refused> {
                 .map(|entry| entry.source)
                 .collect(),
             samus_standing_sources: samus_art.standing_sources,
+            samus_tile_pointers: samus.tiles.into_pointers(),
         },
     ))
 }

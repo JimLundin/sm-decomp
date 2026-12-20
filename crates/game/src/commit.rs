@@ -190,7 +190,11 @@ impl Video {
         let channel = &mut dma[VRAM_CHANNEL];
         channel.select_vram();
         write_words(&mut memory.vram, to, 1, planar_words(strip.tiles()));
-        let bytes = strip.tiles().0.len().wrapping_mul(TILE_WORDS * 2);
+        let bytes = strip
+            .tiles()
+            .0
+            .len()
+            .wrapping_mul(size_of::<[u16; TILE_WORDS]>());
         channel.transferred(source, bytes)
     }
 }

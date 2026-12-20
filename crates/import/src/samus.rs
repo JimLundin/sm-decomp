@@ -4,7 +4,7 @@ pub mod dust;
 mod elevator;
 pub mod rom_tables;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 
 use self::rom_tables::POSE_COUNT;
 use crate::art::{Depth, sheet};
@@ -14,13 +14,13 @@ use crate::samus::rom_tables::records::animation::{AnimationDelays, AnimationFra
 use crate::samus::rom_tables::records::spritemap::{Half, PositionOffsets, SamusSpritemaps};
 use crate::samus::rom_tables::records::tiles::{SamusTiles, TileDefinition};
 use crate::samus::rom_tables::records::{MovementType, PoseDefinition, Poses};
-use data::assets::samus::body::{Body, Standing, StandingStripId};
+use data::assets::samus::body::{Body, Standing};
 use data::assets::samus::map;
 use data::assets::samus::{
     Chest, ChestLayer, Frame, FrameTiles, PoseArt, SamusAssets, SpriteId, SpriteSheet, TileStrip,
     TileUpload, TilesId, Unkeyed,
 };
-use data::dma::{Graphics, RomWords};
+use data::dma::{Graphics, StandingStripSources};
 use data::pose::PoseId;
 use data::spritemap::{SpriteAttributes, Spritemap};
 
@@ -46,8 +46,6 @@ const FIRST_TRANSITION: u16 = 0x35;
 pub fn import(rom: Lorom<'_>) -> Result<SamusAssets, Refused> {
     from_tables(&read_tables(rom)?)
 }
-
-pub type StandingStripSources = BTreeMap<StandingStripId, RomWords>;
 
 pub(super) struct ImportedArt {
     pub body: Body,

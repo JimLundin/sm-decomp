@@ -1,10 +1,9 @@
 use crate::production::played::{Content, arrival, shaft, warning};
 use crate::production::{AppearanceContent, MovementContent, ridley};
-use data::assets::samus::body::{Standing, StandingStripId};
-use data::dma::{GraphicsRef, RomWords};
+use data::assets::samus::body::Standing;
+use data::dma::{GraphicsRef, StandingStripSources};
 use hud::{HerMap, HudPictures};
 use rooms::doors::ColourGroup;
-use std::collections::BTreeMap;
 use std::sync::Arc;
 use types::options::Language;
 
@@ -21,12 +20,12 @@ pub struct SamusUploads {
 pub struct StandingArt {
     pub art: Standing,
     // LEGACY: Remove these receipts when channel 1's terminal source is no longer compared.
-    pub observed_source: BTreeMap<StandingStripId, RomWords>,
+    pub observed_source: StandingStripSources,
 }
 
 pub struct RoomIntake {
     pub samus_sources: Arc<[GraphicsRef]>,
-    pub standing_sources: BTreeMap<StandingStripId, RomWords>,
+    pub standing_sources: StandingStripSources,
     pub movement: MovementContent,
     pub colour_groups: [ColourGroup; render::PALETTE_SLOTS],
     pub hud: HudPictures,
