@@ -31,15 +31,11 @@ pub(crate) fn planar_words(sheet: &TileSheet) -> impl Iterator<Item = u16> {
     sheet.0.iter().flat_map(planar_tile)
 }
 
-pub(crate) fn planar_tile(tile: &Tile) -> [u16; TILE_WORDS] {
-    let mut words = [0; TILE_WORDS];
-    let (low, high) = words.split_at_mut(TILE_SIDE);
-    for ((&row, low), high) in tile.0.iter().zip(low).zip(high) {
-        let [zero, one, two, three] = row_planes(row);
-        *low = u16::from_le_bytes([zero, one]);
-        *high = u16::from_le_bytes([two, three]);
-    }
-    words
+pub(crate) fn planar_tile(tile: &Tile) -> impl Iterator<Item = u16> {
+    let planes = tile.0.map(row_planes);
+    let low = planes.map(|[a, b, ..]| u16::from_le_bytes([a, b]));
+    let high = planes.map(|[_, _, c, d]| u16::from_le_bytes([c, d]));
+    low.into_iter().chain(high)
 }
 
 fn row_planes(row: [u8; TILE_SIDE]) -> [u8; 4] {

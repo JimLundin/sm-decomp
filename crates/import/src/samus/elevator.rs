@@ -101,16 +101,15 @@ fn step_art(
 ) -> Option<StandingStepArt<StandingStripId>> {
     let tiles = frame.tiles?;
     Some(StandingStepArt {
-        upper: half_art(tables, body, frame.top?, tiles.top, strips)?,
-        lower: half_art(tables, body, frame.bottom?, tiles.bottom?, strips)?,
+        upper: half_art(tables, body, (frame.top?, tiles.top), strips)?,
+        lower: half_art(tables, body, (frame.bottom?, tiles.bottom?), strips)?,
     })
 }
 
 fn half_art(
     tables: &Tables,
     body: &SamusAssets,
-    sprite: SpriteId,
-    tiles: TilesId,
+    (sprite, tiles): (SpriteId, TilesId),
     strips: &mut Strips,
 ) -> Option<BodyHalf<StandingStripId>> {
     let map = body.sheet.sprite(sprite)?;

@@ -106,12 +106,14 @@ impl ShaftBackground {
         let words = video.memory.vram.get_mut(span)?;
         display.stage(|| match fill {
             Some(fill) => words.fill(fill),
-            None => {
-                for (word, &cell) in words.iter_mut().zip(effects) {
-                    *word = cell_word(cell);
-                }
-            }
+            None => install_effects(words, effects),
         });
         Some(())
+    }
+}
+
+fn install_effects(words: &mut [u16], effects: &[Cell]) {
+    for (word, &cell) in words.iter_mut().zip(effects) {
+        *word = cell_word(cell);
     }
 }

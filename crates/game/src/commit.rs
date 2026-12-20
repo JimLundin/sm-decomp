@@ -16,6 +16,20 @@ const OAM_BYTES: usize = 544;
 const OAM_CHANNEL: usize = 0;
 pub(crate) const VRAM_CHANNEL: usize = 1;
 
+impl StandingArt {
+    fn strip(
+        &self,
+        id: data::assets::samus::body::StandingStripId,
+    ) -> Option<(&TileStrip, GraphicsRef)> {
+        let strip = self.art.uploads.get(&id)?;
+        let span = self.observed_source.get(&id)?;
+        if usize::from(span.words) != strip.tiles().0.len().wrapping_mul(TILE_WORDS) {
+            return None;
+        }
+        Some((strip, span.from))
+    }
+}
+
 impl Video {
     pub(crate) fn publish_blackout_display(
         &mut self,
@@ -132,14 +146,7 @@ impl Video {
         let art = standing
             .filter(|art| strips.matches(&art.art))
             .ok_or(missing)?;
-        let upload = |id| {
-            let strip = art.art.uploads.get(&id).ok_or(missing)?;
-            let span = art.observed_source.get(&id).ok_or(missing)?;
-            if usize::from(span.words) != strip.tiles().0.len().wrapping_mul(TILE_WORDS) {
-                return Err(missing);
-            }
-            Ok((strip, span.from))
-        };
+        let upload = |id| art.strip(id).ok_or(missing);
         let transfers = [
             (SAMUS_TOP[0], strips.upper_first.map(upload).transpose()?),
             (SAMUS_TOP[1], strips.upper_second.map(upload).transpose()?),
@@ -149,10 +156,11 @@ impl Video {
                 strips.lower_second.map(upload).transpose()?,
             ),
         ];
-        for (to, transfer) in transfers {
-            if let Some((strip, source)) = transfer {
-                self.publish_samus_strip(to, strip, source.into());
-            }
+        let selected = transfers
+            .into_iter()
+            .filter_map(|(to, strip)| strip.map(|strip| (to, strip)));
+        for (to, (strip, source)) in selected {
+            self.publish_samus_strip(to, strip, source.into());
         }
         Ok(strips)
     }
@@ -169,15 +177,25 @@ impl Video {
             (queued.top.map(lookup).transpose()?, SAMUS_TOP),
             (queued.bottom.map(lookup).transpose()?, SAMUS_BOTTOM),
         ];
-        for (upload, [first, second]) in transfers {
-            if let Some((upload, source)) = upload {
-                let next = self.publish_samus_strip(first, &upload.first, source.into());
-                if let Some(strip) = &upload.second {
-                    self.publish_samus_strip(second, strip, next);
-                }
-            }
+        let selected = transfers
+            .into_iter()
+            .filter_map(|(upload, to)| upload.map(|upload| (to, upload)));
+        for (to, (upload, source)) in selected {
+            self.publish_samus_upload(to, upload, source);
         }
         Ok(())
+    }
+
+    fn publish_samus_upload(
+        &mut self,
+        [first, second]: [VramWord; 2],
+        upload: &data::assets::samus::TileUpload,
+        source: GraphicsRef,
+    ) {
+        let next = self.publish_samus_strip(first, &upload.first, source.into());
+        if let Some(strip) = &upload.second {
+            self.publish_samus_strip(second, strip, next);
+        }
     }
 
     fn publish_samus_strip(

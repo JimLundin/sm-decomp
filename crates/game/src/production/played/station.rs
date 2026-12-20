@@ -165,11 +165,8 @@ impl Running {
         }
     }
 
-    const fn ridley_passage(self) -> actors::bosses::ridley::phase::RidleyPassage {
-        match self.presence {
-            PlayerPresence::Ordinary(_) => actors::bosses::ridley::phase::RidleyPassage::Clear,
-            PlayerPresence::Passage => actors::bosses::ridley::phase::RidleyPassage::UnderWay,
-        }
+    fn ridley_passage(self) -> actors::bosses::ridley::phase::RidleyPassage {
+        matches!(self.presence, PlayerPresence::Passage).into()
     }
 
     fn warning_mode(self, timing: Timing) -> actors::warning::WarningTurnMode {
@@ -638,11 +635,9 @@ impl super::State {
         }
         let offsets = super::quake::update(&mut quake)?;
         room_video.prepare_flyby(picture.view, content.ridley_flyby_art.as_ref())?;
-        passing
-            .timing
-            .publishes()
-            .then(|| room_video.publish_flyby())
-            .transpose()?;
+        if passing.timing.publishes() {
+            room_video.publish_flyby()?;
+        }
         enemies.shake_ridley(offsets.actor_shake);
         self.station.ran(&mut enemies);
         self.palette = palette;

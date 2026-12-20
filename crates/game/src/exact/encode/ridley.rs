@@ -79,13 +79,11 @@ pub(crate) fn prepare_flyby(
             ..
         } => {
             let art = art?;
-            for (look, pictures) in [
-                (baby_look, art.baby.as_slice()),
-                (wing_look, art.wings.as_slice()),
-            ] {
-                if let Some(look) = look {
-                    patches.extend_from_slice(pictures.get(usize::from(look.index()))?);
-                }
+            if let Some(look) = baby_look {
+                patches.extend_from_slice(art.baby.get(usize::from(look.index()))?);
+            }
+            if let Some(look) = wing_look {
+                patches.extend_from_slice(art.wings.get(usize::from(look.index()))?);
             }
             (BgMode::AFFINE, Mode7Select(0x80))
         }
@@ -110,7 +108,10 @@ pub(crate) fn prepare_flyby(
         },
         transform.pivot,
     );
-    let mut staged = pending.take().map_or_else(Vec::new, |batch| batch.patches);
+    let mut staged = pending
+        .take()
+        .map(|batch| batch.patches)
+        .unwrap_or_default();
     staged.append(&mut patches);
     let batch = FlybyBatch {
         patches: staged,
@@ -169,7 +170,11 @@ fn patch_span(patch: &MapPatch) -> Option<Range<usize>> {
     let y = usize::from(patch.first.y);
     let start = y.wrapping_mul(side).wrapping_add(x);
     let end = start.checked_add(patch.tiles.len())?;
-    (x < side && y < side && end <= side.wrapping_mul(side) && start != end).then_some(start..end)
+    if x < side && y < side && end <= side.wrapping_mul(side) && start != end {
+        Some(start..end)
+    } else {
+        None
+    }
 }
 
 #[cfg(test)]
