@@ -75,8 +75,6 @@ const ROOM: [usize; 6] = [0x079b, 0x078d, 0x0911, 0x0915, 0x0af6, 0x0afa];
 const COLOUR_QUEUE: [usize; 3] = [0x74, 0x75, 0x76];
 const MIRRORS: [usize; 10] = [0x51, 0x52, 0x55, 0x57, 0x58, 0x59, 0x5a, 0x5c, 0x5d, 0x5e];
 
-// LEGACY: Keep the stock source for the receipt and continuation checks while they compare
-// physical bus positions and ROM bytes.
 pub(crate) const OBJECT_SOURCE: BusAddress = BusAddress {
     bank: 0x9a,
     offset: 0xd200,

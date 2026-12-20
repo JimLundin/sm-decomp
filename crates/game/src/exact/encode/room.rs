@@ -22,7 +22,6 @@ pub(crate) fn standard_object_bytes(sheet: &TileSheet) -> Option<Vec<u8>> {
         return None;
     }
     let encoded = planar_4bpp(sheet);
-    // The ROM-backed span ends when the source counter wraps within its bank.
     let rom_bytes = usize::from(STANDARD_OBJECT_SOURCE.offset.wrapping_neg());
     (encoded.len() == rom_bytes).then_some(encoded)
 }

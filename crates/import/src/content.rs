@@ -32,10 +32,7 @@ pub struct Places {
     pub samus_poses: samus::rom_tables::records::Poses,
     pub samus_clips: samus::clips::Clips,
     pub samus_graphics: data::dma::Graphics,
-    // LEGACY: Remove once exact Samus publication no longer compares channel 1's source.
     pub samus_sources: std::sync::Arc<[data::dma::GraphicsRef]>,
-    // LEGACY: Drop when the indexed standings compare strip identities without native sources.
-    // Verify uses this association for native receipts and admission at the suspended cut.
     pub samus_standing_sources: data::dma::StandingStripSources,
     pub samus_tile_pointers: Vec<u16>,
 }

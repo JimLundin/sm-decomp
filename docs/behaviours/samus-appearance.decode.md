@@ -1607,3 +1607,21 @@ appearance/elevator-standing-suspended. The constructed faults separately detect
 time spent while held, missing branch sound, early read-ahead, retiming a kept
 clip, old-figure art, independent picture and tile replacement, and lost rest and
 terminator progress.
+
+## Uploaded strip sources
+
+The importer decodes each ordinary and elevator strip into pixels. The verifier reads
+the ordinary definitions at the locations in `Places::samus_tile_pointers` and checks
+both lengths, the source and the encoded pixels against the cartridge.
+
+- **LEGACY** `SamusUploads::observed_source` holds the first source per upload.
+  Channel 1 advances through the first strip before the second starts. Its terminal
+  offset wraps within the source bank. Keep this association while the exact
+  publication tests compare the channel after a transfer.
+- **LEGACY** `StandingArt::observed_source` connects each standing strip to its
+  source span. The suspended standing replay compares the strips serviced on
+  publication. The whole batch must resolve before a single row can be written.
+  Retire the mapping once the receipts and checkpoint no longer need those spans.
+
+Both associations come from the [import locations](../../crates/import/src/content.rs).
+The [uploader](../../crates/game/src/commit.rs) checks the selected records at publication.

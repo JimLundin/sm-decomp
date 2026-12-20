@@ -340,7 +340,6 @@ impl RoomVideo {
         Ok(())
     }
 
-    /// Continues the encoded object sheet with any supplied bytes mapped after the bank wraps.
     #[must_use]
     pub fn finish_standard_objects(&mut self, sheet: &TileSheet, mapped_ram: &[u8]) -> Option<()> {
         self.finish_standard_objects_with_display((sheet, mapped_ram), super::RoomDisplay::Encode)

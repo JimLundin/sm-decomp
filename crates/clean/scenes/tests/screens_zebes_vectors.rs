@@ -510,7 +510,6 @@ fn sliding_planet_publishes_signed_whole_pixel_anchor() {
     let file = load();
     let scene = scene(&file.scene, None);
     let planet = scene.planet.planet;
-    // The first sliding frame moves the planet upward by one quarter pixel.
     let quarter_pixel = 16_384;
     let zero = PictureMotion::placed(point([planet.anchor.x, 0]));
     for (before_subpixel, expected_y) in [

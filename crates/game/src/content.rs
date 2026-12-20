@@ -12,14 +12,12 @@ pub mod loader;
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct SamusUploads {
     pub art: Arc<[data::assets::samus::TileUpload]>,
-    // LEGACY: Only the exact DMA cursor depends on the observed first source for each upload.
     pub observed_source: Arc<[GraphicsRef]>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct StandingArt {
     pub art: Standing,
-    // LEGACY: Remove these receipts when channel 1's terminal source is no longer compared.
     pub observed_source: StandingStripSources,
 }
 
