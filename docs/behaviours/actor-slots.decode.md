@@ -25,10 +25,10 @@ delay that arrival at hall cut 241. Ordered batches and arrivals during a pass a
 by constructed vectors. The played entry cannot supply a second arrival.
 
 Bank 86 at 810D through 8120 visits the native burst slots in descending order. The picture
-order is also descending. The current engine advances in ascending order. Both produce the
-same pool because each turn uses only its own State and the fixed pass inputs. The native
-runner checks live occupancy at each visit. The shared contract for arrivals handed over
-inside a turn is exercised by invented occupants.
+order is also descending. The engine visits the shaft bursts in that same order.
+Reversing their advance order would leave the pool unchanged because each turn uses
+only its own State and the fixed pass inputs. The native runner checks live occupancy
+at each visit. Invented occupants exercise arrivals during a turn.
 
 ## Ceres station actors
 

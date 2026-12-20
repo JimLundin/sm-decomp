@@ -185,3 +185,14 @@ fn the_program_cannot_shorten_or_rewrite_the_expected_window() {
         Err(Outcome::DataFailure { cut: Some(4), .. }),
     ));
 }
+
+#[test]
+fn an_unresolved_hatch_drawing_is_refused_at_admission() {
+    let scenes = scenes().unwrap();
+    let mut hatch = scenes.quick.clip.clone();
+    let Some(types::program::Step::Show { shows, .. }) = hatch.0.first_mut() else {
+        panic!("quick hatch starts with a picture");
+    };
+    shows.drawing.0 = 1;
+    assert!(matches!(scenes.scene(hatch), Err("discovery picture")));
+}
