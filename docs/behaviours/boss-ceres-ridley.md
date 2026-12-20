@@ -1978,7 +1978,8 @@ row 20. Its first two rows are twelve tiles wide and the other two are eleven.
 The importer supplies positioned English shows, each with an optional glyph and a hold
 in ordinary runs, with stroke offers timed to audible shows. The Japanese subtitle has
 a delay and places its rows together on expiry. Glyphs and subtitle rows fit the foreground
-plane and use the prepared lettering. The English program has at least one cell and ends. Its content gives the number of quiet runs
+plane and use the prepared lettering. The English program has at least one cell and ends. Its
+content gives the number of quiet runs
 from an early ending to the following completion opportunity, as a separate terminal rest.
 The shipped content has 58 English cells, including four blanks, and a terminal rest of two runs.
 
@@ -2154,7 +2155,8 @@ updates unless the imported subtitle and that route have been qualified.
 English admission needs the complete common art schedule, heading, English lettering
 program and glow looks. The station importer admits the shipped three-row text format with
 its opening pace and terminator. The model also takes checked programs with different
-holds and terminal rests. Japanese admission also needs the subtitle program and its art. The caller checks the content when admitting
+holds and terminal rests. Japanese admission also needs the subtitle program and its art. The
+caller checks the content when admitting
 a fresh or restored warning. Absent or incompatible art for the admitted
 language, an unestablished run opportunity, or a restore without complete
 warning and drawing state is Unsupported.
