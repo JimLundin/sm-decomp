@@ -505,6 +505,49 @@ fn published_pictures_follow_compositing_order() {
     assert_eq!(drawn(&scene), expected[..expected.len() - 1]);
 }
 
+#[test]
+fn sliding_planet_publishes_signed_whole_pixel_anchor() {
+    let file = load();
+    let scene = scene(&file.scene, None);
+    let planet = scene.planet.planet;
+    // The first sliding frame moves the planet upward by one quarter pixel.
+    let quarter_pixel = 16_384;
+    let zero = PictureMotion::placed(point([planet.anchor.x, 0]));
+    for (before_subpixel, expected_y) in [
+        (quarter_pixel - 1, -1),
+        (quarter_pixel + 1, 0),
+        (quarter_pixel, 0),
+    ] {
+        let mut state = ZebesState::pending();
+        state.stage = ZebesStage::Sliding;
+        state.pictures[ZebesPicture::Planet] = Some(PictureMotion {
+            position: Pair {
+                y: zero.position.y.with_sub(before_subpixel),
+                ..zero.position
+            },
+            ..zero
+        });
+
+        let report = scenes::zebes::step(
+            &mut state,
+            &scene,
+            FrameAdvance::Finished {
+                rules: Rules::PLANET_REFERENCE,
+                subtitles: SubtitleChoice::EnglishOnly,
+            },
+        );
+        let [sprite] = report.picture.sprites.as_slice() else {
+            panic!("expected just the sliding planet");
+        };
+        assert_eq!(sprite.picture, planet.picture);
+        assert_eq!(
+            sprite.anchor,
+            point([planet.anchor.x, expected_y]),
+            "starting y: {before_subpixel}/65536 px",
+        );
+    }
+}
+
 fn load() -> VectorFile {
     vector_file::load("screens-zebes").expect("the vector file reads")
 }
