@@ -112,14 +112,19 @@ pub(crate) fn room_region(region: RoomRegion) -> Range<usize> {
     }
 }
 
-pub(crate) const SAMUS_TOP: [VramWord; 2] = [
-    place(VideoLayout::Room(RoomTarget::SamusTop(Half::First))),
-    place(VideoLayout::Room(RoomTarget::SamusTop(Half::Second))),
-];
-pub(crate) const SAMUS_BOTTOM: [VramWord; 2] = [
-    place(VideoLayout::Room(RoomTarget::SamusBottom(Half::First))),
-    place(VideoLayout::Room(RoomTarget::SamusBottom(Half::Second))),
-];
+pub(crate) struct StripTargets {
+    pub first: VramWord,
+    pub second: VramWord,
+}
+
+pub(crate) const SAMUS_TOP: StripTargets = StripTargets {
+    first: place(VideoLayout::Room(RoomTarget::SamusTop(Half::First))),
+    second: place(VideoLayout::Room(RoomTarget::SamusTop(Half::Second))),
+};
+pub(crate) const SAMUS_BOTTOM: StripTargets = StripTargets {
+    first: place(VideoLayout::Room(RoomTarget::SamusBottom(Half::First))),
+    second: place(VideoLayout::Room(RoomTarget::SamusBottom(Half::Second))),
+};
 pub(crate) const RIDLEY_RIBS: [VramWord; 2] = [
     place(VideoLayout::RidleyRibs(Half::First)),
     place(VideoLayout::RidleyRibs(Half::Second)),

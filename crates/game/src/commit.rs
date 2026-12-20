@@ -1,6 +1,6 @@
 use crate::content::{SamusUploads, StandingArt};
 use crate::exact::art::{TILE_WORDS, planar_words};
-use crate::exact::vram_map::{SAMUS_BOTTOM, SAMUS_TOP};
+use crate::exact::vram_map::{SAMUS_BOTTOM, SAMUS_TOP, StripTargets};
 use data::assets::samus::{TileStrip, TilesId};
 use data::dma::{Graphics, GraphicsRef};
 use data::dma::{OAM_BUFFER, PALETTE_BUFFER};
@@ -148,11 +148,17 @@ impl Video {
             .ok_or(missing)?;
         let upload = |id| art.strip(id).ok_or(missing);
         let transfers = [
-            (SAMUS_TOP[0], strips.upper_first.map(upload).transpose()?),
-            (SAMUS_TOP[1], strips.upper_second.map(upload).transpose()?),
-            (SAMUS_BOTTOM[0], strips.lower_first.map(upload).transpose()?),
+            (SAMUS_TOP.first, strips.upper_first.map(upload).transpose()?),
             (
-                SAMUS_BOTTOM[1],
+                SAMUS_TOP.second,
+                strips.upper_second.map(upload).transpose()?,
+            ),
+            (
+                SAMUS_BOTTOM.first,
+                strips.lower_first.map(upload).transpose()?,
+            ),
+            (
+                SAMUS_BOTTOM.second,
                 strips.lower_second.map(upload).transpose()?,
             ),
         ];
@@ -188,7 +194,7 @@ impl Video {
 
     fn publish_samus_upload(
         &mut self,
-        [first, second]: [VramWord; 2],
+        StripTargets { first, second }: StripTargets,
         upload: &data::assets::samus::TileUpload,
         source: GraphicsRef,
     ) {
