@@ -113,7 +113,7 @@ bounded_end_steps! {
 | `types::room_cell` | the room's cell: its kind, its mark and its look, as the room gives them | what a kind or a mark does, as each domain's own rule | world-blocks, world-room-loader |
 | `render::budget` | the draws a frame hands the sprite budget, in the order the frame makes them, the slots used so far, and where each piece lands in the frame's sprite table | the draws a domain makes each frame, in its order | boss-ceres-ridley, sprite-budget, interface-hud, samus-appearance, screens-explosion, screens-flight |
 | `render::sprite` | the draw list: requests to draw a figure of pieces at a place, each with its layer, rank, colours, art base, clip, window and placing, a frame's order of layers, and the frame of placed pieces it gives through `render::budget` | a domain's rows: its frame's order and each request's figure, layer, rank, place, window, clip, placing, colours and art base | sprite-draw-list, screens-explosion, screens-flight |
-| `types::program` | a list of steps and a cursor that walks it: shows with their holds, go-tos, counted repeats, signals and spawns, and each family's own steps, which its owner answers | a script: its steps in order, each show's hold, where a go-to or a repeat leads, what a signal or a family step hands its owner | enemy-interactions, world-blocks, screens-discovery, screens-explosion, screens-flashback, screens-flight, screens-intro, world-palette-effects (world-room-loader no longer: its load is no script since decision 44) |
+| `types::program` | a list of steps and a cursor that walks it: shows with their holds, go-tos, counted repeats, signals and spawns, and each family's own steps, which its owner answers | a script: its steps in order, each show's hold, where a go-to or a repeat leads, what a signal or a family step hands its owner | enemy-interactions, samus-appearance, world-blocks, screens-discovery, screens-explosion, screens-flashback, screens-flight, screens-intro, world-palette-effects (world-room-loader no longer: its load is no script since decision 44) |
 | `actors::slots` | stable occupied slots, ordered arrivals and turns, and population replacement | a family gives capacity and orders, and supplies the state and arrivals from each turn as rows of [actor slots](../actor-slots.md) | enemy-interactions |
 | `types::quake` | a quake's kind and length: its size, reach and direction, and how many frames it shakes | a quake request: its size, reach, direction and length | boss-ceres-ridley, world-quake |
 | `types::play_time` (root) | `PlayTime`: hours, minutes, seconds and frames of play | when the clock runs | play-time, save-files |
@@ -152,6 +152,12 @@ Each starts at `clip::START` and uses `clip::run`. Actors and palette effects va
 the saved cursor of a checked sequence of shows with `clip::admits`. When playback ends,
 `scenes::clip::advanced` keeps the last picture, Actors retires the effect and palette
 effects free the place. A palette look replacement keeps the destination and show width.
+
+[Samus’s appearance](../samus-appearance.md#appearanceprogram) uses `AppearanceProgram`.
+Player supplies the figure’s shown frames, stride marks, pace and control choices.
+`ClipProgress` saves the selected position and exact time left in one checked cursor.
+A [look](../samus-appearance.md#appearancecliplook) replaces a mounted picture and
+its tile material together. A carried position can still display art on a control.
 
 A family identifies the part of `Family::Shows` that a look pack may replace. A pack keeps the
 program steps, holds and signals.

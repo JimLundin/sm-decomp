@@ -6,7 +6,7 @@ use types::{Pair, Px};
 
 pub use player::appearance::DustPlacement as Placement;
 
-use super::super::{Content, Fault, samus_picture::body_content};
+use super::super::{Content, Fault};
 use crate::{intent::SpriteDraw, state::video::NmiBatch};
 
 pub(super) fn advance(
@@ -30,7 +30,7 @@ pub(super) fn advance(
     });
     let drawing = her
         .touchdown_moves()
-        .dust_drawing(view, clip, &body_content(content))
+        .dust_drawing(view, clip, content)
         .map_err(|MissingHalfHeight(figure)| Fault::Body(figure.pose))?;
     Ok(her.draw_wall_jump_dust(drawing))
 }

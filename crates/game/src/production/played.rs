@@ -110,7 +110,7 @@ pub struct Inputs {
 pub struct Content {
     pub cartridge_format: crate::exact::save_files::Format,
     pub clock_figures: data::assets::countdown::Figures,
-    pub standing: Option<crate::samus_appearance_bridge::elevator::Art>,
+    pub standing: Option<data::assets::samus::body::Standing>,
     #[serde(serialize_with = "serialize_track")]
     pub shaft_track: Option<shaft::Track>,
     pub graphics: Option<std::sync::Arc<data::assets::RoomGraphics>>,
@@ -119,7 +119,7 @@ pub struct Content {
     pub shaft_burst_art: Option<shaft::BurstArt>,
     pub movement: MovementContent,
     pub appearance: AppearanceContent,
-    pub samus_body_art: Option<crate::samus_appearance_bridge::body::BodyArt>,
+    pub samus_sheet: Option<std::sync::Arc<data::assets::samus::SpriteSheet>>,
     #[serde(with = "serde_big_array::BigArray")]
     pub colour_groups: [ColourGroup; PALETTE_SLOTS],
     #[serde(serialize_with = "serialize_rooms")]
@@ -369,10 +369,10 @@ impl State {
 
     fn publish_sprites(room_video: &mut RoomVideo, content: &Content) {
         room_video.publish_sprites();
-        let Some(art) = &content.samus_body_art else {
+        let Some(sheet) = &content.samus_sheet else {
             return;
         };
-        art.publish_tiles(&mut room_video.video);
+        room_video.video.transfer_samus_tiles(sheet);
         room_video.video.batch.samus_tiles = crate::state::video::SamusTileUploads::default();
     }
 

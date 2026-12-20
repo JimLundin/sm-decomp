@@ -1,57 +1,9 @@
-use data::assets::samus::body::BodyFrame;
-use data::assets::samus::{
-    Chest, ChestLayer, Frame, PoseArt, SamusAssets, SpriteId, SpriteSheet, map,
-};
+use data::assets::samus::{Chest, ChestLayer, Frame, SpriteId, SpriteSheet};
 use data::spritemap::{SpriteSize, SpritemapEntry};
 use player::appearance::{
     ArtDisplacement, BodyPiece, ChestPiece, ObjectSize, ObjectStyle, StepPicture,
 };
 use types::Pair;
-
-use super::{Tables, pose_fault};
-use crate::reader::{Refused, Why};
-
-pub(super) fn project(
-    assets: SamusAssets,
-    tables: &Tables,
-) -> Result<SamusAssets<BodyFrame<StepPicture>>, Refused> {
-    let SamusAssets {
-        sheet,
-        clips,
-        unkeyed,
-        upload_sources,
-        chest,
-    } = assets;
-    let clips = map::MAP
-        .iter()
-        .zip(clips)
-        .map(|(entry, clip)| {
-            let missing = || pose_fault(entry.id, "picture step", Why::Layout);
-            let list = tables.delays.of(entry.id).ok_or_else(missing)?;
-            let frames = list
-                .steps()
-                .map(|(frame, _)| {
-                    let frame = clip.frames.get(usize::from(frame.0)).ok_or_else(missing)?;
-                    Ok(BodyFrame {
-                        picture: step_picture(&sheet, chest, frame),
-                        tiles: frame.tiles,
-                    })
-                })
-                .collect::<Result<_, Refused>>()?;
-            Ok(PoseArt {
-                figure: clip.figure,
-                frames,
-            })
-        })
-        .collect::<Result<_, Refused>>()?;
-    Ok(SamusAssets {
-        sheet,
-        clips,
-        unkeyed,
-        upload_sources,
-        chest,
-    })
-}
 
 pub(super) fn step_picture(
     sheet: &SpriteSheet,

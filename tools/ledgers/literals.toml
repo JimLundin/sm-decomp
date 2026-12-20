@@ -67,6 +67,3 @@
 "const MAX_GRID_DIMENSION" = { "255" = 1 }
 "const MAX_SAFE_RADIUS" = { "120" = 1 }
 "const SPEED_UNITS_PER_PIXEL" = { "256" = 1 }
-
-["crates/game/src/samus_appearance_bridge/elevator.rs"]
-"fn accepts" = { "128" = 1, "2" = 1 }

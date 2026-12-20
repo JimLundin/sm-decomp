@@ -727,7 +727,7 @@ pub(super) struct FrameWork<'a> {
         &'a MovementRules,
     )>,
     appearance: Option<(
-        &'a mut appearance::AppearanceState,
+        &'a mut appearance::Appearance,
         &'a AppearanceContent,
         &'a appearance::AppearanceRules,
     )>,

@@ -7,26 +7,17 @@ use crate::pose::PoseId;
 use crate::spritemap::{SpriteAttributes, Spritemap};
 use core::num::NonZeroU16;
 use player::appearance::Figure;
-use serde::{Deserialize, Serialize};
 
 #[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SpriteId(pub u16);
 
-#[derive(
-    Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash,
-)]
-pub struct TilesId(pub u16);
+pub use player::appearance::{FrameTiles, TilesId};
 
 #[derive(serde::Serialize, Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct TileUpload {
+    pub source: BusAddress,
     pub first: Vec<u8>,
     pub second: Vec<u8>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize)]
-pub struct FrameTiles {
-    pub top: TilesId,
-    pub bottom: Option<TilesId>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize)]
@@ -48,9 +39,9 @@ pub enum ChestLayer {
 pub struct FrameNumber(pub u16);
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
-pub struct PoseArt<Shown = Frame> {
+pub struct PoseArt {
     pub figure: Figure,
-    pub frames: Vec<Shown>,
+    pub frames: Vec<Frame>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize)]
@@ -91,17 +82,16 @@ pub struct Unkeyed {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize)]
-pub struct SamusAssets<Shown = Frame> {
+pub struct SamusAssets {
     pub sheet: SpriteSheet,
-    pub clips: Vec<PoseArt<Shown>>,
+    pub clips: Vec<PoseArt>,
     pub unkeyed: Vec<Unkeyed>,
-    pub upload_sources: Vec<BusAddress>,
     pub chest: Chest,
 }
 
-impl<Shown> SamusAssets<Shown> {
+impl SamusAssets {
     #[must_use]
-    pub fn clip(&self, figure: Figure) -> Option<&PoseArt<Shown>> {
+    pub fn clip(&self, figure: Figure) -> Option<&PoseArt> {
         let shown = map::shown_figure(figure);
         self.clips.iter().find(|clip| clip.figure == shown)
     }

@@ -5,8 +5,8 @@ use player::appearance::{
 use player::pose::Pose;
 use types::{Pair, Parts as _, Position};
 
-use crate::samus_appearance_bridge::elevator::Art;
 use crate::state::video::{Mode7, NmiBatch};
+use data::assets::samus::body::Standing;
 
 use super::Fault;
 
@@ -28,7 +28,7 @@ impl StandingFrame {
         let [pivot_x, pivot_y] = view.centre;
         Self {
             pose: samus.movement.pose,
-            step: samus.appearance.animation.playhead.step,
+            step: samus.appearance.animation.progress.step(),
             projection: ElevatorProjection {
                 centre: point(samus.movement.position),
                 pivot: Pair {
@@ -42,7 +42,7 @@ impl StandingFrame {
     }
 }
 
-pub fn prepare(batch: &mut NmiBatch, frame: StandingFrame, art: &Art) -> Result<(), Fault> {
+pub fn prepare(batch: &mut NmiBatch, frame: StandingFrame, art: &Standing) -> Result<(), Fault> {
     let body = elevator_standing_picture(
         ElevatorDrawing::Locked {
             pose: frame.pose,

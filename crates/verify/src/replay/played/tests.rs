@@ -969,14 +969,14 @@ fn ordinary_running_carries_contact_and_first_wrap() {
     let controller = super::seed_controller(&seed).unwrap();
     let mut contact = GraphicalContact {
         figure: run.view().unwrap().state.samus.figure,
-        playhead: run
+        progress: run
             .view()
             .unwrap()
             .state
             .samus
             .appearance
             .animation
-            .playhead,
+            .progress,
     };
     let mut holds = 0;
     let mut advances = 0;
@@ -1005,18 +1005,18 @@ fn ordinary_running_carries_contact_and_first_wrap() {
                 .samus
                 .appearance
                 .animation
-                .playhead;
-            if next.step == contact.playhead.step {
+                .progress;
+            if next.step() == contact.progress.step() {
                 holds += 1;
             } else {
                 advances += 1;
             }
-            if next.step < contact.playhead.step {
+            if next.step() < contact.progress.step() {
                 wraps.push(turn.cut);
             }
             contact = GraphicalContact {
                 figure: run.view().unwrap().state.samus.figure,
-                playhead: next,
+                progress: next,
             };
             Ok(())
         },

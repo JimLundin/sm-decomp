@@ -1,7 +1,7 @@
 use crate::intent::{Placing, SpriteDraw, SpritePiece};
 use crate::production::blackout::Fault;
-use crate::samus_appearance_bridge::elevator::{self, Art};
 use crate::state::video::{NmiBatch, StandingStrips};
+use data::assets::samus::body::Standing;
 use data::dma::RomWords;
 use data::spritemap::{SpriteAttributes, SpriteSize};
 use player::appearance::{BodyRow, ElevatorBody, ObjectSize};
@@ -11,7 +11,7 @@ use types::Pair;
 pub(crate) fn queue(
     batch: &mut NmiBatch,
     body: &ElevatorBody<&RomWords>,
-    art: &Art,
+    art: &Standing,
 ) -> Result<(), Fault> {
     let start = usize::from(batch.sprites.0);
     let end = start.saturating_add(body.placements.len());
@@ -51,7 +51,7 @@ pub(crate) fn queue(
         lower_first: body.strips[BodyRow::LowerFirst].copied(),
         lower_second: body.strips[BodyRow::LowerSecond].copied(),
     };
-    if batch.reaches_the_table_end(&draw) || !elevator::accepts(art, strips) {
+    if batch.reaches_the_table_end(&draw) || !strips.matches(art) {
         return Err(Fault::StandingPicture);
     }
     super::sprites::clear_high_oam_slots(&mut batch.oam, start..end);
@@ -60,4 +60,25 @@ pub(crate) fn queue(
         .map_err(Fault::Sprites)?;
     batch.standing_strips = strips;
     Ok(())
+}
+
+impl StandingStrips {
+    pub(crate) fn matches(self, art: &Standing) -> bool {
+        let (Some(upper), Some(lower)) = (self.upper_first, self.lower_first) else {
+            return false;
+        };
+        [
+            Some(upper),
+            self.upper_second,
+            Some(lower),
+            self.lower_second,
+        ]
+        .into_iter()
+        .flatten()
+        .all(|strip| {
+            (1..=128).contains(&strip.words)
+                && art.uploads.get(&strip).map(|bytes| bytes.len())
+                    == Some(usize::from(strip.words).wrapping_mul(2))
+        })
+    }
 }

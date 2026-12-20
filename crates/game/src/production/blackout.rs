@@ -7,12 +7,12 @@ mod picture;
 use super::save_files;
 use crate::exact::encode::display;
 use crate::exact::save_files::Format;
-use crate::samus_appearance_bridge::elevator::Art as StandingArt;
 use crate::state::video::{Oam, StandingStrips, Video, VramTransfer};
 use ::hud::{Countdown, CountdownInputs, CountdownPicture, FinishedFrames};
 use ::save_files::{PendingAction, RunSnapshot};
 pub use body::StandingFrame;
 use data::assets::countdown::Figures;
+use data::assets::samus::body::Standing as StandingArt;
 pub use hud::{HudContent, LockedHud};
 pub use live_room::{LiveRoom, ReadyForBlank, RoomCut, TransferFault};
 pub use picture::Platform;
@@ -489,7 +489,7 @@ impl Step<'_> {
             let art = content
                 .standing
                 .as_ref()
-                .filter(|art| crate::samus_appearance_bridge::elevator::accepts(art, queued))
+                .filter(|art| queued.matches(art))
                 .ok_or(Fault::StandingPicture)?;
             self.video.publish_standing_strips(art)
         };

@@ -455,8 +455,7 @@ no effect on the already-run graphic request. The step, the time left and the st
 reads are the State as the frame starts, and Running is her pose as the frame starts (spec
 §1.3): the stride runs before the frame's pose selection, so her pose after is not the
 contact-phase pose. The contact opportunity must be captured where running movement has
-executed, before `samus_appearance_bridge::animate`, not discovered from a resulting sender
-write.
+executed, before the appearance update. A resulting sender write comes too late.
 
 `SpinStarts`: `$91:F624..F757`, the spinning pose initialisation. Old movement `0A23`
 spin or wall jump sets a first-step skip, which suppresses plain/screw spin-start but not
@@ -1493,8 +1492,9 @@ mapping for art, paces, marks and control destinations. No field masks are added
 ### Carried progress
 
 The shared cursor has positive holds. The borrowed facts remain distinguishable without
-extending the shared interpreter. A positive time can be represented on its selected step
-with that hold. Time zero can be represented with a one-frame wait before the successor.
+extending the shared interpreter. A positive time is saved on its selected step
+with that hold. Time zero uses `Before` at the selected step with a hold of one.
+For playback the owner submits that step as `On` with one left, so its successor is due.
 That also preserves a final terminator even if its successor is just beyond the last row.
 Neither representation borrows the program's repeat counter. Movement, drawing and stride
 contact read the selected step and exact time through the Appearance projection.
@@ -1514,7 +1514,7 @@ show immediately before a rest exposes a pre-existing constructed-case differenc
 original's rest would preserve the temporary value of 65,535 there, while the existing
 `C-contact-zero` vector preserves the model's admitted zero result. No such transition was
 found on the installed ordinary records. This round carries the existing vector and does
-not broaden the timer past §1.5. Record the boundary in the gap notes when landing.
+not broaden the timer past §1.5. See the [retained boundary](samus-appearance.gaps.md#saved-progress-and-the-zero-time-rest).
 
 At restore, read the saved figure and progress against their mounted content. For the
 ordinary body and tiles, query both consumers with the position the turn leaves, even when
@@ -1590,11 +1590,17 @@ identity on `samus-screw-attack` cut 74 and differs again on the next two cuts. 
 tile identities only where the selected half has a definition. A missing lower half has
 no new lower transfer, so its prior identity is not a current output.
 
-The round should retain indexed outcomes, observation digests, field counts and
-restorations. In addition to the standing case, retain `ridley/ordinary-picture`, the
-getaway cases that compare step and time, `appearance/elevator-standing-picture` and
-`appearance/elevator-standing-suspended` at their existing comparison boundaries. Test a
-changed imported hold on a step an indexed animation walk reaches, and then repeat the
-proof with the unaltered content. The constructed faults separately detect time spent
-while held, missing branch sound, early read-ahead, retiming a kept clip, old-figure art,
-independent picture and tile replacement, and lost rest and terminator progress.
+The standing clip reads the installed holds. Adding one frame to the imported
+standing delays first changed `appearance.time-left` on cut 443. Restoring the
+importer recovered all 16 updates, restorations and the original observation
+digest. The [paired look test](../../crates/verify/src/replay/appearance/tests.rs)
+also replays those turns with the picture and tiles changed at the starting
+position. The two runs keep the same state, events and read-ahead. Restoring a
+checkpoint from the other content selection fails at admission.
+
+The companion cases are `ridley/ordinary-picture`, both getaway cases comparing
+step and time, `appearance/elevator-standing-picture` and
+`appearance/elevator-standing-suspended`. The constructed faults separately detect
+time spent while held, missing branch sound, early read-ahead, retiming a kept
+clip, old-figure art, independent picture and tile replacement, and lost rest and
+terminator progress.

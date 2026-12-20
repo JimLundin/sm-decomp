@@ -984,7 +984,7 @@ targets = [
 id = "samus-appearance/ElevatorStandingPicture"
 targets = [
   { role = "model", path = "crates/clean/player/src/appearance/elevator.rs" },
-  { role = "adapter", path = "crates/game/src/samus_appearance_bridge/elevator.rs" },
+  { role = "adapter", path = "crates/game/src/exact/encode/standing.rs" },
   { role = "adapter", path = "crates/game/src/production/blackout/body.rs" },
   { role = "adapter", path = "crates/game/src/production/blackout.rs" },
   { role = "adapter", path = "crates/game/src/commit.rs" },

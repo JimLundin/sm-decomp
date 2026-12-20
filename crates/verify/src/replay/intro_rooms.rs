@@ -415,14 +415,14 @@ pub(crate) fn discovery_actor(wram: &[u8]) -> Result<(Position, rooms::DemoPad),
 fn actor_fields(
     (movement, appearance, energy): (
         &player::movement::Samus,
-        &player::appearance::AppearanceState,
+        &player::appearance::Appearance,
         types::WholeEnergy,
     ),
     (carry, turns): (&rooms::ActorCarry, &player::intro_turns::IntroTurnsState),
     shots: &beam::State,
     missiles: u16,
 ) -> Result<[Observation; ACTOR_FIELDS], Outcome> {
-    let playhead = appearance.animation.playhead;
+    let progress = appearance.animation.progress;
     let selected = match carry.selection {
         Selection::None => 0,
         Selection::Item(Selectable::Ammo(Ammo::Missiles)) => 1,
@@ -437,8 +437,8 @@ fn actor_fields(
         prior_pose: pose_id(turns.poses.last)?,
         older_pose: pose_id(turns.poses.older)?,
         radius: turns.radius,
-        step: u16::from(playhead.step.0),
-        hold: u16::from(playhead.time_left.0),
+        step: u16::from(progress.step().0),
+        hold: u16::from(progress.time_left().0),
         selected,
         missiles,
         energy: energy.get(),

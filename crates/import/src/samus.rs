@@ -46,14 +46,18 @@ pub fn import(rom: Lorom<'_>) -> Result<SamusAssets, Refused> {
     from_tables(&read_tables(rom)?)
 }
 
-pub fn art(rom: Lorom<'_>) -> Result<(Body, Standing), Refused> {
-    art_from_tables(&read_tables(rom)?)
-}
-
-pub(super) fn art_from_tables(tables: &Tables) -> Result<(Body, Standing), Refused> {
-    let body = from_tables(tables)?;
-    let standing = elevator::from_tables(tables, &body)?;
-    Ok((body::project(body, tables)?, standing))
+pub(super) fn art_from_tables(
+    tables: &Tables,
+    paces: &rom_tables::records::animation::RunPaces,
+) -> Result<(Body, Standing, clips::Clips), Refused> {
+    let raw = from_tables(tables)?;
+    let standing = elevator::from_tables(tables, &raw)?;
+    let (clips, positions) = clips::project(tables, paces, &raw)?;
+    let body = Body {
+        clips: clips.into(),
+        sheet: raw.sheet.into(),
+    };
+    Ok((body, standing, positions))
 }
 
 pub fn read_tables(rom: Lorom<'_>) -> Result<Tables, Refused> {
@@ -123,12 +127,6 @@ pub fn from_tables(tables: &Tables) -> Result<SamusAssets, Refused> {
         },
         clips,
         unkeyed,
-        upload_sources: tables
-            .tiles
-            .definitions()
-            .iter()
-            .map(|definition| definition.source.into())
-            .collect(),
         chest: CHEST,
     })
 }
@@ -158,6 +156,7 @@ fn upload(graphics: &Graphics, definition: TileDefinition) -> Option<TileUpload>
     };
     let second = usize::from(definition.second);
     Some(TileUpload {
+        source: definition.source.into(),
         first: graphics.bytes(definition.source, first)?.to_vec(),
         second: if second == 0 {
             Vec::new()

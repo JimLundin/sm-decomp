@@ -1,15 +1,19 @@
 use super::pose_fault;
-use super::rom_tables::{animation as rom_animation, records::Poses};
+use super::{Tables, body};
 use crate::reader::{Refused, Why};
-use crate::rom::Lorom;
 use crate::samus::rom_tables::records::animation::{
-    self, AnimationDelays, AnimationFrame, DelayItem, DelayList, FAST_FALL_FRAME, FAST_FALLS,
-    RISING_FRAME, RISINGS, RunPaces, wall_jump_frame,
+    self, AnimationFrame, DelayItem, DelayList, FAST_FALL_FRAME, FAST_FALLS, RISING_FRAME, RISINGS,
+    RunPaces, wall_jump_frame,
 };
-use data::assets::samus::map;
+use data::assets::samus::body::{self as content, FigureClip};
+use data::assets::samus::{SamusAssets, map};
 use data::pose::PoseId;
 use enum_map::EnumMap;
-use player::appearance::{Branch, Clip, Control, Figure, Hold, Instruction, Pace, Paces, Step};
+use player::appearance::{
+    AppearanceProgram, Branch, Clip, ClipMarks, Control, Figure, Hold, MountedFrame, Pace, Paces,
+    Step,
+};
+use types::program::{self, Program};
 
 const BRANCH_SPIN: usize = 0x01;
 const BRANCH_SPACE_JUMP: usize = 0x0B;
@@ -30,7 +34,6 @@ const KICKS: [PoseId; 8] = [
 pub struct Imported {
     pub id: PoseId,
     pub figure: Figure,
-    pub clip: Clip,
     frames: Vec<AnimationFrame>,
 }
 
@@ -45,57 +48,9 @@ impl Imported {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Clips {
     poses: Vec<Imported>,
-    paces: Paces,
 }
 
 impl Clips {
-    pub fn import(rom: Lorom<'_>, poses: &Poses) -> Result<Self, Refused> {
-        let delays = rom_animation::delays(rom, poses)?;
-        let paces = rom_animation::paces(rom)?;
-        Self::from_lists(&delays, &paces)
-    }
-
-    pub(crate) fn from_lists(delays: &AnimationDelays, paces: &RunPaces) -> Result<Self, Refused> {
-        let poses = map::MAP
-            .iter()
-            .map(|entry| {
-                let list = delays
-                    .of(entry.id)
-                    .ok_or_else(|| pose_fault(entry.id, "clip", Why::Unknown))?;
-                imported(entry.id, list, delays.contacts())
-            })
-            .collect::<Result<_, _>>()?;
-        let [first, second, third, fourth, boosting] =
-            paces.boosted.each_ref().map(|holds| pace(holds));
-        let clips = Self {
-            poses,
-            paces: Paces {
-                plain: pace(&paces.plain)?,
-                boosted: EnumMap::from_array([first?, second?, third?, fourth?, boosting?]),
-            },
-        };
-        let running = clips
-            .poses
-            .iter()
-            .filter(|pose| pose.figure.pose.action == player::pose::Action::Running);
-        let missing = |(index, instruction): (usize, &Instruction)| {
-            matches!(instruction, Instruction::Show(_))
-                && (clips.paces.plain.0.get(index).is_none()
-                    || clips
-                        .paces
-                        .boosted
-                        .values()
-                        .any(|pace| pace.0.get(index).is_none()))
-        };
-        if running
-            .flat_map(|pose| pose.clip.instructions.iter().enumerate())
-            .any(missing)
-        {
-            return Err(Refused::new("Samus running pace", Why::Layout));
-        }
-        Ok(clips)
-    }
-
     #[must_use]
     pub fn of(&self, id: PoseId) -> Option<&Imported> {
         self.poses.iter().find(|imported| imported.id == id)
@@ -105,11 +60,46 @@ impl Clips {
     pub fn poses(&self) -> &[Imported] {
         &self.poses
     }
+}
 
-    #[must_use]
-    pub const fn paces(&self) -> &Paces {
-        &self.paces
+pub(super) fn project(
+    tables: &Tables,
+    paces: &RunPaces,
+    raw: &SamusAssets,
+) -> Result<(content::Clips, Clips), Refused> {
+    let [first, second, third, fourth, boosting] =
+        paces.boosted.each_ref().map(|holds| pace(holds));
+    let paces = Paces {
+        plain: pace(&paces.plain)?,
+        boosted: EnumMap::from_array([first?, second?, third?, fourth?, boosting?]),
+    };
+    let mut poses = Vec::with_capacity(map::MAP.len());
+    let mut figures = Vec::with_capacity(map::MAP.len());
+    for entry in map::MAP {
+        let id = entry.id;
+        let figure = entry.figure();
+        let missing = || pose_fault(id, "clip", Why::Unknown);
+        let list = tables.delays.of(id).ok_or_else(missing)?;
+        let (mut clip, frames) = imported(entry, list, tables.delays.contacts())?;
+        if !clip.admits(figure, &paces) {
+            return Err(pose_fault(id, "clip program", Why::Layout));
+        }
+        let art = raw.clip(figure).ok_or_else(missing)?;
+        for (step, frame) in (0..=u8::MAX).zip(&frames) {
+            let frame = art.frames.get(usize::from(frame.0)).ok_or_else(missing)?;
+            let mounted = MountedFrame {
+                picture: body::step_picture(&raw.sheet, raw.chest, frame),
+                tiles: frame.tiles,
+            };
+            clip.mount_frame(Step(step), mounted)
+                .map_err(|_| missing())?;
+        }
+        figures.push(FigureClip { figure, clip });
+        poses.push(Imported { id, figure, frames });
     }
+    let clips = content::Clips::new(figures, paces)
+        .map_err(|_| Refused::new("duplicate Samus figure", Why::Layout))?;
+    Ok((clips, Clips { poses }))
 }
 
 fn hold(id: PoseId, delay: u8) -> Result<Hold, Refused> {
@@ -117,11 +107,12 @@ fn hold(id: PoseId, delay: u8) -> Result<Hold, Refused> {
 }
 
 fn imported(
-    id: PoseId,
+    entry: map::Entry,
     list: &DelayList,
     contacts: &[AnimationFrame],
-) -> Result<Imported, Refused> {
+) -> Result<(Clip, Vec<AnimationFrame>), Refused> {
     use animation::Instruction as I;
+    let id = entry.id;
     let (frames, items): (Vec<AnimationFrame>, Vec<DelayItem>) = list.steps().unzip();
     let step_at = |at: Option<usize>| -> Result<Step, Refused> {
         let frame = at.and_then(|at| u16::try_from(at).ok());
@@ -130,16 +121,18 @@ fn imported(
             .map(Step)
             .ok_or_else(|| pose_fault(id, "clip step", Why::Layout))
     };
-    let instructions = frames
+    let rows = frames
         .iter()
         .zip(&items)
         .map(|(&frame, &item)| {
             let at = usize::from(frame.0);
             let instruction = match item {
-                DelayItem::Delay(delay) => return Ok(Instruction::Show(hold(id, delay)?)),
+                DelayItem::Delay(delay) => {
+                    return Ok(AppearanceProgram::show(hold(id, delay)?, None));
+                }
                 DelayItem::Instruction(instruction) => instruction,
             };
-            Ok(Instruction::Control(match instruction {
+            Ok(program::Step::Family(match instruction {
                 I::NoOp(_) => Control::Rest,
                 I::LoopIfHealthy => Control::Breathe,
                 I::AutoJumpTransition(_) => Control::EndUnlessJump,
@@ -158,67 +151,27 @@ fn imported(
             }))
         })
         .collect::<Result<Vec<_>, _>>()?;
-    validate_instructions(id, &instructions)?;
     let [kick, fast_fall, rising] = marks(id);
     let mark = |frame: Option<AnimationFrame>| {
         frame
             .map(|frame| step_at(Some(usize::from(frame.0))))
             .transpose()
     };
-    let figure = map::figure_of(id).ok_or_else(|| pose_fault(id, "clip", Why::Unknown))?;
-    Ok(Imported {
-        id,
-        figure,
-        clip: Clip {
-            instructions,
-            kick: mark(kick)?,
-            fast_fall: mark(fast_fall)?,
-            rising: mark(rising)?,
-            contacts: if figure.pose.action == player::pose::Action::Running {
-                contacts
-                    .iter()
-                    .map(|frame| mark(Some(*frame)))
-                    .collect::<Result<Vec<_>, _>>()?
-                    .into_iter()
-                    .flatten()
-                    .collect()
-            } else {
-                std::collections::BTreeSet::new()
-            },
-        },
-        frames,
-    })
-}
-
-fn validate_instructions(id: PoseId, instructions: &[Instruction]) -> Result<(), Refused> {
-    let shown = |step: Step| {
-        matches!(
-            instructions.get(usize::from(step.0)),
-            Some(Instruction::Show(_))
-        )
+    let contacts = if entry.key.action == player::pose::Action::Running {
+        contacts
+            .iter()
+            .map(|frame| step_at(Some(usize::from(frame.0))))
+            .collect::<Result<_, _>>()?
+    } else {
+        std::collections::BTreeSet::new()
     };
-    for (index, instruction) in instructions.iter().enumerate() {
-        let valid = match instruction {
-            Instruction::Show(_) => index.saturating_add(1) < instructions.len(),
-            Instruction::Control(Control::Again(step)) => shown(*step),
-            Instruction::Control(Control::Branch(branch)) => {
-                [branch.spin, branch.space_jump, branch.screw_attack]
-                    .into_iter()
-                    .all(shown)
-            }
-            Instruction::Control(Control::Rest | Control::Breathe) => {
-                matches!(
-                    instructions.get(index.saturating_add(1)),
-                    Some(Instruction::Show(_))
-                )
-            }
-            Instruction::Control(Control::End | Control::EndUnlessJump) => true,
-        };
-        if !valid {
-            return Err(pose_fault(id, "clip step", Why::Layout));
-        }
-    }
-    Ok(())
+    let marks = ClipMarks {
+        kick: mark(kick)?,
+        fast_fall: mark(fast_fall)?,
+        rising: mark(rising)?,
+        contacts,
+    };
+    Ok((Clip::new(Program(rows), marks), frames))
 }
 
 fn marks(id: PoseId) -> [Option<AnimationFrame>; 3] {

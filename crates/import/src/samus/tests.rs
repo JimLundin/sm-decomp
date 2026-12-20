@@ -50,7 +50,6 @@ fn every_pose_of_hers_imports_with_its_frames() {
     let frames: usize = assets.clips.iter().map(|asset| asset.frames.len()).sum();
     assert!(frames > assets.sheet.sprites.len());
     assert!(frames > assets.sheet.uploads.len());
-    assert_eq!(assets.sheet.uploads.len(), assets.upload_sources.len());
 }
 
 #[test]
@@ -89,10 +88,7 @@ fn check_upload(tables: &Tables, body: &SamusAssets, id: TileDefinitionId, tiles
     );
     let definition = tables.tiles.definition(id).unwrap();
     let upload = body.sheet.upload(tiles).unwrap();
-    assert_eq!(
-        body.upload_sources[usize::from(tiles.0)],
-        definition.source.into()
-    );
+    assert_eq!(upload.source, definition.source.into());
     let first = if definition.first == 0 {
         0x1_0000
     } else {
@@ -118,32 +114,23 @@ fn shown_steps_project_the_cartridge_picture_and_strip_rows() {
     let rom = cartridge.lorom();
     let tables = read_tables(rom).unwrap();
     let raw = from_tables(&tables).unwrap();
-    let (imported, _) = art(rom).unwrap();
-    let appearance = clips::Clips::import(rom, &tables.poses).unwrap();
+    let paces = rom_tables::animation::paces(rom).unwrap();
+    let (imported, _, appearance) = art_from_tables(&tables, &paces).unwrap();
     let mut shifted = 0_usize;
-    let projected = appearance
-        .poses()
-        .iter()
-        .zip(&raw.clips)
-        .zip(&imported.clips);
-    let frames = projected.flat_map(|((pose, source), target)| {
+    let projected = appearance.poses().iter().zip(&raw.clips);
+    let frames = projected.flat_map(|(pose, source)| {
         source
             .frames
             .iter()
             .enumerate()
-            .map(move |(index, original)| (pose, target, index, original))
+            .map(move |(index, original)| (pose, index, original))
     });
-    for (pose, target, index, original) in frames {
+    for (pose, index, original) in frames {
         let Some(step) = pose.step_of(AnimationFrame(u16::try_from(index).unwrap())) else {
             continue;
         };
-        if !matches!(
-            pose.clip.at(step),
-            Some(player::appearance::Instruction::Show(_))
-        ) {
-            continue;
-        }
-        let actual = &target.frames[usize::from(step.0)];
+        let clip = imported.clips.get(pose.figure).unwrap();
+        let actual = clip.frame(step).unwrap();
         let expected = body::step_picture(&raw.sheet, raw.chest, original);
         let matching_picture = actual.picture == expected;
         assert!(matching_picture, "{:?} {step:?}", pose.id);

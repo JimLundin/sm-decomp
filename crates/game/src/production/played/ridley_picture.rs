@@ -175,10 +175,10 @@ fn piece(
 }
 
 fn door_beside(actors: &StationActors) -> Option<Pair<Px>> {
-    match actors.room_actors().next()? {
-        RoomActor::Door(door) => door.position_beside_ridley(),
-        RoomActor::Vent(_) | RoomActor::MountedVent(_) => None,
-    }
+    let RoomActor::Door(door) = actors.room_actors().next()? else {
+        return None;
+    };
+    door.position_beside_ridley()
 }
 
 fn pixels(view: Position) -> Pair<Px> {
@@ -228,11 +228,13 @@ fn write_all(
     Ok(door)
 }
 
+#[derive(Default)]
 pub(super) struct Spans {
     pub(super) samus: Option<Range<usize>>,
     pub(super) door: Option<Range<usize>>,
 }
 
+#[derive(Default)]
 struct OrdinaryActorDraws {
     early: Vec<PictureDraw<Look>>,
     body: Option<PictureDraw<Look>>,
@@ -289,33 +291,25 @@ impl State {
     pub(super) fn write_ordinary_sprites(
         &self,
         room_video: &mut RoomVideo,
-        (samus, view): (Option<&super::samus_picture::BodyDraws>, Position),
+        (samus, view): (Option<&[player::appearance::BodyDraw]>, Position),
         (enemies, content, sinks): (&mut Enemies, &Content, super::PictureSinks),
     ) -> Result<Spans, Fault> {
         let sampled = self.ordinary_actor_draws(view, (enemies, content))?;
-        sinks.display.receive(
-            Spans {
-                samus: None,
-                door: None,
-            },
-            || Self::encode_ordinary_sprites(room_video, samus, sampled, sinks.ridley_body),
-        )
+        sinks.display.receive(Spans::default(), || {
+            Self::encode_ordinary_sprites(room_video, samus, sampled, sinks.ridley_body)
+        })
     }
 
     fn encode_ordinary_sprites(
         room_video: &mut RoomVideo,
-        samus: Option<&super::samus_picture::BodyDraws>,
+        samus: Option<&[player::appearance::BodyDraw]>,
         sampled: Option<OrdinaryActorDraws>,
         sink: super::RidleyBodySink,
     ) -> Result<Spans, Fault> {
-        let Some(OrdinaryActorDraws { early, body, late }) = sampled else {
-            return Ok(Spans {
-                samus: samus
-                    .map(|body| Self::write_ordinary_fight_body(room_video, body))
-                    .transpose()?,
-                door: None,
-            });
-        };
+        if sampled.is_none() && samus.is_none() {
+            return Ok(Spans::default());
+        }
+        let OrdinaryActorDraws { early, body, late } = sampled.unwrap_or_default();
         room_video.begin_ordinary_sprites();
         let early_door = write_all(&mut room_video.video.batch, &early)?;
         let samus = samus

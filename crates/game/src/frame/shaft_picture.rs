@@ -1,6 +1,5 @@
 use crate::production::blackout;
 use crate::production::hud::countdown_art;
-use crate::production::played::samus_picture::BodyDraws;
 use crate::production::played::shaft::{dust, vent};
 use crate::production::played::{Content, Fault};
 use crate::production::sprite_budget::Refusal;
@@ -9,6 +8,7 @@ use actors::shaft::picture::{FigureRequest, ScreenPoint, ShaftContribution, Shaf
 use actors::vent::puff::{PuffFigure, VentFacing};
 use data::assets::shaft::{OVERLAY_COLOUR_ROW, Shaft};
 use hud::{CountdownContribution, CountdownPicture, CountdownRefusal};
+use player::appearance::BodyDraw;
 use render::budget::{Placing, Rules};
 use render::sprite::{self, SpriteColours, SpriteDrawRequest, SpriteFrameOrder, SpriteLayer};
 use types::Pair;
@@ -36,7 +36,7 @@ pub enum ShaftSprite {
     Overlay(ScreenPoint),
     Dust(dust::Placement),
     Standing(blackout::StandingFrame),
-    Body(BodyDraws),
+    Body(Vec<BodyDraw>),
     Vent(VentFacing, PuffFigure, ScreenPoint),
 }
 
@@ -96,7 +96,7 @@ pub fn encode(batch: &mut NmiBatch, draws: Vec<ShaftDraw>, content: &Content) ->
                     .ok_or(Fault::StandingPicture(blackout::Fault::StandingArt))?;
                 blackout::body::prepare(batch, standing, body).map_err(Fault::StandingPicture)?;
             }
-            ShaftSprite::Body(body) => body.write(batch)?,
+            ShaftSprite::Body(body) => batch.append_body(&body).map_err(Fault::Sprites)?,
             ShaftSprite::Vent(facing, figure, origin) => {
                 vent::append(batch, vent_art, (facing, figure), point(origin))
                     .map_err(Fault::Sprites)?;

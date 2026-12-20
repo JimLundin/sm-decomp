@@ -47,9 +47,8 @@ pub fn content(image: &Rom) -> Result<(Content, Places), Refused> {
         places: projectile,
     } = projectile::import(rom)?;
     let samus = samus::read_tables(rom)?;
-    let samus_clips =
-        samus::clips::Clips::from_lists(&samus.delays, &samus::rom_tables::animation::paces(rom)?)?;
-    let (samus_body, standing_samus) = samus::art_from_tables(&samus)?;
+    let paces = samus::rom_tables::animation::paces(rom)?;
+    let (samus_body, standing_samus, samus_clips) = samus::art_from_tables(&samus, &paces)?;
     let content = Content {
         screens: Screens {
             hud: hud::load(rom)?,

@@ -40,7 +40,8 @@ a boss is active; her charge (weapons).
 `player::appearance::Figure` and `player::appearance::MoveEvent` from Movement. The read-ahead
 gives Movement `player::pose::ClipEnd` when an end is due and `player::appearance::SpinTurn` for
 the turn. `player::PlayerReport` carries the ordered `player::appearance::SoundOffer`
-values from §9. Sound transport owns queue admission. Body drawing reads `player::appearance::BodyLook` and `player::appearance::StepPicture` (§16).
+values from §9. Sound transport owns queue admission. Body drawing and tile selection read the same
+`player::appearance::MountedFrame` for a `player::appearance::BodyLook` (§16, §22).
 Video takes `game::state::video::SamusTileUploads` for the chosen frame.
 
 **Palette neighbours.** Movement supplies her pose as the frame ends (§1.3). Equipment,
@@ -70,9 +71,9 @@ the body picture and tile material.
 For the energy her drawing keeps (§1.6, §12): game's supply of her energy before the
 frame as the frame's current energy (`previous_energy: inputs.energy` in
 `crates/game/src/production/played/samus.rs`), and her fixed initial State for a newly created
-Samus (`AppearanceState::INITIAL` in `fresh`, `crates/game/src/production/played/start.rs`,
+Samus (`Appearance::initialized` in `fresh`, `crates/game/src/production/played/start.rs`,
 called from `created` in played/intro_rooms.rs), which becomes her State made from her energy as
-she is initialized. For her standing placement in the intro (§21): the playhead part of game's
+she is initialized. For her standing placement in the intro (§21): the clip progress in game's
 `Actor::stand_left` in played/intro_rooms.rs, which restarts her standing clip when the placed
 pose differs from the carry's prior pose; its pose history stays samus-intro-turns'.
 
@@ -1683,19 +1684,26 @@ Holds keep the bounds in §1.5.
 
 ## Source references
 
+- [src/appearance/admission.rs](../../crates/clean/player/src/appearance/admission.rs)
+  - `AppearanceProgram` (`Clip::admits`, `pace_covers`)
 - [src/appearance/ahead.rs](../../crates/clean/player/src/appearance/ahead.rs)
   - `ClipEnds` (`Ahead::of`)
   - `SpinTurnedFar` (`Ahead::of`)
+- [src/appearance/art.rs](../../crates/clean/player/src/appearance/art.rs)
+  - `AppearanceClipLook` (`MountedFrame`, `FrameTiles`, `TilesId`)
+  - `OrdinaryBodyPicture` (`BodyPiece`, `ChestPiece`, `StepPicture`)
 - [src/appearance/body.rs](../../crates/clean/player/src/appearance/body.rs)
-  - `OrdinaryBodyPicture` (`BodyDraw`, `BodyDrawing`, `BodyDrawing::picture`, `BodyLook`,
-    `ChestPiece`, `MissingLook`, `RotatingView`, `StepPicture`)
+  - `AppearanceClipLook` (`BodyLook::frame`, `BodyContent::mounted_frame`)
+  - `OrdinaryBodyPicture` (`BodyDraw`, `BodyDrawing::picture`, `BodyLook`, `MissingLook`, `RotatingView`)
 - [src/appearance/cannon.rs](../../crates/clean/player/src/appearance/cannon.rs)
   - `CannonItemDelay` (`CannonDelay`, `CannonDelay::after`; `types::item_controls`'s
     `ItemControlAnswer` and `ItemControlOutcome`)
   - `CannonReadinessReset` (`CannonDelay`, `CannonDelay::INITIAL`, `INITIAL_FRAMES`)
 - [src/appearance/clip.rs](../../crates/clean/player/src/appearance/clip.rs)
   - `BoostStages` (`BoostStage`, `BoostStage::ALL`)
-  - `FootContact` (`Clip::contacts`)
+  - `AppearanceProgram` (`AppearanceProgram`, `Clip`, `ClipMarks`, `Control`)
+  - `AppearanceClipLook` (`Clip::mount_frame`, `Clip::frame`, `Clip::replace_frame`)
+  - `FootContact` (`ClipMarks::contacts`)
 - [src/appearance/colours.rs](../../crates/clean/player/src/appearance/colours.rs)
   - `HurtColours` (`HurtCount`, `HurtCount::next`, `PulseObservations`)
   - `OrdinaryDryColours` (`ADMITTED_BODY`, `ColourSequences`, `DryColourReset`, `ORDINARY_READY`,
@@ -1728,25 +1736,27 @@ Holds keep the bounds in §1.5.
 - [src/appearance/passage.rs](../../crates/clean/player/src/appearance/passage.rs)
   - `PassageBody` (`PassageBodies`, `PassageDrawing`, `PassageDrawing::bodies`)
 - [src/appearance/placement.rs](../../crates/clean/player/src/appearance/placement.rs)
-  - `PlacedStandingLeft` (`AppearanceState::place_standing`, module, `StandingPlacement`,
+  - `PlacedStandingLeft` (`Appearance::place_standing`, module, `StandingPlacement`,
     `StandingPlacement::standing_clip`)
 - [src/appearance/play.rs](../../crates/clean/player/src/appearance/play.rs)
-  - `BoostStages` (`ClipPlay<'_>::lap_end`)
-  - `Breathing` (`ClipPlay<'_>::breath`, `ClipPlay<'_>::follow`)
-  - `ClipControls` (`ClipPlay<'_>::follow`)
-  - `ClipEnds` (`ClipPlay<'_>::follow`)
-  - `ClipPlays` (`ClipPlay<'_>::play`)
-  - `CountedLapHold` (`ClipPlay<'_>::counted_lap`)
-  - `RunPace` (`ClipPlay<'_>::lap_end`, `ClipPlay<'_>::lap_start`)
-  - `WallJumpBranch` (`ClipPlay<'_>::follow`, `ClipPlay<'_>::wall_jump`)
+  - `AppearanceProgram` (`ClipPlay::play`, `ClipTurn::carry_out`)
+  - `Breathing` (`ClipTurn::breathe`)
+  - `ClipControls` and `ClipEnds` (`ClipTurn::follow`)
+  - `ClipPlays` (`ClipPlay::play`, `ClipTurn::slowed_show`)
+  - `RunPace` (`ClipTurn::restart_lap`)
+  - `WallJumpBranch` (`ClipTurn::wall_jump`)
+- [src/appearance/progress.rs](../../crates/clean/player/src/appearance/progress.rs)
+  - `AppearanceProgram` (`ClipProgress::new`, `ClipProgress::for_playback`, `InvalidClipProgress`)
+  - `ClipEnds` (`ClipProgress::due_successor`)
 - [src/appearance/reach.rs](../../crates/clean/player/src/appearance/reach.rs)
-  - `ElevatorReachStance` (`AppearanceState::reach_elevator`, `AppearanceState::stand`,
+  - `ElevatorReachStance` (`Appearance::reach_elevator`, `Appearance::stand`,
     `ElevatorReach`, `ElevatorReach::figure`, `StandingClip`)
-  - `PlacedStandingLeft` (`AppearanceState::stand`, `StandingClip`)
+  - `PlacedStandingLeft` (`Appearance::stand`, `StandingClip`)
 - [src/appearance/run.rs](../../crates/clean/player/src/appearance/run.rs)
   - `BoostStages` (`dash_began`, `dash_lost`, `next_stage`)
   - `BoostingLap` (`BOOSTING_LAP_STAGE_MANY_WAITING`, `boosting_lap_stage`)
-  - `RunPace` (`hold_on`, `stride`)
+  - `CountedLapHold` (`lap_end`)
+  - `RunPace` (`lap_end`, `stride`)
 - [src/appearance/sounds.rs](../../crates/clean/player/src/appearance/sounds.rs)
   - `AtTheDoor` (module, `at_the_door`)
   - `FootContact` (`GraphicalContact`, module, `foot_contact`)
@@ -1756,18 +1766,20 @@ Holds keep the bounds in §1.5.
   - `HandOverSlowdown` (`hand_over_slowdown`)
   - `StartingClip` (`TABLE`, `start`)
 - [src/appearance/state.rs](../../crates/clean/player/src/appearance/state.rs)
-  - `BoostStages` (`Animation`, `Laps::ONE`, `Laps::TWO`, `LapsLeft::after_lap`, `less_one`)
-  - `CannonItemDelay` (`AppearanceState`, `AppearanceState::after_item_controls`)
-  - `ClipPlays` (`Animation`, `Playhead::run_down`, `less_one`)
-  - `HurtColours` (`AppearanceState`)
-  - `OrdinaryDryColours` (`AppearanceState`)
-  - `SpinEnds` (`AppearanceState`)
-  - `WallJumpDust` (`AppearanceState`, `AppearanceState::draw_wall_jump_dust`)
-  - `WallJumpDustPicture` (`AppearanceState::draw_wall_jump_dust`)
+  - `BoostStages` (`Animation`, `Laps::ONE`, `Laps::TWO`, `LapsLeft::after_lap`)
+  - `CannonItemDelay` (`Appearance`, `Appearance::after_item_controls`)
+  - `ClipPlays` (`Animation`, `Animation::with_progress`)
+  - `HurtColours` (`Appearance`)
+  - `OrdinaryDryColours` (`Appearance`)
+  - `SpinEnds` (`Appearance`)
+  - `WallJumpDust` (`Appearance`, `Appearance::draw_wall_jump_dust`)
+  - `WallJumpDustPicture` (`Appearance::draw_wall_jump_dust`)
 - [src/appearance/touchdown.rs](../../crates/clean/player/src/appearance/touchdown.rs)
   - `DustArrives` (`AppearanceMoves`, `AppearanceMoves::dust_drawing`, `MissingHalfHeight`)
   - `TouchdownAtmosphere` (`Air`, `AppearanceMoves`, `AppearanceMoves::landing_atmosphere`,
     `LandingAtmosphereCleared`, `UnsupportedAir`)
+- [src/frame.rs](../../crates/clean/player/src/frame.rs)
+  - `AppearanceClipLook` (`PlayerReport::body_look`, `PlayerReport::body_drawing`)
 - [src/appearance/update.rs](../../crates/clean/player/src/appearance/update.rs)
   - `AtTheDoor` (`update`)
   - `CannonItemDelay` (`update`)
