@@ -2569,7 +2569,9 @@ animation interpreter. Their outputs are independent of the held figure. The sta
 The fresh lsnes runs use the pinned `chain-any-0001-DF45` through `chain-any-0011-DF45`
 records. All 11 lean streams reproduce byte-for-byte. The supplemental watch captures door
 turn entry, instruction admission, wait or show, real opening queue call, draw participation
-set/clear, and both quake writes. It marks events at the instant of capture, including when the client receives the record later. It attributes each event to the active slot, excluding parameter 2.
+set/clear, and both quake writes. It marks events at the instant of capture, including when the
+client receives the record later. It attributes each event to the active slot, excluding parameter
+2.
 Events after the final capture have no expected cut and are outside the count.
 
 The observer reference starts from the first available door observation and each new
@@ -2586,13 +2588,13 @@ these windows. Turning those native inputs into engine views belongs to integrat
 
 | Native witness | Slot and cuts | Compare |
 | --- | --- | --- |
-| `chain-any-0001-DF45` | slot 1 at 224–244; both ordinary doors at 372–377 | Opening offer and first hold, all four shows and first hidden open. At the destination the two doors start on 372 and choose differently on 377, with held cuts in between. |
+| `chain-any-0001-DF45` | slot 1 at 224 to 244; both ordinary doors at 372 to 377 | Opening offer and first hold, all four shows and first hidden open. At the destination the two doors start on 372 and choose differently on 377, with held cuts in between. |
 | `chain-any-0005-E06B` | slot 1 from placement at 184, first run at 281, slam and lock through 319 | Placed, lingering, four slamming shows, simultaneously visible and borrowed on 310, hidden locked on 313 and its next poll on 319. |
-| `chain-any-0006-E0B5` | slot 1 on 1585–1608 and slots 2/3 on 1157–1158 and 1585–1587 | Start from the saved lock, release and clear the borrow on 1586, wait on 1587, cue on 1588, open by 1608. Walls start on their first turn after placing and hide on 1586 as the stage changes. |
+| `chain-any-0006-E0B5` | slot 1 on 1585 to 1608 and slots 2/3 on 1157 to 1158 and 1585 to 1587 | Start from the saved lock, release and clear the borrow on 1586, wait on 1587, cue on 1588, open by 1608. Walls start on their first turn after placing and hide on 1586 as the stage changes. |
 | `chain-any-0010-DF8D` then `chain-any-0011-DF45` | slot 1, first run at 239 then resumed shaft visits | Place the hidden solid barrier at its first visit and retain it through the suspended and resumed turns. |
 | Shaft calm-choice control | `chain-any-0010-DF8D` slot 1 at 239, 241, 244 | Change only the stage read by the shaft's first entry. It starts on the ordinary left rows, holds, and opens silently even with the escape stage restored. |
 | Lock progress control | `chain-any-0006-E0B5` slot 1 from 1586 | Suppress only the boss bit at the first poll in the escape. At 1586 it stays locked, releases at 1588, and cues at 1590. This distinguishes the boss result from the escape stage. |
-| Longer wall hold control | `chain-any-0006-E0B5` slot 2 at 1586–1587 | Raise only the incoming wall hold to 2. Native visibility turns off on 1586 without a new show. Keep the spec's longer restored hold behavior as listed in the gap notes. |
+| Longer wall hold control | `chain-any-0006-E0B5` slot 2 at 1586 to 1587 | Raise only the incoming wall hold to 2. Native visibility turns off on 1586 without a new show. Keep the spec's longer restored hold behavior as listed in the gap notes. |
 
 The production integration should keep the existing indexed observations. Seed its checked
 cursor from the preceding capture, run ordinary production turns with record-sourced inputs only
@@ -2683,7 +2685,7 @@ adapter rather than modifying expected samples.
 Fresh reads reproduce the pinned `lean.bin` of `chain-any-0006-E0B5` and
 `samus-ceres-push` exactly. The private supplemental watch logs the moment of
 capture, actor/list opportunity, show installation, cue call and stop, and the
-movement, baby and picture events. Compare cuts 610–899 from the one seed at cut 609,
+movement, baby and picture events. Compare cuts 610 to 899 from the one seed at cut 609,
 290 turns and restored continuations per route, with 10 shows, one cue, two hops and
 one lift per route. The frozen-state comparison agrees on zero turns per route.
 The reference carries the animation cursor and phase deadline. Every rising turn
@@ -2706,7 +2708,7 @@ separately.
 The stock witness includes the ready deadline (613 → 614), first roar cue (619 →
 620), both ends of Wide (628 and 724), final Rest (732), phase handoff while the
 settled roar picture is present (866 → 867), hops (870, 874), lift and first rise
-(879–880), and first and subsequent settled takeoff shows (896 onward). The
+(879 to 880), and first and subsequent settled takeoff shows (896 onward). The
 terminal native timers expire on 733 and 913 with no picture or movement event.
 The stock restore matrix saves at cuts 613, 619, 620, 627, 628, 723, 724, 731, 732,
 866, 867, 869, 870, 873, 874, 878, 879, 880, 895, 896 and 898. It resumes each
@@ -2773,18 +2775,18 @@ palette 3 colours 1 to 15, physical CGRAM entries `B1h..BFh`. Compare the
 selection on the same turn even where the current bytes stay the same. Use
 `RidleyRun::cry`, `RidleyRun::colours` and its `ColourRun` over the existing
 `Baby` owner. Placement's palette and the passage's entry fade are upstream.
-On entry cuts 285–317 the passage fade owns the current palette. Mask these
+On entry cuts 285 to 317 the passage fade owns the current palette. Mask these
 bytes only, keep all baby position and presentation checks, and resume the
 byte comparison from the goal at 318. Keep the publisher and sound-service
 delays downstream of these receipts.
 
 | Cache row and cuts | Witness |
 | --- | --- |
-| Entry, 184, 280–283, 310–312 | Placed without a figure or position. One opportunity first shows it at 281. Cuts such as 282 and 311 retain the current run. The passage may still be running when the baby gets its turn. |
-| Both fights, 0, 64–65, 144–151 | Restore the starting fidget with elapsed 6. The odd choice at 65 restarts quietly. The even choice at 145 gives cry, selects `Glow1`, then shows the first glow on that same turn. The held show has no repeated signals. The second glow and `Glow2` arrive at 151. |
-| Both fights, 206–208, 766–768 | `Rest` is selected at 207 before the first fidget shows. The next turn merely counts its hold. Another cry at 767 occurs independently of the boss's picture and phase clock. |
-| Both fights, 869–871, 873–875 | The held position on each hop agrees with the boss anchor before the hop. At the next turn the changed body is visible to the baby. |
-| Both fights, 1156–1159 | Compare the final ordinary held turn and the first flyby turn. The ordinary state and held position carry forward with no further baby cue or colour. |
+| Entry, 184, 280 to 283, 310 to 312 | Placed without a figure or position. One opportunity first shows it at 281. Cuts such as 282 and 311 retain the current run. The passage may still be running when the baby gets its turn. |
+| Both fights, 0, 64 to 65, 144 to 151 | Restore the starting fidget with elapsed 6. The odd choice at 65 restarts quietly. The even choice at 145 gives cry, selects `Glow1`, then shows the first glow on that same turn. The held show has no repeated signals. The second glow and `Glow2` arrive at 151. |
+| Both fights, 206 to 208, 766 to 768 | `Rest` is selected at 207 before the first fidget shows. The next turn merely counts its hold. Another cry at 767 occurs independently of the boss's picture and phase clock. |
+| Both fights, 869 to 871, 873 to 875 | The held position on each hop agrees with the boss anchor before the hop. At the next turn the changed body is visible to the baby. |
+| Both fights, 1156 to 1159 | Compare the final ordinary held turn and the first flyby turn. The ordinary state and held position carry forward with no further baby cue or colour. |
 
 ### Private controls and agreement
 
@@ -2821,7 +2823,8 @@ The reference carries each vent across the same Ceres passage and play cuts as
 the qualified contact and drawing observations. It takes room placement,
 opportunities, the camera, Samus's frame-start contact state and the carried
 shaft matrix from their owners. The visible show, remaining hold, hidden rest,
-reach choice and mounted offset are carried. [Bank A6, steam](https://patrickjohnston.org/bank/A6#EFB1) ·
+reach choice and mounted offset are carried. [Bank A6,
+steam](https://patrickjohnston.org/bank/A6#EFB1) ·
 [Bank A0, instruction step](https://patrickjohnston.org/bank/A0#C26A)
 
 ### Imports and restored state
@@ -2859,12 +2862,12 @@ spends the vent twice.
 
 | Row and cuts | Witness |
 | --- | --- |
-| `chain-any-0008-E021`, 179–180 | Five fresh ordinary vents appear in population order. The placement draw sequence begins with the number at 179. |
-| `chain-any-0009-DFD7`, 45–52, 69–72, 135–137 | Slot 2 starts waiting at 46 with all five runs. It enters the first visible show at 51, hides at 72, and shows again at 136. On 137 the incoming show touches her at the left before the hold counts down. |
-| `chain-any-0009-DFD7`, 205–206, 244–247 | A pass opens at 205 and its selected vents finish at 206. Later the old five vents stop, and eleven new vents get their placement draws at 247. |
-| `chain-any-0010-DF8D`, 66, 153–154, 222–225 | Slot 0 touches to the right at 66. The pass opens on 153 and only slot 0 advances on that cut. Slots 1, 5, 6, 7 and 10 advance on 154 when that same pass resumes. Cuts 222–223 show the old vents being cleared by `$A0:8A6D..8A88`. At 225 the eleven new mounts already hold their waits, zero clocks and zero draw offsets. |
-| `chain-any-0010-DF8D`, 238–241 | At 239 hidden mounts 10–12 advance while the new 16-piece prefix is prepared. Slot 10 runs on the inclusive top edge and slot 2 stays out of range. Cut 240 publishes that prefix while the clocks, cursors and offsets hold. The selected mounts advance again at 241. |
-| `chain-any-0011-DF45`, 1, 6, 27, 96–97 | At 1 the leftward mounted puff is selected and the rightward mount waits. The rightward mount shows at 6 and hides at 27. The older projection witness at 96–97 changes the offset with the carried matrix while reach and the room-grid anchor stay separate. |
+| `chain-any-0008-E021`, 179 to 180 | Five fresh ordinary vents appear in population order. The placement draw sequence begins with the number at 179. |
+| `chain-any-0009-DFD7`, 45 to 52, 69 to 72, 135 to 137 | Slot 2 starts waiting at 46 with all five runs. It enters the first visible show at 51, hides at 72, and shows again at 136. On 137 the incoming show touches her at the left before the hold counts down. |
+| `chain-any-0009-DFD7`, 205 to 206, 244 to 247 | A pass opens at 205 and its selected vents finish at 206. Later the old five vents stop, and eleven new vents get their placement draws at 247. |
+| `chain-any-0010-DF8D`, 66, 153 to 154, 222 to 225 | Slot 0 touches to the right at 66. The pass opens on 153 and only slot 0 advances on that cut. Slots 1, 5, 6, 7 and 10 advance on 154 when that same pass resumes. Cuts 222 to 223 show the old vents being cleared by `$A0:8A6D..8A88`. At 225 the eleven new mounts already hold their waits, zero clocks and zero draw offsets. |
+| `chain-any-0010-DF8D`, 238 to 241 | At 239 hidden mounts 10 to 12 advance while the new 16-piece prefix is prepared. Slot 10 runs on the inclusive top edge and slot 2 stays out of range. Cut 240 publishes that prefix while the clocks, cursors and offsets hold. The selected mounts advance again at 241. |
+| `chain-any-0011-DF45`, 1, 6, 27, 96 to 97 | At 1 the leftward mounted puff is selected and the rightward mount waits. The rightward mount shows at 6 and hides at 27. The older projection witness at 96 to 97 changes the offset with the carried matrix while reach and the room-grid anchor stay separate. |
 
 The phase comparison skips partial native population contents as a restorable
 room. That timing belongs to the room loader. Match the replacement at the
@@ -2956,10 +2959,10 @@ it, which is recorded in the gap notes.
 
 | Row and cut | Witness |
 | --- | --- |
-| Arrival `any-ceres-arrival` 191–194 | 192 places pad and cover with no update or drawn pieces. 193 gets the first look with a full hold and a cover figure, while the separate wait reaches 59. At 194 the next authored look shows while y and anchor stay fixed. |
+| Arrival `any-ceres-arrival` 191 to 194 | 192 places pad and cover with no update or drawn pieces. 193 gets the first look with a full hold and a cover figure, while the separate wait reaches 59. At 194 the next authored look shows while y and anchor stay fixed. |
 | Arrival 222 into `chain-any-0001-DF45` cut 0 | The carried last arrival look is Second and the wait is 30. The next opportunity is already represented in the play seed as First with wait 29. Restore 222, compare exactly one step into seed 0, including the two published spans. |
-| Play 28–30, 99–103 | Wait 1 at 28. At 29 it reaches zero and the same turn lowers her from y 0 to 1. At 100 she reaches y 72 and the later cover removes itself. The pad still draws 28 below the incoming y. At 101 release and delete leave no pad figure. The next play opportunity reads normal player admission. |
-| Play 101–411 | The pad and cover finish before the next room change at 293. No later pad or cover turn appears through the passage and destination cuts in this row. The new room does not place either actor. |
+| Play 28 to 30, 99 to 103 | Wait 1 at 28. At 29 it reaches zero and the same turn lowers her from y 0 to 1. At 100 she reaches y 72 and the later cover removes itself. The pad still draws 28 below the incoming y. At 101 release and delete leave no pad figure. The next play opportunity reads normal player admission. |
+| Play 101 to 411 | The pad and cover finish before the next room change at 293. No later pad or cover turn appears through the passage and destination cuts in this row. The new room does not place either actor. |
 
 The direct carried checks match all 131 stock offered turns, the placement,
 259 prepared and physical figure spans, and 310 subsequent absent cuts. The
@@ -3018,10 +3021,10 @@ synthetic movement during that setup window is outside the actor contract.
 
 | Row and cut | Witness |
 | --- | --- |
-| `any-ceres-arrival` 191–193 | 191 places both actors with the fresh overlay blank. 192 has no overlay turn. At 193 the first entry and show run. The figure is held while the actor is outside the drawing view. The carried native state resumes from arrival 222 into calm play cut 0 with one actor turn. |
-| `chain-any-0001-DF45` 0–292 | The calm phase and cursor keep running until the passage. The viewport brings the overlay into the draw queue independently of the held picture. Prepared and physical spans agree where the renderer admits the overlay. |
-| `chain-any-0010-DF8D` 225, 239–241 | The shaft population installs with a blank overlay at 225. At 239 the ordinary lights request executes, the visible show first runs and the rumble arms. The prepared sprite span and beacon are already in work memory. Cut 240 publishes the held sprite span and the platform's low bytes without another overlay turn. The platform's high bytes carry through. Cut 241 requests the first burst and cue. |
-| `chain-any-0011-DF45` 0, 31, 33–35 | Cut 0 is the single turn from the preceding hall record's final cut. Cut 31 requests its cue and an offscreen burst after one RNG draw. Cut 33 remains visible with zero rumble turns left. Cut 34 hides and requests rotation while its native list still runs. Cut 35 resumes lights. |
+| `any-ceres-arrival` 191 to 193 | 191 places both actors with the fresh overlay blank. 192 has no overlay turn. At 193 the first entry and show run. The figure is held while the actor is outside the drawing view. The carried native state resumes from arrival 222 into calm play cut 0 with one actor turn. |
+| `chain-any-0001-DF45` 0 to 292 | The calm phase and cursor keep running until the passage. The viewport brings the overlay into the draw queue independently of the held picture. Prepared and physical spans agree where the renderer admits the overlay. |
+| `chain-any-0010-DF8D` 225, 239 to 241 | The shaft population installs with a blank overlay at 225. At 239 the ordinary lights request executes, the visible show first runs and the rumble arms. The prepared sprite span and beacon are already in work memory. Cut 240 publishes the held sprite span and the platform's low bytes without another overlay turn. The platform's high bytes carry through. Cut 241 requests the first burst and cue. |
+| `chain-any-0011-DF45` 0, 31, 33 to 35 | Cut 0 is the single turn from the preceding hall record's final cut. Cut 31 requests its cue and an offscreen burst after one RNG draw. Cut 33 remains visible with zero rumble turns left. Cut 34 hides and requests rotation while its native list still runs. Cut 35 resumes lights. |
 
 The independent check carries from arrivals and across both row boundaries.
 It compares 477 actor turns, 65 held cuts, two placements, all ten burst

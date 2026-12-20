@@ -28,7 +28,8 @@ until its subtitle art, timing and foreground writes have an independent replay.
   `chain-any-0006-E0B5` cut 1586, slot 2, holds the previously visible wall for a second
   run and still hides it on the first escape turn. The retained behavior keeps it
   visible through that first countdown and hides it on the next turn. The stock
-  one-run holds agree on every observed turn. See [DoorProgramRestores](boss-ceres-ridley.md#doorprogramrestores)
+  one-run holds agree on every observed turn. See
+  [DoorProgramRestores](boss-ceres-ridley.md#doorprogramrestores)
   and `DP-side-wall-long-hold`.
 
 ## Ridley's roar and takeoff rows (#1155)
@@ -48,7 +49,8 @@ until its subtitle art, timing and foreground writes have an independent replay.
   resting look on retreat cut 994 on both routes. The carried clean picture keeps the restored
   raised show. `FP-takeoff-flight-exit` uses the existing low-energy flight
   decision and carries that show into the next eligible retreat turn. The stock
-  takeoff rows reach their settled presentation before retreat. See [TakesOff](boss-ceres-ridley.md#takesoff) and `FP-takeoff-flight-exit`.
+  takeoff rows reach their settled presentation before retreat. See
+  [TakesOff](boss-ceres-ridley.md#takesoff) and `FP-takeoff-flight-exit`.
 
 ## The ordinary held baby's program (#1155)
 
