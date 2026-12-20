@@ -12,10 +12,12 @@ pub struct OptionsState {
 }
 
 impl OptionsState {
+    pub const FIRST_STAGE: OptionsStage = OptionsStage::Loading(LoadStep::First);
+
     #[must_use]
     pub const fn begin(settings: Settings) -> Self {
         Self {
-            stage: OptionsStage::Loading(LoadStep::First),
+            stage: Self::FIRST_STAGE,
             screen: ScreenLight::BLACK,
             settings,
         }

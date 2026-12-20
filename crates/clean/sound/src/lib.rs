@@ -19,9 +19,11 @@ mod sender;
 pub use admission::{Admission, Inadmissible};
 pub use music::ramp_from;
 pub use music_request::{
-    MusicBankRow, MusicChange, MusicCountdown, MusicDelay, MusicEffectHold, MusicEffectStep,
-    MusicEffects, MusicHeard, MusicPass, MusicPassReport, MusicPasses, MusicPassesLeft, MusicPlace,
-    MusicReply, MusicRequest, MusicRequestState, MusicService, MusicSet, MusicTrack, MusicWaiting,
+    ActiveMusicChange, MusicAdmission, MusicBank, MusicBankError, MusicBankRow, MusicChange,
+    MusicCheckpointError, MusicEffectHold, MusicEffects, MusicHeard, MusicOfferError,
+    MusicOfferResult, MusicPasses, MusicPassesLeft, MusicPlace, MusicQueueSize, MusicReply,
+    MusicRequest, MusicRequestCheckpoint, MusicRequestState, MusicSelection, MusicSet, MusicTrack,
+    MusicTrackSelection, MusicWaiting, NoMusicSetLoading, PreparedMusicRequest, WaitingMusicChange,
 };
 pub use sender::{
     DemoPlayback, ExplosionSuppression, Offer, OfferCurrent, RUMBLE_ALLOWANCE, RumbleCue,

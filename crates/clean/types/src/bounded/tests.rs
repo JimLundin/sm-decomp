@@ -79,6 +79,20 @@ fn a_range_past_its_storage_holds_no_value() {
 }
 
 #[test]
+fn widening_preserves_values_at_both_endpoints() {
+    type TwoToAThousand = Bounded<num::NonZeroU16, 2, 1000>;
+    const LOW: Byte = ThreeToNine::LOWEST.widened();
+    const HIGH: Byte = ThreeToNine::HIGHEST.widened();
+    assert_eq!(LOW.get(), 3);
+    assert_eq!(HIGH.get(), 9);
+
+    let low: PositiveWord = TwoToAThousand::LOWEST.widened();
+    let high: PositiveWord = TwoToAThousand::HIGHEST.widened();
+    assert_eq!(low.get(), 2);
+    assert_eq!(high.get(), 1000);
+}
+
+#[test]
 fn the_minimum_has_no_predecessor() {
     assert_eq!(Byte::LOWEST.predecessor(), None);
     assert_eq!(Word::LOWEST.predecessor(), None);

@@ -4,6 +4,7 @@ use crate::intro::state::{
     Caret, CaretScript, ClickTurn, ColourSet, EyesScript, Glow, IntroStage, IntroState, PageScript,
     ScriptPlace, TextPlace,
 };
+use sound::MusicRequest;
 use types::{Pair, Px};
 
 use crate::fade_rhythm::Rules;
@@ -12,7 +13,6 @@ use crate::intro::dissolve::dissolve_begins;
 use crate::intro::report::{IntroEvent, IntroReport, Recoloured};
 use crate::intro::scene::return_cued;
 use crate::intro::script::{Letter, Shows, Signal, Step};
-use crate::music::MUSIC_STOPS;
 
 const CELL: u16 = 8;
 const GLOW_HOLD: u16 = 5;
@@ -33,7 +33,7 @@ pub fn press_turns_the_page(
     report.events.push(IntroEvent::TextCleared);
     begin_page(state, PageScript::Six, content);
     state.eyes = Some(ScriptPlace::start(EyesScript::Staring));
-    report.music.push(MUSIC_STOPS);
+    report.music.push(MusicRequest::stop());
 }
 
 pub const fn begin_page(state: &mut IntroState, page: PageScript, content: &IntroContent) {

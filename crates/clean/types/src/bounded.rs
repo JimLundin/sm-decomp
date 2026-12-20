@@ -104,8 +104,15 @@ impl<S: Storage, const MIN: u16, const MAX: u16> Bounded<S, MIN, MAX> {
     #[must_use]
     pub const fn widened<const WIDE_MIN: u16, const WIDE_MAX: u16>(
         self,
-    ) -> Bounded<S, WIDE_MIN, WIDE_MAX> {
+    ) -> Bounded<S, WIDE_MIN, WIDE_MAX>
+    where
+        S: Holds<WIDE_MIN> + Holds<WIDE_MAX>,
+    {
         const {
+            assert!(
+                Bounded::<S, WIDE_MIN, WIDE_MAX>::HOLDS_VALUES,
+                "the wider range fits its storage"
+            );
             assert!(
                 WIDE_MIN <= MIN && MAX <= WIDE_MAX,
                 "a wider range holds the narrower"

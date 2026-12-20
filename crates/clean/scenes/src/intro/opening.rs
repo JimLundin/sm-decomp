@@ -1,7 +1,7 @@
 use crate::intro::state::{Hold, IntroStage, IntroState, StageWait};
-use crate::music::{AFTER_ITS_SET, MUSIC_STOPS};
+use crate::music::AFTER_ITS_SET;
 use render::light::{FadeCount, Progress, ScreenLight};
-use sound::{MusicChange, MusicDelay, MusicReply, MusicRequest, MusicSet, MusicTrack};
+use sound::{MusicAdmission, MusicChange, MusicReply, MusicRequest, MusicSet, MusicTrack};
 
 use crate::intro::fade::{SLOW_BRIGHTENS, SLOW_DARKENS, light_fades};
 use crate::intro::report::{IntroEvent, IntroReport, LENT_EQUIPMENT};
@@ -11,29 +11,19 @@ const COUNT_AS_THE_INTRO_BEGINS: u16 = 3;
 const AS_THE_INTRO_BEGINS: FadeCount = FadeCount::constant::<COUNT_AS_THE_INTRO_BEGINS>();
 
 const INTRO_BEGINS: [MusicRequest; 2] = [
-    MUSIC_STOPS,
-    MusicRequest {
-        change: MusicChange::Set(MusicSet::OPENING_FIRST),
-        delay: MusicDelay::Usual,
-    },
+    MusicRequest::stop(),
+    MusicRequest::usual(MusicChange::Set(MusicSet::OPENING_FIRST)),
 ];
 
-const OPENING_PAUSE_ENDS: MusicRequest = MusicRequest {
-    change: MusicChange::Track(MusicTrack::CAPTIVITY),
-    delay: MusicDelay::Usual,
-};
+const OPENING_PAUSE_ENDS: MusicRequest =
+    MusicRequest::usual(MusicChange::Track(MusicTrack::CAPTIVITY));
 
-const FIRST_TUNE_ENDS: [MusicRequest; 3] = [
-    MUSIC_STOPS,
-    MusicRequest {
-        change: MusicChange::Set(MusicSet::OPENING_SECOND),
-        delay: MusicDelay::Usual,
-    },
-    MusicRequest {
-        change: MusicChange::Track(MusicTrack::GALAXY_AT_PEACE),
-        delay: AFTER_ITS_SET,
-    },
-];
+const SECOND_TUNE: [MusicRequest; 2] = MusicRequest::set_then_track(
+    MusicSet::OPENING_SECOND,
+    MusicTrack::GALAXY_AT_PEACE,
+    AFTER_ITS_SET,
+    MusicAdmission::KeepAtSeven,
+);
 
 pub fn intro_begins(state: &mut IntroState, report: &mut IntroReport) {
     state.stage = IntroStage::OpeningLoads;
@@ -70,7 +60,8 @@ pub fn opening_pause(state: &mut IntroState, report: &mut IntroReport) {
 pub fn first_tune(state: &mut IntroState, report: &mut IntroReport) {
     if holds(state) == Hold::RanOut {
         state.stage = IntroStage::SecondTuneLoads;
-        report.music.extend(FIRST_TUNE_ENDS);
+        report.music.push(MusicRequest::stop());
+        report.music.extend(SECOND_TUNE);
     }
 }
 

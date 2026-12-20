@@ -22,10 +22,7 @@ use scenes::flight::{
     State, hands_on,
 };
 use serde::{Deserialize, Deserializer};
-use sound::{
-    MusicChange, MusicDelay, MusicHeard, MusicPasses, MusicReply, MusicRequest, MusicSet,
-    MusicTrack, MusicWaiting,
-};
+use sound::{MusicHeard, MusicReply, MusicRequest, MusicSet, MusicTrackSelection, MusicWaiting};
 use types::program::clip::Clip;
 use types::program::{At, Cursor, Frames, Program, Step, StepIndex};
 use types::{Fixed, Pair, fixed};
@@ -145,6 +142,7 @@ struct LabelRow {
 struct InputsRow {
     #[serde(default, deserialize_with = "waiting")]
     track_waits: Option<MusicWaiting>,
+    music_reply: Option<MusicReplyRow>,
     scene: Option<SceneRow>,
 }
 
@@ -242,10 +240,57 @@ struct OutputRow {
     typed: Option<Vec<TypedRow>>,
     done: Option<bool>,
     hands_on: Option<HandsOnRow>,
-    music: Option<Vec<MusicRow>>,
+    music: Option<Vec<MusicRequest>>,
+    music_sample: Option<MusicSampleRow>,
     drawn: Option<Vec<DrawnRow>>,
     budget: Option<Vec<BudgetRow>>,
     random_draws: Option<u8>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MusicReplyRow {
+    #[serde(deserialize_with = "music_waiting")]
+    waiting: MusicWaiting,
+    set: Option<MusicSet>,
+    track: HeardRow,
+}
+
+impl MusicReplyRow {
+    fn reply(&self) -> MusicReply {
+        MusicReply {
+            waiting: self.waiting,
+            set: self.set.clone(),
+            track: match &self.track {
+                HeardRow::Silence => MusicHeard::Silence,
+                HeardRow::Track(track) => MusicHeard::Track(track.clone()),
+            },
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum HeardRow {
+    Silence,
+    #[serde(untagged)]
+    Track(MusicTrackSelection),
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum MusicSampleRow {
+    Reply(MusicReplyRow),
+    Nothing(NothingRow),
+}
+
+impl MusicSampleRow {
+    fn reply(&self) -> Option<MusicReply> {
+        match self {
+            Self::Reply(reply) => Some(reply.reply()),
+            Self::Nothing(NothingRow::None) => None,
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -301,37 +346,10 @@ struct BudgetRow {
     count: u16,
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct MusicRow {
-    request: String,
-    delay: u16,
-}
-
-const USUAL_PASSES: u16 = 8;
-
-fn music_request(row: &MusicRow) -> MusicRequest {
-    MusicRequest {
-        change: match row.request.as_str() {
-            "LoadCeresFlightTune" => MusicChange::Set(MusicSet::CERES),
-            "PlayCeresFlightTune" => MusicChange::Track(MusicTrack::STATION_THEME),
-            other => panic!("unknown music request {other}"),
-        },
-        delay: if row.delay == USUAL_PASSES {
-            MusicDelay::Usual
-        } else {
-            MusicDelay::After(MusicPasses::new(row.delay).expect("a delay in range"))
-        },
-    }
-}
-
 fn music_difference(output: Option<&OutputRow>, got: &[MusicRequest]) -> Option<String> {
-    let wanted: Vec<MusicRequest> = output
-        .and_then(|output| output.music.as_ref())
-        .into_iter()
-        .flatten()
-        .map(music_request)
-        .collect();
+    let wanted = output
+        .and_then(|output| output.music.as_deref())
+        .unwrap_or_default();
     if wanted == got {
         None
     } else {
@@ -656,7 +674,11 @@ fn vectors() -> Vec<Vector> {
 }
 
 fn waiting<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<MusicWaiting>, D::Error> {
-    bool::deserialize(deserializer).map(|waiting| Some(waiting.into()))
+    music_waiting(deserializer).map(Some)
+}
+
+fn music_waiting<'de, D: Deserializer<'de>>(deserializer: D) -> Result<MusicWaiting, D::Error> {
+    bool::deserialize(deserializer).map(MusicWaiting::from)
 }
 
 const fn queue_status(waiting: MusicWaiting) -> MusicReply {
@@ -685,11 +707,7 @@ fn run(vector: &Vector) -> Vec<String> {
         rules.rhythm = adjusted.rhythm;
     }
     let inputs = vector.inputs.as_ref();
-    let music = queue_status(
-        inputs
-            .and_then(|inputs| inputs.track_waits)
-            .unwrap_or(MusicWaiting::Ready),
-    );
+    let music = supplied_music(inputs);
     let scene = scene(inputs.and_then(|inputs| inputs.scene.as_ref()));
     let mut actual = state(
         vector
@@ -710,6 +728,7 @@ fn run(vector: &Vector) -> Vec<String> {
     }
     differences.extend(music_difference(vector.output.as_ref(), &report.music));
     if let Some(output) = vector.output.as_ref() {
+        differences.extend(music_sample_difference(output, &report));
         differences.extend(plane_differences(output, &report));
         differences.extend(event_differences(output, &report));
         differences.extend(hand_on_difference(output, &actual));
@@ -720,6 +739,28 @@ fn run(vector: &Vector) -> Vec<String> {
         ));
     }
     differences
+}
+
+fn supplied_music(inputs: Option<&InputsRow>) -> MusicReply {
+    if let Some(reply) = inputs.and_then(|inputs| inputs.music_reply.as_ref()) {
+        return reply.reply();
+    }
+    queue_status(
+        inputs
+            .and_then(|inputs| inputs.track_waits)
+            .unwrap_or(MusicWaiting::Ready),
+    )
+}
+
+fn music_sample_difference(output: &OutputRow, report: &FlightReport) -> Option<String> {
+    let expected = output.music_sample.as_ref()?.reply();
+    if expected == report.music_sample {
+        return None;
+    }
+    Some(format!(
+        "music sample: expected {expected:?}, got {:?}",
+        report.music_sample
+    ))
 }
 
 fn plane_differences(output: &OutputRow, report: &FlightReport) -> Vec<String> {

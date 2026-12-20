@@ -197,6 +197,7 @@ dependencies = [
  "scenes",
  "serde",
  "shared_random",
+ "sound",
  "toml",
  "types",
  "vector_file",

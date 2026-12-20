@@ -27,16 +27,9 @@ pub fn frame_end(
 }
 
 const fn still_in(state: FileSelectState) -> Result<(), UnsupportedWayOut> {
-    match state.stage {
-        FileSelectStage::Menu(menu) => match menu.phase {
-            MenuPhase::Out(way) => Err(UnsupportedWayOut(way)),
-            MenuPhase::LoadEnding
-            | MenuPhase::Brightening
-            | MenuPhase::Choosing
-            | MenuPhase::Confirming { .. }
-            | MenuPhase::Leaving => Ok(()),
-        },
-        FileSelectStage::Loading(_) => Ok(()),
+    match state.stage.way_out() {
+        Some(way) => Err(UnsupportedWayOut(way)),
+        None => Ok(()),
     }
 }
 

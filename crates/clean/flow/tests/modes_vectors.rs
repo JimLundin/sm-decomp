@@ -2,10 +2,12 @@
 
 mod intro_cut_admission;
 mod mode_report;
+mod opening_music;
 
 use flow::modes::{Mode, hand_on};
 use intro_cut_admission::IntroCutVector;
 use mode_report::Report;
+use opening_music::OpeningVector;
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -13,6 +15,7 @@ use serde::Deserialize;
 struct ModesFile {
     vector: Vec<TakeVector>,
     intro_cut_vector: Vec<IntroCutVector>,
+    music_cut_vector: Vec<OpeningVector>,
 }
 
 #[derive(Deserialize)]
@@ -82,5 +85,14 @@ fn check_takes(vector: &TakeVector) {
             Next::Owner(owner) => Some(owner),
             Next::Unchanged => None,
         };
+    }
+}
+
+#[test]
+fn every_opening_music_cut_preserves_work_and_music_order() {
+    let vectors = modes_file().music_cut_vector;
+    assert!(!vectors.is_empty());
+    for vector in vectors {
+        vector.check();
     }
 }

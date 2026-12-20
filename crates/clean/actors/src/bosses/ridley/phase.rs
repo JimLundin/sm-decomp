@@ -1,7 +1,7 @@
 use core::num;
 
 use crate::bosses::ridley::getaway::progress::{FlybyBeats, GetawayState};
-use sound::{MusicChange, MusicDelay, MusicRequest, MusicTrack};
+use sound::{MusicChange, MusicRequest, MusicTrack};
 
 use crate::bosses::ridley::roar::{RidleyLook, RoarFigure};
 use crate::bosses::ridley::wait::RidleyWait;
@@ -62,10 +62,8 @@ pub enum RidleyPhase {
     Waiting { wait: RidleyWait },
 }
 
-const BODY_FADES_IN: MusicRequest = MusicRequest {
-    change: MusicChange::Track(MusicTrack::STATION_THEME),
-    delay: MusicDelay::Usual,
-};
+const BODY_FADES_IN: MusicRequest =
+    MusicRequest::usual(MusicChange::Track(MusicTrack::STATION_THEME));
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RoarSound;

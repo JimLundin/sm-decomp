@@ -20,17 +20,11 @@ use crate::support::warning::{
 use core::num;
 use core::num::Wrapping;
 
-use sound::{MusicChange, MusicDelay, MusicRequest, MusicTrack};
+use sound::{MusicChange, MusicRequest, MusicTrack};
 
-const RIDLEY_PLACED_MUSIC: MusicRequest = MusicRequest {
-    change: MusicChange::Silence,
-    delay: MusicDelay::Usual,
-};
-
-const BODY_FADES_IN_MUSIC: MusicRequest = MusicRequest {
-    change: MusicChange::Track(MusicTrack::STATION_THEME),
-    delay: MusicDelay::Usual,
-};
+const RIDLEY_PLACED_MUSIC: MusicRequest = MusicRequest::stop();
+const BODY_FADES_IN_MUSIC: MusicRequest =
+    MusicRequest::usual(MusicChange::Track(MusicTrack::STATION_THEME));
 
 use actors::bosses::Boss;
 use actors::bosses::ridley::baby::{

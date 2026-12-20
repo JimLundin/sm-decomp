@@ -16,7 +16,21 @@ pub enum Mode {
     LandingLoad,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+impl Mode {
+    pub(super) const fn is_opening(self) -> bool {
+        matches!(
+            self,
+            Self::PowerOn
+                | Self::Title
+                | Self::FileSelect
+                | Self::Options
+                | Self::Intro
+                | Self::FlightToCeres
+        )
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ModeEnd {
     BootSettled,
     FileSelectReady,

@@ -4,12 +4,12 @@ use crate::explosion::state::{
 use crate::fading::fades;
 use render::light::{AtEnd, Due, FadeCount, FadeRow, Levels, Pace, Progress, ScreenLight, Way};
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom};
-use sound::{MusicChange, MusicDelay, MusicReply, MusicRequest, MusicSet, MusicTrack};
+use sound::{MusicAdmission, MusicReply, MusicRequest, MusicSet, MusicTrack};
 use types::Pair;
 
 use crate::explosion::events::SceneEvent;
 use crate::explosion::{plane, sky};
-use crate::music::{AFTER_ITS_SET, MUSIC_STOPS};
+use crate::music::AFTER_ITS_SET;
 
 const INITIAL_POSE: PlanePose = PlanePose::at(
     PlaneAngle::SQUARE,
@@ -27,17 +27,12 @@ pub const STATION_BRIGHTENS: FadeRow = FadeRow {
     at_end: AtEnd::Settles,
 };
 
-const STATION_PICTURE_ARRIVES: [MusicRequest; 3] = [
-    MUSIC_STOPS,
-    MusicRequest {
-        change: MusicChange::Set(MusicSet::CERES),
-        delay: MusicDelay::Usual,
-    },
-    MusicRequest {
-        change: MusicChange::Track(MusicTrack::ESCAPE),
-        delay: AFTER_ITS_SET,
-    },
-];
+const STATION_PICTURE_ARRIVES: [MusicRequest; 2] = MusicRequest::set_then_track(
+    MusicSet::CERES,
+    MusicTrack::ESCAPE,
+    AFTER_ITS_SET,
+    MusicAdmission::KeepAtSeven,
+);
 
 pub fn wait_in_dark(
     state: &mut ExplosionState,
@@ -65,7 +60,8 @@ fn prepare(state: &mut ExplosionState, scene: &ExplosionScene) -> Vec<SceneEvent
         SceneEvent::ReplaceSpacePalette(scene.space_palette.clone()),
     ];
     events.extend(start_navigation_light(scene));
-    events.extend(STATION_PICTURE_ARRIVES.map(SceneEvent::RequestMusic));
+    events.push(SceneEvent::Music(MusicRequest::stop()));
+    events.extend(STATION_PICTURE_ARRIVES.map(SceneEvent::Music));
     events
 }
 

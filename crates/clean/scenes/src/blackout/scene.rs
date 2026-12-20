@@ -13,7 +13,6 @@ use crate::blackout::state::{
     PreparedPicture, ShaftStage, TimerActivity, TimerSprite, WaitPasses, WorkPass,
 };
 use crate::fading::fades_without_count;
-use crate::music::MUSIC_STOPS;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reach {
@@ -318,7 +317,10 @@ fn save_completed(state: &mut BlackoutState) -> Vec<Request> {
             state.shaft = ShaftStage::Cleared;
             state.timer.activity = TimerActivity::Retired;
             state.phase = BlackoutPhase::Explosion(route);
-            let mut requests = vec![Request::FinishSaveWrite, Request::Music(MUSIC_STOPS)];
+            let mut requests = vec![
+                Request::FinishSaveWrite,
+                Request::Music(MusicRequest::stop()),
+            ];
             requests.extend(SILENCED_CHANNELS.iter().copied().map(Request::Silence));
             requests.push(Request::PrepareStationExplosion(route));
             requests

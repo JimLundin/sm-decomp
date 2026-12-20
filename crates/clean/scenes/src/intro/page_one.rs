@@ -7,20 +7,15 @@ use crate::intro::fade::{SLOW_BRIGHTENS, light_fades};
 use crate::intro::pages::{caret_at_home, place_page};
 use crate::intro::report::{IntroEvent, IntroReport};
 use crate::intro::scene::SETTLED_PICTURE_HEIGHT;
-use crate::music::{AFTER_ITS_SET, MUSIC_STOPS};
-use sound::{MusicChange, MusicDelay, MusicReply, MusicRequest, MusicSet, MusicTrack};
+use crate::music::AFTER_ITS_SET;
+use sound::{MusicAdmission, MusicReply, MusicRequest, MusicSet, MusicTrack};
 
-const PAGE_ONE_IS_MADE_READY: [MusicRequest; 3] = [
-    MUSIC_STOPS,
-    MusicRequest {
-        change: MusicChange::Set(MusicSet::INTRO_PAGES),
-        delay: MusicDelay::Usual,
-    },
-    MusicRequest {
-        change: MusicChange::Track(MusicTrack::PAGES_THEME),
-        delay: AFTER_ITS_SET,
-    },
-];
+const PAGE_ONE_IS_MADE_READY: [MusicRequest; 2] = MusicRequest::set_then_track(
+    MusicSet::INTRO_PAGES,
+    MusicTrack::PAGES_THEME,
+    AFTER_ITS_SET,
+    MusicAdmission::KeepAtSeven,
+);
 
 pub fn page_one_is_made_ready(
     state: &mut IntroState,
@@ -34,6 +29,7 @@ pub fn page_one_is_made_ready(
     state.height = SETTLED_PICTURE_HEIGHT;
     state.eyes = Some(ScriptPlace::start(EyesScript::Blinking));
     caret_at_home(state, content);
+    report.music.push(MusicRequest::stop());
     report.music.extend(PAGE_ONE_IS_MADE_READY);
 }
 

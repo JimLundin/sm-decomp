@@ -12,6 +12,7 @@ render = { path = "../render" }
 rooms = { path = "../rooms" }
 scenes = { path = "../scenes" }
 shared_random = { path = "../shared_random" }
+sound = { path = "../sound" }
 types = { path = "../types" }
 serde = { workspace = true, features = ["derive"] }
 

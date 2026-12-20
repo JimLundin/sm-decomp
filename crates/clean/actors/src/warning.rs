@@ -8,7 +8,7 @@ use crate::warning::state::{
     HeadingHold, StrokeBeat, SubtitleHold, TypingWait, WarningArtProgress, WarningPhase,
     WarningState, WarningTypingProgress,
 };
-use sound::{MusicChange, MusicDelay, MusicRequest, MusicTrack};
+use sound::{MusicChange, MusicRequest, MusicTrack};
 use types::options::Language;
 
 use crate::passage_fade::FadeSteps;
@@ -44,10 +44,7 @@ const START_ESCAPE: EscapeActivation = EscapeActivation {
     },
 };
 
-const WARNING_ART: MusicRequest = MusicRequest {
-    change: MusicChange::Track(MusicTrack::ESCAPE),
-    delay: MusicDelay::Usual,
-};
+const WARNING_ART: MusicRequest = MusicRequest::usual(MusicChange::Track(MusicTrack::ESCAPE));
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WarningStroke;

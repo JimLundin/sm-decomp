@@ -3,12 +3,12 @@
 mod support;
 
 use serde::Deserialize;
-use sound::{MusicChange, MusicDelay, MusicRequest, MusicSet, MusicTrack};
+use sound::MusicRequest;
 use support::Support;
 
 use scenes::title::{
     ControllerButton, DemoCountdown, DemoWait, FadeCount, FrameEnd, LeavePace, Level, Levels,
-    Rules, ScreenLight, TitleStage, TitleState, UnsupportedStage, end_frame,
+    Rules, ScreenLight, TitleStage, TitleState, UnsupportedStage, end_frame, finish_work,
 };
 
 #[derive(Deserialize)]
@@ -58,7 +58,7 @@ struct After {
     countdown: Option<u16>,
     next_dim: Option<FadeCount>,
     #[serde(default)]
-    requests: Vec<String>,
+    music: Vec<MusicRequest>,
     #[serde(default)]
     unsupported: Support,
 }
@@ -126,18 +126,6 @@ const fn stage_name(stage: TitleStage) -> &'static str {
         TitleStage::OpeningPlays => "opening-plays",
         TitleStage::DemoBegins => "demo-begins",
         TitleStage::FileSelectBegins => "file-select-begins",
-    }
-}
-
-fn tune(name: &str) -> MusicRequest {
-    MusicRequest {
-        change: match name {
-            "title-music" => MusicChange::Set(MusicSet::TITLE),
-            "opening-theme" => MusicChange::Track(MusicTrack::OPENING_THEME),
-            "title-theme" => MusicChange::Track(MusicTrack::TITLE_THEME),
-            other => panic!("unknown tune {other}"),
-        },
-        delay: MusicDelay::Usual,
     }
 }
 
@@ -210,9 +198,19 @@ fn mismatches(vector: &Vector) -> Vec<String> {
             found.push(format!("next_dim {} != {next_dim:?}", expected.get()));
         }
     }
-    let tunes: Vec<MusicRequest> = after.requests.iter().map(|name| tune(name)).collect();
-    if tunes != report.tunes {
-        found.push(format!("requests {tunes:?} != {:?}", report.tunes));
+    if after.music != report.music {
+        found.push(format!("music {:?} != {:?}", after.music, report.music));
+    }
+    if vector.id == "R-two-frames" {
+        let FrameEnd::TwoFinished([first, second]) = frame_end(vector) else {
+            panic!("the cut finishes two works");
+        };
+        let rules = rules(&vector.rules);
+        let first = finish_work(before, rules, &first).expect("the first work finishes");
+        let second = finish_work(first.state, rules, &second).expect("the second work finishes");
+        assert_eq!(first.music, after.music, "the title set then opening theme");
+        assert!(second.music.is_empty(), "the second work makes no offer");
+        assert_eq!(second.state, report.state);
     }
     found
 }

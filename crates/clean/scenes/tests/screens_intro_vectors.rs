@@ -19,11 +19,7 @@ use scenes::intro::{
     ScenePicture, ScriptContext, Shows, Signal, Step, TextTiles, begin_frame, step,
 };
 use serde::{Deserialize, Deserializer, Serialize};
-use sound::{
-    MusicChange, MusicDelay, MusicHeard, MusicPasses, MusicReply, MusicRequest, MusicSet,
-    MusicTrack,
-};
-use std::borrow::Cow;
+use sound::{MusicHeard, MusicReply, MusicRequest};
 use types::Pair;
 use types::program::{At, Cursor, Frames, Program, StepIndex, Times};
 
@@ -185,7 +181,7 @@ struct Output {
     caret_shown: Option<bool>,
     equipment_returned: Option<bool>,
     equipment_lent: Option<bool>,
-    music: Option<Vec<String>>,
+    music: Option<Vec<MusicRequest>>,
     encounter: Option<Encounter>,
     picture: Option<Picture>,
     fight_lights: Option<bool>,
@@ -729,9 +725,7 @@ fn check_output(failures: &mut Failures, output: &Output, report: &IntroReport) 
     failures.check("equipment returned", output.equipment_returned, returned);
     let lent = happened(report, IntroEvent::EquipmentSet(LENT_EQUIPMENT));
     failures.check("equipment lent", output.equipment_lent, lent);
-    let music: Option<Vec<MusicRequest>> = (output.music.as_ref())
-        .map(|requests| requests.iter().map(|text| music_request(text)).collect());
-    failures.check("music", music.as_ref(), &report.music);
+    failures.check("music", output.music.as_ref(), &report.music);
     check_flashback(failures, output, report);
 }
 
@@ -843,32 +837,6 @@ fn check_absent(failures: &mut Failures, absent: &[OutputField], report: &IntroR
             ),
         };
         failures.check(&format!("{name} absent"), Some(false), there);
-    }
-}
-
-const USUAL_PASSES: u16 = 8;
-
-fn music_request(text: &str) -> MusicRequest {
-    let usual = |change| MusicRequest {
-        change,
-        delay: MusicDelay::Usual,
-    };
-    match text.split_once(':') {
-        None if text == "silence" => usual(MusicChange::Silence),
-        Some(("set", name)) => usual(MusicChange::Set(MusicSet::new(Cow::Owned(name.to_owned())))),
-        Some(("track", named)) => {
-            let (name, passes) = named.split_once(' ').expect("a track and its delay");
-            let passes: u16 = passes.parse().expect("a delay in passes");
-            MusicRequest {
-                change: MusicChange::Track(MusicTrack::new(Cow::Owned(name.to_owned()))),
-                delay: if passes == USUAL_PASSES {
-                    MusicDelay::Usual
-                } else {
-                    MusicDelay::After(MusicPasses::new(passes).expect("a delay in range"))
-                },
-            }
-        }
-        _ => panic!("unknown music request {text}"),
     }
 }
 

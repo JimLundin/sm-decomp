@@ -24,11 +24,7 @@ pub struct IntroEntered<Picture> {
 pub fn enter<Picture>(hand_on: &HandOn) -> Result<IntroEntered<Picture>, UnsupportedLanguage> {
     plays(hand_on.settings.language)?;
     Ok(IntroEntered {
-        timing: IntroTiming {
-            scene: waiting_scene(),
-            room: None,
-            work: IntroWork::AtRest,
-        },
+        timing: IntroTiming::waiting(),
         samus: intro_entry::readied_from(file(hand_on)),
     })
 }
@@ -50,22 +46,29 @@ const fn supplies(profile: &PlayerProfile) -> Supplies {
     }
 }
 
-const fn waiting_scene() -> IntroState {
-    IntroState {
-        stage: IntroStage::Begins,
-        wait: StageWait::ZERO,
-        colours: FadingColours::still_black(),
-        dissolve: 0,
-        pan: Pan::AT_REST,
-        height: 0,
-        fight: FightVisibility::Hidden,
-        baby: None,
-        page: None,
-        eyes: None,
-        caret: None,
-        glows: Glows::none(),
-        click: ClickTurn::Off,
-        brightness: ScreenLight::BLACK,
-        fade: FadeCount::ZERO,
+impl<Picture> IntroTiming<Picture> {
+    #[must_use]
+    pub const fn waiting() -> Self {
+        Self {
+            scene: IntroState {
+                stage: IntroStage::Begins,
+                wait: StageWait::ZERO,
+                colours: FadingColours::still_black(),
+                dissolve: 0,
+                pan: Pan::AT_REST,
+                height: 0,
+                fight: FightVisibility::Hidden,
+                baby: None,
+                page: None,
+                eyes: None,
+                caret: None,
+                glows: Glows::none(),
+                click: ClickTurn::Off,
+                brightness: ScreenLight::BLACK,
+                fade: FadeCount::ZERO,
+            },
+            room: None,
+            work: IntroWork::AtRest,
+        }
     }
 }

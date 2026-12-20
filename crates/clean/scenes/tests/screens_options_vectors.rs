@@ -10,7 +10,7 @@ use scenes::options::OptionsState;
 use scenes::options::{
     BlockSize, DissolveCursor, Dissolving, LoadStep, OptionsItem, OptionsStage, SpecialItem, WayOut,
 };
-use scenes::options::{FileStart, MenuBegins, MenuSound, begin, step};
+use scenes::options::{FileStart, LoadWorkEnd, MenuBegins, MenuSound, begin, end_load_work, step};
 use serde::{Deserialize, Deserializer};
 use support::Support;
 use types::file_select::Slot;
@@ -21,6 +21,44 @@ use types::{ControllerButton, Set};
 #[serde(deny_unknown_fields)]
 struct VectorFile {
     vector: Vec<Vector>,
+    work_cut_vector: Vec<WorkCutVector>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WorkCutVector {
+    id: String,
+    #[serde(rename = "source")]
+    _source: String,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
+    before: Before,
+    cuts: Vec<WorkCut>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WorkCut {
+    load_work_end: LoadOpportunity,
+    report: LoadWorkEnd,
+    expect: After,
+}
+
+#[derive(Deserialize)]
+#[serde(from = "bool")]
+enum LoadOpportunity {
+    EndAdmitted,
+    Holds,
+}
+
+impl From<bool> for LoadOpportunity {
+    fn from(admitted: bool) -> Self {
+        if admitted {
+            Self::EndAdmitted
+        } else {
+            Self::Holds
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -81,16 +119,17 @@ struct Before {
     cursor: Option<String>,
     mosaic: Option<u8>,
     begins: Option<String>,
-    #[serde(rename = "japanese", deserialize_with = "language")]
+    #[serde(default, rename = "japanese", deserialize_with = "language")]
     language: Language,
+    #[serde(default)]
     moonwalk: SpecialSetting,
+    #[serde(default)]
     weapon_reset: SpecialSetting,
 }
 
-fn vectors() -> Vec<Vector> {
+fn vectors() -> VectorFile {
     toml::from_str::<VectorFile>(&vector_file::read("screens-options").unwrap())
         .expect("the vector file parses")
-        .vector
 }
 
 fn level(number: u8) -> Level {
@@ -449,7 +488,6 @@ fn differences(vector: &Vector) -> Vec<String> {
             )]);
         }
     };
-    let observed = observed(state);
     let mut differences = Vec::new();
     let actual_sounds = sound_names(&sounds);
     if after.requests != actual_sounds {
@@ -458,8 +496,12 @@ fn differences(vector: &Vector) -> Vec<String> {
             after.requests
         ));
     }
-    let d = &mut differences;
-    let seen = &observed;
+    compare_state(state, after, &mut differences);
+    differences
+}
+
+fn compare_state(state: OptionsState, after: &After, d: &mut Vec<String>) {
+    let seen = observed(state);
     compare_named_field(d, "stage", after.stage.as_ref(), seen.stage.as_ref());
     compare_named_field(
         d,
@@ -489,12 +531,30 @@ fn differences(vector: &Vector) -> Vec<String> {
         after.weapon_reset.as_ref(),
         seen.weapon_reset.as_ref(),
     );
-    differences
+}
+
+#[test]
+fn the_options_load_work_cuts_report_the_reached_end() {
+    let work = vectors().work_cut_vector;
+    assert!(!work.is_empty());
+    for vector in work {
+        let mut state = before_state(&vector.before);
+        for cut in vector.cuts {
+            let report = match cut.load_work_end {
+                LoadOpportunity::EndAdmitted => end_load_work(&mut state),
+                LoadOpportunity::Holds => LoadWorkEnd::NoWork,
+            };
+            assert_eq!(report, cut.report, "{}", vector.id);
+            let mut differences = Vec::new();
+            compare_state(state, &cut.expect, &mut differences);
+            assert!(differences.is_empty(), "{}: {differences:?}", vector.id);
+        }
+    }
 }
 
 #[test]
 fn every_vector_passes() {
-    let vectors = vectors();
+    let vectors = vectors().vector;
     assert!(!vectors.is_empty(), "the file holds vectors");
     let mut failures = Vec::new();
     for vector in &vectors {
@@ -515,7 +575,7 @@ fn every_vector_passes() {
 
 #[test]
 fn every_vector_names_its_entries() {
-    for vector in vectors() {
+    for vector in vectors().vector {
         assert!(
             !vector.entries.is_empty(),
             "{}: names its entries",

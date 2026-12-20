@@ -1,0 +1,132 @@
+use serde::{Deserialize, Serialize};
+use sound::{MusicBank, MusicRequestState};
+use types::options::FileBegins;
+
+use crate::modes::file_start::file_start_end;
+use crate::modes::hand_on::hand_on;
+
+use crate::modes::opening::report::OpeningCutRefusal;
+use crate::modes::scene::{Mode, ModeEnd};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+pub enum OpeningMusicPass {
+    #[default]
+    AwaitingPass,
+    Open,
+    AwaitingDispatchEnd,
+    AwaitingFrameEnd,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct OpeningMusicCheckpoint {
+    pub pass: OpeningMusicPass,
+    pub pending_end: Option<ModeEnd>,
+    pub dispatched_file: Option<FileBegins>,
+    pub music: MusicRequestState,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct OpeningMusicState {
+    pub(super) continuation: Continuation,
+    pub(super) music: MusicRequestState,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+pub(super) enum Continuation {
+    Ready,
+    Open,
+    OptionsDispatched(FileBegins),
+    WorkEnded,
+    IntroPublished,
+    FlightFinished,
+}
+
+impl OpeningMusicState {
+    pub const POWER_ON: Self = Self {
+        continuation: Continuation::Ready,
+        music: MusicRequestState::POWER_ON,
+    };
+
+    pub fn admit(
+        checkpoint: OpeningMusicCheckpoint,
+        active: Mode,
+        bank: &MusicBank,
+    ) -> Result<Self, OpeningCutRefusal> {
+        use OpeningMusicPass as Pass;
+        let continuation = match (
+            checkpoint.pass,
+            checkpoint.pending_end,
+            checkpoint.dispatched_file,
+        ) {
+            (Pass::AwaitingPass, None, None) => Continuation::Ready,
+            (Pass::Open, None, None) => Continuation::Open,
+            (Pass::AwaitingDispatchEnd, None, Some(file)) => Continuation::OptionsDispatched(file),
+            (Pass::AwaitingFrameEnd, None, None) => Continuation::WorkEnded,
+            (Pass::AwaitingFrameEnd, Some(ModeEnd::IntroFinished), None) => {
+                Continuation::IntroPublished
+            }
+            (Pass::AwaitingPass, Some(ModeEnd::CeresFlightFinished), None) => {
+                Continuation::FlightFinished
+            }
+            _ => return Err(OpeningCutRefusal::InvalidContinuation),
+        };
+        let state = Self {
+            continuation,
+            music: checkpoint.music,
+        };
+        state.validate(active, bank)?;
+        Ok(state)
+    }
+
+    #[must_use]
+    pub const fn music(&self) -> &MusicRequestState {
+        &self.music
+    }
+
+    #[must_use]
+    pub const fn pass(&self) -> OpeningMusicPass {
+        match self.continuation {
+            Continuation::Ready | Continuation::FlightFinished => OpeningMusicPass::AwaitingPass,
+            Continuation::Open => OpeningMusicPass::Open,
+            Continuation::OptionsDispatched(_) => OpeningMusicPass::AwaitingDispatchEnd,
+            Continuation::WorkEnded | Continuation::IntroPublished => {
+                OpeningMusicPass::AwaitingFrameEnd
+            }
+        }
+    }
+
+    #[must_use]
+    pub const fn pending_end(&self) -> Option<ModeEnd> {
+        match self.continuation {
+            Continuation::IntroPublished => Some(ModeEnd::IntroFinished),
+            Continuation::FlightFinished => Some(ModeEnd::CeresFlightFinished),
+            Continuation::Ready
+            | Continuation::Open
+            | Continuation::OptionsDispatched(_)
+            | Continuation::WorkEnded => None,
+        }
+    }
+
+    pub fn validate(&self, active: Mode, bank: &MusicBank) -> Result<(), OpeningCutRefusal> {
+        if self.music.set_loading().is_some() && self.continuation != Continuation::Open {
+            return Err(OpeningCutRefusal::InvalidContinuation);
+        }
+        let valid_owner = match self.continuation {
+            Continuation::OptionsDispatched(file) => {
+                matches!(hand_on(Mode::Options, file_start_end(file), ()), Some(entry) if entry.owner == active)
+            }
+            Continuation::IntroPublished => active == Mode::Intro,
+            Continuation::FlightFinished => active == Mode::FlightToCeres,
+            Continuation::WorkEnded => matches!(active, Mode::Intro | Mode::Options),
+            Continuation::Open => active.is_opening() && active != Mode::PowerOn,
+            Continuation::Ready => true,
+        };
+        if !valid_owner {
+            return Err(OpeningCutRefusal::InvalidContinuation);
+        }
+        bank.validate_state(&self.music)
+            .map_err(|_| OpeningCutRefusal::InvalidContinuation)
+    }
+}

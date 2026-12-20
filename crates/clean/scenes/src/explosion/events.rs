@@ -15,7 +15,7 @@ pub enum SceneEvent {
     ReplaceSpacePalette(SpacePalette),
     StopColourEffects,
     StartColourEffect(ColourEffectRef),
-    RequestMusic(MusicRequest),
+    Music(MusicRequest),
     StartStationFlash {
         style: StationFlashStyle,
         center: Pair<Fixed>,

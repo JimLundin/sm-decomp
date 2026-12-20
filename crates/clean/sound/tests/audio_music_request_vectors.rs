@@ -3,11 +3,13 @@
 use std::borrow::Cow;
 use std::collections::VecDeque;
 
-use serde::{Deserialize, Deserializer};
+use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
 use sound::{
-    DemoPlayback, MusicChange, MusicCountdown, MusicDelay, MusicEffectHold, MusicEffectStep,
-    MusicEffects, MusicHeard, MusicPass, MusicPasses, MusicPassesLeft, MusicRequest,
-    MusicRequestState, MusicService, MusicSet, MusicTrack,
+    ActiveMusicChange, DemoPlayback, MusicAdmission, MusicBank, MusicBankRow, MusicChange,
+    MusicEffectHold, MusicEffects, MusicHeard, MusicOfferResult, MusicPasses, MusicPassesLeft,
+    MusicPlace, MusicQueueSize, MusicReply, MusicRequest, MusicRequestCheckpoint,
+    MusicRequestState, MusicSelection, MusicSet, MusicTrack, MusicTrackSelection, MusicWaiting,
+    WaitingMusicChange,
 };
 
 #[derive(Deserialize)]
@@ -16,138 +18,238 @@ struct VectorFile {
     vector: Vec<Vector>,
 }
 
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Evidence {
+    Constructed,
+    Recorded,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
-    #[expect(dead_code, reason = "the source is read by the spec check")]
-    source: String,
-    #[expect(dead_code, reason = "the entries are read by the spec check")]
+    source: Evidence,
     entries: Vec<String>,
-    before: StateRow,
+    before: Option<StateRow>,
+    after: Option<StateRow>,
+    refused: Option<String>,
+    power_on: Option<bool>,
     passes: Option<usize>,
     #[serde(default)]
-    asks: Vec<AskRow>,
+    asks: Vec<Ask>,
     #[serde(default)]
     no_service: Vec<usize>,
     #[serde(default)]
     no_effect_step: Vec<usize>,
-    changes: Vec<ChangeRow>,
+    #[serde(default)]
+    changes: Vec<Change>,
+    #[serde(default)]
     waiting: Vec<[usize; 2]>,
+    #[serde(default)]
     held: Vec<[usize; 2]>,
-    after: StateRow,
+    #[serde(default)]
+    dispositions: Vec<MusicOfferResult>,
+    #[serde(default)]
+    cut: Vec<Cut>,
+    bank: Option<Vec<BankRow>>,
+    bank_refused: Option<String>,
+    offer: Option<OfferProbe>,
+    offer_refused: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct StateRow {
-    waiting: Vec<RequestRow>,
+    waiting: VecDeque<WaitingMusicChange>,
     #[serde(default)]
-    left_behind: Vec<RequestRow>,
-    countdown: CountdownRow,
-    set: String,
-    track: String,
-    hold: u8,
+    left_behind: u8,
+    active: Option<ActiveRow>,
+    set: Option<MusicSet>,
+    track: Option<MusicTrackSelection>,
+    hold: MusicEffectHold,
 }
 
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum CountdownRow {
-    Named(String),
-    Left(u16),
-}
-
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct RequestRow {
-    change: String,
-    delay: DelayRow,
+struct ActiveRow {
+    change: Option<MusicSelection>,
+    remaining: Option<MusicPassesLeft>,
+    loading: Option<bool>,
 }
 
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum DelayRow {
-    Named(String),
-    Passes(u16),
-}
+impl TryFrom<ActiveRow> for ActiveMusicChange {
+    type Error = &'static str;
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct AskRow {
-    pass: usize,
-    requests: Vec<RequestRow>,
-    #[serde(default = "inactive_demo", deserialize_with = "demo_playback")]
-    demo: DemoPlayback,
-}
-
-const fn inactive_demo() -> DemoPlayback {
-    DemoPlayback::Inactive
-}
-
-fn demo_playback<'de, D: Deserializer<'de>>(value: D) -> Result<DemoPlayback, D::Error> {
-    bool::deserialize(value).map(DemoPlayback::from)
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct ChangeRow {
-    pass: usize,
-    change: String,
-}
-
-fn change(text: &str) -> MusicChange {
-    match text.split_once(':') {
-        None if text == "silence" => MusicChange::Silence,
-        Some(("track", name)) => MusicChange::Track(MusicTrack::new(Cow::Owned(name.to_owned()))),
-        Some(("set", name)) => MusicChange::Set(MusicSet::new(Cow::Owned(name.to_owned()))),
-        _ => panic!("unknown change {text}"),
-    }
-}
-
-fn delay(row: &DelayRow) -> MusicDelay {
-    match row {
-        DelayRow::Named(name) if name == "usual" => MusicDelay::Usual,
-        DelayRow::Named(name) => panic!("unknown delay {name}"),
-        DelayRow::Passes(passes) => {
-            MusicDelay::After(MusicPasses::new(*passes).expect("a delay in range"))
+    fn try_from(row: ActiveRow) -> Result<Self, Self::Error> {
+        match (row.change, row.remaining, row.loading) {
+            (Some(change), Some(remaining), None) => Ok(Self::Counting { change, remaining }),
+            (None, None, Some(true)) => Ok(Self::LoadingSet),
+            (None, Some(_), None) => Err("CountdownWithoutChange"),
+            _ => Err("InvalidActiveProgress"),
         }
     }
 }
 
-fn request(row: &RequestRow) -> MusicRequest {
-    MusicRequest {
-        change: change(&row.change),
-        delay: delay(&row.delay),
+impl StateRow {
+    fn state(&self) -> Result<MusicRequestState, String> {
+        let checkpoint = MusicRequestCheckpoint {
+            waiting: self.waiting.clone(),
+            left_behind: MusicQueueSize::new(self.left_behind).ok_or("Capacity")?,
+            active: self
+                .active
+                .clone()
+                .map(ActiveMusicChange::try_from)
+                .transpose()?,
+            set: self.set.clone(),
+            track: heard(self.track.as_ref()),
+            hold: self.hold,
+        };
+        MusicRequestState::try_from(checkpoint).map_err(|why| format!("{why:?}"))
     }
 }
 
-fn requests(rows: &[RequestRow]) -> VecDeque<MusicRequest> {
-    rows.iter().map(request).collect()
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BankRow {
+    set: Option<MusicSet>,
+    track: Option<MusicTrack>,
+    shared: Option<MusicTrack>,
+    place: Option<u16>,
 }
 
-fn state(row: &StateRow) -> MusicRequestState {
-    MusicRequestState {
-        waiting: requests(&row.waiting),
-        left_behind: requests(&row.left_behind),
-        countdown: match &row.countdown {
-            CountdownRow::Named(name) if name == "not-started" => MusicCountdown::NotStarted,
-            CountdownRow::Named(name) => panic!("unknown countdown {name}"),
-            CountdownRow::Left(left) => {
-                MusicCountdown::Left(MusicPassesLeft::new(*left).expect("a countdown in range"))
-            }
-        },
-        set: if row.set == "none" {
-            None
-        } else {
-            Some(MusicSet::new(Cow::Owned(row.set.clone())))
-        },
-        track: if row.track == "silence" {
-            MusicHeard::Silence
-        } else {
-            MusicHeard::Track(MusicTrack::new(Cow::Owned(row.track.clone())))
-        },
-        hold: MusicEffectHold::new(row.hold).expect("a hold in range"),
+impl TryFrom<&BankRow> for MusicBankRow {
+    type Error = &'static str;
+
+    fn try_from(row: &BankRow) -> Result<Self, Self::Error> {
+        match (&row.set, &row.track, &row.shared, row.place) {
+            (Some(set), track, None, Some(place)) => Ok(Self::Local {
+                set: set.clone(),
+                track: track.clone(),
+                place: MusicPlace::new(place).ok_or("PlaceOutsideRange")?,
+            }),
+            (None, None, Some(shared), None) => Ok(Self::Shared(shared.clone())),
+            _ => Err("InvalidBankRow"),
+        }
     }
+}
+
+fn bank(rows: Option<&[BankRow]>) -> Result<MusicBank, String> {
+    let sets = ["alpha", "beta", "gamma"]
+        .into_iter()
+        .map(|name| MusicSet::new(Cow::Borrowed(name)))
+        .collect();
+    let rows = match rows {
+        Some(rows) => rows
+            .iter()
+            .map(MusicBankRow::try_from)
+            .collect::<Result<Vec<_>, _>>()?,
+        None => ["one", "two", "three", "four"]
+            .map(|name| MusicBankRow::Shared(MusicTrack::new(Cow::Borrowed(name))))
+            .to_vec(),
+    };
+    MusicBank::new(sets, rows).map_err(|why| format!("{why:?}"))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Ask {
+    pass: usize,
+    requests: Vec<MusicRequest>,
+    demo: Option<bool>,
+}
+
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Change {
+    pass: usize,
+    change: MusicSelection,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum Opportunity {
+    Service,
+    SetLoaded,
+    Work,
+    Effects,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Cut {
+    opportunities: Vec<Opportunity>,
+    requested: Option<Vec<Opportunity>>,
+    restore: Option<bool>,
+    selection: Option<MusicSelection>,
+    set_loading: Option<bool>,
+    reply: ReplyRow,
+    hold: MusicEffectHold,
+    track_label: Option<MusicTrack>,
+    no_track_label: Option<bool>,
+    during_work: Option<ReplyRow>,
+    #[serde(default)]
+    offers: Vec<MusicRequest>,
+    work: Option<Vec<Work>>,
+    #[serde(default)]
+    dispositions: Vec<MusicOfferResult>,
+    effects: Option<MusicEffects>,
+    effect_results: Option<Vec<MusicEffects>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Work {
+    during_work: Option<ReplyRow>,
+    #[serde(default)]
+    offers: Vec<MusicRequest>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReplyRow {
+    #[serde(deserialize_with = "read_waiting")]
+    waiting: MusicWaiting,
+    set: Option<MusicSet>,
+    track: Option<MusicTrackSelection>,
+}
+
+fn read_waiting<'de, D: Deserializer<'de>>(deserializer: D) -> Result<MusicWaiting, D::Error> {
+    bool::deserialize(deserializer).map(MusicWaiting::from)
+}
+
+impl From<&ReplyRow> for MusicReply {
+    fn from(row: &ReplyRow) -> Self {
+        Self {
+            waiting: row.waiting,
+            set: row.set.clone(),
+            track: heard(row.track.as_ref()),
+        }
+    }
+}
+
+fn heard(track: Option<&MusicTrackSelection>) -> MusicHeard {
+    let Some(track) = track else {
+        return MusicHeard::Silence;
+    };
+    MusicHeard::Track(track.clone())
+}
+
+fn round_trip<T: Serialize + DeserializeOwned>(value: &T) -> T {
+    let saved = toml::to_string(value).expect("the checkpoint serializes");
+    toml::from_str(&saved).expect("the checkpoint deserializes")
+}
+
+fn offers(
+    music: &mut MusicRequestState,
+    bank: &MusicBank,
+    requests: &[MusicRequest],
+    demo: DemoPlayback,
+) -> Vec<MusicOfferResult> {
+    requests
+        .iter()
+        .cloned()
+        .map(|offer| music.offer(bank.prepare(offer).expect("known music"), demo))
+        .collect()
 }
 
 fn ranges(passes: &[usize]) -> Vec<[usize; 2]> {
@@ -161,106 +263,243 @@ fn ranges(passes: &[usize]) -> Vec<[usize; 2]> {
     joined
 }
 
-struct Run {
-    changes: Vec<(usize, MusicChange)>,
-    waiting: Vec<usize>,
-    held: Vec<usize>,
-    after: MusicRequestState,
+fn run_passes(vector: &Vector, music: &mut MusicRequestState, bank: &MusicBank) {
+    let passes = vector.passes.unwrap_or(1);
+    let named = vector
+        .asks
+        .iter()
+        .map(|ask| &ask.pass)
+        .chain(&vector.no_service)
+        .chain(&vector.no_effect_step);
+    assert!(
+        named.into_iter().all(|&pass| pass < passes),
+        "{}: scheduled pass range",
+        vector.id
+    );
+    let mut changes = Vec::new();
+    let mut dispositions = Vec::new();
+    let mut waiting = Vec::new();
+    let mut held = Vec::new();
+    for pass in 0..passes {
+        if !vector.no_service.contains(&pass)
+            && let Some(change) = music.service()
+        {
+            changes.push(Change { pass, change });
+        }
+        if music.set_loading().is_some() {
+            music
+                .complete_set_load()
+                .expect("completion of the same service");
+        }
+        for ask in vector.asks.iter().filter(|ask| ask.pass == pass) {
+            dispositions.extend(offers(
+                music,
+                bank,
+                &ask.requests,
+                DemoPlayback::from(ask.demo.unwrap_or(false)),
+            ));
+        }
+        if music.reply().waiting.is_waiting() {
+            waiting.push(pass);
+        }
+        if !vector.no_effect_step.contains(&pass) && music.effect_step() == MusicEffects::Held {
+            held.push(pass);
+        }
+    }
+    assert_eq!(changes, vector.changes, "{}: selections", vector.id);
+    assert_eq!(dispositions, vector.dispositions, "{}: offers", vector.id);
+    assert_eq!(
+        ranges(&waiting),
+        vector.waiting,
+        "{}: pending passes",
+        vector.id
+    );
+    assert_eq!(
+        ranges(&held),
+        vector.held,
+        "{}: held effect steps",
+        vector.id
+    );
 }
 
-fn passes_named_in_range(vector: &Vector) {
-    let passes = vector.passes.unwrap_or(1);
-    let named = (vector.asks.iter().map(|ask| ask.pass))
-        .chain(vector.no_service.iter().copied())
-        .chain(vector.no_effect_step.iter().copied());
-    for pass in named {
-        assert!(
-            pass < passes,
-            "{}: pass {pass} lies beyond the vector's {passes} passes",
+#[derive(Default)]
+struct CutResult {
+    admitted: Vec<Opportunity>,
+    selections: Vec<MusicSelection>,
+    dispositions: Vec<MusicOfferResult>,
+    effects: Vec<MusicEffects>,
+}
+
+impl CutResult {
+    fn check(&self, cut: &Cut, at: &str) {
+        assert_eq!(
+            self.admitted, cut.opportunities,
+            "{at}: admitted opportunities"
+        );
+        assert_eq!(self.selections, cut.selection.as_slice(), "{at}: selection");
+        assert_eq!(self.dispositions, cut.dispositions, "{at}: offers");
+        let expected = cut
+            .effect_results
+            .as_deref()
+            .unwrap_or(cut.effects.as_slice());
+        assert_eq!(self.effects, expected, "{at}: effect steps");
+    }
+}
+
+fn assert_sample(sample: Option<&MusicReply>, expected: Option<&ReplyRow>, at: &str) {
+    if let Some(expected) = expected {
+        assert_eq!(
+            sample,
+            Some(&MusicReply::from(expected)),
+            "{at}: work sample"
+        );
+    }
+}
+
+fn run_cut(
+    cut: &Cut,
+    music: &mut MusicRequestState,
+    sample: &mut Option<MusicReply>,
+    bank: &MusicBank,
+) -> CutResult {
+    if cut.restore == Some(true) {
+        let restored = round_trip(music);
+        assert_eq!(*music, restored);
+        *music = restored;
+        *sample = sample.as_ref().map(round_trip);
+    }
+    let single_work = Work {
+        during_work: None,
+        offers: cut.offers.clone(),
+    };
+    let mut work = cut.work.iter().flatten();
+    let requested = cut.requested.as_ref().unwrap_or(&cut.opportunities);
+    let mut result = CutResult::default();
+    for &step in requested {
+        if music.set_loading().is_some() && step != Opportunity::SetLoaded {
+            continue;
+        }
+        result.admitted.push(step);
+        match step {
+            Opportunity::Service => result.selections.extend(music.service()),
+            Opportunity::SetLoaded => music.complete_set_load().expect("a pending set load"),
+            Opportunity::Work => {
+                *sample = Some(music.reply());
+                let row = work.next();
+                assert_eq!(row.is_some(), cut.work.is_some(), "one row for each work");
+                let row = row.unwrap_or(&single_work);
+                assert_sample(sample.as_ref(), row.during_work.as_ref(), "admitted work");
+                result.dispositions.extend(offers(
+                    music,
+                    bank,
+                    &row.offers,
+                    DemoPlayback::Inactive,
+                ));
+            }
+            Opportunity::Effects => result.effects.push(music.effect_step()),
+        }
+    }
+    assert!(work.next().is_none(), "all work rows are used");
+    result
+}
+
+fn run_cuts(vector: &Vector, music: &mut MusicRequestState, bank: &MusicBank) {
+    let mut sample = None;
+    for (index, cut) in vector.cut.iter().enumerate() {
+        let at = format!("{}: cut {index}", vector.id);
+        run_cut(cut, music, &mut sample, bank).check(cut, &at);
+        assert_sample(sample.as_ref(), cut.during_work.as_ref(), &at);
+        check_cut_reply(cut, music, bank, &at);
+    }
+}
+
+fn check_cut_reply(cut: &Cut, music: &MusicRequestState, bank: &MusicBank, at: &str) {
+    let reply = music.reply();
+    assert_eq!(reply, MusicReply::from(&cut.reply), "{at}: live reply");
+    assert_eq!(
+        music.set_loading().is_some(),
+        cut.set_loading.unwrap_or(false),
+        "{at}: set load"
+    );
+    assert_eq!(music.checkpoint().hold, cut.hold, "{at}: effect hold");
+    if cut.track_label.is_none() && cut.no_track_label != Some(true) {
+        return;
+    }
+    let MusicHeard::Track(choice) = &reply.track else {
+        panic!("{at}: a track selection is current");
+    };
+    assert_eq!(
+        bank.track_label(reply.set.as_ref(), choice),
+        cut.track_label.as_ref(),
+        "{at}: track label"
+    );
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OfferProbe {
+    change: MusicChange,
+    delay: u16,
+    admission: MusicAdmission,
+}
+
+fn refusal(bank: &MusicBank, probe: &OfferProbe) -> String {
+    let fixture = toml::to_string(probe).expect("an offer with a numeric delay");
+    let request = toml::from_str::<MusicRequest>(&fixture);
+    if MusicPasses::new(probe.delay).is_none() {
+        assert!(request.is_err(), "serde checks the delay");
+        return "DelayOutsideRange".to_owned();
+    }
+    let request = request.expect("a typed offer");
+    format!(
+        "{:?}",
+        bank.prepare(request).expect_err("an unadmitted offer")
+    )
+}
+
+fn run(vector: &Vector) {
+    let bank = bank(vector.bank.as_deref());
+    if let Some(wanted) = &vector.bank_refused {
+        assert_eq!(&bank.expect_err("bank is refused"), wanted, "{}", vector.id);
+        return;
+    }
+    let bank = bank.expect("an admitted bank");
+    if let Some(wanted) = &vector.offer_refused {
+        assert_eq!(
+            &refusal(&bank, vector.offer.as_ref().expect("an offer to refuse")),
+            wanted,
+            "{}",
             vector.id
         );
+        return;
     }
-}
-
-fn ask_all(music: &mut MusicRequestState, asked: Vec<(MusicRequest, DemoPlayback)>) -> bool {
-    for (asked_request, demo) in asked {
-        music.ask(asked_request, demo);
-    }
-    music.reply().waiting.is_waiting()
-}
-
-fn run(vector: &Vector) -> Run {
-    passes_named_in_range(vector);
-    let mut music = state(&vector.before);
-    let mut outcome = Run {
-        changes: Vec::new(),
-        waiting: Vec::new(),
-        held: Vec::new(),
-        after: MusicRequestState::POWER_ON,
-    };
-    for pass in 0..vector.passes.unwrap_or(1) {
-        let asked: Vec<(MusicRequest, DemoPlayback)> = vector
-            .asks
-            .iter()
-            .filter(|ask| ask.pass == pass)
-            .flat_map(|ask| ask.requests.iter().map(move |row| (request(row), ask.demo)))
-            .collect();
-        let mut waits = false;
-        let report = music.pass(
-            MusicPass {
-                service: if vector.no_service.contains(&pass) {
-                    MusicService::Skip
-                } else {
-                    MusicService::Run
-                },
-                effect_step: if vector.no_effect_step.contains(&pass) {
-                    MusicEffectStep::Skip
-                } else {
-                    MusicEffectStep::Run
-                },
-            },
-            |work| waits = ask_all(work, asked),
+    let before = vector.before.as_ref().expect("the starting state").state();
+    if let Some(wanted) = &vector.refused {
+        assert_eq!(
+            &before.expect_err("state is refused"),
+            wanted,
+            "{}",
+            vector.id
         );
-        if let Some(selection) = report.selection {
-            outcome.changes.push((pass, selection));
-        }
-        if waits {
-            outcome.waiting.push(pass);
-        }
-        if report.effects_held == MusicEffects::Held {
-            outcome.held.push(pass);
-        }
+        return;
     }
-    outcome.after = music;
-    outcome
-}
-
-fn differences(vector: &Vector) -> Vec<String> {
-    let got = run(vector);
-    let mut found = Vec::new();
-    let changes: Vec<(usize, MusicChange)> = vector
-        .changes
-        .iter()
-        .map(|row| (row.pass, change(&row.change)))
-        .collect();
-    if changes != got.changes {
-        found.push(format!("changes {changes:?} != {:?}", got.changes));
+    let mut music = before.expect("an admitted starting state");
+    if vector.power_on == Some(true) {
+        assert_eq!(music, MusicRequestState::POWER_ON);
+        music = MusicRequestState::POWER_ON;
     }
-    if vector.waiting != ranges(&got.waiting) {
-        found.push(format!(
-            "waiting {:?} != {:?}",
-            vector.waiting,
-            ranges(&got.waiting)
-        ));
+    if vector.cut.is_empty() {
+        run_passes(vector, &mut music, &bank);
+    } else {
+        run_cuts(vector, &mut music, &bank);
     }
-    if vector.held != ranges(&got.held) {
-        found.push(format!("held {:?} != {:?}", vector.held, ranges(&got.held)));
-    }
-    let after = state(&vector.after);
-    if after != got.after {
-        found.push(format!("after {after:?} != {:?}", got.after));
-    }
-    found
+    let after = vector.after.as_ref().expect("the ending state").state();
+    assert_eq!(
+        music,
+        after.expect("an admitted ending state"),
+        "{}",
+        vector.id
+    );
 }
 
 #[test]
@@ -268,29 +507,18 @@ fn every_vector_passes() {
     let file: VectorFile =
         toml::from_str(&vector_file::read("audio-music-request").expect("the vector file"))
             .expect("the vectors parse");
-    let failures: Vec<String> = file
-        .vector
-        .iter()
-        .flat_map(|vector| {
-            differences(vector)
-                .into_iter()
-                .map(|difference| format!("{}: {difference}", vector.id))
-        })
-        .collect();
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
-}
-
-#[test]
-fn the_saved_state_loads_as_it_was_written() {
-    let mut music = MusicRequestState::POWER_ON;
-    music.ask(
-        MusicRequest {
-            change: MusicChange::Set(MusicSet::CERES),
-            delay: MusicDelay::After(MusicPasses::new(14).expect("in range")),
-        },
-        DemoPlayback::Inactive,
-    );
-    let text = toml::to_string(&music).expect("the state saves");
-    let loaded: MusicRequestState = toml::from_str(&text).expect("the state loads");
-    assert_eq!(loaded, music);
+    for vector in &file.vector {
+        assert_eq!(
+            vector.source,
+            Evidence::Constructed,
+            "{}: source",
+            vector.id
+        );
+        assert!(
+            !vector.entries.is_empty(),
+            "{}: cite at least one spec entry",
+            vector.id
+        );
+        run(vector);
+    }
 }

@@ -1,0 +1,800 @@
+use std::collections::VecDeque;
+
+use flow::modes::{
+    IntroCompletion, IntroCutTiming, IntroOpeningReport, Mode, ModeEnd, MusicLoadTiming,
+    OpeningCut, OpeningCutRefusal, OpeningCutReport, OpeningEvent, OpeningMusicCheckpoint,
+    OpeningMusicContext, OpeningMusicPass, OpeningMusicState, OpeningRecipient, OpeningSceneWork,
+    OpeningWorkReport, OpeningWorkTiming, hand_on, take_opening_cut,
+};
+use render::light::{FadeCount, Level, ScreenLight};
+use scenes::file_select::{
+    self, FileSelectReport, FileSelectStage, FileSelectState, FrameOfWork, MenuPhase, MenuState,
+};
+use scenes::flight::Completion;
+use scenes::intro::{CutPermissions, Offer, Publication};
+use scenes::menu::FrameEnd;
+use scenes::options::{self, LoadStep, LoadWorkEnd, NextPiece, OptionsStage};
+use scenes::title::{TitleReport, TitleStage, TitleState};
+use serde::{Deserialize, Deserializer, Serialize};
+use sound::{
+    ActiveMusicChange, DemoPlayback, MusicBank, MusicBankRow, MusicEffectHold, MusicHeard,
+    MusicPassesLeft, MusicQueueSize, MusicReply, MusicRequest, MusicRequestCheckpoint,
+    MusicSelection, MusicSet, MusicTrack, MusicTrackSelection, MusicWaiting, WaitingMusicChange,
+};
+use types::Set;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OpeningVector {
+    id: String,
+    #[serde(rename = "source")]
+    _source: String,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
+    before: Before,
+    cut: Vec<Cut>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Before {
+    mode: Mode,
+    pending_end: Option<ModeEnd>,
+    options_stage: Option<OptionsStart>,
+    options_way_out: Option<options::WayOut>,
+    #[serde(default)]
+    pass: OpeningMusicPass,
+    hold: Option<MusicEffectHold>,
+    set: Option<MusicSet>,
+    track: Option<MusicTrackSelection>,
+    active: Option<Active>,
+    #[serde(default)]
+    waiting: VecDeque<WaitingMusicChange>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Active {
+    change: Option<MusicSelection>,
+    remaining: Option<MusicPassesLeft>,
+    loading: Option<bool>,
+}
+
+impl Active {
+    fn state(&self) -> ActiveMusicChange {
+        match (&self.change, self.remaining, self.loading) {
+            (None, None, Some(true)) => ActiveMusicChange::LoadingSet,
+            (Some(change), Some(remaining), None) => ActiveMusicChange::Counting {
+                change: change.clone(),
+                remaining,
+            },
+            _ => panic!("the active change is counting or loading a set"),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Cut {
+    finished: u8,
+    #[serde(default)]
+    load: MusicLoadTiming,
+    #[serde(default)]
+    work_timing: OpeningWorkTiming,
+    intro: Option<IntroTiming>,
+    restore: Option<bool>,
+    #[serde(default)]
+    work: Vec<Work>,
+    schedule: Vec<String>,
+    delivered: Option<Vec<MusicRequest>>,
+    selection: Option<MusicSelection>,
+    unsupported: Option<Unsupported>,
+    expected: Expected,
+}
+
+#[derive(Deserialize, Copy, Clone)]
+enum IntroTiming {
+    Hold,
+    Begin,
+    BeginAndRoom,
+    Room,
+    Continue,
+    ContinueAndPublish,
+    Publish,
+    RoomAndPublish,
+    BeginAndPublish,
+}
+
+impl IntroTiming {
+    const fn declaration(self) -> CutPermissions {
+        let (new_work, room_advance, publication) = match self {
+            Self::Hold | Self::Continue => (Offer::Withheld, Offer::Withheld, Offer::Withheld),
+            Self::Begin => (Offer::Offered, Offer::Withheld, Offer::Withheld),
+            Self::BeginAndRoom => (Offer::Offered, Offer::Offered, Offer::Withheld),
+            Self::Room => (Offer::Withheld, Offer::Offered, Offer::Withheld),
+            Self::ContinueAndPublish | Self::RoomAndPublish => {
+                (Offer::Withheld, Offer::Offered, Offer::Offered)
+            }
+            Self::Publish => (Offer::Withheld, Offer::Withheld, Offer::Offered),
+            Self::BeginAndPublish => (Offer::Offered, Offer::Offered, Offer::Offered),
+        };
+        CutPermissions {
+            new_work,
+            scene_work_end: Offer::Withheld,
+            room_advance,
+            publication,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Work {
+    owner: Mode,
+    end: Option<ModeEnd>,
+    frame: Option<FrameOfWork>,
+    way_out: Option<WayOut>,
+    next_piece: Option<options::WayOut>,
+    light: Option<Light>,
+    publication: Option<Publication>,
+    permissions: Option<Permissions>,
+    load_work_end: Option<LoadWorkEnd>,
+    sample: Option<Sample>,
+    carried_sample: Option<Sample>,
+    music_sample: Option<Sample>,
+    #[serde(rename = "work_completed")]
+    completed: Option<bool>,
+    #[serde(default)]
+    offers: Vec<MusicRequest>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum OptionsStart {
+    HandedOn,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(untagged)]
+enum WayOut {
+    Title(TitleStage),
+    FileSelect(file_select::WayOut),
+    Options(options::WayOut),
+}
+
+#[derive(Deserialize)]
+struct Light {
+    level: Level,
+    screen: LightKind,
+}
+
+#[derive(Deserialize)]
+enum LightKind {
+    Lit,
+    Blank,
+}
+
+impl Light {
+    const fn value(&self) -> ScreenLight {
+        match self.screen {
+            LightKind::Lit => ScreenLight::Lit(self.level),
+            LightKind::Blank => ScreenLight::Blank(self.level),
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
+enum Permissions {
+    PublishOnly,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Sample {
+    #[serde(deserialize_with = "waiting")]
+    waiting: MusicWaiting,
+    set: Option<MusicSet>,
+    track: Option<MusicTrackSelection>,
+}
+
+impl Sample {
+    fn reply(&self) -> MusicReply {
+        MusicReply {
+            waiting: self.waiting,
+            set: self.set.clone(),
+            track: heard(self.track.clone()),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+enum Unsupported {
+    TimingCoverage,
+    SceneWayOut,
+    UnscheduledWayOut,
+    InvalidContinuation,
+}
+
+impl From<&Unsupported> for OpeningCutRefusal {
+    fn from(unsupported: &Unsupported) -> Self {
+        match unsupported {
+            Unsupported::TimingCoverage => Self::TimingCoverage,
+            Unsupported::SceneWayOut => Self::SceneWayOut,
+            Unsupported::UnscheduledWayOut => Self::UnscheduledWayOut,
+            Unsupported::InvalidContinuation => Self::InvalidContinuation,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Expected {
+    mode: Mode,
+    #[serde(default)]
+    pass: OpeningMusicPass,
+    hand_on: Option<Mode>,
+    pending_end: Option<ModeEnd>,
+    publication_pending: Option<bool>,
+    way_out: Option<WayOut>,
+    options_stage: Option<OptionsStart>,
+    options_way_out: Option<options::WayOut>,
+    light: Option<Light>,
+    hold: MusicEffectHold,
+    waiting: Option<bool>,
+    set: Option<MusicSet>,
+    track: Option<MusicTrackSelection>,
+    countdown: Option<u16>,
+    queued: Option<usize>,
+    loading: Option<bool>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+struct Journey {
+    active: Mode,
+    state: OpeningMusicState,
+    scene: FixtureScene,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+struct FixtureScene {
+    title: TitleState,
+    files: FileSelectStage,
+    options: OptionsStage,
+    intro: Publication,
+    intro_sample: Option<MusicReply>,
+}
+
+impl FixtureScene {
+    fn from_before(before: &Before) -> Self {
+        let options = match (before.options_stage, before.options_way_out) {
+            (Some(OptionsStart::HandedOn), Some(out)) => OptionsStage::HandedOn(out),
+            (None, None) => OptionsStage::Loading(LoadStep::First),
+            _ => panic!("an Options dispatch seed supplies its way out"),
+        };
+        Self {
+            title: TitleState::begun(ScreenLight::BLACK),
+            files: FileSelectState::begin(ScreenLight::BLACK).stage,
+            options,
+            intro: Publication::None,
+            intro_sample: None,
+        }
+    }
+
+    const fn recipient(&self, active: Mode) -> OpeningRecipient {
+        match active {
+            Mode::PowerOn => OpeningRecipient::PowerOn,
+            Mode::Title => OpeningRecipient::Title(self.title.stage),
+            Mode::FileSelect => OpeningRecipient::FileSelect(self.files),
+            Mode::Options => OpeningRecipient::Options(self.options),
+            Mode::Intro => OpeningRecipient::Intro(self.intro),
+            Mode::FlightToCeres => OpeningRecipient::FlightToCeres,
+            Mode::Arrival
+            | Mode::Rooms
+            | Mode::Blackout
+            | Mode::Station
+            | Mode::FlightToZebes
+            | Mode::LandingLoad => OpeningRecipient::Outside(active),
+        }
+    }
+
+    fn way_out(&self, active: Mode) -> Option<WayOut> {
+        match active {
+            Mode::Title => self.title.stage.way_out().map(WayOut::Title),
+            Mode::FileSelect => self.files.way_out().map(WayOut::FileSelect),
+            Mode::Options => self.options.way_out().map(WayOut::Options),
+            Mode::PowerOn
+            | Mode::Intro
+            | Mode::FlightToCeres
+            | Mode::Arrival
+            | Mode::Rooms
+            | Mode::Blackout
+            | Mode::Station
+            | Mode::FlightToZebes
+            | Mode::LandingLoad => None,
+        }
+    }
+}
+
+impl Before {
+    fn checkpoint(&self) -> OpeningMusicCheckpoint {
+        let music = MusicRequestCheckpoint {
+            waiting: self.waiting.clone(),
+            left_behind: MusicQueueSize::EMPTY,
+            active: self.active.as_ref().map(Active::state),
+            set: self.set.clone(),
+            track: heard(self.track.clone()),
+            hold: self.hold.unwrap_or(MusicEffectHold::NONE),
+        }
+        .try_into()
+        .expect("a valid music checkpoint");
+        OpeningMusicCheckpoint {
+            pass: self.pass,
+            music,
+            pending_end: self.pending_end,
+            dispatched_file: None,
+        }
+    }
+}
+
+fn heard(track: Option<MusicTrackSelection>) -> MusicHeard {
+    let Some(track) = track else {
+        return MusicHeard::Silence;
+    };
+    MusicHeard::Track(track)
+}
+
+fn intro_timing(declaration: Option<&CutPermissions>) -> IntroCutTiming<'_> {
+    let Some(permissions) = declaration else {
+        return IntroCutTiming::Ordinary;
+    };
+    IntroCutTiming::Exceptional(core::slice::from_ref(permissions))
+}
+
+fn waiting<'de, D: Deserializer<'de>>(deserializer: D) -> Result<MusicWaiting, D::Error> {
+    bool::deserialize(deserializer).map(MusicWaiting::from)
+}
+
+fn bank() -> MusicBank {
+    let named = |name: &'static str| std::borrow::Cow::Borrowed(name);
+    MusicBank::new(
+        vec![MusicSet::new(named("alpha")), MusicSet::new(named("beta"))],
+        vec![MusicBankRow::Shared(MusicTrack::new(named("first_tune")))],
+    )
+    .expect("the invented sets and tracks form a bank")
+}
+
+fn frame_end(finished: u8) -> FrameEnd {
+    match finished {
+        0 => FrameEnd::NoneFinished,
+        1 => FrameEnd::OneFinished(Set::default()),
+        2 => FrameEnd::TwoFinished([Set::default(), Set::default()]),
+        _ => panic!("unsupported vector frame count {finished}"),
+    }
+}
+
+impl OpeningVector {
+    pub fn check(&self) {
+        let bank = bank();
+        let checkpoint = self.before.checkpoint();
+        let active = self.before.mode;
+        let checkpoint = if self.cut.first().and_then(|cut| cut.restore) == Some(true) {
+            round_trip(&checkpoint)
+        } else {
+            checkpoint
+        };
+        let state = match OpeningMusicState::admit(checkpoint.clone(), active, &bank) {
+            Ok(state) => state,
+            Err(refusal) => return self.check_invalid(&checkpoint, refusal),
+        };
+        let mut journey = Journey {
+            active,
+            state,
+            scene: FixtureScene::from_before(&self.before),
+        };
+        for (index, cut) in self.cut.iter().enumerate() {
+            let at = format!("{} cut {index}", self.id);
+            cut.check(&mut journey, &bank, &at);
+        }
+    }
+
+    fn check_invalid(&self, checkpoint: &OpeningMusicCheckpoint, refusal: OpeningCutRefusal) {
+        let [cut] = self.cut.as_slice() else {
+            panic!("{}: an invalid continuation has one cut", self.id);
+        };
+        assert_eq!(
+            Some(refusal),
+            cut.unsupported.as_ref().map(OpeningCutRefusal::from),
+            "{}",
+            self.id
+        );
+        assert_eq!(cut.restore, Some(true));
+        assert!(cut.schedule.is_empty() && cut.work.is_empty());
+        assert_eq!(cut.expected.mode, self.before.mode);
+        assert_eq!(cut.expected.pass, checkpoint.pass);
+        assert_eq!(cut.expected.pending_end, checkpoint.pending_end);
+        cut.expected
+            .check_music(&checkpoint.music, &checkpoint.music.reply(), &self.id);
+    }
+}
+
+impl Cut {
+    fn check(&self, journey: &mut Journey, bank: &MusicBank, at: &str) {
+        if self.restore == Some(true) {
+            let restored = round_trip(journey);
+            *journey = restored;
+        }
+        let before = journey.clone();
+        let declaration = self.intro.map(IntroTiming::declaration);
+        let intro = intro_timing(declaration.as_ref());
+        let mut work = self.work.iter();
+        let mut staged = journey.scene.clone();
+        let result = take_opening_cut(
+            &mut journey.state,
+            OpeningCut {
+                recipient: journey.scene.recipient(journey.active),
+                frames: frame_end(self.finished),
+                intro,
+                work: self.work_timing,
+                load: self.load,
+            },
+            OpeningMusicContext {
+                bank,
+                demo: DemoPlayback::Inactive,
+            },
+            |reached| {
+                let row = work.next().expect("the cut names each reached scene");
+                Ok(row.report(reached, &mut staged, at))
+            },
+        );
+        assert!(work.next().is_none(), "{at}: unreached fixture work");
+        let reply = match result {
+            Ok(report) => {
+                assert!(self.unsupported.is_none(), "{at}: expected refusal");
+                self.check_events(&report, at);
+                journey.active = report.active;
+                journey.scene = staged;
+                report.reply
+            }
+            Err(error) => {
+                assert_eq!(
+                    Some(error),
+                    self.unsupported.as_ref().map(OpeningCutRefusal::from),
+                    "{at}"
+                );
+                assert_eq!(*journey, before, "{at}: rejected cut changed state");
+                assert!(
+                    self.schedule.is_empty(),
+                    "{at}: rejected cut has no schedule"
+                );
+                journey.state.music().reply()
+            }
+        };
+        self.expected.check(journey, &reply, at);
+    }
+
+    fn check_events(&self, report: &OpeningCutReport, at: &str) {
+        let schedule: Vec<_> = report.events.iter().filter_map(event_name).collect();
+        let selections: Vec<_> = report.events.iter().filter_map(selected).collect();
+        let actual_samples: Vec<_> = report.events.iter().filter_map(sampled).collect();
+        let delivered: Vec<_> = report.events.iter().filter_map(offered).collect();
+        assert_eq!(schedule, self.schedule, "{at}: schedule");
+        assert_eq!(
+            selections,
+            self.selection.iter().collect::<Vec<_>>(),
+            "{at}: selections"
+        );
+        let expected = self
+            .work
+            .iter()
+            .flat_map(|work| {
+                [&work.sample, &work.music_sample]
+                    .into_iter()
+                    .flatten()
+                    .map(|sample| (work.owner, sample.reply()))
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(actual_samples, expected, "{at}: actual scene reads");
+        assert_eq!(
+            delivered,
+            self.expected_offers(),
+            "{at}: ordered music offers"
+        );
+    }
+
+    fn expected_offers(&self) -> Vec<&MusicRequest> {
+        let Some(delivered) = &self.delivered else {
+            return self
+                .work
+                .iter()
+                .flat_map(|work| work.offers.iter())
+                .collect();
+        };
+        delivered.iter().collect()
+    }
+}
+
+fn event_name(event: &OpeningEvent) -> Option<String> {
+    let name = match event {
+        OpeningEvent::Work(owner) => return Some(format!("{owner:?}")),
+        OpeningEvent::Service(_) => "Service",
+        OpeningEvent::LoadReturned(_) => "LoadReturned",
+        OpeningEvent::Sample(..) => "Sample",
+        OpeningEvent::Offer { .. } => "Offer",
+        OpeningEvent::Effects(_) => "Effects",
+        OpeningEvent::Admitted(_) => return None,
+    };
+    Some(name.to_owned())
+}
+
+fn selected(event: &OpeningEvent) -> Option<&MusicSelection> {
+    if let OpeningEvent::Service(selection) = event {
+        selection.as_ref()
+    } else {
+        None
+    }
+}
+
+fn sampled(event: &OpeningEvent) -> Option<(Mode, MusicReply)> {
+    if let OpeningEvent::Sample(owner, sample) = event {
+        Some((*owner, sample.clone()))
+    } else {
+        None
+    }
+}
+
+fn offered(event: &OpeningEvent) -> Option<&MusicRequest> {
+    if let OpeningEvent::Offer { request, .. } = event {
+        Some(request)
+    } else {
+        None
+    }
+}
+
+impl Work {
+    fn report(
+        &self,
+        reached: &OpeningSceneWork,
+        scene: &mut FixtureScene,
+        at: &str,
+    ) -> OpeningWorkReport {
+        match (self.owner, reached) {
+            (Mode::PowerOn, OpeningSceneWork::PowerOn(_)) => OpeningWorkReport::PowerOn(self.end),
+            (Mode::Title, OpeningSceneWork::Title(frame)) => self.title_report(*frame, scene),
+            (Mode::Options, OpeningSceneWork::Options(_)) => self.options_report(scene),
+            (Mode::Options, OpeningSceneWork::OptionsLoad) => OpeningWorkReport::OptionsLoad(
+                self.load_work_end.expect("early work reports its result"),
+            ),
+            (Mode::FileSelect, OpeningSceneWork::FileSelect(_)) => self.file_report(scene),
+            (Mode::Intro, OpeningSceneWork::Intro { permissions, music }) => {
+                self.intro_report(*permissions, music, scene)
+            }
+            (Mode::FlightToCeres, OpeningSceneWork::Flight(music)) => self.flight_report(music),
+            (owner, reached) => panic!("{at}: {owner:?} expected work, got {reached:?}"),
+        }
+    }
+
+    fn title_report(&self, frame: FrameEnd, scene: &mut FixtureScene) -> OpeningWorkReport {
+        if let Some(progress) = self.frame {
+            assert_eq!(frame.cut().is_unfinished(), progress == FrameOfWork::GoesOn);
+        }
+        if let Some(light) = &self.light {
+            scene.title.screen = light.value();
+        }
+        scene.title.stage = match (self.end, self.way_out) {
+            (Some(ModeEnd::FileSelectReady), None)
+            | (_, Some(WayOut::Title(TitleStage::FileSelectBegins))) => {
+                TitleStage::FileSelectBegins
+            }
+            (_, Some(WayOut::Title(TitleStage::OpeningPlays))) => TitleStage::OpeningPlays,
+            (_, Some(WayOut::Title(TitleStage::DemoBegins))) => TitleStage::DemoBegins,
+            (None, None) => TitleStage::Loading,
+            _ => panic!("Title owns its way out"),
+        };
+        OpeningWorkReport::Title(TitleReport {
+            state: scene.title,
+            music: self.offers.clone(),
+        })
+    }
+
+    fn options_report(&self, scene: &mut FixtureScene) -> OpeningWorkReport {
+        if let Some(piece) = self.next_piece {
+            assert_eq!(scene.options.way_out(), Some(piece));
+            assert_eq!(
+                piece.file_begins().map(flow::modes::file_start_end),
+                self.end
+            );
+            return OpeningWorkReport::Options(Err(NextPiece(piece)));
+        }
+        match self.way_out {
+            Some(WayOut::Options(out)) => scene.options = OptionsStage::HandedOn(out),
+            Some(WayOut::FileSelect(_) | WayOut::Title(_)) => panic!("Options owns its way out"),
+            None => {}
+        }
+        OpeningWorkReport::Options(Ok(scene.options.way_out()))
+    }
+
+    fn file_report(&self, scene: &mut FixtureScene) -> OpeningWorkReport {
+        match (self.end, self.way_out) {
+            (Some(ModeEnd::OptionsReady), None) => {
+                scene.files = file_stage(file_select::WayOut::OptionsBegin);
+            }
+            (None, Some(WayOut::FileSelect(out))) => scene.files = file_stage(out),
+            (None, None) => {}
+            _ => panic!("File Select owns its way out"),
+        }
+        OpeningWorkReport::FileSelect {
+            report: FileSelectReport {
+                sounds: Vec::new(),
+                frame: self.frame.expect("File Select reports its work progress"),
+            },
+            way_out: scene.files.way_out(),
+        }
+    }
+
+    fn intro_report(
+        &self,
+        permissions: CutPermissions,
+        music: &MusicReply,
+        scene: &mut FixtureScene,
+    ) -> OpeningWorkReport {
+        if self.permissions == Some(Permissions::PublishOnly) {
+            assert_eq!(
+                permissions,
+                CutPermissions {
+                    publication: Offer::Offered,
+                    ..CutPermissions::NONE
+                }
+            );
+        }
+        let sample = self.sample.as_ref().map(|_| {
+            assert_eq!(permissions.new_work, Offer::Offered);
+            scene.intro_sample = Some(music.clone());
+            music.clone()
+        });
+        if let Some(carried) = &self.carried_sample {
+            assert_eq!(
+                scene.intro_sample.as_ref(),
+                Some(&carried.reply()),
+                "carried sample"
+            );
+        }
+        let publication = self.publication.unwrap_or(scene.intro);
+        scene.intro = match publication {
+            Publication::Published | Publication::None => Publication::None,
+            Publication::Pending => Publication::Pending,
+        };
+        let completed = if self.completed == Some(true) {
+            IntroCompletion::Completed
+        } else {
+            IntroCompletion::Pending
+        };
+        OpeningWorkReport::Intro(IntroOpeningReport {
+            completed,
+            publication,
+            end: self.end,
+            sample,
+            offers: self.offers.clone(),
+        })
+    }
+
+    fn flight_report(&self, music: &MusicReply) -> OpeningWorkReport {
+        let completion = match self.end {
+            Some(ModeEnd::CeresFlightFinished) => Completion::Arrived,
+            None => Completion::Flying,
+            _ => panic!("Flight owns its end"),
+        };
+        OpeningWorkReport::Flight {
+            completion,
+            sample: self.music_sample.as_ref().map(|_| music.clone()),
+            offers: self.offers.clone(),
+        }
+    }
+}
+
+fn file_stage(out: file_select::WayOut) -> FileSelectStage {
+    FileSelectStage::Menu(MenuState {
+        phase: MenuPhase::Out(out),
+        cursor: file_select::MenuItem::File(types::file_select::Slot::First),
+        copy_and_clear: file_select::CopyAndClear::Offered,
+        fade_wait: FadeCount::ZERO,
+    })
+}
+
+fn round_trip<T: Serialize + serde::de::DeserializeOwned + Eq + core::fmt::Debug>(state: &T) -> T {
+    let restored =
+        toml::from_str(&toml::to_string(state).expect("a cut saves")).expect("a cut restores");
+    assert_eq!(*state, restored);
+    restored
+}
+
+impl Expected {
+    fn check(&self, journey: &Journey, reply: &MusicReply, at: &str) {
+        assert_eq!(journey.active, self.mode, "{at}: active owner");
+        assert_eq!(journey.state.pass(), self.pass, "{at}: pass");
+        let pending_arrival = journey_arrival(self.hand_on);
+        assert_eq!(
+            journey.state.pending_end(),
+            self.pending_end.or(pending_arrival),
+            "{at}: pending mode end"
+        );
+        let hand_on = journey
+            .state
+            .pending_end()
+            .and_then(|end| hand_on(journey.active, end, ()))
+            .map(|hand_on| hand_on.owner);
+        if self.hand_on.is_some() {
+            assert_eq!(hand_on, self.hand_on, "{at}: pending hand-on");
+        }
+        self.check_scene(journey, at);
+        self.check_music(journey.state.music(), reply, at);
+    }
+
+    fn check_scene(&self, journey: &Journey, at: &str) {
+        let scene = &journey.scene;
+        if let Some(pending) = self.publication_pending {
+            assert_eq!(
+                scene.intro == Publication::Pending,
+                pending,
+                "{at}: retained publication"
+            );
+        }
+        if let Some(way_out) = self.way_out {
+            assert_eq!(
+                scene.way_out(journey.active),
+                Some(way_out),
+                "{at}: way out"
+            );
+        }
+        if self.options_stage == Some(OptionsStart::HandedOn) {
+            assert_eq!(
+                scene.options.way_out(),
+                self.options_way_out,
+                "{at}: Options dispatch status"
+            );
+            assert!(scene.options.way_out().is_some());
+        }
+        if let Some(light) = &self.light {
+            assert_eq!(scene.title.screen, light.value(), "{at}: title light");
+        }
+    }
+
+    fn check_music(&self, music: &sound::MusicRequestState, reply: &MusicReply, at: &str) {
+        let state = music.checkpoint();
+        assert_eq!(*reply, music.reply(), "{at}: live music reply");
+        assert_eq!(state.hold, self.hold, "{at}: hold");
+        if let Some(waiting) = self.waiting {
+            assert_eq!(reply.waiting, MusicWaiting::from(waiting), "{at}: waiting");
+        }
+        if let Some(set) = &self.set {
+            assert_eq!(reply.set.as_ref(), Some(set), "{at}: set");
+        }
+        if let Some(track) = &self.track {
+            assert_eq!(reply.track, MusicHeard::Track(track.clone()), "{at}: track");
+        }
+        if let Some(countdown) = self.countdown {
+            let remaining = match &state.active {
+                Some(ActiveMusicChange::Counting { remaining, .. }) => remaining.get(),
+                _ => 0,
+            };
+            assert_eq!(remaining, countdown, "{at}: countdown");
+        }
+        if let Some(queued) = self.queued {
+            let active = usize::from(state.active.is_some());
+            assert_eq!(
+                state.waiting.len().saturating_add(active),
+                queued,
+                "{at}: queue"
+            );
+        }
+        if let Some(loading) = self.loading {
+            assert_eq!(music.set_loading().is_some(), loading, "{at}: loading");
+        }
+    }
+}
+
+fn journey_arrival(mode: Option<Mode>) -> Option<ModeEnd> {
+    match mode {
+        Some(Mode::Arrival) => Some(ModeEnd::CeresFlightFinished),
+        None => None,
+        _ => panic!("only Arrival has a pending admission"),
+    }
+}

@@ -1,0 +1,863 @@
+#![cfg(test)]
+
+use flow::modes::{
+    Admission, FirstWork, IntroCompletion, IntroCutTiming, IntroOpeningReport, Mode, ModeEnd,
+    MusicLoadTiming, OpeningCut, OpeningCutRefusal, OpeningCutReport, OpeningEvent,
+    OpeningMusicCheckpoint, OpeningMusicContext, OpeningMusicPass, OpeningMusicState,
+    OpeningRecipient, OpeningSceneWork, OpeningWorkReport, OpeningWorkTiming, WorkOpportunity,
+    take_opening_cut,
+};
+use render::light::{FadeCount, Level, ScreenLight};
+use render::{Colour, PALETTE_SLOTS, Palette};
+use scenes::file_select::{
+    self, FileSelectStage, FileSelectState, MenuPhase, MenuState, SaveMemory,
+};
+use scenes::flight::Completion;
+use scenes::intro::state::IntroStage;
+use scenes::intro::{
+    self, AdvancePress, CutPermissions, DissolveSets, Installation, IntroContent, IntroCut,
+    IntroCutEvent, IntroInstallation, IntroRoomContext, IntroRoomPlay, IntroRoomTurn,
+    IntroRoomTurned, IntroTiming, Offer, Publication, ScriptContext,
+};
+use scenes::menu::FrameEnd;
+use scenes::options::{self, OptionsItem, OptionsStage, OptionsState, WayOut};
+use scenes::title::{self, TitleStage, TitleState};
+use serde::{Serialize, de::DeserializeOwned};
+use sound::{
+    ActiveMusicChange, DemoPlayback, MusicBank, MusicBankRow, MusicEffectHold, MusicHeard,
+    MusicQueueSize, MusicRequestCheckpoint, MusicRequestState, MusicSet, MusicTrack,
+};
+use types::file_select::{LoadStep as FileLoadStep, Slot};
+use types::options::{FileBegins, Settings};
+use types::program::Program;
+use types::{Pair, Parity, Set};
+
+type ResultOfCut = Result<OpeningCutReport, OpeningCutRefusal>;
+
+fn bank() -> MusicBank {
+    MusicBank::new(
+        vec![MusicSet::TITLE, MusicSet::OPENING_FIRST],
+        vec![MusicBankRow::Shared(MusicTrack::OPENING_THEME)],
+    )
+    .unwrap()
+}
+
+fn play(
+    state: &mut OpeningMusicState,
+    cut: OpeningCut<'_>,
+    producer: impl FnMut(&OpeningSceneWork) -> Result<OpeningWorkReport, OpeningCutRefusal>,
+) -> ResultOfCut {
+    let bank = bank();
+    take_opening_cut(
+        state,
+        cut,
+        OpeningMusicContext {
+            bank: &bank,
+            demo: DemoPlayback::Inactive,
+        },
+        producer,
+    )
+}
+
+fn ordinary(recipient: OpeningRecipient, frames: FrameEnd) -> OpeningCut<'static> {
+    OpeningCut {
+        recipient,
+        frames,
+        intro: IntroCutTiming::Ordinary,
+        work: OpeningWorkTiming::AtFrameEnd,
+        load: MusicLoadTiming::NoReturn,
+    }
+}
+
+fn one() -> FrameEnd {
+    FrameEnd::OneFinished(Set::default())
+}
+
+fn two() -> FrameEnd {
+    FrameEnd::TwoFinished([Set::default(), Set::default()])
+}
+
+fn restore<T: Serialize + DeserializeOwned + Eq + core::fmt::Debug>(state: &T) -> T {
+    let loaded = toml::from_str(&toml::to_string(state).unwrap()).unwrap();
+    assert_eq!(*state, loaded);
+    loaded
+}
+
+fn effects(report: &OpeningCutReport) -> usize {
+    report
+        .events
+        .iter()
+        .filter(|event| matches!(event, OpeningEvent::Effects(_)))
+        .count()
+}
+
+fn services(report: &OpeningCutReport) -> usize {
+    report
+        .events
+        .iter()
+        .filter(|event| matches!(event, OpeningEvent::Service(_)))
+        .count()
+}
+
+#[test]
+fn title_holds_open_at_zero_ends_and_refuses_a_way_out_across_two_ends() {
+    let mut state = OpeningMusicState::POWER_ON;
+    let mut title = TitleState {
+        stage: TitleStage::Loading,
+        screen: ScreenLight::Lit(Level::new(6).unwrap()),
+    };
+    let report = title_cut(&mut state, &mut title, FrameEnd::NoneFinished).unwrap();
+    assert_eq!(title.screen, ScreenLight::BLACK);
+    assert_eq!(services(&report), 1);
+    assert_eq!(effects(&report), 0);
+    let before = (state.clone(), title);
+    assert_eq!(
+        title_cut(&mut state, &mut title, two()),
+        Err(OpeningCutRefusal::SceneWayOut)
+    );
+    assert_eq!((state.clone(), title), before);
+    let report = title_cut(&mut state, &mut title, one()).unwrap();
+    assert_eq!(title.stage, TitleStage::OpeningPlays);
+    assert_eq!(services(&report), 0);
+    assert_eq!(effects(&report), 1);
+    state = restore(&state);
+    title = restore(&title);
+    let before = (state.clone(), title);
+    assert_eq!(
+        title_cut(&mut state, &mut title, FrameEnd::NoneFinished),
+        Err(OpeningCutRefusal::UnscheduledWayOut)
+    );
+    assert_eq!((state, title), before);
+}
+
+fn title_cut(
+    state: &mut OpeningMusicState,
+    title: &mut TitleState,
+    frame: FrameEnd,
+) -> ResultOfCut {
+    let mut staged = *title;
+    let report = play(
+        state,
+        ordinary(OpeningRecipient::from_title(*title), frame),
+        |work| {
+            let OpeningSceneWork::Title(frame) = work else {
+                panic!("expected Title work");
+            };
+            let report = title::end_frame(staged, title::Rules::REFERENCE, frame).unwrap();
+            staged = report.state;
+            Ok(OpeningWorkReport::Title(report))
+        },
+    )?;
+    *title = staged;
+    Ok(report)
+}
+
+#[test]
+fn title_exit_projects_file_select_across_an_unfinished_cut() {
+    let mut flow = OpeningMusicState::POWER_ON;
+    let title = TitleState {
+        stage: TitleStage::FileSelectBegins,
+        screen: ScreenLight::BLACK,
+    };
+    let recipient = OpeningRecipient::from_title(title);
+    assert_eq!(
+        recipient,
+        OpeningRecipient::FileSelect(FileSelectStage::Loading(FileLoadStep::Step0))
+    );
+    hold_before_menu_work(&mut flow, recipient);
+    let title = restore(&title);
+    let cut = ordinary(OpeningRecipient::from_title(title), one());
+    let report = play(&mut flow, cut, |work| {
+        Ok(first_file_select_work(title, work))
+    })
+    .unwrap();
+    assert_eq!(report.active, Mode::FileSelect);
+    assert_eq!(report.events, [OpeningEvent::Work(Mode::FileSelect)]);
+    assert_eq!(flow.pass(), OpeningMusicPass::Open);
+}
+
+fn first_file_select_work(title: TitleState, work: &OpeningSceneWork) -> OpeningWorkReport {
+    let OpeningSceneWork::FileSelect(pressed) = work else {
+        panic!("expected File Select work");
+    };
+    let start = file_select::begin_after_title(
+        &title,
+        FrameEnd::OneFinished(*pressed),
+        &EmptySave,
+        &file_select::Rules::REFERENCE,
+    );
+    let file_select::Beginning::Begun { state, reports } = start else {
+        panic!("File Select begins after the title");
+    };
+    let expected = FileSelectStage::Loading(FileLoadStep::Step1);
+    assert_eq!(state.stage, expected);
+    assert_eq!(
+        OpeningRecipient::from_file_select(state),
+        OpeningRecipient::FileSelect(expected)
+    );
+    let [report] = reports
+        .try_into()
+        .expect("exactly one File Select completion");
+    OpeningWorkReport::FileSelect {
+        report,
+        way_out: None,
+    }
+}
+
+struct EmptySave;
+
+impl SaveMemory for EmptySave {
+    fn files(&self) -> Set<Slot> {
+        Set::default()
+    }
+    fn last_chosen(&self) -> Option<Slot> {
+        None
+    }
+}
+
+#[test]
+fn file_select_exit_projects_options_across_an_unfinished_cut() {
+    let mut flow = OpeningMusicState::POWER_ON;
+    let files = FileSelectState {
+        stage: FileSelectStage::Menu(MenuState {
+            phase: MenuPhase::Out(file_select::WayOut::OptionsBegin),
+            cursor: file_select::MenuItem::File(Slot::First),
+            copy_and_clear: file_select::CopyAndClear::Offered,
+            fade_wait: FadeCount::ZERO,
+        }),
+        screen: ScreenLight::BLACK,
+    };
+    let recipient = OpeningRecipient::from_file_select(files);
+    assert_eq!(
+        recipient,
+        OpeningRecipient::Options(OptionsStage::Loading(options::LoadStep::First))
+    );
+    hold_before_menu_work(&mut flow, recipient);
+    let files = restore(&files);
+    let cut = ordinary(OpeningRecipient::from_file_select(files), one());
+    let report = play(&mut flow, cut, |work| {
+        Ok(first_options_work(files.stage, work))
+    })
+    .unwrap();
+    assert_eq!(report.active, Mode::Options);
+    assert_eq!(services(&report), 0);
+    assert_eq!(effects(&report), 1);
+    assert_eq!(flow.pass(), OpeningMusicPass::AwaitingPass);
+}
+
+fn first_options_work(files: FileSelectStage, work: &OpeningSceneWork) -> OpeningWorkReport {
+    let OpeningSceneWork::Options(frames) = work else {
+        panic!("expected Options work");
+    };
+    let start = options::begin(
+        files,
+        options::FileStart::Starts(Settings::default()),
+        *frames,
+    );
+    let options::MenuBegins::Begun(state) = start else {
+        panic!("Options begins after File Select");
+    };
+    assert_eq!(
+        state.stage,
+        OptionsStage::Loading(options::LoadStep::Second)
+    );
+    OpeningWorkReport::Options(Ok(state.stage.way_out()))
+}
+
+fn hold_before_menu_work(flow: &mut OpeningMusicState, recipient: OpeningRecipient) {
+    let report = play(
+        flow,
+        ordinary(recipient, FrameEnd::NoneFinished),
+        unexpected_work,
+    )
+    .unwrap();
+    assert_eq!(report.active, recipient.mode());
+    assert_eq!(report.events, [OpeningEvent::Service(None)]);
+    assert_eq!(flow.pass(), OpeningMusicPass::Open);
+    *flow = restore(flow);
+}
+
+#[test]
+fn options_fade_and_dispatch_are_distinct_producer_opportunities() {
+    let mut state = OpeningMusicState::POWER_ON;
+    let mut options = OptionsState {
+        stage: OptionsStage::Leaving {
+            cursor: OptionsItem::StartGame,
+            begins: FileBegins::Intro,
+        },
+        screen: ScreenLight::Lit(Level::new(2).unwrap()),
+        settings: Settings::default(),
+    };
+    let report = options_cut(&mut state, &mut options, two()).unwrap();
+    assert_eq!(effects(&report), 2);
+    assert_eq!(report.active, Mode::Options);
+    assert_eq!(options.stage, OptionsStage::HandedOn(WayOut::IntroBegins));
+    let report = options_cut(&mut state, &mut options, one()).unwrap();
+    assert_eq!(report.active, Mode::Intro);
+    assert_eq!(services(&report), 1);
+    assert_eq!(effects(&report), 1);
+    assert_eq!(state.pass(), OpeningMusicPass::AwaitingPass);
+}
+
+#[test]
+fn options_dispatches_every_file_start_once() {
+    for (way_out, recipient) in [
+        (
+            WayOut::IntroBegins,
+            OpeningRecipient::Intro(Publication::None),
+        ),
+        (
+            WayOut::EscapeBegins,
+            OpeningRecipient::Outside(Mode::Station),
+        ),
+        (
+            WayOut::CeresBegins,
+            OpeningRecipient::Outside(Mode::Arrival),
+        ),
+        (
+            WayOut::PlayContinues,
+            OpeningRecipient::Outside(Mode::Rooms),
+        ),
+    ] {
+        assert_dispatch(way_out, recipient);
+    }
+}
+
+fn assert_dispatch(way_out: WayOut, recipient: OpeningRecipient) {
+    let mut state = OpeningMusicState::POWER_ON;
+    let mut options = OptionsState {
+        stage: OptionsStage::HandedOn(way_out),
+        screen: ScreenLight::BLACK,
+        settings: Settings::default(),
+    };
+    let before = (state.clone(), options);
+    assert_eq!(
+        options_cut(&mut state, &mut options, two()),
+        Err(OpeningCutRefusal::SceneWayOut)
+    );
+    assert_eq!((state.clone(), options), before);
+
+    let report = options_cut(&mut state, &mut options, one()).unwrap();
+    assert_dispatch_events(&report, recipient, FirstWork::FollowingCut, 1);
+    assert_eq!(state.pass(), OpeningMusicPass::AwaitingPass);
+
+    let (mut state, mut options) = before;
+    options = restore(&options);
+    let report = options_cut(&mut state, &mut options, FrameEnd::NoneFinished).unwrap();
+    assert_dispatch_events(&report, recipient, FirstWork::NextNewWork, 0);
+    assert_eq!(state.pass(), OpeningMusicPass::AwaitingDispatchEnd);
+    state = restore(&state);
+    let wrong = if recipient.mode() == Mode::Arrival {
+        Mode::Rooms
+    } else {
+        Mode::Arrival
+    };
+    assert_bad_cut(
+        state.clone(),
+        ordinary(OpeningRecipient::Outside(wrong), one()),
+    );
+    let (state, report) = held_then_retired(state, recipient);
+    assert_eq!(report.active, recipient.mode());
+    assert!(matches!(
+        report.events.as_slice(),
+        [OpeningEvent::Effects(_)]
+    ));
+    assert_eq!(state.pass(), OpeningMusicPass::AwaitingPass);
+    assert_receiver_following_cut(state, recipient);
+}
+
+fn assert_dispatch_events(
+    report: &OpeningCutReport,
+    recipient: OpeningRecipient,
+    first_work: FirstWork,
+    effect_count: usize,
+) {
+    assert_eq!(report.active, recipient.mode());
+    assert_eq!(services(report), 1);
+    assert_eq!(effects(report), effect_count);
+    let admissions: Vec<_> = report.events.iter().filter_map(admission).collect();
+    assert_eq!(
+        admissions,
+        vec![(
+            recipient.mode(),
+            WorkOpportunity {
+                admission: Admission::ReportCut,
+                first_work
+            }
+        )]
+    );
+}
+
+fn admission(event: &OpeningEvent) -> Option<(Mode, WorkOpportunity)> {
+    if let OpeningEvent::Admitted(entry) = event {
+        Some((entry.owner, entry.opportunity))
+    } else {
+        None
+    }
+}
+
+fn held_then_retired(
+    mut state: OpeningMusicState,
+    recipient: OpeningRecipient,
+) -> (OpeningMusicState, OpeningCutReport) {
+    let before = state.clone();
+    let held = play(
+        &mut state,
+        ordinary(recipient, FrameEnd::NoneFinished),
+        unexpected_work,
+    )
+    .unwrap();
+    assert_eq!(held.active, recipient.mode());
+    assert_eq!(held.events, Vec::new());
+    assert_eq!(state, before);
+    let retired = play(&mut state, ordinary(recipient, one()), unexpected_work).unwrap();
+    (state, retired)
+}
+
+fn assert_receiver_following_cut(mut state: OpeningMusicState, recipient: OpeningRecipient) {
+    if recipient.mode() == Mode::Intro {
+        let report =
+            intro_cut(&mut state, &mut intro_fading(), one(), CutPermissions::ALL).unwrap();
+        assert_eq!(services(&report.cut), 1);
+        assert_eq!(effects(&report.cut), 1);
+        assert_eq!(report.completed, 1);
+        return;
+    }
+    let report = play(&mut state, ordinary(recipient, one()), unexpected_work).unwrap();
+    assert_eq!(report.active, recipient.mode());
+    assert_eq!(report.events, Vec::new());
+}
+
+#[test]
+fn options_refuses_unsupported_dispatch_after_restore() {
+    let mut state = OpeningMusicState::POWER_ON;
+    let options = OptionsState {
+        stage: OptionsStage::HandedOn(WayOut::FileSelectAgain),
+        screen: ScreenLight::BLACK,
+        settings: Settings::default(),
+    };
+    let mut options = restore(&options);
+    state = restore(&state);
+    let before = (state.clone(), options);
+    assert_eq!(
+        options_cut(&mut state, &mut options, one()),
+        Err(OpeningCutRefusal::UnscheduledWayOut)
+    );
+    assert_eq!((state, options), before);
+}
+
+fn options_cut(
+    state: &mut OpeningMusicState,
+    options: &mut OptionsState,
+    frames: FrameEnd,
+) -> ResultOfCut {
+    let mut staged = *options;
+    let report = play(
+        state,
+        ordinary(OpeningRecipient::Options(options.stage), frames),
+        |work| {
+            let OpeningSceneWork::Options(frames) = work else {
+                panic!("expected Options work");
+            };
+            let result = options::step(&mut staged, *frames, FileBegins::Intro)
+                .map(|_| staged.stage.way_out());
+            Ok(OpeningWorkReport::Options(result))
+        },
+    )?;
+    *options = staged;
+    Ok(report)
+}
+
+#[test]
+fn a_real_intro_publishes_a_final_picture_after_its_pass_retires() {
+    for end in [FrameEnd::NoneFinished, one()] {
+        let mut state = OpeningMusicState::POWER_ON;
+        let mut intro = intro_fading();
+        let work = CutPermissions {
+            publication: Offer::Withheld,
+            ..CutPermissions::ALL
+        };
+        let report = intro_cut(&mut state, &mut intro, one(), work).unwrap();
+        assert_eq!(services(&report.cut), 1);
+        assert_eq!(effects(&report.cut), 1);
+        assert_eq!((report.completed, report.published), (1, 0));
+        assert_eq!(state.pass(), OpeningMusicPass::AwaitingPass);
+        assert_eq!(intro.publication(), Publication::Pending);
+        state = restore(&state);
+        intro = restore(&intro);
+        let held = intro_cut(
+            &mut state,
+            &mut intro,
+            FrameEnd::NoneFinished,
+            CutPermissions::NONE,
+        )
+        .unwrap();
+        assert_eq!(held.cut.events, Vec::new());
+        let report = intro_cut(&mut state, &mut intro, end, CutPermissions::ALL).unwrap();
+        assert_eq!(report.cut.active, Mode::FlightToCeres);
+        assert_eq!(services(&report.cut), 0);
+        assert_eq!(effects(&report.cut), 0);
+        assert_eq!((report.completed, report.published), (0, 1));
+        assert_eq!(intro.publication(), Publication::None);
+        flight_service(&mut state);
+    }
+}
+
+#[test]
+fn final_intro_publication_before_its_end_keeps_the_outgoing_owner() {
+    let mut state = OpeningMusicState::POWER_ON;
+    let mut intro = intro_fading();
+    let permissions = CutPermissions {
+        publication: Offer::Withheld,
+        ..CutPermissions::ALL
+    };
+    let cut = OpeningCut {
+        intro: IntroCutTiming::Exceptional(core::slice::from_ref(&permissions)),
+        work: OpeningWorkTiming::MayEnd,
+        ..ordinary(
+            OpeningRecipient::Intro(intro.publication()),
+            FrameEnd::NoneFinished,
+        )
+    };
+    let report = play_intro(&mut state, &mut intro, cut).unwrap();
+    assert_eq!(services(&report.cut), 1);
+    assert_eq!(effects(&report.cut), 1);
+    assert_eq!((report.completed, report.published), (1, 0));
+    let report = intro_cut(
+        &mut state,
+        &mut intro,
+        FrameEnd::NoneFinished,
+        CutPermissions::ALL,
+    )
+    .unwrap();
+    assert_eq!(report.cut.active, Mode::Intro);
+    assert_eq!(services(&report.cut), 0);
+    assert_eq!(effects(&report.cut), 0);
+    assert_eq!((report.completed, report.published), (0, 1));
+    assert_eq!(state.pending_end(), Some(ModeEnd::IntroFinished));
+    state = restore(&state);
+    intro = restore(&intro);
+    let (mut state, report) =
+        held_then_retired(state, OpeningRecipient::Intro(intro.publication()));
+    assert_eq!(report.active, Mode::FlightToCeres);
+    assert!(matches!(
+        report.events.as_slice(),
+        [OpeningEvent::Admitted(_)]
+    ));
+    assert_eq!(state.pending_end(), None);
+    flight_service(&mut state);
+}
+
+fn flight_service(state: &mut OpeningMusicState) {
+    let report = play(
+        state,
+        ordinary(OpeningRecipient::FlightToCeres, FrameEnd::NoneFinished),
+        unexpected_work,
+    )
+    .unwrap();
+    assert_eq!(report.events, vec![OpeningEvent::Service(None)]);
+}
+
+#[test]
+fn an_untrusted_restore_refuses_before_touching_any_owner() {
+    let loading: MusicRequestState = MusicRequestCheckpoint {
+        active: Some(ActiveMusicChange::LoadingSet),
+        set: Some(MusicSet::TITLE),
+        track: MusicHeard::Silence,
+        waiting: std::collections::VecDeque::default(),
+        left_behind: MusicQueueSize::EMPTY,
+        hold: MusicEffectHold::FULL,
+    }
+    .try_into()
+    .unwrap();
+    let idle = OpeningMusicState::POWER_ON;
+    let loaded = OpeningMusicState::admit(
+        OpeningMusicCheckpoint {
+            music: loading,
+            pass: OpeningMusicPass::Open,
+            pending_end: None,
+            dispatched_file: None,
+        },
+        Mode::Title,
+        &bank(),
+    )
+    .unwrap();
+    let saved = toml::to_string(&loaded)
+        .unwrap()
+        .replace("continuation = \"Open\"", "continuation = \"Ready\"");
+    let restored = toml::from_str::<OpeningMusicState>(&saved).unwrap();
+    let cut = OpeningCut {
+        load: MusicLoadTiming::MayReturn,
+        ..ordinary(
+            OpeningRecipient::Title(TitleStage::Loading),
+            FrameEnd::NoneFinished,
+        )
+    };
+    assert_bad_cut(restored, cut);
+
+    let flight = OpeningMusicState::admit(
+        OpeningMusicCheckpoint {
+            music: idle.music().clone(),
+            pass: OpeningMusicPass::AwaitingPass,
+            pending_end: Some(ModeEnd::CeresFlightFinished),
+            dispatched_file: None,
+        },
+        Mode::FlightToCeres,
+        &bank(),
+    )
+    .unwrap();
+    assert_bad_cut(
+        restore(&flight),
+        ordinary(OpeningRecipient::Outside(Mode::Arrival), one()),
+    );
+    let invalid = OpeningMusicCheckpoint {
+        music: idle.music().clone(),
+        pass: OpeningMusicPass::Open,
+        pending_end: Some(ModeEnd::CeresFlightFinished),
+        dispatched_file: None,
+    };
+    assert_eq!(
+        OpeningMusicState::admit(restore(&invalid), Mode::FlightToCeres, &bank()),
+        Err(OpeningCutRefusal::InvalidContinuation)
+    );
+}
+
+#[test]
+fn an_outside_recipient_cannot_disguise_an_opening_mode() {
+    for mode in [
+        Mode::PowerOn,
+        Mode::Title,
+        Mode::FileSelect,
+        Mode::Options,
+        Mode::Intro,
+        Mode::FlightToCeres,
+    ] {
+        let cut = ordinary(OpeningRecipient::Outside(mode), one());
+        assert_bad_cut(OpeningMusicState::POWER_ON, cut);
+    }
+}
+
+#[test]
+fn boot_rejects_a_foreign_end_before_admission() {
+    let mut state = OpeningMusicState::POWER_ON;
+    let cut = ordinary(OpeningRecipient::PowerOn, one());
+    assert_eq!(
+        play(&mut state, cut, |_| Ok(OpeningWorkReport::PowerOn(Some(
+            ModeEnd::NewFileReady
+        )))),
+        Err(OpeningCutRefusal::WrongReport)
+    );
+    assert_eq!(state, OpeningMusicState::POWER_ON);
+}
+
+#[test]
+fn intro_rejects_a_foreign_end_in_new_work_and_retained_publication() {
+    for (status, completed) in [
+        (Publication::None, IntroCompletion::Completed),
+        (Publication::Pending, IntroCompletion::Pending),
+    ] {
+        let mut state = OpeningMusicState::POWER_ON;
+        let cut = ordinary(OpeningRecipient::Intro(status), one());
+        assert_eq!(
+            play(&mut state, cut, |_| Ok(foreign_intro_end(completed))),
+            Err(OpeningCutRefusal::WrongReport)
+        );
+        assert_eq!(state, OpeningMusicState::POWER_ON);
+    }
+}
+
+fn foreign_intro_end(completed: IntroCompletion) -> OpeningWorkReport {
+    OpeningWorkReport::Intro(IntroOpeningReport {
+        completed,
+        publication: Publication::Published,
+        end: Some(ModeEnd::CeresFlightFinished),
+        sample: None,
+        offers: Vec::new(),
+    })
+}
+
+#[test]
+fn final_flight_admits_arrival_on_the_following_cut() {
+    let mut state = OpeningMusicState::POWER_ON;
+    let cut = ordinary(OpeningRecipient::FlightToCeres, one());
+    let report = play(&mut state, cut, |_| {
+        Ok(OpeningWorkReport::Flight {
+            completion: Completion::Arrived,
+            sample: None,
+            offers: Vec::new(),
+        })
+    })
+    .unwrap();
+    assert_eq!(report.active, Mode::FlightToCeres);
+    assert_eq!(report.events.iter().find_map(admission), None);
+    let cut = ordinary(OpeningRecipient::FlightToCeres, FrameEnd::NoneFinished);
+    let report = play(&mut state, cut, unexpected_work).unwrap();
+    assert_eq!(report.active, Mode::Arrival);
+    assert_eq!(
+        report.events.iter().find_map(admission),
+        Some((
+            Mode::Arrival,
+            WorkOpportunity {
+                admission: Admission::FollowingCut,
+                first_work: FirstWork::FollowingCut,
+            }
+        ))
+    );
+    assert_eq!(report.events.len(), 1);
+}
+
+fn assert_bad_cut(mut state: OpeningMusicState, cut: OpeningCut<'_>) {
+    let before = state.clone();
+    assert_eq!(
+        play(&mut state, cut, unexpected_work),
+        Err(OpeningCutRefusal::InvalidContinuation)
+    );
+    assert_eq!(state, before);
+}
+
+fn unexpected_work(work: &OpeningSceneWork) -> Result<OpeningWorkReport, OpeningCutRefusal> {
+    panic!("unexpected scene work {work:?}");
+}
+
+struct IntroReport {
+    cut: OpeningCutReport,
+    completed: usize,
+    published: usize,
+}
+
+fn intro_cut(
+    state: &mut OpeningMusicState,
+    intro: &mut IntroTiming<()>,
+    frames: FrameEnd,
+    permissions: CutPermissions,
+) -> Result<IntroReport, OpeningCutRefusal> {
+    let cut = OpeningCut {
+        intro: IntroCutTiming::Exceptional(core::slice::from_ref(&permissions)),
+        ..ordinary(OpeningRecipient::Intro(intro.publication()), frames)
+    };
+    play_intro(state, intro, cut)
+}
+
+fn play_intro(
+    state: &mut OpeningMusicState,
+    intro: &mut IntroTiming<()>,
+    cut: OpeningCut<'_>,
+) -> Result<IntroReport, OpeningCutRefusal> {
+    let mut staged = intro.clone();
+    let mut events = Vec::new();
+    let cut = play(state, cut, |request| {
+        Ok(play_intro_scene(&mut staged, &mut events, request))
+    })?;
+    *intro = staged;
+    let completed = events
+        .iter()
+        .filter(|event| matches!(event, IntroCutEvent::WorkCompleted))
+        .count();
+    let published = events
+        .iter()
+        .filter(|event| matches!(event, IntroCutEvent::Published(_)))
+        .count();
+    Ok(IntroReport {
+        cut,
+        completed,
+        published,
+    })
+}
+
+fn play_intro_scene(
+    scene: &mut IntroTiming<()>,
+    events: &mut Vec<IntroCutEvent<()>>,
+    request: &OpeningSceneWork,
+) -> OpeningWorkReport {
+    let OpeningSceneWork::Intro { permissions, music } = request else {
+        panic!("expected Intro work");
+    };
+    let input = IntroCut {
+        permissions: *permissions,
+        pressed: AdvancePress::None,
+        music: music.clone(),
+        frame_count: Parity::Even,
+    };
+    let content = content();
+    let script = ScriptContext {
+        content: &content,
+        rules: intro::Rules::REFERENCE,
+    };
+    *events = intro::take_cut(scene, &input, script, &mut NoRoom);
+    OpeningWorkReport::Intro(IntroOpeningReport::from_events(events, scene.publication()))
+}
+
+fn intro_fading() -> IntroTiming<()> {
+    let mut intro = IntroTiming::waiting();
+    intro.scene.stage = IntroStage::FadingOut;
+    intro.scene.brightness = ScreenLight::Lit(Level::new(1).unwrap());
+    intro
+}
+
+fn content() -> IntroContent {
+    use scenes::intro::Dissolve;
+    use scenes::intro::state::{BabyScript, CaretScript, EyesScript, PageScript};
+    let pages = programs([
+        PageScript::One,
+        PageScript::Two,
+        PageScript::Three,
+        PageScript::Four,
+        PageScript::Five,
+        PageScript::Six,
+    ]);
+    let eyes = programs([EyesScript::Blinking, EyesScript::Staring]);
+    let baby = programs([BabyScript::Delivery, BabyScript::Examination]);
+    let caret = programs([CaretScript::Steady, CaretScript::Blinking]);
+    let sets = [
+        Dissolve::IntoFight,
+        Dissolve::OutOfFight,
+        Dissolve::ToScene,
+        Dissolve::ToText,
+    ]
+    .map(|key| {
+        (
+            key,
+            DissolveSets {
+                dims: Vec::new(),
+                brightens: Vec::new(),
+            },
+        )
+    });
+    IntroContent {
+        pages: types::by_member(pages, |row| row.0).map(|_, (_, script)| script),
+        eyes: types::by_member(eyes, |row| row.0).map(|_, (_, script)| script),
+        baby: types::by_member(baby, |row| row.0).map(|_, (_, script)| script),
+        caret: types::by_member(caret, |row| row.0).map(|_, (_, script)| script),
+        full: Palette([Colour::BLACK; PALETTE_SLOTS]),
+        sets: types::by_member(sets, |row| row.0).map(|_, (_, sets)| sets),
+        text: Vec::new(),
+        caret_colours: Vec::new(),
+        caret_home: Pair {
+            x: core::num::Wrapping(0),
+            y: core::num::Wrapping(0),
+        },
+    }
+}
+
+fn programs<K, const N: usize>(rows: [K; N]) -> [(K, scenes::intro::state::Script); N] {
+    rows.map(|key| (key, Program(Vec::new())))
+}
+
+struct NoRoom;
+
+impl IntroRoomPlay for NoRoom {
+    type Picture = ();
+    type Refusal = core::convert::Infallible;
+
+    fn install(&mut self, _request: IntroInstallation) -> Installation {
+        panic!("scene-only work has no room")
+    }
+
+    fn turn(
+        &mut self,
+        _turn: IntroRoomTurn,
+        _context: IntroRoomContext<'_>,
+    ) -> Result<IntroRoomTurned<()>, Self::Refusal> {
+        panic!("scene-only work has no room")
+    }
+}

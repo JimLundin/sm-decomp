@@ -73,7 +73,7 @@ pub fn step(
     .finish(inputs.encounters)
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum AdvancePress {
     None,
     Any,

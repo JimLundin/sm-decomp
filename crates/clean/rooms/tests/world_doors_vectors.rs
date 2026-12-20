@@ -14,8 +14,8 @@ use rooms::doors::{
 use serde::de::{IgnoredAny, MapAccess, Visitor};
 use serde::{Deserialize, Serialize};
 use sound::{
-    MusicChange, MusicDelay, MusicHeard, MusicPasses, MusicReply, MusicRequest, MusicSet,
-    MusicTrack,
+    MusicAdmission, MusicChange, MusicHeard, MusicPasses, MusicPlace, MusicReply, MusicRequest,
+    MusicSet, MusicTrack, MusicTrackSelection,
 };
 use types::{Cell, DoorwayId, Fixed, Heading, Pair, Parts, Position, Px, Set, Touch, Way, fixed};
 
@@ -42,7 +42,7 @@ struct Vector {
     _entries: Vec<String>,
     continues: Option<String>,
     rules: Option<RulesRecord>,
-    complete_load: Option<Vec<String>>,
+    complete_load: Option<Vec<MusicRequest>>,
     before: PassageRecord,
     her: [String; 2],
     seen: [String; 2],
@@ -73,7 +73,7 @@ struct PassageRecord {
     slide: Option<u16>,
     door: Option<DoorRecord>,
     contents: Option<ContentsName>,
-    pending_music: Option<Vec<String>>,
+    pending_music: Option<Vec<MusicRequest>>,
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
@@ -135,10 +135,7 @@ impl PassageRecord {
     }
 
     fn pending_music(&self) -> Vec<MusicRequest> {
-        self.pending_music
-            .as_deref()
-            .map(music_requests)
-            .unwrap_or_default()
+        self.pending_music.clone().unwrap_or_default()
     }
 }
 
@@ -236,14 +233,35 @@ struct InputsRecord {
 struct MusicReplyRecord {
     waiting: Option<bool>,
     set: Option<String>,
-    track: Option<String>,
+    track: Option<HeardRecord>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RoomMusicRecord {
     set: Option<String>,
-    track: Option<String>,
+    track: Option<HeardRecord>,
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(untagged)]
+enum HeardRecord {
+    Track(MusicTrackSelection),
+    Silence(SilenceRecord),
+}
+
+#[derive(Clone, Deserialize)]
+enum SilenceRecord {
+    Silence,
+}
+
+impl From<HeardRecord> for MusicHeard {
+    fn from(record: HeardRecord) -> Self {
+        match record {
+            HeardRecord::Track(track) => Self::Track(track),
+            HeardRecord::Silence(SilenceRecord::Silence) => Self::Silence,
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -288,7 +306,7 @@ struct AfterRecord {
     lines_end: Option<bool>,
     sounds: Vec<SoundName>,
     #[serde(default)]
-    music: Vec<String>,
+    music: Vec<MusicRequest>,
     her_sounds: Vec<HerSoundName>,
     finished: rooms::doors::PassagePublication,
     restart: CountRestart,
@@ -656,9 +674,7 @@ impl PlayRecords {
 }
 
 const NONE: &str = "None";
-const SILENCE: &str = "Silence";
 const CURRENT_SET: &str = "Station";
-const CURRENT_TRACK: &str = "Theme";
 
 fn set_named(name: &str) -> Option<MusicSet> {
     Some(name)
@@ -666,60 +682,28 @@ fn set_named(name: &str) -> Option<MusicSet> {
         .map(|name| MusicSet::new(Cow::Owned(name.to_owned())))
 }
 
-fn heard(name: &str) -> MusicHeard {
-    if name == SILENCE {
-        MusicHeard::Silence
-    } else {
-        MusicHeard::Track(MusicTrack::new(Cow::Owned(name.to_owned())))
-    }
-}
-
 fn music_reply(record: Option<&MusicReplyRecord>) -> MusicReply {
     let waiting = record.and_then(|record| record.waiting);
     let set = record.and_then(|record| record.set.as_deref());
-    let track = record.and_then(|record| record.track.as_deref());
+    let track = record
+        .and_then(|record| record.track.clone())
+        .unwrap_or(HeardRecord::Track(MusicTrackSelection::Place(
+            MusicPlace::new(2).unwrap(),
+        )));
     MusicReply {
         waiting: sound::MusicWaiting::from(waiting.unwrap_or(false)),
         set: set_named(set.unwrap_or(CURRENT_SET)),
-        track: heard(track.unwrap_or(CURRENT_TRACK)),
+        track: MusicHeard::from(track),
     }
 }
 
 fn room_music(record: Option<&RoomMusicRecord>) -> RoomMusic {
     let set = record.and_then(|record| record.set.as_deref());
-    let track = record.and_then(|record| record.track.as_deref());
+    let track = record.and_then(|record| record.track.clone());
     RoomMusic {
         set: set_named(set.unwrap_or(NONE)),
-        track: track.filter(|&name| name != NONE).map(heard),
+        track: track.map(MusicHeard::from),
     }
-}
-
-fn named_inside<'t>(text: &'t str, kind: &str) -> Option<&'t str> {
-    text.strip_prefix(kind)?
-        .strip_prefix('(')?
-        .strip_suffix(')')
-}
-
-fn music_request(text: &str) -> MusicRequest {
-    let Some((change, delay)) = text.split_once(' ') else {
-        panic!("a request is its change and its delay: {text}")
-    };
-    let change = if change == SILENCE {
-        MusicChange::Silence
-    } else if let Some(set) = named_inside(change, "Set") {
-        MusicChange::Set(set_named(set).expect("a set asked for is named"))
-    } else if let Some(track) = named_inside(change, "Track") {
-        MusicChange::Track(MusicTrack::new(Cow::Owned(track.to_owned())))
-    } else {
-        panic!("an unknown change: {change}")
-    };
-    let delay = if delay == "Usual" {
-        MusicDelay::Usual
-    } else {
-        let passes = named_inside(delay, "After").expect("a delay is Usual or After(n)");
-        MusicDelay::After(MusicPasses::new(passes.parse().unwrap()).expect("passes in range"))
-    };
-    MusicRequest { change, delay }
 }
 
 fn inputs<'a>(
@@ -861,11 +845,11 @@ enum NotCompleted {
     Refused(RoomLoadCompletionRefusal),
 }
 
-fn complete(exports: &mut Exports, requests: &[String]) -> Result<(), NotCompleted> {
+fn complete(exports: &mut Exports, requests: &[MusicRequest]) -> Result<(), NotCompleted> {
     let pending = exports.room_load().ok_or(NotCompleted::NotAsked)?;
     let completion = RoomLoadCompletion {
         doorway: pending.doorway(),
-        placement_music: music_requests(requests),
+        placement_music: requests.to_vec(),
     };
     pending
         .loaded(Some(completion))
@@ -882,10 +866,6 @@ impl Stepped {
         let (doors, scene, _) = self.exports.into_parts();
         (doors, scene)
     }
-}
-
-fn music_requests(texts: &[String]) -> Vec<MusicRequest> {
-    texts.iter().map(|text| music_request(text)).collect()
 }
 
 fn progress_differences(vector: &Vector, expected: &Doors, stepped: &Stepped) -> Vec<String> {
@@ -998,7 +978,7 @@ fn differences(vector: &Vector, doors_before: &Doors, stepped: &Stepped) -> Vec<
     );
     check(
         "music",
-        format!("{:?}", music_requests(&after.music)),
+        format!("{:?}", after.music),
         format!("{:?}", report.music),
     );
     check(
@@ -1311,10 +1291,12 @@ fn contents_differences(step: &ContentsStep, exports: &Exports) -> Vec<String> {
         found.push(format!("held: expected {:?}, got {held:?}", step.after));
     }
     let set_requests = if step.set_music == ExpectedSetMusic::Asked {
-        music_requests(&[
-            format!("{SILENCE} Usual"),
-            format!("Set({CONTENTS_ROOM_SET}) Usual"),
-        ])
+        vec![
+            MusicRequest::stop(),
+            MusicRequest::usual(MusicChange::Set(MusicSet::new(Cow::Borrowed(
+                CONTENTS_ROOM_SET,
+            )))),
+        ]
     } else {
         Vec::new()
     };
@@ -1385,7 +1367,7 @@ fn a_passage_saved_without_contents_progress_starts_before_the_set() {
 #[test]
 fn a_saved_passage_keeps_its_contents_progress_and_pending_requests() {
     let passage = Passage {
-        pending_music: music_requests(&texts(&["Silence Usual", "Track(Fight) After(8)"])),
+        pending_music: fight_placement_music(),
         ..arriving(CONTENTS_WORK_FRAME, ContentsProgress::Population)
     };
     let saved = Doors::Passing(passage);
@@ -1457,9 +1439,19 @@ fn pending_of(exports: &Exports) -> Option<(ContentsProgress, &[MusicRequest])> 
     progress_of(exports.doors())
 }
 
-fn texts(requests: &[&str]) -> Vec<String> {
-    requests.iter().map(|&text| text.to_owned()).collect()
+fn fight_placement_music() -> Vec<MusicRequest> {
+    vec![
+        MusicRequest::stop(),
+        MusicRequest {
+            change: MusicChange::Track(MusicTrack::new(Cow::Borrowed("Fight"))),
+            delay: MusicPasses::MINIMUM,
+            admission: MusicAdmission::KeepAtSeven,
+        },
+    ]
 }
+
+const LAIR_SET_REQUEST: MusicRequest =
+    MusicRequest::usual(MusicChange::Set(MusicSet::new(Cow::Borrowed("Lair"))));
 
 fn asked_load_step() -> Exports {
     let vectors = vectors();
@@ -1476,17 +1468,16 @@ fn asked_load_step() -> Exports {
 #[test]
 fn the_step_that_asked_takes_its_load_once() {
     let mut exports = asked_load_step();
-    let first = texts(&["Silence Usual", "Track(Fight) After(8)"]);
+    let first = fight_placement_music();
     assert_eq!(complete(&mut exports, &first), Ok(()));
     assert_eq!(
-        complete(&mut exports, &texts(&["Set(Lair) Usual"])),
+        complete(&mut exports, &[LAIR_SET_REQUEST]),
         Err(NotCompleted::NotAsked),
         "a second completion"
     );
-    let accepted = music_requests(&first);
     assert_eq!(
         pending_of(&exports),
-        Some((ContentsProgress::BeforeSet, accepted.as_slice())),
+        Some((ContentsProgress::BeforeSet, first.as_slice())),
         "the first accepted requests survive"
     );
 }
@@ -1501,7 +1492,7 @@ fn a_load_added_to_the_report_authorizes_nothing() {
     let before: Option<(ContentsProgress, Vec<MusicRequest>)> =
         pending_of(&exports).map(|(held, pending)| (held, pending.to_vec()));
     assert_eq!(
-        complete(&mut exports, &texts(&["Silence Usual"])),
+        complete(&mut exports, &[MusicRequest::stop()]),
         Err(NotCompleted::NotAsked)
     );
     assert_eq!(
@@ -1513,10 +1504,7 @@ fn a_load_added_to_the_report_authorizes_nothing() {
 
 #[test]
 fn a_missing_or_mismatched_reply_is_refused() {
-    let unchanged = (
-        ContentsProgress::Population,
-        music_requests(&texts(&["Set(Lair) Usual"])),
-    );
+    let unchanged = (ContentsProgress::Population, vec![LAIR_SET_REQUEST]);
     let mut exports = asked_load_step();
     let pending = exports.room_load().expect("the asked load");
     assert_eq!(
@@ -1533,7 +1521,7 @@ fn a_missing_or_mismatched_reply_is_refused() {
     let pending = exports.room_load().expect("the asked load");
     let other = RoomLoadCompletion {
         doorway: DoorwayId(6),
-        placement_music: music_requests(&texts(&["Silence Usual"])),
+        placement_music: vec![MusicRequest::stop()],
     };
     assert_eq!(
         pending.loaded(Some(other)),
@@ -1558,7 +1546,7 @@ fn a_missing_or_mismatched_reply_is_refused() {
 fn a_reply_updates_only_the_passage_that_asked() {
     let untouched = asked_load_step();
     let mut exports = asked_load_step();
-    let requests = texts(&["Silence Usual", "Track(Fight) After(8)"]);
+    let requests = fight_placement_music();
     assert_eq!(complete(&mut exports, &requests), Ok(()));
     let (untouched_doors, untouched_scene, untouched_report) = untouched.into_parts();
     let (doors, scene, report) = exports.into_parts();
@@ -1571,7 +1559,7 @@ fn a_reply_updates_only_the_passage_that_asked() {
         completed,
         Passage {
             contents: ContentsProgress::BeforeSet,
-            pending_music: music_requests(&requests),
+            pending_music: requests,
             ..asked
         },
         "only the asked passage's progress changes"
