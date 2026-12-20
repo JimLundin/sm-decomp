@@ -398,15 +398,27 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
     assert_eq!(video.batch.standing_strips, strips);
     assert_eq!(held.standing_publication, StandingStrips::default());
 
-    let published = state
-        .advance(
+    let publish = Cut {
+        publication: Publication::Requested,
+        ..suspended
+    };
+    let mut incomplete = content.clone();
+    incomplete.standing.as_mut().unwrap().uploads.clear();
+    let saved = canonical::try_to_bytes(&(&state, &video, &cartridge, &clock)).unwrap();
+    assert_eq!(
+        state.advance(
             (&mut video, &mut cartridge, &mut clock),
-            Cut {
-                publication: Publication::Requested,
-                ..suspended
-            },
-            &content,
-        )
+            publish,
+            &incomplete
+        ),
+        Err(Fault::StandingPicture)
+    );
+    assert_eq!(
+        canonical::try_to_bytes(&(&state, &video, &cartridge, &clock)).unwrap(),
+        saved
+    );
+    let published = state
+        .advance((&mut video, &mut cartridge, &mut clock), publish, &content)
         .unwrap();
     let mut expected_oam = pending_oam;
     for unused in &mut expected_oam.low[2..] {
@@ -418,6 +430,10 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
     for (word, expected) in [(0x6000, 1), (0x6100, 0x55), (0x6080, 2), (0x6180, 3)] {
         assert_eq!(video.memory.vram[word], expected);
     }
+    let repeated = state
+        .advance((&mut video, &mut cartridge, &mut clock), publish, &content)
+        .unwrap();
+    assert_eq!(repeated.standing_publication, StandingStrips::default());
 }
 
 #[test]
