@@ -16,6 +16,7 @@ use player::health::PlayedFrame;
 use player::movement::{JumpButton, Samus};
 use render::Palettes;
 use rooms::doors::{Exports, Finishing, Report};
+use sound::EffectSender;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct State {
@@ -265,25 +266,20 @@ impl play::OrdinaryRoom for OrdinaryReceivers<'_, '_> {
     }
 }
 
-pub(super) struct PassageReceivers<'a, 'input> {
+pub(super) struct PassageReceivers<'a> {
     pub state: &'a PlayedState,
-    pub passing: &'input passage::Passing,
+    pub visit: play::JumpHistoryVisit,
     pub pad_program: &'a actors::shaft::pad::PadProgram,
     pub held: JumpButton,
     pub rules: &'a Rules,
 }
 
-impl play::PassageRoom for PassageReceivers<'_, '_> {
+impl play::PassageRoom for PassageReceivers<'_> {
     type Pad = PadAndCover;
     type Hud = OutOfPlayInputs<'static>;
 
-    fn jump_history(&mut self, drawn: &mut player::State, report: &Report) {
-        let visit = play::passage_jump_history(
-            &self.state.passage.doors,
-            self.passing.timing.work_begun,
-            report,
-        );
-        passage::write_jump_history(drawn, visit, self.held);
+    fn jump_history(&mut self, drawn: &mut player::State, _: &Report) {
+        passage::write_jump_history(drawn, self.visit, self.held);
     }
 
     fn pad(&mut self, moved: &mut Samus, report: &Report) -> PadAndCover {
@@ -299,3 +295,50 @@ impl play::PassageRoom for PassageReceivers<'_, '_> {
 
 #[cfg(test)]
 mod tests;
+
+pub(super) fn ordinary_effects(
+    sound: play::RoomSound,
+    admitted: &passage::Admitted,
+    her: &player::PlayerReport,
+    (warning, hud): (Option<sound::EffectOffer>, &FrameOutputs),
+) -> Result<play::RoomSoundReport, Fault> {
+    sound
+        .finish(
+            play::OrdinarySoundOffers {
+                player: Some(her),
+                warning,
+                held_drawing: None,
+                hud: &hud.events,
+                late_population: None,
+            },
+            admitted.audio.service,
+        )
+        .map_err(Fault::Sound)
+}
+
+impl PlayedState {
+    pub(super) fn effect_sender(&self, content: &Content) -> Result<EffectSender, Fault> {
+        EffectSender::restore(&content.effect_bank, self.sender.clone()).map_err(Fault::Sound)
+    }
+
+    pub(super) fn passage_effects(
+        &self,
+        (inputs, content, admitted): (&super::Inputs, &Content, &passage::Admitted),
+        (room, visit): (&Report, play::JumpHistoryVisit),
+        actors: &sound::PopulationSoundOffers,
+    ) -> Result<play::RoomSoundReport, Fault> {
+        play::PassageRoomSound {
+            room,
+            actors,
+            drawing: visit.drawing_sound(&self.samus),
+            appearance: Some(play::PassageSoundAppearance {
+                held: &self.samus,
+                shoot_held: inputs.held.any(types::button::SHOOT).into(),
+                charge: inputs.charge,
+                content: &content.appearance,
+            }),
+        }
+        .run(self.effect_sender(content)?, admitted.audio.service)
+        .map_err(Fault::RoomSound)
+    }
+}

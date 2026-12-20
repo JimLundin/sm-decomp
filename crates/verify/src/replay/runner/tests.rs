@@ -49,13 +49,11 @@ fn an_early_difference_keeps_the_matching_prefix_digest() {
 
     let mut two_cuts = case.clone();
     two_cuts.end.cut_inclusive = 1;
-    let mut admitted = admission::admit(&case, &sources).unwrap();
-    let super::InputReader::SenderOffer(offers) = &mut admitted.inputs else {
-        panic!("sender offer input");
+    let crate::replay::index::Start::ConstructedSenderOffer { control } = &mut case.start else {
+        panic!("sender offer control");
     };
-    for offer in offers {
-        offer.allowance = sound::audio::CueAllowance::Nine;
-    }
+    control.allowance = sound::CueAllowance::Nine;
+    let mut admitted = admission::admit(&case, &sources).unwrap();
     admitted.schedule.push(1);
     let mut partial = super::Receipt::default();
 
@@ -81,7 +79,21 @@ fn a_divergent_checkpoint_runs_its_own_suffix_in_capture_order() {
     let case = find("sender-offer/ordered-pair");
     let sources = Sources::default();
     let mut admitted = admission::admit(case, &sources).unwrap();
-    let other = admission::admit(find("sender-offer/deny-smaller-limit"), &sources).unwrap();
+    let mut other = case.clone();
+    let crate::replay::index::Start::ConstructedSenderOffer { control } = &mut other.start else {
+        panic!("sender offer control");
+    };
+    control.seed = sound::CueQueue::try_from(
+        control
+            .seed
+            .cues()
+            .iter()
+            .skip(1)
+            .copied()
+            .collect::<std::collections::VecDeque<_>>(),
+    )
+    .unwrap();
+    let other = admission::admit(&other, &sources).unwrap();
     let mut reader = CutReader {
         inputs: &mut admitted.inputs,
         expected: &mut admitted.expected,
@@ -108,7 +120,7 @@ fn a_divergent_checkpoint_runs_its_own_suffix_in_capture_order() {
         (
             1,
             original.1,
-            ActualReader::SenderOffer(sound::SoundGroup::Action),
+            ActualReader::SenderOffer(sound::SoundGroup::Action, None),
         ),
     ] {
         checkpoints[1] = middle;

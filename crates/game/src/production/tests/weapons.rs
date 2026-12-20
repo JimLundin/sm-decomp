@@ -271,7 +271,10 @@ fn actual_solid_cells_block_only_when_every_contact_cell_blocks() {
                 output.events.as_slice(),
                 [
                     beam::Event::Trail { .. },
-                    beam::Event::ImpactSound(beam::ShotSlot::Slot0)
+                    beam::Event::ImpactSound {
+                        slot: beam::ShotSlot::Slot0,
+                        ..
+                    }
                 ]
             ));
         } else {
@@ -338,10 +341,16 @@ fn terrain_refusal_rolls_back_firing_and_a_staged_muzzle_impact_before_retry() {
         assert!(matches!(
             output.events.as_slice(),
             [
-                beam::Event::FireSound(beam::ShotSlot::Slot1),
+                beam::Event::FireSound {
+                    slot: beam::ShotSlot::Slot1,
+                    ..
+                },
                 beam::Event::Protection(collision::ProtectionFrames(10)),
                 beam::Event::PendingAimConsumed,
-                beam::Event::ImpactSound(beam::ShotSlot::Slot1),
+                beam::Event::ImpactSound {
+                    slot: beam::ShotSlot::Slot1,
+                    ..
+                },
                 beam::Event::Trail {
                     slot: beam::ShotSlot::Slot0,
                     ..

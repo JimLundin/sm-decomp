@@ -4,13 +4,15 @@ use std::path::Path;
 
 use game::production::{AudioFrame, Production, ProductionOutputs, audio};
 use serde::{Deserialize, Serialize};
-use sound::frame::{EffectCadence, FrameCadence, TurnCount};
+use sound::frame::{AudioFrameReport, EffectCadence, FrameCadence, TurnCount};
 use sound::{
-    CueId, CueQueue, DemoPlayback, ExplosionSuppression, GroupState, Loudness, OfferCurrent,
-    OfferPermission, Playback, QueueAllowance, ReleaseMemory, Request, ResidentMusicReply,
+    CueAllowance, CueId, CueQueue, DemoPlayback, EffectBank, EffectBankRow, EffectOccasion,
+    EffectOffer, EffectWork, ExplosionSuppression, GroupState, Loudness, OfferCurrent,
+    OfferPermission, Playback, ReleaseMemory, Request, ResidentMusicReply, SenderCheckpoint,
     SenderProgress, SenderState, SongMix, SongState, SoundGroup, Sounds, State,
 };
 
+use super::audio::fixture_cue;
 use super::compare::Observation;
 use super::index::{Case, FixtureFile, SenderOfferControl, Start, valid_hash};
 use super::readers::{ActualReader, AdmittedCase, ExpectedReader, InputReader};
@@ -111,9 +113,9 @@ struct NativeOffer {
     source_id: usize,
     cut: u64,
     group: SoundGroup,
+    #[serde(deserialize_with = "fixture_cue::cue")]
     cue: CueId,
-    allowance: QueueAllowance,
-    #[serde(with = "super::index::Permission")]
+    allowance: CueAllowance,
     permission: OfferPermission,
     prefetch_master_ticks: u64,
     exec_master_ticks: u64,
@@ -129,27 +131,16 @@ struct NativeOffer {
 }
 
 fn sounds<'de, D: serde::Deserializer<'de>>(value: D) -> Result<Sounds, D::Error> {
-    Ok(if bool::deserialize(value)? {
-        Sounds::Disabled
-    } else {
-        Sounds::Enabled
-    })
+    let disabled = bool::deserialize(value)?;
+    Ok(Sounds::from(!disabled))
 }
 
 fn demo<'de, D: serde::Deserializer<'de>>(value: D) -> Result<DemoPlayback, D::Error> {
-    Ok(if bool::deserialize(value)? {
-        DemoPlayback::Active
-    } else {
-        DemoPlayback::Inactive
-    })
+    bool::deserialize(value).map(DemoPlayback::from)
 }
 
 fn explosion<'de, D: serde::Deserializer<'de>>(value: D) -> Result<ExplosionSuppression, D::Error> {
-    Ok(if bool::deserialize(value)? {
-        ExplosionSuppression::Active
-    } else {
-        ExplosionSuppression::Inactive
-    })
+    bool::deserialize(value).map(ExplosionSuppression::from)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -177,6 +168,7 @@ struct Seed {
     boundary: StartBoundary,
     cut: Option<u64>,
     service_pending: Service,
+    #[serde(deserialize_with = "fixture_cue::queue")]
     queue: VecDeque<CueId>,
     #[serde(flatten)]
     progress: RecordedProgress,
@@ -188,6 +180,7 @@ struct Fifo {
     boundary: String,
     group_service_id: u64,
     master_ticks: u64,
+    #[serde(deserialize_with = "fixture_cue::queue")]
     queue: VecDeque<CueId>,
     #[serde(flatten)]
     progress: RecordedProgress,
@@ -196,6 +189,7 @@ struct Fifo {
 #[derive(Deserialize)]
 struct RecordedProgress {
     progress: ProgressKind,
+    #[serde(default, deserialize_with = "fixture_cue::optional")]
     progress_cue: Option<CueId>,
     progress_remaining_turns: Option<NonZeroU8>,
 }
@@ -228,20 +222,12 @@ impl RecordedProgress {
 }
 
 impl NativeOffer {
-    fn permission(&self) -> Result<OfferPermission, Outcome> {
-        let permission = if self.sounds == Sounds::Disabled {
-            OfferPermission::Disabled
-        } else if self.demo == DemoPlayback::Active {
-            OfferPermission::Demo
-        } else if self.explosion == ExplosionSuppression::Active {
-            OfferPermission::Explosion
-        } else {
-            OfferPermission::Enabled
-        };
-        if self.permission != permission {
-            return Err(data_failure(None, "sender offer suppression priority"));
+    const fn current(&self) -> OfferCurrent {
+        OfferCurrent {
+            sounds: self.sounds,
+            demo: self.demo,
+            power_bomb: self.explosion,
         }
-        Ok(permission)
     }
 
     fn valid_seed(&self) -> bool {
@@ -284,8 +270,16 @@ impl NativeOffer {
 struct Window {
     seed: SenderState,
     group: SoundGroup,
-    offers: Vec<sound::Offer>,
+    work: Vec<EffectWork>,
     expected: Vec<Observation>,
+    observed_offer: Option<ObservedOffer>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct ObservedOffer {
+    cue: CueId,
+    allowance: CueAllowance,
+    permission: OfferPermission,
 }
 
 pub(crate) const fn offers_only() -> FrameCadence {
@@ -307,18 +301,10 @@ pub(crate) fn silent_transport(group: SoundGroup, sender: SenderState) -> State 
         identity: "silent".to_owned(),
         original_byte: 0,
     };
-    let mut sender = Some(sender);
+    let mut checkpoint = SenderCheckpoint::new(OfferCurrent::ENABLED);
+    checkpoint.senders[group] = sender;
     State {
-        senders: enum_map::EnumMap::from_fn(|line| {
-            let Some(sender) = sender.take_if(|_| line == group) else {
-                return SenderState {
-                    queue: CueQueue::default(),
-                    progress: SenderProgress::Ready,
-                };
-            };
-            sender
-        }),
-        request_lines: enum_map::EnumMap::from_fn(|_| Request::Absent),
+        sender: checkpoint,
         groups: enum_map::EnumMap::from_fn(|line| GroupState {
             history: Vec::from_iter(std::iter::repeat_n(ReleaseMemory::Inactive, parts(line))),
             handled: Request::Absent,
@@ -428,16 +414,19 @@ fn native(
             scope: ReplayCut::SingleOffer,
         },
     )?;
-    let request = sound::Offer {
-        cue: offer.cue,
-        allowance: offer.allowance,
-        permission: offer.permission()?,
-    };
     Ok(Window {
         group: offer.group,
-        offers: Vec::from([request]),
+        work: Vec::from([EffectWork::SampledOffer {
+            offer: EffectOffer::usual(offer.cue),
+            current: offer.current(),
+        }]),
         seed: offer.seed.decode(cut)?,
         expected: observations(&fifo.queue, &fifo.progress.decode()?),
+        observed_offer: Some(ObservedOffer {
+            cue: offer.cue,
+            allowance: offer.allowance,
+            permission: offer.permission,
+        }),
     })
 }
 
@@ -481,12 +470,10 @@ pub(crate) fn contact_ingress(
     {
         return Err(data_failure(Some(cut), "native Contact ingress bracket"));
     }
-    offer.permission()?;
-    let current = OfferCurrent {
-        sounds: offer.sounds,
-        demo: offer.demo,
-        power_bomb: offer.explosion,
-    };
+    let current = offer.current();
+    if current.permission() != offer.permission {
+        return Err(data_failure(Some(cut), "sender offer suppression priority"));
+    }
     Ok(ContactIngress {
         seed: offer.seed.decode(cut)?,
         source_id: offer.source_id,
@@ -525,37 +512,62 @@ pub(crate) fn contact_fifo(
 }
 
 fn constructed(control: &SenderOfferControl) -> Window {
+    let mut current = OfferCurrent::ENABLED;
+    match control.permission {
+        OfferPermission::Enabled => {}
+        OfferPermission::Disabled => current.sounds = Sounds::Disabled,
+        OfferPermission::Demo => current.demo = DemoPlayback::Active,
+        OfferPermission::Explosion => current.power_bomb = ExplosionSuppression::Active,
+    }
     Window {
         seed: SenderState {
             queue: control.seed.clone(),
             progress: SenderProgress::Ready,
         },
         group: control.group,
-        offers: control
+        work: control
             .cues
             .iter()
-            .map(|&cue| sound::Offer {
-                cue,
-                allowance: control.allowance,
-                permission: control.permission,
+            .map(|&cue| EffectWork::SampledOffer {
+                offer: EffectOffer::usual(cue),
+                current,
             })
             .collect(),
         expected: observations(control.expected.cues(), &SenderProgress::Ready),
+        observed_offer: None,
     }
+}
+
+fn native_bank(path: &Path) -> Result<EffectBank, Outcome> {
+    Ok(super::cartridge::load(path)?.sound.content.effect_bank)
+}
+
+fn constructed_bank(control: &SenderOfferControl, cut: u64) -> Result<EffectBank, Outcome> {
+    use std::collections::BTreeSet;
+
+    let cues: BTreeSet<_> = control
+        .seed
+        .cues()
+        .iter()
+        .chain(&control.cues)
+        .copied()
+        .collect();
+    let rows = cues.into_iter().map(|cue| {
+        EffectBankRow::new(cue, control.group, EffectOccasion::Usual, control.allowance)
+    });
+    EffectBank::new(rows).map_err(|_| data_failure(Some(cut), "constructed sender effect bank"))
 }
 
 pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     let cut = case.end.cut_inclusive;
-    let Window {
-        seed,
-        group,
-        offers,
-        expected,
-    } = match case.start {
-        Start::NativeSenderOffer { source_id } => {
-            native(&sources.native, case.sender_packet()?, source_id, cut)?
+    let (window, bank) = match case.start {
+        Start::NativeSenderOffer { source_id } => (
+            native(&sources.native, case.sender_packet()?, source_id, cut)?,
+            native_bank(&sources.rom)?,
+        ),
+        Start::ConstructedSenderOffer { ref control } => {
+            (constructed(control), constructed_bank(control, cut)?)
         }
-        Start::ConstructedSenderOffer { ref control } => constructed(control),
         Start::NativeOpportunity { .. }
         | Start::PlayedContinuation { .. }
         | Start::CacheCut { .. }
@@ -563,27 +575,34 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
             return Err(data_failure(Some(cut), "sender offer start contract"));
         }
     };
+    let Window {
+        seed,
+        group,
+        work,
+        expected,
+        observed_offer,
+    } = window;
     let production =
-        super::admission::admit_audio(silent_transport(group, seed), audio::Content::silent())
+        super::admission::admit_audio(silent_transport(group, seed), audio::Content::silent(bank))
             .map_err(|_| data_failure(Some(cut), "sender offer production admission"))?;
     Ok(AdmittedCase {
         production,
-        inputs: InputReader::SenderOffer(offers),
+        inputs: InputReader::SenderOffer(work),
         expected: ExpectedReader::SenderOffer(expected),
-        actual: ActualReader::SenderOffer(group),
+        actual: ActualReader::SenderOffer(group, observed_offer),
         schedule: Vec::from([cut]),
     })
 }
 
 pub(crate) fn advance(
     production: &mut Production,
-    offers: &[sound::Offer],
+    work: &[EffectWork],
     cut: u64,
 ) -> Result<ProductionOutputs, Outcome> {
     production
         .advance(
             AudioFrame {
-                offers,
+                work,
                 cadence: offers_only(),
             }
             .into(),
@@ -598,21 +617,80 @@ pub(crate) fn actual(
     let state = production
         .transport()
         .ok_or_else(|| data_failure(None, "sender offer projection scope"))?;
-    let sender = &state.senders[group];
+    let sender = &state.sender.senders[group];
     Ok(observations(sender.queue.cues(), &sender.progress))
+}
+
+impl ObservedOffer {
+    fn matches(self, group: SoundGroup, report: &AudioFrameReport) -> bool {
+        let [issued] = report.offers.as_slice() else {
+            return false;
+        };
+        let observed = Self {
+            cue: issued.cue,
+            allowance: issued.allowance,
+            permission: issued.permission,
+        };
+        (issued.queue, issued.occasion, observed) == (group, EffectOccasion::Usual, self)
+    }
+}
+
+pub(crate) fn verify_report(
+    report: Option<AudioFrameReport>,
+    group: SoundGroup,
+    observed: Option<ObservedOffer>,
+    cut: u64,
+) -> Result<(), Outcome> {
+    let report = report.ok_or_else(|| data_failure(Some(cut), "sender offer output"))?;
+    if report.service.values().any(Option::is_some) {
+        return Err(Outcome::Difference {
+            cut,
+            field: "sender.service".to_owned(),
+        });
+    }
+    if matches!(observed, Some(expected) if !expected.matches(group, &report)) {
+        return Err(Outcome::Difference {
+            cut,
+            field: "sender.offer".to_owned(),
+        });
+    }
+    Ok(())
 }
 
 pub(crate) const fn cue_tag(cue: CueId) -> u8 {
     match cue {
         CueId::Footstep => 0,
-        CueId::Spin => 1,
-        CueId::EndSpin => 2,
+        CueId::PlainSpin => 1,
+        CueId::SpinEnded => 2,
         CueId::Land => 3,
         CueId::Beam => 4,
         CueId::SamusSilence => 5,
         CueId::BackgroundSilence => 6,
         CueId::Door => 7,
         CueId::ShaftExplosion => 8,
+        CueId::SpaceJump => 9,
+        CueId::ScrewAttack => 10,
+        CueId::ScrewAttackEnded => 11,
+        CueId::ContactSilence => 12,
+        CueId::Boosting => 13,
+        CueId::Hurt => 14,
+        CueId::HardLand => 15,
+        CueId::LowEnergyWarning => 16,
+        CueId::BeamImpact => 17,
+        CueId::MenuCursor => 18,
+        CueId::FileChosen => 19,
+        CueId::MenuSelected => 20,
+        CueId::ItemSwitchClick => 21,
+        CueId::IntroClick => 22,
+        CueId::DiscoveryHatch => 23,
+        CueId::DiscoveryCry => 24,
+        CueId::RidleyRoar => 25,
+        CueId::CeresBabyCry => 26,
+        CueId::TailSwish => 27,
+        CueId::RidleyGetaway => 28,
+        CueId::WarningStroke => 29,
+        CueId::BlockCrumbles => 30,
+        CueId::BlockBreaksOnContact => 31,
     }
 }
 
@@ -623,6 +701,7 @@ fn progress_bytes(progress: &SenderProgress) -> Vec<u8> {
         SenderProgress::ClearDelay(turns) => Vec::from([2, turns.get()]),
         SenderProgress::AwaitClear => Vec::from([3]),
         SenderProgress::ResetDelay(turns) => Vec::from([4, turns.get()]),
+        SenderProgress::AwaitInterruptedClear => Vec::from([5]),
     }
 }
 
@@ -637,4 +716,39 @@ pub(crate) fn observations(queue: &VecDeque<CueId>, progress: &SenderProgress) -
             bytes: progress_bytes(progress),
         },
     ])
+}
+
+// The recorded queue stores the native cue number. Resolve the offered group
+// and limit from the same admitted sound rows as the live sender.
+pub(crate) fn opening(bank: &EffectBank, offer: EffectOffer) -> Result<(u8, u8, u16), Outcome> {
+    const NUMBERS: &[(CueId, u8)] = &[
+        (CueId::ContactSilence, 0x01),
+        (CueId::MenuCursor, 0x37),
+        (CueId::FileChosen, 0x2A),
+        (CueId::MenuSelected, 0x38),
+        (CueId::Footstep, 0x06),
+        (CueId::Boosting, 0x03),
+        (CueId::PlainSpin, 0x31),
+        (CueId::SpaceJump, 0x3e),
+        (CueId::ScrewAttack, 0x33),
+        (CueId::SpinEnded, 0x32),
+        (CueId::SamusSilence, 0x02),
+        (CueId::Hurt, 0x35),
+        (CueId::DiscoveryHatch, 0x0b),
+        (CueId::DiscoveryCry, 0x23),
+        (CueId::IntroClick, 0x0D),
+    ];
+    let (group, allowance) = bank
+        .resolve(offer)
+        .map_err(|_| data_failure(None, "opening effect bank"))?;
+    let queue = match group {
+        SoundGroup::Action => 1,
+        SoundGroup::Ambient => 2,
+        SoundGroup::Contact => 3,
+    };
+    let &(_, byte) = NUMBERS
+        .iter()
+        .find(|(cue, _)| *cue == offer.cue)
+        .ok_or_else(|| data_failure(None, "unobserved opening cue"))?;
+    Ok((queue, byte, u16::from(allowance.cues())))
 }

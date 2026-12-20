@@ -111,7 +111,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         phase: super::playback::room_entry_phase(&pending.wram)?,
         stock_at_start: super::hud::stock_at_start(&pending.wram)?,
         items: movement::items(word(previous, source::EQUIPPED_ITEMS)?),
-        sounds_waiting: player::appearance::SoundsWaiting::new(waiting)
+        sounds_waiting: sound::SoundsWaiting::new(waiting)
             .ok_or_else(|| data_failure(Some(origin), "appearance sound queue count"))?,
         charge: appearance::charge(previous)?,
         hurt: appearance::hurt(previous)?,

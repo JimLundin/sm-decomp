@@ -223,11 +223,11 @@ fn compare(
     fields!("state", left, right; samus.movement.jump_held, samus.last_draw_jump);
     fields!("state", left, right;
         samus, health, hud, camera, exposure, passage, station, quake,
-        play_time, shaft_sound, arrival, palette,
+        play_time, sender, arrival, palette,
     );
     fields!("output", output, paired;
-        movement, sounds, contact, doors, health, hud, early_map_position,
-        station.ceres_doors, station.shaft_actors, station.shaft_sound_offer, blackout_handoff,
+        movement, sound_offers, effect_writes, contact, doors, health, hud, early_map_position,
+        station.ceres_doors, station.shaft_actors, effects, blackout_handoff,
         next_mode, quake, opening_hud,
     );
     Ok(())

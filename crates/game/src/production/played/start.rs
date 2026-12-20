@@ -92,7 +92,7 @@ impl State {
                 blackout: None,
                 play_time,
                 saved_clock_picture: super::clock_picture::ClockPicture::default(),
-                shaft_sound: sound::RumbleSender::ready(sound::Sounds::Enabled),
+                sender: sound::SenderCheckpoint::new(sound::OfferCurrent::ENABLED),
                 room_tiles: super::ShaftBackground::Pending,
                 samus,
                 camera: Camera::initialise(

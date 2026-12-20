@@ -240,7 +240,7 @@ fn confirm_publications(events: &[IntroEvent], wram: &[u8]) -> Result<(), Outcom
                 word(wram, super::FIGHT_VISIBILITY)? == 0
             }
             IntroEvent::TextCleared
-            | IntroEvent::Click
+            | IntroEvent::Effect(_)
             | IntroEvent::EquipmentSet(_)
             | IntroEvent::Flashback(_)
             | IntroEvent::FlashingLightsBegin => true,
@@ -488,7 +488,10 @@ fn project(
         ));
         actual_outputs.push(Observation::quantity(
             "intro.clicks",
-            super::count(report, IntroEvent::Click),
+            super::count(
+                report,
+                IntroEvent::Effect(sound::EffectOffer::usual(sound::CueId::IntroClick)),
+            ),
         ));
     }
     actual_fields.extend(actual_outputs);

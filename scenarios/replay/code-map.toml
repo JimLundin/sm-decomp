@@ -2,6 +2,20 @@
 format = 1
 
 [[rule]]
+id = "audio-sender/EffectJoins"
+targets = [
+  { role = "model", path = "crates/clean/sound/src/effect_bank.rs" },
+  { role = "model", path = "crates/clean/play/src/room_sound.rs" },
+  { role = "model", path = "crates/clean/sound/src/sender.rs" },
+  { role = "adapter", path = "crates/game/src/production/audio.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/frame.rs" },
+  { role = "navigation", path = "crates/verify/src/replay/played/shaft_sound.rs" },
+  { role = "adapter", path = "crates/game/src/production/movement_touchdown.rs" },
+  { role = "navigation", path = "crates/verify/src/replay/movement_touchdown.rs" },
+  { role = "navigation", path = "docs/behaviours/audio-sender.md" },
+]
+
+[[rule]]
 id = "audio-transport/FinitePhrases"
 targets = [
   { role = "model", path = "crates/clean/sound/src/music.rs" },
@@ -26,18 +40,6 @@ targets = [
 ]
 
 [[rule]]
-id = "audio-transport/OfferAcceptance"
-targets = [
-  { role = "model", path = "crates/clean/sound/src/sender.rs" },
-  { role = "adapter", path = "crates/game/src/production/audio.rs" },
-  { role = "adapter", path = "crates/game/src/production/played/shaft_sound.rs" },
-  { role = "navigation", path = "crates/verify/src/replay/played/shaft_sound.rs" },
-  { role = "adapter", path = "crates/game/src/production/movement_touchdown.rs" },
-  { role = "navigation", path = "crates/verify/src/replay/movement_touchdown.rs" },
-  { role = "navigation", path = "docs/behaviours/audio-transport.md" },
-]
-
-[[rule]]
 id = "audio-transport/PublishedReplies"
 targets = [
   { role = "model", path = "crates/clean/sound/src/frame.rs" },
@@ -50,7 +52,7 @@ id = "audio-transport/RequestDelivery"
 targets = [
   { role = "model", path = "crates/clean/sound/src/sender.rs" },
   { role = "adapter", path = "crates/game/src/production/audio.rs" },
-  { role = "adapter", path = "crates/game/src/production/played/shaft_sound.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/frame.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/shaft_sound.rs" },
   { role = "navigation", path = "crates/verify/src/replay/audio.rs" },
 ]
@@ -60,7 +62,7 @@ id = "audio-transport/RequestRelease"
 targets = [
   { role = "model", path = "crates/clean/sound/src/sender.rs" },
   { role = "adapter", path = "crates/game/src/production/audio.rs" },
-  { role = "adapter", path = "crates/game/src/production/played/shaft_sound.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/frame.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/shaft_sound.rs" },
   { role = "navigation", path = "crates/verify/src/replay/audio.rs" },
 ]

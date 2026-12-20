@@ -273,7 +273,7 @@ fn passing() -> played::passage::Passing {
             shaft_raster: passage::ShaftRaster::Pending,
             room_hdma: passage::RoomHdma::Hold,
             audio: passage::PassageAudio {
-                shaft_reply: None,
+                service: passage::RoomSoundService::All(sound::EffectService::Withheld),
                 sounds_sent: true.into(),
                 music: crate::replay::music_request::READY_IN_SILENCE,
             },

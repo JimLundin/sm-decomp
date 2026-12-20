@@ -26,7 +26,7 @@ use scenes::blackout::{
     Mover, OrdinaryHudInputs, ShaftStage, StatusBarFrames, TimerActivity, TimerCentiseconds,
     TimerSprite, WorkPass,
 };
-pub use scenes::blackout::{Request, RoomWork, SoundChannel};
+pub use scenes::blackout::{Request, RoomWork};
 use serde::{Deserialize, Serialize};
 use types::save_files::ExploredCells;
 use types::supplies::Supplies;
@@ -317,7 +317,7 @@ impl Step<'_> {
             | Request::StandAndLock
             | Request::DisableShaftInterrupts
             | Request::Music(_)
-            | Request::Silence(_) => {}
+            | Request::Effect(_) => {}
         }
         Ok(None)
     }

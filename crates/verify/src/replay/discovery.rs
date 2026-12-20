@@ -72,7 +72,8 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     let window = case.cache_window()?;
     let first = *window.cuts.start();
     let lock = super::read_lock(sources)?;
-    let assets = super::cartridge::load(&sources.rom)?.scenes.discovery;
+    let content = super::cartridge::load(&sources.rom)?;
+    let assets = content.scenes.discovery;
     let scene =
         Discovery::new(assets).map_err(|_| data_failure(None, "discovery scene admission"))?;
     let (rows, seed) = intro_sources::origin(case, sources, &lock)?;
@@ -111,7 +112,12 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
             Ok(())
         },
     )?;
-    admit_cuts(scene, window.cuts, inputs, expected)
+    admit_cuts(
+        (scene, Projection::Full(content.sound.content.effect_bank)),
+        window.cuts,
+        inputs,
+        expected,
+    )
 }
 
 #[derive(Clone, Copy, serde::Deserialize)]
@@ -143,7 +149,7 @@ pub fn replay_hatch(
         .unwrap_or(u64::MAX)
         .saturating_add(1);
     let admitted = admit_cuts(
-        scene,
+        (scene, Projection::Hatch),
         1..=last.min(first_missing),
         inputs,
         expected
@@ -170,8 +176,14 @@ pub fn replay_hatch(
     Ok(receipt.counts)
 }
 
+#[derive(Clone, PartialEq, Eq)]
+pub(crate) enum Projection {
+    Hatch,
+    Full(sound::EffectBank),
+}
+
 fn admit_cuts(
-    scene: Discovery,
+    (scene, projection): (Discovery, Projection),
     cuts: std::ops::RangeInclusive<u64>,
     inputs: Vec<Frame>,
     expected: Vec<ExpectedCut>,
@@ -187,7 +199,7 @@ fn admit_cuts(
         production,
         inputs: readers::InputReader::Discovery(CutTape::new(first, inputs)),
         expected: readers::ExpectedReader::RecordedCuts(CutTape::new(first, expected)),
-        actual: readers::ActualReader::Discovery,
+        actual: readers::ActualReader::Discovery(projection),
         schedule: cuts.collect(),
     })
 }
@@ -235,6 +247,7 @@ impl Played {
 
 pub(crate) fn actual(
     prod: &Production,
+    projection: &Projection,
     output: Option<&Publication>,
 ) -> Result<Vec<Observation>, Outcome> {
     let Some(ModeState::Intro(IntroState::Discovery(state))) = prod.world().mode.as_ref() else {
@@ -244,20 +257,38 @@ pub(crate) fn actual(
     let Some(SceneContent::Discovery(scene)) = &content.scene else {
         return Err(data_failure(None, "discovery content"));
     };
-    actual_fields(state, scene, output)
+    match projection {
+        Projection::Full(bank) => actual_fields(state, scene, output, bank),
+        Projection::Hatch => {
+            let mut fields = observations::state(state, Some(scene.scene()))
+                .ok_or_else(|| data_failure(None, "discovery picture position"))?;
+            let Some(cut) = output else {
+                fields.push(observations::page_three(DiscoveryReply::Playing));
+                return Ok(fields);
+            };
+            fields.push(observations::page_three(cut.reply));
+            Ok(fields)
+        }
+    }
 }
 
 fn actual_fields(
     state: &DiscoveryState,
     scene: &Discovery,
     output: Option<&Publication>,
+    bank: &sound::EffectBank,
 ) -> Result<Vec<Observation>, Outcome> {
     let mut fields = observations::state(state, Some(scene.scene()))
         .ok_or_else(|| data_failure(None, "discovery picture position"))?;
     let sounds = output
         .into_iter()
         .flat_map(|o| &o.sounds)
-        .map(|s| (s.sound.0, s.allowance.0));
+        .map(|&offer| {
+            let (group, number, allowance) = super::sender_offer::opening(bank, offer)?;
+            Ok::<_, Outcome>((u16::from_be_bytes([group, number]), allowance))
+        })
+        .collect::<Result<Vec<_>, _>>()?
+        .into_iter();
     let Some(publication) = output else {
         fields.extend(observations::effects(
             sounds,
@@ -282,6 +313,7 @@ fn actual_fields(
 pub(crate) struct WitnessFrame<'a> {
     pub state: &'a DiscoveryState,
     pub scene: &'a Discovery,
+    pub bank: &'a sound::EffectBank,
     pub publication: Option<&'a Publication>,
     pub caret_figure: &'a render::sprite::SpriteFigure,
     pub cut: u64,
@@ -302,6 +334,7 @@ impl PlayedWitness {
         let WitnessFrame {
             state,
             scene,
+            bank,
             publication,
             caret_figure,
             cut,
@@ -315,7 +348,7 @@ impl PlayedWitness {
             .0
             .at(records.previous, records.current)
             .ok_or_else(|| data_failure(Some(cut), "native discovery cut"))?;
-        let actual = actual_fields(state, scene, publication)?;
+        let actual = actual_fields(state, scene, publication, bank)?;
         super::compared(cut, &expected.fields, &actual)?;
         if let Some(picture) = publication {
             observations::check_caret(cut, records.current, picture, caret_figure)?;
@@ -327,9 +360,16 @@ impl PlayedWitness {
 #[cfg(test)]
 const fn discovery_offer(
     offer: &game::production::played::front_end::Sound,
-) -> Option<scenes::discovery::scene::SoundOffer> {
-    let game::production::played::front_end::Sound::Discovery(offer) = offer else {
+) -> Option<sound::EffectOffer> {
+    let game::production::played::front_end::Sound::Effect(offer) = offer else {
         return None;
     };
-    Some(*offer)
+    if matches!(
+        offer.cue,
+        sound::CueId::DiscoveryHatch | sound::CueId::DiscoveryCry
+    ) {
+        Some(*offer)
+    } else {
+        None
+    }
 }

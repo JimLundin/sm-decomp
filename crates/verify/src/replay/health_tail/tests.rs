@@ -1,7 +1,7 @@
 use std::env;
 use std::path::{Path, PathBuf};
 
-use player::health::{HealthRules, Impact, ProtectionFrames, WarningSound};
+use player::health::{HealthRules, Impact, ProtectionFrames};
 
 use super::{Expected, decode, hud_inputs, observations::gauge_words};
 use crate::lock::Sha256;
@@ -138,7 +138,7 @@ fn carried_protection_blocks_the_repeated_tail_offer() {
     assert_ne!(after_hit.state.protection, ProtectionFrames::ZERO);
     let quiet = after_hit.state.play_frame(Impact::Absent, &rules);
     assert_eq!(after_hit.state.play_frame(hit, &rules), quiet);
-    assert_eq!(quiet.warning_sound, WarningSound::None);
+    assert_eq!(quiet.warning_sound, None);
 }
 
 struct Gauge {

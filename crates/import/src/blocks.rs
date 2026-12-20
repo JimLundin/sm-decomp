@@ -4,8 +4,7 @@ use data::blocks::{
 };
 use enum_map::EnumMap;
 use tilemap::block_program::{
-    Becomes, Blocks, Direction, OwnStep, PatternCell, PatternLine, Reaction as Rows, SoundRequest,
-    content_frames,
+    Becomes, Blocks, Direction, OwnStep, PatternCell, PatternLine, Reaction as Rows, content_frames,
 };
 use types::program::{Frames, Program, Step};
 use types::room_cell::{ReactsTo, StandInWay};
@@ -26,13 +25,6 @@ mod op {
     pub const GO_TO: u16 = 0x8724;
     pub const REGROW: [u16; 2] = [0x8b17, 0x8b05];
     pub const END: u16 = 0x86bc;
-    pub const SOUNDS: [(u16, u8, u16); 5] = [
-        (0x8c07, 1, 6),
-        (0x8c10, 2, 6),
-        (0x8c19, 3, 6),
-        (0x8c46, 2, 3),
-        (0x8c7c, 2, 1),
-    ];
 }
 
 const NOTHING: [u16; 5] = [0xb62f, 0xb633, 0xb653, 0xb657, 0xb65b];
@@ -352,15 +344,6 @@ fn first_wait(read: Reader<'_>, source: Option<u16>) -> Result<Frames, Refused> 
     }
 }
 
-fn sound(library: u8, number: u8, queue_limit: u16) -> SoundRequest {
-    let sound = match (library, number) {
-        (2, 0x0a) => "BlockCrumbles".to_owned(),
-        (2, 0x06) => "BlockBreaksOnContact".to_owned(),
-        _ => format!("library {library} sound {number:02X}"),
-    };
-    SoundRequest { sound, queue_limit }
-}
-
 fn script(read: Reader<'_>, at: u16) -> Result<(Program<Blocks>, Vec<Vec<u16>>), Refused> {
     let mut steps = Vec::new();
     let mut positions = Vec::new();
@@ -373,16 +356,13 @@ fn script(read: Reader<'_>, at: u16) -> Result<(Program<Blocks>, Vec<Vec<u16>>),
         }
         seen.push(cursor);
         leading.push(cursor);
-        let instruction = read.word(Place::new(PLM_BANK, cursor))?;
+        let at = Place::new(PLM_BANK, cursor);
+        let instruction = read.word(at)?;
         let (step, length) = if instruction == op::GO_TO {
             cursor = read.word(Place::new(PLM_BANK, cursor.wrapping_add(2)))?;
             continue;
-        } else if let Some(&(_, library, queue_limit)) = op::SOUNDS
-            .iter()
-            .find(|&&(sound, _, _)| sound == instruction)
-        {
-            let number = read.byte(Place::new(PLM_BANK, cursor.wrapping_add(2)))?;
-            (Step::Signal(sound(library, number, queue_limit)), 3)
+        } else if let Some(offer) = crate::audio::block_offer(read, at, instruction)? {
+            (Step::Signal(offer), 3)
         } else if op::REGROW.contains(&instruction) {
             (Step::Family(OwnStep::Regrow), 2)
         } else if instruction == op::END {

@@ -302,7 +302,6 @@ pub fn input(prior: &[u8], content: &Content) -> Result<AppearanceFrame, Outcome
         energy: energy(prior)?,
         items: items.into(),
         liquid: Liquid::NONE,
-        sounds_waiting: sounds_waiting(prior)?,
         activities: activities(prior)?,
         shoot_held: shoot_held.into(),
         charge: charge(prior)?,
@@ -397,7 +396,7 @@ pub fn initial(state: Animation, _content: &Content) -> Vec<Observation> {
     .collect()
 }
 
-pub(crate) fn sounds_waiting(prior: &[u8]) -> Result<player::appearance::SoundsWaiting, Outcome> {
+pub(crate) fn sounds_waiting(prior: &[u8]) -> Result<sound::SoundsWaiting, Outcome> {
     let waiting = crate::source::SOUND_3_QUEUE_END
         .read(prior)
         .map_err(|_| data_failure(None, "appearance sound queue write index"))?
@@ -407,7 +406,7 @@ pub(crate) fn sounds_waiting(prior: &[u8]) -> Result<player::appearance::SoundsW
                 .map_err(|_| data_failure(None, "appearance sound queue read index"))?,
         )
         & 0x0f;
-    player::appearance::SoundsWaiting::new(waiting)
+    sound::SoundsWaiting::new(waiting)
         .ok_or_else(|| data_failure(None, "appearance sound queue count"))
 }
 

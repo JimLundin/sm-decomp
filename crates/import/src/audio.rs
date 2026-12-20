@@ -1,11 +1,12 @@
 mod effect;
 mod music;
+mod offers;
 mod source;
 
 use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, Rom, RomAddress};
 use crate::room::{self, Music};
-use data::assets::audio::{Content, ResidentAudio, ResidentMusicReply};
+use data::assets::audio::{Content, EffectBank, ResidentAudio, ResidentMusicReply};
 use data::assets::world::rooms::{
     CERES_ELEVATOR_ROOM, DEAD_SCIENTIST_ROOM, FALLING_TILE_ROOM, MAGNET_STAIRS_ROOM,
 };
@@ -13,6 +14,9 @@ use data::room::Area;
 use rooms::loader::RoomId;
 
 use source::{Resources, Upload};
+
+pub use offers::cue_for_native;
+pub(crate) use offers::{block_offer, discovery_offers};
 
 const OPENING_ROUTE: [RoomId; 4] = [
     CERES_ELEVATOR_ROOM,
@@ -25,6 +29,11 @@ pub fn resident_ceres(rom: &Rom, selected: RoomId) -> Result<ResidentAudio, Refu
     let image = rom.lorom();
     let selection = opening_selection(image, selected)?;
     decode(image, selection)
+}
+
+/// Import the carried sender's bank independently of resident playback.
+pub fn effect_bank(rom: &Rom) -> Result<EffectBank, Refused> {
+    offers::decode(rom.lorom())
 }
 
 fn opening_selection(rom: Lorom<'_>, selected: RoomId) -> Result<Music, Refused> {
@@ -76,7 +85,11 @@ fn decode(rom: Lorom<'_>, selection: Music) -> Result<ResidentAudio, Refused> {
     let (tracks, echo_delay) = music::decode(&area, selection.track, &mut resources)?;
     let (effects, aliases) = effect::decode(&common, &area, &mut resources)?;
     Ok(ResidentAudio {
-        content: Content { tracks, effects },
+        content: Content {
+            effect_bank: offers::decode(rom)?,
+            tracks,
+            effects,
+        },
         music_reply: ResidentMusicReply {
             identity: "resident-opening-forever".into(),
             original_byte: selection.track,

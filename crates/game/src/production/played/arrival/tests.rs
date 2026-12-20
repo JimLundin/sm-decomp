@@ -302,7 +302,9 @@ fn while_the_pad_holds_her_from_her_creation_no_body_of_hers_is_read() {
     let before = arriving.clone();
     assert_eq!(
         step(&mut arriving, &passing),
-        Err(crate::production::played::Fault::Body(created))
+        Err(crate::production::played::Fault::Player(
+            player::Unplayed::Body(created)
+        ))
     );
     assert_eq!(arriving, before);
 }

@@ -120,7 +120,7 @@ fn standing_look_changes_only_its_picture_and_tiles_across_restore() {
         let frame = input(&prior.wram, &content).unwrap();
         let turn = FrameInput {
             borrowed: Borrowed {
-                appearance: Some(&frame),
+                appearance: Some((&frame, sounds_waiting(&prior.wram).unwrap())),
                 ..Borrowed::default()
             },
         };

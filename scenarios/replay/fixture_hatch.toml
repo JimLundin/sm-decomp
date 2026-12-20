@@ -1,5 +1,6 @@
 shell = { drawing = 0, palette = 7 }
-sound = { sound = 0, allowance = 1 }
+hatch_sound = { cue = "DiscoveryHatch", occasion = "Usual" }
+cry_sound = { cue = "DiscoveryCry", occasion = "Usual" }
 baby = [{ Show = { shows = { drawing = 0, palette = 7 }, hold = 1 } }, { Goto = 0 }]
 
 [quick]

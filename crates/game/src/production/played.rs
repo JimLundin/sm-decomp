@@ -30,7 +30,6 @@ pub mod samus;
 pub(crate) mod samus_picture;
 pub mod save_snapshot;
 pub mod shaft;
-pub mod shaft_sound;
 mod start;
 pub mod station;
 pub mod warning;
@@ -70,11 +69,10 @@ use actors::bosses::ridley::RidleyPlacing;
 use actors::bosses::ridley::waking::RidleyContent;
 use actors::shaft::rotation::ElevatorLock;
 use flow::modes::{HandOn, Mode};
-use passage::{Admitted, Passing, Timing};
+use passage::{Passing, Timing};
 use player::PlayerReport;
 use player::appearance::Figure;
 use player::health::PlayedFrame;
-use player::pose::Pose;
 use render::{PALETTE_SLOTS, Palettes};
 use rooms::doors::{ColourGroup, Exports};
 use serde::{Deserialize, Serialize};
@@ -97,7 +95,7 @@ pub struct Inputs {
     pub parity: Parity,
     pub energy: types::WholeEnergy,
     pub liquid: player::appearance::Liquid,
-    pub sounds_waiting: player::appearance::SoundsWaiting,
+    pub sounds_waiting: sound::SoundsWaiting,
     pub activities: Set<player::appearance::Activity>,
     pub charge: player::appearance::Charge,
     pub suit: Suit,
@@ -108,6 +106,7 @@ pub struct Inputs {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Content {
+    pub effect_bank: sound::EffectBank,
     pub cartridge_format: crate::exact::save_files::Format,
     pub clock_figures: data::assets::countdown::Figures,
     pub standing: Option<crate::content::StandingArt>,
@@ -182,7 +181,7 @@ pub struct State {
     pub health: player::health::State,
     pub hud: ::hud::HudState,
     pub passage: passage::State,
-    pub shaft_sound: sound::RumbleSender,
+    pub sender: sound::SenderCheckpoint,
     pub palette: Palettes,
     pub station: station::State,
     pub quake: effects::quake::State,
@@ -195,7 +194,9 @@ pub struct Outputs {
     pub serviced_vram: Vec<crate::state::video::VramTransfer>,
     pub movement: Option<player::movement::Outcome>,
     pub samus_body: Option<core::ops::Range<usize>>,
-    pub sounds: Vec<player::appearance::SoundOffer>,
+    pub sound_offers: player::PlayerSoundOffers,
+    pub effect_writes: sound::EffectServiceResult,
+    pub effects: Vec<sound::EffectOfferResult>,
     pub contact: Option<player::appearance::GraphicalContact>,
     pub doors: rooms::doors::Report,
     pub health: Option<PlayedFrame>,
@@ -209,13 +210,15 @@ pub struct Outputs {
 }
 
 impl Outputs {
-    const fn quiet(doors: rooms::doors::Report) -> Self {
+    fn quiet(doors: rooms::doors::Report) -> Self {
         Self {
             cartridge_work: None,
             serviced_vram: Vec::new(),
             movement: None,
             samus_body: None,
-            sounds: Vec::new(),
+            sound_offers: player::PlayerSoundOffers::NONE,
+            effect_writes: sound::EffectServiceResult::default(),
+            effects: Vec::new(),
             contact: None,
             doors,
             health: None,
@@ -232,14 +235,13 @@ impl Outputs {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
-    Pose(Pose),
-    Body(Pose),
-    Clip(Figure),
+    Player(player::Unplayed<tilemap::MotionRefusal>),
     CameraRoom,
     CameraTurn,
     ProgressTurn,
+    RoomSound(play::RoomSoundRefusal),
+    Sound(sound::EffectRefusal),
     Geometry,
-    Refused(player::movement::Refused<tilemap::MotionRefusal>),
     Load(LoadFault),
     RoomLoad(rooms::RoomLoadRefusal),
     RoomLoadCompletion(rooms::doors::RoomLoadCompletionRefusal),
@@ -291,6 +293,7 @@ struct OrdinaryCandidates {
 }
 
 struct PassageCandidates {
+    sounds: sound::PopulationSoundOffers,
     exports: Exports,
     enemies: station::Enemies,
     inputs: station::OwnerInputs,
@@ -346,7 +349,7 @@ impl State {
             frame,
             admitted: (content, rules, sinks),
         })?;
-        sinks.display.receive((), || {
+        sinks.display.receive((), || -> Result<(), Fault> {
             warning_drawing::publish(&mut room_video.video, output.station.warning.as_ref())?;
             self.prepare_affine(room_video, &output.station, content)
         })?;
@@ -403,7 +406,8 @@ impl State {
         let inputs = turn.inputs;
         let Passing { timing, admitted } = turn.passing;
         let room = self.ordinary_room(inputs)?;
-        let candidates = self.play_actors_and_samus((turn, *clock, progress), (content, rules))?;
+        let (candidates, sound) =
+            self.play_actors_and_samus((turn, *clock, progress), (content, rules))?;
         let (candidate, random, uploads) = self.prepare_ordinary_candidate(candidates, content)?;
         let mut receivers = frame::OrdinaryReceivers {
             state: self,
@@ -454,7 +458,9 @@ impl State {
             (&hud_state, shaft_picture, picture),
         )?;
         let (doors, room, report) = doors.into_parts();
-        let shaft_offer = self.shaft_outputs(enemies.shaft_actors, &report, admitted)?;
+        let effects =
+            frame::ordinary_effects(sound, admitted, &her, (health.warning_sound, &hud_outputs))?;
+        self.sender = effects.sender.into_state();
 
         self.prepare_play_tiles(room_video, uploads, (content, &camera, shaken.front, sinks));
 
@@ -485,12 +491,14 @@ impl State {
         Ok(Outputs {
             movement: her.outcome,
             samus_body: sprites.samus,
-            sounds: her.sounds,
+            sound_offers: her.sound_offers,
+            effects: effects.offers,
+            effect_writes: effects.writes,
             contact: her.contact,
             health: Some(health),
             hud: Some(hud_outputs),
             early_map_position: Some(player.early_map_position),
-            station: StationReport::played(enemies, sprites.door, shaft_offer),
+            station: StationReport::played(enemies, sprites.door),
             next_mode: arrival_mode
                 .or_else(|| blackout_handoff.as_ref().map(|handoff| handoff.owner)),
             blackout_handoff,
@@ -635,7 +643,8 @@ impl State {
             progress,
         ): (Frame<'_>, frame::State, &Progress),
         (content, rules): (&Content, &Rules),
-    ) -> Result<OrdinaryCandidates, Fault> {
+    ) -> Result<(OrdinaryCandidates, play::RoomSound), Fault> {
+        let mut sound = play::RoomSound::new(self.effect_sender(content)?);
         let admission = play::RoomPlayerAdmission {
             lock: self.elevator_locked().into(),
             pad: self.station.pad_and_cover.holds_her().into(),
@@ -658,25 +667,26 @@ impl State {
                 },
                 self.samus.movement.position,
             )
-            .run(station::OwnerInputs {
-                random: clock.drawn(passing.timing, passing.admitted.random),
-                palette: self.palette.clone(),
-            })
-            .map_err(|refusal| match refusal {
-                play::RunningRefusal::Population(fault) | play::RunningRefusal::Player(fault) => {
-                    fault
-                }
-            })?;
+            .run(
+                station::OwnerInputs {
+                    random: clock.drawn(passing.timing, passing.admitted.random),
+                    palette: self.palette.clone(),
+                },
+                Some(&mut sound),
+            )?;
         let enemies = station::Enemies::from_turn(turn.population, self.quake);
-        let held = samus::RoomTurn::held(&self.samus);
-        let player = turn.player.unwrap_or(held);
+        let player =
+            samus::RoomTurn::from_admission(turn.player, &self.samus, admission, passing.timing);
         let health = self.health_frame(turn.encounter.hit, rules);
-        Ok(OrdinaryCandidates {
-            player,
-            enemies,
-            health,
-            inputs: turn.inputs,
-        })
+        Ok((
+            OrdinaryCandidates {
+                player,
+                enemies,
+                health,
+                inputs: turn.inputs,
+            },
+            sound,
+        ))
     }
 
     fn late_shaft_turn(
@@ -713,7 +723,9 @@ impl State {
             clip,
         };
         her.reach_elevator(samus, reach, &content.appearance)
-            .map_err(|player::appearance::MissingClip(figure)| Fault::Clip(figure))?;
+            .map_err(|player::appearance::MissingClip(figure)| {
+                Fault::Player(player::Unplayed::Clip(figure))
+            })?;
         Ok(Some(lock))
     }
 
@@ -733,6 +745,7 @@ impl State {
         (content, rules, sinks): (&Content, &Rules, PictureSinks),
     ) -> Result<Outputs, Fault> {
         let PassageCandidates {
+            sounds,
             mut exports,
             mut enemies,
             inputs:
@@ -742,6 +755,11 @@ impl State {
                 },
         } = self.passage_population(passing, (*clock, progress), (content, rules))?;
         let view = exports.scene.camera;
+        let visit = play::passage_jump_history(
+            &self.passage.doors,
+            passing.timing.work_begun,
+            &exports.report,
+        );
         let play::PassageSamples {
             drawn,
             pad: pad_and_cover,
@@ -749,7 +767,7 @@ impl State {
         } = play::passage_samples(
             &mut frame::PassageReceivers {
                 state: self,
-                passing,
+                visit,
                 pad_program: &content.pad_program,
                 held: JumpButton::of(inputs.held),
                 rules,
@@ -764,8 +782,12 @@ impl State {
             (&mut enemies, content),
             (view, drawn.movement, inputs),
         )?;
-        let shaft_sound_offer =
-            self.shaft_outputs(enemies.shaft_actors, &exports.report, &passing.admitted)?;
+        let effects = self.passage_effects(
+            (inputs, content, &passing.admitted),
+            (&exports.report, visit),
+            &sounds,
+        )?;
+        self.sender = effects.sender.into_state();
         self.station.pad_and_cover = pad_and_cover;
         self.samus.movement = drawn.movement;
         self.samus.last_draw_jump = drawn.last_draw_jump;
@@ -808,27 +830,15 @@ impl State {
         self.hud.out_of_play(&out_of_play);
         self.finish_passage(doors, &report);
         Ok(Outputs {
+            effects: effects.offers,
+            effect_writes: effects.writes,
             station: station::Report {
                 shaft_overlay_placement,
-                shaft_sound_offer,
                 ridley_placed,
                 ..station::Report::from_enemies(enemies)
             },
             ..Outputs::quiet(report)
         })
-    }
-    fn shaft_outputs(
-        &mut self,
-        turn: Option<actors::shaft::overlay::OverlayTurn>,
-        doors: &rooms::doors::Report,
-        admitted: &Admitted,
-    ) -> Result<Option<sound::Offer>, Fault> {
-        shaft_sound::turn(
-            &mut self.shaft_sound,
-            turn,
-            doors,
-            admitted.audio.shaft_reply,
-        )
     }
 
     fn passage_population(
@@ -865,6 +875,7 @@ impl State {
             play::PassageRefusal::Population(fault) | play::PassageRefusal::Export(fault) => fault,
         })?;
         Ok(PassageCandidates {
+            sounds: turn.sounds,
             exports: turn.export,
             enemies: station::Enemies::from_turn(turn.population, self.quake),
             inputs: turn.inputs,

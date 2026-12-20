@@ -1,4 +1,4 @@
-use super::samus::{self, TurnContent};
+use super::samus::TurnContent;
 
 use crate::production::room_loading;
 use crate::production::world::MovementWorld;
@@ -109,7 +109,9 @@ impl<Shots> Actor<Shots> {
     ) -> Result<ControlTurn, Fault> {
         self.turns
             .enter_turn(phase.entry_lock(), self.samus.movement.pose, content)
-            .map_err(|missing| Fault::Samus(super::Fault::Body(missing.pose)))
+            .map_err(|missing| {
+                Fault::Samus(super::Fault::Player(player::Unplayed::Body(missing.pose)))
+            })
     }
 
     pub(super) fn recorded_item_controls(
@@ -155,7 +157,7 @@ impl<Shots> Actor<Shots> {
                 appearance,
             )
             .map_err(|player::appearance::MissingClip(figure)| {
-                Fault::Samus(super::Fault::Clip(figure))
+                Fault::Samus(super::Fault::Player(player::Unplayed::Clip(figure)))
             })?;
         self.samus.movement.stand_still_facing_left();
         self.samus.figure = figure;
@@ -345,23 +347,26 @@ impl<Shots> State<Shots> {
         let her = actor
             .samus
             .frame(
-                &player::PlayerFrame {
-                    held: pad.held,
-                    pressed: pad.pressed,
-                    parity,
-                    activities,
-                    items: motion.items.into(),
-                    liquid: player::appearance::Liquid::NONE,
-                    sounds_waiting: motion.sounds_waiting,
-                    charge: motion.charge,
-                    hurt: motion.hurt,
-                    item_controls,
-                    view_left: core::num::Wrapping(0),
-                    getaway_slowdown: player::movement::GetawaySlowdown::NONE,
-                    getaway_carry: types::ZERO,
-                    hit: None,
-                    energy,
-                },
+                (
+                    &player::PlayerFrame {
+                        held: pad.held,
+                        pressed: pad.pressed,
+                        parity,
+                        activities,
+                        items: motion.items.into(),
+                        liquid: player::appearance::Liquid::NONE,
+                        boost_waiting: motion.sounds_waiting,
+                        charge: motion.charge,
+                        hurt: motion.hurt,
+                        item_controls,
+                        view_left: core::num::Wrapping(0),
+                        getaway_slowdown: player::movement::GetawaySlowdown::NONE,
+                        getaway_carry: types::ZERO,
+                        hit: None,
+                        energy,
+                    },
+                    None,
+                ),
                 &world,
                 TurnContent {
                     movement: motion.movement,
@@ -370,7 +375,7 @@ impl<Shots> State<Shots> {
                     appearance_rules: motion.appearance_rules,
                 },
             )
-            .map_err(|unplayed| outside_room(samus::unplayed(unplayed)))?;
+            .map_err(|unplayed| outside_room(super::Fault::Player(unplayed)))?;
         actor.turns.resolve_choice(
             her.outcome
                 .as_ref()
@@ -384,7 +389,7 @@ impl<Shots> State<Shots> {
         Ok(FirstTurn {
             movement: her.outcome,
             colours: her.colours,
-            sounds: her.sounds,
+            sounds: her.sound_offers.offers().collect(),
         })
     }
 }
@@ -400,7 +405,7 @@ pub struct Motion<'a> {
     pub movement_rules: &'a player::movement::MovementRules,
     pub appearance_rules: &'a player::appearance::AppearanceRules,
     pub items: types::Set<types::Item>,
-    pub sounds_waiting: player::appearance::SoundsWaiting,
+    pub sounds_waiting: sound::SoundsWaiting,
     pub charge: player::appearance::Charge,
     pub hurt: player::appearance::PulseObservations,
 }
@@ -409,16 +414,16 @@ pub struct Motion<'a> {
 pub struct FirstTurn {
     pub movement: Option<player::movement::Outcome>,
     pub colours: Option<render::RowColours>,
-    pub sounds: Vec<player::appearance::SoundOffer>,
+    pub sounds: Vec<sound::EffectOffer>,
 }
 
 const fn outside_room(fault: super::Fault) -> Fault {
     let outside = matches!(
         fault,
-        super::Fault::Refused(player::movement::Refused {
+        super::Fault::Player(player::Unplayed::Refused(player::movement::Refused {
             reason: tilemap::MotionRefusal::Outside,
             ..
-        })
+        }))
     );
     if outside {
         Fault::OutsideRoom
@@ -476,7 +481,7 @@ pub struct Opportunity {
     pub phase: ScenePhase,
     pub stock_at_start: StockAtStart,
     pub items: types::Set<types::Item>,
-    pub sounds_waiting: player::appearance::SoundsWaiting,
+    pub sounds_waiting: sound::SoundsWaiting,
     pub charge: player::appearance::Charge,
     pub hurt: player::appearance::PulseObservations,
 }

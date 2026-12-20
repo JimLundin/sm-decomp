@@ -127,15 +127,14 @@ fn discarding_the_body_writer_still_spends_ridleys_retained_shake() {
     enabled.actors = Some(room.station.actors.clone());
     enabled.ridley = Some(RidleyRun {
         ridley,
-        cry: None,
+        sounds: Vec::new(),
+        baby_cry: None,
         colours: None,
         eye_colours: None,
         body_colours: None,
         music: None,
-        roar: None,
         hit: None,
         tail_places: None,
-        swish: None,
         bound: None,
         shake: None,
         backdrop: None,

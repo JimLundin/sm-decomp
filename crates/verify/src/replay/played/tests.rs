@@ -754,8 +754,7 @@ pub(super) fn queued_audio(
 ) -> (game::State, game::production::Content) {
     use sound::{CueId, CueQueue, SenderProgress, SenderState, SoundGroup};
 
-    let mut queue = CueQueue::default();
-    queue.push(CueId::Land);
+    let queue = CueQueue::try_from(std::collections::VecDeque::from([CueId::Land])).unwrap();
     let audio = crate::replay::sender_offer::silent_transport(
         SoundGroup::Contact,
         SenderState {
@@ -766,7 +765,14 @@ pub(super) fn queued_audio(
     let mut world = room.state().clone();
     world.audio = Some(Box::new(audio));
     let mut content = room.content().clone();
-    content.audio = Some(Box::new(game::production::audio::Content::silent()));
+    let bank = sound::EffectBank::new([sound::EffectBankRow::new(
+        CueId::Land,
+        SoundGroup::Contact,
+        sound::EffectOccasion::Usual,
+        sound::CueAllowance::Six,
+    )])
+    .unwrap();
+    content.audio = Some(Box::new(game::production::audio::Content::silent(bank)));
     (world, content)
 }
 
@@ -910,13 +916,9 @@ fn first_spin(
     run: &mut super::Run<'_>,
     turn: super::rows::Turn<'_>,
 ) -> Result<Option<u64>, super::Outcome> {
-    use player::appearance::{Sound, SoundOffer, SoundQueue};
     use player::pose::{Action, Sprite, Turn};
-    let offer = |sound| SoundOffer {
-        sound,
-        queue: SoundQueue::Samus,
-        allowance: types::QueueAllowance(6),
-    };
+    use sound::CueId as Sound;
+    let offer = sound::EffectOffer::usual;
     let mut restored = run.restore_room(turn.cut.saturating_sub(1))?;
     let state = run.view()?.state;
     let before = state.samus.clone();
@@ -926,8 +928,8 @@ fn first_spin(
     let after = run.view()?.state.samus.figure;
     let outputs = &direct.1;
     if !after.pose.action.spins() {
-        assert!(!outputs.sounds.iter().any(|cue| matches!(
-            cue.sound,
+        assert!(!outputs.sound_offers.offers().any(|cue| matches!(
+            cue.cue,
             Sound::PlainSpin | Sound::SpaceJump | Sound::ScrewAttack
         )));
         return Ok(None);
@@ -935,7 +937,11 @@ fn first_spin(
     assert_eq!(before.figure.pose.action, Action::Turning(Turn::Ground));
     assert_eq!(after.pose.action, Action::Spinning);
     assert_eq!(after.sprite, Sprite::Plain);
-    assert_eq!(outputs.sounds, [offer(Sound::PlainSpin)]);
+    assert_eq!(
+        outputs.sound_offers.selected_figure,
+        Some(offer(Sound::PlainSpin))
+    );
+    assert!(outputs.sound_offers.offers().eq([offer(Sound::PlainSpin)]));
     let movement = outputs.movement.as_ref().unwrap();
     let mut frame = game::production::played::samus::frame_inputs(&inputs, None, inputs.energy);
     let cues = |frame: &player::PlayerFrame| {
@@ -943,7 +949,10 @@ fn first_spin(
         let turn = player::appearance::AppearanceFrame::of_play(observed, Some(frame.hurt));
         player::appearance::update(
             before.appearance,
-            &turn,
+            (
+                &turn,
+                player::appearance::BoostSound::Observed(frame.boost_waiting),
+            ),
             &run.played.appearance,
             &run.played.rules().appearance,
         )
@@ -951,13 +960,20 @@ fn first_spin(
         .1
         .sounds
     };
-    assert_eq!(cues(&frame), outputs.sounds, "spin cue at movie cut 8641");
+    assert_eq!(
+        cues(&frame),
+        outputs.sound_offers,
+        "spin cue at movie cut 8641"
+    );
     let mut changed = *frame.items.switched_on();
     changed[types::Item::ScrewAttack] = true;
     frame.items = changed.into();
     assert_eq!(
         cues(&frame),
-        [offer(Sound::ScrewAttack)],
+        player::PlayerSoundOffers {
+            selected_figure: Some(offer(Sound::ScrewAttack)),
+            ..player::PlayerSoundOffers::NONE
+        },
         "spin cue at movie cut 8641"
     );
     Ok(Some(turn.cut))
@@ -967,7 +983,7 @@ fn first_spin(
 #[ignore = "pinned record cache and player ROM"]
 fn ordinary_running_carries_contact_and_first_wrap() {
     use game::production::{Production, Selection, System};
-    use player::appearance::{GraphicalContact, Sound};
+    use player::appearance::GraphicalContact;
     let sources = sources();
     let lock = super::read_lock(&sources).unwrap();
     let mut rows = super::open_rows(&sources, &lock, "chain-any-0003-DFD7").unwrap();
@@ -1011,8 +1027,9 @@ fn ordinary_running_carries_contact_and_first_wrap() {
             );
             let expected_contact = if turn.cut == 10 { Some(contact) } else { None };
             assert_eq!(output.contact, expected_contact);
-            let expected_sound = expected_contact.map(|_| Sound::Footstep.offer());
-            assert!(output.sounds.into_iter().eq(expected_sound));
+            let expected_sound =
+                expected_contact.map(|_| sound::EffectOffer::usual(sound::CueId::Footstep));
+            assert!(output.sound_offers.offers().eq(expected_sound));
             let next = run
                 .view()
                 .unwrap()
@@ -1206,4 +1223,66 @@ fn darkening_applies_only_reported_actor_turns() {
         ("chain-any-0003-DFD7", &[185..=189, 223..=224]),
         ("chain-any-0006-E0B5", std::slice::from_ref(&(1615..=1634))),
     ]);
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn room_offers_keep_actor_landing_warning_and_drawing_order() {
+    use sound::{
+        CueAllowance, CueId, EffectDisposition, EffectOccasion, EffectOfferResult, OfferPermission,
+        SenderCheckpoint, SoundGroup, SoundsWaiting,
+    };
+    use std::collections::VecDeque;
+
+    let joined = |cue, queue, allowance, waiting| EffectOfferResult {
+        cue,
+        occasion: EffectOccasion::Usual,
+        queue,
+        allowance,
+        waiting: SoundsWaiting::new(waiting).unwrap(),
+        permission: OfferPermission::Enabled,
+        result: EffectDisposition::Joined,
+    };
+    let contact = |cue, waiting| joined(cue, SoundGroup::Contact, CueAllowance::Six, waiting);
+    for (row, cut, offers) in [
+        (
+            "chain-any-0010-DF8D",
+            87,
+            [contact(CueId::Door, 0), contact(CueId::Land, 1)],
+        ),
+        (
+            "samus-ceres-push",
+            993,
+            [
+                contact(CueId::LowEnergyWarning, 0),
+                joined(
+                    CueId::SpinEnded,
+                    SoundGroup::Action,
+                    CueAllowance::Fifteen,
+                    0,
+                ),
+            ],
+        ),
+    ] {
+        at_station(row, cut..=cut, |mut run, mut records, playback| {
+            let mut expected = SenderCheckpoint::new(sound::OfferCurrent::ENABLED);
+            for group in [SoundGroup::Contact, SoundGroup::Action] {
+                expected.senders[group].queue = offers
+                    .iter()
+                    .filter(|offer| offer.queue == group)
+                    .map(|offer| offer.cue)
+                    .collect::<VecDeque<_>>()
+                    .try_into()
+                    .unwrap();
+            }
+            records
+                .replay(playback, (), |(), turn, _| {
+                    let out = turn.advance_checked(&mut run)?;
+                    assert_eq!(out.effects, offers, "{row} at {cut}");
+                    assert_eq!(run.view()?.state.sender, expected, "{row} at {cut}");
+                    Ok(())
+                })
+                .unwrap();
+        });
+    }
 }

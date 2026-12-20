@@ -33,7 +33,7 @@ fn effect_history(pitch: u8) -> State {
             motion: None,
         })],
     };
-    state.request_lines[group] = request;
+    state.sender.request_lines[group] = request;
     state
 }
 
@@ -131,9 +131,9 @@ fn restore_refuses_effect_pitch_above_maximum() {
 #[test]
 fn audio_admits_the_appended_cue_with_its_checked_clip() {
     let mut state = fixtures::transport();
-    state.senders[SoundGroup::Ambient].progress =
+    state.sender.senders[SoundGroup::Ambient].progress =
         sound::SenderProgress::AwaitCue(CueId::ShaftExplosion);
-    state.request_lines[SoundGroup::Ambient] = Request::Cue(CueId::ShaftExplosion);
+    state.sender.request_lines[SoundGroup::Ambient] = Request::Cue(CueId::ShaftExplosion);
     assert!(matches!(
         fixtures::admit_audio(state.clone(), fixtures::audio_content()),
         Err(AdmissionFault::Audio(_)),
@@ -142,6 +142,14 @@ fn audio_admits_the_appended_cue_with_its_checked_clip() {
     let mut graph = fixtures::audio_content().graph().clone();
     let clip = graph.effects[&CueId::Land].clone();
     graph.effects.insert(CueId::ShaftExplosion, clip);
+    let mut rows: Vec<sound::EffectBankRow> = graph.effect_bank.into();
+    rows.push(sound::EffectBankRow::new(
+        CueId::ShaftExplosion,
+        SoundGroup::Ambient,
+        sound::EffectOccasion::Usual,
+        sound::CueAllowance::Six,
+    ));
+    graph.effect_bank = sound::EffectBank::new(rows).unwrap();
     let content = Content::checked(graph, 1, 2).unwrap();
     let production = admit(state, content);
     let restored = production

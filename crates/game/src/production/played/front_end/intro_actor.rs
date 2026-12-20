@@ -97,7 +97,7 @@ pub(in crate::production) struct FightWork {
 pub(in crate::production) struct FightTurn {
     pub(in crate::production) reply: FightReply,
     pub(in crate::production) flash: Option<flashback::FlashRow>,
-    pub(in crate::production) sounds: Vec<super::Sound>,
+    pub(in crate::production) sounds: Vec<sound::EffectOffer>,
 }
 
 impl Battle {
@@ -106,7 +106,7 @@ impl Battle {
         (room, owners): (&mut rooms::State, &mut TurnOwners<'_>),
         (dissolve, beat): (u16, ActorBeat),
         content: &ActorsContent,
-    ) -> Result<(Vec<projectiles::MissileCandidate>, Vec<super::Sound>), Fault> {
+    ) -> Result<(Vec<projectiles::MissileCandidate>, Vec<sound::EffectOffer>), Fault> {
         let motion = motion(content, owners.entry_items, beat)?;
         let x = room.actor.samus.movement.position.x.pixel();
         let phase = self.playback.phase();
@@ -163,14 +163,7 @@ impl Battle {
         if let Some(outcome) = &motion.movement {
             owners.cannon.moved(outcome);
         }
-        Ok((
-            candidates,
-            motion
-                .sounds
-                .into_iter()
-                .map(super::Sound::Appearance)
-                .collect(),
-        ))
+        Ok((candidates, motion.sounds))
     }
 
     fn encounter_turn(

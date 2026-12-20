@@ -1,5 +1,6 @@
-use player::health::{State, Warning, WarningSound};
+use player::health::{State, Warning};
 use serde::Deserialize;
+use sound::{CueId, EffectOccasion, EffectOffer};
 
 use crate::replay::{
     compare::Observation,
@@ -36,14 +37,16 @@ struct Maintenance {
     #[serde(flatten)]
     health: Health,
     #[serde(rename = "warning_enqueued", deserialize_with = "warning_sound")]
-    warning: WarningSound,
+    warning: Option<EffectOffer>,
 }
 
-fn warning_sound<'de, D: serde::Deserializer<'de>>(value: D) -> Result<WarningSound, D::Error> {
+fn warning_sound<'de, D: serde::Deserializer<'de>>(
+    value: D,
+) -> Result<Option<EffectOffer>, D::Error> {
     Ok(if bool::deserialize(value)? {
-        WarningSound::Start
+        Some(EffectOffer::usual(CueId::LowEnergyWarning))
     } else {
-        WarningSound::None
+        None
     })
 }
 
@@ -89,7 +92,7 @@ impl Expected {
         health: player::health::PlayedFrame,
         previous_shown: u16,
     ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
-        let expected = self.project();
+        let expected = self.project()?;
         let actual = project(&Cut {
             health: &state.health.into(),
             protection: state.health.protection.get(),
@@ -99,11 +102,11 @@ impl Expected {
             gauge_redrawn: GaugePublication::from(previous_shown != state.hud.shown.energy),
             warning: health.warning_sound,
             gauge_words: gauge_words(&state.hud)?,
-        });
+        })?;
         Ok((expected, actual))
     }
 
-    fn project(&self) -> Vec<Observation> {
+    fn project(&self) -> Result<Vec<Observation>, Outcome> {
         project(&Cut {
             health: &self.after_maintenance.health,
             protection: self.protection_after_late_tick,
@@ -124,11 +127,11 @@ struct Cut<'a> {
     drawn_energy: u16,
     shown_energy: u16,
     gauge_redrawn: GaugePublication,
-    warning: WarningSound,
+    warning: Option<EffectOffer>,
     gauge_words: [u16; GAUGE_WORDS],
 }
 
-fn project(cut: &Cut<'_>) -> Vec<Observation> {
+fn project(cut: &Cut<'_>) -> Result<Vec<Observation>, Outcome> {
     let health = cut.health;
     let mut fields = Vec::from([
         Observation::quantity("health.protection", i64::from(cut.protection)),
@@ -150,9 +153,16 @@ fn project(cut: &Cut<'_>) -> Vec<Observation> {
     fields.push(Observation::quantity(
         "health.warning.request",
         match cut.warning {
-            WarningSound::None => 0,
-            WarningSound::Start => 1,
-            WarningSound::Stop => 2,
+            None => 0,
+            Some(EffectOffer {
+                cue: CueId::LowEnergyWarning,
+                occasion: EffectOccasion::Usual,
+            }) => 1,
+            Some(EffectOffer {
+                cue: CueId::ContactSilence,
+                occasion: EffectOccasion::Usual,
+            }) => 2,
+            Some(_) => return Err(data_failure(None, "unexpected Health warning offer")),
         },
     ));
     fields.push(Observation::quantity(
@@ -162,7 +172,7 @@ fn project(cut: &Cut<'_>) -> Vec<Observation> {
     fields.extend(cut.gauge_words.iter().enumerate().map(|(index, word)| {
         Observation::quantity(format!("hud.gauge.word.{index}"), i64::from(*word))
     }));
-    fields
+    Ok(fields)
 }
 
 #[cfg(test)]

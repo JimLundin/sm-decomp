@@ -35,14 +35,21 @@ struct Vent {
 #[serde(deny_unknown_fields)]
 pub(crate) struct Sound {
     window: RowWindow,
-    cue: Vec<[u64; 2]>,
+    cue: sound::CueId,
+    acknowledged: Vec<[u64; 2]>,
 }
 
 impl Sound {
-    pub(crate) fn cue(&self, cut: u64) -> bool {
-        self.cue
+    pub(crate) fn reply(&self, cut: u64) -> sound::Request {
+        if self
+            .acknowledged
             .iter()
             .any(|&[first, last]| (first..=last).contains(&cut))
+        {
+            sound::Request::Cue(self.cue)
+        } else {
+            sound::Request::Absent
+        }
     }
 }
 
@@ -57,6 +64,18 @@ pub(crate) struct Fade {
 }
 
 impl Shaft {
+    fn permits(&self, trace: &Sound) -> bool {
+        let w = &trace.window;
+        if trace.cue == sound::CueId::ShaftExplosion {
+            self.hall.covers(&w.row, w.first, w.last)
+                || self.elevator.covers(&w.row, w.first, w.last)
+        } else {
+            trace.cue == sound::CueId::BackgroundSilence
+                && !self.hall.overlaps(w)
+                && !self.elevator.overlaps(w)
+        }
+    }
+
     pub(crate) fn valid(&self) -> bool {
         let fade = &self.return_fade;
         self.entry.valid()
@@ -89,19 +108,18 @@ impl Shaft {
             && self.sound.iter().enumerate().all(|(index, trace)| {
                 let w = &trace.window;
                 w.valid()
-                    && (self.hall.covers(&w.row, w.first, w.last)
-                        || self.elevator.covers(&w.row, w.first, w.last))
+                    && self.permits(trace)
                     && self
                         .sound
                         .iter()
                         .take(index)
                         .all(|prior| !prior.window.overlaps(w))
                     && trace
-                        .cue
+                        .acknowledged
                         .iter()
                         .all(|&[first, last]| w.covers(&w.row, first, last))
                     && trace
-                        .cue
+                        .acknowledged
                         .windows(2)
                         .all(|pair| matches!(pair, [[_, last], [next, _]] if last < next))
             })

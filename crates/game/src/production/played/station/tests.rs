@@ -115,7 +115,7 @@ fn a_locked_player_has_no_movement_receipt_but_the_population_runs_once() {
     shaft.locked = ElevatorAtStart::Locked;
     room.station.escape_shaft = Some(shaft);
     let position = room.samus.movement.position;
-    let candidate = room
+    let (candidate, _) = room
         .play_actors_and_samus(
             (
                 Frame {

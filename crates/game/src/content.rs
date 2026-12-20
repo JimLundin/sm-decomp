@@ -71,6 +71,7 @@ impl Content {
             Language::Japanese => None,
         };
         Ok(Self {
+            effect_bank: assets.sound.content.effect_bank.clone(),
             cartridge_format: crate::exact::save_files::Format(assets.save.clone()),
             clock_figures: looks.clock.clone(),
             standing: Some(StandingArt {

@@ -378,9 +378,9 @@ pub(crate) fn actual(
                 .events
                 .iter()
                 .filter_map(|event| match event {
-                    beam::Event::FireSound(_) => Some(0),
+                    beam::Event::FireSound { .. } => Some(0),
                     beam::Event::Trail { .. } => Some(1),
-                    beam::Event::ImpactSound(_) => Some(2),
+                    beam::Event::ImpactSound { .. } => Some(2),
                     beam::Event::MissileDebit => Some(3),
                     beam::Event::ClearSelection => Some(4),
                     beam::Event::PuffRequest { .. } => Some(5),

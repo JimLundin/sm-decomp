@@ -59,10 +59,9 @@ name = "appearance-double-update"
 rule = "samus-appearance/ClipPlays"
 responsibility = "appearance"
 file = "crates/game/src/production/animation.rs"
-before = '''let (after, outputs) = player::appearance::update(*state, frame, content, rules)'''
-after = '''let (first, _) = player::appearance::update(*state, frame, content, rules)
-        .map_err(|MissingClip(figure)| ClipFault::Missing(figure))?;
-    let (after, outputs) = player::appearance::update(first, frame, content, rules)'''
+before = "let (after, outputs) = player::appearance::update(*state, observed, content, rules)"
+after = '''let (first, _) = player::appearance::update(*state, observed, content, rules)?;
+    let (after, outputs) = player::appearance::update(first, (frame.0, BoostSound::Observed(frame.1)), content, rules)'''
 case = "appearance/standing-clip"
 
 [[fault]]
@@ -105,8 +104,8 @@ name = "audio-music-turns-dropped"
 rule = "audio-transport/FrameCadence"
 responsibility = "audio"
 file = "crates/game/src/production/audio.rs"
-before = "sound::frame::play(state, &content.graph, offers, cadence);"
-after = "sound::frame::play(state, &content.graph, offers, sound::frame::FrameCadence { music: sound::frame::TurnCount::ZERO, ..cadence });"
+before = "        .play(work, cadence)"
+after = "        .play(work, FrameCadence { music: sound::frame::TurnCount::ZERO, ..cadence })"
 case = "audio/native-control"
 
 [[fault]]
@@ -114,8 +113,18 @@ name = "audio-effect-turns-after-service"
 rule = "audio-transport/FrameCadence"
 responsibility = "audio"
 file = "crates/game/src/production/audio.rs"
-before = "sound::frame::play(state, &content.graph, offers, cadence);"
-after = "let cadence = match cadence.effects { sound::frame::EffectCadence::AroundService { before, after } => sound::frame::FrameCadence { effects: sound::frame::EffectCadence::AroundService { before: sound::frame::TurnCount::ZERO, after: sound::frame::TurnCount::new(before.get() + after.get()).unwrap_or(after) }, ..cadence }, sound::frame::EffectCadence::WithoutService(_) => cadence }; sound::frame::play(state, &content.graph, offers, cadence);"
+before = '''    let report = playback
+        .play(work, cadence)'''
+after = '''    use sound::frame::{EffectCadence, TurnCount};
+    let effects = match cadence.effects {
+        EffectCadence::AroundService { before, after } => EffectCadence::AroundService {
+            before: TurnCount::ZERO,
+            after: TurnCount::new(before.get() + after.get()).unwrap_or(after),
+        },
+        other => other,
+    };
+    let report = playback
+        .play(work, FrameCadence { effects, ..cadence })'''
 case = "audio/native-control"
 
 [[fault]]
@@ -241,29 +250,37 @@ case = "camera/unchanged-centre-follow"
 
 [[fault]]
 name = "sender-offer-demo-bypassed"
-rule = "audio-transport/OfferAcceptance"
+rule = "audio-sender/EffectJoins"
 responsibility = "audio-sender"
 file = "crates/game/src/production/audio.rs"
-before = "sound::frame::play(state, &content.graph, offers, cadence);"
-after = "let offers: Vec<_> = offers.iter().map(|offer| sound::Offer { permission: if offer.permission == sound::OfferPermission::Demo { sound::OfferPermission::Enabled } else { offer.permission }, ..*offer }).collect(); sound::frame::play(state, &content.graph, &offers, cadence);"
+before = '''    let report = playback
+        .play(work, cadence)'''
+after = '''    let mut work = work.to_vec();
+    for step in &mut work {
+        if let EffectWork::SampledOffer { current, .. } = step {
+            current.demo = sound::DemoPlayback::Inactive;
+        }
+    }
+    let report = playback
+        .play(&work, cadence)'''
 case = "sender-offer/deny-demo"
 
 [[fault]]
 name = "live-touchdown-contact-omission-57"
-rule = "audio-transport/OfferAcceptance"
+rule = "audio-sender/EffectJoins"
 responsibility = "audio-sender"
 file = "crates/game/src/production/movement_touchdown.rs"
-before = "let permission = input.suppression.permission();"
-after = "let permission = if input.suppression.permission() == sound::OfferPermission::Enabled { sound::OfferPermission::Disabled } else { input.suppression.permission() };"
+before = "current: input.suppression,"
+after = "current: sound::OfferCurrent { sounds: sound::Sounds::Disabled, ..input.suppression },"
 case = "movement/soft-touchdown-57"
 
 [[fault]]
 name = "live-touchdown-contact-omission-124"
-rule = "audio-transport/OfferAcceptance"
+rule = "audio-sender/EffectJoins"
 responsibility = "audio-sender"
 file = "crates/game/src/production/movement_touchdown.rs"
-before = "let permission = input.suppression.permission();"
-after = "let permission = if input.suppression.permission() == sound::OfferPermission::Enabled { sound::OfferPermission::Disabled } else { input.suppression.permission() };"
+before = "current: input.suppression,"
+after = "current: sound::OfferCurrent { sounds: sound::Sounds::Disabled, ..input.suppression },"
 case = "movement/soft-touchdown-124"
 
 [[fault]]
@@ -298,8 +315,8 @@ name = "health-tail-warning-request-dropped"
 rule = "samus-health/LowEnergyWarning"
 responsibility = "played"
 file = "crates/game/src/production/played/health.rs"
-before = '''self.health.play_frame(impact(hit), &rules.health)'''
-after = '''player::health::PlayedFrame { warning_sound: player::health::WarningSound::None, ..self.health.play_frame(impact(hit), &rules.health) }'''
+before = "self.health.play_frame(impact(hit), &rules.health)"
+after = "player::health::PlayedFrame { warning_sound: None, ..self.health.play_frame(impact(hit), &rules.health) }"
 case = "chain-any-0006-E0B5/992-994"
 
 [[fault]]
@@ -475,13 +492,7 @@ name = "played-ceres-doors-read-her-after-moves"
 rule = "boss-ceres-ridley/SheIsNear"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''        let health = self.health_frame(turn.encounter.hit, rules);
-        Ok(OrdinaryCandidates {
-            player,
-            enemies,
-            health,
-            inputs: turn.inputs,
-        })'''
+before = '''        let health = self.health_frame(turn.encounter.hit, rules);'''
 after = '''        let health = self.health_frame(turn.encounter.hit, rules);
         let mut enemies = enemies;
         let mut inputs = station::OwnerInputs {
@@ -499,8 +510,7 @@ after = '''        let health = self.health_frame(turn.encounter.hit, rules);
             },
             &mut inputs,
         )?;
-        enemies.actors = moved.owner.candidate.actors;
-        Ok(OrdinaryCandidates { player, enemies, health, inputs: turn.inputs })'''
+        enemies.actors = moved.owner.candidate.actors;'''
 case = "chain-any-0003-DFD7/0-41"
 
 # In flight the adapter drops his upward speed before each run: the lift-off at 879 leaves
@@ -796,8 +806,9 @@ case = "any-power-on/0-567"
 name = "played-file-select-choice-sound-2b"
 responsibility = "played"
 file = "crates/verify/src/replay/played/screens.rs"
-before = "Sound::Menu(MenuSound::ChoiceMade) => code(LIBRARY_ONE.tag, 0x2A),"
-after = "Sound::Menu(MenuSound::ChoiceMade) => code(LIBRARY_ONE.tag, 0x2B),"
+before = "let (queue, number, _) = crate::replay::sender_offer::opening(effects, *offer)?;"
+after = '''let (queue, number, _) = crate::replay::sender_offer::opening(effects, *offer)?;
+            let number = if offer.cue == sound::CueId::FileChosen { 0x2B } else { number };'''
 case = "any-power-on/0-567"
 
 [[fault]]
@@ -1013,15 +1024,14 @@ case = "chain-any-0007-E06B/0-258"
 name = "played-return-passage-drops-carried-position"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''        let view = exports.scene.camera;
-        let play::PassageSamples {
+before = '''        let play::PassageSamples {
             drawn,
             pad: pad_and_cover,
             hud: out_of_play,
         } = play::passage_samples(
             &mut frame::PassageReceivers {
                 state: self,
-                passing,
+                visit,
                 pad_program: &content.pad_program,
                 held: JumpButton::of(inputs.held),
                 rules,
@@ -1031,7 +1041,6 @@ before = '''        let view = exports.scene.camera;
         );'''
 after = '''        let intended_position = exports.scene.her;
         exports.scene.her = self.samus.movement.position;
-        let view = exports.scene.camera;
         let play::PassageSamples {
             drawn,
             pad: pad_and_cover,
@@ -1039,7 +1048,7 @@ after = '''        let intended_position = exports.scene.her;
         } = play::passage_samples(
             &mut frame::PassageReceivers {
                 state: self,
-                passing,
+                visit,
                 pad_program: &content.pad_program,
                 held: JumpButton::of(inputs.held),
                 rules,
@@ -1344,16 +1353,16 @@ case = "weapons/intro-ordinary-missiles"
 [[fault]]
 name = "played-brightening-jump-draw-at-completion"
 responsibility = "played"
-file = "crates/game/src/production/played/frame.rs"
+file = "crates/game/src/production/played.rs"
 before = '''        let visit = play::passage_jump_history(
-            &self.state.passage.doors,
-            self.passing.timing.work_begun,
-            report,
+            &self.passage.doors,
+            passing.timing.work_begun,
+            &exports.report,
         );'''
 after = '''        let visit = play::passage_jump_history(
-            &self.state.passage.doors,
-            self.passing.timing.work_done.is_ready().into(),
-            report,
+            &self.passage.doors,
+            passing.timing.work_done.is_ready().into(),
+            &exports.report,
         );'''
 case = "chain-any-0009-DFD7/0-330"
 
@@ -1427,10 +1436,9 @@ rule = "boss-ceres-ridley/TailSwishes"
 responsibility = "played"
 file = "crates/game/src/production/played/ridley.rs"
 before = "    if matches!(run.ridley.phase, RidleyPhase::FakeRetreat) {"
-after = """
-    let mut run = run;
-    run.swish = None;
-    if matches!(run.ridley.phase, RidleyPhase::FakeRetreat) {"""
+after = '''    let mut run = run;
+    run.sounds.retain(|offer| offer.cue != sound::CueId::TailSwish);
+    if matches!(run.ridley.phase, RidleyPhase::FakeRetreat) {'''
 case = "chain-any-0006-E0B5/0-3149"
 
 [[fault]]
@@ -1858,19 +1866,18 @@ case = "any-power-on/0-2475"
 name = "played-intro-room-sounds-dropped"
 responsibility = "played"
 file = "crates/game/src/frame/intro_timing.rs"
-before = "IntroCutEvent::RoomTurned(_) => sounds.append(room_sounds),"
-after = "IntroCutEvent::RoomTurned(_) => room_sounds.clear(),"
+before = "IntroCutEvent::Scene(IntroEvent::Effect(offer)) | IntroCutEvent::RoomSound(offer) => {"
+after = '''IntroCutEvent::RoomSound(_) => {}
+            IntroCutEvent::Scene(IntroEvent::Effect(offer)) => {'''
 case = "any-power-on/0-2614"
 
 [[fault]]
 name = "played-intro-room-sound-sent-to-wrong-queue"
 responsibility = "played"
-file = "crates/game/src/production/played/front_end/intro_actor.rs"
-before = '                .map(super::Sound::Appearance)'
-after = '''                .map(|mut offer| {
-                    offer.queue = player::appearance::SoundQueue::Footsteps;
-                    super::Sound::Appearance(offer)
-                })'''
+file = "crates/game/src/frame/intro_timing.rs"
+before = "IntroCutEvent::Scene(IntroEvent::Effect(offer)) | IntroCutEvent::RoomSound(offer) => {"
+after = '''IntroCutEvent::RoomSound(_) => sounds.push(Sound::Effect(sound::EffectOffer::usual(sound::CueId::Footstep))),
+            IntroCutEvent::Scene(IntroEvent::Effect(offer)) => {'''
 case = "any-power-on/0-2614"
 
 [[fault]]
@@ -2523,69 +2530,49 @@ case = "any-power-on/0-15196"
 
 [[fault]]
 name = "shaft-sound-ignore-room-hold"
-rule = "audio-transport/OfferAcceptance"
+rule = "audio-sender/EffectJoins"
 responsibility = "audio-sender"
-file = "crates/game/src/production/played/shaft_sound.rs"
-before = '''    Ok(play::room_sound_work(
-        sender,
-        doors,
-        burst.is_some().into(),
-        reply,
-    ))'''
-after = '''    let kept = if doors.room_sounds[rooms::doors::RoomSound::Held] {
-        sound::Sounds::Disabled
-    } else {
-        sender.permission
-    };
-    sender.permission = sound::Sounds::Enabled;
-    let offer = sender.turn(sound::RumbleTurn {
-        hold: false.into(),
-        cue: burst.is_some().into(),
-        release: false.into(),
-        reply,
-    });
-    sender.permission = if doors.room_sounds[rooms::doors::RoomSound::LetThrough] {
-        sound::Sounds::Enabled
-    } else {
-        kept
-    };
-    Ok(offer)'''
+file = "crates/game/src/production/played/frame.rs"
+before = '''        .run(self.effect_sender(content)?, admitted.audio.service)'''
+after = '''        .run({
+            let mut sender = self.effect_sender(content)?;
+            if actors.turns.iter().any(|offer| offer.cue == sound::CueId::ShaftExplosion) {
+                sender.apply(&[sound::SenderWork::Effect(sound::EffectWork::Release)]).map_err(Fault::Sound)?;
+            }
+            sender
+        }, admitted.audio.service)'''
 case = "audio-sender/shaft-bursts"
 
 [[fault]]
 name = "shaft-sound-service-before-offer"
 responsibility = "audio-sender"
-file = "crates/game/src/production/played/shaft_sound.rs"
-before = '''    Ok(play::room_sound_work(
-        sender,
-        doors,
-        burst.is_some().into(),
-        reply,
-    ))'''
-after = '''    if let Some(reply) = reply {
-        sound::serve(&mut sender.sender, &mut sender.request, reply);
-    }
-    Ok(play::room_sound_work(sender, doors, burst.is_some().into(), None))'''
+file = "crates/game/src/production/played.rs"
+before = '''        let room = self.ordinary_room(inputs)?;'''
+after = '''        let room = self.ordinary_room(inputs)?;
+        let mut early = admitted.clone();
+        if let play::RoomSoundService::Ambient(reply) = early.audio.service {
+            early.audio.service = play::RoomSoundService::All(sound::EffectService::Withheld);
+            let mut sender = self.effect_sender(content)?;
+            sender.apply(&[sound::SenderWork::Service { group: sound::SoundGroup::Ambient, reply }]).map_err(Fault::Sound)?;
+            self.sender = sender.into_state();
+        }
+        let admitted = &early;'''
 case = "audio-sender/shaft-bursts"
 
 [[fault]]
 name = "shaft-sound-cull-before-offer"
 responsibility = "audio-sender"
-file = "crates/game/src/production/played.rs"
-before = '''        shaft_sound::turn(
-            &mut self.shaft_sound,
-            turn,'''
-after = '''        let view = self.vent_camera();
-        let sound_turn = turn.map(|mut turn| {
-            turn.burst = turn.burst.filter(|burst| {
-                burst.centre.x.0.wrapping_sub(view.x.0) < 256
-                    && burst.centre.y.0.wrapping_sub(view.y.0) < 256
-            });
-            turn
-        });
-        shaft_sound::turn(
-            &mut self.shaft_sound,
-            sound_turn,'''
+file = "crates/game/src/production/played/station.rs"
+before = '''        let frame = &population.station;'''
+after = '''        let mut population = population;
+        let view = self.vent_camera();
+        if let Some(burst) = population.overlay.and_then(|turn| turn.burst)
+            && (burst.centre.x.0.wrapping_sub(view.x.0) >= 256
+                || burst.centre.y.0.wrapping_sub(view.y.0) >= 256)
+        {
+            population.sound_offers.turns.retain(|offer| offer.cue != sound::CueId::ShaftExplosion);
+        }
+        let frame = &population.station;'''
 case = "audio-sender/shaft-bursts"
 
 [[fault]]
@@ -2924,7 +2911,7 @@ file = "crates/game/src/production/played/warning.rs"
 before = '''        let heading = positioned_line(&art.heading)?;'''
 after = '''        let mut art = art;
         if let Some(types::program::Step::Show { shows: actors::warning::text::WarningEnglishCell::Letter { stroke, .. }, .. }) = art.english.cells.0.first_mut() {
-            *stroke = Some(WarningStroke);
+            *stroke = Some(actors::warning::WarningStroke);
         }
         let heading = positioned_line(&art.heading)?;'''
 case = "ridley/alternate-warning"
@@ -3181,7 +3168,10 @@ rule = "boss-ceres-ridley/Roars"
 responsibility = "played"
 file = "crates/game/src/production/played/station.rs"
 before = "ridley: enemies.ridley,"
-after = "ridley: enemies.ridley.map(|run| RidleyRun { roar: None, ..run }),"
+after = '''ridley: enemies.ridley.map(|mut run| {
+                run.sounds.retain(|offer| offer.cue != sound::CueId::RidleyRoar);
+                run
+            }),'''
 case = "chain-any-0006-E0B5/0-620"
 
 [[fault]]
@@ -3190,5 +3180,16 @@ rule = "boss-ceres-ridley/BabyCries"
 responsibility = "played"
 file = "crates/game/src/production/played/station.rs"
 before = "ridley: enemies.ridley,"
-after = "ridley: enemies.ridley.map(|run| RidleyRun { cry: None, ..run }),"
+after = '''ridley: enemies.ridley.map(|mut run| {
+                run.baby_cry = None;
+                run
+            }),'''
 case = "chain-any-0006-E0B5/0-300"
+
+[[fault]]
+name = "return-passages-miss-ambient-acknowledgements"
+responsibility = "audio-sender"
+file = "crates/verify/src/replay/played/witnesses/shaft.rs"
+before = "            sound::Request::Cue(self.cue)"
+after = "            if self.cue == sound::CueId::BackgroundSilence { sound::Request::Absent } else { sound::Request::Cue(self.cue) }"
+case = "audio-sender/shaft-bursts"

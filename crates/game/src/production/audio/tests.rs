@@ -1,56 +1,73 @@
-use crate::production::tests::fixtures;
-use crate::production::{AudioFrame, Production};
+use super::Fault;
+use crate::production::{
+    AdmissionFault, AudioFrame, Production, ProductionFault, Unsupported, tests::fixtures,
+};
 
-use sound::{CueId, OfferPermission, QueueAllowance, Request, SoundGroup};
+use sound::frame::{AudioFrameError, EffectCadence, FrameCadence, TurnCount};
+use sound::{
+    CueAllowance, CueId, EffectBank, EffectBankRow, EffectDisposition, EffectOccasion, EffectOffer,
+    EffectRefusal, EffectWork, Request, SoundGroup,
+};
 
 fn admit() -> Production {
     fixtures::admit_audio(fixtures::transport(), fixtures::audio_content()).unwrap()
 }
 
-fn offer(cue: CueId) -> sound::Offer {
-    sound::Offer {
-        cue,
-        allowance: QueueAllowance::Six,
-        permission: OfferPermission::Enabled,
+const fn offer(cue: CueId) -> EffectWork {
+    EffectWork::Offer(EffectOffer::usual(cue))
+}
+
+fn busy(work: &[EffectWork]) -> crate::production::AdvanceInput<'_> {
+    AudioFrame {
+        work,
+        cadence: fixtures::busy_cadence(),
     }
+    .into()
 }
 
 #[test]
 fn a_frame_offers_then_serves_and_the_service_presents_the_offered_cue() {
     let mut production = admit();
-    assert_eq!(
-        production.advance(
+    let report = production
+        .advance(
             AudioFrame {
-                offers: &[offer(CueId::Land)],
+                work: &[offer(CueId::Land)],
                 cadence: fixtures::busy_cadence(),
             }
-            .into()
-        ),
-        Ok(crate::production::Bus::default())
-    );
+            .into(),
+        )
+        .unwrap()
+        .audio
+        .unwrap();
+    let contact = SoundGroup::Contact;
+    assert_eq!(report.offers[0].result, EffectDisposition::Joined);
+    assert_eq!(report.service[contact], Some(Request::Cue(CueId::Land)));
     let state = production.transport().unwrap();
     assert_eq!(
-        state.request_lines[SoundGroup::Contact],
+        state.sender.request_lines[contact],
         Request::Cue(CueId::Land)
     );
-    assert!(state.senders[SoundGroup::Contact].queue.is_empty());
+    assert!(state.sender.senders[contact].queue.cues().is_empty());
 }
 
 #[test]
 fn a_frame_without_turns_or_service_only_queues_its_offers() {
     let mut production = admit();
-    production
+    let report = production
         .advance(
             AudioFrame {
-                offers: &[offer(CueId::Land), offer(CueId::Door)],
+                work: &[offer(CueId::Land), offer(CueId::Door)],
                 cadence: fixtures::silent_cadence(),
             }
             .into(),
         )
+        .unwrap()
+        .audio
         .unwrap();
+    assert!(report.service.values().all(Option::is_none));
     let state = production.transport().unwrap();
     assert_eq!(
-        state.senders[SoundGroup::Contact]
+        state.sender.senders[SoundGroup::Contact]
             .queue
             .cues()
             .iter()
@@ -58,7 +75,10 @@ fn a_frame_without_turns_or_service_only_queues_its_offers() {
             .collect::<Vec<_>>(),
         [CueId::Land, CueId::Door]
     );
-    assert_eq!(state.request_lines[SoundGroup::Contact], Request::Absent);
+    assert_eq!(
+        state.sender.request_lines[SoundGroup::Contact],
+        Request::Absent
+    );
 }
 
 #[test]
@@ -67,7 +87,7 @@ fn a_restored_transport_plays_its_next_frame_as_the_carried_one() {
     carried
         .advance(
             AudioFrame {
-                offers: &[offer(CueId::Beam)],
+                work: &[offer(CueId::Beam)],
                 cadence: fixtures::busy_cadence(),
             }
             .into(),
@@ -80,7 +100,7 @@ fn a_restored_transport_plays_its_next_frame_as_the_carried_one() {
         production
             .advance(
                 AudioFrame {
-                    offers: &[],
+                    work: &[],
                     cadence: fixtures::busy_cadence(),
                 }
                 .into(),
@@ -89,4 +109,106 @@ fn a_restored_transport_plays_its_next_frame_as_the_carried_one() {
     }
     assert_eq!(restored.state(), carried.state());
     assert_eq!(restored.save().unwrap(), carried.save().unwrap());
+}
+
+#[test]
+fn restore_requires_the_same_effect_bank_even_when_the_playback_graph_matches() {
+    let carried = admit();
+    let saved = carried.save().unwrap();
+    let mut content = carried.content().clone();
+    let graph = &mut content.audio.as_mut().unwrap().graph;
+    let mut rows: Vec<EffectBankRow> = graph.effect_bank.clone().into();
+    rows.push(EffectBankRow::new(
+        CueId::ContactSilence,
+        SoundGroup::Contact,
+        EffectOccasion::Usual,
+        CueAllowance::Six,
+    ));
+    graph.effect_bank = EffectBank::new(rows).unwrap();
+    assert_eq!(
+        Production::restore(&saved, content, crate::production::Rules::default()),
+        Err(AdmissionFault::ContentChanged),
+    );
+}
+
+#[test]
+fn an_unknown_offer_and_a_missing_playback_clip_refuse_at_distinct_turns() {
+    let mut production = admit();
+    let before = production.save().unwrap();
+    assert_eq!(
+        production.advance(busy(&[offer(CueId::Land), offer(CueId::ContactSilence)])),
+        Err(ProductionFault::Unsupported(Unsupported::Audio(
+            Fault::Frame(AudioFrameError::Offer(EffectRefusal::UnknownCue),)
+        ))),
+    );
+    assert_eq!(production.save().unwrap(), before);
+
+    let unknown_occasion = EffectWork::Offer(EffectOffer::new(
+        CueId::Land,
+        EffectOccasion::ShutterOpening,
+    ));
+    assert_eq!(
+        production.advance(busy(&[unknown_occasion])),
+        Err(ProductionFault::Unsupported(Unsupported::Audio(
+            Fault::Frame(AudioFrameError::Offer(EffectRefusal::UnknownOccasion),)
+        ))),
+    );
+    assert_eq!(production.save().unwrap(), before);
+
+    production.advance(busy(&[offer(CueId::Door)])).unwrap();
+    let before = production.save().unwrap();
+    let mut production = production.restore_from(&before).unwrap();
+    assert_eq!(
+        production.advance(busy(&[])),
+        Err(ProductionFault::Unsupported(Unsupported::Audio(
+            Fault::Frame(AudioFrameError::MissingClip {
+                group: SoundGroup::Contact,
+                cue: CueId::Door,
+            },)
+        ))),
+    );
+    assert_eq!(production.save().unwrap(), before);
+}
+
+#[test]
+fn held_service_reports_each_clear_and_the_rejected_offer() {
+    let mut production = admit();
+    production
+        .advance(
+            AudioFrame {
+                work: &[offer(CueId::Land)],
+                cadence: fixtures::busy_cadence(),
+            }
+            .into(),
+        )
+        .unwrap();
+    let report = production
+        .advance(
+            AudioFrame {
+                work: &[EffectWork::Hold, offer(CueId::Door)],
+                cadence: FrameCadence {
+                    effects: EffectCadence::AroundHeldService {
+                        before: TurnCount::ZERO,
+                        after: TurnCount::ZERO,
+                    },
+                    music: TurnCount::ZERO,
+                },
+            }
+            .into(),
+        )
+        .unwrap()
+        .audio
+        .unwrap();
+    assert_eq!(report.offers[0].result, EffectDisposition::Disabled);
+    assert!(
+        report
+            .service
+            .values()
+            .all(|write| *write == Some(Request::Absent))
+    );
+    let state = production.transport().unwrap();
+    assert_eq!(
+        state.sender.senders[SoundGroup::Contact].progress,
+        sound::SenderProgress::AwaitInterruptedClear,
+    );
 }

@@ -50,7 +50,7 @@ decisions = 0
 decisions = 0
 
 ["crates/game/src/production/played.rs"]
-decisions = 10
+decisions = 9
 
 ["crates/game/src/production/played/arrival.rs"]
 decisions = 27
@@ -152,7 +152,7 @@ decisions = 1
 decisions = 13
 
 ["crates/game/src/production/played/samus.rs"]
-decisions = 5
+decisions = 4
 
 ["crates/game/src/production/played/samus_picture.rs"]
 decisions = 4
@@ -171,9 +171,6 @@ decisions = 1
 
 ["crates/game/src/production/played/shaft/dust.rs"]
 decisions = 7
-
-["crates/game/src/production/played/shaft_sound.rs"]
-decisions = 2
 
 ["crates/game/src/production/played/start.rs"]
 decisions = 0

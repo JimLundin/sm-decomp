@@ -29,8 +29,8 @@ fn a_hit_throws_her_back_in_her_hurt_colours() {
     let energy = types::WholeEnergy::new(84).unwrap();
     let her = state
         .her_frame(
-            (&frame_inputs, &[]),
-            super::content(&content, &rules()),
+            (&frame_inputs, &[], None),
+            (&content, &rules()),
             (Some(contact), energy),
         )
         .unwrap()
@@ -50,8 +50,8 @@ fn a_hit_throws_her_back_in_her_hurt_colours() {
     let energy = types::WholeEnergy::new(99).unwrap();
     let next = state
         .her_frame(
-            (&frame_inputs, &[]),
-            super::content(&content, &rules()),
+            (&frame_inputs, &[], None),
+            (&content, &rules()),
             (None, energy),
         )
         .unwrap()

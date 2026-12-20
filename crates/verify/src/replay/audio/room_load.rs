@@ -4,7 +4,10 @@ use crate::replay::{Outcome, Sources, data_failure, read_lock};
 use data::assets::audio::CueAliases;
 use game::production::audio;
 use serde::Deserialize;
-use sound::{ReleaseHistory, Request, SenderProgress, SenderState, SoundGroup, State};
+use sound::{
+    OfferCurrent, ReleaseHistory, Request, SenderCheckpoint, SenderProgress, SenderState,
+    SoundGroup, State,
+};
 
 #[derive(Deserialize)]
 struct Groups<T> {
@@ -68,11 +71,18 @@ pub(crate) fn admit(
     let rom = import::rom::Rom::new(image)
         .map_err(|_| data_failure(None, "opening Ceres ROM identity"))?;
     let bank = crate::replay::cartridge::from_rom(&rom)?.sound;
-    if bank.content != tape.content
-        || bank.music_reply != tape.seed.resident_music_reply
-        || bank.echo_delay != tape.seed.song.mix.echo_delay
-        || !aliases_match(&bank.aliases, &tape.aliases)
-    {
+    let aliases_match = aliases_match(&bank.aliases, &tape.aliases);
+    let routing_matches = tape.aliases.iter().all(|alias| {
+        matches!(
+            (super::group(alias.group), bank.content.effect_bank.queue(alias.cue)),
+            (Ok(observed), Ok(admitted)) if observed == admitted
+        )
+    });
+    let graph_matches =
+        bank.content.tracks == tape.content.tracks && bank.content.effects == tape.content.effects;
+    let music_matches = bank.music_reply == tape.seed.resident_music_reply
+        && bank.echo_delay == tape.seed.song.mix.echo_delay;
+    if !(graph_matches && music_matches && aliases_match && routing_matches) {
         return Err(data_failure(
             None,
             "ROM-selected audio and native graph disagree",
@@ -85,7 +95,7 @@ pub(crate) fn admit(
     let seed = &tape.seed;
     let loaded = senders
         .values()
-        .all(|sender| sender.progress == SenderProgress::Ready && sender.queue.is_empty());
+        .all(|sender| sender.progress == SenderProgress::Ready && sender.queue.cues().is_empty());
     let replies_match = SoundGroup::IN_TURN_ORDER.iter().all(|line| {
         encode(&tape.aliases, *line, seed.groups[*line].reply)
             == tape.initial_replies.get(super::slot(*line)).copied()
@@ -102,8 +112,11 @@ pub(crate) fn admit(
         return Err(data_failure(None, "opening Ceres audio load"));
     }
     let state = State {
-        senders,
-        request_lines,
+        sender: SenderCheckpoint {
+            senders,
+            request_lines,
+            current: OfferCurrent::ENABLED,
+        },
         groups: seed.groups.clone(),
         song: seed.song.clone(),
         music_reply: seed.resident_music_reply.clone(),

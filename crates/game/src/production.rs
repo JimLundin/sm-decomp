@@ -40,7 +40,7 @@ mod systems;
 mod tests;
 pub mod weapons;
 pub mod world;
-pub use animation::{AppearanceContent, ClipFault, FigureClip, pulse_colours};
+pub use animation::{AppearanceContent, FigureClip, pulse_colours};
 use content::Context;
 pub use content::{MovementContent, PoseContent};
 use escape_departure::State as Escape;
@@ -75,7 +75,6 @@ pub enum AdmissionFault {
     MovementTouchdownFigure,
     Audio(audio::Fault),
     Weapons(crate::weapons_projectiles_bridge::Fault),
-    Appearance(ClipFault),
     ContentChanged,
     RulesChanged,
     ContentEncoding,
@@ -103,7 +102,7 @@ pub enum Unsupported {
     ReactiveBeamWorld,
     MovementTouchdownCurrent,
     MovementTouchdownAir,
-    MovementTouchdownSound(types::SoundRequest),
+    Audio(audio::Fault),
     BeamContinuation,
     BeamSpan,
     BeamDrawing,
@@ -117,7 +116,7 @@ pub enum ProductionFault {
     Unsupported(Unsupported),
     Movement(player::movement::Unmoved<tilemap::MotionRefusal>),
     Weapons(crate::weapons_projectiles_bridge::Fault),
-    Appearance(ClipFault),
+    Appearance(player::appearance::AppearanceRefusal),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

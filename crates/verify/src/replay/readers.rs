@@ -15,7 +15,7 @@ pub(crate) enum InputReader {
     IntroMissiles(super::intro_missiles::Inputs),
     Discovery(CutTape<game::production::played::discovery::Frame>),
     LandingSite(CutTape<game::production::played::landing_site::Work>),
-    SenderOffer(Vec<sound::Offer>),
+    SenderOffer(Vec<sound::EffectWork>),
     MovementTouchdown(Box<super::movement_touchdown::Inputs>),
     NativeSearch(Box<super::native_search::Inputs>),
     Recorded(Box<super::recorded::Inputs>),
@@ -41,13 +41,18 @@ pub(crate) enum ActualReader {
     Blackout(super::blackout::Entry),
     StandingBody(std::rc::Rc<data::dma::StandingStripSources>),
     Intro,
-    IntroRooms { missiles: u16 },
+    IntroRooms {
+        missiles: u16,
+    },
     Flashback,
     Playback,
     IntroMissiles,
-    Discovery,
+    Discovery(super::discovery::Projection),
     LandingSite,
-    SenderOffer(sound::SoundGroup),
+    SenderOffer(
+        sound::SoundGroup,
+        Option<super::sender_offer::ObservedOffer>,
+    ),
     MovementTouchdown(Option<Box<super::movement_touchdown::Outputs>>),
     NativeSearch(Option<Box<player::movement::Outcome>>),
     Recorded(super::recorded::Actual),
@@ -165,7 +170,7 @@ impl InputReader {
             Self::Flashback(inputs) => inputs.advance(production, cut),
             Self::IntroMissiles(inputs) => inputs.advance(production, cut),
             Self::MovementTouchdown(inputs) => inputs.advance(production, cut),
-            Self::SenderOffer(offers) => super::sender_offer::advance(production, offers, cut),
+            Self::SenderOffer(work) => super::sender_offer::advance(production, work, cut),
             Self::NativeSearch(inputs) => inputs.advance(production, cut),
             Self::Recorded(reader) => reader.advance(production, cut),
             Self::Audio(tape) => audio::advance(production, tape, cut),
@@ -271,9 +276,11 @@ impl ActualReader {
             (Self::Playback, InputReader::Playback(_), SceneOutputs::Playback(output)) => {
                 super::playback::actual(production, output)
             }
-            (Self::Discovery, InputReader::Discovery(_), SceneOutputs::Discovery(output)) => {
-                super::discovery::actual(production, Some(&output))
-            }
+            (
+                Self::Discovery(projection),
+                InputReader::Discovery(_),
+                SceneOutputs::Discovery(output),
+            ) => super::discovery::actual(production, projection, Some(&output)),
             (
                 Self::LandingSite,
                 InputReader::LandingSite(_),
@@ -316,7 +323,8 @@ impl ActualReader {
                 *retained = Some(outputs);
                 Ok(fields)
             }
-            (Self::SenderOffer(group), InputReader::SenderOffer(_), _) => {
+            (Self::SenderOffer(group, observed), InputReader::SenderOffer(_), bus) => {
+                super::sender_offer::verify_report(bus.audio, *group, *observed, cut)?;
                 super::sender_offer::actual(production, *group)
             }
             (Self::NativeSearch(retained), InputReader::NativeSearch(_), outputs) => {
@@ -351,7 +359,7 @@ impl ActualReader {
             ),
             Self::Playback => super::playback::initial(production),
             Self::IntroMissiles => super::intro_missiles::actual(production, None),
-            Self::Discovery => super::discovery::actual(production, None),
+            Self::Discovery(projection) => super::discovery::actual(production, projection, None),
             Self::StandingBody(sources) => super::blackout::standing::actual(
                 production,
                 &game::production::blackout::Output::default(),
@@ -364,7 +372,7 @@ impl ActualReader {
             ),
             Self::LandingSite => super::landing_site::actual(production),
             Self::IntroRooms { missiles } => super::intro_rooms::actual(production, *missiles),
-            Self::SenderOffer(group) => super::sender_offer::actual(production, *group),
+            Self::SenderOffer(group, _) => super::sender_offer::actual(production, *group),
             Self::MovementTouchdown(_) => super::movement_touchdown::initial(production),
             Self::NativeSearch(_) => super::touched_cells::initial(),
             Self::Recorded(actual) => actual.initial(production),

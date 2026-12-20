@@ -50,9 +50,18 @@ pub(crate) fn expected_sounds(
 }
 
 pub(crate) fn sounds(run: Option<&RidleyRun>) -> [Observation; 3] {
-    [
-        Observation::quantity(ROAR, i64::from(run.and_then(|run| run.roar).is_some())),
-        Observation::quantity(CRY, i64::from(run.and_then(|run| run.cry).is_some())),
-        Observation::quantity(SWISH, i64::from(run.and_then(|run| run.swish).is_some())),
-    ]
+    use sound::CueId::{CeresBabyCry, RidleyRoar, TailSwish};
+    let offers = run.into_iter().flat_map(|run| {
+        run.sounds
+            .iter()
+            .copied()
+            .chain(run.baby_picture_sound().map(|(_, cry)| cry))
+    });
+    [(ROAR, RidleyRoar), (CRY, CeresBabyCry), (SWISH, TailSwish)].map(|(field, cue)| {
+        let count = offers
+            .clone()
+            .filter(|offer| *offer == sound::EffectOffer::usual(cue))
+            .count();
+        Observation::quantity(field, i64::try_from(count).unwrap_or(i64::MAX))
+    })
 }

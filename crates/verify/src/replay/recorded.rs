@@ -508,7 +508,7 @@ impl Inputs {
                 let input = appearance::input(&prior.wram, content)?;
                 production.advance(FrameInput {
                     borrowed: Borrowed {
-                        appearance: Some(&input),
+                        appearance: Some((&input, appearance::sounds_waiting(&prior.wram)?)),
                         ..Borrowed::default()
                     },
                 })

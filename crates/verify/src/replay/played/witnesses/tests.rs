@@ -81,3 +81,30 @@ fn unrelated_current_recipes_can_omit_the_shared_played_witnesses() {
     document.played_witnesses = None;
     assert!(Index::parse(&document.text()).is_ok());
 }
+
+#[test]
+fn ambient_acknowledgements_follow_the_offered_cue_and_release() {
+    use sound::{CueId, Request};
+    let catalogue = super::parse(INDEX).unwrap();
+    let shaft = catalogue.shaft().unwrap();
+    for (row, first, last) in [
+        ("chain-any-0007-E06B", 100, 106),
+        ("chain-any-0008-E021", 105, 111),
+        ("chain-any-0009-DFD7", 173, 179),
+        ("chain-any-0010-DF8D", 115, 118),
+    ] {
+        let reply = |cut| shaft.sound((row, cut)).unwrap().reply(cut);
+        assert_eq!(reply(first - 1), Request::Absent);
+        assert_eq!(reply(first), Request::Cue(CueId::BackgroundSilence));
+        assert_eq!(reply(last), Request::Cue(CueId::BackgroundSilence));
+        assert_eq!(reply(last + 1), Request::Absent);
+    }
+    for wrong in ["Door", "ShaftExplosion"] {
+        let text = INDEX.replacen(
+            "cue = \"BackgroundSilence\"",
+            &format!("cue = \"{wrong}\""),
+            1,
+        );
+        assert!(super::parse(&text).is_err());
+    }
+}

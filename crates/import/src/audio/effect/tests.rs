@@ -1,5 +1,14 @@
 use super::*;
-use crate::audio::tests::blocks;
+use crate::audio::{MUSIC_UPLOADS, tests::blocks};
+use crate::reader::Reader as RomReader;
+use crate::rom::{Rom, test_rom_path};
+
+const fn definition(group: SoundGroup, byte: u8, parts: usize) -> ClipSource {
+    ClipSource {
+        alias: CueAlias { group, byte },
+        parts,
+    }
+}
 
 fn instrument_source() -> Vec<u8> {
     blocks(&[
@@ -16,7 +25,7 @@ fn physical_parts_and_cue_aliases_belong_to_their_own_list() {
     let area = Upload::parse(&[0; 4]).unwrap();
     let mut resources = Resources::new(&common, &area);
     let mut used = Vec::new();
-    let definition = cue(SoundGroup::Contact, 1, CueId::Land, 2);
+    let first = definition(SoundGroup::Contact, 1, 2);
     let source = [
         0x04, 1, 0x04, 1, 0x08, 1, 0x0e, 1, 0, 30, 30, 0x93, 5, 0xff, 0, 30, 30, 0x99, 6, 0xff,
     ];
@@ -26,18 +35,18 @@ fn physical_parts_and_cue_aliases_belong_to_their_own_list() {
         region: upload.block(0x100).unwrap(),
         directory_end: 0x104,
     };
-    let content = clip(source_region, definition, &mut resources, &mut used).unwrap();
+    let content = clip(source_region, first, &mut resources, &mut used).unwrap();
     assert_eq!(content.parts.len(), 2);
     assert_eq!(content.parts[0].spans[0].duration.0.get(), 5);
     assert_eq!(content.parts[1].spans[0].duration.0.get(), 6);
 
-    let duplicate = cue(SoundGroup::Contact, 2, CueId::Door, 2);
+    let duplicate = definition(SoundGroup::Contact, 2, 2);
     assert_eq!(
         clip(source_region, duplicate, &mut resources, &mut used),
         Err(cue_fault())
     );
 
-    let wrong_arity = cue(SoundGroup::Contact, 1, CueId::Land, 1);
+    let wrong_arity = definition(SoundGroup::Contact, 1, 1);
     assert_eq!(
         clip(source_region, wrong_arity, &mut resources, &mut Vec::new()),
         Err(cue_fault())
@@ -54,7 +63,7 @@ fn physical_parts_and_cue_aliases_belong_to_their_own_list() {
                 region: broken,
                 ..source_region
             },
-            definition,
+            first,
             &mut resources,
             &mut Vec::new()
         ),
@@ -86,7 +95,7 @@ fn cue_directory_slots_cannot_supply_part_lists() {
     let area = Upload::parse(&[0; 4]).unwrap();
     let mut resources = Resources::new(&common, &area);
     let region = upload.block(0x100).unwrap();
-    let cue = cue(SoundGroup::Action, 1, CueId::Beam, 1);
+    let cue = definition(SoundGroup::Action, 1, 1);
     assert_eq!(
         clip(
             CueLibrary {
@@ -99,4 +108,28 @@ fn cue_directory_slots_cannot_supply_part_lists() {
         ),
         Err(Refused::new("audio upload pointer", Why::Unknown))
     );
+}
+
+#[test]
+#[ignore = "player ROM"]
+fn the_shaft_clip_resolves_in_the_boss_resident_library() {
+    let rom = Rom::new(std::fs::read(test_rom_path()).unwrap()).unwrap();
+    let read = RomReader::new(rom.lorom(), "shaft audio upload");
+    let common = Upload::read(read, MUSIC_UPLOADS).unwrap();
+    let boss_upload = read.advance(MUSIC_UPLOADS, 0x24).unwrap();
+    let area = Upload::read(read, boss_upload).unwrap();
+    let mut resources = Resources::new(&common, &area);
+    let definition = ClipSource {
+        alias: native_alias(CueId::ShaftExplosion).unwrap(),
+        parts: 1,
+    };
+    let mut used = Vec::new();
+    let clip = library_clip((&common, &area), definition, &mut resources, &mut used).unwrap();
+    assert_eq!(used.len(), 1);
+    assert_eq!(used.first(), Some(&(0x3e20..0x3e41)));
+    assert_eq!(clip.parts.len(), 1);
+    assert_eq!(clip.parts[0].loop_start, None);
+    assert_eq!(clip.parts[0].spans.len(), 6);
+    assert_eq!(resources.instruments.len(), 2);
+    assert_eq!(resources.samples.len(), 2);
 }

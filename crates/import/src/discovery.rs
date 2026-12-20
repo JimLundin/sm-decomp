@@ -5,13 +5,13 @@ use data::assets::discovery::Scene;
 use scenes::discovery::{
     scene::{
         DiscoveryScene, DrawingRef, DropletContent, FragmentContent, PaletteRef, PictureShow,
-        ShellPictures, SoundOffer, SoundRef, SpriteRef, Track,
+        ShellPictures, SpriteRef, Track,
     },
     state::{Coord, Offset, RoomPoint},
 };
+use types::Pair;
 use types::program::clip;
 use types::program::{Frames, Program, Step, StepIndex};
-use types::{Pair, QueueAllowance};
 
 const LIST_BANK: u8 = 0x8b;
 const ART_BANK: u8 = 0x8c;
@@ -280,12 +280,7 @@ pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
     if palette > 7 {
         return Err(read.read.record("discovery palette").refused(Why::Range));
     }
-    let sound = |at| {
-        u8::try_from(read.value(at)?)
-            .map_err(|_| read.read.record("discovery sound").refused(Why::Range))
-    };
-    let hatch_sound = sound(0xa950)?;
-    let cry = sound(0xbaa0)?;
+    let [hatch_sound, cry_sound] = crate::audio::discovery_offers(rom)?;
     let palette = PaletteRef(u16::from(palette));
     let content = DiscoveryScene {
         home,
@@ -321,18 +316,11 @@ pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
             })
             .collect::<Result<_, Refused>>()?,
         splash: splash.program(palette, Step::End),
-        hatch_sound: sound_offer(2, hatch_sound),
-        cry_sound: sound_offer(3, cry),
+        hatch_sound,
+        cry_sound,
     };
     Ok(Scene {
         content,
         drawings: read.drawings.finish().0.sprites,
     })
-}
-
-const fn sound_offer(library: u8, code: u8) -> SoundOffer {
-    SoundOffer {
-        sound: SoundRef(u16::from_be_bytes([library, code])),
-        allowance: QueueAllowance(6),
-    }
 }

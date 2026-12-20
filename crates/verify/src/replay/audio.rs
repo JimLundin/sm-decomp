@@ -5,13 +5,14 @@ use data::assets::audio::{CueAliases, cue_name};
 use serde::{Deserialize, Serialize};
 use sound::frame::{EffectCadence, FrameCadence, TurnCount};
 use sound::{
-    Content, CueId, GroupState, OfferPermission, QueueAllowance, Request, ResidentMusicReply,
-    SongState, SoundGroup,
+    CueId, EffectClip, EffectOffer, EffectWork, GroupState, Request, ResidentMusicReply, SongState,
+    SoundGroup, TrackContent,
 };
 use std::cmp::Ordering;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+pub(crate) mod fixture_cue;
 pub(crate) mod room_load;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -169,6 +170,7 @@ struct Presentation {
 struct Alias {
     group: u8,
     byte: u8,
+    #[serde(deserialize_with = "fixture_cue::cue")]
     cue: CueId,
 }
 
@@ -216,9 +218,24 @@ impl From<bool> for ReplayExtent {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct ObservedGraph {
+    #[serde(deserialize_with = "effect_clips")]
+    pub effects: BTreeMap<CueId, EffectClip>,
+    pub tracks: Vec<TrackContent>,
+}
+
+fn effect_clips<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<BTreeMap<CueId, EffectClip>, D::Error> {
+    BTreeMap::<fixture_cue::Cue, EffectClip>::deserialize(deserializer)
+        .map(|clips| clips.into_iter().map(|(cue, clip)| (cue.0, clip)).collect())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Fixture {
     seed: Seed,
-    content: Content,
+    content: ObservedGraph,
     inputs: Vec<Presentation>,
     publications: Vec<Publication>,
     initial_replies: [u8; 4],
@@ -235,13 +252,13 @@ struct Fixture {
 }
 
 pub struct Frame {
-    pub offers: Vec<sound::Offer>,
+    pub work: Vec<EffectWork>,
     pub cadence: FrameCadence,
 }
 
 pub struct InputTape {
     pub seed: Seed,
-    pub content: Content,
+    pub content: ObservedGraph,
     pub initial_replies: [u8; 4],
     aliases: Vec<Alias>,
     pub frames: Vec<(u64, Frame)>,
@@ -440,7 +457,7 @@ fn frames(
         if number > end {
             break;
         }
-        let (offers, service) = frame_offers(fixture, writes, index, &mut presented)?;
+        let (work, service) = frame_work(fixture, writes, index, &mut presented)?;
         let in_frame = |at: &&Instant| within(&fixture.cuts, index, **at);
         let effect = completed.iter().filter(in_frame).count();
         let before = earlier_turns(&completed, in_frame, service, effect);
@@ -448,7 +465,7 @@ fn frames(
         frames.push((
             number,
             Frame {
-                offers,
+                work,
                 cadence: FrameCadence {
                     effects: EffectCadence::AroundService {
                         before: turns(before)?,
@@ -462,13 +479,13 @@ fn frames(
     Ok(frames)
 }
 
-fn frame_offers(
+fn frame_work(
     fixture: &Fixture,
     writes: &[(SoundGroup, u8, Instant)],
     index: usize,
     presented: &mut enum_map::EnumMap<SoundGroup, u8>,
-) -> Result<(Vec<sound::Offer>, Option<Instant>), ProviderFault> {
-    let mut offers = Vec::new();
+) -> Result<(Vec<EffectWork>, Option<Instant>), ProviderFault> {
+    let mut work = Vec::new();
     let mut service = None;
     for &(line, byte, at) in writes
         .iter()
@@ -477,27 +494,19 @@ fn frame_offers(
         service.get_or_insert(at);
         if byte != 0 && byte != presented[line] {
             let cue = presented_cue(&fixture.aliases, line, byte)?;
-            offers.push(sound::Offer {
-                cue,
-                allowance: QueueAllowance::Fifteen,
-                permission: OfferPermission::Enabled,
-            });
+            work.push(EffectWork::Offer(EffectOffer::usual(cue)));
         }
         presented[line] = byte;
     }
-    Ok((offers, service))
+    Ok((work, service))
 }
 
 fn presented_cue(aliases: &[Alias], line: SoundGroup, byte: u8) -> Result<CueId, ProviderFault> {
-    let cue = aliases
+    aliases
         .iter()
         .find(|alias| group(alias.group).ok() == Some(line) && alias.byte == byte)
         .map(|alias| alias.cue)
-        .ok_or(ProviderFault::Admission("unsupported presentation byte"))?;
-    if cue.group() != line {
-        return Err(ProviderFault::Admission("cue group mismatch"));
-    }
-    Ok(cue)
+        .ok_or(ProviderFault::Admission("unsupported presentation byte"))
 }
 
 fn earlier_turns(
@@ -609,7 +618,7 @@ pub(crate) fn advance(
     production
         .advance(
             game::production::AudioFrame {
-                offers: &frame.offers,
+                work: &frame.work,
                 cadence: frame.cadence,
             }
             .into(),
@@ -651,7 +660,7 @@ pub(crate) fn actual(
         ));
         fields.push(Observation::quantity(
             format!("audio.request{index}"),
-            byte(state.request_lines[line])?,
+            byte(state.sender.request_lines[line])?,
         ));
     }
     Ok(fields)

@@ -231,6 +231,7 @@ struct Run {
     discovery_observations: crate::replay::discovery::Played,
     ended: Option<u64>,
     controller: Controller,
+    effects: Arc<sound::EffectBank>,
     queues: Option<Queues>,
     sounds: Vec<[u8; 3]>,
 }
@@ -354,6 +355,7 @@ impl Run {
             discovery_observations: self.discovery_observations.clone(),
             ended: self.ended,
             controller: self.controller,
+            effects: Arc::clone(&self.effects),
             queues: self.queues.clone(),
             sounds: self.sounds.clone(),
         })
@@ -418,6 +420,7 @@ impl Run {
             discovery_observations: crate::replay::discovery::Played::default(),
             ended: None,
             controller: Controller::default(),
+            effects: Arc::new(assets.sound.content.effect_bank),
             queues: None,
             sounds: Vec::new(),
         })
@@ -528,8 +531,7 @@ impl Run {
             }
             (_, front_end::State::Screens(after)) => {
                 self.admit_queues(observed)?;
-                self.sounds
-                    .extend(report.sounds.iter().filter_map(screens::sound_code));
+                screens::opening_sounds(&self.effects, &report.sounds, &mut self.sounds)?;
                 self.compare_screens(&after, observed)
             }
             (front_end::State::Screens(_), front_end::State::PowerOn(_)) => {

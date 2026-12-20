@@ -378,7 +378,7 @@ fn semantic_fields(bytes: [Vec<u8>; 5], order: DiscoveryOrder) -> Vec<Observatio
         .collect()
 }
 
-fn page_three(reply: DiscoveryReply) -> Observation {
+pub(super) fn page_three(reply: DiscoveryReply) -> Observation {
     field(
         "page-three",
         vec![u8::from(reply == DiscoveryReply::ReadyForPageThree)],
