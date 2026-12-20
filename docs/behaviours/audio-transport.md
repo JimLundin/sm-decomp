@@ -13,7 +13,8 @@ effect content, and each frame's audio cadence (`FrameCadence`). Sequencer note 
 and mixing belong to their own domains. The selected arrangement is already resident; music
 selection producers are outside this round, and no new selection request occurs while
 sound-group requests change. The resident arrangement supplies an independently initialized
-`ResidentMusicReply` identity, whose original reply byte is preserved at the boundary. The sender can also run independently of effect playback.
+`ResidentMusicReply` identity, whose original reply byte is preserved at the boundary.
+The sender can also run independently of effect playback.
 
 The shaft door's rumble supplies an Ambient explosion cue with a six-cue allowance.
 The passage supplies the sound permission at each offer. The actor can run on the

@@ -10,7 +10,8 @@ Mechanism spec: [sound effect offers](audio-sender.md#the-senders-rows).
 
 [Discovery](screens-discovery.md) supplies its own shell and baby sound choices.
 The scene's `HatchSound` and `CrySound` are one `sound::EffectOffer` each. The
-encounter gives an ordered list of those offers at its own [room opportunities](screens-discovery.md#discoveryroomturn).
+encounter gives an ordered list of those offers at its own
+[room opportunities](screens-discovery.md#discoveryroomturn).
 The frame passes that list to Sound. Sound uses its cue and occasion rows.
 [Invented vectors](../../scenarios/vectors/screens-discovery-sound.toml).
 

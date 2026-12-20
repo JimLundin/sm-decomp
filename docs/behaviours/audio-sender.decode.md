@@ -47,10 +47,10 @@ are independent of whether the abandoned cue was played.
 
 | Recorded row and cuts | Sender observation |
 | --- | --- |
-| `boss-kraid-defeated` 294–295 | Contact delivers a cue. The next cut begins the music hold and clears the remembered cue. The sender keeps waiting at the same phase. |
-| `boss-kraid-defeated` 298–302 | A new Contact cue joins during the hold. The held sender leaves it in order. |
-| `boss-kraid-defeated` 303–306 | The first ordinary service starts the two-service delay with the queue intact. The delay expires at 305. Only cut 306 claims the waiting cue for delivery. |
-| `item-energy-tank` 249–259 | Contact crosses a hold with no cue waiting. The two-service clear delay starts at 258. One service remains on the row's final cut. |
+| `boss-kraid-defeated` 294 to 295 | Contact delivers a cue. The next cut begins the music hold and clears the remembered cue. The sender keeps waiting at the same phase. |
+| `boss-kraid-defeated` 298 to 302 | A new Contact cue joins during the hold. The held sender leaves it in order. |
+| `boss-kraid-defeated` 303 to 306 | The first ordinary service starts the two-service delay with the queue intact. The delay expires at 305. Only cut 306 claims the waiting cue for delivery. |
+| `item-energy-tank` 249 to 259 | Contact crosses a hold with no cue waiting. The two-service clear delay starts at 258. One service remains on the row's final cut. |
 
 The locked cuts corroborate the remembered cue, sender phase, remaining delay and
 waiting FIFO. Compare explicit clear writes and the two stale replies in source

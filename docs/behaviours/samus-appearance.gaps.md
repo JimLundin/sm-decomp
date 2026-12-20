@@ -212,4 +212,5 @@ replay doesn't see the difference.
 - **Other animation timing contract limits.** A clip end without its required pose handover,
   and an `again` or `branch` target or a rest successor without a shown step,
   remain outside the clean animation contract. The original may continue
-  through neighbouring bytes. See [the animation input domain](samus-appearance.md#15-the-inputs-domain).
+  through neighbouring bytes. See
+  [the animation input domain](samus-appearance.md#15-the-inputs-domain).
