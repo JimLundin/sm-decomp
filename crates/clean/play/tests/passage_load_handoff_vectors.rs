@@ -12,8 +12,7 @@ use rooms::doors::{
 };
 use serde::Deserialize;
 use sound::{
-    MusicChange, MusicDelay, MusicHeard, MusicReply, MusicRequest, MusicSet, MusicTrack,
-    MusicWaiting,
+    MusicChange, MusicHeard, MusicReply, MusicRequest, MusicSet, MusicTrack, MusicWaiting,
 };
 use types::{DoorwayId, Heading, Pair, fixed};
 
@@ -86,17 +85,15 @@ struct LoadedRoom(&'static str);
 struct LoaderFault;
 
 fn sentinel_music() -> Vec<MusicRequest> {
-    vec![MusicRequest {
-        change: MusicChange::Track(MusicTrack::new(Cow::Borrowed("sentinel"))),
-        delay: MusicDelay::Usual,
-    }]
+    vec![MusicRequest::usual(MusicChange::Track(MusicTrack::new(
+        Cow::Borrowed("sentinel"),
+    )))]
 }
 
 fn earlier_music() -> Vec<MusicRequest> {
-    vec![MusicRequest {
-        change: MusicChange::Set(MusicSet::new(Cow::Borrowed("earlier"))),
-        delay: MusicDelay::Usual,
-    }]
+    vec![MusicRequest::usual(MusicChange::Set(MusicSet::new(
+        Cow::Borrowed("earlier"),
+    )))]
 }
 
 struct Loader<'v> {

@@ -12,8 +12,8 @@ use scenes::intro::state::{
 use scenes::intro::{
     AdvancePress, CutPermissions, DiscoveryRequest, DissolveSets, EncounterReplies, Installation,
     IntroContent, IntroCut, IntroCutEvent, IntroEvent, IntroInstallation, IntroRoomContext,
-    IntroRoomPlay, IntroRoomTurn, IntroRoomTurned, IntroTiming, IntroWork, Offer,
-    RoomContributions, Rules, ScriptContext, take_cut,
+    IntroRoomPlay, IntroRoomTurn, IntroRoomTurned, IntroTiming, IntroWork, RoomContributions,
+    Rules, ScriptContext, take_cut,
 };
 use sound::{MusicHeard, MusicReply, MusicWaiting};
 use types::{Pair, Parity};
@@ -105,11 +105,7 @@ fn the_discovery_finish_reaches_its_final_turn() {
     };
     let content = content();
     let cut = IntroCut {
-        permissions: CutPermissions {
-            new_work: Offer::Offered,
-            room_advance: Offer::Offered,
-            publication: Offer::Offered,
-        },
+        permissions: CutPermissions::ALL,
         pressed: AdvancePress::None,
         music: MusicReply {
             waiting: MusicWaiting::Ready,

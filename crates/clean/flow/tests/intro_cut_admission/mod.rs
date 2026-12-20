@@ -1,5 +1,6 @@
 use flow::modes::{
-    AdmittedIntroCut, FirstIntroWork, IntroAdmission, IntroCutTiming, Mode, admit_intro_cut,
+    AdmittedIntroCut, FirstIntroWork, IntroAdmission, IntroCutTiming, IntroWorkTiming, Mode,
+    OpeningWorkTiming, admit_intro_cut,
 };
 use scenes::cut::CutEnd;
 use scenes::intro::{CutPermissions, Offer};
@@ -44,6 +45,7 @@ enum Refusal {
 #[serde(deny_unknown_fields)]
 struct ExpectedAdmission {
     offer: Option<[bool; 3]>,
+    scene_work_end: Option<bool>,
     completion: Option<u8>,
     unsupported: Option<Refusal>,
 }
@@ -75,6 +77,7 @@ fn permissions(offer: [bool; 3]) -> CutPermissions {
     });
     CutPermissions {
         new_work,
+        scene_work_end: Offer::Withheld,
         room_advance,
         publication,
     }
@@ -109,6 +112,10 @@ fn observed(admitted: AdmittedIntroCut) -> ExpectedAdmission {
             IntroAdmission::Admitted(permissions) => Some(offered(permissions)),
             IntroAdmission::Withheld => None,
         },
+        scene_work_end: match admitted.admission {
+            IntroAdmission::Admitted(permissions) => Some(permissions.scene_work_end.offered()),
+            IntroAdmission::Withheld => None,
+        },
         completion: Some(frames(admitted.completion)),
         unsupported: None,
     }
@@ -130,11 +137,18 @@ fn admitted(part: &AdmissionPart) -> ExpectedAdmission {
         Eligibility::Eligible => FirstIntroWork::Eligible,
         Eligibility::NotYet => FirstIntroWork::NotYet,
     };
-    let Ok(admission) =
-        admit_intro_cut(part.active, first_work, timing, completion(part.completion))
-    else {
+    let Ok(admission) = admit_intro_cut(
+        part.active,
+        first_work,
+        timing,
+        IntroWorkTiming {
+            completion: completion(part.completion),
+            work: OpeningWorkTiming::AtFrameEnd,
+        },
+    ) else {
         return ExpectedAdmission {
             offer: None,
+            scene_work_end: None,
             completion: None,
             unsupported: Some(Refusal::Coverage),
         };
@@ -165,7 +179,10 @@ fn a_cut_that_withholds_work_still_reports_its_completion() {
         Mode::Title,
         FirstIntroWork::Eligible,
         IntroCutTiming::Exceptional(&[]),
-        CutEnd::Finished,
+        IntroWorkTiming {
+            completion: CutEnd::Finished,
+            work: OpeningWorkTiming::AtFrameEnd,
+        },
     );
     assert_eq!(
         admitted,

@@ -1,7 +1,6 @@
-use crate::file_select::{FileSelectStage, MenuState};
-use crate::file_select::{MenuPhase, WayOut};
+use crate::file_select::{FileSelectStage, WayOut};
 use crate::menu::FrameEnd;
-use crate::options::stage::{LoadStep, OptionsStage};
+use crate::options::stage::LoadStep;
 use crate::options::state::OptionsState;
 
 use crate::options::frame::FileStart;
@@ -20,19 +19,15 @@ pub const fn begin(
     file: FileStart,
     frame_end: FrameEnd,
 ) -> MenuBegins {
-    let FileSelectStage::Menu(MenuState {
-        phase: MenuPhase::Out(WayOut::OptionsBegin),
-        ..
-    }) = file_select
-    else {
+    if !matches!(file_select.way_out(), Some(WayOut::OptionsBegin)) {
         return MenuBegins::NotYet;
-    };
+    }
     let FileStart::Starts(settings) = file else {
         return MenuBegins::NoWayToStart;
     };
     let mut state = OptionsState::begin(settings);
     state.stage = match frame_end {
-        FrameEnd::NoneFinished => OptionsStage::Loading(LoadStep::First),
+        FrameEnd::NoneFinished => state.stage,
         FrameEnd::OneFinished(_) => load::load(LoadStep::First),
         FrameEnd::TwoFinished(_) => load::load(LoadStep::Second),
     };

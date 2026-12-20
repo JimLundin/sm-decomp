@@ -1,6 +1,19 @@
 use crate::modes::scene::Mode;
 use scenes::cut::CutEnd;
-use scenes::intro::CutPermissions;
+use scenes::intro::{CutPermissions, Offer};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
+pub enum OpeningWorkTiming {
+    #[default]
+    AtFrameEnd,
+    MayEnd,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct IntroWorkTiming {
+    pub completion: CutEnd,
+    pub work: OpeningWorkTiming,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FirstIntroWork {
@@ -30,42 +43,57 @@ pub struct AdmittedIntroCut {
 pub enum UnsupportedCutCoverage {
     DeclarationMissing,
     DeclarationsConflict,
+    EarlyEndAtFrameEnd,
 }
 
 pub fn admit_intro_cut(
     active: Mode,
     first_work: FirstIntroWork,
     timing: IntroCutTiming<'_>,
-    completion: CutEnd,
+    end: IntroWorkTiming,
 ) -> Result<AdmittedIntroCut, UnsupportedCutCoverage> {
     let admission = match (active, first_work) {
         (Mode::Intro, FirstIntroWork::Eligible) => {
-            IntroAdmission::Admitted(permissions(timing, completion)?)
+            IntroAdmission::Admitted(permissions(timing, end)?)
         }
         _ => IntroAdmission::Withheld,
     };
     Ok(AdmittedIntroCut {
         admission,
-        completion,
+        completion: end.completion,
     })
 }
 
 fn permissions(
     timing: IntroCutTiming<'_>,
-    completion: CutEnd,
+    end: IntroWorkTiming,
 ) -> Result<CutPermissions, UnsupportedCutCoverage> {
-    match (timing, completion) {
-        (IntroCutTiming::Ordinary, CutEnd::Finished) => Ok(CutPermissions::ALL),
-        (IntroCutTiming::Ordinary, CutEnd::Unfinished) => Ok(CutPermissions::NONE),
-        (IntroCutTiming::Exceptional(declared), _) => declaration(declared),
-    }
+    let scene_work_end = match (end.completion, end.work) {
+        (CutEnd::Finished, OpeningWorkTiming::MayEnd) => {
+            return Err(UnsupportedCutCoverage::EarlyEndAtFrameEnd);
+        }
+        (CutEnd::Finished, OpeningWorkTiming::AtFrameEnd)
+        | (CutEnd::Unfinished, OpeningWorkTiming::MayEnd) => Offer::Offered,
+        (CutEnd::Unfinished, OpeningWorkTiming::AtFrameEnd) => Offer::Withheld,
+    };
+    let mut permissions = match (timing, end.completion) {
+        (IntroCutTiming::Ordinary, CutEnd::Finished) => CutPermissions::ALL,
+        (IntroCutTiming::Ordinary, CutEnd::Unfinished) => CutPermissions::NONE,
+        (IntroCutTiming::Exceptional(declared), _) => declaration(declared)?,
+    };
+    permissions.scene_work_end = scene_work_end;
+    Ok(permissions)
 }
 
 fn declaration(declared: &[CutPermissions]) -> Result<CutPermissions, UnsupportedCutCoverage> {
     let Some((first, rest)) = declared.split_first() else {
         return Err(UnsupportedCutCoverage::DeclarationMissing);
     };
-    if rest.iter().any(|other| other != first) {
+    if rest.iter().any(|other| {
+        other.new_work != first.new_work
+            || other.room_advance != first.room_advance
+            || other.publication != first.publication
+    }) {
         return Err(UnsupportedCutCoverage::DeclarationsConflict);
     }
     Ok(*first)

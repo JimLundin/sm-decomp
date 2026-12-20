@@ -9,7 +9,7 @@ use crate::flight::state::{
 use render::Colour;
 use render::light::{Progress, ScreenLight};
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom};
-use sound::{MusicChange, MusicDelay, MusicReply, MusicRequest, MusicSet, MusicTrack};
+use sound::{MusicAdmission, MusicReply, MusicRequest, MusicSet, MusicTrack};
 use types::program::{self, Cursor};
 use types::{Fixed, Pair, Parts};
 
@@ -20,32 +20,31 @@ use types::program::clip;
 pub struct StageEvents {
     pub typed: Option<TypedLetter>,
     pub music: Vec<MusicRequest>,
+    pub music_sample: Option<MusicReply>,
 }
 
 impl StageEvents {
     const NONE: Self = Self {
         typed: None,
         music: Vec::new(),
+        music_sample: None,
     };
 
     const fn typing(typed: Option<TypedLetter>) -> Self {
         Self {
             typed,
             music: Vec::new(),
+            music_sample: None,
         }
     }
 }
 
-const FLIGHT_IS_MADE_READY: [MusicRequest; 2] = [
-    MusicRequest {
-        change: MusicChange::Set(MusicSet::CERES),
-        delay: MusicDelay::Usual,
-    },
-    MusicRequest {
-        change: MusicChange::Track(MusicTrack::STATION_THEME),
-        delay: AFTER_ITS_SET,
-    },
-];
+const FLIGHT_IS_MADE_READY: [MusicRequest; 2] = MusicRequest::set_then_track(
+    MusicSet::CERES,
+    MusicTrack::STATION_THEME,
+    AFTER_ITS_SET,
+    MusicAdmission::KeepAtSeven,
+);
 
 const RUSH_ZOOM_STEP: i16 = -16;
 const TURN_ZOOM: u16 = 32;
@@ -79,10 +78,7 @@ pub fn advance(state: &mut State, scene: &Scene, music: &MusicReply, rules: Rule
             StageEvents::typing(type_label(state, progress, &scene.label, rules))
         }
         FlightStage::Starting => make_ready(state, &scene.setup),
-        FlightStage::WaitingForMusic => {
-            appear(state, music);
-            StageEvents::NONE
-        }
+        FlightStage::WaitingForMusic => appear(state, music),
         FlightStage::RushingIn => {
             rush_in(state, scene);
             StageEvents::NONE
@@ -110,13 +106,18 @@ fn make_ready(state: &mut State, setup: &SceneSetup) -> StageEvents {
     StageEvents {
         typed: None,
         music: FLIGHT_IS_MADE_READY.to_vec(),
+        music_sample: None,
     }
 }
 
-const fn appear(state: &mut State, music: &MusicReply) {
+fn appear(state: &mut State, music: &MusicReply) -> StageEvents {
     if !music.waiting.is_waiting() {
         state.stage = FlightStage::RushingIn;
         state.brightness = ScreenLight::FULL;
+    }
+    StageEvents {
+        music_sample: Some(music.clone()),
+        ..StageEvents::NONE
     }
 }
 

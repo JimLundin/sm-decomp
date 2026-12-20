@@ -11,7 +11,7 @@ use actors::warning::state::{
 use actors::warning::{CountdownStart, WarningEffects, WarningInputs, WarningStroke};
 use render::Colour;
 use serde::Deserialize;
-use sound::{MusicChange, MusicTrack};
+use sound::{MusicAdmission, MusicChange, MusicPasses, MusicRequest, MusicTrack};
 use types::options::Language;
 use types::{Look, Pair, Picture};
 
@@ -352,8 +352,15 @@ fn effects_row(
         );
     }
     row.music_delay = effects.music.as_ref().map(|request| {
-        assert_eq!(request.change, MusicChange::Track(MusicTrack::ESCAPE));
-        request.delay.passes().get()
+        assert_eq!(
+            *request,
+            MusicRequest {
+                change: MusicChange::Track(MusicTrack::ESCAPE),
+                delay: MusicPasses::new(8).expect("the usual delay"),
+                admission: MusicAdmission::DropAtSeven,
+            }
+        );
+        request.delay.get()
     });
     row.stroke = effects.stroke.map(|WarningStroke| {
         assert_eq!(WarningStroke::EFFECTS_CHANNEL, 2);

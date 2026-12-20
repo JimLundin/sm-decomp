@@ -4,7 +4,7 @@ use core::fmt::Debug;
 use core::num::Wrapping;
 
 use enum_map::EnumMap;
-use render::light::{FadeCount, ScreenLight};
+use render::light::{FadeCount, Level, ScreenLight};
 use render::{Colour, PALETTE_SLOTS, Palette};
 use save_files::{Gear, NO_PLAY_TIME, PlayerProfile, RetainedWords, Stored, UnnamedParts};
 use scenes::intro::state::{
@@ -14,13 +14,13 @@ use scenes::intro::state::{
 use scenes::intro::{
     AdvancePress, CutPermissions, DissolveSets, EncounterReplies, HandOn, HeldFrame, Installation,
     IntroContent, IntroCut, IntroCutEvent, IntroEntered, IntroEvent, IntroInstallation,
-    IntroReport, IntroRoomContext, IntroRoomPlay, IntroRoomTurn, IntroRoomTurned, IntroTiming,
-    IntroWork, LENT_EQUIPMENT, Language, Letter, Offer, PreparedFrame, RoomContributions,
-    RoomPicture, Rules, SamusTurn, ScriptContext, Shows, Step, enter, take_cut,
+    IntroReport, IntroRoomContext, IntroRoomPlay, IntroRoomTurn, IntroRoomTurned, IntroSample,
+    IntroTiming, IntroWork, LENT_EQUIPMENT, Language, Letter, Offer, PreparedFrame, Publication,
+    RoomContributions, RoomPicture, Rules, SamusTurn, ScriptContext, Shows, Step, enter, take_cut,
 };
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
-use sound::{MusicHeard, MusicReply, MusicWaiting};
+use sound::{MusicHeard, MusicReply, MusicRequest, MusicWaiting};
 use types::options::Settings;
 use types::program::{Frames, Program};
 use types::save_files::{Binding, Control, default_controls};
@@ -133,6 +133,9 @@ enum Pending {
     Nothing,
     Room,
     Picture,
+    #[serde(rename = "opening_setup")]
+    OpeningSetup,
+    Scene,
 }
 
 #[derive(Deserialize)]
@@ -149,6 +152,8 @@ struct Initial {
     next_picture: Option<PictureRecord>,
     pending: Option<Pending>,
     stage: Option<IntroStage>,
+    level: Option<Level>,
+    fade: Option<FadeCount>,
     track_waits: Option<bool>,
     fight_visible: Option<bool>,
     prior_parity: Option<u8>,
@@ -158,6 +163,8 @@ struct Initial {
 #[serde(deny_unknown_fields)]
 struct CutPart {
     offer: [bool; 3],
+    #[serde(default, deserialize_with = "offer")]
+    scene_work_end: Option<Offer>,
     restore: Option<bool>,
     pad: Option<Pad>,
     track_waits: Option<bool>,
@@ -172,6 +179,9 @@ struct Expect {
     install: Option<String>,
     turn: Option<usize>,
     publish: Option<usize>,
+    publication: Option<Publication>,
+    work_completed: Option<bool>,
+    music: Option<Vec<MusicRequest>>,
     sample: Option<Pad>,
     order: Option<Vec<String>>,
     sounds: Option<Vec<String>>,
@@ -400,6 +410,7 @@ fn scene(initial: &Initial) -> IntroState {
         (Some(page), None) => Some(ScriptPlace::start(page_script(page))),
         (None, None) => None,
     };
+    let brightness = ScreenLight::Lit(initial.level.unwrap_or(Level::FULL));
     IntroState {
         stage: initial.stage.unwrap_or(stage),
         wait: StageWait::ZERO,
@@ -424,8 +435,8 @@ fn scene(initial: &Initial) -> IntroState {
         }),
         glows: Glows::none(),
         click: ClickTurn::Off,
-        brightness: ScreenLight::FULL,
-        fade: FadeCount::ZERO,
+        brightness,
+        fade: initial.fade.unwrap_or(FadeCount::ZERO),
     }
 }
 
@@ -478,11 +489,26 @@ type Prepared = PreparedFrame<Drawn>;
 type Event = IntroCutEvent<Drawn>;
 
 fn timing(initial: &Initial) -> Timing {
-    let scene = scene(initial);
+    let mut scene = scene(initial);
+    let default_pad = work_pad(initial.next);
+    let sample = IntroSample {
+        pressed: pressed(initial.pad.unwrap_or(default_pad)),
+        music: music(MusicWaiting::from(initial.track_waits.unwrap_or(false))),
+    };
+    if let (Work::Opening, Some(colour)) =
+        (initial.next, initial.next_picture.and_then(|p| p.colour))
+    {
+        scene
+            .colours
+            .colour_mut(0)
+            .expect("the opening marker slot")
+            .levels = [colour, 0, 0];
+    }
     let work = match initial.pending.unwrap_or(Pending::Nothing) {
         Pending::Nothing => IntroWork::AtRest,
         Pending::Room => IntroWork::AwaitingRoom {
             room: scene.stage.room().expect("pending room work names a room"),
+            sample: sample.clone(),
             frame: Box::new(HeldFrame {
                 stage_step: IntroReport::empty(),
                 turn: RoomTurnCheckpoint {
@@ -492,9 +518,32 @@ fn timing(initial: &Initial) -> Timing {
         },
         Pending::Picture => IntroWork::AwaitingPublication(Box::new(PreparedFrame {
             scene: scene.clone(),
+            sample: sample.clone(),
             report: IntroReport::empty(),
             room: EncounterArt::of(initial.next_picture).map(every_contribution),
         })),
+        Pending::OpeningSetup | Pending::Scene => {
+            let content = content();
+            let frame = scenes::intro::begin_frame(
+                &mut scene,
+                sample.pressed,
+                &sample.music,
+                ScriptContext {
+                    content: &content,
+                    rules: Rules::REFERENCE,
+                },
+            )
+            .hold();
+            IntroWork::AwaitingSceneEnd {
+                kind: if initial.pending == Some(Pending::OpeningSetup) {
+                    scenes::intro::SceneWorkKind::OpeningSetup
+                } else {
+                    scenes::intro::SceneWorkKind::SceneOnly
+                },
+                frame: Box::new(frame),
+                sample,
+            }
+        }
     };
     IntroTiming {
         scene,
@@ -503,7 +552,16 @@ fn timing(initial: &Initial) -> Timing {
     }
 }
 
-fn permissions(offer: [bool; 3]) -> CutPermissions {
+fn offer<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<Offer>, D::Error> {
+    let offered = bool::deserialize(deserializer)?;
+    Ok(Some(if offered {
+        Offer::Offered
+    } else {
+        Offer::Withheld
+    }))
+}
+
+fn permissions(offer: [bool; 3], scene_work_end: Offer) -> CutPermissions {
     let [new_work, room_advance, publication] = offer.map(|offered| {
         if offered {
             Offer::Offered
@@ -513,6 +571,7 @@ fn permissions(offer: [bool; 3]) -> CutPermissions {
     });
     CutPermissions {
         new_work,
+        scene_work_end,
         room_advance,
         publication,
     }
@@ -557,7 +616,12 @@ impl Shown {
         match self {
             Self::Prior(record) => *record,
             Self::Published(frame) => PictureRecord {
-                colour: frame.room.as_ref().and_then(art_of).map(|art| art.colour),
+                colour: frame
+                    .room
+                    .as_ref()
+                    .and_then(art_of)
+                    .map(|art| art.colour)
+                    .or_else(|| opening_marker(frame)),
                 sprite: frame.room.as_ref().and_then(art_of).map(|art| art.sprite),
                 page: frame.scene.page.map(|page| page_number(page.script)),
                 text_cleared: Some(frame.report.events.contains(&IntroEvent::TextCleared)),
@@ -566,6 +630,13 @@ impl Shown {
             },
         }
     }
+}
+
+fn opening_marker(frame: &Prepared) -> Option<u16> {
+    if frame.scene.stage != IntroStage::OpeningLoads {
+        return None;
+    }
+    frame.scene.colours.0.first()?.levels.first().copied()
 }
 
 struct Failures<'a> {
@@ -628,7 +699,8 @@ fn order_name(event: &Event) -> Option<&'static str> {
         | IntroCutEvent::Music(_)
         | IntroCutEvent::InstallationRefused(_)
         | IntroCutEvent::RoomRefused(_)
-        | IntroCutEvent::RoomSound(_) => None,
+        | IntroCutEvent::RoomSound(_)
+        | IntroCutEvent::WorkCompleted => None,
     }
 }
 
@@ -648,6 +720,7 @@ fn sound_name(event: &Event, room: &Room) -> Option<String> {
         | IntroCutEvent::InstallationRefused(_)
         | IntroCutEvent::RoomRefused(_)
         | IntroCutEvent::RoomTurned(_)
+        | IntroCutEvent::WorkCompleted
         | IntroCutEvent::Published(_) => None,
     }
 }
@@ -664,6 +737,7 @@ const fn call_reported(event: &Event) -> Option<(&'static str, IntroRoom)> {
         | IntroCutEvent::Music(_)
         | IntroCutEvent::RoomRefused(_)
         | IntroCutEvent::RoomSound(_)
+        | IntroCutEvent::WorkCompleted
         | IntroCutEvent::Published(_) => None,
     }
 }
@@ -671,6 +745,14 @@ const fn call_reported(event: &Event) -> Option<(&'static str, IntroRoom)> {
 const fn pending<Picture>(work: &IntroWork<Picture>) -> Pending {
     match work {
         IntroWork::AtRest => Pending::Nothing,
+        IntroWork::AwaitingSceneEnd {
+            kind: scenes::intro::SceneWorkKind::OpeningSetup,
+            ..
+        } => Pending::OpeningSetup,
+        IntroWork::AwaitingSceneEnd {
+            kind: scenes::intro::SceneWorkKind::SceneOnly,
+            ..
+        } => Pending::Scene,
         IntroWork::AwaitingRoom { .. } => Pending::Room,
         IntroWork::AwaitingPublication(_) => Pending::Picture,
     }
@@ -746,7 +828,7 @@ fn run_cuts(
             run.room.art = next;
         }
         let taken = IntroCut {
-            permissions: permissions(cut.offer),
+            permissions: permissions(cut.offer, cut.scene_work_end.unwrap_or(Offer::Withheld)),
             pressed: pressed(run.pad),
             music: music(run.track_waits),
             frame_count: run.frame_count,
@@ -820,6 +902,28 @@ fn check_cut(failures: &mut Failures, expect: &Expect, events: &[Event], run: &m
     failures.check("turns", expect.turn, &turns);
     let published = count(events, |e| matches!(e, IntroCutEvent::Published(_)));
     failures.check("publications", expect.publish, &published);
+    let publication = if published == 0 {
+        run.state.publication()
+    } else {
+        Publication::Published
+    };
+    failures.check("publication status", expect.publication, &publication);
+    failures.check(
+        "work completed",
+        expect.work_completed,
+        &events.contains(&IntroCutEvent::WorkCompleted),
+    );
+    let music: Vec<MusicRequest> = events
+        .iter()
+        .filter_map(|event| {
+            if let IntroCutEvent::Music(request) = event {
+                Some(request.clone())
+            } else {
+                None
+            }
+        })
+        .collect();
+    failures.check("music offers", expect.music.clone(), &music);
     failures.check("sample", expect.sample.map(Some), &run.sample);
     let order: Vec<String> = events
         .iter()
@@ -1014,6 +1118,7 @@ fn every_timing_vector_passes() {
 fn bare_cut(offer: [bool; 3]) -> CutPart {
     CutPart {
         offer,
+        scene_work_end: None,
         restore: None,
         pad: None,
         track_waits: None,
@@ -1056,38 +1161,9 @@ const PAGE_ONE_HEIGHT: i16 = 8;
 
 #[test]
 fn the_fight_starts_from_the_current_picture_height() {
-    let vectors = timing_vectors();
-    let start = vectors
-        .iter()
-        .find(|vector| vector.id == "C-uninterrupted")
-        .expect("the file holds C-uninterrupted");
-    let Ok(Case::Scene(initial, _)) = start.case() else {
-        panic!("C-uninterrupted is a scene case");
-    };
-    let mut state = timing(initial);
+    let (mut state, mut room) = whole_fight(Installation::Accepted);
     state.scene.height = PAGE_ONE_HEIGHT;
-    let mut room = Room {
-        sounds: Vec::new(),
-        art: UNNAMED_ART,
-        answer: Installation::Accepted,
-        installed: None,
-        calls: Vec::new(),
-        untimely: Vec::new(),
-        turns: Installation::Accepted,
-        heard: Vec::new(),
-    };
-    let content = content();
-    let cut = IntroCut {
-        permissions: permissions([true; 3]),
-        pressed: AdvancePress::Any,
-        music: music(MusicWaiting::from(false)),
-        frame_count: Parity::Even,
-    };
-    let script = ScriptContext {
-        content: &content,
-        rules: Rules::REFERENCE,
-    };
-    let events = take_cut(&mut state, &cut, script, &mut room);
+    let events = take_whole_fight_cut(&mut state, &mut room);
     assert_eq!(
         room.calls,
         [
@@ -1151,6 +1227,12 @@ fn a_mixed_case_is_refused() {
 }
 
 fn fight_turn_on_one_cut(turns: Installation) -> (Timing, Room, Vec<Event>) {
+    let (mut state, mut room) = whole_fight(turns);
+    let events = take_whole_fight_cut(&mut state, &mut room);
+    (state, room, events)
+}
+
+fn whole_fight(turns: Installation) -> (Timing, Room) {
     let vectors = timing_vectors();
     let start = vectors
         .iter()
@@ -1159,8 +1241,8 @@ fn fight_turn_on_one_cut(turns: Installation) -> (Timing, Room, Vec<Event>) {
     let Ok(Case::Scene(initial, _)) = start.case() else {
         panic!("C-uninterrupted is a scene case");
     };
-    let mut state = timing(initial);
-    let mut room = Room {
+    let state = timing(initial);
+    let room = Room {
         sounds: Vec::new(),
         art: UNNAMED_ART,
         answer: Installation::Accepted,
@@ -1170,9 +1252,13 @@ fn fight_turn_on_one_cut(turns: Installation) -> (Timing, Room, Vec<Event>) {
         turns,
         heard: Vec::new(),
     };
+    (state, room)
+}
+
+fn take_whole_fight_cut(state: &mut Timing, room: &mut Room) -> Vec<Event> {
     let content = content();
     let cut = IntroCut {
-        permissions: permissions([true; 3]),
+        permissions: CutPermissions::ALL,
         pressed: AdvancePress::Any,
         music: music(MusicWaiting::from(false)),
         frame_count: Parity::Even,
@@ -1181,8 +1267,7 @@ fn fight_turn_on_one_cut(turns: Installation) -> (Timing, Room, Vec<Event>) {
         content: &content,
         rules: Rules::REFERENCE,
     };
-    let events = take_cut(&mut state, &cut, script, &mut room);
-    (state, room, events)
+    take_cut(state, &cut, script, room)
 }
 
 #[test]
@@ -1211,6 +1296,7 @@ fn a_refused_turn_keeps_the_frame_waiting() {
     let IntroWork::AwaitingRoom {
         room: needed,
         frame,
+        ..
     } = &state.work
     else {
         panic!("the frame still waits for its room");

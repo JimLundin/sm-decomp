@@ -14,7 +14,7 @@ use scenes::blackout::{
     WaitPasses, WorkPass, advance, offer,
 };
 use serde::Deserialize;
-use sound::{MusicChange, MusicDelay, MusicRequest};
+use sound::{MusicAdmission, MusicChange, MusicRequest};
 use types::options::Language;
 use types::save_files::ExploredCells;
 use types::supplies::{Ammo, Reserve, ReserveMode, Stock, Supplies};
@@ -383,8 +383,9 @@ const fn request_name(request: &Request) -> Option<&'static str> {
         Request::CaptureEscapeSave(_) => "CaptureEscapeSave",
         Request::Music(MusicRequest {
             change: MusicChange::Silence,
-            delay: MusicDelay::Usual,
-        }) => "StopMusic",
+            delay,
+            admission: MusicAdmission::DropAtSeven,
+        }) if delay.get() == 8 => "StopMusic",
         Request::Music(_) => "Music",
         Request::Silence(SoundChannel::One) => "SilenceOne",
         Request::Silence(SoundChannel::Two) => "SilenceTwo",

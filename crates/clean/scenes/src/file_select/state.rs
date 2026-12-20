@@ -1,4 +1,4 @@
-use crate::file_select::phase::{CopyAndClear, MenuItem, MenuPhase};
+use crate::file_select::phase::{CopyAndClear, MenuItem, MenuPhase, WayOut};
 use render::light::{FadeCount, ScreenLight};
 use serde::{Deserialize, Serialize};
 use types::file_select::LoadStep;
@@ -53,6 +53,20 @@ pub enum FileSelectStage {
 pub struct FileSelectState {
     pub stage: FileSelectStage,
     pub screen: ScreenLight,
+}
+
+impl FileSelectStage {
+    #[must_use]
+    pub const fn way_out(self) -> Option<WayOut> {
+        if let Self::Menu(MenuState {
+            phase: MenuPhase::Out(way_out),
+            ..
+        }) = self
+        {
+            return Some(way_out);
+        }
+        None
+    }
 }
 
 impl FileSelectState {

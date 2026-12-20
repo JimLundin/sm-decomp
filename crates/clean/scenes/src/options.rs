@@ -17,6 +17,7 @@ use crate::menu::{self, MenuAction};
 pub use begin::{MenuBegins, begin};
 pub use entry::HandOn;
 pub use frame::{FileStart, NextPiece};
+pub use load::{LoadWorkEnd, end_load_work};
 pub use stage::{
     BlockSize, DissolveCursor, Dissolving, LoadStep, OptionsItem, OptionsStage, SpecialItem, WayOut,
 };
@@ -42,7 +43,7 @@ pub fn step(
 }
 
 const fn in_menu(stage: OptionsStage) -> Result<(), NextPiece> {
-    if let OptionsStage::HandedOn(way_out) = stage {
+    if let Some(way_out) = stage.way_out() {
         return Err(NextPiece(way_out));
     }
     Ok(())

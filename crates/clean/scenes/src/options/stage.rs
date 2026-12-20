@@ -79,5 +79,15 @@ pub enum OptionsStage {
     HandedOn(WayOut),
 }
 
+impl OptionsStage {
+    #[must_use]
+    pub const fn way_out(self) -> Option<WayOut> {
+        if let Self::HandedOn(way_out) = self {
+            return Some(way_out);
+        }
+        None
+    }
+}
+
 #[cfg(test)]
 mod tests;

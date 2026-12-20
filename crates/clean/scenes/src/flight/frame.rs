@@ -63,6 +63,7 @@ pub struct FlightReport {
     pub typed: Option<TypedLetter>,
     pub brightness: ScreenLight,
     pub music: Vec<MusicRequest>,
+    pub music_sample: Option<MusicReply>,
     pub completion: Completion,
 }
 
@@ -93,6 +94,7 @@ impl Flight {
         let StageEvents {
             typed,
             music: requests,
+            music_sample,
         } = advance(state, &self.scene, music, self.rules);
         if state.stage == FlightStage::RushingIn {
             rush(&mut state.sprites, &mut state.pose.scroll);
@@ -110,6 +112,7 @@ impl Flight {
             typed,
             brightness: state.brightness,
             music: requests,
+            music_sample,
             completion: if state.stage == FlightStage::Done {
                 Completion::Arrived
             } else {

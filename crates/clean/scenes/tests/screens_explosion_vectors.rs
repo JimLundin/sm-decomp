@@ -30,11 +30,7 @@ use scenes::explosion::{
 use scenes::zebes::HandOn as ZebesHandOn;
 use scenes::zebes::content::SubtitleChoice;
 use serde::{Deserialize, Deserializer, Serialize};
-use sound::{
-    MusicChange, MusicDelay, MusicHeard, MusicPasses, MusicReply, MusicRequest, MusicSet,
-    MusicTrack, MusicWaiting,
-};
-use std::borrow::Cow;
+use sound::{MusicHeard, MusicReply, MusicRequest, MusicWaiting};
 use types::NamedStart;
 use types::program::clip;
 use types::{Fixed, Pair, program};
@@ -118,7 +114,7 @@ struct Snapshot {
 struct Output {
     setup: Option<String>,
     palette: Option<String>,
-    music: Option<Vec<(String, u16)>>,
+    music: Option<Vec<MusicRequest>>,
     flash: Option<FlashRow>,
     map_writes: Option<Vec<(String, String)>>,
     begin_zebes: Option<bool>,
@@ -673,8 +669,6 @@ fn expected_bursts(rows: &[BurstRow], scene: &ExplosionScene) -> Vec<BurstReadin
         .collect()
 }
 
-const USUAL_PASSES: u16 = 8;
-
 fn waiting<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<MusicWaiting>, D::Error> {
     bool::deserialize(deserializer).map(|waiting| Some(waiting.into()))
 }
@@ -684,24 +678,6 @@ const fn music_reply(waiting: MusicWaiting) -> MusicReply {
         waiting,
         set: None,
         track: MusicHeard::Silence,
-    }
-}
-
-fn music_request(change: &str, passes: u16) -> MusicRequest {
-    MusicRequest {
-        change: match change.split_once(':') {
-            None if change == "silence" => MusicChange::Silence,
-            Some(("track", name)) => {
-                MusicChange::Track(MusicTrack::new(Cow::Owned(name.to_owned())))
-            }
-            Some(("set", name)) => MusicChange::Set(MusicSet::new(Cow::Owned(name.to_owned()))),
-            _ => panic!("unknown music change {change}"),
-        },
-        delay: if passes == USUAL_PASSES {
-            MusicDelay::Usual
-        } else {
-            MusicDelay::After(MusicPasses::new(passes).expect("a delay in range"))
-        },
     }
 }
 
@@ -726,7 +702,8 @@ fn expected_events(output: &Output) -> Vec<SceneEvent> {
         .music
         .iter()
         .flatten()
-        .map(|(change, passes)| SceneEvent::RequestMusic(music_request(change, *passes)));
+        .cloned()
+        .map(SceneEvent::Music);
     let flash = output
         .flash
         .iter()
@@ -1257,9 +1234,10 @@ fn restored(station: &Station) -> Station {
 
 fn expected_observation(observation: &str, flight: Option<&CarriedRow>) -> Observation {
     let Some(flight) = flight else {
-        let stage = toml::Value::String(observation.to_owned())
-            .try_into()
-            .expect("a named station stage");
+        let stage = Deserialize::deserialize(serde::de::value::StrDeserializer::<
+            serde::de::value::Error,
+        >::new(observation))
+        .expect("a named station stage");
         return StationObservation::Stage(stage);
     };
     assert_eq!(observation, "HandOnPending", "only a flight is pending");

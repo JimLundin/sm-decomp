@@ -17,6 +17,16 @@ pub enum Beginning {
     },
 }
 
+impl FileSelectState {
+    #[must_use]
+    pub const fn after_title(title: TitleState) -> Option<Self> {
+        if matches!(title.stage, TitleStage::FileSelectBegins) {
+            return Some(Self::begin(title.screen));
+        }
+        None
+    }
+}
+
 #[must_use]
 pub fn begin_after_title(
     title: &TitleState,
@@ -24,10 +34,9 @@ pub fn begin_after_title(
     save: &impl SaveMemory,
     rules: &Rules,
 ) -> Beginning {
-    if title.stage != TitleStage::FileSelectBegins {
+    let Some(mut state) = FileSelectState::after_title(*title) else {
         return Beginning::TitleStillOn;
-    }
-    let mut state = FileSelectState::begin(title.screen);
+    };
     let reports = menu::finished_frames(&end)
         .iter()
         .map(|&pressed| frame::finished_frame(&mut state, pressed, save, *rules))

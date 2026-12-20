@@ -12,7 +12,7 @@ use scenes::intro::state::{
 use scenes::intro::{
     AdvancePress, CutPermissions, DiscoveryPictureClear, DissolveSets, EncounterReplies,
     Installation, IntroContent, IntroCut, IntroCutEvent, IntroInstallation, IntroRoomContext,
-    IntroRoomPlay, IntroRoomTurn, IntroRoomTurned, IntroTiming, IntroWork, Offer, PreparedFrame,
+    IntroRoomPlay, IntroRoomTurn, IntroRoomTurned, IntroTiming, IntroWork, PreparedFrame,
     RoomContributions, Rules, SamusTurn, ScriptContext, discovery_picture_clear, encounter_parity,
     take_cut,
 };
@@ -98,11 +98,7 @@ fn returning_from_discovery(dissolve: u16) -> IntroState {
 
 fn cut() -> IntroCut {
     IntroCut {
-        permissions: CutPermissions {
-            new_work: Offer::Offered,
-            room_advance: Offer::Offered,
-            publication: Offer::Offered,
-        },
+        permissions: CutPermissions::ALL,
         pressed: AdvancePress::None,
         music: MusicReply {
             waiting: MusicWaiting::Ready,

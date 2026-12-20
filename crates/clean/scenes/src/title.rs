@@ -3,7 +3,7 @@ pub use render::light::{FadeCount, Level, Levels, ScreenLight};
 pub use state::{DemoCountdown, DemoWait, LeavePace, TitleStage, TitleState};
 pub use types::ControllerButton;
 
-pub use end::end_frame;
+pub use end::{end_frame, finish_work};
 pub use frame::{TitleReport, UnsupportedStage};
 pub use rules::Rules;
 
@@ -59,7 +59,7 @@ mod frame {
     #[derive(Clone, Debug, PartialEq, Eq)]
     pub struct TitleReport {
         pub state: TitleState,
-        pub tunes: Vec<MusicRequest>,
+        pub music: Vec<MusicRequest>,
     }
 
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,23 +75,17 @@ mod end {
 
     use crate::title::frame::{TitleReport, UnsupportedStage};
     use crate::title::rules::Rules;
-    use sound::{MusicChange, MusicDelay, MusicRequest, MusicSet, MusicTrack};
+    use sound::{MusicAdmission, MusicChange, MusicPasses, MusicRequest, MusicSet, MusicTrack};
 
-    const TITLE_LOADS: [MusicRequest; 2] = [
-        MusicRequest {
-            change: MusicChange::Set(MusicSet::TITLE),
-            delay: MusicDelay::Usual,
-        },
-        MusicRequest {
-            change: MusicChange::Track(MusicTrack::OPENING_THEME),
-            delay: MusicDelay::Usual,
-        },
-    ];
+    const TITLE_LOADS: [MusicRequest; 2] = MusicRequest::set_then_track(
+        MusicSet::TITLE,
+        MusicTrack::OPENING_THEME,
+        MusicPasses::MINIMUM,
+        MusicAdmission::DropAtSeven,
+    );
 
-    const SKIP_DIMS: MusicRequest = MusicRequest {
-        change: MusicChange::Track(MusicTrack::TITLE_THEME),
-        delay: MusicDelay::Usual,
-    };
+    const SKIP_DIMS: MusicRequest =
+        MusicRequest::usual(MusicChange::Track(MusicTrack::TITLE_THEME));
 
     pub fn end_frame(
         state: TitleState,
@@ -100,14 +94,16 @@ mod end {
     ) -> Result<TitleReport, UnsupportedStage> {
         let mut report = TitleReport {
             state,
-            tunes: Vec::new(),
+            music: Vec::new(),
         };
         let finished = finished(frame_end);
         if finished.is_empty() {
             report.state = still_working(state)?;
         }
         for pressed in finished {
-            finish_frame(&mut report, rules, pressed)?;
+            let work = finish_work(report.state, rules, pressed)?;
+            report.state = work.state;
+            report.music.extend(work.music);
         }
         Ok(report)
     }
@@ -130,28 +126,28 @@ mod end {
         }
     }
 
-    fn finish_frame(
-        report: &mut TitleReport,
+    pub fn finish_work(
+        mut state: TitleState,
         rules: Rules,
         pressed: &Set<ControllerButton>,
-    ) -> Result<(), UnsupportedStage> {
-        let state = &mut report.state;
+    ) -> Result<TitleReport, UnsupportedStage> {
+        let mut music = Vec::new();
         match state.stage {
             TitleStage::Begun => state.stage = TitleStage::Loading,
-            TitleStage::Loading => finish_load(report, rules, pressed),
-            TitleStage::SkipDimming => skip_dim(state, &mut report.tunes, rules),
+            TitleStage::Loading => finish_load(&mut state, &mut music, rules, pressed),
+            TitleStage::SkipDimming => skip_dim(&mut state, &mut music, rules),
             TitleStage::Preparing => state.stage = TitleStage::Brightening,
-            TitleStage::Brightening => brighten(state, rules),
-            TitleStage::TitleScreen { countdown } => wait(state, rules, countdown, pressed),
+            TitleStage::Brightening => brighten(&mut state, rules),
+            TitleStage::TitleScreen { countdown } => wait(&mut state, rules, countdown, pressed),
             TitleStage::Leaving {
                 countdown,
                 next_dim,
-            } => leave(state, rules, countdown, next_dim),
+            } => leave(&mut state, rules, countdown, next_dim),
             TitleStage::OpeningPlays | TitleStage::DemoBegins | TitleStage::FileSelectBegins => {
                 return Err(UnsupportedStage);
             }
         }
-        Ok(())
+        Ok(TitleReport { state, music })
     }
 
     const fn finished(frame_end: &FrameEnd) -> &[Set<ControllerButton>] {
@@ -170,21 +166,26 @@ mod end {
         ]))
     }
 
-    fn finish_load(report: &mut TitleReport, rules: Rules, pressed: &Set<ControllerButton>) {
-        report.tunes.extend(TITLE_LOADS);
-        report.state.screen = ScreenLight::FULL;
+    fn finish_load(
+        state: &mut TitleState,
+        music: &mut Vec<MusicRequest>,
+        rules: Rules,
+        pressed: &Set<ControllerButton>,
+    ) {
+        music.extend(TITLE_LOADS);
+        state.screen = ScreenLight::FULL;
         if skip_pressed(pressed) {
-            skip_dim(&mut report.state, &mut report.tunes, rules);
+            skip_dim(state, music, rules);
         } else {
-            report.state.stage = TitleStage::OpeningPlays;
+            state.stage = TitleStage::OpeningPlays;
         }
     }
 
-    fn skip_dim(state: &mut TitleState, tunes: &mut Vec<MusicRequest>, rules: Rules) {
+    fn skip_dim(state: &mut TitleState, music: &mut Vec<MusicRequest>, rules: Rules) {
         state.stage = match fades_without_count(&mut state.screen, rules.skip_dims()) {
             Progress::Going => TitleStage::SkipDimming,
             Progress::Done => {
-                tunes.push(SKIP_DIMS);
+                music.push(SKIP_DIMS);
                 TitleStage::Preparing
             }
         };

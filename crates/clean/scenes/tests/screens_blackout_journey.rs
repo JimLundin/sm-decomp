@@ -13,7 +13,7 @@ use scenes::blackout::{
     TimerSprite, WaitPasses, WorkPass, advance, offer,
 };
 use scenes::zebes::content::SubtitleChoice;
-use sound::{MusicChange, MusicDelay, MusicRequest};
+use sound::{MusicAdmission, MusicChange, MusicPasses, MusicRequest};
 use types::NamedStart;
 use types::options::Language;
 use types::save_files::ExploredCells;
@@ -221,7 +221,8 @@ fn the_scene_runs_from_the_reach_to_the_dispatch() {
             Request::FinishSaveWrite,
             Request::Music(MusicRequest {
                 change: MusicChange::Silence,
-                delay: MusicDelay::Usual,
+                delay: MusicPasses::new(8).expect("the usual delay"),
+                admission: MusicAdmission::DropAtSeven,
             }),
             Request::Silence(SoundChannel::One),
             Request::Silence(SoundChannel::Two),

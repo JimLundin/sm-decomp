@@ -5,7 +5,7 @@ use types::{Parity, SoundRequest};
 use crate::intro::frame::{AdvancePress, EncounterReplies, HeldFrame, ScriptContext, begin_frame};
 use crate::intro::permissions::CutPermissions;
 use crate::intro::report::{DiscoveryRequest, FlashbackRequest, IntroEvent, IntroReport};
-use crate::intro::state::{FightVisibility, IntroRoom, IntroState};
+use crate::intro::state::{FightVisibility, IntroRoom, IntroStage, IntroState};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IntroTiming<Picture> {
@@ -14,19 +14,57 @@ pub struct IntroTiming<Picture> {
     pub work: IntroWork<Picture>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+pub enum Publication {
+    None,
+    Pending,
+    Published,
+}
+
+impl<Picture> IntroTiming<Picture> {
+    #[must_use]
+    pub const fn publication(&self) -> Publication {
+        match self.work {
+            IntroWork::AwaitingPublication(_) => Publication::Pending,
+            IntroWork::AtRest
+            | IntroWork::AwaitingSceneEnd { .. }
+            | IntroWork::AwaitingRoom { .. } => Publication::None,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum IntroWork<Picture> {
     AtRest,
+    AwaitingSceneEnd {
+        kind: SceneWorkKind,
+        frame: Box<HeldFrame>,
+        sample: IntroSample,
+    },
     AwaitingRoom {
         room: IntroRoom,
         frame: Box<HeldFrame>,
+        sample: IntroSample,
     },
     AwaitingPublication(Box<PreparedFrame<Picture>>),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SceneWorkKind {
+    OpeningSetup,
+    SceneOnly,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IntroSample {
+    pub pressed: AdvancePress,
+    pub music: MusicReply,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PreparedFrame<Picture> {
     pub scene: IntroState,
+    pub sample: IntroSample,
     pub report: IntroReport,
     pub room: Option<RoomPicture<Picture>>,
 }
@@ -184,6 +222,7 @@ pub enum IntroCutEvent<Picture> {
     RoomRefused(IntroRoom),
     RoomTurned(IntroRoomTurn),
     RoomSound(SoundRequest),
+    WorkCompleted,
     Published(Box<PreparedFrame<Picture>>),
 }
 
@@ -199,6 +238,9 @@ pub fn take_cut<Room: IntroRoomPlay>(
     };
     if cut.permissions.new_work.offered() {
         run.begin_work(state, cut, room);
+    }
+    if cut.permissions.scene_work_end.offered() {
+        run.end_scene_work(state);
     }
     if cut.permissions.room_advance.offered() {
         run.advance_room(state, cut, room);
@@ -224,15 +266,29 @@ impl<Picture> CutRun<'_, Picture> {
         if !matches!(state.work, IntroWork::AtRest) {
             return;
         }
+        let sample = IntroSample {
+            pressed: cut.pressed,
+            music: cut.music.clone(),
+        };
         self.events.extend([
             IntroCutEvent::Sampled {
-                pressed: cut.pressed,
-                music: cut.music.clone(),
+                pressed: sample.pressed,
+                music: sample.music.clone(),
             },
             IntroCutEvent::DrawAsked,
         ]);
-        let frame = begin_frame(&mut state.scene, cut.pressed, &cut.music, self.script).hold();
-        self.deliver(&frame.stage_step, Delivered::NOTHING);
+        let kind = if state.scene.stage == IntroStage::Begins {
+            SceneWorkKind::OpeningSetup
+        } else {
+            SceneWorkKind::SceneOnly
+        };
+        let frame =
+            begin_frame(&mut state.scene, sample.pressed, &sample.music, self.script).hold();
+        self.deliver(
+            &frame.stage_step,
+            Delivered::NOTHING,
+            Delivered::before_scene_end(&frame.stage_step, kind),
+        );
         if let Some(started) = frame
             .stage_step
             .events
@@ -243,15 +299,36 @@ impl<Picture> CutRun<'_, Picture> {
             self.install(state, started, room);
         }
         let needed = final_turn_room(&frame.stage_step).or_else(|| state.scene.stage.room());
-        if let Some(needed) = needed {
-            state.work = IntroWork::AwaitingRoom {
+        state.work = if let Some(needed) = needed {
+            IntroWork::AwaitingRoom {
                 room: needed,
                 frame: Box::new(frame),
-            };
+                sample,
+            }
+        } else {
+            IntroWork::AwaitingSceneEnd {
+                kind,
+                frame: Box::new(frame),
+                sample,
+            }
+        };
+    }
+
+    fn end_scene_work(&mut self, state: &mut IntroTiming<Picture>) {
+        let IntroWork::AwaitingSceneEnd { .. } = state.work else {
             return;
+        };
+        if let IntroWork::AwaitingSceneEnd {
+            kind,
+            frame,
+            sample,
+        } = core::mem::replace(&mut state.work, IntroWork::AtRest)
+        {
+            let delivered = Delivered::before_scene_end(&frame.stage_step, kind);
+            let report = frame.finish(&mut state.scene, self.script, EncounterReplies::QUIET);
+            self.deliver_completed(&report, delivered);
+            state.work = prepared(&state.scene, sample, report, None);
         }
-        let report = self.completed(frame, &mut state.scene, EncounterReplies::QUIET);
-        state.work = prepared(&state.scene, report, None);
     }
 
     fn install<Room: IntroRoomPlay<Picture = Picture>>(
@@ -281,6 +358,7 @@ impl<Picture> CutRun<'_, Picture> {
         let IntroWork::AwaitingRoom {
             room: needed,
             ref frame,
+            ..
         } = state.work
         else {
             return;
@@ -298,7 +376,7 @@ impl<Picture> CutRun<'_, Picture> {
             self.events.push(IntroCutEvent::RoomRefused(needed));
             return;
         };
-        let IntroWork::AwaitingRoom { frame, .. } =
+        let IntroWork::AwaitingRoom { frame, sample, .. } =
             core::mem::replace(&mut state.work, IntroWork::AtRest)
         else {
             return;
@@ -306,9 +384,11 @@ impl<Picture> CutRun<'_, Picture> {
         self.events.push(IntroCutEvent::RoomTurned(turn));
         self.events
             .extend(turned.sounds.into_iter().map(IntroCutEvent::RoomSound));
-        let report = self.completed(*frame, &mut state.scene, turned.replies);
+        let delivered = Delivered::of(&frame.stage_step);
+        let report = frame.finish(&mut state.scene, self.script, turned.replies);
         let picture = shown_room(needed, state.scene.fight, turned.picture);
-        state.work = prepared(&state.scene, report, Some(picture));
+        self.deliver_completed(&report, delivered);
+        state.work = prepared(&state.scene, sample, report, Some(picture));
     }
 
     fn publish(&mut self, state: &mut IntroTiming<Picture>) {
@@ -322,22 +402,25 @@ impl<Picture> CutRun<'_, Picture> {
         }
     }
 
-    fn completed(
-        &mut self,
-        frame: HeldFrame,
-        scene: &mut IntroState,
-        replies: EncounterReplies,
-    ) -> IntroReport {
-        let before = Delivered::of(&frame.stage_step);
-        let report = frame.finish(scene, self.script, replies);
-        self.deliver(&report, before);
-        report
+    fn deliver_completed(&mut self, report: &IntroReport, before: Delivered) {
+        self.deliver(report, before, Delivered::of(report));
+        self.events.push(IntroCutEvent::WorkCompleted);
     }
 
-    fn deliver(&mut self, report: &IntroReport, before: Delivered) {
-        let music = report.music.iter().skip(before.music).cloned();
+    fn deliver(&mut self, report: &IntroReport, before: Delivered, through: Delivered) {
+        let music = report
+            .music
+            .iter()
+            .take(through.music)
+            .skip(before.music)
+            .cloned();
         self.events.extend(music.map(IntroCutEvent::Music));
-        let scene = report.events.iter().skip(before.events).copied();
+        let scene = report
+            .events
+            .iter()
+            .take(through.events)
+            .skip(before.events)
+            .copied();
         self.events.extend(scene.map(IntroCutEvent::Scene));
     }
 }
@@ -378,11 +461,13 @@ fn shown_room<Picture>(
 
 fn prepared<Picture>(
     scene: &IntroState,
+    sample: IntroSample,
     report: IntroReport,
     room: Option<RoomPicture<Picture>>,
 ) -> IntroWork<Picture> {
     IntroWork::AwaitingPublication(Box::new(PreparedFrame {
         scene: scene.clone(),
+        sample,
         report,
         room,
     }))
@@ -399,6 +484,16 @@ impl Delivered {
         events: 0,
         music: 0,
     };
+
+    const fn before_scene_end(report: &IntroReport, kind: SceneWorkKind) -> Self {
+        match kind {
+            SceneWorkKind::OpeningSetup => Self {
+                events: report.events.len(),
+                music: 0,
+            },
+            SceneWorkKind::SceneOnly => Self::of(report),
+        }
+    }
 
     const fn of(report: &IntroReport) -> Self {
         Self {

@@ -63,6 +63,20 @@ pub enum TitleStage {
 
 impl TitleStage {
     #[must_use]
+    pub const fn way_out(self) -> Option<Self> {
+        match self {
+            Self::OpeningPlays | Self::DemoBegins | Self::FileSelectBegins => Some(self),
+            Self::Begun
+            | Self::Loading
+            | Self::SkipDimming
+            | Self::Preparing
+            | Self::Brightening
+            | Self::TitleScreen { .. }
+            | Self::Leaving { .. } => None,
+        }
+    }
+
+    #[must_use]
     pub const fn countdown(self) -> Option<DemoCountdown> {
         match self {
             Self::TitleScreen { countdown } | Self::Leaving { countdown, .. } => Some(countdown),

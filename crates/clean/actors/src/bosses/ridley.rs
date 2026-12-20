@@ -24,7 +24,7 @@ use crate::bosses::ridley::getaway::progress::GetawayState;
 use crate::bosses::ridley::outcome::RidleyOutcome;
 use crate::clock::{ActorClock, Participation};
 use crate::population::inputs::GameFrames;
-use sound::{MusicChange, MusicDelay, MusicRequest};
+use sound::MusicRequest;
 use types::{Hit, Pair, Px};
 
 use crate::bosses::ridley::baby::{Baby, BabyColours, BabyCry, BabyLook};
@@ -77,10 +77,7 @@ pub struct CeresRidley {
     pub ribs: FightRibs,
 }
 
-const RIDLEY_PLACED: MusicRequest = MusicRequest {
-    change: MusicChange::Silence,
-    delay: MusicDelay::Usual,
-};
+const RIDLEY_PLACED: MusicRequest = MusicRequest::stop();
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ShakeStop;

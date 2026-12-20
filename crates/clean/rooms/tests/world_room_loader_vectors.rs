@@ -32,7 +32,7 @@ use rooms::{RoomLoadRefusal, RoomLoadRequest};
 use serde::Deserialize;
 use session::progress::{Condition, Progress, Version};
 use shared_random::{RandomNumber, RandomSequence};
-use sound::{MusicChange, MusicDelay, MusicHeard, MusicPasses, MusicRequest, MusicSet, MusicTrack};
+use sound::{MusicHeard, MusicPlace, MusicRequest, MusicSet, MusicTrack, MusicTrackSelection};
 use tilemap::{
     DoorExit, DoorLeads, PackedSlope, PackedSlopes, Place, Placement, Places, RoomCells,
     RoomContent, SCREEN_COUNT, Screens, ScreensAtStart, ScreensSize, SlopeShape, SlopeShapes,
@@ -92,7 +92,7 @@ struct Before {
     preface: Option<String>,
     haze_setup: Option<HazeSetupRecord>,
     population_work_starts: Option<u16>,
-    family_placement_requests: Option<Vec<String>>,
+    family_placement_requests: Option<Vec<MusicRequest>>,
     family_reply_set: Option<FamilyReplySet>,
 }
 
@@ -135,7 +135,7 @@ struct After {
     showing: Option<ColoursRecord>,
     palette_rows: Option<PaletteRows>,
     haze: Option<HazeRecord>,
-    placement_requests: Option<Vec<String>>,
+    placement_requests: Option<Vec<MusicRequest>>,
 }
 
 #[derive(Deserialize)]
@@ -602,9 +602,12 @@ fn room_music(set: &str, track: &str) -> RoomMusic {
         track: match track {
             NONE => None,
             SILENCE => Some(MusicHeard::Silence),
-            named => Some(MusicHeard::Track(MusicTrack::new(Cow::Owned(
-                named.to_owned(),
-            )))),
+            "Fight" => Some(MusicHeard::Track(MusicTrackSelection::Place(
+                MusicPlace::new(1).expect("first local piece"),
+            ))),
+            name => Some(MusicHeard::Track(MusicTrackSelection::Shared(
+                MusicTrack::new(Cow::Owned(name.to_owned())),
+            ))),
         },
     }
 }
@@ -1250,48 +1253,6 @@ fn plan_of(content: &LoaderContent, destination: Option<RoomVersion>) -> &Versio
         .unwrap()
 }
 
-fn placement_request(text: &str) -> MusicRequest {
-    let Some((change, delay)) = text.split_once(' ') else {
-        panic!("a request is its change and its delay: {text}")
-    };
-    let named = |kind: &str| {
-        change
-            .strip_prefix(kind)
-            .and_then(|rest| rest.strip_prefix('('))
-            .and_then(|rest| rest.strip_suffix(')'))
-            .map(|name| Cow::Owned(name.to_owned()))
-    };
-    let change = if change == SILENCE {
-        MusicChange::Silence
-    } else if let Some(set) = named("Set") {
-        MusicChange::Set(MusicSet::new(set))
-    } else if let Some(track) = named("Track") {
-        MusicChange::Track(MusicTrack::new(track))
-    } else {
-        panic!("an unknown change: {change}")
-    };
-    let delay = match delay
-        .strip_prefix("After(")
-        .and_then(|rest| rest.strip_suffix(')'))
-    {
-        None if delay == "Usual" => MusicDelay::Usual,
-        Some(passes) => MusicDelay::After(
-            MusicPasses::new(passes.parse().expect("passes are a number"))
-                .expect("passes in range"),
-        ),
-        None => panic!("a delay is Usual or After(n): {delay}"),
-    };
-    MusicRequest { change, delay }
-}
-
-fn placement_requests(texts: Option<&[String]>) -> Vec<MusicRequest> {
-    texts
-        .unwrap_or_default()
-        .iter()
-        .map(|text| placement_request(text))
-        .collect()
-}
-
 fn glow_run(name: &str) -> Option<ColourRun> {
     let glow_name = format!("{name}Glow");
     if !GLOWS.contains(&glow_name.as_str()) {
@@ -1353,7 +1314,7 @@ fn run(vector: &Vector, content: &LoaderContent) -> Outcome {
         owner_sets: &sets,
         run: &run,
     };
-    let music = placement_requests(before.family_placement_requests.as_deref());
+    let music = before.family_placement_requests.clone().unwrap_or_default();
     let haze_colour = rooms::ceres_setup::haze_colour(CeresDefeat::MainBoss.outcome(&run.defeated));
     let owners = &mut outcome.owners;
     let resolved = turn.resolve((&owners.palettes, owners.random), haze_colour, |population| {
@@ -1837,7 +1798,7 @@ fn check_music(vector: &Vector, outcome: &Outcome, found: &mut Found) {
                     .as_deref()
                     .expect("a passage's doorway"),
             ),
-            placement_music: placement_requests(Some(requests)),
+            placement_music: requests.clone(),
         };
         found.check(
             "placement_requests",
