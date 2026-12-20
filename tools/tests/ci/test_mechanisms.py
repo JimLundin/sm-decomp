@@ -191,3 +191,23 @@ def test_specs_are_the_markdown_files_directly_under_behaviours() -> None:
         "docs/flight.md",
     ):
         assert not is_spec(path), path
+
+
+@pytest.mark.parametrize("wrap", FrozenList(("\n ", "\n  ", "\n\t", "  \n  ")))
+def test_mechanism_names_can_wrap_on_the_next_line(wrap: str) -> None:
+    spec = f"Mechanisms: render::light,{wrap}types::random"
+    assert check(both(TYPES_LIB), spec=spec) == FrozenList()
+
+
+@pytest.mark.parametrize(
+    "gap", FrozenList(("\n", "```text\n```\n", "~~~\n  types::random\n~~~\n"))
+)
+def test_a_wrapped_declaration_stops_at_a_gap(gap: str) -> None:
+    spec = f"Mechanisms: render::light,\n{gap}  types::random"
+    (found,) = check(both(TYPES_LIB), spec=spec)
+    assert "must name a shared mechanism" in found
+
+
+def test_indented_text_after_a_complete_list_is_prose() -> None:
+    spec = "Mechanisms: render::light\n  This is ordinary prose."
+    assert check(both(TYPES_LIB), spec=spec) == FrozenList()

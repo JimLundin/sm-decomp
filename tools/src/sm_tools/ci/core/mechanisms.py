@@ -12,6 +12,8 @@ lazy from std.collections import (
     ReadableSequence,
 )
 
+from sm_tools.repository.core.markdown import parse
+
 LIST: Final = "docs/behaviours/cleanroom/MECHANISMS.md"
 SPECS: Final = "docs/behaviours/"
 LABEL: Final = "Mechanisms:"
@@ -22,8 +24,7 @@ DOMAIN: Final = "## Domain modules"
 AREA: Final = "## Area crate modules"
 HEADER: Final = "## Header"
 NAME: Final = re.compile(r"[A-Za-z0-9_]*")
-FENCES: Final = FrozenList(("`", "~"))
-SHORTEST_FENCE: Final = 3
+CONTINUATION: Final = re.compile(r",[ \t]*\n[ \t]+")
 
 
 @final
@@ -36,24 +37,9 @@ class Listed:
 
 @final
 @record
-class Fence:
-    mark: str
-    width: int
-
-
-@final
-@record
 class Sectioned:
     heading: str | None
     line: str
-
-
-@final
-@record
-class Fenced:
-    fence: Fence | None
-    line: str
-    outside: bool
 
 
 def row_module(line: str, *, crates: ReadableSequence[str]) -> str | None:
@@ -116,53 +102,20 @@ def is_spec(path: str) -> bool:
     )
 
 
-def fence_marker(line: str) -> Fence | None:
-    for mark in FENCES:
-        width = len(line) - len(line.lstrip(mark))
-        if width >= SHORTEST_FENCE:
-            return Fence(mark=mark, width=width)
-    return None
-
-
-def closes(fence: Fence, *, marker: Fence | None, trimmed: str) -> bool:
-    return (
-        marker is not None
-        and marker.mark == fence.mark
-        and marker.width >= fence.width
-        and marker.width == len(trimmed)
-    )
-
-
-def _fenced(previous: Fenced, line: str) -> Fenced:
-    trimmed = line.strip()
-    marker = fence_marker(trimmed)
-    match previous.fence:
-        case None:
-            return Fenced(fence=marker, line=line, outside=marker is None)
-        case fence if closes(fence, marker=marker, trimmed=trimmed):
-            return Fenced(fence=None, line=line, outside=False)
-        case fence:
-            return Fenced(fence=fence, line=line, outside=False)
-
-
-def outside_fences(spec: str) -> Iterator[str]:
-    fenced = accumulate(
-        spec.splitlines(),
-        _fenced,
-        initial=Fenced(fence=None, line="", outside=False),
-    )
-    return (placed.line for placed in fenced if placed.outside)
-
-
 def _in_header(line: str) -> bool:
     return not line.startswith("##") or line.rstrip() == HEADER
 
 
 def declarations(spec: str) -> OrderedSequence[str]:
-    header = "\n".join(takewhile(_in_header, outside_fences(spec)))
+    markdown = parse(spec)
+    prose = (
+        "" if number in markdown.non_prose else line
+        for number, line in enumerate(markdown.lines, start=1)
+    )
+    header = "\n".join(takewhile(_in_header, prose))
     return FrozenList(
         line.removeprefix(LABEL).strip()
-        for line in header.replace(",\n  ", ", ").splitlines()
+        for line in CONTINUATION.sub(", ", header).splitlines()
         if line.startswith(LABEL)
     )
 

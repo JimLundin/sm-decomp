@@ -374,7 +374,8 @@ Each step names its owner, what it waits for, and its done-condition.
     ([root](../../../.agents/skills/root/SKILL.md#landing)). The landing body gives the round's line
     change for the model, game's wiring and the tests apart, and a line `Milestone: N` naming the
     milestone the round lands in. Report line changes for context (MODEL §1 decision 38).
-    The Rust runner's duplication unit flags new Rust clones against origin/main.
+    The nightly run checks for new Rust clones against origin/main. The adversary runs this
+    check during integration.
 12. **Queue** (root). Every gap goes to the observer, and every shape finding to the next brief.
     A finding that names a shape another domain also holds is a mechanism item: its mechanism
     spec, then a round in the area crate that owns the shape, or a repair lane when moving the
