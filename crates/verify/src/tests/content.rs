@@ -39,7 +39,14 @@ fn every_selectable_pose_has_a_unique_valid_clip() {
         );
         let clip = assets.samus_body.clips.get(imported.figure).unwrap();
         let shown = |step| clip.hold(step).is_some();
-        for row in &clip.program().0 {
+        for (index, row) in (0..=u8::MAX).zip(&clip.program().0) {
+            let frame = clip.frame(player::appearance::Step(index)).unwrap();
+            let uploads = &assets.samus_body.uploads;
+            let ids = frame
+                .tiles
+                .into_iter()
+                .flat_map(|t| [Some(t.top), t.bottom]);
+            assert!(ids.flatten().all(|id| usize::from(id.0) < uploads.len()));
             assert!(match *row {
                 Step::Family(Control::Again(to)) => shown(to),
                 Step::Family(Control::Branch(branch)) =>

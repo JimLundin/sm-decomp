@@ -1111,7 +1111,7 @@ the frame before (R-drawn-undrawn) left 99. C-drawn-rise constructs the frame th
 | ElevatorStandingPicture | [Bank 90](https://patrickjohnston.org/bank/90/) `$90:85E2..864D` selects the pose and step's maps. For side-facing standing `$90:868D..8696` includes the lower map. During rotation `$90:8C1F..8C4E` uses the projection at [bank 8B](https://patrickjohnston.org/bank/8B/) `$8B:8A52..8AD8`. Then `$90:8C94..8CC2` subtracts the signed pose Y offset and layer origin. `$92:8000..808C` selects art transfers separately from the room's regular queue. [Bank 80](https://patrickjohnston.org/bank/80/) `$80:9376..9415` transfers their strips during requested publication. |
 | Position and scope | Room centre $0AF6/$0AFA, camera $0911/$0915, pivot $0080/$0082, earlier room matrix `$0078..007F`. The signed byte at `$91:B62D + 8 × pose` is the upward art offset. The existing importer negates it for the downward displacement `Frame::origin_y`. Compare calculated sprite origin with $0B04/$0B06. $0A1C/$0A96 select the pose and step. The lock leaves the animation count at 10 in `$0A94` for this witness. No invincibility, knockback or special palette timer is active at $18A8/$18AA/$0A68. The gun remains closed. |
 | Picture content | [Bank 92](https://patrickjohnston.org/bank/92/) `$92:9263` and `$92:945D` locate the upper and lower starting map indices for each pose. Add the displayed animation frame to each index. `$92:808D` maps these indices to ordinary spritemaps. The existing `import::samus` already imports both halves and frame tiles with the pose and displayed step as the key. |
-| Tile content | `$92:D94E` points to each pose's four-byte frame descriptors. Each half selects a group and entry. The group pointers are at `$92:D91E` and `$92:D938` for upper and lower respectively. A seven-byte entry gives the 24-bit source and two 16-bit strip sizes. Split the contiguous source at the first size. A zero second size leaves its reserved region unchanged. The upper destinations are VRAM words $6000/$6100 and the lower destinations are $6080/$6180. The existing `Video::transfer_samus_tiles` resolves the queued definition IDs through `SamusTiles` and graphics content. |
+| Tile content | `$92:D94E` points to each pose's four-byte frame descriptors. Each half selects a group and entry. The group pointers are at `$92:D91E` and `$92:D938` for upper and lower respectively. A seven-byte entry gives the 24-bit source and two 16-bit strip sizes. Split the contiguous source at the first size. A zero second size leaves its reserved region unchanged. The upper destinations are VRAM words $6000/$6100 and the lower destinations are $6080/$6180. `Video::transfer_samus_tiles` resolves queued definition IDs against the imported tile uploads. |
 | Prepared and published drawings | `$7E:0370..058F` holds the pending OAM and its high table. The recorded timer occupies slots 0–16 and the body occupies 17–23 on cuts 165–241. These are witnessed positions in the shared draw order. The picture producer supplies pieces to the existing object writer. Compare the physical OAM lanes only once publication completes, retaining both lanes as expected when interrupted. $071D/$071E mark pending tile transfers and $071F/$0721 hold the corresponding definitions. |
 
 ### Standing look admission
@@ -1480,7 +1480,7 @@ and the discovery start's kept 3 (do-nothing agrees with both, as the clip is ke
 | Entry | Source |
 | --- | --- |
 | AppearanceProgram | [Bank 90](https://patrickjohnston.org/bank/90/) `$90:8011..8065` gives the exact rising check and countdown. `$90:82DC..8323` selects the step reached. `$90:8344..8345` leaves a rest's timer alone. `$90:84B6..84E2` preserves the reached end until the later pose change, or changes to the redirect's destination before its hold is read. The running controls and sound calls are listed in Sources per entry. |
-| AppearanceClipLook | The original selects the drawing and tile material from the displayed figure and frame. See OrdinaryBodyPicture above and [Bank 92](https://patrickjohnston.org/bank/92/), `$92:8000..808C`. The appearance importer projects picture and tile selection together for every compact position in `crates/import/src/samus/body.rs`. The alternate look itself is a #1178 content rule and uses invented frames. |
+| AppearanceClipLook | The original selects the drawing and tile material from the displayed figure and frame. See OrdinaryBodyPicture above and [Bank 92](https://patrickjohnston.org/bank/92/), `$92:8000..808C`. The [body importer](../../crates/import/src/samus/body.rs) projects the pieces. The [clip importer](../../crates/import/src/samus/clips.rs) mounts each picture and its tile selection together at the compact position. The alternate look itself is a #1178 content rule and uses invented frames. |
 
 Compare `0A96` as her compact position, `0A94` as time left, and `0B3E` as boost stage and
 laps, using the existing mapping in State, The importer and The harness above. The program row
@@ -1548,16 +1548,17 @@ step as described above.
 
 The 142 distinct kept figure pairs in the current catalogue share their compact
 positions within each of Running, Ball and Spring Ball. That covers 56, 30 and 56 pairs
-respectively. A shorter figure's missing row is an invented-content case. The current
-clean countdown in `player/src/appearance/state.rs` still decreases positive time above
-one, and gives the unchanged position and time when the next row is absent and the
-time is at most one. `starting.rs` keeps that result on a kept pose. The existing clean
+respectively. A shorter figure's missing row is an invented-content case. The
+[clip player](../../crates/clean/player/src/appearance/play.rs) uses the shared program
+runner to decrease time above one. When the next row is absent and the time is at most
+one, it preserves the exact [progress](../../crates/clean/player/src/appearance/progress.rs).
+A kept pose retains that result. The existing clean
 body query gives `MissingLook` and the ordinary upload bridge gives `SamusTiles` at the
 position with no row. The record reader's native seed still requires a mapped compact
 step. Its refusal for an unmapped frame stays distinct from restoring an already
 admitted Appearance state.
 
-`crates/import/src/samus/body.rs` builds art for each compact position. All 78 native
+The clip importer mounts art at each compact position. All 78 native
 terminator rows have an upper tile definition in the source. This establishes a
 possible mounted tile choice at the saved terminal position. The declared ordinary
 handoff still normally displays the next figure in the frame that reached the end.
@@ -1569,7 +1570,7 @@ of the animation's offer and the later spin-end offer at the drawing opportunity
 
 | Row and cuts | What the current locked records show |
 | --- | --- |
-| `samus-input-poses` 434 to 450 | `appearance/standing-clip` seeds once and witnesses 16 dry standing updates. The next show begins on cut 443. A one-frame longer hold first changes `appearance.time-left` at that cut. |
+| `samus-input-poses` 434 to 450 | appearance/standing-clip seeds once and witnesses 16 dry standing updates. The next show begins on cut 443. A one-frame longer hold first changes `appearance.time-left` at that cut. |
 | `chain-0057-9FBA` 232 to 239, 241 to 249, 251 to 255 | Each interval enters a rest with zero left on its first update and takes the next shown step on its second. The rest remains the selected position at the cut. Restoring at the wrong position first changes `appearance.step` at cut 233. |
 | `boss-phantoon` 570 to 586 | Six rises renew on the last frame of their hold, from one. Zero on that rising step is constructed. |
 | `area-maridia` 195 to 200, 297 to 298 and 391 to 392 | A backward redirect takes its destination on cut 198. Each kind of end gives the next figure on the same cut, at 298 and 392. A constructed jump gives way under the existing Movement rule. |
@@ -1600,9 +1601,9 @@ also replays those turns with the picture and tiles changed at the starting
 position. The two runs keep the same state, events and read-ahead. Restoring a
 checkpoint from the other content selection fails at admission.
 
-The companion cases are `ridley/ordinary-picture`, both getaway cases comparing
-step and time, `appearance/elevator-standing-picture` and
-`appearance/elevator-standing-suspended`. The constructed faults separately detect
+The companion cases are ridley/ordinary-picture, both getaway cases comparing
+step and time, appearance/elevator-standing-picture and
+appearance/elevator-standing-suspended. The constructed faults separately detect
 time spent while held, missing branch sound, early read-ahead, retiming a kept
 clip, old-figure art, independent picture and tile replacement, and lost rest and
 terminator progress.

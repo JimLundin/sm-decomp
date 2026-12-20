@@ -338,7 +338,7 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
         loader: loader(&rooms),
         owner_sets: crate::content::loader::owner_sets().unwrap(),
         ceres_colours: crate::content::loader::ceres_colours(&rooms.actors),
-        samus_sheet: None,
+        samus_uploads: None,
         ridley_picture: None,
         cartridge_format: crate::exact::save_files::Format::test_format(),
         clock_figures: clock_figures(),

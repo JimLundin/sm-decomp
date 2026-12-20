@@ -81,7 +81,7 @@ impl State {
                 parity,
                 timed_special_colour,
             }),
-        ) = (content.samus_sheet.as_ref(), frame.draw)
+        ) = (content.samus_uploads.as_ref(), frame.draw)
         else {
             return Ok(None);
         };
@@ -112,7 +112,7 @@ impl State {
         }: DrawFrame,
         content: &Content,
     ) -> Result<Option<PassageBodies>, Fault> {
-        if content.samus_sheet.is_none() {
+        if content.samus_uploads.is_none() {
             return Ok(None);
         }
         let mut her = self.samus.held();
