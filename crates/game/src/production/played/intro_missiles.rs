@@ -198,8 +198,8 @@ fn apply_supply(
         w1::Event::PendingAimConsumed
         | w1::Event::PuffRequest { .. }
         | w1::Event::Trail { .. }
-        | w1::Event::FireSound(_)
-        | w1::Event::ImpactSound(_) => {}
+        | w1::Event::FireSound { .. }
+        | w1::Event::ImpactSound { .. } => {}
     }
     Ok(())
 }

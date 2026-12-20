@@ -121,9 +121,14 @@ pub struct Admitted {
     pub start: super::arrival::Readiness,
 }
 
+pub use play::RoomSoundService;
 pub use session::modes::WorkStart;
 
 impl Timing {
+    pub(super) fn ordinary_route(self) -> actors::shaft::picture::ShaftRoute {
+        actors::shaft::picture::ShaftRoute::Play(self.work_begun.began().into())
+    }
+
     #[must_use]
     pub const fn publishes(&self) -> bool {
         self.publishes.publishes()
@@ -151,7 +156,7 @@ pub enum RoomHdma {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PassageAudio {
-    pub shaft_reply: Option<sound::audio::Request>,
+    pub service: RoomSoundService,
     pub sounds_sent: PassageSounds,
     pub music: sound::MusicReply,
 }

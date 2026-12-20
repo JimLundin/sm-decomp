@@ -669,7 +669,7 @@ impl<'a> Run<'a> {
         seed::room_picture(seed, &mut room_video, &seeded, station.stage)?;
         let state = played::State {
             blackout: None,
-            shaft_sound: shaft_sound::seed(&seed.wram)?,
+            sender: shaft_sound::seed(&seed.wram)?,
             play_time: play_time::read(&seed.wram)?,
             saved_clock_picture: played::clock_picture::ClockPicture::default(),
             room_tiles: played::ShaftBackground::Pending,
@@ -983,7 +983,7 @@ impl<'a> Run<'a> {
                 shaft_raster: platform::shaft_raster(previous, current)?,
                 room_hdma: platform::room_hdma(previous, current)?,
                 audio: played::passage::PassageAudio {
-                    shaft_reply: shaft_sound::reply(
+                    service: shaft_sound::service(
                         self.witnesses.shaft()?.sound(place),
                         place.1,
                         current,

@@ -1,5 +1,6 @@
 use super::*;
 use crate::rom::Rom;
+use data::assets::audio::{CueId, EffectOffer};
 use data::level::{BlockKind, BombableBts, PlmChoice};
 use data::room::Area;
 
@@ -22,10 +23,7 @@ fn rom() -> Option<Rom> {
 
 fn invented() -> Vec<u8> {
     let mut image = vec![0; 0x30_0000];
-    let mut list = words(&[op::SOUNDS[4].0]);
-    list.push(0x2a);
-    list.extend(words(&[op::GO_TO, 0x9100]));
-    put(&mut image, 0x9000, &list);
+    put(&mut image, 0x9000, &words(&[op::GO_TO, 0x9100]));
     put(
         &mut image,
         0x9100,
@@ -86,10 +84,6 @@ fn a_list_reads_as_its_steps_its_go_to_followed() {
     assert_eq!(
         steps.0,
         [
-            Step::Signal(SoundRequest {
-                sound: "library 2 sound 2A".into(),
-                queue_limit: 1,
-            }),
             Step::Show {
                 shows: pattern,
                 hold: Frames::new(3).unwrap()
@@ -101,8 +95,7 @@ fn a_list_reads_as_its_steps_its_go_to_followed() {
     assert_eq!(
         positions,
         [
-            Vec::from([0x9000]),
-            Vec::from([0x9003, 0x9100]),
+            Vec::from([0x9000, 0x9100]),
             Vec::from([0x9104]),
             Vec::from([0x9106])
         ]
@@ -187,6 +180,12 @@ fn the_games_reactions_import_with_their_marks() {
     }
     let crumble = reactions.named("crumble-1x1-regrows").unwrap();
     assert_eq!(reactions.get(crumble).unwrap().rows.first_wait.get(), 4);
+    assert_eq!(
+        reactions.get(crumble).unwrap().rows.scripts[Script::Broken]
+            .0
+            .first(),
+        Some(&Step::Signal(EffectOffer::usual(CueId::BlockCrumbles)))
+    );
     assert_eq!(
         reactions.mark(BlockKind::Special(PlmChoice::Common(0)), Area::Crateria),
         Ok(Some(Mark::Reaction(crumble)))

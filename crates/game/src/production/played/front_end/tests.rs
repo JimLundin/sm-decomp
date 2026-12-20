@@ -32,7 +32,7 @@ impl Answers for Begins {
     fn pending_buttons(&self) -> Set<ControllerButton> {
         Set::default()
     }
-    fn sounds_waiting(&self) -> player::appearance::SoundsWaiting {
+    fn sounds_waiting(&self) -> sound::SoundsWaiting {
         NewGame.sounds_waiting()
     }
     fn hurt(&self) -> Option<player::appearance::PulseObservations> {
@@ -95,8 +95,8 @@ impl Answers for NewGame {
     fn pending_buttons(&self) -> Set<ControllerButton> {
         Set::default()
     }
-    fn sounds_waiting(&self) -> player::appearance::SoundsWaiting {
-        player::appearance::SoundsWaiting::new(0).unwrap()
+    fn sounds_waiting(&self) -> sound::SoundsWaiting {
+        sound::SoundsWaiting::new(0).unwrap()
     }
     fn hurt(&self) -> Option<player::appearance::PulseObservations> {
         Some(player::appearance::PulseObservations {
@@ -500,7 +500,7 @@ fn a_file_saved_at_the_ceres_arrival_hands_on_to_the_arrival() {
 #[test]
 fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
     use scenes::file_select::FileSelectStage;
-    use scenes::file_select::{FrameOfWork, MenuSound};
+    use scenes::file_select::FrameOfWork;
     use types::file_select::LoadStep;
     let title = scenes::title::TitleState {
         stage: TitleStage::FileSelectBegins,
@@ -517,7 +517,12 @@ fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
         &mut clock,
         end(scenes::menu::FrameEnd::TwoFinished([Set::default(); 2])),
     );
-    assert_eq!(sounds, Ok(vec![Sound::Menu(MenuSound::MenuOpens)]));
+    assert_eq!(
+        sounds,
+        Ok(vec![Sound::Effect(sound::EffectOffer::usual(
+            sound::CueId::ContactSilence
+        ))])
+    );
     let State::Screens(screens) = &state else {
         panic!("the screens have stopped");
     };
@@ -542,9 +547,9 @@ fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
 
 #[test]
 fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
+    use scenes::file_select::FrameOfWork;
     use scenes::file_select::{CopyAndClear, MenuItem, MenuPhase};
     use scenes::file_select::{FileSelectStage, FileSelectState, MenuState};
-    use scenes::file_select::{FrameOfWork, MenuSound};
     let choosing = |cursor| {
         FileSelectStage::Menu(MenuState {
             phase: MenuPhase::Choosing,
@@ -575,8 +580,8 @@ fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
     assert_eq!(
         sounds,
         Ok(vec![
-            Sound::Menu(MenuSound::CursorMoved),
-            Sound::Menu(MenuSound::CursorMoved)
+            Sound::Effect(sound::EffectOffer::usual(sound::CueId::MenuCursor)),
+            Sound::Effect(sound::EffectOffer::usual(sound::CueId::MenuCursor))
         ]),
         "each finished frame's sound, the first frame's first"
     );
@@ -648,7 +653,6 @@ fn in_saved_arrival_options() -> State {
 
 #[test]
 fn two_frames_finished_in_the_options_play_in_turn_each_with_its_presses() {
-    use scenes::menu::MenuSound;
     use scenes::options::OptionsState;
     use scenes::options::{OptionsItem, OptionsStage};
     let save = Begins(Some(FileBegins::Intro));
@@ -668,7 +672,9 @@ fn two_frames_finished_in_the_options_play_in_turn_each_with_its_presses() {
     );
     assert_eq!(
         sounds,
-        Ok(vec![Sound::Menu(MenuSound::CursorMoved)]),
+        Ok(vec![Sound::Effect(sound::EffectOffer::usual(
+            sound::CueId::MenuCursor
+        ))]),
         "the second frame's presses are its own"
     );
     assert_eq!(
@@ -736,7 +742,7 @@ impl super::Platform for NewGame {
     fn intro_timing(&self) -> flow::modes::IntroCutTiming<'_> {
         Answers::intro_timing(self)
     }
-    fn sounds_waiting(&self) -> player::appearance::SoundsWaiting {
+    fn sounds_waiting(&self) -> sound::SoundsWaiting {
         Answers::sounds_waiting(self)
     }
     fn hurt(&self) -> Option<player::appearance::PulseObservations> {

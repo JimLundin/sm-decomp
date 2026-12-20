@@ -58,14 +58,38 @@ prepared_prefix = 16
 locked_prefix = 24
 return_fade = { window = { row = "chain-any-0006-E0B5", first = 1611, last = 1657 }, timer_draw = 1612, first_palette = 1613, interrupted = 5, prepared = 20 }
 
+# The four return passages service BackgroundSilence before the shaft rumble.
+# Only the Ambient replies required for these offers are supplied.
+[[played_witnesses.shaft.sound]]
+window = { row = "chain-any-0007-E06B", first = 97, last = 109 }
+cue = "BackgroundSilence"
+acknowledged = [[100, 106]]
+
+[[played_witnesses.shaft.sound]]
+window = { row = "chain-any-0008-E021", first = 102, last = 114 }
+cue = "BackgroundSilence"
+acknowledged = [[105, 111]]
+
+[[played_witnesses.shaft.sound]]
+window = { row = "chain-any-0009-DFD7", first = 170, last = 182 }
+cue = "BackgroundSilence"
+acknowledged = [[173, 179]]
+
+[[played_witnesses.shaft.sound]]
+window = { row = "chain-any-0010-DF8D", first = 113, last = 121 }
+cue = "BackgroundSilence"
+acknowledged = [[115, 118]]
+
 # CPU reads between native cue and clear acknowledgements.
 [[played_witnesses.shaft.sound]]
 window = { row = "chain-any-0010-DF8D", first = 239, last = 278 }
-cue = []
+cue = "ShaftExplosion"
+acknowledged = []
 
 [[played_witnesses.shaft.sound]]
 window = { row = "chain-any-0011-DF45", first = 0, last = 43 }
-cue = [[3, 6], [9, 12], [16, 19], [22, 25], [28, 31], [34, 37], [39, 42]]
+cue = "ShaftExplosion"
+acknowledged = [[3, 6], [9, 12], [16, 19], [22, 25], [28, 31], [34, 37], [39, 42]]
 
 [played_witnesses.front_end]
 opening_hud = { row = "any-ceres-arrival", first = 184, last = 222 }
@@ -982,7 +1006,7 @@ kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 0 }
 end = { cut_inclusive = 0 }
-rules = ["audio-transport/OfferAcceptance"]
+rules = ["audio-sender/EffectJoins"]
 profile = "reference"
 responsibilities = ["audio-sender"]
 content = "sender-group"
@@ -1003,7 +1027,7 @@ kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 1 }
 end = { cut_inclusive = 10 }
-rules = ["audio-transport/OfferAcceptance"]
+rules = ["audio-sender/EffectJoins"]
 profile = "reference"
 responsibilities = ["audio-sender"]
 content = "sender-group"
@@ -1024,7 +1048,7 @@ kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 2 }
 end = { cut_inclusive = 16 }
-rules = ["audio-transport/OfferAcceptance"]
+rules = ["audio-sender/EffectJoins"]
 profile = "reference"
 responsibilities = ["audio-sender"]
 content = "sender-group"
@@ -1045,7 +1069,7 @@ kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 3 }
 end = { cut_inclusive = 29 }
-rules = ["audio-transport/OfferAcceptance"]
+rules = ["audio-sender/EffectJoins"]
 profile = "reference"
 responsibilities = ["audio-sender"]
 content = "sender-group"
@@ -1066,7 +1090,7 @@ kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 4 }
 end = { cut_inclusive = 57 }
-rules = ["audio-transport/OfferAcceptance"]
+rules = ["audio-sender/EffectJoins"]
 profile = "reference"
 responsibilities = ["audio-sender"]
 content = "sender-group"
@@ -1087,7 +1111,7 @@ kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 5 }
 end = { cut_inclusive = 64 }
-rules = ["audio-transport/OfferAcceptance"]
+rules = ["audio-sender/EffectJoins"]
 profile = "reference"
 responsibilities = ["audio-sender"]
 content = "sender-group"
@@ -1108,7 +1132,7 @@ kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 6 }
 end = { cut_inclusive = 74 }
-rules = ["audio-transport/OfferAcceptance"]
+rules = ["audio-sender/EffectJoins"]
 profile = "reference"
 responsibilities = ["audio-sender"]
 content = "sender-group"
@@ -1129,7 +1153,7 @@ kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 7 }
 end = { cut_inclusive = 80 }
-rules = ["audio-transport/OfferAcceptance"]
+rules = ["audio-sender/EffectJoins"]
 profile = "reference"
 responsibilities = ["audio-sender"]
 content = "sender-group"
@@ -1150,7 +1174,7 @@ kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 8 }
 end = { cut_inclusive = 81 }
-rules = ["audio-transport/OfferAcceptance"]
+rules = ["audio-sender/EffectJoins"]
 profile = "reference"
 responsibilities = ["audio-sender"]
 content = "sender-group"
@@ -1171,7 +1195,7 @@ kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 9 }
 end = { cut_inclusive = 124 }
-rules = ["audio-transport/OfferAcceptance"]
+rules = ["audio-sender/EffectJoins"]
 profile = "reference"
 responsibilities = ["audio-sender"]
 content = "sender-group"
@@ -1192,7 +1216,7 @@ kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 10 }
 end = { cut_inclusive = 131 }
-rules = ["audio-transport/OfferAcceptance"]
+rules = ["audio-sender/EffectJoins"]
 profile = "reference"
 responsibilities = ["audio-sender"]
 content = "sender-group"
@@ -1213,7 +1237,7 @@ kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 11 }
 end = { cut_inclusive = 141 }
-rules = ["audio-transport/OfferAcceptance"]
+rules = ["audio-sender/EffectJoins"]
 profile = "reference"
 responsibilities = ["audio-sender"]
 content = "sender-group"
@@ -1234,7 +1258,7 @@ kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 12 }
 end = { cut_inclusive = 151 }
-rules = ["audio-transport/OfferAcceptance"]
+rules = ["audio-sender/EffectJoins"]
 profile = "reference"
 responsibilities = ["audio-sender"]
 content = "sender-group"
@@ -1255,7 +1279,7 @@ kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 13 }
 end = { cut_inclusive = 157 }
-rules = ["audio-transport/OfferAcceptance"]
+rules = ["audio-sender/EffectJoins"]
 profile = "reference"
 responsibilities = ["audio-sender"]
 content = "sender-group"
@@ -1276,7 +1300,7 @@ kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 14 }
 end = { cut_inclusive = 157 }
-rules = ["audio-transport/OfferAcceptance"]
+rules = ["audio-sender/EffectJoins"]
 profile = "reference"
 responsibilities = ["audio-sender"]
 content = "sender-group"
@@ -1297,7 +1321,7 @@ kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 15 }
 end = { cut_inclusive = 164 }
-rules = ["audio-transport/OfferAcceptance"]
+rules = ["audio-sender/EffectJoins"]
 profile = "reference"
 responsibilities = ["audio-sender"]
 content = "sender-group"
@@ -1318,7 +1342,7 @@ kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 16 }
 end = { cut_inclusive = 174 }
-rules = ["audio-transport/OfferAcceptance"]
+rules = ["audio-sender/EffectJoins"]
 profile = "reference"
 responsibilities = ["audio-sender"]
 content = "sender-group"
@@ -1339,7 +1363,7 @@ kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 17 }
 end = { cut_inclusive = 183 }
-rules = ["audio-transport/OfferAcceptance"]
+rules = ["audio-sender/EffectJoins"]
 profile = "reference"
 responsibilities = ["audio-sender"]
 content = "sender-group"
@@ -1360,7 +1384,7 @@ kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 18 }
 end = { cut_inclusive = 183 }
-rules = ["audio-transport/OfferAcceptance"]
+rules = ["audio-sender/EffectJoins"]
 profile = "reference"
 responsibilities = ["audio-sender"]
 content = "sender-group"
@@ -1380,7 +1404,7 @@ description = "Check that two Contact cues append to the starting queue in offer
 kind = "scoped"
 row = "constructed-sender-queue"
 end = { cut_inclusive = 0 }
-rules = ["audio-transport/OfferAcceptance"]
+rules = ["audio-sender/EffectJoins"]
 profile = "reference"
 responsibilities = ["audio-sender"]
 content = "sender-group"
@@ -1410,7 +1434,7 @@ description = "Check that a repeated cue can fill the sixth queue slot."
 kind = "scoped"
 row = "constructed-sender-queue"
 end = { cut_inclusive = 0 }
-rules = ["audio-transport/OfferAcceptance"]
+rules = ["audio-sender/EffectJoins"]
 profile = "reference"
 responsibilities = ["audio-sender"]
 content = "sender-group"
@@ -1440,7 +1464,7 @@ description = "Check that an offer leaves a full queue intact."
 kind = "scoped"
 row = "constructed-sender-queue"
 end = { cut_inclusive = 0 }
-rules = ["audio-transport/OfferAcceptance"]
+rules = ["audio-sender/EffectJoins"]
 profile = "reference"
 responsibilities = ["audio-sender"]
 content = "sender-group"
@@ -1470,7 +1494,7 @@ description = "Check that an offer at its reduced queue limit leaves the queue i
 kind = "scoped"
 row = "constructed-sender-queue"
 end = { cut_inclusive = 0 }
-rules = ["audio-transport/OfferAcceptance"]
+rules = ["audio-sender/EffectJoins"]
 profile = "reference"
 responsibilities = ["audio-sender"]
 content = "sender-group"
@@ -1500,7 +1524,7 @@ description = "Check that disabled sound suppresses the offered cue and preserve
 kind = "scoped"
 row = "constructed-sender-queue"
 end = { cut_inclusive = 0 }
-rules = ["audio-transport/OfferAcceptance"]
+rules = ["audio-sender/EffectJoins"]
 profile = "reference"
 responsibilities = ["audio-sender"]
 content = "sender-group"
@@ -1530,7 +1554,7 @@ description = "Check that demo sound suppression preserves the queue."
 kind = "scoped"
 row = "constructed-sender-queue"
 end = { cut_inclusive = 0 }
-rules = ["audio-transport/OfferAcceptance"]
+rules = ["audio-sender/EffectJoins"]
 profile = "reference"
 responsibilities = ["audio-sender"]
 content = "sender-group"
@@ -1560,7 +1584,7 @@ description = "Check that explosion sound suppression preserves the queue."
 kind = "scoped"
 row = "constructed-sender-queue"
 end = { cut_inclusive = 0 }
-rules = ["audio-transport/OfferAcceptance"]
+rules = ["audio-sender/EffectJoins"]
 profile = "reference"
 responsibilities = ["audio-sender"]
 content = "sender-group"
@@ -1591,7 +1615,7 @@ kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "cache-cut", frame = 56 }
 end = { cut_inclusive = 57 }
-rules = ["samus-movement/MovesAsShePosed", "samus-movement/PoseFitAfterMoves", "samus-movement/AcceptedFloorResponse", "samus-movement/TouchdownRequests", "audio-transport/OfferAcceptance"]
+rules = ["samus-movement/MovesAsShePosed", "samus-movement/PoseFitAfterMoves", "samus-movement/AcceptedFloorResponse", "samus-movement/TouchdownRequests", "audio-sender/EffectJoins"]
 profile = "reference"
 responsibilities = ["movement", "appearance", "audio-sender"]
 content = "player-rom-import"
@@ -1617,7 +1641,7 @@ kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "cache-cut", frame = 123 }
 end = { cut_inclusive = 124 }
-rules = ["samus-movement/MovesAsShePosed", "samus-movement/PoseFitAfterMoves", "samus-movement/AcceptedFloorResponse", "samus-movement/TouchdownRequests", "audio-transport/OfferAcceptance"]
+rules = ["samus-movement/MovesAsShePosed", "samus-movement/PoseFitAfterMoves", "samus-movement/AcceptedFloorResponse", "samus-movement/TouchdownRequests", "audio-sender/EffectJoins"]
 profile = "reference"
 responsibilities = ["movement", "appearance", "audio-sender"]
 content = "player-rom-import"
@@ -2374,14 +2398,14 @@ kind = "integrated"
 row = "chain-any-0006-E0B5"
 start = { source = "played-continuation", seed = 1690, frame = 2869 }
 end = { cut_inclusive = 2953 }
-rules = ["boss-ceres-ridley/OverlayRumbles", "audio-transport/OfferAcceptance", "audio-transport/RequestDelivery", "audio-transport/RequestRelease"]
+rules = ["boss-ceres-ridley/OverlayRumbles", "audio-sender/EffectJoins", "audio-transport/RequestDelivery", "audio-transport/RequestRelease"]
 profile = "reference"
 responsibilities = ["ceres", "audio-sender"]
 content = "player-rom-import"
 inputs = "played-shaft-sound"
 expectations = { provider = "pinned-record-cache", fields = ["sender.permission", "sender.queue", "sender.progress"], outputs = ["shaft-sound.offer", "sender.request"] }
 checkpoints = true
-limits = ["The carried run reaches the hall and shaft from one return-room origin. It compares the seven shaft offers and three suppressed hall offers, the Ambient FIFO and CPU's delivery and release.", "The record captures CPU progress. Audio reply reads are borrowed; SPC publication, cadence, playback and other cues are outside this witness."]
+limits = ["The carried run reaches the hall and shaft from one return-room origin. It compares the seven shaft offers and three suppressed hall offers, the Ambient FIFO and CPU's delivery and release.", "The record captures CPU progress. Borrowed Ambient replies cover four earlier passage silences and the hall and shaft. Other groups, SPC publication, cadence and playback remain outside this witness."]
 
 [[case.borrowed]]
 operation = "shaft-cpu-acknowledgements"

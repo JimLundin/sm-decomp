@@ -17,7 +17,8 @@ struct Hatch {
 #[serde(deny_unknown_fields)]
 struct Hatches {
     shell: scenes::discovery::scene::SpriteRef,
-    sound: scenes::discovery::scene::SoundOffer,
+    hatch_sound: sound::EffectOffer,
+    cry_sound: sound::EffectOffer,
     baby: scenes::discovery::scene::PictureShow,
     quick: Hatch,
     slow: Hatch,
@@ -54,8 +55,8 @@ impl Hatches {
                 fragments: Vec::new(),
                 droplets: Vec::new(),
                 splash: Program(vec![Step::End]),
-                hatch_sound: self.sound,
-                cry_sound: self.sound,
+                hatch_sound: self.hatch_sound,
+                cry_sound: self.cry_sound,
             },
         })
     }

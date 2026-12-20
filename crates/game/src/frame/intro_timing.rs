@@ -80,7 +80,6 @@ impl PlayingIntro {
             beat,
             pressed: work.pressed,
             fault: None,
-            sounds: Vec::new(),
             colours: &self.scene.colours,
         };
         let events = scenes::intro::take_cut(
@@ -95,7 +94,6 @@ impl PlayingIntro {
         if let Some(fault) = recipient.fault {
             return Err(Fault::Intro(fault));
         }
-        let mut room_sounds = std::mem::take(&mut recipient.sounds);
         let discovery_installed = events.contains(&IntroCutEvent::Installed(
             scenes::intro::state::IntroRoom::Discovery,
         ));
@@ -103,11 +101,7 @@ impl PlayingIntro {
         output.draws = u16::from(events.contains(&IntroCutEvent::DrawAsked));
         let mut published = None;
         for event in events {
-            self.receive_event(
-                event,
-                (&mut room_sounds, &mut output.sounds),
-                &mut published,
-            )?;
+            self.receive_event(event, &mut output.sounds, &mut published)?;
         }
         if discovery_installed && matches!(work.timing.work, IntroWork::AwaitingRoom { .. }) {
             self.scene.intro = work.timing.scene.clone();
@@ -172,7 +166,7 @@ impl PlayingIntro {
     fn receive_event(
         &mut self,
         event: IntroCutEvent<Picture>,
-        (room_sounds, sounds): (&mut Vec<Sound>, &mut Vec<Sound>),
+        sounds: &mut Vec<Sound>,
         published: &mut Option<IntroReport>,
     ) -> Result<(), Fault> {
         match event {
@@ -180,8 +174,9 @@ impl PlayingIntro {
             IntroCutEvent::Scene(IntroEvent::EquipmentSet(equipment)) => {
                 self.actors.equip(equipment).map_err(Fault::Intro)?;
             }
-            IntroCutEvent::Scene(IntroEvent::Click) => sounds.push(Sound::IntroClick),
-            IntroCutEvent::RoomTurned(_) => sounds.append(room_sounds),
+            IntroCutEvent::Scene(IntroEvent::Effect(offer)) | IntroCutEvent::RoomSound(offer) => {
+                sounds.push(Sound::Effect(offer));
+            }
             IntroCutEvent::Published(frame) => {
                 self.scene.intro = frame.scene;
                 frame.report.publish_colours(&mut self.scene.colours, None);
@@ -196,7 +191,7 @@ impl PlayingIntro {
             | IntroCutEvent::DrawAsked
             | IntroCutEvent::Installed(_)
             | IntroCutEvent::Scene(_)
-            | IntroCutEvent::RoomSound(_) => {}
+            | IntroCutEvent::RoomTurned(_) => {}
         }
         Ok(())
     }
@@ -227,7 +222,6 @@ struct Receiver<'a> {
     beat: ActorBeat,
     pressed: Set<ControllerButton>,
     fault: Option<intro::Fault>,
-    sounds: Vec<Sound>,
     colours: &'a render::Palette,
 }
 
@@ -242,7 +236,7 @@ impl Receiver<'_> {
             |event| match event {
                 IntroEvent::Flashback(request) => Some(*request),
                 IntroEvent::TextCleared
-                | IntroEvent::Click
+                | IntroEvent::Effect(_)
                 | IntroEvent::EquipmentSet(_)
                 | IntroEvent::Discovery(_)
                 | IntroEvent::PictureSelected(_)
@@ -266,7 +260,6 @@ impl Receiver<'_> {
             (self.pressed, self.beat),
             actors_content(self.assets)?,
         )?;
-        self.sounds = fight.sounds;
         let mut encounter_picture = Picture::default();
         if let Some(flash) = fight.flash {
             let mut colours = self.colours.clone();
@@ -286,7 +279,7 @@ impl Receiver<'_> {
                 fight: fight.reply,
                 ..EncounterReplies::QUIET
             },
-            sounds: Vec::new(),
+            sounds: fight.sounds,
             picture: scenes::intro::RoomContributions {
                 encounter: encounter_picture,
                 samus: Picture::default(),
@@ -314,7 +307,6 @@ impl Receiver<'_> {
             self.beat,
             actors_content(self.assets)?,
         )?;
-        self.sounds = discovery.sounds;
         let publication = self
             .actors
             .discovery
@@ -325,7 +317,7 @@ impl Receiver<'_> {
                 discovery: discovery.reply,
                 ..EncounterReplies::QUIET
             },
-            sounds: Vec::new(),
+            sounds: discovery.sounds,
             picture: scenes::intro::RoomContributions {
                 encounter: Picture {
                     discovery: publication,

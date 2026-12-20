@@ -1,4 +1,5 @@
 use super::*;
+use data::assets::audio::{CueId, SoundGroup, Unfit, cue_name};
 
 fn rom() -> Option<Rom> {
     let path = crate::rom::test_rom_path();
@@ -16,6 +17,24 @@ fn corridor_carries_the_arrangement_selected_at_its_entrance() {
     assert_eq!(opening.music_reply.original_byte, 6);
     assert_eq!(opening.content.tracks.len(), 2);
     assert_eq!(opening.content.effects.len(), 8);
+    assert_eq!(opening.aliases.len(), 8);
+    assert!(opening.aliases.contains_key("Spin"));
+    assert!(opening.aliases.contains_key("EndSpin"));
+    assert_eq!(opening.content.effect_bank, effect_bank(&rom).unwrap());
+    assert_eq!(
+        opening.content.effect_bank.queue(CueId::ShaftExplosion),
+        Ok(SoundGroup::Ambient)
+    );
+    assert!(!opening.content.effects.contains_key(&CueId::ShaftExplosion));
+    assert!(
+        !opening
+            .aliases
+            .contains_key(cue_name(CueId::ShaftExplosion))
+    );
+    assert_eq!(opening.fits(), Ok(()));
+    let mut mismatched = opening.clone();
+    mismatched.aliases.get_mut("Spin").unwrap().group = SoundGroup::Contact;
+    assert_eq!(mismatched.fits(), Err(Unfit::CueAliases));
     assert_eq!(opening.instruments.len(), 8);
     assert_eq!(opening.samples.len(), 8);
     let outside = data::assets::world::rooms::MORPH_BALL_ROOM;

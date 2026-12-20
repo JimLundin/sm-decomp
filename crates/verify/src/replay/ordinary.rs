@@ -165,7 +165,7 @@ impl HeldTurn {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct AppearanceInputs {
-    pub(crate) waiting: player::appearance::SoundsWaiting,
+    pub(crate) waiting: sound::SoundsWaiting,
     pub(crate) charge: player::appearance::Charge,
 }
 

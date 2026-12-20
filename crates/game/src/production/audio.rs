@@ -1,15 +1,16 @@
 #[cfg(test)]
 mod tests;
 
-use super::AdmissionFault;
+use super::{AdmissionFault, ProductionFault, Unsupported};
 use data::assets::audio::ResidentAudio;
-use sound::frame::FrameCadence;
-use sound::{Admission, Inadmissible, Offer, State};
+use sound::frame::{AudioFrameError, AudioFrameReport, AudioPlayback, FrameCadence};
+use sound::{Admission, EffectBank, EffectWork, Inadmissible, State};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
     Bank(data::assets::audio::Unfit),
     Refused(Inadmissible),
+    Frame(AudioFrameError),
 }
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
@@ -48,9 +49,10 @@ impl Content {
     }
 
     #[must_use]
-    pub const fn silent() -> Self {
+    pub const fn silent(effect_bank: EffectBank) -> Self {
         Self {
             graph: sound::Content {
+                effect_bank,
                 effects: std::collections::BTreeMap::new(),
                 tracks: Vec::new(),
             },
@@ -79,6 +81,26 @@ pub fn validate(state: &State, content: &Content) -> Result<(), AdmissionFault> 
         .map_err(refused)
 }
 
-pub(super) fn play(state: &mut State, content: &Content, offers: &[Offer], cadence: FrameCadence) {
-    sound::frame::play(state, &content.graph, offers, cadence);
+pub(super) fn play(
+    state: &mut State,
+    content: &Content,
+    work: &[EffectWork],
+    cadence: FrameCadence,
+) -> Result<AudioFrameReport, ProductionFault> {
+    let mut playback = AudioPlayback::restore(
+        &content.graph,
+        content.admission,
+        state.clone(),
+        content.music_reply.as_ref(),
+    )
+    .map_err(|reason| unsupported(Fault::Refused(reason)))?;
+    let report = playback
+        .play(work, cadence)
+        .map_err(|reason| unsupported(Fault::Frame(reason)))?;
+    *state = playback.into_state();
+    Ok(report)
+}
+
+const fn unsupported(fault: Fault) -> ProductionFault {
+    ProductionFault::Unsupported(Unsupported::Audio(fault))
 }

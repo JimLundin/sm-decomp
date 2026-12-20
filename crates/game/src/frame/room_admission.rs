@@ -415,6 +415,11 @@ pub(super) fn validate(
 ) -> Result<(), AdmissionFault> {
     use played::Fault;
     content.movement.validate()?;
+    state
+        .sender
+        .check(&content.effect_bank)
+        .map_err(Fault::Sound)
+        .map_err(AdmissionFault::Played)?;
     if !video.video.valid_image() {
         return Err(AdmissionFault::Played(Fault::VideoMemory));
     }

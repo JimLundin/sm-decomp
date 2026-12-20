@@ -2,7 +2,7 @@ use super::{ExpectedCut, Outcome, data_failure, digits, word};
 use crate::replay::compare::Observation;
 use game::production::{
     Production,
-    blackout::{Output, Request, RoomWork, SoundChannel},
+    blackout::{Output, Request, RoomWork},
 };
 use game::state::video::Oam;
 use oracle_record::{Cut, FrameRecord, NmiKind};
@@ -333,10 +333,11 @@ fn requests(out: &Output, capacity: u16) -> Result<Vec<u8>, Outcome> {
             Request::PrepareSpriteOnly => req.push(4),
             Request::CaptureEscapeSave(_) => req.push(5),
             Request::Music(request) => req.extend([6, stop_delay(request)?]),
-            Request::Silence(channel) => req.push(match channel {
-                SoundChannel::One => 7,
-                SoundChannel::Two => 8,
-                SoundChannel::Three => 9,
+            Request::Effect(offer) => req.push(match (offer.cue, offer.occasion) {
+                (sound::CueId::SamusSilence, sound::EffectOccasion::Usual) => 7,
+                (sound::CueId::BackgroundSilence, sound::EffectOccasion::Usual) => 8,
+                (sound::CueId::ContactSilence, sound::EffectOccasion::Blackout) => 9,
+                _ => return Err(data_failure(None, "unexpected blackout effect")),
             }),
             Request::FinishSaveWrite => req.push(12),
             Request::PrepareStationExplosion(_) => req.push(10),

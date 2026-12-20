@@ -7,7 +7,7 @@ use render::sprite::{
     self, SpriteArtBase, SpriteClip, SpriteColourRow, SpriteColours, SpriteDrawRequest,
     SpriteFigure, SpriteFrame, SpriteFrameOrder, SpriteLayer, SpriteRank,
 };
-use scenes::discovery::scene::{DiscoveryScene, SoundOffer};
+use scenes::discovery::scene::DiscoveryScene;
 pub use scenes::discovery::state::{DiscoveryOrder, DiscoveryState};
 pub use scenes::discovery::{Cut, CutEnd, DiscoveryReply, DiscoveryRequest, RoomView};
 use scenes::discovery::{
@@ -183,7 +183,7 @@ impl ScenePicture {
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Publication {
     pub room: Participation,
-    pub sounds: Vec<SoundOffer>,
+    pub sounds: Vec<sound::EffectOffer>,
     pub reply: DiscoveryReply,
     picture: Option<ScenePicture>,
     caret: Option<ShownPicture>,

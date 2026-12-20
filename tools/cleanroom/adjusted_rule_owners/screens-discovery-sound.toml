@@ -1,0 +1,3 @@
+[owners]
+hatch_sound = ["DiscoverySoundChoices"]
+cry_sound = ["DiscoverySoundChoices"]

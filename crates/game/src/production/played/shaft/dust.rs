@@ -31,7 +31,7 @@ pub(super) fn advance(
     let drawing = her
         .touchdown_moves()
         .dust_drawing(view, clip, content)
-        .map_err(|MissingHalfHeight(figure)| Fault::Body(figure.pose))?;
+        .map_err(|MissingHalfHeight(figure)| Fault::Player(player::Unplayed::Body(figure.pose)))?;
     Ok(her.draw_wall_jump_dust(drawing))
 }
 

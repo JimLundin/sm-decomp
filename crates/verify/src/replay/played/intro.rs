@@ -666,7 +666,10 @@ fn actual(
     });
     let outputs = Reported {
         caret: CaretVisibility::from(report.caret.is_some()),
-        clicks: count(report, IntroEvent::Click),
+        clicks: count(
+            report,
+            IntroEvent::Effect(sound::EffectOffer::usual(sound::CueId::IntroClick)),
+        ),
         music: report
             .music
             .iter()
@@ -721,7 +724,7 @@ fn event_observation(events: &[IntroEvent]) -> Observation {
                     IntroEvent::PictureSelected(scenes::intro::ScenePicture::Delivery) => 13,
                     IntroEvent::PictureSelected(scenes::intro::ScenePicture::Examination) => 14,
                     IntroEvent::Layout(PictureLayout::PlainScene) => 15,
-                    IntroEvent::Click | IntroEvent::EquipmentSet(_) => return None,
+                    IntroEvent::Effect(_) | IntroEvent::EquipmentSet(_) => return None,
                 })
             })
             .collect(),

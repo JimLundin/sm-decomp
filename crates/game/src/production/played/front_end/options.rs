@@ -31,7 +31,7 @@ impl Screen {
         let begins = options.selected.begins;
         let result = match scenes::options::step(&mut options.menu, work, begins) {
             Ok(sounds) => {
-                output.sounds.extend(sounds.into_iter().map(Sound::Menu));
+                output.sounds.extend(sounds.into_iter().map(Sound::Effect));
                 Ok(options.menu.stage.way_out())
             }
             Err(NextPiece(way)) => {

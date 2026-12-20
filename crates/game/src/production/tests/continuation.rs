@@ -144,7 +144,7 @@ fn camera_frame<'a>(frame: &'a camera::Frame<'a>) -> AdvanceInput<'a> {
 fn appearance_frame(frame: &player::appearance::AppearanceFrame) -> AdvanceInput<'_> {
     FrameInput {
         borrowed: Borrowed {
-            appearance: Some(frame),
+            appearance: Some((frame, sound::SoundsWaiting::new(0).unwrap())),
             ..Borrowed::default()
         },
     }
@@ -228,7 +228,6 @@ fn animation() -> (
         energy: types::WholeEnergy::new(99).unwrap(),
         items: types::Set::default().into(),
         liquid: animation::Liquid::NONE,
-        sounds_waiting: animation::SoundsWaiting::new(0).unwrap(),
         activities: types::Set::default(),
         shoot_held: animation::ButtonHold::Released,
         charge: animation::Charge::new(0).unwrap(),
@@ -250,7 +249,10 @@ fn animation_carries_hold_through_restore_and_missing_clip_refuses_without_advan
     let Ok(bus) = production.advance(appearance_frame(&frame)) else {
         panic!("appearance outputs")
     };
-    assert_eq!(bus.appearance.unwrap().sounds, Vec::new());
+    assert_eq!(
+        bus.appearance.unwrap().sounds,
+        player::PlayerSoundOffers::NONE
+    );
     let saved = production.save().unwrap();
     let held = production.world().appearance.unwrap();
     assert_eq!(
@@ -261,9 +263,11 @@ fn animation_carries_hold_through_restore_and_missing_clip_refuses_without_advan
     absent.inputs.figure_after.sprite = player::pose::Sprite::ScrewAttack;
     assert_eq!(
         production.advance(appearance_frame(&absent)),
-        Err(ProductionFault::Appearance(ClipFault::Missing(
-            absent.inputs.figure_after
-        )))
+        Err(ProductionFault::Appearance(
+            player::appearance::AppearanceRefusal::Clip(player::appearance::MissingClip(
+                absent.inputs.figure_after
+            ))
+        ))
     );
     assert_eq!(production.save().unwrap(), saved);
     let mut restored = Production::restore(&saved, content, rules).unwrap();
@@ -316,7 +320,7 @@ fn selected_systems_commit_together_after_the_later_input_arrives() {
     let room = camera_room();
     let camera_frame = stopped_camera(&camera, &room);
     let borrowed = Borrowed {
-        appearance: Some(&frame),
+        appearance: Some((&frame, sound::SoundsWaiting::new(0).unwrap())),
         camera: Some(&camera_frame),
         ..Borrowed::default()
     };

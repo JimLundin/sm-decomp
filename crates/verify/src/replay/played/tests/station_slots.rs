@@ -147,13 +147,15 @@ fn shutter_turn(run: &mut Run<'_>, turn: rows::Turn<'_>) -> Result<(), Outcome> 
 }
 
 fn check_shutter(run: &Run<'_>, output: &Outputs, cut: u64) -> Result<(), Outcome> {
-    let click = sound::Offer {
-        cue: sound::CueId::Door,
-        allowance: sound::CueAllowance::One,
-        permission: sound::OfferPermission::Enabled,
-    };
+    let click = sound::EffectOffer::new(sound::CueId::Door, sound::EffectOccasion::ShutterOpening);
     let expected = if cut == 321 { Some(click) } else { None };
-    if output.station.population_sounds != expected.as_slice() {
+    if !output
+        .effects
+        .iter()
+        .filter(|offer| offer.occasion == sound::EffectOccasion::ShutterOpening)
+        .map(|offer| sound::EffectOffer::new(offer.cue, offer.occasion))
+        .eq(expected)
+    {
         return Err(Outcome::Difference {
             cut,
             field: "ceres.shutter.door-offer".into(),

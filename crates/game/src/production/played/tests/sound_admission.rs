@@ -1,0 +1,344 @@
+use super::*;
+use crate::production::{
+    AdmissionFault, Production, ProductionFault, RoomAdmission, RoomCut, SceneFrame, SceneOutputs,
+    Unsupported,
+};
+use enum_map::EnumMap;
+use player::pose::Action;
+use rooms::doors::{FadeTime, Passage, Phase};
+use sound::{
+    CueAllowance, CueId, EffectDisposition, EffectOccasion, EffectOfferResult, EffectRefusal,
+    EffectService, OfferPermission, Request, SenderCheckpoint, SenderProgress, SoundGroup, Sounds,
+    SoundsWaiting,
+};
+use types::Parts;
+
+#[test]
+fn room_sender_rejects_wrong_queue_and_interrupted_lines_before_play() {
+    let admission = RoomAdmission::new(content(), rules()).unwrap();
+    let video = RoomVideo::default();
+    let progress = Progress::default();
+    for (cue, phase, fault) in [
+        (
+            CueId::Door,
+            SenderProgress::Ready,
+            EffectRefusal::WrongQueue,
+        ),
+        (
+            CueId::ShaftExplosion,
+            SenderProgress::AwaitInterruptedClear,
+            EffectRefusal::InterruptedLine,
+        ),
+    ] {
+        let mut room = state(Vec::new());
+        room.sender.request_lines[SoundGroup::Ambient] = Request::Cue(cue);
+        room.sender.senders[SoundGroup::Ambient].progress = phase;
+        let saved = admission
+            .save((&room, &video, None, clock(), &progress))
+            .unwrap();
+        let expected = || AdmissionFault::Played(Fault::Sound(fault));
+        let fresh = admission.admit((
+            room,
+            Box::new(video.clone()),
+            None,
+            clock(),
+            progress.clone(),
+        ));
+        assert_eq!(fresh.err(), Some(expected()));
+        assert_eq!(admission.restore(&saved).err(), Some(expected()));
+    }
+}
+
+fn begin(room: State) -> Production {
+    RoomAdmission::new(content(), rules())
+        .unwrap()
+        .admit((room, Box::default(), None, clock(), Progress::default()))
+        .unwrap()
+}
+
+fn advance(
+    game: &mut Production,
+    passing: &Passing,
+    display: RoomDisplay,
+) -> Result<Outputs, ProductionFault> {
+    let frame = Frame {
+        inputs: &inputs(types::Buttons::default()),
+        passing,
+        hud: &hud_frame(),
+    };
+    let cut = RoomCut {
+        pictures: PictureSinks {
+            display,
+            ..PictureSinks::ENCODE
+        },
+        ..frame.into()
+    };
+    let Some(SceneOutputs::Played(out)) = game.advance(SceneFrame::Played(cut).into())?.scene
+    else {
+        panic!("room turn must return its sound receipts");
+    };
+    Ok(out.room)
+}
+
+fn sender(game: &Production) -> &SenderCheckpoint {
+    let Some(crate::ModeState::Played(room)) = &game.state().mode else {
+        panic!("expected continued room play");
+    };
+    &room.sender
+}
+
+fn on_pad() -> State {
+    let mut room = state(Vec::new());
+    let her = room.samus.movement.position;
+    room.station.pad_and_cover = actors::shaft::pad::PadAndCover::arrival(
+        Pair {
+            x: her.x.pixel(),
+            y: her.y.pixel(),
+        },
+        &rules().ceres,
+    )
+    .pad_and_cover;
+    room.health.energy.whole = types::WholeEnergy::new(29).unwrap();
+    room.samus.appearance.kept_action = Action::Spinning;
+    room
+}
+
+fn doorway() -> Passage {
+    Passage::through(rooms::doors::Door {
+        doorway: types::DoorwayId(0),
+        items_dark: rooms::doors::ItemVisibility::Visible,
+    })
+}
+
+fn crossing() -> State {
+    let mut room = state(Vec::new());
+    room.passage.doors = Doors::Passing(doorway());
+    room.samus.appearance.kept_action = Action::Spinning;
+    room
+}
+
+fn joined(cue: CueId, queue: SoundGroup, allowance: CueAllowance) -> EffectOfferResult {
+    EffectOfferResult {
+        cue,
+        queue,
+        allowance,
+        occasion: EffectOccasion::Usual,
+        permission: OfferPermission::Enabled,
+        waiting: SoundsWaiting::NONE,
+        result: EffectDisposition::Joined,
+    }
+}
+
+fn spin_end() -> EffectOfferResult {
+    joined(CueId::SpinEnded, SoundGroup::Action, CueAllowance::Fifteen)
+}
+
+fn suppressed_spin(waiting: u8) -> EffectOfferResult {
+    EffectOfferResult {
+        permission: OfferPermission::Disabled,
+        waiting: SoundsWaiting::new(waiting).unwrap(),
+        result: EffectDisposition::Disabled,
+        ..spin_end()
+    }
+}
+
+fn service(opportunity: EffectService) -> Passing {
+    let mut cut = passing();
+    cut.admitted.audio.service = passage::RoomSoundService::All(opportunity);
+    cut
+}
+
+fn replies() -> EnumMap<SoundGroup, Request> {
+    EnumMap::from_fn(|_| Request::Absent)
+}
+
+#[test]
+fn low_energy_precedes_held_drawing_even_with_display_discarded() {
+    let warning = joined(
+        CueId::LowEnergyWarning,
+        SoundGroup::Contact,
+        CueAllowance::Six,
+    );
+    for display in [RoomDisplay::Encode, RoomDisplay::Discard] {
+        let mut game = begin(on_pad());
+        let out = advance(&mut game, &passing(), display).unwrap();
+        assert!(out.movement.is_none());
+        assert_eq!(out.effects, [warning, spin_end()]);
+        let mut expected = sound::SenderCheckpoint::new(sound::OfferCurrent::ENABLED);
+        for offer in [warning, spin_end()] {
+            expected.senders[offer.queue].queue = std::collections::VecDeque::from([offer.cue])
+                .try_into()
+                .unwrap();
+        }
+        assert_eq!(sender(&game), &expected);
+        assert_eq!(out.effect_writes, EnumMap::default());
+    }
+    let mut room = on_pad();
+    room.samus.appearance.kept_action = room.samus.figure.pose.action;
+    let control = advance(&mut begin(room), &passing(), RoomDisplay::Encode).unwrap();
+    assert_eq!(control.effects, [warning]);
+}
+
+#[test]
+fn quieting_orders_both_silences_before_the_disabled_draw() {
+    let mut game = begin(crossing());
+    let out = advance(&mut game, &passing(), RoomDisplay::Encode).unwrap();
+    assert_eq!(
+        out.effects,
+        [
+            joined(
+                CueId::SamusSilence,
+                SoundGroup::Action,
+                CueAllowance::Fifteen
+            ),
+            joined(
+                CueId::BackgroundSilence,
+                SoundGroup::Ambient,
+                CueAllowance::Fifteen
+            ),
+            suppressed_spin(1),
+        ]
+    );
+    assert_eq!(sender(&game).current.sounds, Sounds::Disabled);
+}
+
+#[test]
+fn brightening_draws_once_at_work_start_and_releases_on_completion() {
+    let mut room = crossing();
+    room.sender.current.sounds = Sounds::Disabled;
+    room.passage.doors = Doors::Passing(Passage {
+        phase: Phase::Brightening(FadeTime(14)),
+        ..doorway()
+    });
+    let mut game = begin(room);
+    let mut overrun = passing();
+    overrun.timing.work_done = false.into();
+    overrun.timing.publishes = false.into();
+    let draw = advance(&mut game, &overrun, RoomDisplay::Discard).unwrap();
+    assert_eq!(draw.effects, [suppressed_spin(0)]);
+    assert_eq!(sender(&game).current.sounds, Sounds::Disabled);
+    let mut completion = passing();
+    completion.timing.work_begun = false.into();
+    let resumed = advance(&mut game, &completion, RoomDisplay::Discard).unwrap();
+    assert_eq!(resumed.effects, []);
+    assert_eq!(sender(&game).current.sounds, Sounds::Enabled);
+}
+
+#[test]
+fn room_service_uses_replies_only_at_an_admitted_opportunity() {
+    for room in [on_pad, crossing] {
+        let initial = begin(room());
+        let mut withheld = initial.clone();
+        let queued = advance(&mut withheld, &passing(), RoomDisplay::Encode).unwrap();
+        assert_eq!(queued.effect_writes, EnumMap::default());
+        let mut held = initial.clone();
+        let cleared = advance(
+            &mut held,
+            &service(EffectService::Held),
+            RoomDisplay::Encode,
+        )
+        .unwrap();
+        assert_eq!(cleared.effects, queued.effects);
+        assert_eq!(
+            cleared.effect_writes,
+            EnumMap::from_fn(|_| Some(Request::Absent))
+        );
+        assert_eq!(sender(&held), sender(&withheld));
+        let mut delivered = initial;
+        let sent = advance(
+            &mut delivered,
+            &service(EffectService::Ordinary(replies())),
+            RoomDisplay::Encode,
+        )
+        .unwrap();
+        assert_eq!(sent.effects, queued.effects);
+        let mut expected = sender(&withheld).clone();
+        for offer in queued
+            .effects
+            .iter()
+            .filter(|offer| offer.result == EffectDisposition::Joined)
+        {
+            let group = offer.queue;
+            assert_eq!(sent.effect_writes[group], Some(Request::Cue(offer.cue)));
+            expected.senders[group].queue = sound::CueQueue::default();
+            expected.senders[group].progress = SenderProgress::AwaitCue(offer.cue);
+            expected.request_lines[group] = Request::Cue(offer.cue);
+        }
+        assert_eq!(sender(&delivered), &expected);
+    }
+}
+
+#[test]
+fn refused_service_discards_the_whole_room_turn_and_allows_retry() {
+    let bad = EffectRefusal::WrongQueue;
+    let initial: fn() -> State = on_pad;
+    for (room, refusal) in [
+        (initial, Fault::Sound(bad)),
+        (
+            crossing,
+            Fault::RoomSound(play::RoomSoundRefusal::Sender(bad)),
+        ),
+    ] {
+        let mut game = begin(room());
+        let mut control = game.clone();
+        let saved = game.save().unwrap();
+        let mut wrong = replies();
+        wrong[SoundGroup::Ambient] = Request::Cue(CueId::Door);
+        let failed = advance(
+            &mut game,
+            &service(EffectService::Ordinary(wrong)),
+            RoomDisplay::Encode,
+        );
+        assert_eq!(
+            failed,
+            Err(ProductionFault::Unsupported(Unsupported::Played(refusal)))
+        );
+        assert_eq!(game.save().unwrap(), saved);
+        assert_eq!(game, control);
+        let valid = service(EffectService::Ordinary(replies()));
+        let retried = advance(&mut game, &valid, RoomDisplay::Encode).unwrap();
+        let direct = advance(&mut control, &valid, RoomDisplay::Encode).unwrap();
+        assert_eq!(retried, direct);
+        assert_eq!(game.save().unwrap(), control.save().unwrap());
+    }
+}
+
+#[test]
+fn room_save_uses_effect_rows_independently_of_their_order() {
+    use sound::EffectBank;
+
+    let original = content();
+    let rules = rules();
+    let admitted = RoomAdmission::new(original.clone(), rules.clone()).unwrap();
+    let room = state(Vec::new());
+    let video = RoomVideo::default();
+    let progress = Progress::default();
+    let saved = admitted
+        .save((&room, &video, None, clock(), &progress))
+        .unwrap();
+    let mut rows = Vec::from(original.effect_bank.clone());
+    rows.reverse();
+    let mut reordered = original.clone();
+    reordered.effect_bank = EffectBank::new(rows.iter().copied()).unwrap();
+    let restored = RoomAdmission::new(reordered, rules.clone())
+        .unwrap()
+        .restore(&saved)
+        .unwrap();
+    assert_eq!(restored.0, room);
+
+    let first = rows.first_mut().unwrap();
+    assert_ne!(first.allowance, CueAllowance::One.cues());
+    first.allowance = CueAllowance::One.cues();
+    let mut changed = original;
+    changed.effect_bank = EffectBank::new(rows).unwrap();
+    let changed = RoomAdmission::new(changed, rules).unwrap();
+    assert_eq!(
+        changed.restore(&saved).err(),
+        Some(AdmissionFault::ContentChanged)
+    );
+    assert!(
+        changed
+            .admit((room, Box::new(video), None, clock(), progress))
+            .is_ok()
+    );
+}

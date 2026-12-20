@@ -6,7 +6,7 @@ use crate::state::video::SamusTileUploads;
 use core::num::Wrapping;
 use player::movement::{JumpButton, Outcome};
 use player::pose::Pose;
-use player::{PlayerFrame, PlayerReport, Unplayed};
+use player::{PlayerFrame, PlayerReport};
 use types::{Parts, Position, Px};
 
 pub type TurnContent<'a> =
@@ -45,7 +45,7 @@ pub const fn frame_inputs(
         items: inputs.items,
         parity: inputs.parity,
         liquid: inputs.liquid,
-        sounds_waiting: inputs.sounds_waiting,
+        boost_waiting: inputs.sounds_waiting,
         activities: inputs.activities,
         charge: inputs.charge,
         hurt: player::appearance::PulseObservations {
@@ -70,15 +70,6 @@ pub(super) const fn content<'a>(content: &'a Content, rules: &'a Rules) -> TurnC
     }
 }
 
-pub(super) const fn unplayed(unplayed: Unplayed<tilemap::MotionRefusal>) -> Fault {
-    match unplayed {
-        Unplayed::Clip(figure) => Fault::Clip(figure),
-        Unplayed::Pose(pose) => Fault::Pose(pose),
-        Unplayed::Body(pose) => Fault::Body(pose),
-        Unplayed::Refused(refused) => Fault::Refused(refused),
-    }
-}
-
 pub(super) struct RoomTurn {
     pub(super) report: PlayerReport,
     pub(super) early_map_position: Position,
@@ -92,23 +83,53 @@ pub(super) struct MovingPlayer<'a> {
     pub(super) rules: &'a super::Rules,
 }
 
+impl From<play::RunningRefusal<Self, Self>> for Fault {
+    fn from(refusal: play::RunningRefusal<Self, Self>) -> Self {
+        match refusal {
+            play::RunningRefusal::Sound(fault) => Self::Sound(fault),
+            play::RunningRefusal::Population(fault) | play::RunningRefusal::Player(fault) => fault,
+        }
+    }
+}
+
 impl play::EncounteredPlayerTurn for MovingPlayer<'_> {
     type Candidate = RoomTurn;
     type Refusal = Fault;
 
-    fn turn(self, encounter: &play::PopulationEncounter) -> Result<RoomTurn, Fault> {
+    fn turn(
+        self,
+        encounter: &play::PopulationEncounter,
+        sound: Option<&mut sound::EffectBatch>,
+    ) -> Result<RoomTurn, Fault> {
         let energy = self.state.energy_the_hit_leaves(encounter.hit);
         self.state.her_frame(
-            (self.inputs, &encounter.blocking.0),
-            content(self.content, self.rules),
+            (self.inputs, &encounter.blocking.0, sound),
+            (self.content, self.rules),
             (encounter.hit, energy),
         )
     }
 }
 
 impl RoomTurn {
-    pub(super) const fn held(player: &player::State) -> Self {
-        let report = player.held();
+    pub(super) fn from_admission(
+        moved: Option<Self>,
+        player: &player::State,
+        admission: play::RoomPlayerAdmission,
+        timing: super::passage::Timing,
+    ) -> Self {
+        if let Some(turn) = moved {
+            return turn;
+        }
+        let mut held = player.clone();
+        let drawing = timing
+            .ordinary_route()
+            .ordinary_draw(|| {
+                admission.prepare_held(&mut held);
+                admission.held_drawing(&held)
+            })
+            .flatten();
+        let mut report = held.held();
+        report.sound_offers.drawing = drawing;
         Self {
             early_map_position: report.samus.position,
             report,
@@ -132,8 +153,8 @@ impl RoomTurn {
 impl super::State {
     pub(super) fn her_frame(
         &self,
-        (inputs, blocking): (&Inputs, &[types::Hitbox]),
-        content: TurnContent<'_>,
+        (inputs, blocking, sound): (&Inputs, &[types::Hitbox], Option<&mut sound::EffectBatch>),
+        (room_content, rules): (&Content, &Rules),
         (hit, energy): (Option<Contact>, types::WholeEnergy),
     ) -> Result<RoomTurn, Fault> {
         let room = &self.passage.room;
@@ -142,17 +163,20 @@ impl super::State {
         let player = play::Player {
             state: &self.samus,
             world: &world,
-            content,
+            content: content(room_content, rules),
         };
         play::RunningFrame {
             player,
             map: play::EarlyMiniMap::Present,
         }
-        .run(&PlayerFrame {
-            view_left: self.camera.position().x.pixel(),
-            ..frame_inputs(inputs, hit.map(|contact| contact.hit), energy)
-        })
-        .map_err(unplayed)
+        .run(
+            &PlayerFrame {
+                view_left: self.camera.position().x.pixel(),
+                ..frame_inputs(inputs, hit.map(|contact| contact.hit), energy)
+            },
+            sound,
+        )
+        .map_err(Fault::Player)
         .and_then(RoomTurn::running)
     }
 }
@@ -172,16 +196,19 @@ pub fn step_getaway(
     let world = super::ceres_doors::WithDoors::new(geometry.room(), &blocking);
     let her = state
         .frame(
-            &PlayerFrame {
-                view_left: getaway.view_left,
-                getaway_slowdown: getaway.slowdown,
-                getaway_carry: getaway.carry,
-                ..frame_inputs(inputs, None, inputs.energy)
-            },
+            (
+                &PlayerFrame {
+                    view_left: getaway.view_left,
+                    getaway_slowdown: getaway.slowdown,
+                    getaway_carry: getaway.carry,
+                    ..frame_inputs(inputs, None, inputs.energy)
+                },
+                None,
+            ),
             &world,
             content,
         )
-        .map_err(unplayed)?;
+        .map_err(Fault::Player)?;
     let mut moved = her.samus;
     if getaway.pass.is_some() {
         moved.request_getaway();

@@ -322,6 +322,9 @@ pub(crate) fn actual(
     )?;
     observations.extend(effects::actual(
         outputs.and_then(|out| out.station.shaft_actors),
+        outputs
+            .map(|out| out.effects.as_slice())
+            .unwrap_or_default(),
     )?);
     observations.extend(effect_pool::actual(shaft.effects.slots()));
     observations.extend(clocks(actors).map(|(slot, actor)| clock(slot, actor.count, actor.shake)));

@@ -85,7 +85,7 @@ fn burst(
     Ok(Some(RumbleBurst {
         particle,
         centre,
-        sound_limit: SOUND_LIMIT,
+        sound: sound::EffectOffer::usual(sound::CueId::ShaftExplosion),
     }))
 }
 
@@ -109,6 +109,7 @@ fn lights(before: &FrameRecord) -> Result<Lights, Outcome> {
 
 fn observations(
     burst: Option<RumbleBurst>,
+    limit: Option<u8>,
     lights: Option<Lights>,
 ) -> Result<[Observation; 3], Outcome> {
     Ok([
@@ -116,10 +117,7 @@ fn observations(
             "shaft-actors.burst-particle",
             &burst.map(|b| (b.particle, b.centre)),
         )?,
-        Observation::encoded(
-            "shaft-actors.burst-sound-limit",
-            &burst.map(|b| b.sound_limit),
-        )?,
+        Observation::encoded("shaft-actors.burst-sound-limit", &limit)?,
         Observation::encoded("shaft-actors.lights", &lights)?,
     ])
 }
@@ -145,11 +143,22 @@ pub(crate) fn expected(
     } else {
         None
     };
-    observations(burst(frame, before, after)?, lights)
+    let burst = burst(frame, before, after)?;
+    observations(burst, burst.map(|_| SOUND_LIMIT), lights)
 }
 
-pub(crate) fn actual(turn: Option<OverlayTurn>) -> Result<[Observation; 3], Outcome> {
-    observations(turn.and_then(|t| t.burst), turn.and_then(|t| t.lights))
+pub(crate) fn actual(
+    turn: Option<OverlayTurn>,
+    receipts: &[sound::EffectOfferResult],
+) -> Result<[Observation; 3], Outcome> {
+    let burst = turn.and_then(|t| t.burst);
+    let limit = receipts
+        .iter()
+        .find(|offer| {
+            offer.cue == sound::CueId::ShaftExplosion && offer.queue == sound::SoundGroup::Ambient
+        })
+        .map(|offer| offer.allowance.cues());
+    observations(burst, limit, turn.and_then(|t| t.lights))
 }
 
 #[test]

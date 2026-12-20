@@ -1,8 +1,8 @@
 use data::assets::samus::palettes::SamusPalettes;
 use enum_map::enum_map;
 use player::appearance::{
-    Appearance, AppearanceFrame, AppearanceRules, Clip, Figure, FrameOutputs, MissingClip, Paces,
-    PulseColours,
+    Appearance, AppearanceFrame, AppearanceRefusal, AppearanceRules, BoostSound, Clip, Figure,
+    FrameOutputs, Paces, PulseColours,
 };
 use types::suit::Suit;
 
@@ -14,12 +14,6 @@ use std::sync::Arc;
 pub struct AppearanceContent {
     clips: Arc<Clips>,
     pulse: PulseColours,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ClipFault {
-    Conflicting(Figure),
-    Missing(Figure),
 }
 
 impl AppearanceContent {
@@ -35,8 +29,8 @@ impl AppearanceContent {
         figures: Vec<FigureClip>,
         paces: Paces,
         pulse: PulseColours,
-    ) -> Result<Self, ClipFault> {
-        let clips = Clips::new(figures, paces).map_err(ClipFault::Conflicting)?;
+    ) -> Result<Self, Figure> {
+        let clips = Clips::new(figures, paces)?;
         Ok(Self {
             clips: clips.into(),
             pulse,
@@ -89,10 +83,10 @@ pub(super) fn play(
     state: &mut Appearance,
     content: &AppearanceContent,
     rules: &AppearanceRules,
-    frame: &AppearanceFrame,
-) -> Result<FrameOutputs, ClipFault> {
-    let (after, outputs) = player::appearance::update(*state, frame, content, rules)
-        .map_err(|MissingClip(figure)| ClipFault::Missing(figure))?;
+    frame: (&AppearanceFrame, sound::SoundsWaiting),
+) -> Result<FrameOutputs, AppearanceRefusal> {
+    let observed = (frame.0, BoostSound::Observed(frame.1));
+    let (after, outputs) = player::appearance::update(*state, observed, content, rules)?;
     *state = after;
     Ok(outputs)
 }

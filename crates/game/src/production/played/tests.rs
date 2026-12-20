@@ -113,7 +113,7 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
     let her = fixtures::samus().position;
     State {
         blackout: None,
-        shaft_sound: sound::RumbleSender::ready(sound::Sounds::Enabled),
+        sender: sound::SenderCheckpoint::new(sound::OfferCurrent::ENABLED),
         play_time: ::save_files::NO_PLAY_TIME,
         saved_clock_picture: super::clock_picture::ClockPicture::default(),
         room_tiles: super::ShaftBackground::Pending,
@@ -213,7 +213,7 @@ pub(super) fn inputs(held: types::Buttons) -> Inputs {
         parity: types::Parity::Even,
         energy: types::WholeEnergy::new(99).unwrap(),
         liquid: player::appearance::Liquid::NONE,
-        sounds_waiting: player::appearance::SoundsWaiting::new(0).unwrap(),
+        sounds_waiting: sound::SoundsWaiting::new(0).unwrap(),
         activities: Set::default(),
         suit: types::suit::Suit::Power,
         grapple: player::appearance::GrappleActivity::Dormant,
@@ -325,6 +325,7 @@ mod pad_fixture;
 mod ridley_content;
 #[path = "../../../../clean/actors/tests/ridley_fixture/mod.rs"]
 mod ridley_fixture;
+mod sound_admission;
 #[path = "../../../../clean/actors/tests/vent_fixture/mod.rs"]
 mod vent_fixture;
 
@@ -370,6 +371,23 @@ fn rooms() -> Rooms {
     }
 }
 
+fn room_bank() -> sound::EffectBank {
+    use sound::{CueAllowance::*, CueId::*, EffectBankRow, EffectOccasion::*, SoundGroup::*};
+    sound::EffectBank::new([
+        EffectBankRow::new(Door, Contact, ShutterOpening, One),
+        EffectBankRow::new(Door, Contact, Usual, Six),
+        EffectBankRow::new(ShaftExplosion, Ambient, Usual, Six),
+        EffectBankRow::new(BackgroundSilence, Ambient, Usual, Fifteen),
+        EffectBankRow::new(SamusSilence, Action, Usual, Fifteen),
+        EffectBankRow::new(Hurt, Action, Usual, Six),
+        EffectBankRow::new(SpinEnded, Action, Usual, Fifteen),
+        EffectBankRow::new(LowEnergyWarning, Contact, Usual, Six),
+        EffectBankRow::new(Footstep, Contact, Usual, Six),
+        EffectBankRow::new(Land, Contact, Usual, Six),
+    ])
+    .unwrap()
+}
+
 pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalettes) -> Content {
     let poses = data::assets::samus::map::MAP.iter().map(|entry| entry.key);
     let strips = |top, bottom| {
@@ -377,6 +395,7 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
     };
     let rooms = rooms();
     Content {
+        effect_bank: room_bank(),
         loader: loader(&rooms),
         owner_sets: crate::content::loader::owner_sets().unwrap(),
         ceres_colours: crate::content::loader::ceres_colours(&rooms.actors),
@@ -559,14 +578,14 @@ pub(super) fn passing() -> Passing {
             publishes: true.into(),
             shaft_slide_latch: true.into(),
         },
-        admitted: Admitted {
+        admitted: passage::Admitted {
             enemy_tiles: crate::production::played::passage::EnemyTileTransfer::Waiting,
             shaft_background: super::ShaftBackground::Pending,
             shaft_raster: crate::production::played::passage::ShaftRaster::Pending,
             room_hdma: crate::production::played::passage::RoomHdma::Hold,
             contents: rooms::doors::ContentsProgress::BeforeSet,
             audio: passage::PassageAudio {
-                shaft_reply: None,
+                service: passage::RoomSoundService::All(sound::EffectService::Withheld),
                 sounds_sent: true.into(),
                 music: MUSIC_READY,
             },
@@ -1036,15 +1055,16 @@ fn selected_population_commits_the_supplementary_turn_once() {
             panic!("expected selected room output");
         };
         (
-            room.room.station.population_sounds,
+            room.room
+                .effects
+                .iter()
+                .map(|offer| sound::EffectOffer::new(offer.cue, offer.occasion))
+                .collect::<Vec<_>>(),
             room.room.movement.unwrap().position_after_moves.x,
         )
     };
-    let door_sound = sound::Offer {
-        cue: sound::CueId::Door,
-        allowance: sound::CueAllowance::One,
-        permission: sound::OfferPermission::Enabled,
-    };
+    let door_sound =
+        sound::EffectOffer::new(sound::CueId::Door, sound::EffectOccasion::ShutterOpening);
     assert_eq!(offered(&mut live), (vec![door_sound], at));
     assert_eq!(offered(&mut restored), (vec![door_sound], at));
     assert_eq!(live.save().unwrap(), restored.save().unwrap());

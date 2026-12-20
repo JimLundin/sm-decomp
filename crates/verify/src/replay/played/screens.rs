@@ -141,7 +141,7 @@ impl Platform for Borrowed {
         };
         flow::modes::IntroCutTiming::Exceptional(cuts)
     }
-    fn sounds_waiting(&self) -> player::appearance::SoundsWaiting {
+    fn sounds_waiting(&self) -> sound::SoundsWaiting {
         self.appearance.waiting
     }
     fn hurt(&self) -> Option<player::appearance::PulseObservations> {
@@ -213,38 +213,18 @@ const fn code(queue: u8, number: u16) -> [u8; 3] {
     [queue, low, high]
 }
 
-pub(crate) const fn sound_code(sound: &Sound) -> Option<[u8; 3]> {
-    use scenes::menu::MenuSound;
-    Some(match sound {
-        Sound::Music(_) => return None,
-        Sound::Menu(MenuSound::MenuOpens) => code(LIBRARY_THREE.tag, 0x01),
-        Sound::Menu(MenuSound::CursorMoved) => code(LIBRARY_ONE.tag, 0x37),
-        Sound::Menu(MenuSound::ChoiceMade) => code(LIBRARY_ONE.tag, 0x2A),
-        Sound::Menu(MenuSound::Selected) => code(LIBRARY_ONE.tag, 0x38),
-        Sound::Appearance(offer) => {
-            use player::appearance::{Sound as Cue, SoundQueue};
-            let queue = match offer.queue {
-                SoundQueue::Footsteps => LIBRARY_THREE.tag,
-                SoundQueue::Samus => LIBRARY_ONE.tag,
-            };
-            let number = match offer.sound {
-                Cue::Footstep => 0x06,
-                Cue::Boosting => 0x03,
-                Cue::PlainSpin => 0x31,
-                Cue::SpaceJump => 0x3e,
-                Cue::ScrewAttack => 0x33,
-                Cue::SpinEnded => 0x32,
-                Cue::SamusSilence => 0x02,
-                Cue::Hurt => 0x35,
-            };
-            code(queue, number)
+pub(crate) fn opening_sounds(
+    effects: &sound::EffectBank,
+    report: &[Sound],
+    sounds: &mut Vec<[u8; 3]>,
+) -> Result<(), Outcome> {
+    for request in report {
+        if let Sound::Effect(offer) = request {
+            let (queue, number, _) = crate::replay::sender_offer::opening(effects, *offer)?;
+            sounds.push(code(queue, u16::from(number)));
         }
-        Sound::Discovery(offer) => {
-            let [library, number] = offer.sound.0.to_be_bytes();
-            [library, number, 0]
-        }
-        Sound::IntroClick => code(LIBRARY_THREE.tag, 0x0D),
-    })
+    }
+    Ok(())
 }
 
 #[derive(Default)]

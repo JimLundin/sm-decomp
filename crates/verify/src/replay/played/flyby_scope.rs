@@ -115,7 +115,7 @@ impl Run<'_> {
                 shaft_raster: played::passage::ShaftRaster::Pending,
                 room_hdma: played::passage::RoomHdma::Hold,
                 audio: played::passage::PassageAudio {
-                    shaft_reply: None,
+                    service: played::passage::RoomSoundService::All(sound::EffectService::Withheld),
                     sounds_sent: true.into(),
                     music: crate::replay::music_request::READY_IN_SILENCE,
                 },

@@ -116,14 +116,14 @@ pub struct ActorsContent {
 
 #[derive(Clone, Copy)]
 pub struct AppearanceObservations {
-    pub waiting: player::appearance::SoundsWaiting,
+    pub waiting: sound::SoundsWaiting,
     pub hurt: Option<player::appearance::PulseObservations>,
 }
 
 pub trait Answers: SaveMemory {
     fn intro_timing(&self) -> flow::modes::IntroCutTiming<'_>;
     fn pending_buttons(&self) -> Set<ControllerButton>;
-    fn sounds_waiting(&self) -> player::appearance::SoundsWaiting;
+    fn sounds_waiting(&self) -> sound::SoundsWaiting;
     fn hurt(&self) -> Option<player::appearance::PulseObservations>;
     fn file(&self) -> Option<FileStart>;
 }
@@ -137,10 +137,7 @@ pub struct FileStart {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Sound {
     Music(sound::MusicRequest),
-    Menu(scenes::menu::MenuSound),
-    IntroClick,
-    Appearance(player::appearance::SoundOffer),
-    Discovery(scenes::discovery::scene::SoundOffer),
+    Effect(sound::EffectOffer),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

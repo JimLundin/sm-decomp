@@ -82,6 +82,27 @@ pub(in crate::production) fn audio_content() -> crate::production::audio::Conten
     };
     crate::production::audio::Content::checked(
         Content {
+            effect_bank: EffectBank::new([
+                EffectBankRow::new(
+                    CueId::Beam,
+                    SoundGroup::Action,
+                    EffectOccasion::Usual,
+                    CueAllowance::Fifteen,
+                ),
+                EffectBankRow::new(
+                    CueId::Land,
+                    SoundGroup::Contact,
+                    EffectOccasion::Usual,
+                    CueAllowance::Six,
+                ),
+                EffectBankRow::new(
+                    CueId::Door,
+                    SoundGroup::Contact,
+                    EffectOccasion::Usual,
+                    CueAllowance::Six,
+                ),
+            ])
+            .unwrap(),
             effects: BTreeMap::from([(CueId::Beam, clip.clone()), (CueId::Land, clip)]),
             tracks: vec![
                 TrackContent {
@@ -160,11 +181,7 @@ pub(in crate::production) fn transport() -> State {
         original_byte: 42,
     };
     State {
-        senders: enum_map::EnumMap::from_fn(|_| SenderState {
-            queue: CueQueue::default(),
-            progress: SenderProgress::Ready,
-        }),
-        request_lines: enum_map::EnumMap::from_fn(|_| Request::Absent),
+        sender: SenderCheckpoint::new(OfferCurrent::ENABLED),
         groups: enum_map::enum_map! { SoundGroup::Action => group(1), SoundGroup::Ambient => group(1), SoundGroup::Contact => group(2) },
         song: song(1000),
         music_reply: reply.clone(),

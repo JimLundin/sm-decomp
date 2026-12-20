@@ -1,6 +1,8 @@
 use super::super::index::Index;
 use super::*;
-use game::production::{ProductionFault, Unsupported, world::MovementWorld};
+use game::production::{
+    ProductionFault, Unsupported, movement_touchdown::Publication, world::MovementWorld,
+};
 
 fn admitted_windows() -> [AdmittedCase; 2] {
     let cases = Index::parse(include_str!("../../../../../scenarios/replay/index.toml")).unwrap();
@@ -108,12 +110,12 @@ fn graphics_refusal_rolls_back_the_contact_visit() {
 
 fn advance_without_enqueue(owner: &mut Production, input: Input<'_>) -> Outputs {
     let before = owner.transport().unwrap();
-    let contact = &before.senders[sound::SoundGroup::Contact];
+    let contact = &before.sender.senders[sound::SoundGroup::Contact];
     let queue = contact.queue.clone();
     let progress = contact.progress.clone();
     let bus = owner.advance(input.into()).unwrap();
     let state = owner.transport().unwrap();
-    let contact = &state.senders[sound::SoundGroup::Contact];
+    let contact = &state.sender.senders[sound::SoundGroup::Contact];
     assert_eq!(contact.queue, queue);
     assert_eq!(contact.progress, progress);
     outputs(bus, 0).unwrap()
@@ -140,7 +142,7 @@ fn graphics_and_contact_obey_separate_permissions() {
         let no_contact = advance_without_enqueue(&mut owner, no_floor);
         assert!(no_contact.movement.floor_response.is_none());
         assert!(!bool::from(no_contact.movement.touchdown_graphics));
-        assert_eq!(no_contact.publications.len(), 0);
+        assert_eq!(no_contact.publications.ordered.len(), 0);
 
         let mut owner = admitted.production.clone();
         let mut cinematic = opportunity(&inputs, asking);
@@ -149,7 +151,7 @@ fn graphics_and_contact_obey_separate_permissions() {
         assert!(silent.movement.floor_response.is_some());
         assert_eq!(silent.movement.touchdown_requests.len(), 0);
         assert!(matches!(
-            silent.publications.as_slice(),
+            silent.publications.ordered.as_slice(),
             [Publication::Graphics(
                 player::appearance::LandingAtmosphereCleared(_)
             )]
@@ -160,12 +162,16 @@ fn graphics_and_contact_obey_separate_permissions() {
         demo.suppression.demo = sound::DemoPlayback::Active;
         let suppressed = advance_without_enqueue(&mut owner, demo);
         assert!(matches!(
-            suppressed.publications.as_slice(),
+            suppressed.publications.ordered.as_slice(),
             [
-                Publication::Contact {
+                Publication::Effect(sound::EffectOfferResult {
                     cue: CueId::Land,
-                    allowance: sound::QueueAllowance::Six
-                },
+                    allowance: sound::CueAllowance::Six,
+                    queue: sound::SoundGroup::Contact,
+                    permission: OfferPermission::Demo,
+                    result: sound::EffectDisposition::Demo,
+                    ..
+                }),
                 Publication::Graphics(player::appearance::LandingAtmosphereCleared(_)),
             ]
         ));

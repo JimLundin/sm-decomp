@@ -85,30 +85,14 @@ pub struct SenderOfferControl {
     pub(crate) group: sound::SoundGroup,
     pub(crate) seed: sound::CueQueue,
     pub(crate) cues: Vec<sound::CueId>,
-    pub(crate) allowance: sound::QueueAllowance,
-    #[serde(with = "Permission")]
+    pub(crate) allowance: sound::CueAllowance,
     pub(crate) permission: sound::OfferPermission,
     pub(crate) expected: sound::CueQueue,
 }
 
-#[derive(Deserialize, Serialize)]
-#[serde(remote = "sound::OfferPermission")]
-pub(crate) enum Permission {
-    Enabled,
-    Disabled,
-    Demo,
-    Explosion,
-}
-
 impl SenderOfferControl {
-    fn valid(&self) -> bool {
+    const fn valid(&self) -> bool {
         !self.cues.is_empty()
-            && self
-                .cues
-                .iter()
-                .chain(self.seed.cues())
-                .chain(self.expected.cues())
-                .all(|cue| cue.group() == self.group)
     }
 }
 

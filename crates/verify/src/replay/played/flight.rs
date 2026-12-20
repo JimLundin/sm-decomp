@@ -471,7 +471,7 @@ impl Run {
         (handoff, screens, waiting): (
             &flow::modes::HandOn<()>,
             [types::ScreenKind; tilemap::SCREEN_COUNT],
-            player::appearance::SoundsWaiting,
+            sound::SoundsWaiting,
         ),
         cut: u64,
     ) -> Result<Self, Outcome> {

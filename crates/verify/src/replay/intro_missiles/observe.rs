@@ -138,7 +138,12 @@ pub(crate) fn actual_output(output: Option<&Output>) -> Vec<Observation> {
     let sound = u16::try_from(
         events
             .clone()
-            .filter(|event| matches!(event, w1::Event::FireSound(_) | w1::Event::ImpactSound(_)))
+            .filter(|event| {
+                matches!(
+                    event,
+                    w1::Event::FireSound { .. } | w1::Event::ImpactSound { .. }
+                )
+            })
             .count(),
     )
     .unwrap_or(u16::MAX);
@@ -152,8 +157,8 @@ pub(crate) fn actual_output(output: Option<&Output>) -> Vec<Observation> {
             | w1::Event::Protection(_)
             | w1::Event::PendingAimConsumed
             | w1::Event::Trail { .. }
-            | w1::Event::FireSound(_)
-            | w1::Event::ImpactSound(_) => None,
+            | w1::Event::FireSound { .. }
+            | w1::Event::ImpactSound { .. } => None,
         })
         .flatten();
     let contacts = output.map(|out| out.point_contacts).unwrap_or_default();

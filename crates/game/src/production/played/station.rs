@@ -44,7 +44,6 @@ pub enum ActorRefusal {
     Cursor,
     Raster,
     EffectContent,
-    SoundAllowance,
     MainScreen,
     Attacks,
     Retreat,
@@ -65,8 +64,6 @@ impl ActorFault {
     pub const SHAFT_RASTER: Self = Self::new(FaultOwner::Shaft, ActorRefusal::Raster);
     pub const SHAFT_EFFECT_CONTENT: Self =
         Self::new(FaultOwner::Shaft, ActorRefusal::EffectContent);
-    pub const SHAFT_SOUND_ALLOWANCE: Self =
-        Self::new(FaultOwner::Shaft, ActorRefusal::SoundAllowance);
     pub const RIDLEY_MAIN_SCREEN: Self = Self::new(FaultOwner::Ridley, ActorRefusal::MainScreen);
     pub const RIDLEY_ATTACKS: Self = Self::new(FaultOwner::Ridley, ActorRefusal::Attacks);
     pub const RIDLEY_GIVES_UP: Self = Self::new(FaultOwner::Ridley, ActorRefusal::Retreat);
@@ -84,13 +81,11 @@ impl ActorFault {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Report {
     pub actor_pass: Option<actors::population::roster::ActorsFrame>,
-    pub population_sounds: Vec<sound::Offer>,
     pub attached_ridley_door: Option<core::ops::Range<usize>>,
     pub ceres_doors: Vec<actors::door::Run>,
     pub lights: Option<Lights>,
     pub shaft_overlay_placement: Option<actors::shaft::overlay::OverlaySpriteUpload>,
     pub shaft_actors: Option<actors::shaft::overlay::OverlayTurn>,
-    pub shaft_sound_offer: Option<sound::Offer>,
     pub ridley: Option<RidleyRun>,
     pub warning: Option<warning::Output>,
     pub steam_hit: Option<types::Hit>,
@@ -101,11 +96,9 @@ impl Report {
     pub(super) fn played(
         enemies: Enemies,
         attached_ridley_door: Option<core::ops::Range<usize>>,
-        shaft_sound_offer: Option<sound::Offer>,
     ) -> Self {
         Self {
             attached_ridley_door,
-            shaft_sound_offer,
             ..Self::from_enemies(enemies)
         }
     }
@@ -113,7 +106,6 @@ impl Report {
     pub(super) fn from_enemies(enemies: Enemies) -> Self {
         Self {
             actor_pass: enemies.frame,
-            population_sounds: enemies.deferred.population_sounds,
             ceres_doors: enemies.deferred.doors,
             lights: enemies.deferred.lights,
             shaft_actors: enemies.shaft_actors,
@@ -127,13 +119,11 @@ impl Report {
     pub(super) const fn quiet() -> Self {
         Self {
             actor_pass: None,
-            population_sounds: Vec::new(),
             attached_ridley_door: None,
             ceres_doors: Vec::new(),
             lights: None,
             shaft_overlay_placement: None,
             shaft_actors: None,
-            shaft_sound_offer: None,
             ridley: None,
             warning: None,
             steam_hit: None,
@@ -189,7 +179,6 @@ pub(super) struct Enemies {
 #[derive(Default)]
 pub(super) struct Deferred {
     doors: Vec<actors::door::Run>,
-    population_sounds: Vec<sound::Offer>,
     lights: Option<Lights>,
     steam_hit: Option<Hit>,
 }
@@ -250,7 +239,7 @@ impl Enemies {
             station: frame,
             supplementary,
             blocking,
-            sounds,
+            sound_offers,
             overlay,
         } = population;
         let hit = frame
@@ -266,11 +255,11 @@ impl Enemies {
             .transpose()?;
         let deferred = Deferred {
             doors: frame.door_runs(&actors),
-            population_sounds: sounds,
             lights: overlay.and_then(|turn| turn.lights),
             steam_hit: frame.steam_hit(&actors),
         };
         Ok(PopulationReceipt {
+            sounds: sound_offers,
             owner: OwnerCandidate {
                 candidate: Self {
                     actors: Some(actors),
@@ -383,7 +372,7 @@ impl super::State {
         let body = content
             .movement
             .radius(samus.pose)
-            .ok_or(Fault::Body(samus.pose))?;
+            .ok_or(Fault::Player(player::Unplayed::Body(samus.pose)))?;
         Ok(Some(Her {
             position: Pair {
                 x: position.x.pixel(),
@@ -480,13 +469,14 @@ impl super::State {
             vent_content: &content.vent_content,
             overlay_program: &content.overlay_program,
             owners: content.ceres_colours.owners,
-            warning: warning.as_ref().map(|output| {
-                (
-                    output.state,
-                    output.activation.map(|activation| activation.defeat),
-                    (!output.glow.is_empty()).into(),
-                )
-            }),
+            warning: warning
+                .as_ref()
+                .map(|output| actors::population::WarningTurn {
+                    state: output.state,
+                    defeat: output.activation.map(|activation| activation.defeat),
+                    glow: (!output.glow.is_empty()).into(),
+                    sound: output.stroke,
+                }),
             lights: self.shaft_lights(clock)?,
             camera: self.vent_camera(),
             contact: running.contact,
@@ -579,6 +569,8 @@ fn show_colours(
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FlybyOutput {
+    pub effects: Vec<sound::EffectOfferResult>,
+    pub effect_writes: sound::EffectServiceResult,
     pub picture: actors::bosses::ridley::flyby::GetawayEffects,
     pub quake: effects::quake::Effects,
 }
@@ -602,26 +594,24 @@ impl super::State {
         }
         let mut random = clock.drawn(passing.timing, passing.admitted.random);
         let mut palette = self.palette.clone();
-        let mut enemies = self
-            .enemies(
+        let population = self.enemies(
+            (
                 (
-                    (
-                        Running {
-                            presence: PlayerPresence::Ordinary(ContactGeometry::Withheld),
-                            contact: None,
-                        },
-                        passing.timing,
-                        self.samus.movement.position,
-                    ),
-                    *clock,
-                    progress,
-                    PopulationScope::RidleyFlyby,
+                    Running {
+                        presence: PlayerPresence::Ordinary(ContactGeometry::Withheld),
+                        contact: None,
+                    },
+                    passing.timing,
+                    self.samus.movement.position,
                 ),
-                (content, rules),
-                (&mut random, &mut palette),
-            )?
-            .owner
-            .candidate;
+                *clock,
+                progress,
+                PopulationScope::RidleyFlyby,
+            ),
+            (content, rules),
+            (&mut random, &mut palette),
+        )?;
+        let mut enemies = population.owner.candidate;
         let run = enemies
             .ridley
             .as_ref()
@@ -639,12 +629,27 @@ impl super::State {
             room_video.publish_flyby()?;
         }
         enemies.shake_ridley(offsets.actor_shake);
+        let effects = play::RoomSound::new(self.effect_sender(content)?)
+            .finish(
+                play::OrdinarySoundOffers {
+                    player: None,
+                    warning: None,
+                    held_drawing: None,
+                    hud: &[],
+                    late_population: Some(&population.sounds),
+                },
+                passing.admitted.audio.service,
+            )
+            .map_err(Fault::Sound)?;
+        self.sender = effects.sender.into_state();
         self.station.ran(&mut enemies);
         self.palette = palette;
         self.prepare_room_palette(room_video, passing.timing);
         self.quake = quake;
         *clock = clock.after(rooms::doors::Finishing::Finished, random);
         Ok(FlybyOutput {
+            effects: effects.offers,
+            effect_writes: effects.writes,
             picture,
             quake: offsets,
         })

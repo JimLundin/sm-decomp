@@ -115,7 +115,10 @@ impl Default for Rules {
 pub struct Borrowed<'a> {
     pub movement: Option<MovementFrame<'a>>,
     pub touchdown: Option<super::movement_touchdown::Input<'a>>,
-    pub appearance: Option<&'a player::appearance::AppearanceFrame>,
+    pub appearance: Option<(
+        &'a player::appearance::AppearanceFrame,
+        sound::SoundsWaiting,
+    )>,
     pub camera: Option<&'a camera::Frame<'a>>,
     pub progress: Option<&'a [session::progress::Report]>,
     pub audio: Option<AudioFrame<'a>>,
@@ -131,7 +134,7 @@ pub struct MovementFrame<'a> {
 
 #[derive(Clone, Copy, Debug)]
 pub struct AudioFrame<'a> {
-    pub offers: &'a [sound::Offer],
+    pub work: &'a [sound::EffectWork],
     pub cadence: sound::frame::FrameCadence,
 }
 
@@ -313,9 +316,10 @@ impl<'a> From<&'a [session::progress::Report]> for super::AdvanceInput<'a> {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Bus {
     pub movement: Option<player::movement::Outcome>,
-    pub touchdown: Option<Vec<super::movement_touchdown::Publication>>,
+    pub touchdown: Option<super::movement_touchdown::Publications>,
     pub appearance: Option<player::appearance::FrameOutputs>,
     pub progress: Option<session::progress::Asked>,
+    pub audio: Option<sound::frame::AudioFrameReport>,
     pub projectiles: Option<ProjectileOutputs>,
     pub scene: Option<SceneOutputs>,
 }
@@ -936,7 +940,12 @@ impl<'a> FrameWork<'a> {
             )?);
         } else {
             let frame = borrowed.audio.ok_or(missing)?;
-            super::audio::play(state, content, frame.offers, frame.cadence);
+            bus.audio = Some(super::audio::play(
+                state,
+                content,
+                frame.work,
+                frame.cadence,
+            )?);
         }
         Ok(())
     }

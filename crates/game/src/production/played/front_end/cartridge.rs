@@ -5,7 +5,7 @@ use super::{
 use crate::exact::save_files::{Format, writable};
 use crate::production::save_files::{Input, Receipt, advance, image, power_on};
 use ::save_files::{BatteryImage, PendingAction, ReadReceipt, RunSnapshot, SaveFilesState};
-use player::appearance::{PulseObservations, SoundsWaiting};
+use player::appearance::PulseObservations;
 use save_files::{
     BootReport, FileSelectFrame, FrameOfWork, Refusal, SaveFiles, SaveFrameEnd, SaveWork,
     file_begins,
@@ -13,6 +13,7 @@ use save_files::{
 use scenes::cut::CutEnd;
 use scenes::file_select::FileSelectStage;
 use scenes::file_select::MenuPhase;
+use sound::SoundsWaiting;
 use types::file_select::Slot;
 use types::{ControllerButton, Set};
 
@@ -197,7 +198,7 @@ fn after_screen(before: &State, after: &State) -> Option<FrameOfWork> {
 
 pub trait Platform {
     fn intro_timing(&self) -> flow::modes::IntroCutTiming<'_>;
-    fn sounds_waiting(&self) -> player::appearance::SoundsWaiting;
+    fn sounds_waiting(&self) -> sound::SoundsWaiting;
     fn hurt(&self) -> Option<player::appearance::PulseObservations>;
 }
 

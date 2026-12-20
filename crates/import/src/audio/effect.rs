@@ -7,34 +7,26 @@ use data::assets::audio::{
     EffectTurns, PitchMotion, SoundGroup, cue_name,
 };
 
+use super::offers::native_alias;
 use super::source::{Reader, Region, Resources, Upload};
 use crate::reader::{Refused, Why};
 
 #[derive(Clone, Copy)]
-struct CueSource {
-    cue: CueId,
+struct ClipSource {
     alias: CueAlias,
     parts: usize,
 }
 
-const CUES: [CueSource; 8] = [
-    cue(SoundGroup::Contact, 6, CueId::Footstep, 1),
-    cue(SoundGroup::Action, 49, CueId::Spin, 1),
-    cue(SoundGroup::Action, 50, CueId::EndSpin, 1),
-    cue(SoundGroup::Contact, 5, CueId::Land, 2),
-    cue(SoundGroup::Action, 11, CueId::Beam, 1),
-    cue(SoundGroup::Action, 2, CueId::SamusSilence, 1),
-    cue(SoundGroup::Ambient, 113, CueId::BackgroundSilence, 1),
-    cue(SoundGroup::Contact, 44, CueId::Door, 2),
+const OPENING_CLIPS: [(CueId, usize); 8] = [
+    (CueId::Footstep, 1),
+    (CueId::PlainSpin, 1),
+    (CueId::SpinEnded, 1),
+    (CueId::Land, 2),
+    (CueId::Beam, 1),
+    (CueId::SamusSilence, 1),
+    (CueId::BackgroundSilence, 1),
+    (CueId::Door, 2),
 ];
-
-const fn cue(group: SoundGroup, byte: u8, cue: CueId, parts: usize) -> CueSource {
-    CueSource {
-        cue,
-        alias: CueAlias { group, byte },
-        parts,
-    }
-}
 
 struct Library {
     range: Range<usize>,
@@ -67,25 +59,19 @@ pub(super) fn decode(
     let mut aliases = CueAliases::new();
     let mut used = Vec::new();
     let mut ports = BTreeSet::new();
-    for definition in CUES {
-        let alias = definition.alias;
-        let name = cue_name(definition.cue);
+    for (cue, parts) in OPENING_CLIPS {
+        let name = cue_name(cue);
         let in_cue = |error: Refused| error.in_record(&format!("sound cue {name}"));
+        let alias = native_alias(cue).ok_or_else(|| in_cue(cue_fault()))?;
         if !ports.insert((alias.group, alias.byte))
             || aliases.insert(name.to_owned(), alias).is_some()
         {
             return Err(in_cue(cue_fault()));
         }
-        let library = library(alias.group);
-        if area.overlaps(&library.range) {
-            return Err(in_cue(cue_fault()));
-        }
-        let source = CueLibrary {
-            region: common.slice(library.range).map_err(in_cue)?,
-            directory_end: library.directory_end,
-        };
-        let clip = clip(source, definition, resources, &mut used).map_err(in_cue)?;
-        clips.insert(definition.cue, clip);
+        let definition = ClipSource { alias, parts };
+        let clip =
+            library_clip((common, area), definition, resources, &mut used).map_err(in_cue)?;
+        clips.insert(cue, clip);
     }
     Ok((clips, aliases))
 }
@@ -96,9 +82,26 @@ struct CueLibrary<'rom> {
     directory_end: usize,
 }
 
+fn library_clip(
+    (common, area): (&Upload<'_>, &Upload<'_>),
+    definition: ClipSource,
+    resources: &mut Resources<'_, '_>,
+    used: &mut Vec<Range<usize>>,
+) -> Result<EffectClip, Refused> {
+    let library = library(definition.alias.group);
+    if area.overlaps(&library.range) {
+        return Err(cue_fault());
+    }
+    let source = CueLibrary {
+        region: common.slice(library.range)?,
+        directory_end: library.directory_end,
+    };
+    clip(source, definition, resources, used)
+}
+
 fn clip(
     source: CueLibrary<'_>,
-    definition: CueSource,
+    definition: ClipSource,
     resources: &mut Resources<'_, '_>,
     used: &mut Vec<Range<usize>>,
 ) -> Result<EffectClip, Refused> {

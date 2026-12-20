@@ -9,22 +9,21 @@ use crate::replay::{
 };
 use crate::source::WramWord;
 use sound::audio::{CueAllowance, CueId, OfferPermission, Request, SenderProgress};
-use sound::{RumbleSender, Sounds};
+use sound::{EffectOfferResult, OfferCurrent, SenderCheckpoint, SoundGroup, Sounds};
 use std::{collections::VecDeque, num::NonZeroU8};
 
 const OUTPUTS: usize = 2;
 
-pub(crate) fn reply(
+pub(crate) fn service(
     trace: Option<&super::witnesses::shaft::Sound>,
     cut: u64,
     current: &oracle_record::FrameRecord,
-) -> Option<Request> {
-    let trace = trace.filter(|_| super::finished(current))?;
-    Some(if trace.cue(cut) {
-        Request::Cue(CueId::ShaftExplosion)
-    } else {
-        Request::Absent
-    })
+) -> game::production::played::passage::RoomSoundService {
+    use game::production::played::passage::RoomSoundService;
+    trace.filter(|_| super::finished(current)).map_or(
+        RoomSoundService::All(sound::EffectService::Withheld),
+        |trace| RoomSoundService::Ambient(trace.reply(cut)),
+    )
 }
 
 fn permission(wram: &[u8]) -> Result<Sounds, Outcome> {
@@ -44,15 +43,18 @@ fn permission(wram: &[u8]) -> Result<Sounds, Outcome> {
     )
 }
 
-pub(crate) fn seed(wram: &[u8]) -> Result<RumbleSender, Outcome> {
-    Ok(RumbleSender::ready(permission(wram)?))
+pub(crate) fn seed(wram: &[u8]) -> Result<SenderCheckpoint, Outcome> {
+    Ok(SenderCheckpoint::new(OfferCurrent {
+        sounds: permission(wram)?,
+        ..OfferCurrent::ENABLED
+    }))
 }
 
 fn observations(
     permission: Sounds,
     queue: &VecDeque<CueId>,
     progress: &SenderProgress,
-    (offer, request): (Option<sound::Offer>, Request),
+    (offer, request): (Option<(CueId, CueAllowance, OfferPermission)>, Request),
 ) -> ExpectedCut {
     let mut semantics = Vec::from([Observation::quantity(
         "sender.permission",
@@ -64,21 +66,15 @@ fn observations(
         field: "shaft-sound.offer".into(),
         bytes: offer
             .into_iter()
-            .flat_map(|offer| {
-                let allowance = match offer.allowance {
-                    CueAllowance::One => 1,
-                    CueAllowance::Three => 3,
-                    CueAllowance::Six => 6,
-                    CueAllowance::Nine => 9,
-                    CueAllowance::Fifteen => 15,
-                };
-                let permission = match offer.permission {
+            .flat_map(|(cue, allowance, permission)| {
+                let allowance = allowance.cues();
+                let permission = match permission {
                     OfferPermission::Enabled => 1,
                     OfferPermission::Disabled => 0,
                     OfferPermission::Demo => 2,
                     OfferPermission::Explosion => 3,
                 };
-                [sender_offer::cue_tag(offer.cue), allowance, permission]
+                [sender_offer::cue_tag(cue), allowance, permission]
             })
             .collect(),
     });
@@ -137,21 +133,22 @@ fn expected(wram: &[u8], visit: Visit, cut: u64) -> Result<ExpectedCut, Outcome>
             Sounds::Disabled => OfferPermission::Disabled,
             Sounds::Enabled => OfferPermission::Enabled,
         };
-        Some(sound::Offer {
-            cue: CueId::ShaftExplosion,
-            allowance: CueAllowance::Six,
-            permission,
-        })
+        Some((CueId::ShaftExplosion, CueAllowance::Six, permission))
     };
     Ok(observations(sounds, &queue, &progress, (offer, request)))
 }
 
-fn actual(state: &RumbleSender, offer: Option<sound::Offer>) -> ExpectedCut {
+fn actual(state: &SenderCheckpoint, offers: &[EffectOfferResult]) -> ExpectedCut {
+    let ambient = &state.senders[SoundGroup::Ambient];
+    let offer = offers
+        .iter()
+        .find(|o| o.cue == CueId::ShaftExplosion && o.queue == SoundGroup::Ambient)
+        .map(|o| (o.cue, o.allowance, o.permission));
     observations(
-        state.permission,
-        state.sender.queue.cues(),
-        &state.sender.progress,
-        (offer, state.request),
+        state.current.sounds,
+        ambient.queue.cues(),
+        &ambient.progress,
+        (offer, state.request_lines[SoundGroup::Ambient]),
     )
 }
 
@@ -168,7 +165,7 @@ pub(crate) fn run(
     compared(
         seed,
         &expected(&room.seed.wram, Visit::None, seed)?.fields,
-        &actual(&room.run.view()?.state.shaft_sound, None).fields,
+        &actual(&room.run.view()?.state.sender, &[]).fields,
     )?;
     room.replay(case, |live, turn, _| {
         let cut = turn.cut;
@@ -177,7 +174,7 @@ pub(crate) fn run(
         } else {
             None
         };
-        let null = actual(&live.view()?.state.shaft_sound, None);
+        let null = actual(&live.view()?.state.sender, &[]);
         let outputs = turn.advance(live)?;
         let visit = if let Some(restored) = checkpoint.as_mut() {
             compare_sender((live, restored), turn, (&outputs, &null), result)?
@@ -198,12 +195,9 @@ pub(crate) fn run(
         }
         if cut == last
             && (result.counts.pending_restorations != 1
-                || live.view()?.state.shaft_sound.sender.progress != SenderProgress::Ready
-                || !live
-                    .view()?
-                    .state
-                    .shaft_sound
-                    .sender
+                || live.view()?.state.sender.senders[SoundGroup::Ambient].progress
+                    != SenderProgress::Ready
+                || !live.view()?.state.sender.senders[SoundGroup::Ambient]
                     .queue
                     .cues()
                     .is_empty())
@@ -234,11 +228,7 @@ fn compare_sender<'content>(
     compared(
         cut,
         &observed.fields,
-        &actual(
-            &live.view()?.state.shaft_sound,
-            outputs.1.station.shaft_sound_offer,
-        )
-        .fields,
+        &actual(&live.view()?.state.sender, &outputs.1.effects).fields,
     )?;
     turn.check_continuation(restored, live, outputs)
         .map_err(|_| Outcome::CheckpointFailure { cut })?;
@@ -248,7 +238,7 @@ fn compare_sender<'content>(
 }
 
 fn pending_sender<'content>(run: &Run<'content>, cut: u64) -> Result<Run<'content>, Outcome> {
-    let sender = &run.view()?.state.shaft_sound.sender;
+    let sender = &run.view()?.state.sender.senders[SoundGroup::Ambient];
     if sender.queue.cues().len() != 2 || sender.progress != SenderProgress::AwaitClear {
         return Err(data_failure(Some(cut), "shaft pending sender"));
     }

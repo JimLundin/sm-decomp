@@ -27,7 +27,7 @@ impl Screen {
         }
         output
             .sounds
-            .extend(report.sounds.iter().copied().map(Sound::Menu));
+            .extend(report.sounds.iter().copied().map(Sound::Effect));
         *self = Self::FileSelect(FileSelect {
             menu,
             frame: report.frame,

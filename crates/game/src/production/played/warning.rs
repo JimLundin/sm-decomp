@@ -8,9 +8,7 @@ use actors::warning::picture::{
 };
 use actors::warning::schedule::warning_schedule;
 use actors::warning::state::WarningState;
-use actors::warning::{
-    EscapeActivation, WarningInputs, WarningStroke, WarningTurnMode, step_warning,
-};
+use actors::warning::{EscapeActivation, WarningInputs, WarningTurnMode, step_warning};
 use data::assets::art::{BackgroundPriority, Cell, PaletteRow, Tile, TileRef, TileSheet};
 use data::assets::ridley_warning::{Art, Letter, Line, Place, SheetPatch};
 use render::Colour;
@@ -82,7 +80,7 @@ pub struct Output {
     pub art: Vec<SheetPatch>,
     pub text: Vec<Letter>,
     pub music: Option<sound::MusicRequest>,
-    pub stroke: Option<WarningStroke>,
+    pub stroke: Option<sound::EffectOffer>,
     pub activation: Option<EscapeActivation>,
     pub glow: Vec<(usize, Colour)>,
 }

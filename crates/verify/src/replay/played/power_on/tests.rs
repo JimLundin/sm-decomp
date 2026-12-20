@@ -869,6 +869,7 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
                 discovery::WitnessFrame {
                     state: discovery.encounter(),
                     scene: art,
+                    bank: &run.effects,
                     publication: report.discovery.as_ref(),
                     caret_figure: &caret_figure,
                     cut,

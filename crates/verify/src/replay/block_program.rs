@@ -129,9 +129,10 @@ fn native_block_import_runs_to_retirement() {
         let place = &state.places.0[tilemap::PLACE_COUNT - 1];
         assert_place(place, turn, &shows);
         if turn == 4 {
-            assert_eq!(report.sounds.len(), 1);
-            assert_eq!(report.sounds[0].sound, "BlockCrumbles");
-            assert_eq!(report.sounds[0].queue_limit, 1);
+            assert_eq!(
+                report.sounds,
+                [sound::EffectOffer::usual(sound::CueId::BlockCrumbles)]
+            );
         } else {
             assert!(report.sounds.is_empty(), "{turn}");
         }

@@ -37,30 +37,23 @@ fn selections_take_every_case_and_refuse_empty_duplicate_or_unknown_ones() {
     ));
 }
 #[test]
-fn constructed_sender_queues_and_offers_belong_to_the_selected_group() {
+fn a_constructed_sender_uses_the_authored_group_for_its_bank() {
     let index = Index::parse(INDEX).unwrap();
     let case = index
         .cases
         .iter()
         .find(|case| case.id.0 == "sender-offer/ordered-pair")
         .unwrap();
-    let super::Start::ConstructedSenderOffer { control } = &case.start else {
+    let mut alternate = case.clone();
+    let super::Start::ConstructedSenderOffer { control } = &mut alternate.start else {
         panic!()
     };
     let mut invalid = control.clone();
     invalid.cues.clear();
     assert!(!invalid.valid());
-    invalid.cues.push(sound::CueId::Beam);
-    assert!(!invalid.valid());
-    for expected in [false, true] {
-        let mut invalid = control.clone();
-        if expected {
-            invalid.expected.push(sound::CueId::Beam);
-        } else {
-            invalid.seed.push(sound::CueId::Beam);
-        }
-        assert!(!invalid.valid());
-    }
+    control.group = sound::SoundGroup::Action;
+    assert!(alternate.validate().is_ok());
+    assert!(crate::replay::run(&alternate, &crate::replay::Sources::default()).passed());
 }
 
 #[test]

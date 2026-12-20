@@ -5,18 +5,20 @@ use std::{
 
 use game::production::{
     Bus, Content, MovementInputs, Production, ProductionOutputs, Rules, System,
-    movement_touchdown::{Input, Publication},
+    movement_touchdown::{Input, Publications},
     world::MovementWorld,
 };
 use player::appearance::Figure;
 use player::pose::{Action, Sprite};
 use serde::Deserialize;
-use sound::{CueId, OfferCurrent, OfferPermission, SenderProgress};
+use sound::{CueId, EffectBank, OfferCurrent, OfferPermission, SenderProgress};
 use std::num::Wrapping;
 use types::{Buttons, Facing, Hitbox, Pair, button};
 
 use super::{
-    Sources, data_failure,
+    Sources,
+    audio::fixture_cue,
+    data_failure,
     index::{Case, FixtureFile, Start},
     movement, production_failure,
     readers::{ActualReader, AdmittedCase, ExpectedCut, ExpectedReader, InputReader, record},
@@ -33,14 +35,21 @@ pub(crate) use observations::{actual, initial};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Outputs {
     pub movement: player::movement::Outcome,
-    pub publications: Vec<Publication>,
+    pub publications: Publications,
 }
 
 pub(crate) fn outputs(bus: Bus, cut: u64) -> Result<Outputs, Outcome> {
     let missing = || data_failure(Some(cut), "touchdown outputs");
+    let publications = bus.touchdown.ok_or_else(missing)?;
+    if publications.service.values().any(Option::is_some) {
+        return Err(Outcome::Difference {
+            cut,
+            field: "sender.service".to_owned(),
+        });
+    }
     Ok(Outputs {
         movement: bus.movement.ok_or_else(missing)?,
-        publications: bus.touchdown.ok_or_else(missing)?,
+        publications,
     })
 }
 
@@ -95,7 +104,8 @@ struct Borrowed {
     movement_entry_y_fp16: u32,
     movement_entry_downward_speed_fp16: u32,
     cinematic_active: movement::Cinematic,
-    contact_offer_permission: String,
+    contact_offer_permission: OfferPermission,
+    #[serde(deserialize_with = "fixture_cue::queue")]
     contact_seed_queue: VecDeque<CueId>,
     contact_seed_progress: SenderProgress,
     contact_seed_master_ticks: u64,
@@ -287,8 +297,8 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         || first.roster_slot == second.roster_slot
         || owned_contact.seed.queue.cues() != &observed.contact_seed_queue
         || owned_contact.seed.progress != observed.contact_seed_progress
-        || observed.contact_offer_permission != "Enabled"
-        || owned_contact.current.permission() != OfferPermission::Enabled
+        || observed.contact_offer_permission != OfferPermission::Enabled
+        || owned_contact.current.permission() != observed.contact_offer_permission
     {
         return Err(data_failure(Some(cut), "touchdown live starting premises"));
     }
@@ -313,8 +323,12 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         ))),
         ..game::State::default()
     };
-    let production = admit_world(state, content.movement)
-        .map_err(|_| data_failure(Some(start), "touchdown production admission"))?;
+    let production = admit_world(
+        state,
+        content.movement,
+        content.assets.sound.content.effect_bank,
+    )
+    .map_err(|_| data_failure(Some(start), "touchdown production admission"))?;
     Ok(AdmittedCase {
         production,
         inputs: InputReader::MovementTouchdown(Box::new(inputs)),
@@ -333,10 +347,11 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
 fn admit_world(
     state: game::State,
     movement: game::production::MovementContent,
+    bank: EffectBank,
 ) -> Result<Production, game::production::AdmissionFault> {
     let content = Content {
         movement: Some(Box::new(movement)),
-        audio: Some(Box::new(game::production::audio::Content::silent())),
+        audio: Some(Box::new(game::production::audio::Content::silent(bank))),
         ..Content::default()
     };
     Production::admit_world(

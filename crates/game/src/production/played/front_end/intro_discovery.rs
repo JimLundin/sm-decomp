@@ -45,7 +45,7 @@ impl From<DiscoveryRoom> for SavedDiscoveryRoom {
 
 pub(in crate::production) struct DiscoveryTurn {
     pub(in crate::production) reply: DiscoveryReply,
-    pub(in crate::production) sounds: Vec<super::Sound>,
+    pub(in crate::production) sounds: Vec<sound::EffectOffer>,
 }
 
 #[derive(Clone, Copy)]
@@ -136,17 +136,7 @@ impl DiscoveryRoom {
             },
         )?;
         let reply = publication.reply;
-        let sounds = sounds
-            .into_iter()
-            .map(super::Sound::Appearance)
-            .chain(
-                publication
-                    .sounds
-                    .iter()
-                    .copied()
-                    .map(super::Sound::Discovery),
-            )
-            .collect();
+        sounds.extend_from_slice(&publication.sounds);
         self.publication = Some(publication);
         Ok(DiscoveryTurn { reply, sounds })
     }
@@ -157,7 +147,7 @@ fn advance_room(
     (room, owners): (&mut rooms::State, &mut TurnOwners<'_>),
     frame: Frame,
     (motion, content): (&rooms::Motion<'_>, &ActorsContent),
-) -> Result<Vec<player::appearance::SoundOffer>, Fault> {
+) -> Result<Vec<sound::EffectOffer>, Fault> {
     let phase = playback.phase();
     let turn = playback.turn(
         &content.pad,
@@ -228,7 +218,9 @@ fn release(
         .movement
         .hold_ordinary_proposal(pad.held, pad.pressed, motion.items)
         .map_err(|UnknownPose(pose)| {
-            Fault::IntroRoom(rooms::Fault::Samus(super::super::Fault::Pose(pose)))
+            Fault::IntroRoom(rooms::Fault::Samus(super::super::Fault::Player(
+                player::Unplayed::Pose(pose),
+            )))
         })?;
     let input = owners.cannon.inputs(
         &actor,
@@ -251,8 +243,7 @@ mod tests {
     use super::*;
     use crate::intent::SpriteDraw;
     use actors::clock::Participation;
-    use scenes::discovery::scene::{SoundOffer, SoundRef};
-    use types::QueueAllowance;
+    use sound::{CueId, EffectOffer};
 
     #[derive(serde::Serialize)]
     enum PriorDrawGroup {
@@ -263,7 +254,7 @@ mod tests {
     #[derive(serde::Serialize)]
     struct PriorPublication {
         room: Participation,
-        sounds: Vec<SoundOffer>,
+        sounds: Vec<EffectOffer>,
         reply: discovery::DiscoveryReply,
         groups: Option<Vec<PriorDrawGroup>>,
     }
@@ -292,10 +283,7 @@ mod tests {
             encounter: discovery::DiscoveryState::dormant(),
             publication: Some(PriorPublication {
                 room: Participation::Ran,
-                sounds: vec![SoundOffer {
-                    sound: SoundRef(3),
-                    allowance: QueueAllowance(2),
-                }],
+                sounds: vec![EffectOffer::usual(CueId::DiscoveryHatch)],
                 reply: discovery::DiscoveryReply::Playing,
                 groups: Some(vec![PriorDrawGroup::Encounter(draw), PriorDrawGroup::Room]),
             }),

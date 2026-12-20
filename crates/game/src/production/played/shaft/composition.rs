@@ -69,7 +69,7 @@ impl State {
         (enemies, timing): (&Enemies, super::super::passage::Timing),
         (inputs, content): (&Inputs, &Content),
     ) -> Result<(Option<Vec<BodyDraw>>, ShaftPictureOpportunity), Fault> {
-        let route = ShaftRoute::Play(timing.work_begun.began().into());
+        let route = timing.ordinary_route();
         let opportunity = self.shaft_picture_opportunity(route, enemies);
         let when = route.ordinary_draw(|| samus_picture::DrawFrame::new(view, inputs));
         let body = self.ordinary_fight_body(

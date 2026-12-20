@@ -256,7 +256,9 @@ fn a_missing_recoil_clip_leaves_the_pending_turn_and_its_appearance_intact() {
             ..turn(&content, &rules)
         },
     );
-    assert!(matches!(fault, Err(Fault::Clip(figure)) if figure.pose.action == Action::Recoiling));
+    assert!(
+        matches!(fault, Err(Fault::Player(player::Unplayed::Clip(figure))) if figure.pose.action == Action::Recoiling)
+    );
     assert_eq!(her, saved);
     assert!(
         step_getaway(

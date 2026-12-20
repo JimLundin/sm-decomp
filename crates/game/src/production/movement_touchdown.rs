@@ -2,8 +2,7 @@ use super::audio::Content as AudioContent;
 use super::{AdvanceInput, Borrowed, MovementFrame, MovementInputs, ProductionFault, Unsupported};
 use player::appearance::{Air, AppearanceMoves, Figure, LandingAtmosphereCleared, UnsupportedAir};
 use sound::frame::FrameCadence;
-use sound::{CueId, Offer, OfferCurrent, QueueAllowance};
-use types::SoundRequest;
+use sound::{EffectOffer, EffectOfferResult, EffectServiceResult, EffectWork, OfferCurrent};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Input<'a> {
@@ -36,11 +35,14 @@ impl<'a> From<Input<'a>> for AdvanceInput<'a> {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Publication {
-    Contact {
-        cue: CueId,
-        allowance: QueueAllowance,
-    },
+    Effect(EffectOfferResult),
     Graphics(LandingAtmosphereCleared),
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Publications {
+    pub ordered: Vec<Publication>,
+    pub service: EffectServiceResult,
 }
 
 pub(super) fn publish(
@@ -48,13 +50,13 @@ pub(super) fn publish(
     movement: &player::movement::Outcome,
     (audio, content): (&mut sound::State, &AudioContent),
     input: Input<'_>,
-) -> Result<Vec<Publication>, ProductionFault> {
+) -> Result<Publications, ProductionFault> {
     let figure = Figure {
         pose: samus.pose,
         sprite: movement.sprite,
     };
     let publication = play::TouchdownPublication {
-        requests: &movement.touchdown_requests,
+        offers: &movement.touchdown_requests,
         moves: movement.touchdown_moves(samus.position),
         completed: figure,
     };
@@ -62,7 +64,7 @@ pub(super) fn publish(
         audio,
         content,
         input,
-        publications: Vec::new(),
+        publications: Publications::default(),
     };
     publication.publish(&mut visits)?;
     *previous = figure;
@@ -73,29 +75,26 @@ struct TouchdownPublications<'a> {
     audio: &'a mut sound::State,
     content: &'a AudioContent,
     input: Input<'a>,
-    publications: Vec<Publication>,
+    publications: Publications,
 }
 
 impl play::TouchdownReceivers for TouchdownPublications<'_> {
     type Refusal = ProductionFault;
 
-    fn contact(&mut self, requests: &[SoundRequest]) -> Result<(), Self::Refusal> {
+    fn contact(&mut self, offers: &[EffectOffer]) -> Result<(), Self::Refusal> {
         let input = self.input;
-        let permission = input.suppression.permission();
-        let offers = requests
+        let work: Vec<_> = offers
             .iter()
-            .map(|request| {
-                Offer::produced(*request, permission).ok_or(ProductionFault::Unsupported(
-                    Unsupported::MovementTouchdownSound(*request),
-                ))
+            .map(|&offer| EffectWork::SampledOffer {
+                offer,
+                current: input.suppression,
             })
-            .collect::<Result<Vec<_>, _>>()?;
-        super::audio::play(self.audio, self.content, &offers, input.audio);
+            .collect();
+        let report = super::audio::play(self.audio, self.content, &work, input.audio)?;
+        self.publications.service = report.service;
         self.publications
-            .extend(offers.into_iter().map(|offer| Publication::Contact {
-                cue: offer.cue,
-                allowance: offer.allowance,
-            }));
+            .ordered
+            .extend(report.offers.into_iter().map(Publication::Effect));
         Ok(())
     }
 
@@ -109,7 +108,9 @@ impl play::TouchdownReceivers for TouchdownPublications<'_> {
             .map_err(|UnsupportedAir| {
                 ProductionFault::Unsupported(Unsupported::MovementTouchdownAir)
             })?;
-        self.publications.extend(cleared.map(Publication::Graphics));
+        self.publications
+            .ordered
+            .extend(cleared.map(Publication::Graphics));
         Ok(())
     }
 }

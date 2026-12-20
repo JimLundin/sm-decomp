@@ -19,8 +19,8 @@ impl front_end::Platform for Platform {
     fn intro_timing(&self) -> flow::modes::IntroCutTiming<'_> {
         flow::modes::IntroCutTiming::Ordinary
     }
-    fn sounds_waiting(&self) -> player::appearance::SoundsWaiting {
-        player::appearance::SoundsWaiting::new(0).unwrap()
+    fn sounds_waiting(&self) -> sound::SoundsWaiting {
+        sound::SoundsWaiting::new(0).unwrap()
     }
     fn hurt(&self) -> Option<player::appearance::PulseObservations> {
         None
@@ -220,7 +220,7 @@ fn passing(start: Readiness, work_done: rooms::doors::PassageWork) -> passage::P
             shaft_raster: passage::ShaftRaster::Pending,
             room_hdma: passage::RoomHdma::Hold,
             audio: passage::PassageAudio {
-                shaft_reply: None,
+                service: passage::RoomSoundService::All(sound::EffectService::Withheld),
                 sounds_sent: false.into(),
                 music: sound::MusicReply {
                     waiting: sound::MusicWaiting::Ready,

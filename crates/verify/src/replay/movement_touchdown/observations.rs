@@ -6,11 +6,12 @@ use super::Outputs;
 use player::movement::{Direction, FloorResponseKind};
 use player::pose::Action;
 use serde::Deserialize;
-use sound::{CueId, QueueAllowance, SenderProgress, SoundGroup};
+use sound::{CueAllowance, CueId, SenderProgress, SoundGroup};
 use std::collections::VecDeque;
 
 use super::super::{
-    compare::Observation, data_failure, readers::ExpectedCut, result::Outcome, sender_offer,
+    audio::fixture_cue, compare::Observation, data_failure, readers::ExpectedCut, result::Outcome,
+    sender_offer,
 };
 
 const CLIP: &str = "movement.touchdown.floor_clip";
@@ -47,11 +48,13 @@ pub(crate) struct Captured {
     body_after_fit_y_fp16: i64,
     accepted_floor: FloorResponseKind,
     pulled_speed_before_response_fp16: i64,
+    #[serde(deserialize_with = "fixture_cue::cue")]
     cue: CueId,
     group: SoundGroup,
-    allowance: QueueAllowance,
+    allowance: CueAllowance,
     touchdown_graphics: Graphics,
     graphics_placement: String,
+    #[serde(deserialize_with = "fixture_cue::queue")]
     contact_service_queue: VecDeque<CueId>,
     contact_service_progress: SenderProgress,
     contact_service_master_ticks: u64,
@@ -107,7 +110,7 @@ impl Captured {
         fields.push(offer([
             0,
             i64::from(sender_offer::cue_tag(self.cue)),
-            allowance(self.allowance),
+            i64::from(self.allowance.cues()),
         ]));
         fields.push(graphics([1, 1, i64::from(graphics_arm)]));
         Ok(ExpectedCut {
@@ -174,16 +177,6 @@ const fn floor_response(kind: FloorResponseKind) -> i64 {
     }
 }
 
-const fn allowance(allowance: QueueAllowance) -> i64 {
-    match allowance {
-        QueueAllowance::One => 1,
-        QueueAllowance::Three => 3,
-        QueueAllowance::Six => 6,
-        QueueAllowance::Nine => 9,
-        QueueAllowance::Fifteen => 15,
-    }
-}
-
 fn state(owner: &Production) -> Result<(&Samus, Figure, &sound::State), Outcome> {
     let missing = || data_failure(None, "touchdown projection scope");
     let world = owner.world();
@@ -226,15 +219,12 @@ pub(crate) fn actual(owner: &Production, outputs: &Outputs) -> Result<Vec<Observ
             .flatten(),
     ));
     let (mut offers, mut graphics_calls) = (Vec::new(), Vec::new());
-    for (index, publication) in (0_i64..).zip(&outputs.publications) {
+    for (index, publication) in (0_i64..).zip(&outputs.publications.ordered) {
         match *publication {
-            Publication::Contact {
-                cue,
-                allowance: issued,
-            } => offers.extend([
+            Publication::Effect(report) => offers.extend([
                 index,
-                i64::from(sender_offer::cue_tag(cue)),
-                allowance(issued),
+                i64::from(sender_offer::cue_tag(report.cue)),
+                i64::from(report.allowance.cues()),
             ]),
             Publication::Graphics(player::appearance::LandingAtmosphereCleared(figure)) => {
                 graphics_calls.extend([index, i64::from(figure == shown_figure), 1]);
@@ -265,7 +255,7 @@ fn state_fields(samus: &Samus, audio: &sound::State) -> Vec<Observation> {
         i64::from(samus.position.y.0),
         i64::from(samus.vertical.speed.0),
     );
-    let contact = &audio.senders[SoundGroup::Contact];
+    let contact = &audio.sender.senders[SoundGroup::Contact];
     fields.extend(sender_offer::observations(
         contact.queue.cues(),
         &contact.progress,

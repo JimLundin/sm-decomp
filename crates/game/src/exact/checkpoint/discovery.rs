@@ -1,6 +1,6 @@
 use crate::intent::SpriteDraw;
 use actors::clock::Participation;
-use scenes::discovery::{DiscoveryReply, scene::SoundOffer};
+use scenes::discovery::DiscoveryReply;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 enum DrawGroup {
@@ -11,7 +11,7 @@ enum DrawGroup {
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct Publication {
     room: Participation,
-    sounds: Vec<SoundOffer>,
+    sounds: Vec<sound::EffectOffer>,
     reply: DiscoveryReply,
     groups: Option<Vec<DrawGroup>>,
 }

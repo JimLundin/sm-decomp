@@ -2,13 +2,13 @@
 fn a_cell_outside_the_populated_rectangle_is_the_intros_refusal_and_a_touch_is_her_turns() {
     use tilemap::MotionRefusal;
     let refused = |reason| {
-        super::super::Fault::Refused(player::movement::Refused {
+        super::super::Fault::Player(player::Unplayed::Refused(player::movement::Refused {
             question: player::movement::Question::Touch(types::Touch {
                 cell: types::Cell { x: 1, y: 2 },
                 way: types::Way::Look,
             }),
             reason,
-        })
+        }))
     };
     assert_eq!(
         super::outside_room(refused(MotionRefusal::Outside)),
@@ -139,7 +139,9 @@ fn a_locked_intro_turn_carries_its_radius_without_body_content() {
     assert_eq!(actor.turns.radius, radius);
     assert_eq!(
         actor.enter_turn(ScenePhase::Off, &content),
-        Err(Fault::Samus(super::super::Fault::Body(STANDING_LEFT)))
+        Err(Fault::Samus(super::super::Fault::Player(
+            player::Unplayed::Body(STANDING_LEFT)
+        )))
     );
     assert_eq!(actor.turns.radius, radius);
 }

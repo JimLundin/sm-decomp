@@ -1,10 +1,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 pub use sound::audio::{
-    Articulation, Content, CueId, EffectClip, EffectPartContent, EffectPitch, EffectSpan,
-    EffectTurns, EffectVoiceId, MusicEvent, MusicTurns, MusicalPitch, PitchMotion, PitchOffset,
-    ResidentMusicReply, SoundGroup, TimbreId, TrackContent, VoiceId,
+    Articulation, Content, CueAllowance, CueId, EffectClip, EffectPartContent, EffectPitch,
+    EffectSpan, EffectTurns, EffectVoiceId, MusicEvent, MusicTurns, MusicalPitch, PitchMotion,
+    PitchOffset, ResidentMusicReply, SoundGroup, TimbreId, TrackContent, VoiceId,
 };
+pub use sound::{EffectBank, EffectBankRow, EffectOccasion, EffectOffer};
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ResidentAudio {
@@ -49,7 +50,9 @@ fn check_aliases(content: &Content, aliases: &CueAliases) -> Result<(), Unfit> {
     let mut ports = BTreeSet::new();
     for &cue in content.effects.keys() {
         let alias = aliases.get(cue_name(cue)).ok_or(Unfit::CueAliases)?;
-        if alias.byte == 0 || cue.group() != alias.group || !ports.insert((alias.group, alias.byte))
+        if alias.byte == 0
+            || content.effect_bank.queue(cue) != Ok(alias.group)
+            || !ports.insert((alias.group, alias.byte))
         {
             return Err(Unfit::CueAliases);
         }
@@ -92,18 +95,42 @@ pub struct SampleSource {
 
 pub type CueAliases = BTreeMap<String, CueAlias>;
 
+/// Name used by the native clip alias registry, including its legacy spin keys.
 #[must_use]
 pub const fn cue_name(cue: CueId) -> &'static str {
     match cue {
         CueId::Footstep => "Footstep",
-        CueId::Spin => "Spin",
-        CueId::EndSpin => "EndSpin",
+        CueId::PlainSpin => "Spin",
+        CueId::SpinEnded => "EndSpin",
         CueId::Land => "Land",
         CueId::Beam => "Beam",
         CueId::SamusSilence => "SamusSilence",
         CueId::BackgroundSilence => "BackgroundSilence",
         CueId::Door => "Door",
         CueId::ShaftExplosion => "ShaftExplosion",
+        CueId::SpaceJump => "SpaceJump",
+        CueId::ScrewAttack => "ScrewAttack",
+        CueId::ScrewAttackEnded => "ScrewAttackEnded",
+        CueId::ContactSilence => "ContactSilence",
+        CueId::Boosting => "Boosting",
+        CueId::Hurt => "Hurt",
+        CueId::HardLand => "HardLand",
+        CueId::LowEnergyWarning => "LowEnergyWarning",
+        CueId::BeamImpact => "BeamImpact",
+        CueId::MenuCursor => "MenuCursor",
+        CueId::FileChosen => "FileChosen",
+        CueId::MenuSelected => "MenuSelected",
+        CueId::ItemSwitchClick => "ItemSwitchClick",
+        CueId::IntroClick => "IntroClick",
+        CueId::DiscoveryHatch => "DiscoveryHatch",
+        CueId::DiscoveryCry => "DiscoveryCry",
+        CueId::RidleyRoar => "RidleyRoar",
+        CueId::CeresBabyCry => "CeresBabyCry",
+        CueId::TailSwish => "TailSwish",
+        CueId::RidleyGetaway => "RidleyGetaway",
+        CueId::WarningStroke => "WarningStroke",
+        CueId::BlockCrumbles => "BlockCrumbles",
+        CueId::BlockBreaksOnContact => "BlockBreaksOnContact",
     }
 }
 

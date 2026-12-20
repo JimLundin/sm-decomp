@@ -18,11 +18,8 @@ fn view() -> types::Pair<types::Px> {
 
 #[test]
 fn held_clean_states_round_trip() {
-    round_trips(&sound::Offer {
-        cue: sound::CueId::Beam,
-        allowance: sound::QueueAllowance::Three,
-        permission: sound::OfferPermission::Enabled,
-    });
+    round_trips(&sound::EffectOffer::usual(sound::CueId::Beam));
+    round_trips(&sound::SenderCheckpoint::new(sound::OfferCurrent::ENABLED));
     round_trips(&flow::modes::Mode::Station);
 
     let mut clock = session::play_time::Clock::restore(session::play_time::PlayTime {
