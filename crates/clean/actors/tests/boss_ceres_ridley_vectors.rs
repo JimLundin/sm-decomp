@@ -13,9 +13,10 @@ use crate::support::shaft::{
     MountedVentVector, OverlayVector, ProjectionVector, ReachVector, RotationVector,
 };
 use crate::support::source::Source;
+use crate::support::warning::program::ProgramVector;
 use crate::support::warning::{
     self as warning_vectors, EnglishCellRow, ScheduleVector, WarningEffectsRow, WarningLanguage,
-    WarningRow,
+    WarningReference, WarningRow,
 };
 use core::num;
 use core::num::Wrapping;
@@ -111,6 +112,8 @@ struct VectorFile {
     ridley_picture: Vec<PictureVector>,
     fade_steps: Vec<FadeStepsVector>,
     warning_schedule: Vec<ScheduleVector>,
+    warning_reference: WarningReference,
+    warning_program: Vec<ProgramVector>,
     population: Vec<PopulationVector>,
 }
 
@@ -199,6 +202,11 @@ impl VectorFile {
             )
             .chain(
                 self.warning_schedule
+                    .iter()
+                    .map(|v| (v.id.as_str(), v.entries.as_slice())),
+            )
+            .chain(
+                self.warning_program
                     .iter()
                     .map(|v| (v.id.as_str(), v.entries.as_slice())),
             )
@@ -2494,7 +2502,11 @@ fn check_getaway(vector: &Vector, expected: &GetawayRow) -> Option<String> {
     ))
 }
 
-fn check_warning(vector: &Vector, expected: &WarningRow) -> Option<String> {
+fn check_warning(
+    vector: &Vector,
+    expected: &WarningRow,
+    reference: &WarningReference,
+) -> Option<String> {
     let inputs = actors::warning::WarningInputs {
         mode: if !vector.ordinary.unwrap_or(true) {
             actors::warning::WarningTurnMode::Held
@@ -2513,7 +2525,7 @@ fn check_warning(vector: &Vector, expected: &WarningRow) -> Option<String> {
         vector.warning.as_ref().unwrap(),
         inputs,
         vector.art.as_deref(),
-        vector.text.as_deref(),
+        vector.text.as_deref().unwrap_or(&reference.text),
     );
     let expected_effects = vector.warning_effects.as_ref().unwrap();
     if &actual == expected && &effects == expected_effects {
@@ -2525,7 +2537,7 @@ fn check_warning(vector: &Vector, expected: &WarningRow) -> Option<String> {
     ))
 }
 
-fn check(vector: &Vector) -> Option<String> {
+fn check(vector: &Vector, reference: &WarningReference) -> Option<String> {
     match (
         &vector.after,
         &vector.shaft_after,
@@ -2541,7 +2553,9 @@ fn check(vector: &Vector) -> Option<String> {
         (None, None, None, Some(after), None, None, None) => check_ridley(vector, after),
         (None, None, None, None, Some(after), None, None) => check_steam(vector, after),
         (None, None, None, None, None, Some(after), None) => check_getaway(vector, after),
-        (None, None, None, None, None, None, Some(after)) => check_warning(vector, after),
+        (None, None, None, None, None, None, Some(after)) => {
+            check_warning(vector, after, reference)
+        }
         _ => panic!("{}: a vector names exactly one result", vector.id),
     }
 }
@@ -3293,7 +3307,7 @@ fn every_vector_passes() {
     );
     let later_failures = file.later_failures();
     assert!(later_failures.is_empty(), "{}", later_failures.join("\n"));
-    let vectors = file.vector;
+    let vectors = &file.vector;
     assert_eq!(vectors.len(), 387);
     assert_eq!(
         vectors
@@ -3311,9 +3325,22 @@ fn every_vector_passes() {
     );
     let failures: Vec<String> = vectors
         .iter()
-        .filter_map(|vector| vector.source.check(|| check(vector)))
+        .filter_map(|vector| {
+            vector
+                .source
+                .check(|| check(vector, &file.warning_reference))
+        })
         .collect();
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn warning_program_traces_survive_restore() {
+    let file = vector_file();
+    assert_eq!(file.warning_program.len(), 5);
+    for vector in &file.warning_program {
+        vector.source.check(|| vector.check());
+    }
 }
 
 #[test]

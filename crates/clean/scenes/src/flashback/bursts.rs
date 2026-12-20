@@ -1,26 +1,15 @@
 use core::num;
-use types::program::{Frames, Program, Step, StepIndex};
+use types::program::clip::{self as picture_clip, START};
+use types::program::{At, Cursor, Frames};
 
 use enum_map::EnumMap;
 use types::Pair;
 
 use crate::clip;
 use crate::flashback::brain::BRAIN_ORIGIN;
+use crate::flashback::content::{BurstSize, EncounterContent};
 use crate::flashback::ranks;
-use crate::flashback::state::{BurstPlace, ClipImage, EncounterState, FlashbackBurst};
-use types::program::clip::{Clip, START, show};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum BurstSize {
-    Small,
-    Large,
-}
-
-impl BurstSize {
-    pub(crate) const fn at(place: BurstPlace) -> Self {
-        burst_start(place).size
-    }
-}
+use crate::flashback::state::{BurstPlace, EncounterState, FlashbackBurst};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct BurstStart {
@@ -46,10 +35,6 @@ const UPPER_RIGHT: Pair<i16> = Pair { x: 16, y: -16 };
 const LOWER_LEFT: Pair<i16> = Pair { x: -16, y: 8 };
 const UPPER_LEFT: Pair<i16> = Pair { x: -8, y: -16 };
 const LOWER_RIGHT: Pair<i16> = Pair { x: 8, y: 8 };
-
-const SMALL_IMAGE_HOLD_BEATS: u16 = 3;
-const LARGE_IMAGE_HOLD_BEATS: u16 = 6;
-const BLANK_HOLD_BEATS: u16 = 16;
 
 const fn burst_start(place: BurstPlace) -> BurstStart {
     match place {
@@ -96,54 +81,52 @@ const fn burst_start(place: BurstPlace) -> BurstStart {
     }
 }
 
-const fn image_hold(size: BurstSize) -> Frames {
-    match size {
-        BurstSize::Small => Frames::of::<SMALL_IMAGE_HOLD_BEATS>(),
-        BurstSize::Large => Frames::of::<LARGE_IMAGE_HOLD_BEATS>(),
+pub const fn size(place: BurstPlace) -> BurstSize {
+    burst_start(place).size
+}
+
+pub fn admits(place: BurstPlace, cursor: Cursor, content: &EncounterContent) -> bool {
+    let start = burst_start(place);
+    match cursor.at {
+        At::Before(_) => {
+            cursor.at == START.at && cursor.counter.is_none() && cursor.hold <= start.delay
+        }
+        At::On(_) => picture_clip::admits(cursor, content.burst(start.size)),
     }
 }
 
-const BLANK_HOLD: Frames = Frames::of::<BLANK_HOLD_BEATS>();
-
-const FIRST_PICTURE: StepIndex = StepIndex(1);
-
-const BURST_PICTURES: [ClipImage; 6] = [
-    ClipImage(1),
-    ClipImage(2),
-    ClipImage(3),
-    ClipImage(4),
-    ClipImage(5),
-    ClipImage(6),
-];
-
-pub fn burst_clip(place: BurstPlace) -> Program<Clip<Option<ClipImage>>> {
-    let start = burst_start(place);
-    let hold = image_hold(start.size);
-    let pictures = BURST_PICTURES.map(|picture| show(Some(picture), hold));
-    let rows = core::iter::once(show(None, start.delay))
-        .chain(pictures)
-        .chain([show(None, BLANK_HOLD), Step::Goto(FIRST_PICTURE)]);
-    Program(rows.collect())
-}
-
-pub fn pulse(bursts: &mut EnumMap<BurstPlace, Option<FlashbackBurst>>) {
+pub fn pulse(bursts: &mut EnumMap<BurstPlace, Option<FlashbackBurst>>, content: &EncounterContent) {
     for (place, slot) in bursts.iter_mut() {
         if let Some(burst) = slot {
-            burst.clip = clip::advanced(burst.clip, &burst_clip(place));
+            burst.clip = clip::advanced(burst.clip, content.burst(size(place)));
         }
     }
 }
 
+const BURST_ORDER: [BurstPlace; 8] = [
+    BurstPlace::Near,
+    BurstPlace::Low,
+    BurstPlace::High,
+    BurstPlace::Centre,
+    BurstPlace::UpperRight,
+    BurstPlace::LowerLeft,
+    BurstPlace::UpperLeft,
+    BurstPlace::LowerRight,
+];
+
 pub fn reserve(state: &mut EncounterState) {
     let mut taken = ranks::taken(state);
-    for (place, slot) in &mut state.bursts {
+    for place in BURST_ORDER {
         let start = burst_start(place);
-        *slot = Some(FlashbackBurst {
+        state.bursts[place] = Some(FlashbackBurst {
             at: Pair {
                 x: BRAIN_ORIGIN.x + num::Wrapping(start.offset.x.cast_unsigned()),
                 y: BRAIN_ORIGIN.y + num::Wrapping(start.offset.y.cast_unsigned()),
             },
-            clip: clip::advanced(START, &burst_clip(place)),
+            clip: Cursor {
+                hold: start.delay,
+                ..START
+            },
             rank: ranks::claim(&mut taken),
         });
     }

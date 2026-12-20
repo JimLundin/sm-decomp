@@ -1,18 +1,24 @@
+pub mod program;
+
 use actors::bosses::ridley::outcome::CeresDefeat;
 use actors::population::stage::Stage;
 use actors::warning::picture::{
-    PositionedGlyph, WarningArtUpdate, WarningColourPair, WarningContent, WarningEnglishCell,
-    WarningForeground, WarningPalette, WarningSheet,
+    PositionedGlyph, WarningArtUpdate, WarningColourPair, WarningContent, WarningForeground,
+    WarningPalette, WarningSheet,
 };
 use actors::warning::state::{
-    HeadingHold, StrokeBeat, SubtitleHold, TypingWait, WARNING_GLOW_LOOKS, WarningArtProgress,
-    WarningGlow, WarningPhase, WarningState, WarningTypingProgress,
+    HeadingHold, WARNING_GLOW_LOOKS, WarningArtProgress, WarningGlow, WarningPhase, WarningState,
+    WarningTypingProgress,
+};
+use actors::warning::text::{
+    WarningEnglishCell, WarningEnglishProgram, WarningSubtitle, WarningTerminalRest,
 };
 use actors::warning::{CountdownStart, WarningEffects, WarningInputs, WarningStroke};
 use render::Colour;
 use serde::Deserialize;
 use sound::{MusicAdmission, MusicChange, MusicPasses, MusicRequest, MusicTrack};
 use types::options::Language;
+use types::program::{At, Cursor, Frames, Program, Step, StepIndex, clip};
 use types::{Look, Pair, Picture};
 
 #[derive(Clone, Copy, Deserialize)]
@@ -47,74 +53,77 @@ pub struct WarningRow {
     phase: PhaseName,
     glow: u8,
     loaded: Option<usize>,
-    left: Option<u8>,
+    left: Option<u16>,
     consumed: Option<usize>,
-    wait: Option<u8>,
+    wait: Option<u16>,
     silent: Option<bool>,
+    early_end: Option<bool>,
 }
 
 impl WarningRow {
-    fn build(&self, content: &WarningContent<'_, &str>) -> WarningState {
+    fn build(
+        &self,
+        content: &WarningContent<'_, &str>,
+        lettering: &CompactLettering<'_>,
+    ) -> WarningState {
         let phase = match self.phase {
             PhaseName::WarningReady => WarningPhase::WarningReady,
             PhaseName::SettingArt => WarningPhase::SettingArt(
                 WarningArtProgress::new(self.loaded.unwrap(), content.schedule.len()).unwrap(),
             ),
-            PhaseName::Heading => {
-                WarningPhase::Heading(HeadingHold::new(self.left.unwrap()).unwrap())
-            }
+            PhaseName::Heading => WarningPhase::Heading(
+                HeadingHold::new(u8::try_from(self.left.unwrap()).unwrap()).unwrap(),
+            ),
             PhaseName::SubtitleWait => WarningPhase::SubtitleWait {
-                left: SubtitleHold::new(self.left.unwrap()).unwrap(),
-                typing: self.typing(content.english.len()),
+                subtitle: Cursor {
+                    hold: Frames::new(self.left.unwrap()).unwrap(),
+                    ..content.subtitle.unwrap().start()
+                },
+                english: self.english_cursor(),
             },
-            PhaseName::Typing => WarningPhase::Typing(self.typing(content.english.len())),
+            PhaseName::Typing => WarningPhase::Typing(if self.early_end == Some(true) {
+                WarningTypingProgress::EarlyEnd(
+                    WarningTerminalRest::new(self.wait.unwrap()).unwrap(),
+                )
+            } else {
+                WarningTypingProgress::Running(self.english_cursor())
+            }),
             PhaseName::EscapeReady => WarningPhase::EscapeReady,
             PhaseName::Escape => WarningPhase::Escape,
         };
+        assert!(content.accepts_phase(phase));
         let state = WarningState {
             phase,
             glow: WarningGlow::new(self.glow).unwrap(),
         };
         assert_eq!(
             *self,
-            Self::from(state),
+            Self::record(state, lettering),
             "only fields of the restored phase belong in the row"
         );
         state
     }
 
-    fn typing(&self, text_len: usize) -> WarningTypingProgress {
+    fn english_cursor(&self) -> Cursor {
         let consumed = self.consumed.unwrap();
-        assert!(consumed <= text_len);
-        WarningTypingProgress {
-            consumed,
-            wait: match self.wait.unwrap() {
-                0 => TypingWait::Ready,
-                1 => TypingWait::OneRun,
-                2 => TypingWait::TwoRuns,
-                value => panic!("invalid typing wait {value}"),
-            },
-            beat: if self.silent.unwrap() {
-                StrokeBeat::Silent
-            } else {
-                StrokeBeat::Audible
-            },
+        let Some(last) = consumed.checked_sub(1) else {
+            return clip::START;
+        };
+        Cursor {
+            at: At::On(StepIndex(last)),
+            hold: Frames::new(self.wait.unwrap().checked_add(1).unwrap()).unwrap(),
+            counter: None,
         }
     }
 
-    fn record_typing(&mut self, typing: WarningTypingProgress) {
-        self.consumed = Some(typing.consumed);
-        self.wait = Some(match typing.wait {
-            TypingWait::Ready => 0,
-            TypingWait::OneRun => 1,
-            TypingWait::TwoRuns => 2,
-        });
-        self.silent = Some(typing.beat == StrokeBeat::Silent);
+    fn record_english(&mut self, cursor: Cursor, lettering: &CompactLettering<'_>) {
+        let (consumed, hold) = cell_progress(cursor);
+        self.consumed = Some(consumed);
+        self.wait = Some(hold.saturating_sub(1));
+        self.silent = Some(lettering.silent_after[consumed]);
     }
-}
 
-impl From<WarningState> for WarningRow {
-    fn from(state: WarningState) -> Self {
+    fn record(state: WarningState, lettering: &CompactLettering<'_>) -> Self {
         let mut row = Self {
             phase: PhaseName::WarningReady,
             glow: state.glow.get(),
@@ -123,6 +132,7 @@ impl From<WarningState> for WarningRow {
             consumed: None,
             wait: None,
             silent: None,
+            early_end: None,
         };
         row.phase = match state.phase {
             WarningPhase::WarningReady => PhaseName::WarningReady,
@@ -131,16 +141,23 @@ impl From<WarningState> for WarningRow {
                 PhaseName::SettingArt
             }
             WarningPhase::Heading(left) => {
-                row.left = Some(left.get());
+                row.left = Some(u16::from(left.get()));
                 PhaseName::Heading
             }
-            WarningPhase::SubtitleWait { left, typing } => {
-                row.left = Some(left.get());
-                row.record_typing(typing);
+            WarningPhase::SubtitleWait { subtitle, english } => {
+                row.left = Some(subtitle.hold.get());
+                row.record_english(english, lettering);
                 PhaseName::SubtitleWait
             }
-            WarningPhase::Typing(typing) => {
-                row.record_typing(typing);
+            WarningPhase::Typing(WarningTypingProgress::Running(english)) => {
+                row.record_english(english, lettering);
+                PhaseName::Typing
+            }
+            WarningPhase::Typing(WarningTypingProgress::EarlyEnd(rest)) => {
+                row.consumed = Some(lettering.english.cells.0.len().saturating_sub(1));
+                row.wait = Some(rest.get());
+                row.silent = lettering.silent_after.last().copied();
+                row.early_end = Some(true);
                 PhaseName::Typing
             }
             WarningPhase::EscapeReady => PhaseName::EscapeReady,
@@ -150,7 +167,14 @@ impl From<WarningState> for WarningRow {
     }
 }
 
-#[derive(Debug, PartialEq, Eq, Deserialize)]
+fn cell_progress(cursor: Cursor) -> (usize, u16) {
+    match cursor.at {
+        At::Before(_) => (0, 0),
+        At::On(step) => (step.next().0, cursor.hold.get()),
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 struct GlyphRow(u16, u16, String);
 
 #[derive(Deserialize)]
@@ -198,37 +222,70 @@ fn look(index: usize) -> Look {
     Look::unflipped(Picture::new(u16::try_from(index).unwrap()).unwrap())
 }
 
-fn english_cells(rows: &[EnglishCellRow]) -> (Vec<WarningEnglishCell>, Vec<&str>) {
-    if rows.is_empty() {
-        return (
-            (0..58)
-                .map(|x| WarningEnglishCell {
-                    cell: Pair { x, y: 0 },
-                    glyph: None,
-                })
-                .collect(),
-            Vec::new(),
-        );
-    }
-    let mut names = Vec::new();
+const REFERENCE_REST: WarningTerminalRest = WarningTerminalRest::new(2).unwrap();
+const REFERENCE_SUBTITLE_DELAY: Frames = Frames::of::<32>();
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WarningReference {
+    pub text: Vec<EnglishCellRow>,
+}
+
+struct CompactLettering<'a> {
+    english: WarningEnglishProgram,
+    glyph_names: Vec<&'a str>,
+    silent_after: Vec<bool>,
+}
+
+fn english_cells(rows: &[EnglishCellRow]) -> CompactLettering<'_> {
+    let mut glyph_names = Vec::new();
+    let mut silent_after = vec![true];
     let cells = rows
         .iter()
-        .map(|row| match row {
-            EnglishCellRow::Blank(x, y) => WarningEnglishCell {
-                cell: Pair { x: *x, y: *y },
-                glyph: None,
-            },
-            EnglishCellRow::Letter(x, y, name) => {
-                let glyph = look(names.len());
-                names.push(name.as_str());
-                WarningEnglishCell {
-                    cell: Pair { x: *x, y: *y },
-                    glyph: Some(glyph),
+        .enumerate()
+        .map(|(index, row)| {
+            let shows = match row {
+                EnglishCellRow::Blank(x, y) => WarningEnglishCell::Blank(Pair { x: *x, y: *y }),
+                EnglishCellRow::Letter(x, y, name) => {
+                    let glyph = look(glyph_names.len());
+                    let stroke = alternating_stroke(glyph_names.len());
+                    glyph_names.push(name.as_str());
+                    WarningEnglishCell::Letter {
+                        glyph: PositionedGlyph {
+                            cell: Pair { x: *x, y: *y },
+                            glyph,
+                        },
+                        stroke,
+                    }
                 }
-            }
+            };
+            silent_after.push(alternating_stroke(glyph_names.len()).is_none());
+            let hold = if index == 0 {
+                Frames::ONE
+            } else {
+                Frames::of::<3>()
+            };
+            clip::show(shows, hold)
         })
+        .chain([Step::End])
         .collect();
-    (cells, names)
+    let english = WarningEnglishProgram {
+        cells: Program(cells),
+        terminal_rest: REFERENCE_REST,
+    };
+    assert!(english.is_admissible());
+    CompactLettering {
+        english,
+        glyph_names,
+        silent_after,
+    }
+}
+
+const fn alternating_stroke(printed: usize) -> Option<WarningStroke> {
+    if printed.is_multiple_of(2) {
+        return None;
+    }
+    Some(WarningStroke)
 }
 
 fn art_run(names: &[String]) -> Vec<WarningArtUpdate<'_, &str>> {
@@ -303,7 +360,7 @@ fn record_colours(
 
 fn record_words(
     effects: &WarningEffects<'_, &str>,
-    content: &WarningContent<'_, &str>,
+    words: (&[PositionedGlyph], &[PositionedGlyph]),
     glyph_names: &[&str],
     row: &mut WarningEffectsRow,
 ) {
@@ -313,12 +370,12 @@ fn record_words(
         match write.palette {
             WarningPalette::HeadingText => {
                 assert_eq!(write.palette.number(), 6);
-                assert_eq!(write.cells, content.heading);
+                assert_eq!(write.cells, words.0);
                 assert!(row.heading.replace(true).is_none());
             }
             WarningPalette::Japanese => {
                 assert_eq!(write.palette.number(), 7);
-                assert_eq!(write.cells, content.subtitle);
+                assert_eq!(write.cells, words.1);
                 assert!(row.subtitle.replace(true).is_none());
             }
             WarningPalette::English => {
@@ -337,10 +394,11 @@ fn effects_row(
     effects: &WarningEffects<'_, &str>,
     content: &WarningContent<'_, &str>,
     glyph_names: &[&str],
+    subtitle: &[PositionedGlyph],
 ) -> WarningEffectsRow {
     let mut row = WarningEffectsRow::default();
     record_colours(effects, content, &mut row);
-    record_words(effects, content, glyph_names, &mut row);
+    record_words(effects, (content.heading, subtitle), glyph_names, &mut row);
     if !effects.picture.art.is_empty() {
         row.art = Some(
             effects
@@ -386,7 +444,7 @@ pub fn run(
     before: &WarningRow,
     inputs: WarningInputs,
     art: Option<&[Vec<String>]>,
-    text: Option<&[EnglishCellRow]>,
+    text: &[EnglishCellRow],
 ) -> (WarningRow, WarningEffectsRow) {
     let fallback = [Vec::from(["SpriteA".to_owned()])];
     let art: Vec<_> = art
@@ -395,7 +453,7 @@ pub fn run(
         .map(|batch| art_run(batch))
         .collect();
     let schedule: Vec<_> = art.iter().map(Vec::as_slice).collect();
-    let (english, names) = english_cells(text.unwrap_or(&[]));
+    let lettering = english_cells(text);
     let heading = [PositionedGlyph {
         cell: Pair { x: 11, y: 6 },
         glyph: look(0),
@@ -410,19 +468,23 @@ pub fn run(
             })
         })
         .collect();
+    let subtitle_program = WarningSubtitle::new(REFERENCE_SUBTITLE_DELAY, subtitle.clone());
     let content = WarningContent {
         schedule: &schedule,
         heading: &heading,
-        subtitle: &subtitle,
-        english: &english,
+        subtitle: Some(&subtitle_program),
+        english: &lettering.english,
         glow_palettes: &glow_palettes(),
     };
-    let state = before.build(&content);
+    let state = before.build(&content, &lettering);
     let saved = toml::to_string(&state).unwrap();
     let mut restored = toml::from_str::<WarningState>(&saved).unwrap();
     assert_eq!(restored, state);
     let effects = actors::warning::step_warning(&mut restored, inputs, &content);
-    (restored.into(), effects_row(&effects, &content, &names))
+    (
+        WarningRow::record(restored, &lettering),
+        effects_row(&effects, &content, &lettering.glyph_names, &subtitle),
+    )
 }
 
 pub fn escape_activation_survives_restore() {
@@ -435,15 +497,13 @@ pub fn escape_activation_survives_restore() {
         cell: Pair { x: 11, y: 6 },
         glyph: look(0),
     }];
-    let english = [WarningEnglishCell {
-        cell: Pair { x: 5, y: 8 },
-        glyph: Some(look(1)),
-    }];
+    let rows = [EnglishCellRow::Letter(5, 8, "A".to_owned())];
+    let english = english_cells(&rows);
     let content = WarningContent {
         schedule: &[&art],
         heading: &heading,
-        subtitle: &[],
-        english: &english,
+        subtitle: None,
+        english: &english.english,
         glow_palettes: &glow_palettes(),
     };
     let mut inputs = WarningInputs {

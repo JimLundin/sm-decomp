@@ -1,0 +1,104 @@
+use serde::{Deserialize, Serialize};
+use types::program::clip::{self, Clip};
+use types::program::{Cursor, Frames, Program, Ran, Step};
+use types::{Look, Pair, bounded_quantity};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PositionedGlyph {
+    pub cell: Pair<u16>,
+    pub glyph: Look,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WarningStroke;
+
+impl WarningStroke {
+    pub const EFFECTS_CHANNEL: u8 = 2;
+    pub const QUEUE_LIMIT: u8 = 3;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WarningEnglishCell {
+    Blank(Pair<u16>),
+    Letter {
+        glyph: PositionedGlyph,
+        stroke: Option<WarningStroke>,
+    },
+}
+
+const FOREGROUND_PLANE_SIDE: u16 = 32;
+const MAX_TERMINAL_REST: u16 = 65_534;
+
+bounded_quantity! {
+    pub struct WarningTerminalRest(Bounded<u16, 0, MAX_TERMINAL_REST>) as u16;
+}
+
+impl WarningTerminalRest {
+    pub(super) const fn spend(self) -> Option<Self> {
+        Self::admitted(self.0.predecessor())
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct WarningEnglishProgram {
+    pub cells: Program<Clip<WarningEnglishCell>>,
+    pub terminal_rest: WarningTerminalRest,
+}
+
+impl WarningEnglishProgram {
+    #[must_use]
+    pub fn is_admissible(&self) -> bool {
+        let Some((Step::End, shows @ [_, ..])) = self.cells.0.split_last() else {
+            return false;
+        };
+        shows.iter().all(Self::show_fits_plane)
+    }
+
+    const fn show_fits_plane(step: &Step<Clip<WarningEnglishCell>>) -> bool {
+        let Step::Show { shows: cell, .. } = step else {
+            return false;
+        };
+        let position = match cell {
+            WarningEnglishCell::Blank(position) => position,
+            WarningEnglishCell::Letter { glyph, .. } => &glyph.cell,
+        };
+        position.x < FOREGROUND_PLANE_SIDE && position.y < FOREGROUND_PLANE_SIDE
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct WarningSubtitle {
+    delay: Frames,
+    rows: Program<Clip<Vec<PositionedGlyph>>>,
+}
+
+impl WarningSubtitle {
+    #[must_use]
+    pub fn new(delay: Frames, cells: Vec<PositionedGlyph>) -> Self {
+        Self {
+            delay,
+            rows: Program(vec![clip::show(cells, Frames::ONE)]),
+        }
+    }
+
+    #[must_use]
+    pub const fn start(&self) -> Cursor {
+        Cursor {
+            hold: self.delay,
+            ..clip::START
+        }
+    }
+
+    pub(super) fn admits(&self, cursor: Cursor) -> bool {
+        let armed = self.start();
+        cursor.hold <= armed.hold
+            && Cursor {
+                hold: armed.hold,
+                ..cursor
+            } == armed
+    }
+
+    pub(super) fn run(&self, cursor: Cursor) -> Ran<'_, Clip<Vec<PositionedGlyph>>> {
+        clip::run(cursor, &self.rows)
+    }
+}

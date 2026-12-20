@@ -1,7 +1,11 @@
 use render::Colour;
-use types::{Look, Pair};
+use types::program::clip;
 
-use crate::warning::state::WARNING_GLOW_LOOKS;
+use crate::warning::state::{
+    WARNING_GLOW_LOOKS, WarningArtProgress, WarningPhase, WarningTypingProgress,
+};
+pub use crate::warning::text::PositionedGlyph;
+use crate::warning::text::{WarningEnglishProgram, WarningSubtitle};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WarningSheet {
@@ -16,24 +20,37 @@ pub struct WarningArtUpdate<'a, T> {
     pub tiles: &'a [T],
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PositionedGlyph {
-    pub cell: Pair<u16>,
-    pub glyph: Look,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct WarningEnglishCell {
-    pub cell: Pair<u16>,
-    pub glyph: Option<Look>,
-}
-
 pub struct WarningContent<'a, T> {
     pub schedule: &'a [&'a [WarningArtUpdate<'a, T>]],
     pub heading: &'a [PositionedGlyph],
-    pub subtitle: &'a [PositionedGlyph],
-    pub english: &'a [WarningEnglishCell],
+    pub subtitle: Option<&'a WarningSubtitle>,
+    pub english: &'a WarningEnglishProgram,
     pub glow_palettes: &'a [[Colour; 3]; WARNING_GLOW_LOOKS],
+}
+
+impl<T> WarningContent<'_, T> {
+    #[must_use]
+    pub fn accepts_phase(&self, phase: WarningPhase) -> bool {
+        match phase {
+            WarningPhase::SettingArt(progress) => {
+                WarningArtProgress::new(progress.get(), self.schedule.len()).is_some()
+            }
+            WarningPhase::SubtitleWait { subtitle, english } => {
+                self.subtitle.iter().any(|program| program.admits(subtitle))
+                    && clip::admits(english, &self.english.cells)
+            }
+            WarningPhase::Typing(WarningTypingProgress::Running(english)) => {
+                clip::admits(english, &self.english.cells)
+            }
+            WarningPhase::Typing(WarningTypingProgress::EarlyEnd(rest)) => {
+                self.subtitle.is_some() && rest <= self.english.terminal_rest
+            }
+            WarningPhase::WarningReady
+            | WarningPhase::Heading(_)
+            | WarningPhase::EscapeReady
+            | WarningPhase::Escape => true,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

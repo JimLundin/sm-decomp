@@ -1,6 +1,7 @@
 mod brain;
 mod bursts;
 mod contacts;
+mod content;
 mod encounter;
 mod palette;
 mod pictures;
@@ -10,9 +11,9 @@ mod rules;
 mod state;
 
 pub use brain::FightCue;
-pub use bursts::BurstSize;
 pub use contacts::{EncounterTurn, ReturnDissolve, RoomPlay, ShotCandidate, ShotId, ShotKind};
-pub use encounter::{Effects, admit_start, beat};
+pub use content::{BurstSize, EncounterContent, RingLook, RingMotion};
+pub use encounter::{Effects, admit_start, admits, beat};
 pub use palette::{FlashContents, FlashRow, ImagePalette};
 pub use pictures::{Art, FightDrawing, pictures};
 pub use rings::RingKnockback;
