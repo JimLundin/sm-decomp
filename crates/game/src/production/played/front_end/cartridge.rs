@@ -13,7 +13,6 @@ use save_files::{
 use scenes::cut::CutEnd;
 use scenes::file_select::FileSelectStage;
 use scenes::file_select::MenuPhase;
-use shared_random::RandomSequence;
 use types::file_select::Slot;
 use types::{ControllerButton, Set};
 
@@ -200,7 +199,6 @@ pub trait Platform {
     fn intro_timing(&self) -> flow::modes::IntroCutTiming<'_>;
     fn sounds_waiting(&self) -> player::appearance::SoundsWaiting;
     fn hurt(&self) -> Option<player::appearance::PulseObservations>;
-    fn settled_random(&self) -> RandomSequence;
 }
 
 struct LiveAnswers<'a, P: ?Sized> {
@@ -231,9 +229,6 @@ impl<P: Platform + ?Sized> Answers for LiveAnswers<'_, P> {
     }
     fn hurt(&self) -> Option<PulseObservations> {
         self.platform.hurt()
-    }
-    fn settled_random(&self) -> RandomSequence {
-        self.platform.settled_random()
     }
 
     fn file(&self) -> Option<FileStart> {

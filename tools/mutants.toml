@@ -685,6 +685,24 @@ after = "music: sound::MusicReply { waiting: sound::MusicWaiting::Ready, ..music
 case = "chain-any-0005-E06B/0-320"
 
 [[fault]]
+name = "played-power-on-random-wrong-reset"
+rule = "shared-random/PowerOnRandomReset"
+responsibility = "played"
+file = "crates/game/src/frame/front_end.rs"
+before = "let sequence = shared_random::power_on_random_reset();"
+after = "let sequence = shared_random::RandomSequence { number: shared_random::RandomNumber(98) };"
+case = "any-power-on/0-567"
+
+[[fault]]
+name = "played-power-on-random-extra-draw"
+rule = "shared-random/PowerOnRandomReset"
+responsibility = "played"
+file = "crates/game/src/frame/front_end.rs"
+before = "let sequence = shared_random::power_on_random_reset();"
+after = "let mut sequence = shared_random::power_on_random_reset(); let _ = shared_random::advance_random(&mut sequence);"
+case = "any-power-on/0-567"
+
+[[fault]]
 name = "played-power-on-upload-end-early"
 rule = "screens-boot/SoundLoads"
 responsibility = "played"

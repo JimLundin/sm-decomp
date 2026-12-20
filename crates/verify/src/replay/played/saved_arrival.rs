@@ -8,7 +8,7 @@ use game::production::{
 };
 use game::state::video::Video;
 use game::{ModeState, State, VideoState};
-use scenes::boot::{DriverUpload, PowerOnStage, PowerOnState};
+use scenes::boot::{DriverUpload, SOUND_LOADING};
 use scenes::file_select::{FileSelectStage, MenuPhase};
 use scenes::options::{OptionsItem, OptionsStage};
 use std::sync::Arc;
@@ -25,11 +25,6 @@ impl front_end::Platform for Platform {
     }
     fn hurt(&self) -> Option<player::appearance::PulseObservations> {
         None
-    }
-    fn settled_random(&self) -> shared_random::RandomSequence {
-        shared_random::RandomSequence {
-            number: shared_random::RandomNumber(0x102),
-        }
     }
 }
 
@@ -114,7 +109,7 @@ fn options_button(stage: OptionsStage, language: &mut LanguageChoice) -> Option<
 fn opening(production: &mut Production, mut language: LanguageChoice, room: FirstCut<'_>) {
     for cut in 1..=5_000 {
         let (button, upload) = match front(production) {
-            front_end::State::PowerOn(boot) if boot.model.stage == PowerOnStage::SoundLoading => {
+            front_end::State::PowerOn(boot) if boot.position == SOUND_LOADING => {
                 (None, DriverUpload::Ended)
             }
             front_end::State::PowerOn(_) => (None, DriverUpload::Continuing),
@@ -348,9 +343,7 @@ fn boot(
     video.memory.vram[0x7fff] = 0xbeef;
     let world = State {
         mode: Some(ModeState::FrontEnd(Box::new(front_end::Continuation {
-            state: front_end::State::PowerOn(front_end::Boot {
-                model: PowerOnState::AT_POWER_ON,
-            }),
+            state: front_end::State::AT_POWER_ON,
         }))),
         video: Some(VideoState::Platform(Box::new(video))),
         cartridge: Some(Box::new(front_end::Cartridge::power_on(

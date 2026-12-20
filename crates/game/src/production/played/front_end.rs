@@ -27,19 +27,13 @@ use scenes::intro::IntroContent;
 use scenes::options::OptionsState;
 use scenes::options::WayOut;
 use scenes::title::TitleState;
-use shared_random::RandomSequence;
 use types::options::FileBegins;
 use types::{ControllerButton, Set};
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum State {
-    PowerOn(Boot),
+    PowerOn(PowerOnState),
     Screens(Screens),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct Boot {
-    pub model: PowerOnState,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -131,7 +125,6 @@ pub trait Answers: SaveMemory {
     fn pending_buttons(&self) -> Set<ControllerButton>;
     fn sounds_waiting(&self) -> player::appearance::SoundsWaiting;
     fn hurt(&self) -> Option<player::appearance::PulseObservations>;
-    fn settled_random(&self) -> RandomSequence;
     fn file(&self) -> Option<FileStart>;
 }
 
@@ -182,9 +175,7 @@ pub enum Fault {
 }
 
 impl State {
-    pub const AT_POWER_ON: Self = Self::PowerOn(Boot {
-        model: PowerOnState::AT_POWER_ON,
-    });
+    pub const AT_POWER_ON: Self = Self::PowerOn(PowerOnState::AT_POWER_ON);
 
     pub fn step(
         &mut self,
@@ -214,9 +205,9 @@ pub(in crate::production) struct ScreenOutput {
 }
 
 impl Screens {
-    const fn settled(boot: Boot) -> Self {
+    const fn settled(screen: render::light::ScreenLight) -> Self {
         Self {
-            screen: Screen::Title(TitleState::begun(boot.model.screen)),
+            screen: Screen::Title(TitleState::begun(screen)),
             opening: OpeningMusicState::POWER_ON,
             enemy_staging: super::room_video::EnemyStaging::Cleared,
         }

@@ -3,10 +3,10 @@ use super::{
     Sound, State,
 };
 use render::light::{Level, ScreenLight};
-use scenes::boot::{DriverUpload, FinishedFrames, PowerOnStage};
+use scenes::boot::{BEFORE_LOGO, DriverUpload, FinishedFrames, SETTLING, SOUND_LOADING};
 use scenes::intro::IntroContent;
 use scenes::title::TitleStage;
-use shared_random::{RandomNumber, RandomSequence};
+use shared_random::{RandomNumber, power_on_random_reset};
 use types::file_select::Slot;
 use types::options::{FileBegins, Settings, SpecialSetting};
 use types::{ControllerButton, Set};
@@ -37,9 +37,6 @@ impl Answers for Begins {
     }
     fn hurt(&self) -> Option<player::appearance::PulseObservations> {
         NewGame.hurt()
-    }
-    fn settled_random(&self) -> RandomSequence {
-        NewGame.settled_random()
     }
 
     fn file(&self) -> Option<FileStart> {
@@ -109,11 +106,6 @@ impl Answers for NewGame {
             ),
         })
     }
-    fn settled_random(&self) -> RandomSequence {
-        RandomSequence {
-            number: RandomNumber(0x61),
-        }
-    }
 
     fn file(&self) -> Option<FileStart> {
         Some(file_start(FileBegins::Intro, selected_run()))
@@ -160,7 +152,7 @@ fn content() -> Content {
 }
 
 fn fixture_clock() -> FrameClock {
-    FrameClock::opening(5, NewGame.settled_random())
+    FrameClock::opening(5, power_on_random_reset())
 }
 
 fn step(
@@ -180,7 +172,7 @@ fn step(
 
 fn power_on(state: &State) -> scenes::boot::PowerOnState {
     match *state {
-        State::PowerOn(boot) => boot.model,
+        State::PowerOn(boot) => boot,
         State::Screens(_) => panic!("the title has begun"),
     }
 }
@@ -197,12 +189,12 @@ fn the_boot_runs_from_power_on_until_the_title_begins() {
         )
         .unwrap();
     }
-    assert_eq!(power_on(&state).stage, PowerOnStage::BeforeLogo);
+    assert_eq!(power_on(&state).position, BEFORE_LOGO);
     step(&mut state, &mut clock, finished()).unwrap();
     let lit = power_on(&state);
     assert_eq!(lit.screen, ScreenLight::Lit(Level::new(1).unwrap()));
     assert_eq!(lit.frames, FinishedFrames(1));
-    while power_on(&state).stage != PowerOnStage::SoundLoading {
+    while power_on(&state).position != SOUND_LOADING {
         step(&mut state, &mut clock, finished()).unwrap();
     }
     step(
@@ -218,7 +210,7 @@ fn the_boot_runs_from_power_on_until_the_title_begins() {
         upload: DriverUpload::Ended,
     };
     step(&mut state, &mut clock, ended).unwrap();
-    assert_eq!(power_on(&state).stage, PowerOnStage::Settling);
+    assert_eq!(power_on(&state).position, SETTLING);
     assert_eq!(power_on(&state).frames, FinishedFrames::ZERO);
     step(&mut state, &mut clock, finished()).unwrap();
     let State::Screens(screens) = state.clone() else {
@@ -229,7 +221,7 @@ fn the_boot_runs_from_power_on_until_the_title_begins() {
         Screen::Title(title) if title.stage == TitleStage::Loading
     ));
     assert_eq!(clock.unwrap().finished_frames, 1);
-    assert_ne!(clock.unwrap().random.number, RandomNumber(0x61));
+    assert_eq!(clock.unwrap().random.number, RandomNumber(758));
     let two = step(
         &mut state,
         &mut clock,
@@ -539,7 +531,7 @@ fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
     assert_eq!(file_select.menu.screen, ScreenLight::Blank(Level::BLACK));
     assert_eq!(file_select.frame, FrameOfWork::Ends);
     assert_eq!(clock.unwrap().finished_frames, 7);
-    let mut once = NewGame.settled_random();
+    let mut once = power_on_random_reset();
     shared_random::advance_random(&mut once);
     assert_eq!(
         clock.unwrap().random,
@@ -597,7 +589,7 @@ fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
     assert_eq!(file_select.menu.stage, choosing(MenuItem::Clear));
     assert_eq!(file_select.frame, FrameOfWork::Ends);
     assert_eq!(clock.unwrap().finished_frames, 7);
-    let mut twice = NewGame.settled_random();
+    let mut twice = power_on_random_reset();
     shared_random::advance_random(&mut twice);
     shared_random::advance_random(&mut twice);
     assert_eq!(
@@ -749,9 +741,6 @@ impl super::Platform for NewGame {
     }
     fn hurt(&self) -> Option<player::appearance::PulseObservations> {
         Answers::hurt(self)
-    }
-    fn settled_random(&self) -> RandomSequence {
-        Answers::settled_random(self)
     }
 }
 
@@ -974,23 +963,75 @@ fn options_cannot_release_a_wrong_or_unblanked_arrival() {
     }
 }
 
-#[test]
-fn a_pending_checkpoint_requires_the_ceres_route_and_blank_level_zero() {
-    use super::{CheckpointContent, Continuation};
-    use crate::exact::save_files::Format;
-    use crate::production::{AdmissionFault, Production};
-    use ::save_files::{BatteryImage, Destination};
-
-    let format = Format::test_format();
-    let opening = Production::power_on(
-        &BatteryImage::zeroed(),
-        std::sync::Arc::new(CheckpointContent {
-            format,
+fn power_on_production() -> crate::production::Production {
+    crate::production::Production::power_on(
+        &::save_files::BatteryImage::zeroed(),
+        std::sync::Arc::new(super::CheckpointContent {
+            format: crate::exact::save_files::Format::test_format(),
             scenes: content(),
         }),
         Rules::REFERENCE,
     )
-    .unwrap();
+    .unwrap()
+}
+
+#[test]
+fn boot_checkpoints_require_a_reachable_timeline_position() {
+    use crate::production::AdmissionFault;
+    use scenes::boot::{LogoHoldFrames, PowerOnState};
+    use types::program::{At, Cursor, Frames, StepIndex};
+
+    let opening = power_on_production();
+    let restore = |position| {
+        let state = State::PowerOn(PowerOnState {
+            position,
+            ..PowerOnState::AT_POWER_ON
+        });
+        let mut world = opening.world().clone();
+        world.mode = Some(crate::ModeState::FrontEnd(Box::new(super::Continuation {
+            state,
+        })));
+        let mut saved = opening.save().unwrap();
+        saved.state = crate::exact::checkpoint::save_world(&world).unwrap();
+        opening
+            .restore_from(&saved)
+            .map(|restored| restored.front_end().cloned())
+    };
+    let holding = Rules::REFERENCE
+        .power_on
+        .logo_hold_at(LogoHoldFrames(119))
+        .unwrap();
+    assert!(
+        matches!(restore(holding), Ok(Some(State::PowerOn(state))) if state.position == holding)
+    );
+    for position in [
+        Cursor {
+            at: At::Before(StepIndex(usize::MAX)),
+            ..BEFORE_LOGO
+        },
+        Cursor {
+            hold: Frames::of::<2>(),
+            ..SOUND_LOADING
+        },
+        Cursor {
+            hold: Frames::of::<122>(),
+            ..holding
+        },
+    ] {
+        assert_eq!(
+            restore(position),
+            Err(AdmissionFault::FrontEnd(Fault::CheckpointContent))
+        );
+    }
+}
+
+#[test]
+fn a_pending_checkpoint_requires_the_ceres_route_and_blank_level_zero() {
+    use super::Continuation;
+    use crate::production::AdmissionFault;
+    use ::save_files::Destination;
+
+    let opening = power_on_production();
     let mut world = opening.world().clone();
     let cartridge = world.cartridge.as_mut().unwrap();
     cartridge.state.active = Some(Slot::First);
