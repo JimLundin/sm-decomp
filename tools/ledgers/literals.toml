@@ -48,7 +48,7 @@
 "fn append" = { "256" = 1 }
 
 ["crates/game/src/production/played/warning.rs"]
-"fn run" = { "16" = 2, "4" = 1 }
+"fn run" = { "4" = 1 }
 
 ["crates/game/src/production/played/warning_drawing.rs"]
 "const ENGLISH" = { "81" = 1, "84" = 1 }
