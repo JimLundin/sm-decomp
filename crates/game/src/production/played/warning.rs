@@ -158,7 +158,7 @@ pub(super) fn run(
     };
     let foreground = WarningForeground {
         palette_zero: colours(0).ok_or_else(bad)?,
-        palette_one: colours(16).ok_or_else(bad)?,
+        palette_one: colours(render::ROW_COLOURS).ok_or_else(bad)?,
     };
     let inputs = WarningInputs {
         mode,
@@ -184,7 +184,7 @@ fn publish(
         .iter()
         .map(|write| {
             let position = usize::from(write.palette.number())
-                .saturating_mul(16)
+                .saturating_mul(render::ROW_COLOURS)
                 .saturating_add(usize::from(write.slot));
             (position, write.colour)
         })
