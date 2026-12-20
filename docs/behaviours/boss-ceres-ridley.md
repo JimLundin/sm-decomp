@@ -104,7 +104,8 @@ The station's actor work still owns turns and replacement.
 **The elevator pad's picture.** The elevator pad is owned by `actors::shaft::pad`.
 Its supplied picture rows use [`types::program::clip::Clip`](world-blocks.md#thescriptsrun).
 The [arrival](screens-arrival.md) places the pad and floor cover. The arrival's
-fade-in and later room work supply the existing projectile opportunities. `PadAndCoverStep` reports the
+fade-in and later room work supply the existing projectile opportunities. `PadAndCoverStep`
+reports the
 `types::Fixed` height and the `PadFigure` at its resulting position. Pad presence
 gives `play::PadHold` for the player's next opportunity. The picture program
 replaces the local look toggle in `actors::shaft::pad`. The same actor keeps
@@ -124,7 +125,8 @@ through [ShaftWall](#shaftwall) and the door's other rows.
 whether Ridley is beaten (progress, P1). Ridley reads whether a door's passage is under way
 (world-doors) and the random number. It hands the HUD (interface-hud) that a boss is
 encountered, Ridley in Ceres, as he is placed; the rule that turns the mini-map off for it,
-`BossBlanksTheMap`, is the HUD's own. It gives audio (U1) the music's stop, the boss turn the baby's cry,
+`BossBlanksTheMap`, is the HUD's own. It gives audio (U1) the music's stop, the boss turn the
+baby's cry,
 the screen's shaking (R3) the stop of any shake and progress (P1) the stage. Ridley's fight,
 his drawing once he wakes and the getaway that places the walls are later pieces (§5).
 
@@ -324,7 +326,8 @@ The station gives `actors::population::inputs::Inputs` for each turn.
 - A show begins → start with its supplied hold and apply its override when supplied.
   `Starting`, `Closed` and `Open` use the poll override from `Polling`. `Opening(n)`
   and `Closing(n)` use the shared slide override from `Opening` and `Closing`.
-  `Slamming(n)` uses the slam override from `SlamShut`. All other authored shows use their own fixed holds. A show with a
+  `Slamming(n)` uses the slam override from `SlamShut`. All other authored shows use their own
+  fixed holds. A show with a
   different hold role for its phase → refuse the content, even if its supplied length
   matches the reference length. A saved remaining hold follows `DoorProgramRestores`
   [DP-hold-role-admission, DP-ordinary-carry, DP-ridley-carry, DP-side-wall-long-hold,
@@ -361,7 +364,8 @@ The station gives `actors::population::inputs::Inputs` for each turn.
   reach. Authored placement and release follow `RidleyRoomStart` and `LockedIn`
   [DP-ridley-starting-restore].
 - A cursor on an instant signal, choice or jump, at a before-position other than its designated
-  entry, outside the program, or on a position assigned to another variant → reject it. A cursor carrying a repeat count also fails. A hold
+  entry, outside the program, or on a position assigned to another variant → reject it. A cursor
+  carrying a repeat count also fails. A hold
   outside the positive word range fails before a cursor can be constructed [DP-invalid-restore].
 - checked: constructed (the placed, held, released, legacy and rejected restores).
 
@@ -480,7 +484,8 @@ The station gives `actors::population::inputs::Inputs` for each turn.
   or starting let her through.
 - params: the species' `types::Radius` in whole pixels, 8 across and 32 down for the reference door.
 - switch: Fixed.
-- Phase `Closed`, `Opening(n)`, `Closing(n)`, `Placed` or `Wall` → solid for the reference presentation [D-closed-far-stays, D-opening-step, D-closing-step,
+- Phase `Closed`, `Opening(n)`, `Closing(n)`, `Placed` or `Wall` → solid for the reference
+  presentation [D-closed-far-stays, D-opening-step, D-closing-step,
   D-start-first-run, D-shaft-wall]
 - Phase `Slamming(n)`, `Slammed` or `Locked` → solid [R-slam-start, R-slam-last, R-locked]
 - A solid presentation of an ordinary, shaft or Ridley door → give movement a
@@ -838,7 +843,8 @@ the last two.
   E-cover-adjusted, E-below-floor, E-floor-adjusted-above, AP-release, AP-cover-during-wait]
 - A run of the cover with any other height → the cover stays where it is [E-carry,
   E-wait-last, E-cover-stays]
-- On the ordinary descent the cover goes on the frame she reaches the floor, one frame before the pad (§4).
+- On the ordinary descent the cover goes on the frame she reaches the floor, one frame before the
+  pad (§4).
 - checked: oracle (every run of the cover in the cached rows); constructed.
 
 ## 9. The beacon and the platform
@@ -918,9 +924,11 @@ positions in hex, as part 1 does.
 - summary: the door of Ridley's room, placed as the room starts, stands open behind her a moment.
 - params: the authored pause, 2 frames in the reference program.
 - switch: Fixed.
-- `Placed` steps, a `RidleyDoor` → `Lingering` with its authored hold, whatever the stage, whether Ridley is
+- `Placed` steps, a `RidleyDoor` → `Lingering` with its authored hold, whatever the stage, whether
+  Ridley is
   beaten and wherever she is [R-first-run, R-first-run-escape, DP-authored-show]
-- So the door she has come through is hidden and lets her by for its first two runs in the reference program.
+- So the door she has come through is hidden and lets her by for its first two runs in the
+  reference program.
 - checked: oracle (recorded case N2, the room start in the cached rows); constructed.
 
 ### SlamShut
@@ -1069,7 +1077,8 @@ can restore the state as `BabyProgramRestores` says.
   picture's hop (§15) [K-first-run, K-held-elsewhere, L-hop-first, L-hop-second, BP-placement].
 - A skipped turn → the held position and show stay as they were, with no cry or colour
   selection. A passage can still offer an ordinary baby turn as in `K-first-run`. A pause
-  supplies no turn. The last coast still offers a baby turn. The getaway picture that follows it stops
+  supplies no turn. The last coast still offers a baby turn. The getaway picture that follows it
+  stops
   the ordinary baby turns [K-first-run, BP-placement, BP-opportunity, BP-cry-arrival].
 - checked: oracle (the entry and the two fight routes with interrupted turns, hops and
   the handoff to the getaway); constructed.
@@ -1281,7 +1290,8 @@ hold counts eligible picture runs. A caller can restore both as specified by
 - Admit the roar as a straight sequence beginning with a quiet positive-held show.
   The one roar cue enters the timed `Opening` show, the first voiced show.
   Earlier timed shows are quiet. All timed shows from the cue onward are voiced.
-  The program ends with one quiet settled show. Refuse a different voice progression, a missing or repeated cue, a hop or
+  The program ends with one quiet settled show. Refuse a different voice progression, a missing or
+  repeated cue, a hop or
   a lift. Holds and looks come from the authored shows. The settled show keeps its look
   through the remainder of the phase wait [F-roar-opens, F-roar-wide, F-roar-shuts,
   F-roar-rests, F-roar-held, FP-roar-program, FP-program-admission, FP-roar-presence-admission].
@@ -1314,7 +1324,8 @@ hold counts eligible picture runs. A caller can restore both as specified by
   settled presentation, with no remaining picture hold. Its figure still comes from the
   terminal show [FP-roar-program, FP-takeoff-program, FP-takeoff-settled].
 - A checkpoint in `Roaring` admits the roar picture, active or settled. Carry the boss phase
-  wait independently of the eligible show's remaining hold. A zero wait is admitted from any roar show. It hands off before the roar advances.
+  wait independently of the eligible show's remaining hold. A zero wait is admitted from any roar
+  show. It hands off before the roar advances.
   No run offered → keep both waits, the held figure and any settled state, and give no cue or
   movement event [F-roar-flies-early, FP-roar-program, FP-roar-deadline, FP-roar-live-exit].
 - A checkpoint in `TakingOff` admits a held timed takeoff show whose continuation
@@ -1457,7 +1468,8 @@ movement's reaction in the same frame starts the push.
 
 ## 15. Part 4c-1a, his take-off and flight
 
-His roar over, Ridley takes off. He crouches and hops twice, then springs into the air and rises fast, slows, and hovers near the top right of the room, drifting to a
+His roar over, Ridley takes off. He crouches and hops twice, then springs into the air and rises
+fast, slows, and hovers near the top right of the room, drifting to a
 point of his own above her, until she is down to her last energy and he gives up (part 4c-2) or
 he turns to an attack (later parts). In the movie he rises for 20 frames, slows for 16 and
 hovers for 79 before he gives up.
@@ -1502,7 +1514,8 @@ with its hops and the lift-off (`TakesOff`). So a hop shows in the baby's place 
 ### 15.2 What he remembers: state a caller can hold
 
 §14.2's, and his speed, his position's fractions, the takeoff picture and his
-hover's runs. [RidleyPictureRestores](#ridleypicturerestores) states the picture's admission. The bound he met is the run's alone. Any speed from −32,768 to 32,767
+hover's runs. [RidleyPictureRestores](#ridleypicturerestores) states the picture's admission. The
+bound he met is the run's alone. Any speed from −32,768 to 32,767
 is allowed in every phase (`PulledToHisPoint` states its cap for each). A caller can build him in
 any state this part allows and read it back.
 
@@ -1848,7 +1861,8 @@ step on the following run.
 As she runs through the third and second rooms on her way out, steam vents in the station's
 floors, walls and ceilings blow puffs. From the room's start each vent waits a moment, each its
 own, then blows a puff that grows out of it and thins away over 21 vent turns, rests unseen
-for 64 vent turns, and puffs again. Its turns count while the vent is in view. A puff that touches her
+for 64 vent turns, and puffs again. Its turns count while the vent is in view. A puff that touches
+her
 throws her back as a hit does: she recoils, pushed away from the vent, is protected for a while
 and flashes, but loses no energy. In the movie a puff touches her twice: once in room 3, once in room 2.
 
@@ -1865,7 +1879,8 @@ puts them (§20).
 
 **Running.** The vents take their turns once on each frame the enemies run, in the room's
 order among its actors (§22, `ActorsTakeTurns`). A cut may capture only part of a pass.
-A vent keeps its state on a cut that gives it no turn. An offered turn first tests the room-grid window (`VentInView`).
+A vent keeps its state on a cut that gives it no turn. An offered turn first tests the room-grid
+window (`VentInView`).
 A selected vent tests contact with its incoming state (`PuffTouches`), then advances its
 first wait or picture (`VentWaits`, `VentPuffs`, `VentRests`). The draw sender sees
 the resulting figure. A room load supplies fresh occupants through `ActorsLeave` and
@@ -2016,7 +2031,8 @@ hands that worth to samus-health with the hit.
 - params: the rest, `p` = 64 runs (rule `steam_rest`), with admitted values 1 to 255.
 - switch: **Parameter**, the rest (params).
 - The picture program's hidden rest begins → hold it for that turn's `steam_rest` as a
-  `types::program::Frames` hold [ST-puff-last, ST-rest-adjusted, ST-rest-adjusted-one, SP-rest-start].
+  `types::program::Frames` hold [ST-puff-last, ST-rest-adjusted, ST-rest-adjusted-one,
+  SP-rest-start].
 - A selected turn with the hidden hold above one spends one run of the carried hold.
   A selected turn with one remaining loops to the first visible show at its full authored
   hold. A restored rest keeps its saved count even when a future rest uses a different rule
@@ -2647,7 +2663,8 @@ transfers and when the prepared picture appears.
 ### OverlayPicture
 
 - kind: mechanic.
-- summary: the supplied show gives the overlay's figure from its first turn until the rumble hides it.
+- summary: the supplied show gives the overlay's figure from its first turn until the rumble hides
+  it.
 - params: one visible show, its positive hold and a return to that show.
   The reference uses the whole overlay figure held for one turn.
 - switch: Fixed.
