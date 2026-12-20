@@ -22,11 +22,13 @@ use hud::CountdownPicture;
 use player::appearance::BodyDraw;
 use types::{Pair, Parts, Position};
 
-fn vent_style(depth: SpriteActorDepth) -> VentDrawStyle {
+const fn vent_style(depth: SpriteActorDepth) -> VentDrawStyle {
+    const COMMON: SpriteColourRow =
+        SpriteColourRow::new(SpriteRow::COMMON.get()).expect("common sprite row");
     VentDrawStyle {
         depth,
         rank: SpriteRank::of::<0>(),
-        colour_row: SpriteColourRow::new(SpriteRow::COMMON.get()).expect("common sprite row"),
+        colour_row: COMMON,
         art_base: SpriteArtBase::ZERO,
         placing: render::budget::Placing::Wrapping,
         clip: SpriteClip::Sinks,

@@ -317,6 +317,14 @@ fn loader(rooms: &Rooms) -> rooms::loader::LoaderContent {
     crate::content::loader::loader_content(&roomless, flashbacks, |_| None).unwrap()
 }
 
+fn depths() -> data::assets::actors::DrawingDepths {
+    data::assets::actors::DrawingDepths {
+        overlay: render::sprite::SpriteActorDepth::new(2).unwrap(),
+        vent: render::sprite::SpriteActorDepth::new(5).unwrap(),
+        ridley: render::sprite::SpriteActorDepth::new(5).unwrap(),
+    }
+}
+
 fn vent_figures() -> actors::vent::figures::VentFigures {
     actors::vent::figures::VentFigures {
         placed: render::sprite::SpriteFigure::EMPTY,
@@ -357,11 +365,7 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
         shaft_track: None,
         graphics: None,
         wall_jump_dust_art: None,
-        depths: data::assets::actors::DrawingDepths {
-            overlay: render::sprite::SpriteActorDepth::new(2).unwrap(),
-            vent: render::sprite::SpriteActorDepth::new(5).unwrap(),
-            ridley: render::sprite::SpriteActorDepth::new(5).unwrap(),
-        },
+        depths: depths(),
         vent_figures: vent_figures(),
         shaft_burst_art: None,
         movement: MovementContent::new(

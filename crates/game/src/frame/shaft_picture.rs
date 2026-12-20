@@ -85,7 +85,7 @@ pub fn encode(
             ShaftSprite::Countdown(picture) => countdown(batch, picture, &content.clock_figures)?,
             ShaftSprite::Effect(figure) => effects.draw(batch, figure)?,
             ShaftSprite::Overlay(origin) => {
-                overlay(batch, art, origin, content.depths.overlay).map_err(Fault::Sprites)?
+                overlay(batch, art, origin, content.depths.overlay).map_err(Fault::Sprites)?;
             }
             ShaftSprite::Dust(dust) => {
                 dust::append(batch, dust, content.wall_jump_dust_art.as_ref())?;
