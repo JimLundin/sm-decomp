@@ -1,7 +1,8 @@
 # The before and after tables describe one scene step. Pose is [angle, zoom, x, y].
 # Angle and zoom use 256ths. Coordinates use signed pixels and exact binary fractions.
 # Sky is [large asteroid x, small asteroid x, alternating purple picture number].
-# Burst lists are in front-to-back order. Each row is [picture identity, animation
+# Burst lists are normally in front-to-back order. The held order vector supplies
+# a different stored order. Each row is [picture identity, animation
 # update number, x, y, displayed sample number]. Identity names group and occurrence.
 # A negative update number counts toward zero during the delay. Picture zero means hidden.
 # dark counts the finished frames left in the dark while Pending.
@@ -14,6 +15,8 @@
 # first in front, as [drawing, x, y, colours] with x and y in whole pixels. The fixture's
 # colours are Sky for the sky and Bursts for every track unless scene.colours names them.
 # A drawing is large, small, backdrop-1, backdrop-2 or a burst identity.
+# Output described_burst checks the selected drawing reference separately from
+# the carried burst's identity. Its rows also check the description's origin and colours.
 # Output effects lists the colour effect requests in order: ["stop"] stops every running
 # effect, ["start", effect] starts that effect. The effect is world-palette-effects'
 # ColourEffectRef: scene.light names the light's colour effect as world-palette-effects'
@@ -318,8 +321,73 @@ source = "constructed"
 entries = ["SceneBlacksOut", "SceneDrawOrder"]
 before = { "stage" = "Dimming", "fade" = 0, "level" = 1, "age" = 700, "sky" = [40.5, 60.25, 0], "bursts" = [["last-1", 7, 120.5, 100.25, 2]] }
 after = { "stage" = "Dimming", "fade" = 0, "level" = 1, "age" = 700, "sky" = [40.5, 60.25, 0], "bursts" = [["last-1", 7, 120.5, 100.25, 2]], "draws" = [["large", 40, 159, "Sky"], ["last-1", 120, 100, "Bursts"], ["small", 60, 96, "Sky"], ["backdrop-1", 112, 87, "Sky"]] }
-output = { "picture" = "none" }
+output = { "picture" = "none", "described" = [["large", 40, 159, "Sky"], ["last-1", 120, 100, "Bursts"], ["small", 60, 96, "Sky"], ["backdrop-1", 112, 87, "Sky"]], "described_burst" = [{ id = "last-1", drawing = "2", at = [120, 100], colours = "Bursts" }] }
 advance = false
+
+[[vector]]
+id = "C-burst-sample-after-advance"
+source = "constructed"
+entries = ["SceneDrawOrder", "StationBursts"]
+before = { stage = "Dimming", fade = 1, level = 2, age = 700, sky = [40.5, 60.25, 0], bursts = [["last-1", 9, 120.5, 100.25, 2]] }
+after = { age = 701, sky = [40.75, 60.28125, 1], bursts = [["last-1", 10, 120.75, 100.1875, 3]], draws = [["large", 40, 159, "Sky"], ["last-1", 120, 100, "Bursts"], ["small", 60, 96, "Sky"], ["backdrop-2", 112, 87, "Sky"]] }
+output = { picture = "draws", described_burst = [{ id = "last-1", drawing = "3", at = [120, 100], colours = "Bursts" }] }
+
+[[vector]]
+id = "C-held-burst-order"
+source = "constructed"
+entries = ["StationBursts", "SceneDrawOrder"]
+advance = false
+before = { stage = "Dimming", fade = 1, level = 2, age = 700, sky = [40, 60, 0], bursts = [["last-1", 7, 120, 100, 2], ["middle-2", 2, 80, 120, 1], ["first-1", 3, 90, 100, 2], ["middle-1", 0, 70, 120, 1], ["final-1", 0, 100, 100, 1]] }
+after = { stage = "Dimming", age = 700, bursts = [["last-1", 7, 120, 100, 2], ["middle-2", 2, 80, 120, 1], ["first-1", 3, 90, 100, 2], ["middle-1", 0, 70, 120, 1], ["final-1", 0, 100, 100, 1]], draws = [["large", 40, 159, "Sky"], ["final-1", 100, 100, "Bursts"], ["first-1", 90, 100, "Bursts"], ["middle-1", 70, 120, "Bursts"], ["middle-2", 80, 120, "Bursts"], ["last-1", 120, 100, "Bursts"], ["small", 60, 96, "Sky"], ["backdrop-1", 112, 87, "Sky"]] }
+output = { picture = "none", described_burst = [{ id = "final-1", drawing = "1", at = [100, 100], colours = "Bursts" }, { id = "first-1", drawing = "2", at = [90, 100], colours = "Bursts" }, { id = "middle-1", drawing = "1", at = [70, 120], colours = "Bursts" }, { id = "middle-2", drawing = "1", at = [80, 120], colours = "Bursts" }, { id = "last-1", drawing = "2", at = [120, 100], colours = "Bursts" }] }
+
+# Start with the Dimming scene and the fixture's track for the named group.
+# Supply the cursors directly instead of reconstructing them by running the tracks.
+# State and completed passes are compared to their before values on refused and held cuts.
+[[burst_restore]]
+id = "C-restored-burst-admission"
+source = "constructed"
+entries = ["RestoredBurstCursor"]
+cases = [
+  { advance = false, id = "last-1", at = [120, 100], cursor = { on = 1, hold = 6 }, refusal = "InvalidBurstCursor" },
+  { advance = false, id = "last-1", at = [120, 300], cursor = { on = 5, hold = 1 }, refusal = "InvalidBurstCursor" },
+  { advance = true, id = "last-1", at = [120, 300], cursor = { on = 99, hold = 1 }, refusal = "InvalidBurstCursor" },
+  { advance = false, id = "last-1", at = [120, 100], cursor = { before = 1, hold = 3 }, refusal = "InvalidBurstCursor" },
+  { advance = false, id = "last-1", at = [120, 100], cursor = { before = 0, hold = 3, counter = 1 }, refusal = "InvalidBurstCursor" },
+  { advance = false, id = "last-1", at = [120, 100], cursor = { on = 1, hold = 3, counter = 7 }, refusal = "InvalidBurstCursor" },
+  { advance = false, id = "final-1", at = [120, 100], cursor = { on = 1, hold = 3, counter = 1 }, refusal = "InvalidBurstCursor" },
+  { advance = false, id = "last-2", at = [120, 100], cursor = { before = 0, hold = 3 }, picture = "none" },
+  { advance = false, id = "last-1", at = [120, 100], cursor = { on = 1, hold = 3, counter = 6 }, picture = "none", described_burst = [{ id = "last-1", drawing = "2", at = [120, 100], colours = "Bursts" }] },
+  { advance = false, id = "last-1", at = [120, 300], cursor = { on = 4, hold = 3, counter = 6 }, picture = "none" },
+]
+
+[[burst_restore]]
+id = "C-duplicate-burst-id"
+source = "constructed"
+entries = ["RestoredBurstCursor"]
+advance = [false, true]
+bursts = [
+  { id = "middle-1", at = [120, 100], cursor = { on = 0, hold = 1 } },
+  { id = "middle-1", at = [120, 110], cursor = { on = 0, hold = 1 } },
+]
+refusal = { reason = "DuplicateBurstId", id = "middle-1" }
+state_retained = true
+completed_retained = true
+display_retained = true
+
+[[burst_restore]]
+id = "C-duplicate-after-launch"
+source = "constructed"
+entries = ["RestoredBurstCursor", "StationBursts"]
+advance = [true]
+age = 209
+bursts = [
+  { id = "middle-1", at = [120, 100], cursor = { on = 0, hold = 2 } },
+]
+refusal = { reason = "DuplicateBurstId", id = "middle-1" }
+state_retained = true
+completed_retained = true
+display_retained = true
 
 [[vector]]
 id = "R-dark-first"

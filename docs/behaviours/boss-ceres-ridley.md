@@ -1,6 +1,7 @@
 # Ceres Ridley and the escape, parts 1 to 3, the Ceres doors, the shaft as she arrives and Ridley's room as she enters: behaviour spec
 
-Mechanisms: types::bounded, render::palette, types::quake, render::budget, types::program
+Mechanisms: types::bounded, render::palette, types::quake, render::budget, types::program,
+  render::sprite
 
 Mechanism spec: its music requests are rows of the
 [music request](audio-music-request.md#the-senders-rows): `sound::MusicRequest`.
@@ -18,6 +19,9 @@ walls his getaway puts up, and Ridley waiting in the dark with the baby, which n
 cries and glows. Written behaviour first,
 from the oracle's records over time. Vectors:
 [`scenarios/vectors/boss-ceres-ridley.toml`](../../scenarios/vectors/boss-ceres-ridley.toml).
+
+Mechanism spec: the shaft vent and Ridley's picture use
+[the sprite draw list](sprite-draw-list.md) in `render::sprite`.
 
 Mechanism spec: station actor placement and turns are rows of [actor slots](actor-slots.md).
 
@@ -38,6 +42,15 @@ steam; the falling debris and the dust. Part 6 (§22) puts the station's actors 
 of their turns in a frame, the one hit a frame gives her, the walls joining the room's actors,
 and the actors leaving and arriving with the rooms. Part 7 (§23) puts Ridley's picture
 together, piece by piece, and says whose colours each of his colour sets goes over.
+
+**What the figure rounds read and give.** The `actors` vent and Ridley modules read
+imported `render::sprite::SpriteFigure` values, with `types::ContactBoxOffsets`
+(to add) for the figures' local geometry. The door reads its species' `types::Radius`
+and offers `types::Hitbox` to movement and [contact](contact.md). The vent offers
+a placed `collision::ContactEdges` to `EdgesTouch`. The shaft and fight picture
+give `render::sprite::SpriteDrawRequest` to the draw list, with one ordered request
+for each independently placed part. Their terms for a part's origin and opportunity
+are set here. The receiving draw list owns clipping and the cursor.
 
 **What the third piece reads and leaves.** Its door and walls read what a door reads (§1.3) and
 whether Ridley is beaten (progress, P1). Ridley reads whether a door's passage is under way
@@ -113,8 +126,8 @@ in hex (`0123`). A door's position is the centre of its box. Frames are frames t
 | its phase | `Phase` (below) | whether it is shown, solid, opening or closing | every entry |
 | its wait | `Wait`, 1 to 65,535 frames before its next step | when it next looks for her or shows its next figure | `Waiting` |
 
-Its box is 16 px wide and 64 px tall, centred on its position: 8 px to its left and right, 32 px
-up and down. The box is fixed (the doors' content); only whether it is solid changes (`Solid`).
+The door's box is centred on its position and takes the whole-pixel x and y half-sizes
+from its imported species. The phase decides whether the door is [solid](#solid).
 
 **Kinds**, listed alphabetically (the order means nothing):
 - `Door`: a door between two rooms.
@@ -319,19 +332,23 @@ on the next run (`Waiting`).
 - kind: mechanic.
 - summary: a door blocks in the phases that show it, and as the wall; hidden doors that are open
   or starting let her through.
-- params: the box, 8 px to the left and right of its position and 32 px up and down.
+- params: the species' `types::Radius` in whole pixels, 8 across and 32 down for the reference door.
 - switch: Fixed.
 - Phase `Closed`, `Opening(n)`, `Closing(n)`, `Placed` or `Wall` → solid; the framework's solid
   contact applies to its box (Header) [D-closed-far-stays, D-opening-step, D-closing-step,
   D-start-first-run, D-shaft-wall]
 - Phase `Slamming(n)`, `Slammed` or `Locked` → solid [R-slam-start, R-slam-last, R-locked]
+- A solid door gives a contact box → centre it on the room position and use the species'
+  half-sizes for both contact readers. The reference box extends from −8 to 8 px
+  across and −32 to 32 px down relative to that origin. Each contact reader applies
+  its own overlap rule [D-species-contact].
 - Phase `Open`, `Starting`, `Lingering`, `Standing` or `Unseen` → passable: she, her touch and
   her shots go through it as through air [D-open-near-stays, D-start-wait, R-first-run,
   W-first-run, W-hides]
 - Her touch while it is solid does nothing to her or to it (Header, Solid contact; original
   only).
 - checked: oracle (whether it is solid, every frame of the cached rows); original only (her touch); shot selection and consumption are checked by
-  [contact](contact.md).
+  [contact](contact.md); constructed (D-species-contact).
 
 ### Shown
 - kind: mechanic.
@@ -1535,7 +1552,7 @@ her movement's reaction later in the frame starts the push.
 | its facing | `VentFacing`, listed alphabetically: `Down`, `Left`, `Right`, `Up`: the way its puff blows | which way the puff grows; where it reaches | `PuffReach`; output (drawing) |
 | its position | x, y: px, 16-bit | where the puff is drawn and reaches | `VentInView`, `PuffReach`, `PuffTouches`; output |
 | its phase | `VentPhase` (below) | whether a puff is out, which figure, when the next comes | every entry of this part |
-| the puff's reach | a box: its left, top, right and bottom, px, 16-bit, each edge included, from its position, facing and phase (`PuffReach`) | where the puff touches her | `PuffTouches` |
+| the puff's reach | local box offsets in signed whole pixels, translated to `collision::ContactEdges` by its room origin | where the puff touches her | `PuffTouches` |
 | the frame's hit | none, or the shared hit (§14.1): its side (`Side`: `Left` or `Right`, the way it pushes her) and its push time (`PushFrames`, frames: 5) | she recoils and flashes, her energy unchanged | output |
 
 **Phases**, listed alphabetically (the order means nothing):
@@ -1546,7 +1563,25 @@ her movement's reaction later in the frame starts the push.
 - `Waiting(w)`: no puff yet; `w` from 1 to 32, the runs before its first.
 
 The puff's seven figures, from a small puff at the vent to a thin one far from it, are drawn
-from the content for its facing; this part only names which one a vent shows.
+from the content for its facing. The same keyed figure supplies its pieces and reach.
+
+### FigureContactFamilyImport
+
+- kind: mechanic.
+- summary: the Ceres content importer validates contact reactions across each figure family.
+- params: the authored figures and their ordered parts and source boxes.
+- switch: Fixed.
+- For each family, compare the pair of touch and shot reactions across all
+  source boxes. An agreeing family supplies one reaction pair and its ordered
+  local box geometry. An empty set of boxes supplies no reaction pair. A
+  difference in either reaction refuses the family
+  [C-figure-contact-family].
+- The vent's visible puff figures across all facings share one family. The
+  placed invisible vent is a separate one-figure phase, with its own native
+  touch reaction. Its one point box and invisible draw remain available.
+  Ridley's body looks form their own family across parts and looks
+  [C-figure-contact-family].
+- checked: constructed (C-figure-contact-family).
 
 ### 16.2 What it remembers: state a caller can hold
 
@@ -1560,6 +1595,7 @@ vent in any phase this part allows and read it back.
 | --- | --- | --- |
 | the random number | 16-bit: the number the vent's placing draws, one draw per vent, in the room's order (G2) | `VentPlaced` |
 | the camera | x, y: px, 16-bit: the view's top left as the last frame left it (world-camera) | `VentInView` |
+| the puff figures | ordered pieces and local boxes in `render::sprite::SpriteFigure`, keyed by `VentFacing` and `PuffFigure`; the placed phase's own invisible figure | `PuffReach`, drawing |
 | her position | x, y: px, 16-bit: where she is as the frame starts, before she moves this frame (samus-movement) | `PuffTouches` |
 | her body | her half-width and half-height, px, of the body she started the frame in, read from her movement's content | `PuffTouches` |
 | her protection | frames, as the frame starts (samus-health's remaining protection) | `PuffTouches` |
@@ -1646,30 +1682,26 @@ hands that worth to samus-health with the hit.
 
 ### PuffReach
 - kind: mechanic.
-- summary: a puff reaches a box that grows out of the vent the way it faces; its last two
-  figures, thinned away, reach nothing, nor does a vent with no puff out.
-- params: the boxes below.
+- summary: a puff follows its facing's sequence of figures. The last two thin
+  figures still show and have no reach.
+- params: the placed figure and the facing's puff figures.
 - switch: Fixed.
-- Cells: facing; figure; the box's left, top, right and bottom, px from the vent's position,
-  x rightward, y downward, each edge included.
-
-| Facing | Figure 1 | Figure 2 | Figure 3 | Figure 4 | Figure 5 |
-| --- | --- | --- | --- | --- | --- |
-| `Down` | −8, 0, 7, 14 | −8, 0, 7, 23 | −8, 8, 7, 31 | −8, 15, 7, 39 | −8, 23, 6, 38 |
-| `Left` | −16, −8, −1, 7 | −24, −8, −2, 7 | −32, −7, −9, 7 | −40, −9, −17, 5 | −40, −11, −26, 2 |
-| `Right` | 0, −8, 15, 7 | 1, −8, 23, 7 | 9, −8, 31, 7 | 18, −9, 38, 5 | 25, −11, 40, 3 |
-| `Up` | −8, −16, 7, −1 | −8, −23, 7, −2 | −8, −32, 7, −8 | −8, −40, 7, −16 | −8, −40, 6, −24 |
-
-- `Puffing(k, n)`, `k` 1 to 5 → the box of its facing and figure `k`, each edge its position's
-  x or y plus the table's offset, mod 2^16 [ST-hit-left, ST-hit-right, ST-edge-left-in,
-  ST-edge-right-in, ST-edge-top-in, ST-edge-bottom-in, ST-wrap]
-- `Placed(w)` → the one pixel at its position: left and right its x, top and bottom its y
-  [ST-placed-touched, ST-placed-missed]
-- `Puffing(6, n)`, `Puffing(7, n)`, `Waiting(w)` or `Resting(n)` → no reach [ST-figure-6,
-  ST-figure-7, ST-waiting-untouched, ST-rest-ends-untouched]
-- checked: oracle (recorded cases ST9 to ST13, every in-view run of the rows: 276 vent-runs with
-  a reach out); constructed (each edge, the wrap); original only (the boxes of figures no row
-  brings her into).
+- `Puffing(k, n)` as the turn begins → select the figure by the vent's facing and
+  `k`. Adjusted figures may supply several local boxes. Translate the edges of
+  each by the vent's room origin modulo 65,536 on each axis and test them through
+  [`EdgesTouch`](contact.md#edgestouch). The
+  turning wall's projected offset applies to drawing alone. Reference figures
+  1 to 5 carry one box and figures 6 and 7 carry none
+  [ST-hit-left, ST-hit-right, ST-edge-left-in, ST-edge-right-in, ST-edge-top-in,
+  ST-edge-bottom-in, ST-wrap, ST-figure-6, ST-figure-7, ST-look-and-reach].
+- `Placed(w)` → use the invisible placed figure's one point at the vent's origin
+  [ST-placed-touched, ST-placed-missed].
+- `Waiting(w)` or `Resting(n)` → no reach [ST-waiting-untouched, ST-rest-ends-untouched].
+- A turn advances the puff before drawing → the drawing uses the same content
+  set with the resulting figure key. A change to a figure's pieces alone leaves
+  its reach unchanged [ST-touch-before-step, ST-look-and-reach].
+- checked: oracle (ST9 to ST13, both recorded touches, and the shaft cuts in the
+  decode note); constructed (the edge tests, wrap and ST-look-and-reach).
 
 ### PuffTouches
 - kind: mechanic.
@@ -1682,11 +1714,12 @@ hands that worth to samus-health with the hit.
   in and her body as the frame starts. For push direction, `dx` is her x less the vent's x
   modulo 65,536, interpreted as signed 16-bit.
 - A run of a vent in view, its reach present, her protection 0 as the frame starts, no earlier
-  vent's hit this frame, the reach touches her body → the frame's hit, push time 5, worth
-  0 whole energy. Side `Right` when `dx ≥ 0`, else `Left`
+  vent's hit this frame, at least one of its boxes touches her body → the frame's single
+  hit, push time 5, worth 0 whole energy. Side `Right` when `dx ≥ 0`, else `Left`.
+  The phase advances as usual regardless of how many boxes touch
   [ST-hit-left, ST-hit-right, ST-edge-left-in, ST-edge-right-in,
   ST-edge-top-in, ST-edge-bottom-in, ST-side-level, ST-wrap, ST-placed-touched,
-  ST-touch-before-step, ST-second-vent]
+  ST-touch-before-step, ST-second-vent, ST-look-and-reach]
 - Otherwise this vent gives no hit: she out of reach on either axis [ST-near-miss,
   ST-edge-left-out, ST-edge-right-out, ST-edge-top-out, ST-edge-bottom-out, ST-placed-missed],
   her protection over 0 as the frame starts [ST-protected-room-2, ST-protected-after-hit,
@@ -2958,8 +2991,10 @@ the door in the order (`FightPictureOrder`), and the actor right after him, his 
 with whether it is drawn with him (`DrawnWithRidley`) before and after its turn. It reads the
 view (the room's camera, world-camera) before and after this frame's scroll, the shake's frames
 left (R3), and his own shake and run count (the enemy framework, C1). The figures are imported
-content (AF3): for each figure, its pieces, each with its offset from the figure's place, its
-size, its look (tile, flips, priority) and its own palette. Left to others: how many slots
+content (AF3), in the shared [figure shape](sprite-draw-list.md#spritefigurecontent).
+The body looks use ordered parts with both their pieces and local contact boxes.
+The ordinary Ceres drawing uses only the body pieces. His body contact and the
+reactions of its different parts are a later round. Left to others: how many slots
 the sprite table has and which slot each piece takes (the sprite budget, 23.1); writing each
 piece's bytes at that slot (exact encoding); Samus's picture and her shots' (samus-appearance,
 weapons-projectiles); where the room's other pictures fall in the frame (23.1).
@@ -2971,24 +3006,15 @@ Game lays those sets by place, in `crates/game/src/production/ridley.rs` (`show`
 `show_*` functions) and in `crates/game/src/production/played/ridley.rs` (`show`), from the
 places `actors::bosses::ridley`'s `colours` names. `ColoursWhere` gives each set by owner instead.
 
-### 23.1 What it hands the sprite budget
+### 23.1 What it hands the sprite draw list
 
-His picture is a sequence of draws, in the order this part gives. Each draw is a figure's
-pieces in the figure's own order, each piece with its place on the screen (x and y: px,
-signed) or parked (below), its look and size (content, passed through), its palette and
-the draw's placing. A piece's palette is its own content palette in the baby's draw; every
-other draw replaces it with the palette `PartPalettes` gives. The screen has eight palettes for
-pieces, the piece palettes 0 to 7, and eight for the backgrounds, the background palettes 0
-to 7. The sprite budget
-(sprite-budget, #1012) reads each draw's placing and its count of pieces, and gives
-each piece its slot. Its placings, alphabetically: `Capped` (the draw stops when the table
-fills), `Lone` (one sprite by itself) and `Wrapping` (the draw runs on from the table's first
-slot past its end). This part uses two:
-- the tail's figures, the wings, the baby and the body: `Wrapping`;
+Each figure is a `render::sprite::SpriteDrawRequest` with the selected figure, origin,
+colour treatment, clip and placing. The baby uses its own content palette. Every other
+request replaces it with the palette `PartPalettes` gives. Use the shared
+[sprite budget](sprite-budget.md) with the following placings.
+
+- the tail's figures, the wings, the baby and each admitted body part: `Wrapping`;
 - the door drawn with him: `Capped`.
-
-A parked piece takes its slot and shows nothing: the budget counts it like any other. A piece
-left out takes no slot. A draw whose pieces are all left out stays in the sequence, with none.
 
 The picture comes in three groups, in this order:
 - the **early** draws, made during his own turn: before the pictures of Samus, her shots and the
@@ -3016,9 +3042,9 @@ the scroll, and the door as its turn this frame leaves it.
 | the actor after him | his room's door, when the actor right after him is a door: its position, and whether it is drawn with him (`DrawnWithRidley`) before its turn this frame and after it | `PictureOrder`, `DoorWithHim` |
 | his own shake | frames left, 0 to 64, as the framework holds it when his body is drawn (C1, which the quake starts, R3), and his run count, the framework's count of his turns | `BodyParts` |
 | the shake's frames left | frames, 0 to 65,535: for a late door, the shake under way after the actors' turns (§22.3), before the quake counts this frame; for an early door, as his turn finds it | `DoorWithHim` |
-| a figure | content: its pieces in order, each with an x offset (−256 to 255, stored as a word from 0 to 511), a y offset (−128 to 127), a size (small or large), a look and a palette (0 to 7) | every entry |
-| a body figure | content: its parts in order, each with an offset (x, y: px, signed) and its pieces as a figure's | `BodyParts` |
-| his picture | the early draws, the body draw and the late draws, each a draw as above | output: the sprite budget, then exact encoding |
+| a figure | a `render::sprite::SpriteFigure` with ordered pieces and ordered local contact boxes | drawing reads pieces |
+| a body figure | ordered parts, each with an offset (`Pair<i16>`, whole px) and a `SpriteFigure` | `BodyParts` |
+| his picture | early, body and late `SpriteDrawRequest` groups with their offers in order | output: the sprite budget, then exact encoding |
 | his shake after the draw | frames left, one fewer than before, when his body was drawn with frames left over 0 | output: the enemy framework (C1) |
 
 ### PictureOrder
@@ -3075,16 +3101,13 @@ numbered as the tip's look.
 - kind: mechanic.
 - summary: a piece of his tail, his wings or the baby that reaches past the top or the bottom
   of the picture is left out whole.
-- params: the picture's height, 224 lines.
+- params: the shared `LeavesOut` clip with rows 0 through 223.
 - switch: Fixed.
 - A figure drawn at a room position `p` → it is placed on the screen at `p − view` on each axis,
   16-bit wrapping, read signed [RP-tail-figures, RP-clip-wrap]
-- Each piece → it is placed at the figure's place plus its offsets, x and y
-  [RP-tail-figures, RP-clip-top, RP-clip-bottom]
-- A piece with y from 0 to 223 → drawn [RP-clip-top, RP-clip-bottom]
-- A piece with y under 0 or from 224 on → left out: it takes no slot [RP-clip-top,
-  RP-clip-bottom, RP-clip-wrap]
-- So a piece whose top is a line above the screen vanishes, though its lower lines would show.
+- Offer the figure with [`LeavesOut`](sprite-draw-list.md#spritepiecesleftout) using
+  rows 0 through 223. The shared clip places each piece or omits it with no slot
+  charge [RP-tail-figures, RP-clip-top, RP-clip-bottom, RP-clip-wrap].
 - checked: oracle (the fight row's prepared tail and wings, which first differ at cut 1027 when
   clipped pieces are kept); constructed.
 
@@ -3092,7 +3115,7 @@ numbered as the tip's look.
 - kind: mechanic and quirk.
 - summary: his body is drawn part by part; a part well beyond the screen's edges is left out
   whole, and a piece that falls off the top or the bottom keeps its slot but doesn't show.
-- params: the parts' window, −128 to 383 px on each axis.
+- params: the parts' admission window and [sinking clip](sprite-draw-list.md#spritepiecessink).
 - switch: Fixed.
 - His look at position `p` → the body figure of that look, placed at `p − view` on
   each axis, 16-bit wrapping, read signed [RP-body, RP-body-cull]
@@ -3102,18 +3125,26 @@ numbered as the tip's look.
   RP-body-jitter-right, RP-body-still]
 - His shake moves the body alone: the tail, the wings, the baby and the door stay where their
   own entries put them [RP-body-jitter-left]
-- A part → it is placed at the body's place plus the part's offset. Either axis outside −128 to
-  383 → the part is left out, with all its pieces: they take no slot [RP-body-cull, RP-body-gone]
-- A piece of a kept part → x is the part's x plus its x offset, y the part's y plus its y
-  offset [RP-body, RP-body-hidden]
-- The same, with the part's x as a 16-bit number (`x mod 65,536`) plus the piece's stored
-  x word reaching 65,536 or more → y is one line lower [RP-body-carry]
-- A piece with y from 0 to 255 → drawn there; any other y → parked: drawn on line 240, below
-  the picture, keeping its slot [RP-body-hidden]
-- checked: constructed (RP-body, RP-body-cull, RP-body-hidden, RP-body-carry, RP-body-gone,
-  RP-early-view, RP-early-view-before, RP-body-jitter-left, RP-body-jitter-right, RP-body-still);
-  original only for the carry and his shake (on every cached cut where his shake runs he is above
-  the room, at y −192).
+- A part → calculate each signed 16-bit origin coordinate `p` by adding the body's
+  coordinate `b` and the part's offset `a`. On that axis let `k = 1` when
+  `(b mod 65,536) + (a mod 65,536) ≥ 65,536` and zero otherwise. Test `p + k`
+  against −128 through 383 on each axis. Outside on either axis → the part offers
+  no pieces. Inside → offer it at the unadjusted origin `p`. This admits −129
+  and excludes 383 when the addition carries [RP-body-cull, RP-body-gone,
+  RP-body-part-window].
+- An admitted part uses `SinksWithColumnCarry` and `Wrapping`. Its pieces
+  keep their positions and settings through the same draw-list rules as other
+  extended actor figures. Offer one request per part in content order. The next
+  part starts at the cursor its preceding part left
+  [RP-body, RP-body-hidden, RP-body-carry, RP-body-part-window, RP-body-part-draw].
+- All parts outside the window → the body offers no pieces and takes no slots
+  [RP-body-gone].
+- checked: oracle (chain-any-0006-E0B5 cuts 577, 682, 702, 866, 870, 874,
+  879–881, 1027–1028 and 1082–1084, selected body spans). Constructed
+  (RP-body, RP-body-cull, RP-body-hidden, RP-body-carry, RP-body-part-window,
+  RP-body-part-draw, RP-body-gone, RP-early-view, RP-early-view-before,
+  RP-body-jitter-left, RP-body-jitter-right, RP-body-still). An onscreen shake
+  and the large-piece column carry are constructed.
 
 ### PartPalettes
 - kind: mechanic.
@@ -3121,19 +3152,21 @@ numbered as the tip's look.
   the baby keeps its own and the door its own.
 - params: none.
 - switch: Fixed.
-- With `Normal` for his parts (`FightParts`) → the tail's figures, the wings and the body take
-  piece palette 7, the set `Ridley`'s colours go over, which `Doors` shares with him
-  (`TheDoorsColours`) [RP-order-late, RP-body, RP-recorded-fight]
-- `Hurt` → they take piece palette 0, the hurt palette [RP-hurt]
-- No parts this run (no `FightParts`) → the body takes piece palette 7 [RP-order-early,
-  RP-recorded-waiting]
-- The baby → each piece keeps its own content palette [RP-order-early, RP-order-late,
-  RP-hurt]
-- The door drawn with him → piece palette 2, the set `HisDoor`'s colours go over
-  (`TheDoorsColours`) [RP-door-still, RP-recorded-door-shift-1]
+- With `Normal` for his parts (`FightParts`) → the tail, wings and body use
+  `render::sprite::SpriteColours::Replaced(7)`, the row shared with `Doors`
+  (`TheDoorsColours`) [RP-order-late, RP-body, RP-recorded-fight, RP-figure-colours].
+- `Hurt` → those requests use `Replaced(0)`, including for adjusted figures
+  authored with a nonzero row [RP-hurt, RP-figure-colours].
+- No parts this run (no `FightParts`) → the body uses `Replaced(7)`
+  [RP-order-early, RP-recorded-waiting, RP-figure-colours].
+- The baby uses `Own`, so each piece keeps its authored row
+  [RP-order-early, RP-order-late, RP-hurt, RP-figure-colours].
+- The door drawn with him uses `Replaced(2)`, the row for `HisDoor`
+  (`TheDoorsColours`) [RP-door-still, RP-recorded-door-shift-1, RP-figure-colours].
 - checked: oracle (the part colours, as `FightParts`; the body's palette taken from them agrees
   with the room's own choice when it draws him on all 1,113 cuts of his fight in
-  `chain-any-0006-E0B5`; the door's pieces at every cut it is drawn with him); constructed.
+  `chain-any-0006-E0B5`; the door's pieces at every cut it is drawn with him);
+  constructed (RP-figure-colours).
 
 ### DoorWithHim
 - kind: mechanic and quirk.
@@ -3152,11 +3185,9 @@ numbered as the tip's look.
 - `f mod 4` = 3 → −1 px [RP-door-shift-1, RP-recorded-door-shift-1]
 - `f mod 4` = 0 or 1 → 0 px, whatever the shake's layers or motion [RP-door-still,
   RP-door-shift-0, RP-recorded-door-still]
-- Each piece → it is placed at the figure's place plus its offsets, x and y
-  [RP-door-still]
-- A piece with y from −32 to 223 → drawn there [RP-door-still, RP-door-park]
-- Any other y → parked: placed at x 384, line 224, out of sight, keeping its slot
-  [RP-door-park, RP-door-park-low]
+- The door uses [`Parks`](sprite-draw-list.md#spritepiecespark). Its origin row
+  after the door's projection is always from 0 to 255 [RP-door-still, RP-door-park,
+  RP-door-park-low].
 - The draw is `Capped` (23.1) [RP-door-park]
 - checked: oracle (`chain-any-0006-E0B5`, every cut the door is drawn with him: 1,585 of
   1,585 agree; held unshaken, 1,553); constructed.

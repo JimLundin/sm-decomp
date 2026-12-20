@@ -14,7 +14,7 @@ The clip, colour and base rows are those writers' per-entry arithmetic; the plac
 
 | Entry | Source |
 | --- | --- |
-| SpriteWindowKeepsTheRequest | Cinematic sprite objects, [$8B:9746](https://patrickjohnston.org/bank/8B#f9746): origin Y + $80 compared below $1FF, so rows −128 to 382, X unchecked. Actors, $A0:944A..9494 and the mounted vents' $A0:9538..956C: X and Y + $80 below $200, rows and columns −128 to 383 (enemy-interactions decode, `PictureWindow`). Ceres Ridley's body parts, his own window −128 to 383 (boss decode, `BodyParts`). |
+| SpriteWindowKeepsTheRequest | Cinematic sprite objects, [$8B:9746](https://patrickjohnston.org/bank/8B#f9746): origin Y + $80 compared below $1FF, so rows −128 to 382, X unchecked. Actors, $A0:944A..9494 and the mounted vents' $A0:9538..956C: X and Y + $80 below $200, rows and columns −128 to 383 (enemy-interactions decode, `PictureWindow`). Ceres Ridley's body tests the same endpoints using its part-origin addition carry (boss decode, `BodyParts`). |
 | SpritePiecesWrap | [$81:8A5F](https://patrickjohnston.org/bank/81#f8A5F) (projectiles through $81:8A4B, flare through $81:8A37), [$81:89AE](https://patrickjohnston.org/bank/81#f89AE) (Samus, bubbles, diving splash), $81:8AB8 (non-extended actors, sprite objects): X `ADC $14`, Y `ADC $12` with `CLC`, stored as bytes, no off-screen test. |
 | SpritePiecesLeftOut | Ceres Ridley's own tail, wings and baby writer in bank A6 (boss decode, `TopEdgeClip`): pieces with Y outside 0..223 are skipped before the entry is written. |
 | SpritePiecesPark | [$81:879F](https://patrickjohnston.org/bank/81#f879F) (origin Y high byte 0) and [$81:8853](https://patrickjohnston.org/bank/81#f8853) (origin Y high byte set), chosen by $8B:9746 from the origin's high byte. The 8-bit add of `[$12]` and the Y offset with its carry; an off-screen piece goes through $81:8907, X = $180, and Y = $E0. Callers: the timer ($80:9FB3), the options menu, the boot logo, the cinematic objects ($8B:9746, $8B:9799) and Ceres Ridley's door hook ($A6:A2F2). |
@@ -92,3 +92,123 @@ game hands the encoder the frame the list gives.
   First place a large piece at column 300 and then a small piece at column 20. At the
   end the later piece supplies the low position and look fields, and the encoded
   column is 276 and size large. Both pieces and their artwork numbers may be invented.
+
+## Round 2 interface receipts
+
+This amendment is based on `64dc9caff83ab37a70bd55540ed2403eb3001b62`.
+The independent blind read was checked against the base code and vector
+contracts. The table uses the original #1440 numbering.
+
+| Finding | Disposition and check |
+| --- | --- |
+| 1. Missing layer | Already reported by #1590. Keep it as the first outcome, before any window, with no slot spent. Check `C-order-layer-not-listed` and `C-outcomes-keep-source`. |
+| 2. Decoded position | The landed place discriminator is the source for both scene adapters. Their test helpers still read raw row values and conflate an ordinary point with parking. Hold both collisions of positions with the existing decoding vectors and the new wrap/parking vectors. |
+| 3. Hidden slots after wrapping | Preserve write order and every settings consequence. One view in render resolves the last low write, cleanup and `Point` selection. Check an exact fill, a wrap that keeps a later point and a parked overwrite. Exact location and size come from the published table. |
+| 4. Explosion origins | Preserve the four constructed failures and no mutation, including the stalled cut. Flight's origin window still drops a request. Native explosion origins do not exercise either decision on these invalid constructed cases. Converging their policies would change a reviewed outcome and needs a separate ruling. |
+| 5. Defaults | Retain the landed four-argument request constructor. Spell out the layer, figure, origin and budget mode, and the defaults for rank, colours, art base, coordinate wrap and no window. Default coordinate wrapping is independent of the caller's budget mode. Share this constructor in the scene, HUD and simple actor rows. |
+| 6. Named sinking modes | Use `Sinks` and `SinksWithColumnCarry`. Both retain sunk pieces. The actor extended writer uses the latter. Add the native Ridley part-origin distinction in his own spec, since it precedes the piece clip. |
+| 7. Shared look | Placed pieces and the encoder already share `SpriteLook`. Store it once beside the authored offset. The importer reads deliberate encoding fields and converts once from original source. Preserve authored content compatibility or update and rebuild a derived cache when its schema changes. The vector files document their own compact syntax. |
+| 8. Flight ranks | Derive them from the six semantic kinds' single order. Keep each request's original ordinal in the admitted report after the window removes a row. The bounded table case checks that even an entirely capped-out offer retains its identity. |
+| 9. Explosion output | Replace the borrowed `PublishedPicture` variants with an owned description list and optional publication. The report's drawing identities contain the selected burst sample; verification reads the returned descriptors on both advancing and held cuts. Prepared-only and no-publication cuts retain their existing semantics. |
+| 10. Rules entrance | Flight holds the owning picture's budget in its model configuration. Pass explosion's budget at the equivalent boundary, independently of a cut's finished count. A valid held cut can still report descriptions without starting a draw list. |
+| 11. Look arithmetic | A bounded `SpriteArtBase` has identity zero and is distinct from content picture zero. Resolve the carry through colour, priority and flips before applying the colour rule. Joining palette selectors means bitwise OR. Once a range establishes a result, use the bounded result without an unreachable fallback or an unbounded search for the next flip. |
+| 12. Diagnostics, bounds and names | Replace repeated draw refusals and the mixed-order diagnostic lists with input-order request outcomes and source ordinals on writes. Validate ordered spans on all admission paths and reject a half cleanup interval in the fixture. Use `SceneObjects` for the one-layer order and name flight wrapping after horizontal drift. Check source gaps, phase effects and rejected cursors explicitly. |
+| 13. Shared vector runner | Tooling slice outside this interface round. |
+
+### Appends and publishing
+
+- Combined calls sort by the supplied layer/rank, with input order the tie
+  break. Independent appends spend the shared cursor in call order and their
+  identities are batch-local. Each appended result exposes one outcome per
+  input, even when refused. On refusal counts describe the trial; the returned
+  failure never advances the cursor or applies any writes.
+- The cursor is the next destination under the selected table. Values from
+  zero through reach are valid, even when the cursor is exhausted. Check restore,
+  append and finish against these bounds and hold the rule for the picture's lifetime.
+  Keep `sprite-budget.md` as the single owner of destination and wrap arithmetic.
+  Native sources that carry the cursor in bytes divide by four at their adapter.
+- In the game publisher, ordinary low writes replace their entry and OR their
+  two settings with the already-carried settings. A lone write contributes
+  zero to that pair. Beyond destinations overwrite one settings group. For
+  `C-publish-carried-settings`, an explicit preclear on the standing or retained
+  countdown path clears the owned slots and preserves other settings. This is
+  a preparation operation in `game::exact`, so the draw request needs no
+  separate settings mode. The encoder harness owns that operation's assertions. Compare cleanup rows and
+  retain the displayed buffer on an unpublished cut.
+- `C-append-destination-refusal` plans `Slot(127)` followed by `Beyond(0)`
+  and returns cursor 1. `C-publish-destination-refusal` checks the distinct
+  encoder operation, which refuses the destination and retains cursor 127,
+  both tables and settings, including any settings selected for preclear.
+  The encoder also validates the cleanup directive against its physical table.
+- `C-frame-with-refusal` checks each accepted write, request outcome and
+  cleanup directive after a budget refusal. `C-publish-frame-refusal` and
+  `C-publish-expanded-cleanup-refusal` check that validation happens before
+  publication mutates state. `C-publish-empty` and `C-hold-empty-plan`
+  exercise the same valid empty plan on publishing and held cuts.
+- The open per-domain leftovers keep their writers and cursor in their named
+  round. A consumer requiring a view of accepted ordinary points should use
+  render's shared projection. Check the settings at publication and the visible pixels in the renderer. A raw row value is never a substitute for a piece's supplied
+  place discriminator.
+
+### Consumer proof after wiring
+
+Keep the existing indexed comparison outcomes, observation digests and counts.
+Use a production-side control on which group gets the first slots or which
+piece placement reaches the publisher. The reference-model controls distinguish
+these changes; they are observer evidence only.
+
+| Consumer | Existing production receipt | Smallest red control for the migration |
+| --- | --- | --- |
+| Flight and explosion | Ceres flight sprite-budget record witnesses `any-fly-to-ceres` 116–117; `explosion/dark-light-and-draws` and the carried station-to-flight check | Alter the offered order or a forwarded placement, compare placed slots separately from exact encoding. The explosion held vector also checks the owned descriptions from its own report. |
+| Discovery | `discovery/egg-to-page-three` uses the production compositor through the scoped verifier, with one invented room piece and real scene art | Reverse whether the encounter goes before or after the room on its visible cuts. Move the live path and check real relative publication as that round's own proof. |
+| HUD | Countdown append vectors, played shaft locked prefix and retained picture, and Ridley's warning | Move it behind a competing owner on a known prefix or change its first placed digit. Compare its slots plus the neighbouring actor's slot; retain absent versus held. |
+| Samus | Ordinary append vector, `appearance/elevator-standing-picture`, `appearance/elevator-standing-suspended` and `ridley/ordinary-picture` | Reorder upper/chest/lower or change the chest's budget mode, checking low and high settings. Ordinary body producers already have relative upper and lower content. Read that at the shared mechanism in their subsequent round. Standing art keeps its special projection and clear. |
+| Vent and Ridley | `enemy-interactions/shaft-actor-picture`, both escape corridor hits, `ridley/ordinary-picture` and selected played fight body spans | Use the paired controls in [the Ceres decode note](boss-ceres-ridley.decode.md#figure-import-and-independent-cuts-1176). |
+
+The #1440 part of decision 44 is the draw-list boundary above. The table's
+placement and shrink affect later pictures. Render holds those results and the
+publisher takes the necessary encoder inputs. Tracked engine architecture prose
+cited in the old issue body is absent at this base. The checked owners are the
+[domain plan](../architecture/domains.toml), [model contract](cleanroom/MODEL.md)
+and [mechanisms](cleanroom/MECHANISMS.md).
+
+### Draft reference results
+
+The independent scratch reference agrees on 74 Render rows and 11 publisher
+rows, including 57 frame plans, nine append traces, three contribution traces,
+two runtime admission rows, two figure rows and the fixture reader's cleanup row.
+A model that always sends an empty plan with cleanup matches the selected
+observations in three of 57 frame plans. Reversing layer order fails nine cases.
+Dropping cleanup fails seven.
+Keeping the first write per slot fails four. Dropping the column carry fails two,
+and omitting the art carry fails three.
+Restoring an invalid cursor, collapsing the original piece order after clipping,
+treating an overwritten point as still placed, accepting invalid bounds, dropping the settings reset,
+committing an atomic refusal, publishing a rejected frame and applying a look
+replacement to geometry each fail their named targeted cases. The scratch
+reference also checks the new or amended flight, explosion and Ceres contact
+cases, including a stale burst drawing reference and a lost pending repeat
+counter. Baseline replay and production evidence concern the pinned base, and the
+proposal's Rust implementation and integration remain to be tested.
+
+### Flight and explosion slot counts
+
+The independent reference reads the native cinematic figure pointer, palette and
+whole-pixel origin, subtracts the recorded view, then applies the shared window,
+parking clip and capped budget. It compares the expected occupied prefix,
+per-slot settings and the cleanup rows in the prepared and physical tables.
+Composed pixels and the retained non-row fields in hidden slots are outside this comparison.
+
+- Flight `any-fly-to-ceres`, cuts 32–802: 771 comparisons pass, including 686
+  capped cuts. At cut 100, one figure supplies 25 writes. At cuts 116 and 117,
+  five figures supply 128 writes with 9 and 6 pieces capped out respectively.
+  Reversing ranked offer order matches 85 of 771, with the first difference at 116.
+  Holding the preceding picture matches 54 of 770 transitions. The existing
+  production flight witness carries all 802 cuts.
+- Explosion `chain-any-0011-DF45`, cuts 283–1004: 722 comparisons pass.
+  On the 695 advancing cuts the tables change, and all 27 held cuts retain the
+  previous tables. No cut caps out or presents a draw origin beyond 0–255.
+  Reversing order first fails at 283 and matches none of the selected cuts.
+  Bank $8B:9746 applies the same native origin window as flight. The production
+  model's earlier refusal remains part of its admitted-input contract until
+  a separate ruling changes it.

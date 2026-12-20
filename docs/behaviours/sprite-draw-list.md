@@ -8,7 +8,7 @@ the sprite budget, which decides which pieces fit.
 
 ## Header
 
-Mechanisms: render::budget, render::piece
+Mechanisms: render::budget, render::piece, types::bounded
 
 **The mechanism.** This is the draw list of MODEL §1 decision 43: one request type that every
 drawing domain gives, one rule that orders a frame's requests across domains, and one rule that
@@ -18,54 +18,47 @@ counts them against the frame's sprite budget. Its area crate is `render`, in th
 spec states its rows of this mechanism (its figures, its requests and their layer) and never a
 second sequence of its own.
 
-**Round 2 first seam (#1440).** Render shares one look between kept and placed pieces.
-Figure pieces keep their compatible flat representation and project the look from those
-fields. The encoder takes placed pieces with decoded place, drawing mode and ordered
-budget destinations, then applies the hide range. Render reports requests whose layer
-is missing. `SpriteSpan::new` accepts inclusive ordered bounds and refuses inverted
-bounds, including for windows and row clips. Equal bounds form a one-point span.
+**What it receives.** Each producer gives `render::sprite::SpriteDrawRequest` for
+one figure at one origin. The picture owner gives `render::sprite::SpriteFrameOrder`.
+Each request carries the figure's placement and drawing choices.
 
-**What it receives.** Each drawing domain gives `render::sprite::SpriteDrawRequest`, one per
-figure it wants drawn this frame. The frame's owner gives `render::sprite::SpriteFrameOrder`,
-the frame's layers in drawing order. Each request names the following:
+- a `render::sprite::SpriteLayer` and its rank in that layer, `render::sprite::SpriteRank`;
+- a `render::sprite::SpriteFigure`, with ordered `render::sprite::SpritePiece` values.
+  Each piece has a `render::piece::PieceOffset` and one `render::sprite::SpriteLook`.
+  The figure can also hold ordered `types::ContactBoxOffsets` (to add) as content;
+- its origin `types::Pair<i16>`, `render::sprite::SpriteColours` and
+  `render::sprite::SpriteArtBase` (to add);
+- `render::budget::Placing`, `render::sprite::SpriteClip`, and an optional
+  `render::sprite::SpriteWindow` at the origin.
 
-- its layer, `render::sprite::SpriteLayer`, and its rank in the layer,
-  `render::sprite::SpriteRank`;
-- its figure, `render::sprite::SpriteFigure`: its ordered `render::sprite::SpritePiece` values
-  with `render::piece::PieceOffset`, size `render::sprite::SpriteSize`, picture
-  `render::sprite::SpritePicture`, colour row `render::sprite::SpriteColourRow`, priority over
-  the background `render::sprite::SpritePriority` and flips `types::Flip`;
-- its place, `types::Pair<i16>`;
-- its colours, `render::sprite::SpriteColours`, and its art base, currently a `SpritePicture`;
-- its placing, `render::budget::Placing`;
-- its clip, `render::sprite::SpriteClip`, and its optional window,
-  `render::sprite::SpriteWindow`.
+A simple request takes layer, figure, origin and placing, and defaults to rank zero,
+own colours, zero art base, plane-wrapping coordinates and no origin window.
+Callers may supply the stated alternatives explicitly [C-request-defaults]. The owning
+engine supplies `render::budget::Rules` for the picture. The cursor from
+`render::budget::SlotsUsed` belongs to this budget and may go back to zero on a wrap.
 
-**Deferred interface work.** Figure pieces will store `SpriteLook` alongside the offset.
-Span fields and deserialization will enforce the same ordered bounds as the constructor.
-A request constructor will default to own colours, zero art base and no window. Its
-shape remains open pending an interface with at most four arguments. A distinct
-`render::sprite::SpriteArtBase` and separate `Sinks` and `SinksWithColumnCarry` public variants
-remain planned. The current sink variant takes a column-carry option.
+**What it gives.** The whole-frame builder returns `render::sprite::SpriteFrame` with
+ordered writes, outcomes in original input order and the budget's cleanup directive,
+`Option<render::budget::HiddenSlots>`. The publisher can read whether any draw was refused
+from the frame's outcomes before applying its writes. A successful append
+(`render::sprite::SpriteContribution`) supplies ordered writes, outcomes and the next
+`render::budget::SlotsUsed`. A failed append (`render::sprite::SpriteContributionRefused`)
+reports its reason and the trial outcomes when the input cursor was valid. A write
+(`render::sprite::SpritePlacedPiece`) contains its `render::sprite::SpriteRequestIndex`
+and `render::sprite::SpritePieceIndex`, its `render::budget::Placement`, its
+`render::sprite::SpriteDecodedPlace`, its drawing mode and its resolved
+`render::sprite::SpriteLook`. The decoded place supplies the position for encoding.
+`Sunk` retains its plane column. The ordinary placement view keeps the last
+ordinary-slot write at each surviving point in ascending slot order. An empty
+frame still supplies its cleanup if published.
 
-It reads the sprite budget's rules `render::budget::Rules` (landed) and steps its slots used,
-`render::budget::SlotsUsed` (landed). Whether a request holds its figure by value or by
-reference is the implementer's.
-
-**What it gives.** `render::sprite::SpriteFrame` gives ordered placed writes, reported
-requests and the budget's end-of-frame hide range. Each `render::sprite::SpritePlacedPiece`
-carries its request identity, budget destination, place, drawing mode and resolved
-`SpriteLook`. The look holds size,
-picture, colour row, priority and flips. The encoder receives the placed piece directly.
-
-**Decision 44.** Scenes own their figures and the conditions and order in which they offer
-them. The 128-entry table, encoded parking and sinking coordinates, and shrink cleanup
-belong at the render edge. Parking and sinking can change which later pieces fit. A wrap
-or shrink changes which pieces remain after cleanup. The render edge preserves those
-effects with ordered writes and a hide range. Cleanup hides the tail in the table already
-held by the encoder. The column within its half-plane and appearance still reflect its last
-ordinary write.
-An empty publication hides the whole table, and a cut without a publication retains it.
+**Decision 44.** Which pieces take room, lose room, or survive cleanup can change
+the picture a player sees. Render owns those effects, including how an out-of-view
+parked or sunk piece still uses its slot. The exact publisher owns settings and the
+carried table. A publication can hide the entire table after a wrap even though that
+picture spent every slot. A cut with no publication keeps the displayed table.
+Use `SpriteDecodedPlace` for the projected piece and the published table for exact
+final column and size, including carried settings.
 
 **Leaves to others.** Which figures a domain draws, where, in which layer, with which colours,
 placing, clip and window, and the order of its own requests within a layer, are the drawing
@@ -102,19 +95,23 @@ slots used, which the budget's spec lists as State.
 | a piece's colour row | `SpriteColourRow`: 0 to 7, one of the screen's eight sprite colour rows | `SpriteColoursOfAPiece`, output |
 | a piece's priority | `SpritePriority`: 0 to 3, how far forward of the background layers it shows | `SpriteColoursOfAPiece`, output |
 | a piece's flips | `types::Flip`: none, across, down or both | `SpriteColoursOfAPiece`, output |
-| a figure | `SpriteFigure`: 0 to 65,535 pieces in order, content | every entry |
+| a figure | `SpriteFigure`: 0 to 65,535 pieces in order and ordered local contact boxes, content | drawing reads the pieces; `SpriteFigureContent` |
+| a figure's local contact box | `types::ContactBoxOffsets`: signed 16-bit left, top, right and bottom in whole px from its room origin, with ordered edges | contact readers, `SpriteFigureContent` |
+| the original source | `SpriteRequestIndex` in the caller's slice and `SpritePieceIndex` in the figure, zero-based | outcome and write provenance |
+| an offered request's result | `render::sprite::SpriteRequestOutcome`: `MissingLayer`, `OutsideWindow`, or admitted piece counts | output, publication |
 | a request's place | `Pair<i16>`: x and y, −32,768 to 32,767 px on the sprite plane | every placing entry |
 | a request's layer | `SpriteLayer`: one member of the list below | `SpriteLayersInFrameOrder` |
 | a request's rank | `SpriteRank`: 0 to 255 | `SpriteLayersInFrameOrder` |
 | a request's colours | `SpriteColours`: `Own`, `Replaced(r)` or `Joined(r)`, `r` a colour row | `SpriteColoursOfAPiece` |
-| a request's art base | `SpritePicture`, 0 to 511, added to each piece's picture; 0 for none | `SpriteArtBaseCarries` |
+| a request's art base | `SpriteArtBase`, 0 to 511, the picture adjustment; 0 leaves the look unchanged | `SpriteArtBaseCarries` |
 | a request's placing | the budget's `Placing`: `Wrapping`, `Capped` or `Lone` | `SpriteRequestsCountAgainstTheBudget` |
-| a request's clip | `SpriteClip`: `Wraps`, `LeavesOut(rows a to b)`, `Parks`, `Sinks` with its column-carry option | the clip entries |
-| a request's window | `SpriteWindow`: rows `a` to `b`, and columns `c` to `d` or any column, each bound −32,768 to 32,767 with the first at most the second; or none | `SpriteWindowKeepsTheRequest` |
+| a span | `render::sprite::SpriteSpan`: two inclusive signed `i16` endpoints, first at most last | `SpriteWindow`, `SpriteClip::LeavesOut` |
+| a request's clip | `SpriteClip`: `Wraps`, `LeavesOut(SpriteSpan)`, `Parks`, `Sinks` or `SinksWithColumnCarry` | the clip entries |
+| a request's window | `SpriteWindow`: a row `SpriteSpan` and an optional column `SpriteSpan`; the request can omit the window entirely | `SpriteWindowKeepsTheRequest` |
 | the frame's order | `SpriteFrameOrder`: an explicit list of layers, each at most once (a list naming one twice cannot be built), front first | `SpriteLayersInFrameOrder` |
 | a placed piece's column | 0 to 511, the sprite plane's column; columns 256 to 511 sit left of the screen | output |
 | a placed piece's row | 0 to 255, the sprite plane's row; rows 224 to 255 sit above the screen | output |
-| the frame | `SpriteFrame`: placed writes, missing-layer requests, window-dropped requests, unshown counts, refused draws, hide range | output |
+| the frame | `SpriteFrame`: ordered writes, outcomes in original input order, hide range | output |
 
 `SpriteLayer` has these members, named by what they draw; their order in a frame is only ever
 the frame's `SpriteFrameOrder`:
@@ -133,8 +130,9 @@ the frame's `SpriteFrameOrder`:
 ## Where a request's pieces go
 
 A request is kept or dropped whole by its window, then each piece is placed by the request's
-clip. A piece is shown at a column and a row, parked or sunk (shown nowhere on the screen but
-taking its slot), or left out (taking no slot).
+clip. A piece has an ordinary plane point, is parked or sunk while still spending a
+slot, or is left out and spends no slot. The picture's surviving ordinary points
+are read after cleanup.
 
 ### SpriteWindowKeepsTheRequest
 
@@ -150,9 +148,16 @@ taking its slot), or left out (taking no slot).
   C-window-takes-no-slot].
 - A window that bounds columns, `py` inside and `px` below `c` or above `d` → as above
   [C-window-columns-outside].
+- `SpriteSpan` construction and Serde deserialization accept ordered inclusive
+  `i16` endpoints, including equal bounds. A missing, inverted or out-of-range
+  endpoint pair refuses deserialization. An absent column span leaves columns open.
+  Invalid supplied row or column endpoints refuse the window [C-span-admission].
+- An admitted origin with a translated piece outside the window → the piece
+  still follows the piece clip. An excluded origin with a piece that would reach
+  inside → the request is dropped [C-outcomes-keep-source].
 - checked: constructed (C-window-none, C-window-inside, C-window-at-the-edges,
   C-window-rows-outside, C-window-takes-no-slot, C-window-columns-outside,
-  C-discovery-cinematic-window-and-parking).
+  C-discovery-cinematic-window-and-parking, C-span-admission, C-outcomes-keep-source).
 
 ### SpritePiecesWrap
 
@@ -171,12 +176,15 @@ taking its slot), or left out (taking no slot).
 - summary: a figure cut at a band of rows loses the pieces outside it, and they take no slot.
 - params: the clip's rows `a` to `b`.
 - switch: none.
+- `LeavesOut` takes a checked `SpriteSpan`. Serde refuses the clip when its supplied
+  span is malformed [C-span-admission].
 - `LeavesOut(a to b)`, a piece with `r = py + dy` as a signed 16-bit number from `a` to `b` →
   shown at column `(px + dx) mod 512`, row `r mod 256` [C-leaves-out, C-leaves-out-wraps-the-row].
 - The same, `r` below `a` or above `b` → left out [C-leaves-out, C-leaves-out-wraps-the-row].
 - Every piece left out → no piece of the request is placed, it takes no slot, and the next
   request takes the slot it would have taken [C-leaves-out-all].
-- checked: constructed (C-leaves-out, C-leaves-out-wraps-the-row, C-leaves-out-all).
+- checked: constructed (C-leaves-out, C-leaves-out-wraps-the-row, C-leaves-out-all,
+  C-span-admission).
 
 ### SpritePiecesPark
 
@@ -210,15 +218,15 @@ taking its slot), or left out (taking no slot).
   plane's left end shows one row lower.
 - params: the sinking row, 240.
 - switch: none.
-- The carry `k`: with the column's carry, `k = 1` for a large piece when
+- The carry `k`: for `SinksWithColumnCarry`, `k = 1` for a large piece when
   `(px mod 65,536) + (dx mod 512) ≥ 32,768`, and for a small one when it is at least 65,536;
-  else `k = 0`. Without it, `k = 0` [C-sinks-carry, C-sinks-carry-sinks,
+  else `k = 0`. For `Sinks`, `k = 0` [C-sinks-carry, C-sinks-carry-sinks,
   C-sinks-without-the-carry].
-- `Sinks`, `py` from 0 to 255, `s = py + dy + k` from 0 to 255 → shown at column
+- Either sinking clip, `py` from 0 to 255, `s = py + dy + k` from 0 to 255 → shown at column
   `(px + dx) mod 512`, row `s` [C-sinks-on-screen, C-sinks-carry, C-sinks-at-the-switch].
 - The same, `s` below 0 or above 255 → sunk: column `(px + dx) mod 512`, row 240
   [C-sinks-on-screen, C-sinks-carry-sinks, C-sinks-at-the-switch].
-- `Sinks`, `py` below 0 or above 255, `s = o + dy + k`: `dy` at least 0 and `s` at least 256,
+- Either sinking clip, `py` below 0 or above 255, `s = o + dy + k`: `dy` at least 0 and `s` at least 256,
   or `dy` below 0 and `s` below 0 → shown at column `(px + dx) mod 512`, row `s mod 256`
   [C-sinks-from-below, C-sinks-from-above, C-sinks-at-the-switch].
 - The same, otherwise → sunk [C-sinks-from-below, C-sinks-from-above, C-sinks-at-the-switch].
@@ -234,14 +242,16 @@ taking its slot), or left out (taking no slot).
 - params: the request's colours.
 - switch: none.
 - `Own` → the piece's row (after `SpriteArtBaseCarries`) [C-colours-own].
-- `Replaced(r)` → row `r` [C-colours-replaced].
+- `Replaced(r)` → row `r` after the art-base carry [C-colours-replaced,
+  C-art-base-before-replaced-colour].
 - `Joined(r)` → row `q | r`, `q` the piece's row after `SpriteArtBaseCarries`; where `q` and `r`
   share a bit it counts once, so row 3 joined with 2 is 3 [C-colours-joined,
   C-colours-joined-overlaps, C-art-base-carries].
 - Its size, priority and flips are the piece's own (after `SpriteArtBaseCarries`) whatever the
   colours [C-piece-passes-through].
 - checked: constructed (C-colours-own, C-colours-replaced, C-colours-joined,
-  C-colours-joined-overlaps, C-piece-passes-through, C-art-base-carries).
+  C-colours-joined-overlaps, C-piece-passes-through, C-art-base-carries,
+  C-art-base-before-replaced-colour).
 
 ### SpriteArtBaseCarries
 
@@ -255,8 +265,9 @@ taking its slot), or left out (taking no slot).
 - `t + b` at least 512 → picture `t + b − 512`, and the piece's own row goes up by one; from 7 it
   goes to 0 and the priority goes up by one; from priority 3 it goes to 0 and the flips go up by
   one in the order none, across, down, both; from both they go to none
-  [C-art-base-carries, C-art-base-carries-on].
-- checked: constructed (C-art-base, C-art-base-carries, C-art-base-carries-on).
+  [C-art-base-carries, C-art-base-carries-on, C-art-base-before-replaced-colour].
+- checked: constructed (C-art-base, C-art-base-carries, C-art-base-carries-on,
+  C-art-base-before-replaced-colour).
 
 ## The frame's list
 
@@ -275,8 +286,12 @@ taking its slot), or left out (taking no slot).
 - A request whose layer is absent from the frame order → report the request in input
   order and skip its window and placements. It takes no slot
   [C-order-layer-not-listed].
+- The order list admits each layer at most once. A single-layer owner names that
+  layer directly. Bringing in another owner means supplying the intended shared
+  order [C-append-call-order].
 - checked: constructed (C-order-layers, C-order-swapped, C-order-rank, C-order-as-given,
-  C-order-layer-not-listed, C-order-gameplay, C-overflow-capped-loses-the-last-layer).
+  C-order-layer-not-listed, C-order-gameplay, C-overflow-capped-loses-the-last-layer,
+  C-append-call-order).
 
 ### SpriteRequestsCountAgainstTheBudget
 
@@ -293,52 +308,80 @@ taking its slot), or left out (taking no slot).
   C-leaves-out-all].
 - A kept request, `Lone`, `n` pieces after the clip → `n` lone draws, one per piece in order
   (`LoneSpriteTakesTheNextSlot`, `PastTheEndLandsBeyond`) [C-count-lone-each-piece,
-  C-count-lone-past-the-end]. Unwitnessed: what a lone piece past the table's end does with a
-  column from 256 to 511 or a large size; no vector gives one.
-- A draw the budget refuses (`PastTheReachRefused`) → that draw places nothing, the request is
-  listed as refused once for that draw, so a `Lone` request is listed once per refused piece,
-  and the frame goes on with the next draw [C-count-refused, C-count-refused-each-draw].
-- The frame's drawing ends → the budget's `LeftoverSlotsShowNothing` [C-frame-begins-empty,
-  C-overflow-wrapping-covers-the-first, C-count-lone-past-the-end].
+  C-count-lone-past-the-end]. Its final settings are the encoder's rule.
+- A draw the budget refuses (`PastTheReachRefused`) → that draw places nothing, its
+  request records all refused pieces, and the frame tries the next draw. A partly
+  admitted lone run still writes its admitted prefix
+  [C-count-refused, C-count-refused-each-draw, C-append-outcome].
+- The frame's drawing ends → the budget's `LeftoverSlotsShowNothing`
+  [C-frame-begins-empty, C-overflow-wrapping-covers-the-first, C-count-lone-past-the-end].
 - checked: constructed (C-frame-begins-empty, C-count-parked-takes-a-slot,
   C-count-lone-each-piece, C-count-lone-past-the-end, C-count-refused,
   C-count-refused-each-draw, C-overflow-capped-loses-the-last-layer,
-  C-overflow-wrapping-covers-the-first, C-leaves-out-all).
+  C-overflow-wrapping-covers-the-first, C-leaves-out-all, C-append-outcome).
+
+### SpriteRequestOutcomes
+
+- kind: output.
+- summary: the picture reports how far each offer got, including offers with no writes.
+- params: none.
+- switch: none.
+- A missing layer → `MissingLayer`; its origin and pieces are unexamined. A present
+  layer with an excluded origin → `OutsideWindow`; its pieces are unexamined. Each
+  takes no slot [C-order-layer-not-listed, C-outcomes-keep-source].
+- An admitted origin → counts for pieces left out by the clip, pieces written
+  (ordinary and beyond, including parked and sunk), pieces capped out and pieces
+  refused by the budget. These mutually exclusive counts sum to the authored piece
+  count. An empty figure has four zero counts. A fully clipped nonempty figure has
+  a positive clip count and no writes. A fully capped nonempty figure has a positive
+  capped count and no writes [C-outcomes-keep-source, C-overflow-capped-loses-the-last-layer,
+  C-count-refused-each-draw].
+- Written pieces retain both their input request ordinal and their original piece
+  ordinal before clip omissions. Outcomes are in input order; writes remain in
+  draw order. A scene's compact report of admitted figures keeps the original ordinal
+  on each listed figure. An admitted figure may have no writes or surviving points
+  [C-outcomes-keep-source, C-visible-overwrite-and-cleanup].
+- checked: constructed (C-order-layer-not-listed, C-outcomes-keep-source,
+  C-overflow-capped-loses-the-last-layer, C-count-refused-each-draw,
+  C-visible-overwrite-and-cleanup).
 
 ### SpriteFrameShowsEachPiece
 
 - kind: output.
-- summary: the frame gives each placed write with its destination, place and resolved look,
-  followed by cleanup.
+- summary: a finished plan gives every accepted write and one view of its surviving ordinary
+  points.
 - params: none.
 - switch: none.
-- A piece the budget places → one write carrying its request, budget destination, place
-  and resolved look [C-piece-passes-through, C-count-lone-past-the-end].
-- An ordinary place at plane column `c` and row `r` → decoded at `(c, r)` through row 223, or
-  `(c, r − 256)` from row 224. The decoded `Point` column stays in 0 through 511, including
-  when a negative x wraps to the left half of the plane [C-wraps-around]. Parking and
-  sinking describe how clipping placed the piece, even when their encoded position equals
-  an ordinary place. Actual visibility also depends on encoding and frame cleanup
-  [C-placed-decoding-distinguishes-parking, C-placed-decoding-distinguishes-sinking].
-- A piece the budget leaves unshown → no write; its request's unshown count says how many
-  [C-overflow-capped-loses-the-last-layer].
-- Multiple writes to one destination → the last ordinary write supplies the column within
-  its half-plane, row, picture, colour, priority and flips. The exact encoder also preserves
-  the combined size and horizontal extension settings of its writes in their exact
-  order, including effects of beyond-table writes. A lone draw contributes neither
-  setting. Preserve its mode separately from its look, so the encoder can apply the
-  lone rule without converting the paint information. Apply the hide range after
-  all writes, even when it covers a destination written this frame. The ordered write list
-  can include pieces that the final frame does not show
-  [C-overflow-wrapping-covers-the-first, C-overflow-wrapping-fills-exactly]. The vectors
-  project the provenance of ordinary low writes outside the hide range from that stream.
-- Missing-layer and window-dropped lists use input order. Unshown and refused draws use
-  frame order. Refused lone draws are reported once per refused piece.
+- A piece the budget places → one write carrying original source, budget destination,
+  place, mode and resolved look [C-piece-passes-through, C-count-lone-past-the-end].
+- An ordinary place at column `c` and row `r` → decoded at `(c, r)` through row 223, or
+  `(c, r - 256)` from row 224. Decoded `Point` columns are plane columns 0 through 511.
+  `Parked` and `Sunk` retain their meaning even when an ordinary point has the same
+  position for encoding [C-wraps-around, C-placed-decoding-distinguishes-parking,
+  C-placed-decoding-distinguishes-sinking].
+- For the finished plan's ordinary placement view → find the last write to each
+  ordinary slot, remove slots in the final hide range, and give the remaining `Point`
+  writes in ascending slot order. A parked or sunk write can replace an earlier
+  point, and a hidden slot can have been written this frame. Beyond settings writes
+  contribute no points. This view identifies the places the plan left standing before
+  settings and raster clipping. Its look is the last write's look
+  [C-visible-overwrite-and-cleanup, C-visible-parking-overwrites-point,
+  C-overflow-wrapping-covers-the-first,
+  C-overflow-wrapping-fills-exactly].
+- A whole-frame budget refusal → keep its accepted writes, request outcomes and
+  final cleanup directive available for inspection, with the budget refusal exposed
+  to publication. See [SpritePicturePublication](#spritepicturepublication) for the
+  publisher's result [C-frame-with-refusal].
+- The directive uses the selected budget's slots. An empty frame under a 256-slot
+  budget gives a directive to hide slots 0 through 255. The reference budget
+  gives a directive to hide slots 0 through 127
+  [C-frame-expanded-cleanup, C-frame-empty-plan].
 - checked: constructed (C-piece-passes-through, C-count-lone-past-the-end, C-wraps-around,
   C-placed-decoding-distinguishes-parking, C-placed-decoding-distinguishes-sinking,
-  C-overflow-capped-loses-the-last-layer,
+  C-visible-overwrite-and-cleanup, C-visible-parking-overwrites-point,
   C-overflow-wrapping-covers-the-first, C-overflow-wrapping-fills-exactly,
-  C-discovery-cinematic-window-and-parking).
+  C-discovery-cinematic-window-and-parking, C-frame-with-refusal,
+  C-frame-expanded-cleanup, C-frame-empty-plan).
 
 ## Order that matters
 
@@ -364,43 +407,55 @@ specs cite them. The recorded witnesses are named in First domains and rows to c
 | a played intro scene, the scene first | `SceneObjects`, `Samus`, `SamusShots` |
 | a played intro scene, Samus first | `Samus`, `SamusShots`, `SceneObjects` |
 | a played intro scene, Samus hidden | `SceneObjects` |
-| any other screen | `SceneObjects` |
+| a scene-only picture | `SceneObjects` |
 
 Unwitnessed: the elevator and blackout row. No recorded frame shows its countdown, and the
 countdown may be drawn there twice in one frame, which a list naming each layer once cannot
 express. The row is confirmed or changed before the countdown or the blackout moves.
 
-## The piece table
+## Figure content
 
-A figure is content: an ordered list of pieces, imported from the player's game and replaceable
-by a look pack (engine §3). Each piece is one row:
+### SpriteFigureContent
 
-| Field | Values |
-| --- | --- |
-| offset | x −256 to 255, y −128 to 127 |
-| size | small or large |
-| picture | 0 to 511 |
-| colour row | 0 to 7 |
-| priority | 0 to 3 |
-| flips | none, across, down or both |
+- kind: mechanic.
+- summary: an imported figure carries its drawing pieces and any touch geometry at
+  their shared origin.
+- params: ordered pieces and contact boxes from content.
+- switch: none.
+- A simple figure → ordered pieces and zero or more ordered contact boxes. Each
+  piece has an offset and `SpriteLook`. Each box has signed left, top, right and
+  bottom in whole pixels from that figure's origin. Accept equal bounds and refuse
+  either inverted axis. A box can exist with no pieces, and pieces can exist with
+  no box [C-figure-content].
+- A multipart producer's look → an ordered list of parts. Each part has a signed whole-pixel
+  `Pair<i16>` offset from the look's origin and one simple `SpriteFigure`. Its
+  pieces and contact boxes are local to that part. Preserve part order and the
+  order of its pieces and boxes. The producer offers the parts at their own origins,
+  using the draw and contact rules of its domain [C-figure-content,
+  C-multipart-part-order].
+- A look replacement for a figure key → replace that figure's ordered pieces.
+  Base content owns the key, part anchors and contact boxes. A change to the
+  sprite art or a drawing exclusion leaves the gameplay geometry available
+  [C-figure-content].
+- checked: constructed (C-figure-content, C-multipart-part-order).
 
-The vectors write a piece as `{ x, y, picture }`, with `size = "small"`, `row = 0`,
-`priority = 0` and `flip = "none"` unless given, and `count = n` for `n` equal pieces in a row.
+The compact vector table writes a piece as `{ x, y, picture }`, with `size = "small"`,
+`row = 0`, `priority = 0` and `flip = "none"` unless specified. `count = n` expands one
+row into `n` equal pieces. Imported content carries a checked offset and a complete
+look. The compact notation belongs to the vectors.
 
 ## First domains and rows to come
 
-**First: screens-flight and screens-explosion.** The implementer round that builds this
-mechanism moves [the flight to the station](screens-flight.md) and
+**Scenes on the list.** The first round moved [the flight to the station](screens-flight.md) and
 [the station's explosion](screens-explosion.md) onto it. Each already holds its own copy of this
 list's parts: the parking clip, a rows test, capped draws and a fixed order of its sprites, all
-in one crate. Neither needs another
-domain's requests, because each frame is `SceneObjects` alone. The flight's overflow is recorded
+in one crate. Each frame uses `SceneObjects` alone. The flight's overflow is recorded
 (sprite-budget R-flight-full and R-flight-full-second). Their rows:
 
 | Row | The flight | The explosion |
 | --- | --- | --- |
-| frame's order | any other screen: `SceneObjects` | any other screen: `SceneObjects` |
-| requests | one per sprite drawn: each kind placed, the vortex with the figure its program shows | once pictures are placed, one per drawing: the large asteroids, each live burst showing a picture, the small asteroids, the background's current drawing |
+| frame's order | `SceneObjects` alone | `SceneObjects` alone |
+| requests | one per placed kind, with the vortex's currently selected figure | once pictures are placed, one per drawing: the large asteroids, each live burst showing a picture, the small asteroids, the background's current drawing |
 | figure | the kind's look | the drawing's pieces |
 | layer | `SceneObjects` | `SceneObjects` |
 | rank | its place in the flight's order: rushing stars 0, large asteroids 1, station 2, small asteroids 3, vortex 4, distant stars 5 | large asteroids 0; every burst 1, given in the bursts' front-to-back order; small asteroids 2; background 3 |
@@ -408,47 +463,36 @@ domain's requests, because each frame is `SceneObjects` alone. The flight's over
 | window | rows −128 to 382, any column | none |
 | clip | `Parks` | `Parks`; its rows stay 0 to 255, because the explosion refuses a step that would place a drawing outside them, so only the near arms apply |
 | placing | `Capped` | `Capped` |
-| colours and art base | `Replaced(r)`, `r` the kind's colour row from the flight's content (a per-kind colour row, to add); art base 0 | `Replaced(r)`, `r` the drawing's colour row from content: the asteroids', the burst track's or the background's picture colours; art base 0 |
+| colours and art base | `Replaced(r)`, `r` the kind's colour row from the flight's `SpriteColourRows`; art base 0 | `Replaced(r)`, `r` the drawing's colour row from content: the asteroids', the burst track's or the background's picture colours; art base 0 |
 
-Both domains' vectors stay unchanged. The flight's sprites drawn are its requests less those the
-frame lists as dropped, so a sprite left out by its rows is told apart from one whose look has no
-pieces. A domain reads its own pieces through the decoded place of `SpriteFrameShowsEachPiece`.
-The budget draws each reports are one `Capped` draw per request with at least one piece, in the
-frame's order. A request with no pieces places nothing and takes no slot, as each domain's
-vectors have it. Under these rows the list's `Parks` and window arms give each domain's stated
-pieces: the flight's `PiecesArePlaced` and `OutOfRangeSpritesAreLeftOut`, and the explosion's
-`SceneDrawOrder`. Both scenes replace each piece's colour row with the drawing's own; no vector
-of either domain checks a piece's colour row.
+Flight's admitted figure list follows the listed origin rule, keeping each
+request's original ordinal for the join to its outcome and writes. Each domain
+reads piece placement from `SpriteDecodedPlace`. A budget that loses a whole
+admitted figure still reports its admitted reference and its capped count.
 
-The flight's look and the explosion's drawing hold only piece offsets today. Each becomes a
-`SpriteFigure`. Both domains' vectors give only offsets, so their tests fill each vector piece's
-other fields with the defaults: picture 0, small, row 0, priority 0, no flips. The explosion
-keeps its drawing's name beside the figure, since its vectors name drawings. Filling the real
-pieces from the player's game is the importer's, outside the round.
+Flight derives ranks from its one order list. Explosion gives equal rank to all
+bursts and retains their order as offered. The two scene models accept the
+owning picture's `render::budget::Rules` as scene configuration at the same
+model boundary. Unfinished cuts leave the published table and the scene State as
+they stood. The scene-owned explosion report carries its ordered drawing
+descriptions and optional `SpriteFrame`; a held cut carries the evaluated
+descriptions for observation and offers no new frame. See
+[SceneDrawOrder](screens-explosion.md#scenedraworder) for its origin refusals.
 
-**Deferred scene interface follow-through.** Flight uses its display order to derive rank. Finished
-flight and explosion picture reports own their ordered draw descriptions and sprite frame.
-An unfinished cut supplies no new frame. Verification reads the model's descriptions from
-the same report; it does not build them again. Both scenes receive sprite budget rules at the
-same boundary. The single-layer order is named for the scene objects it contains. The
-flight's horizontal motion names describe its plane behavior. The existing explosion
-validation and the flight window remain in force pending a separate decision about
-out-of-band origins.
-
-**Rows to come**, each its domain's round or repair lane, and each a pointer in its spec:
+**Consumer rows.** Their owner rounds keep the producer's timing and placement.
 
 | Domain | Its rows |
 | --- | --- |
-| [screens-discovery](screens-discovery.md) | `SceneObjects`, the frame's order chosen each frame from the three played intro scene rows; its figures and rows stated when it moves; Samus's requests come from her domain or, until it moves, from game. Its recorded order vectors witness the selected order. `C-discovery-scene-first-shares-budget` is a constructed shared-list check. Live publication and its order-fault witness belong to the consumer round |
+| [screens-discovery](screens-discovery.md) | `SceneObjects`, the frame's order chosen each frame from the three played intro scene rows; its real art and one invented room contribution already reach the scoped production compositor. The consumer round makes the scene the owner of its ordered publication and checks the live room contribution |
 | [screens-zebes](screens-zebes.md), [screens-flashback](screens-flashback.md), [screens-intro](screens-intro.md) | `SceneObjects`; the flashback's ranks are its draw ranks, the intro's caret ranks ahead of the discovery |
 | [interface-hud](interface-hud.md) | `Countdown`, `Wraps`, `Capped`, `Replaced(5)` |
-| [samus-appearance](samus-appearance.md) | `Samus` and `HeldSamus`, `Wraps`, own colours: the upper and lower halves `Wrapping`, the chest piece `Lone` |
+| [samus-appearance](samus-appearance.md) | `Samus` and `HeldSamus`, `Wraps`, own colours: the upper and lower halves `Wrapping` at their projected art origin, the chest piece `Lone` at its unrotated origin. Use the authored figures at those origins when this consumer moves. |
 | [weapons-projectiles](weapons-projectiles.md) | `SamusShots` and `Bursts`, `Wraps`, own colours |
-| [boss-ceres-ridley](boss-ceres-ridley.md) | `ActorsDuringTurns` (the early draws, `LeavesOut` rows 0 to 223), his actor depth (the body, `Sinks` with the column's carry, parts windowed −128 to 383; unwitnessed: whether his body's carry counts a large piece as this spec's carry does), `ActorsLast` (the late draws; the door `Parks` and `Capped`, to confirm before it moves that its places' rows stay 0 to 255, or `Parks` gets a variant); witnessed by its RP-order vectors |
-| [enemy-interactions](enemy-interactions.md) | the shaft's picture: the stationary effects in `ActorShotsInFront`, the overlay and the vents at their actor depths, joined colours and art base; witnessed by its R-shaft and R-effect order vectors |
+| [boss-ceres-ridley](boss-ceres-ridley.md) | `ActorsDuringTurns` (the early draws, `LeavesOut` rows 0 to 223), his actor depth (the body, `SinksWithColumnCarry`, as each part origin is admitted by [BodyParts](boss-ceres-ridley.md#bodyparts)), `ActorsLast` (the late draws; the door `Parks` and `Capped` at a row 0 through 255); witnessed by its RP-order vectors |
+| [enemy-interactions](enemy-interactions.md) | the shaft's picture: the stationary effects in `ActorShotsInFront`, the overlay and the vents at their actor depths, joined colours and art base; the [vent's same keyed figure](boss-ceres-ridley.md#puffreach) supplies pieces and local boxes; witnessed by the shaft's indexed actor picture |
 | [screens-blackout](screens-blackout.md) | the countdown and her held picture in the passage's order |
 
-## Appending to a picture already being prepared (#1440 proposal)
+## Appending to a picture already being prepared
 
 ### SpriteOwnersShareTheNextSlot
 
@@ -458,28 +502,69 @@ out-of-band origins.
   contributions arrive and when the picture is ready to publish.
 - params: the sprite budget's rules.
 - switch: none.
-- A contribution arrives while a picture is being prepared → count its kept pieces with
-  `SpriteRequestsCountAgainstTheBudget` from the current `render::budget::SlotsUsed`. Return its
-  ordered writes and the next cursor. Its writes may reach a destination already written in this
-  picture. Its order is relative to the contributions already placed. A contribution that offers
-  several ranked requests may use `SpriteLayersInFrameOrder` within that group
-  [C-append-shared-wrap, C-append-capped-prefix].
-- A contribution is empty, wholly dropped or wholly capped out → no writes. The prior cursor and
-  display settings remain [C-append-capped-prefix, C-append-empty].
-- An owner contribution requires an encodable group and any draw or destination in that group is
-  refused → report the refusal without committing any writes or cursor advance for that group.
-  Keep the preceding successful contributions. The whole-frame list's reporting of individual
-  refused draws remains as in `SpriteRequestsCountAgainstTheBudget`
-  [C-append-budget-refusal, C-append-destination-refusal].
-- At the render edge, apply the contribution's writes in order to the current table. An ordinary
-  write replaces the slot's low entry and joins its existing column and size settings with the
-  new settings. A write beyond the slots replaces its destination settings group. A picture
-  preparation that uses fresh settings clears them at the start. A preparation that reuses
-  settings can replace the settings for its own written slots while retaining every other
-  slot's settings [C-append-shared-wrap, C-append-beyond-settings, C-append-carried-settings].
-- A picture is ready to publish → apply `LeftoverSlotsShowNothing` once at the final cursor.
-  Cleanup changes only the hidden slots' rows. A cut without a publication keeps the displayed
-  table [C-append-shared-wrap, C-append-empty].
+- A contribution arrives while a picture is being prepared → count its pieces
+  with `SpriteRequestsCountAgainstTheBudget` from the current cursor. A successful
+  contribution reports its ordered writes, request outcomes and next cursor.
+  The earlier contribution's cursor establishes its starting place
+  [C-append-shared-wrap, C-append-capped-prefix, C-append-call-order].
+- Layers and ranks order the requests within a single call. For global layer
+  and rank priority, give one combined slice. For ordered preparation steps,
+  give consecutive contributions, each with its own local identities. Caller
+  order wins across calls. Each owner keeps its own report when joining results
+  [C-append-call-order].
+- A contribution with no written pieces → return an empty write list and the
+  incoming cursor [C-append-capped-prefix, C-append-empty].
+- A draw in an owner contribution is refused → the contribution fails atomically:
+  report its trial outcomes, offer no writes or cursor advance, and keep prior
+  successful contributions. The budget refusal is `render::budget::PastTheReach`
+  [C-append-budget-refusal, C-append-outcome].
+- A valid wrapping draw at cursor 128 in a 128-slot table can plan a `Beyond(0)`
+  write for the publisher to assess. In the contribution starting at 127, return
+  the ordinary write at `Slot(127)` followed by `Beyond(0)` and a next cursor of 1
+  [C-append-destination-refusal].
+- Restore a cursor from zero through the selected budget's reach, inclusive.
+  A restore or append past that reach is invalid, including an empty append.
+  A cursor equal to reach is valid and the budget handles exhaustion there.
+  Apply the same check on finishing. Keep that picture's budget through every
+  append and its finish. These checked boundaries leave the raw budget operations'
+  existing behavior intact
+  [C-append-cursor-admission].
+- A ready plan supplies `LeftoverSlotsShowNothing` once at the final cursor
+  [C-append-shared-wrap, C-append-empty].
 - checked: constructed (C-append-shared-wrap, C-append-capped-prefix, C-append-empty,
   C-append-budget-refusal, C-append-destination-refusal, C-append-beyond-settings,
-  C-append-carried-settings).
+  C-append-carried-settings, C-append-outcome, C-append-cursor-admission,
+  C-append-call-order, C-append-lone-keeps-settings, C-append-lone-beyond-uses-low-fields).
+
+### SpritePicturePublication
+
+- kind: output.
+- summary: the exact publisher applies the ordered writes and final cleanup to sprite memory.
+- params: the plan, destination table and carried slot settings.
+- switch: none.
+- `game::exact` validates the whole plan before applying any writes or preclear.
+  A refused frame, an unencodable destination or a cleanup directive beyond the
+  exact table's slots refuses publication and preserves
+  the prepared table, cursor and displayed table. In the rejected append the
+  cursor remains 127 [C-publish-frame-refusal, C-publish-destination-refusal,
+  C-publish-expanded-cleanup-refusal].
+- The exact publisher prepares fresh settings or carries existing
+  settings as the picture's producer requires. Ordinary writes join the
+  slot's settings and replace its position within the half-plane, row and
+  look. An explicitly reset group of owned slots starts its own settings at
+  zero and retains settings for other slots. Beyond writes replace the
+  affected settings group. Lone writes contribute no size or half-plane
+  settings. These rules apply at publication, with the same budget results
+  [C-publish-shared-wrap, C-publish-beyond-settings, C-publish-carried-settings,
+  C-publish-lone-keeps-settings, C-publish-lone-beyond-uses-low-fields].
+- Apply cleanup after the ordered writes, changing only the hidden slots' rows.
+  The final encoded column and size take their values from the packed settings.
+  A fresh empty plan clears the settings and hides every slot when published.
+  A cut without publication keeps the displayed table
+  [C-publish-shared-wrap, C-publish-empty, C-publish-overwrite-and-cleanup,
+  C-hold-empty-plan].
+- checked: constructed (C-publish-frame-refusal, C-publish-destination-refusal,
+  C-publish-expanded-cleanup-refusal,
+  C-publish-shared-wrap, C-publish-beyond-settings, C-publish-carried-settings,
+  C-publish-lone-keeps-settings, C-publish-lone-beyond-uses-low-fields,
+  C-publish-empty, C-publish-overwrite-and-cleanup, C-hold-empty-plan).

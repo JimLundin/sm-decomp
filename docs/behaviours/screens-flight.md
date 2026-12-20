@@ -1,6 +1,7 @@
 # The gunship's flight to Ceres: behaviour spec
 
-Mechanisms: render::light, render::palette, render::plane, types::program, render::budget
+Mechanisms: render::light, render::palette, render::plane, types::program, render::budget,
+  render::sprite
 
 Mechanism spec: its music requests are rows of the
 [music request](audio-music-request.md#the-senders-rows): `sound::MusicRequest`, and its reply
@@ -42,17 +43,16 @@ place and speed), how it turns (the plane's angle
   the label layer or pauses. The caller chooses the language's label from the game's options.
   The vortex program selects one of two picture slots. A look pack can replace the art
   in those slots. The slot order, holds and loop stay fixed by the scene's program.
-- **The sprites' looks** (content): each kind's look, including the vortex's two pictures:
-  a list of pieces in order, each with its offset from the sprite's place, and its picture,
-  flips, size and colour row, which this spec carries to the sprite drawing and does not read.
-  This spec says which look each sprite shows, which sprites are drawn and in what order, and
-  where each piece lands or that it is hidden.
+- **The sprites' looks** are ordered `render::sprite::SpriteFigure` content for
+  each kind, including the two vortex looks. Flight selects the figure, origin,
+  rank and colour row and offers them as `render::sprite::SpriteDrawRequest` values.
+- **The sprite budget** is `render::budget::Rules` from the picture owner,
+  part of the flight's configuration independently of which cut advances.
 
 **What it hands the others, each frame:** the plane's transformation (four values) and its
 scroll, to the renderer (the plane's drawing is the platform's); the flash, to the renderer's
-colour blend; the sprites it draws, front first, each with its place, its look and each piece's
-place on the screen or that it is hidden, to the sprite drawing, and each sprite drawn as one
-capped draw of its pieces to the budget of pieces (#1012); each letter as its step begins, to
+colour blend; its ordered admitted `scenes::flight::DrawnSprite` references and
+`render::sprite::SpriteFrame` from the shared draw list; each letter as its step begins, to
 the tile writing; the screen's brightness, to the renderer; one draw of the game's random
 number, to shared-random. On the first finished frame it asks audio to load and play the Ceres
 flight tune. `scenes::flight::FlightReport::music_sample` (add, `Option<sound::MusicReply>`)
@@ -67,19 +67,18 @@ front, then from behind), how the picture's layers mix as each stage sets them, 
 pictures are content, drawn by the platform, and not compared here. Loading the flight's content
 (its colours included), its length and the lag frames are the platform's (T1). Its music is
 asked through the music request (`sound::MusicRequest`). The opening schedule supplies the
-live reply at the flight's read. Saving the file as the new game begins is P2's. Which pieces
-the screen
-has room for in a frame is the budget's (#1012). The flight hands it each sprite drawn, in order,
-as one capped draw with its count of pieces. Writing a piece's picture, flips, size and colour
+live reply at the flight's read. Saving the file as the new game begins is P2's. The shared
+[draw list](sprite-draw-list.md) owns origin admission, piece placement and slot allocation
+for Flight's ordered capped requests. Writing a piece's picture, flips, size and colour
 row into the screen's sprite table is the engine's encoding. What the random number is used for
 is its readers'.
 
-**What it extends.** The flight's frame report carries the music requests to audio, the
-sprites drawn with their pieces, the draws for the budget and the random draws.
+**What it extends.** The flight's frame report carries the music requests to audio,
+admitted sprite references, the shared sprite frame and the random draws.
 
 **What it replaces.** The engine's game code decides these today: the State the flight begins
-with; the order the sprites are drawn in, which lie out of range above or under the screen,
-where each piece lands and which are hidden; the vortex's alternating look; that each of the
+with; the order, origin window and placing of its sprite requests, and the figure
+each offers; the vortex's alternating look; that each of the
 flight's frames draws the random number once; and that its next frame after it is done is the
 new game's.
 
@@ -103,7 +102,7 @@ the platform's and carries nothing of this domain over).
 | the plane's angle | 256ths of a turn, 0 to 255 | how the gunship is turned | `PlaneTransforms`; set by `FlightIsMadeReady`, `ViewTurnsAway`, `StationComesIntoView`, `FlightEnds` |
 | the plane's zoom | 256ths, 0 to 32,767 | how large the gunship looks | `GunshipRushesIn`, `GunshipFliesAway`, `PlaneTransforms` |
 | the plane's position | `(x, y)`, px with a fraction in 65,536ths, each signed 16-bit whole px | where the gunship stands on the screen | `StarsRushPast`, `GunshipFliesAway`, `PlaneTransforms` |
-| the sprites | a set of sprites, at most one of each `FlightSprite` kind (`RushingStars`, `Station`, `SmallAsteroids`, `LargeAsteroids`, `Vortex`, `DistantStars`) with its place `(x, y)`, px with a fraction in 65,536ths on each; the rushing stars with their speed, 256ths of a px per frame, signed 16-bit; every other with its drift, 65,536ths of a px per frame, signed, and whether its x wraps across 0 to 511 | where the stars, the asteroids, the vortex and the station are | `StarsRushPast`, `SpritesDrift`, `OutOfRangeSpritesAreLeftOut`, `SpritesDrawFrontToBack`; output (the sprite drawing) |
+| the sprites | a set of sprites, at most one of each `FlightSprite` kind (`RushingStars`, `Station`, `SmallAsteroids`, `LargeAsteroids`, `Vortex`, `DistantStars`) with its place `(x, y)`, px with a fraction in 65,536ths on each; the rushing stars with their speed, 256ths of a px per frame, signed 16-bit; every other with its drift, 65,536ths of a px per frame, signed, and whether its horizontal drift wraps across 0 to 511 | where the stars, the asteroids, the vortex and the station are | `StarsRushPast`, `SpritesDrift`, `OutOfRangeSpritesAreLeftOut`, `SpritesDrawFrontToBack`; output (the sprite drawing) |
 | the vortex's look | `VortexLook`: `First` or `Second`, read from its program's current show while the vortex is placed | which of its two pictures the vortex shows | `VortexAlternates`; output (the sprite drawing) |
 | the flash | `(r, g, b)`, 0 to 31 each; black as the flight begins | how white the screen's backdrop glows | `FlashFades`; output (the renderer) |
 | the label's progress | the label program's cursor, present in `Label`; the current show and its hold left in frames, 1 to 65,535 | when the next letter appears | `LabelIsTyped` |
@@ -125,7 +124,7 @@ of them in any value this spec allows, read them back, carry them and restore th
 | --- | --- | --- |
 | a track waits | `sound::MusicReply`'s `waiting`: a request waits in the music request's queue as the frame's step runs | `PictureAppears` |
 | sampled reply | `Option<sound::MusicReply>`, one reply per reached readiness read | `PictureAppears`, Flow and replay |
-| the sprites' looks | content: for each kind its look, the vortex its first and its second, each a list of pieces in order; each piece its offset from the sprite's place, x −256 to 255 and y −128 to 127 whole px, and its picture (carried, not read) | `PiecesArePlaced`, `SpritesDrawFrontToBack` |
+| the sprites' looks | `render::sprite::SpriteFigure` per kind, with first and second figures for the vortex | `PiecesArePlaced`, `SpritesDrawFrontToBack` |
 | the scene | content: made ready, the angle, the zoom (0 to 32,767), the plane's place (whole px) and the rushing stars' place and speed; the turn, the angle, the plane's place and the sprites placed, at most one of each kind (each a kind, a place, a drift and a wrap); the label and vortex programs, whose shows hold for 1 to 65,535 frames | `FlightIsMadeReady`, `ViewTurnsAway`, `StationComesIntoView`, `LabelIsTyped` |
 
 ### 1.4 What it reports (Outputs)
@@ -135,8 +134,8 @@ of them in any value this spec allows, read them back, carry them and restore th
 | the plane's transformation | four signed 16-bit values `(a, b, c, d)`, in 256ths (`PlaneTransforms`) | output (the renderer's plane) |
 | the scroll | `(x, y)`, the whole pixels of the plane's position, 16-bit | output (the renderer) |
 | the flash | `(r, g, b)` as it stands | output (the renderer's colour blend) |
-| the sprites drawn | an ordered list, front first (`SpritesDrawFrontToBack`): each sprite drawn this frame with its kind, its whole-pixel place, for the vortex its look, and its look's pieces in order, each `Shown` at `(x, y)` (x 0 to 511, y −32 to 223, whole px) or `Hidden` (`PiecesArePlaced`); a sprite out of range (`OutOfRangeSpritesAreLeftOut`) is left out | output (the sprite drawing) |
-| the budget's draws | one draw per sprite drawn, in the list's order: placed `Capped`, with its count of pieces, hidden ones included | output (the budget, #1012) |
+| admitted figures | ordered `scenes::flight::DrawnSprite` references, front first, with `Appearance`, whole-pixel origin and original `render::sprite::SpriteRequestIndex` | output |
+| sprite frame | `render::sprite::SpriteFrame`: outcomes, writes and cleanup | output (the sprite drawing) |
 | the random draws | a count of draws of the game's random number this frame, 0 or 1 (`EachFrameDrawsOnce`) | output (shared-random) |
 | a letter typed | an event: the letter and its place, as its step begins | output (the tile writing) |
 | the screen's brightness | `ScreenLight`, every frame | output (the renderer) |
@@ -290,6 +289,8 @@ of them in any value this spec allows, read them back, carry them and restore th
   [C-vortex-back, C-drift-negative]. A show held for more than one frame keeps its picture
   [C-vortex-holds-picture].
 - No vortex placed → no look [C-done, R-fade-last].
+- This drawing contract uses the admitted vortex programs and their carried
+  samples. Existing snapshot admission for Flight is outside this round.
 - checked: oracle (recorded cases R3, V1, and the row's cuts 116 to 801, harness case H2);
   constructed.
 
@@ -385,16 +386,16 @@ Draw list: these sprites are rows of [the sprite draw list](sprite-draw-list.md)
   place and goes on moving, and takes none of the screen's pieces.
 - params: the rows drawn, a whole-pixel y from −128 to 382.
 - switch: Fixed.
-- A placed sprite, its whole-pixel y `y` with `−128 ≤ y ≤ 382` → drawn [R-draw-order,
+- A placed sprite, its whole-pixel y `y` with `−128 ≤ y ≤ 382` → admitted [R-draw-order,
   C-far-edges]
 - A placed sprite, `y < −128` or `y > 382` → left out; its place, drift and look go on as
   ever [C-far-edges, C-far-vortex]
-- Its x does not decide it: a sprite anywhere across is drawn while its y is in range
-  (C-far-edges). Which of its pieces land on the screen is `PiecesArePlaced`'s, and which the
-  screen has room for is the budget's (#1012).
+- Its x does not decide it: a sprite anywhere across is admitted while its y is in range
+  [C-far-edges, C-flight-admitted-figures]. The clip in `PiecesArePlaced` gives the piece
+  positions and the [sprite budget](sprite-budget.md) decides which fit.
 - checked: oracle (R-draw-order); constructed (C-far-edges, C-far-vortex, C-pieces-edges,
-  C-pieces-low); original only for sprites out of range (the game's scene keeps every sprite in
-  range).
+  C-pieces-low, C-flight-admitted-figures); original only for out-of-range origins,
+  which are absent from the shipped scene.
 
 ### SpritesDrawFrontToBack
 - kind: mechanic.
@@ -405,33 +406,37 @@ Draw list: these sprites are rows of [the sprite draw list](sprite-draw-list.md)
 - params: the order, front first: `RushingStars`, `LargeAsteroids`, `Station`, `SmallAsteroids`,
   `Vortex`, `DistantStars`.
 - switch: Fixed.
-- The sprites drawn this frame (`OutOfRangeSpritesAreLeftOut`) → the list of sprites drawn, in that
-  order, each with its kind and its whole-pixel place (`floor` of x and of y), the vortex with
-  its look [R-appear, R-turn, R-draw-order, C-draw-order-all, C-far-edges]
-- Each sprite in the list whose look has pieces → one draw to the budget, placed `Capped`, its
-  count the number of pieces in its look, hidden ones included, in the list's order
+- The sprites admitted this frame (`OutOfRangeSpritesAreLeftOut`) → give their figures
+  in that order, each with its input request ordinal, its kind and whole-pixel place
+  (`floor` of x and of y), with the vortex's look selected. Each rank is the
+  figure kind's position in this order [R-appear, R-turn, R-draw-order,
+  C-draw-order-all, C-far-edges]
+- A figure uses all the remaining slots or receives none → the list keeps its
+  admitted reference. Read its request outcome and surviving ordinary placements
+  from the frame using the original request ordinal [C-flight-admitted-figures].
+- For each figure, offer one `SpriteDrawRequest` in `SceneObjects` with its rank,
+  `Capped` placing, the figure kind's colour row as `SpriteColours::Replaced`,
+  zero art base, the cinematic origin window and `Parks` clip.
+  Its written and capped counts come from the frame's request outcome
   [R-draw-order, C-pieces-hidden]
-- A sprite in the list whose look has no pieces → no draw to the budget; it stays in the list
-  with no pieces [C-pieces-hidden, C-draw-order-all]
-- No sprite drawn → an empty list and no draw [R-fade-last, C-far-vortex]
+- A figure with no pieces stays in the admitted list and writes nothing
+  [C-pieces-hidden, C-draw-order-all]
+- No sprite admitted → an empty reference list and no planned writes [R-fade-last, C-far-vortex]
 - checked: oracle (recorded cases S3, R3, V1, and every cut from 32 to 802 by the sprites the
-  row holds, harness case H2); constructed.
+  row holds, harness case H2); constructed (C-flight-admitted-figures).
 
 ### PiecesArePlaced
 - kind: mechanic.
-- summary: each piece of a drawn sprite's look lands at the sprite's place moved by
-  the piece's offset; a piece that would land outside the screen's rows is hidden, but still
-  counts as one of the sprite's pieces.
-- params: the rows shown, −32 to 223; the width across, 512.
+- summary: ordinary points use the sprite's place and its pieces' offsets. A
+  parked piece spends a slot out of view.
+- params: the draw list's parking clip.
 - switch: Fixed.
-- A drawn sprite at whole px `(X, Y)`, a piece of its look at offset `(dx, dy)`, `y = Y + dy`
-  with `−32 ≤ y ≤ 223` → `Shown` at `((X + dx) mod 512, y)` [R-draw-order, C-pieces-hidden,
-  C-pieces-edges]
-- `Y` from 256 to 382 and `y` 480 or more → `Shown` at `((X + dx) mod 512, y − 512)`: a piece
-  that far down shows at the top edge [C-pieces-low]
-- Any other `y` → `Hidden` [C-pieces-hidden, C-pieces-edges, C-pieces-low]
-- The pieces keep their look's order. x never hides a piece: the screen shows x 0 to 255 and
-  takes 256 to 511 as just off its left edge (the renderer's).
+- An admitted flight figure → use the shared [parking clip](sprite-draw-list.md#spritepiecespark).
+  Ordered `render::sprite::SpritePlacedPiece` writes give ordinary `SpriteDecodedPlace::Point`
+  and `Parked` placements subject to the budget. The
+  [ordinary placement view](sprite-draw-list.md#spriteframeshowseachpiece)
+  reports the points that survive. The flight fixture also checks parked writes in order
+  [R-draw-order, C-pieces-hidden, C-pieces-edges, C-pieces-low].
 - checked: oracle (the row's cuts 32 to 801, harness case H2, by the screen's sprite table with
   the game's looks); constructed.
 
@@ -463,8 +468,8 @@ Draw list: these sprites are rows of [the sprite draw list](sprite-draw-list.md)
   first picture on that frame. Then the stars rush (`StarsRushPast`) if the stage is
   `RushingIn`, and every placed sprite drifts (`SpritesDrift`). Publish the transform and
   scroll (`PlaneTransforms`) with the sprite list (§8) from the resulting State.
-- **The sprites drawn** are listed front first (`SpritesDrawFrontToBack`), and the budget takes
-  their draws in that order, so the order decides which shows in front and which loses pieces
+- **The sprites drawn** are listed front first (`SpritesDrawFrontToBack`), and the draw list
+  processes their requests in that order, so the order decides which shows in front and which loses pieces
   when the screen runs out.
 - So on the turn's frame the new sprites are drawn where they have drifted to, the vortex in its
   first look.
@@ -521,10 +526,9 @@ Draw list: these sprites are rows of [the sprite draw list](sprite-draw-list.md)
 ## Source references
 
 - [src/flight/drawing.rs](../../crates/clean/scenes/src/flight/drawing.rs)
-  - `OutOfRangeSpritesAreLeftOut` (`ROWS_DRAWN`, `drawn`)
-  - `PiecesArePlaced` (`FARTHEST_DOWN_ROW`, `LOW_SPRITE_ROWS`, `ROWS_SHOWN`, `ROWS_WRAPPED`,
-    `WIDTH_ACROSS`, `land`, `low_piece_at_top`)
-  - `SpritesDrawFrontToBack` (`DRAW_ORDER`, `budget_draws`, `drawn`)
+  - `OutOfRangeSpritesAreLeftOut` (`CINEMATIC_SPRITE_WINDOW`, `drawn`)
+  - `PiecesArePlaced` (`drawn`)
+  - `SpritesDrawFrontToBack` (`DRAW_ORDER`, `drawn`)
 - [src/flight/frame.rs](../../crates/clean/scenes/src/flight/frame.rs)
   - `EachFrameDrawsOnce` (`FlightReport::random_draws`, `random_draws`)
   - `FlightEnds` (`FlightReport::done`, `hands_on`)
@@ -532,7 +536,7 @@ Draw list: these sprites are rows of [the sprite draw list](sprite-draw-list.md)
   - `PictureAppears` (`FlightReport::music_sample`, add)
   - `LabelIsTyped` (`FlightReport::typed`)
   - `PlaneTransforms` (`FlightReport::plane`)
-  - `SpritesDrawFrontToBack` (`FlightReport::budget`, `FlightReport::sprites`)
+  - `SpritesDrawFrontToBack` (`FlightReport::sprites`, `FlightReport::sprite_frame`)
 - [src/fade_rhythm.rs](../../crates/clean/scenes/src/fade_rhythm.rs)
   - `PictureDarkens` (`Rules::picture_darkens`, `Rules::rhythm`)
 - [src/flight/sprites.rs](../../crates/clean/scenes/src/flight/sprites.rs)

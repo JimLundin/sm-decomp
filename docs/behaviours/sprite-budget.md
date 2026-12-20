@@ -36,7 +36,7 @@ without taking it. That write is the producer's. It finds the slot from the slot
 covers. From `S` on, a splash's write lands in the table's size settings at `Beyond(u - S)`,
 its horizontal place and then 0; a trail checks for a full table first and writes nothing there.
 
-**Notation.** `n` is a draw's count of pieces, `u` the slots used so far, `S` the table's slots
+**Notation.** `n` is a draw's count of pieces, `u` the cursor for the next draw, `S` the table's slots
 (the `slots` rule), `R = S + S div 16` the table's reach. `div` is whole-number division and
 `mod` the nonnegative remainder.
 
@@ -44,22 +44,26 @@ its horizontal place and then 0; a trail checks for a full table first and write
 
 | Quantity | Units and domain type | Read by |
 | --- | --- | --- |
-| slots used `u` | slots taken this frame, whole count 0 to `R`, `SlotsUsed` | every entry |
+| cursor `u` | next destination for the selected table, `render::budget::SlotsUsed`; checked restore admits 0 to `R` inclusive | every entry |
 | a draw | `Draw`: `Wrapping(n)` or `Capped(n)`, a picture of `n` pieces, or `Lone`, one sprite by itself with no count | the draw's entry |
 | placing | `Placing`: `Wrapping` (a picture that runs on from the table's start), `Capped` (a picture that stops at the table's end), `Lone` (one sprite by itself) | the draw's entry |
 | pieces `n` | a picture's whole count of pieces, 0 to 65,535; a `Lone` draw is one sprite | the draw's entry |
-| a piece's placement | `Placement`: `Slot(s)`, `s` from 0 to `S - 1`; `Beyond(k)`, `k` from 0 to `S div 16 - 1` | output |
+| a piece's placement | `render::budget::Placement`: `Slot(s)`, `s` from 0 to `S - 1`; `Beyond(k)`, `k` from 0 to `S div 16 - 1` | output |
 | unshown | count of a draw's last pieces placed nowhere | output |
-| hidden slots | the slots, from `u` to `S - 1`, that show nothing this frame, or none | output |
+| hidden slots | `Option<render::budget::HiddenSlots>`: the slots from `u` to `S - 1` that show nothing this frame, or none | output |
 
 `Placing`, `Draw` and the piece count are shared types: the drawing domains name them, since
 each chooses its pictures' placing and hands this domain its draws. The State `SlotsUsed` is
 shared too, since the producers in Leaves to others read it. `Placement`, the unshown count and
 the hidden slots are this domain's own.
 
-`u` is State. A caller can set it to any value from 0 to `R` and read it back, so the engine can
-carry it between draws and save and restore it. A value from `S + 1` to `R` arises only after
-pieces past the table's end.
+`u` is State. A caller carries and restores it with the current table's rule. Its valid
+range is 0 to `R`, inclusive. A wrap can lower it, including to 0 after an exact fill.
+A value from `S + 1` to `R` arises only after pieces past the table's end. The
+[draw list's append boundary](sprite-draw-list.md#spriteownerssharethenextslot)
+uses checked restore, append and finish to distinguish invalid cursor input
+from reaching a valid exhausted cursor. Raw `draw` and `finish_frame` retain
+their existing behavior for callers that supply a cursor directly.
 
 A draw gives its pieces' placements in their order, then its unshown count. `Beyond(k)`: the
 piece is not shown as a sprite. It lands in the table's size settings instead, at position `k`,
