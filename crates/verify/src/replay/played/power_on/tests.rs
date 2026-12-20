@@ -697,15 +697,16 @@ fn check_held_discovery_return(
     (began, previous): (&oracle_record::FrameRecord, &oracle_record::FrameRecord),
     (controller, cut): (super::Controller, u64),
 ) {
+    use flow::modes::OpeningWorkTiming::{AtFrameEnd, MayEnd};
     use scenes::intro::state::IntroStage;
     use scenes::intro::{CutPermissions, Offer};
 
-    let advance = |run: &mut super::Run, permissions| {
+    let advance = |run: &mut super::Run, permissions, work_end| {
         let answers = super::Borrowed::read(began, previous, Some(vec![permissions])).unwrap();
         let frame = super::front_end::Cut {
             end: super::FrameInput {
                 load: flow::modes::MusicLoadTiming::MayReturn,
-                work_end: flow::modes::OpeningWorkTiming::AtFrameEnd,
+                work_end,
                 work: scenes::menu::FrameEnd::NoneFinished,
                 upload: super::DriverUpload::Continuing,
             },
@@ -730,6 +731,7 @@ fn check_held_discovery_return(
             new_work: Offer::Offered,
             ..CutPermissions::NONE
         },
+        AtFrameEnd,
     );
     assert!(first.intro_picture.is_none());
     assert!(first.discovery.is_none());
@@ -737,18 +739,22 @@ fn check_held_discovery_return(
         stage(held.state().unwrap()),
         (IntroStage::OutOfDiscovery, true)
     );
-    let mut restored = held.fork(cut).unwrap();
     let publish = CutPermissions {
         publication: Offer::Offered,
         ..CutPermissions::NONE
     };
-    let direct = advance(&mut held, publish);
-    assert_eq!(advance(&mut restored, publish), direct);
+    let early = advance(&mut held, publish, AtFrameEnd);
+    assert!(early.intro_picture.is_none() && early.discovery.is_none());
+    let prepared = advance(&mut held, CutPermissions::NONE, MayEnd);
+    assert!(prepared.intro_picture.is_none() && prepared.discovery.is_none());
+    let mut restored = held.fork(cut).unwrap();
+    let direct = advance(&mut held, publish, AtFrameEnd);
+    assert_eq!(advance(&mut restored, publish, AtFrameEnd), direct);
     assert_eq!(restored.production, held.production);
     assert_eq!(stage(restored.state().unwrap()), (IntroStage::Text, false));
     assert!(direct.intro_picture.is_some());
     assert!(direct.discovery.is_some());
-    let repeated = advance(&mut restored, publish);
+    let repeated = advance(&mut restored, publish, AtFrameEnd);
     assert!(repeated.intro_picture.is_none());
     assert!(repeated.discovery.is_none());
 }

@@ -367,6 +367,17 @@ targets = [
 ]
 
 [[rule]]
+id = "modes/OpeningMusicPass"
+targets = [
+  { role = "model", path = "crates/clean/flow/src/modes/opening.rs" },
+  { role = "model", path = "crates/clean/flow/src/modes/opening/state.rs" },
+  { role = "adapter", path = "crates/game/src/frame/intro_script.rs" },
+  { role = "navigation", path = "crates/verify/src/replay/played/intro/indexed.rs" },
+  { role = "navigation", path = "crates/verify/src/replay/played/intro/delivery.rs" },
+  { role = "navigation", path = "crates/verify/src/replay/music_request.rs" },
+]
+
+[[rule]]
 id = "screens-intro/BattleBegins"
 targets = [
   { role = "model", path = "crates/clean/scenes/src/intro/flashback.rs" },
