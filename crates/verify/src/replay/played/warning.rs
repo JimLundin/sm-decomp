@@ -430,8 +430,10 @@ impl Footprint {
     fn loaded(&self, phase: native::Phase) -> usize {
         match phase {
             native::Phase::Ready => 0,
-            // The last sprite and first foreground transfer share a turn.
-            native::Phase::Art(n) => usize::from(n).saturating_add(usize::from(n >= 7)),
+            native::Phase::Art(turn) => {
+                let first_shared_transfer = 7;
+                usize::from(turn).saturating_add(usize::from(turn >= first_shared_transfer))
+            }
             native::Phase::Heading(_)
             | native::Phase::Typing { .. }
             | native::Phase::EscapeReady
