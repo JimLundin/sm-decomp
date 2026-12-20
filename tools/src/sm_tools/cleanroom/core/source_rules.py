@@ -61,7 +61,12 @@ class Source:
 
 INCLUDES: Final = FrozenOrderedSet(("include", "include_str"))
 READERS: Final = FrozenOrderedSet(("include", "include_str", "include_bytes"))
-VECTOR_LOADERS: Final = FrozenOrderedSet(("read", "load", "load_vectors"))
+VECTOR_LOADERS: Final = FrozenOrderedSet((
+    "read",
+    "companion",
+    "load",
+    "load_vectors",
+))
 CASE_HELPERS: Final = FrozenOrderedSet((
     "for_each_case",
     "check_cases",

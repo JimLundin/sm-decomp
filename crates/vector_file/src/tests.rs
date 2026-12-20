@@ -16,8 +16,10 @@ fn the_variable_names_the_file_in_its_place() {
 #[test]
 fn a_domain_cannot_leave_the_vectors_folder() {
     for domain in ["../vectors/demo", "a/b", ".."] {
-        let error = super::read(domain).unwrap_err();
-        assert!(error.contains("holds no"), "{error}");
+        for read in [super::read, super::companion] {
+            let error = read(domain).unwrap_err();
+            assert!(error.contains("holds no"), "{error}");
+        }
     }
 }
 

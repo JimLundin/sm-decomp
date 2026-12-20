@@ -258,7 +258,9 @@ def test_a_crate_reads_the_spec_and_vectors_of_each_domain_it_holds(
     assert refused(tags(demo, other), "vector-read")
 
 
-@pytest.mark.parametrize("loader", FrozenList(("read", "load", "load_vectors")))
+@pytest.mark.parametrize(
+    "loader", FrozenList(("read", "companion", "load", "load_vectors"))
+)
 def test_vector_helpers_keep_domain_checks_on_nested_reads(
     demo: Path, loader: str
 ) -> None:

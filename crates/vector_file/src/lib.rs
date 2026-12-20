@@ -11,10 +11,18 @@ pub mod spec;
 const OVERRIDE: &str = "SM_VECTOR_FILE";
 
 pub fn read(domain: &str) -> Result<String, String> {
+    read_from(domain, env::var_os(OVERRIDE))
+}
+
+pub fn companion(domain: &str) -> Result<String, String> {
+    read_from(domain, None)
+}
+
+fn read_from(domain: &str, chosen: Option<OsString>) -> Result<String, String> {
     if domain.contains('/') || domain.contains("..") {
         return Err(format!("{domain}: a domain holds no / or .."));
     }
-    let path = path(env::var_os(OVERRIDE), domain);
+    let path = path(chosen, domain);
     fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))
 }
 

@@ -649,7 +649,8 @@ fn check_services(row: &Vector, bank: &EffectBank) {
 
 #[test]
 fn every_vector_runs_through_the_selected_sound_work() {
-    let (banks, vectors) = offer_bank::read::<Vector>();
+    let raw = vector_file::read("audio-sender").unwrap();
+    let (banks, vectors) = offer_bank::banks::<Vector>(&raw);
     let mut seen = BTreeSet::new();
     for row in &vectors {
         assert!(seen.insert(&row.id), "duplicate sound vector id");
