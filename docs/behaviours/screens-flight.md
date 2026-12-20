@@ -469,7 +469,8 @@ Draw list: these sprites are rows of [the sprite draw list](sprite-draw-list.md)
   `RushingIn`, and every placed sprite drifts (`SpritesDrift`). Publish the transform and
   scroll (`PlaneTransforms`) with the sprite list (§8) from the resulting State.
 - **The sprites drawn** are listed front first (`SpritesDrawFrontToBack`), and the draw list
-  processes their requests in that order, so the order decides which shows in front and which loses pieces
+  processes their requests in that order, so the order decides which shows in front and which
+  loses pieces
   when the screen runs out.
 - So on the turn's frame the new sprites are drawn where they have drifted to, the vortex in its
   first look.

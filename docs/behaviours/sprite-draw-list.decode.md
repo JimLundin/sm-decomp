@@ -133,7 +133,8 @@ contracts. The table uses the original #1440 numbering.
   `C-publish-carried-settings`, an explicit preclear on the standing or retained
   countdown path clears the owned slots and preserves other settings. This is
   a preparation operation in `game::exact`, so the draw request needs no
-  separate settings mode. The encoder harness owns that operation's assertions. Compare cleanup rows and
+  separate settings mode. The encoder harness owns that operation's assertions. Compare cleanup
+  rows and
   retain the displayed buffer on an unpublished cut.
 - `C-append-destination-refusal` plans `Slot(127)` followed by `Beyond(0)`
   and returns cursor 1. `C-publish-destination-refusal` checks the distinct
@@ -147,7 +148,8 @@ contracts. The table uses the original #1440 numbering.
   exercise the same valid empty plan on publishing and held cuts.
 - The open per-domain leftovers keep their writers and cursor in their named
   round. A consumer requiring a view of accepted ordinary points should use
-  render's shared projection. Check the settings at publication and the visible pixels in the renderer. A raw row value is never a substitute for a piece's supplied
+  render's shared projection. Check the settings at publication and the visible pixels in the
+  renderer. A raw row value is never a substitute for a piece's supplied
   place discriminator.
 
 ### Consumer proof after wiring
@@ -159,7 +161,7 @@ these changes; they are observer evidence only.
 
 | Consumer | Existing production receipt | Smallest red control for the migration |
 | --- | --- | --- |
-| Flight and explosion | Ceres flight sprite-budget record witnesses `any-fly-to-ceres` 116–117; `explosion/dark-light-and-draws` and the carried station-to-flight check | Alter the offered order or a forwarded placement, compare placed slots separately from exact encoding. The explosion held vector also checks the owned descriptions from its own report. |
+| Flight and explosion | Ceres flight sprite-budget record witnesses `any-fly-to-ceres` 116 to 117; `explosion/dark-light-and-draws` and the carried station-to-flight check | Alter the offered order or a forwarded placement, compare placed slots separately from exact encoding. The explosion held vector also checks the owned descriptions from its own report. |
 | Discovery | `discovery/egg-to-page-three` uses the production compositor through the scoped verifier, with one invented room piece and real scene art | Reverse whether the encounter goes before or after the room on its visible cuts. Move the live path and check real relative publication as that round's own proof. |
 | HUD | Countdown append vectors, played shaft locked prefix and retained picture, and Ridley's warning | Move it behind a competing owner on a known prefix or change its first placed digit. Compare its slots plus the neighbouring actor's slot; retain absent versus held. |
 | Samus | Ordinary append vector, `appearance/elevator-standing-picture`, `appearance/elevator-standing-suspended` and `ridley/ordinary-picture` | Reorder upper/chest/lower or change the chest's budget mode, checking low and high settings. Ordinary body producers already have relative upper and lower content. Read that at the shared mechanism in their subsequent round. Standing art keeps its special projection and clear. |
@@ -183,7 +185,8 @@ Dropping cleanup fails seven.
 Keeping the first write per slot fails four. Dropping the column carry fails two,
 and omitting the art carry fails three.
 Restoring an invalid cursor, collapsing the original piece order after clipping,
-treating an overwritten point as still placed, accepting invalid bounds, dropping the settings reset,
+treating an overwritten point as still placed, accepting invalid bounds, dropping the settings
+reset,
 committing an atomic refusal, publishing a rejected frame and applying a look
 replacement to geometry each fail their named targeted cases. The scratch
 reference also checks the new or amended flight, explosion and Ceres contact
@@ -199,15 +202,15 @@ parking clip and capped budget. It compares the expected occupied prefix,
 per-slot settings and the cleanup rows in the prepared and physical tables.
 Composed pixels and the retained non-row fields in hidden slots are outside this comparison.
 
-- Flight `any-fly-to-ceres`, cuts 32–802: 771 comparisons pass, including 686
+- Flight `any-fly-to-ceres`, cuts 32 to 802: 771 comparisons pass, including 686
   capped cuts. At cut 100, one figure supplies 25 writes. At cuts 116 and 117,
   five figures supply 128 writes with 9 and 6 pieces capped out respectively.
   Reversing ranked offer order matches 85 of 771, with the first difference at 116.
   Holding the preceding picture matches 54 of 770 transitions. The existing
   production flight witness carries all 802 cuts.
-- Explosion `chain-any-0011-DF45`, cuts 283–1004: 722 comparisons pass.
+- Explosion `chain-any-0011-DF45`, cuts 283 to 1004: 722 comparisons pass.
   On the 695 advancing cuts the tables change, and all 27 held cuts retain the
-  previous tables. No cut caps out or presents a draw origin beyond 0–255.
+  previous tables. No cut caps out or presents a draw origin beyond 0 to 255.
   Reversing order first fails at 283 and matches none of the selected cuts.
   Bank $8B:9746 applies the same native origin window as flight. The production
   model's earlier refusal remains part of its admitted-input contract until

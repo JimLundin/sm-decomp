@@ -56,6 +56,7 @@ impl Content {
             graphics: Some(ceres.graphics.clone()),
             shaft_track: Some(shaft::track(shaft)),
             wall_jump_dust_art: Some(ceres.wall_jump_dust),
+            depths: looks.depths,
             vent_figures: looks.shaft_vents.clone(),
             shaft_burst_art: Some(
                 shaft::BurstArt::new(ceres.shaft_burst.clone())

@@ -84,7 +84,9 @@ pub fn encode(
         match draw {
             ShaftSprite::Countdown(picture) => countdown(batch, picture, &content.clock_figures)?,
             ShaftSprite::Effect(figure) => effects.draw(batch, figure)?,
-            ShaftSprite::Overlay(origin) => overlay(batch, art, origin).map_err(Fault::Sprites)?,
+            ShaftSprite::Overlay(origin) => {
+                overlay(batch, art, origin, content.depths.overlay).map_err(Fault::Sprites)?
+            }
             ShaftSprite::Dust(dust) => {
                 dust::append(batch, dust, content.wall_jump_dust_art.as_ref())?;
             }
@@ -104,10 +106,14 @@ pub fn encode(
     Ok(())
 }
 
-fn overlay(batch: &mut NmiBatch, art: &Shaft, at: ScreenPoint) -> Result<(), Refusal> {
-    const OVERLAY: SpriteActorDepth = SpriteActorDepth::new(2).expect("shaft overlay layer");
+fn overlay(
+    batch: &mut NmiBatch,
+    art: &Shaft,
+    at: ScreenPoint,
+    depth: SpriteActorDepth,
+) -> Result<(), Refusal> {
     let figure = art.figure.wrapping_figure().ok_or(Refusal::Pieces)?;
-    let layer = SpriteLayer::Actors(OVERLAY);
+    let layer = SpriteLayer::Actors(depth);
     let request = SpriteDrawRequest {
         colours: SpriteColours::Replaced(OVERLAY_COLOUR_ROW),
         ..SpriteDrawRequest::unclipped(layer, &figure, Pair { x: at.x, y: at.y }, Placing::Wrapping)

@@ -3140,7 +3140,7 @@ numbered as the tip's look.
 - All parts outside the window → the body offers no pieces and takes no slots
   [RP-body-gone].
 - checked: oracle (chain-any-0006-E0B5 cuts 577, 682, 702, 866, 870, 874,
-  879–881, 1027–1028 and 1082–1084, selected body spans). Constructed
+  879 to 881, 1027 to 1028 and 1082 to 1084, selected body spans). Constructed
   (RP-body, RP-body-cull, RP-body-hidden, RP-body-carry, RP-body-part-window,
   RP-body-part-draw, RP-body-gone, RP-early-view, RP-early-view-before,
   RP-body-jitter-left, RP-body-jitter-right, RP-body-still). An onscreen shake

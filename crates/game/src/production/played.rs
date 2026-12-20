@@ -115,6 +115,7 @@ pub struct Content {
     pub shaft_track: Option<shaft::Track>,
     pub graphics: Option<std::sync::Arc<data::assets::RoomGraphics>>,
     pub wall_jump_dust_art: Option<data::assets::samus::WallJumpDustArt>,
+    pub depths: data::assets::actors::DrawingDepths,
     pub vent_figures: actors::vent::figures::VentFigures,
     pub shaft_burst_art: Option<shaft::BurstArt>,
     pub movement: MovementContent,

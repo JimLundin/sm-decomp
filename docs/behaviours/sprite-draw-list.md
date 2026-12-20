@@ -226,7 +226,8 @@ are read after cleanup.
   `(px + dx) mod 512`, row `s` [C-sinks-on-screen, C-sinks-carry, C-sinks-at-the-switch].
 - The same, `s` below 0 or above 255 → sunk: column `(px + dx) mod 512`, row 240
   [C-sinks-on-screen, C-sinks-carry-sinks, C-sinks-at-the-switch].
-- Either sinking clip, `py` below 0 or above 255, `s = o + dy + k`: `dy` at least 0 and `s` at least 256,
+- Either sinking clip, `py` below 0 or above 255, `s = o + dy + k`: `dy` at least 0 and `s` at
+  least 256,
   or `dy` below 0 and `s` below 0 → shown at column `(px + dx) mod 512`, row `s mod 256`
   [C-sinks-from-below, C-sinks-from-above, C-sinks-at-the-switch].
 - The same, otherwise → sunk [C-sinks-from-below, C-sinks-from-above, C-sinks-at-the-switch].

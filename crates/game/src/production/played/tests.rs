@@ -357,6 +357,11 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
         shaft_track: None,
         graphics: None,
         wall_jump_dust_art: None,
+        depths: data::assets::actors::DrawingDepths {
+            overlay: render::sprite::SpriteActorDepth::new(2).unwrap(),
+            vent: render::sprite::SpriteActorDepth::new(5).unwrap(),
+            ridley: render::sprite::SpriteActorDepth::new(5).unwrap(),
+        },
         vent_figures: vent_figures(),
         shaft_burst_art: None,
         movement: MovementContent::new(

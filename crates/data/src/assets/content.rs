@@ -62,6 +62,7 @@ pub struct Ceres {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Looks {
+    pub depths: actors::DrawingDepths,
     pub clock: countdown::Figures,
     pub shaft_vents: ::actors::vent::figures::VentFigures,
     pub ridley: ridley_picture::Art,

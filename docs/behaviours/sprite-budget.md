@@ -36,7 +36,8 @@ without taking it. That write is the producer's. It finds the slot from the slot
 covers. From `S` on, a splash's write lands in the table's size settings at `Beyond(u - S)`,
 its horizontal place and then 0; a trail checks for a full table first and writes nothing there.
 
-**Notation.** `n` is a draw's count of pieces, `u` the cursor for the next draw, `S` the table's slots
+**Notation.** `n` is a draw's count of pieces, `u` the cursor for the next draw, `S` the
+table's slots
 (the `slots` rule), `R = S + S div 16` the table's reach. `div` is whole-number division and
 `mod` the nonnegative remainder.
 

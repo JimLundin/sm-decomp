@@ -77,6 +77,11 @@ fn a_palette_row_is_sixteen_little_endian_words() {
 fn every_registered_species_and_the_shared_palettes_import_from_the_rom() {
     let Some(rom) = rom() else { return };
     let actors = import(rom.lorom()).unwrap();
+    let depths = drawing_depths(rom.lorom()).unwrap();
+    assert_eq!(
+        [depths.overlay.get(), depths.vent.get(), depths.ridley.get()],
+        [2, 5, 5]
+    );
     let elevator = actors.species(data::assets::actors::ELEVATOR).unwrap();
     assert_eq!(elevator.palette, None);
     assert_eq!(actors.ceres_ridley.eye_steps.len(), 64);
