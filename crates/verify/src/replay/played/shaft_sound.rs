@@ -20,9 +20,9 @@ pub(crate) fn service(
     current: &oracle_record::FrameRecord,
 ) -> game::production::played::passage::RoomSoundService {
     use game::production::played::passage::RoomSoundService;
-    match trace.filter(|_| super::finished(current)) {
-        Some(trace) => RoomSoundService::Ambient(trace.reply(cut)),
-        None => RoomSoundService::All(sound::EffectService::Withheld),
+    match trace {
+        Some(trace) if super::finished(current) => RoomSoundService::Ambient(trace.reply(cut)),
+        Some(_) | None => RoomSoundService::All(sound::EffectService::Withheld),
     }
 }
 
