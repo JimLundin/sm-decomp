@@ -1,7 +1,10 @@
 use core::num;
 
-use crate::explosion::state::ExplosionState;
+use super::bursts;
+use super::report::ExplosionRefusal;
+use crate::explosion::state::{BurstGroup, BurstTrack, ExplosionState};
 use crate::zebes::content::SubtitleChoice;
+use enum_map::EnumMap;
 use render::Palette;
 use render::colour_effects::ColourEffectsState;
 use serde::{Deserialize, Serialize};
@@ -29,6 +32,15 @@ pub struct StationState<Health, Sprites> {
 pub struct AdmissionRefused<Health, Sprites> {
     pub hand_on: HandOn<Health, Sprites>,
     pub places: num::NonZeroU8,
+}
+
+impl<Health, Sprites> StationState<Health, Sprites> {
+    pub fn validate_bursts(
+        &self,
+        tracks: Option<&EnumMap<BurstGroup, BurstTrack>>,
+    ) -> Result<(), ExplosionRefusal> {
+        bursts::validate(&self.scene.bursts, tracks)
+    }
 }
 
 impl<Health, Sprites> HandOn<Health, Sprites> {

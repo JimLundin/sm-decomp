@@ -3,10 +3,14 @@
 mod flag;
 #[cfg(test)]
 mod support;
+mod vent_fixture;
 
 use crate::flag::RecordedFlag;
 
 use crate::support::fade::FadeStepsVector;
+use crate::support::figure_vectors::{
+    FigureColourVector, FigureVector, MultipartVector, PuffRow, puff_figures,
+};
 use crate::support::picture::PictureVector;
 use crate::support::population::PopulationVector;
 use crate::support::shaft::{
@@ -110,6 +114,9 @@ struct VectorFile {
     station: Vec<StationVector>,
     station_rooms: Vec<RoomsVector>,
     ridley_picture: Vec<PictureVector>,
+    figure_contact: Vec<FigureVector>,
+    multipart_picture: Vec<MultipartVector>,
+    figure_colour: Vec<FigureColourVector>,
     fade_steps: Vec<FadeStepsVector>,
     warning_schedule: Vec<ScheduleVector>,
     warning_reference: WarningReference,
@@ -196,6 +203,21 @@ impl VectorFile {
                     .map(|v| (v.id.as_str(), v.entries.as_slice())),
             )
             .chain(
+                self.figure_contact
+                    .iter()
+                    .map(|v| (v.id.as_str(), v.entries.as_slice())),
+            )
+            .chain(
+                self.multipart_picture
+                    .iter()
+                    .map(|v| (v.id.as_str(), v.entries.as_slice())),
+            )
+            .chain(
+                self.figure_colour
+                    .iter()
+                    .map(|v| (v.id.as_str(), v.entries.as_slice())),
+            )
+            .chain(
                 self.fade_steps
                     .iter()
                     .map(|v| (v.id.as_str(), v.entries.as_slice())),
@@ -218,6 +240,18 @@ impl VectorFile {
     }
 
     fn later_failures(&self) -> Vec<String> {
+        assert_eq!(self.figure_contact.len(), 3);
+        for vector in &self.figure_contact {
+            vector.source.check(|| vector.check());
+        }
+        assert_eq!(self.multipart_picture.len(), 2);
+        for vector in &self.multipart_picture {
+            vector.source.check(|| vector.check());
+        }
+        assert_eq!(self.figure_colour.len(), 1);
+        for vector in &self.figure_colour {
+            vector.source.check(|| vector.check());
+        }
         assert_eq!(self.ridley_picture.len(), 41);
         assert_eq!(self.fade_steps.len(), 7);
         assert_eq!(self.warning_schedule.len(), 5);
@@ -296,6 +330,7 @@ struct Vector {
     vents: Option<Vec<VentRow>>,
     camera: Option<[u16; 2]>,
     vents_after: Option<Vec<VentAfter>>,
+    puff_figures: Option<Vec<PuffRow>>,
     hit: Option<HitRow>,
 }
 
@@ -347,6 +382,7 @@ impl Vector {
             || self.vents.is_some()
             || self.camera.is_some()
             || self.vents_after.is_some()
+            || self.puff_figures.is_some()
             || self.hit.is_some()
     }
 
@@ -2177,7 +2213,10 @@ fn steam_step(vector: &Vector) -> (Vec<Vent>, Option<Hit>) {
         &mut vents,
         camera,
         vector.hitter_her().as_ref(),
-        &rules(&vector.rules),
+        (
+            &puff_figures(vector.puff_figures.as_deref().unwrap_or_default()),
+            &rules(&vector.rules),
+        ),
     );
     (vents, hit)
 }
@@ -3893,7 +3932,7 @@ impl StationVector {
     fn check(&self) -> Vec<String> {
         let start = self.start();
         let mut actors = self.actors();
-        let asked = actors.blocking();
+        let asked = actors.blocking(&Rules::default());
         let frame = self.run(&mut actors, &start);
         let turns = frame
             .as_ref()

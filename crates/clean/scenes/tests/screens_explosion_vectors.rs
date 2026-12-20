@@ -9,10 +9,11 @@ use render::budget;
 use render::colour_effects::{ColourEffectRef, ColourEffectsState, Place, RunningEffect};
 use render::light::{FadeCount, Level, ScreenLight};
 use render::piece::PieceOffset;
-use render::plane::{PlaneAngle, PlanePose, PlaneTransform, PlaneZoom, transform};
+use render::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
 use render::sprite::SpriteFrame;
 use render::sprite::{
-    SpriteColourRow, SpriteFigure, SpritePicture, SpritePiece, SpritePriority, SpriteSize,
+    SpriteColourRow, SpriteDecodedPlace, SpriteFigure, SpriteLook, SpritePicture, SpritePiece,
+    SpritePriority, SpriteRequestOutcome, SpriteSize,
 };
 use render::{Colour, PALETTE_SLOTS, Palette};
 use scenes::blackout::{CompletedFrames, FinishedPasses};
@@ -23,9 +24,9 @@ use scenes::explosion::state::{
     SpriteDrawing, StationFlashStyle,
 };
 use scenes::explosion::{
-    AdmissionRefused, DrawSubject, FrameAdvance, HandOn, MapRegion, PublishedPicture, Rules,
-    SceneDraw, SceneEvent, StationObservation, StationState, backdrop_frame, draws, sprite_frame,
-    step,
+    AdmissionRefused, CutEnd, DrawSubject, Explosion, ExplosionRefusal, ExplosionReport,
+    FrameAdvance, HandOn, MapRegion, PublishedPicture, Rules, SceneDrawDescription, SceneEvent,
+    StationObservation, StationState, backdrop_frame,
 };
 use scenes::zebes::HandOn as ZebesHandOn;
 use scenes::zebes::content::SubtitleChoice;
@@ -42,6 +43,7 @@ const SUBPIXELS_PER_PIXEL: f64 = 65_536.0;
 struct VectorFile {
     vector: Vec<Vector>,
     entry_vector: Vec<EntryVector>,
+    burst_restore: Vec<BurstRestoreVector>,
 }
 
 #[derive(Deserialize)]
@@ -121,6 +123,8 @@ struct Output {
     effects: Option<Vec<Vec<String>>>,
     picture: Option<String>,
     refused: Option<bool>,
+    described: Option<Vec<DrawRow>>,
+    described_burst: Option<Vec<DescribedBurst>>,
 }
 
 #[derive(Deserialize)]
@@ -131,27 +135,26 @@ struct FlashRow {
 }
 
 impl Vector {
-    fn advance<'a>(&self, music: &'a MusicReply, rules: Rules) -> FrameAdvance<'a> {
+    fn advance<'a>(&self, music: &'a MusicReply) -> FrameAdvance<'a> {
         if self.advance.unwrap_or(true) {
-            finished_cut(music, rules)
+            finished_cut(music)
         } else {
             FrameAdvance::Unfinished
         }
     }
 }
 
-const fn finished_cut(music: &MusicReply, rules: Rules) -> FrameAdvance<'_> {
-    cut_completing(CompletedFrames::ONE, music, rules)
+const fn finished_cut(music: &MusicReply) -> FrameAdvance<'_> {
+    cut_completing(CompletedFrames::ONE, music)
 }
 
-const fn cut_completing(
-    completed: CompletedFrames,
-    music: &MusicReply,
-    rules: Rules,
-) -> FrameAdvance<'_> {
-    FrameAdvance::Finished {
-        completed,
-        music,
+const fn cut_completing(completed: CompletedFrames, music: &MusicReply) -> FrameAdvance<'_> {
+    FrameAdvance::Finished { completed, music }
+}
+
+fn model(scene: &ExplosionScene, rules: Rules) -> Explosion<'_> {
+    Explosion {
+        scene,
         rules,
         sprite_budget: budget::Rules::REFERENCE,
     }
@@ -204,11 +207,13 @@ fn sprite(name: &str) -> SpriteDrawing {
 fn piece((column, row): (i16, i8)) -> SpritePiece {
     SpritePiece {
         offset: PieceOffset::new(column, row).expect("a column offset of -256 to 255"),
-        size: SpriteSize::Small,
-        picture: SpritePicture::FIRST,
-        colour_row: SpriteColourRow::FIRST,
-        priority: SpritePriority::BEHIND_ALL,
-        flip: types::Flip::None,
+        look: SpriteLook {
+            size: SpriteSize::Small,
+            picture: SpritePicture::FIRST,
+            colour_row: SpriteColourRow::FIRST,
+            priority: SpritePriority::BEHIND_ALL,
+            flip: types::Flip::None,
+        },
     }
 }
 
@@ -236,17 +241,14 @@ fn track(pictures: u8, frames: u16, blank: Option<u16>, passes: u16) -> BurstTra
         });
     }
     rows.push(program::Step::End);
-    BurstTrack {
-        program: program::Program(rows),
-        palette: colours("Bursts"),
-    }
+    BurstTrack::new(program::Program(rows), colours("Bursts")).unwrap()
 }
 
 fn scene_for(row: Option<&SceneRow>) -> ExplosionScene {
     let mut scene = shipped_scene(row);
     for (name, pieces) in row.and_then(|r| r.pieces.as_ref()).into_iter().flatten() {
         sky_drawing(&mut scene, name).figure =
-            SpriteFigure::new(pieces.iter().copied().map(piece).collect()).unwrap();
+            SpriteFigure::new(pieces.iter().copied().map(piece).collect(), Vec::new()).unwrap();
     }
     for (name, given) in row.and_then(|r| r.colours.as_ref()).into_iter().flatten() {
         *named_colours(&mut scene, name) = colours(given);
@@ -461,7 +463,7 @@ fn cursor_at_update(track: &BurstTrack, update: i16) -> program::Cursor {
         return cursor;
     }
     for _ in 0..=update {
-        cursor = clip::run(cursor, &track.program)
+        cursor = clip::run(cursor, track.program())
             .after
             .expect("the vector describes a live burst");
     }
@@ -518,7 +520,7 @@ fn state_of(snapshot: &Snapshot, scene: &ExplosionScene) -> ExplosionState {
 type BurstReading = (Burst, usize);
 
 fn sample_number(track: &BurstTrack, cursor: program::Cursor) -> usize {
-    match track.program.showing(cursor) {
+    match track.program().showing(cursor) {
         Some(BurstShow::Drawing(drawing)) => drawing.reference.0.parse().unwrap(),
         Some(BurstShow::Blank) | None => 0,
     }
@@ -565,27 +567,26 @@ fn subject_drawing(
     subject: DrawSubject,
     state: &ExplosionState,
     scene: &ExplosionScene,
-) -> DrawingReference {
+) -> (DrawingReference, usize) {
     let sky = &scene.sky;
-    match subject {
-        DrawSubject::LargeAsteroids => sky.asteroids[AsteroidField::Large]
-            .drawing
-            .reference
-            .clone(),
-        DrawSubject::SmallAsteroids => sky.asteroids[AsteroidField::Small]
-            .drawing
-            .reference
-            .clone(),
-        DrawSubject::Backdrop(frame) => sky.backdrop.drawings[frame].reference.clone(),
+    let drawing = match subject {
+        DrawSubject::LargeAsteroids => &sky.asteroids[AsteroidField::Large].drawing,
+        DrawSubject::SmallAsteroids => &sky.asteroids[AsteroidField::Small].drawing,
+        DrawSubject::Backdrop(frame) => &sky.backdrop.drawings[frame],
         DrawSubject::Burst(id) => {
             let burst = state.bursts.iter().find(|burst| burst.id == id).unwrap();
-            let sample = sample_number(&scene.tracks[id.group], burst.cursor);
-            DrawingReference(sample.to_string())
+            let Some(BurstShow::Drawing(drawing)) =
+                scene.tracks[id.group].program().showing(burst.cursor)
+            else {
+                panic!("described burst must have a live drawing");
+            };
+            drawing
         }
-    }
+    };
+    (drawing.reference.clone(), drawing.figure.pieces().len())
 }
 
-fn draw_row(draw: &SceneDraw) -> DrawRow {
+fn draw_row(draw: &SceneDrawDescription) -> DrawRow {
     (
         subject_name(draw.subject),
         i32::from(draw.place.x),
@@ -594,69 +595,105 @@ fn draw_row(draw: &SceneDraw) -> DrawRow {
     )
 }
 
-const PARKED: (u16, u8) = (384, 224);
-const FIRST_ROW_ABOVE: u8 = 224;
-const PLANE_ROWS: i16 = 256;
-
 fn place_rows(request: usize, frame: &SpriteFrame) -> Vec<PlaceRow> {
     frame
-        .pieces
+        .writes
         .iter()
         .filter(|piece| piece.request.0 == request)
-        .map(|piece| {
-            if (piece.column, piece.row) == PARKED {
-                return PlaceRow::Word("hidden".to_owned());
-            }
-            let row = i16::from(piece.row);
-            let row = if piece.row < FIRST_ROW_ABOVE {
-                row
-            } else {
-                row.strict_sub(PLANE_ROWS)
-            };
-            PlaceRow::At(i32::from(piece.column), row)
+        .map(|piece| match piece.decoded {
+            SpriteDecodedPlace::Point(point) => PlaceRow::At(i32::from(point.x), point.y),
+            SpriteDecodedPlace::Parked => PlaceRow::Word("hidden".to_owned()),
+            SpriteDecodedPlace::Sunk { .. } => panic!("explosion parks pieces"),
         })
         .collect()
 }
 
 fn unshown(request: usize, frame: &SpriteFrame) -> usize {
-    frame
-        .unshown
-        .iter()
-        .filter(|unshown| unshown.request.0 == request)
-        .map(|unshown| usize::from(unshown.count.0))
-        .sum()
+    let SpriteRequestOutcome::Admitted { capped, .. } = frame.outcomes[request] else {
+        panic!("each explosion draw is admitted");
+    };
+    usize::from(capped.0)
 }
 
-fn check_draws<'scene>(
+fn check_draw_sources(
     gaps: &mut Mismatches<'_>,
-    vector: &Vector,
     state: &ExplosionState,
-    scene: &'scene ExplosionScene,
-) -> Vec<SceneDraw<'scene>> {
-    let drawn = draws(state, scene).unwrap();
-    if let Some(rows) = &vector.after.draws {
-        let actual: Vec<DrawRow> = drawn.iter().map(draw_row).collect();
+    scene: &ExplosionScene,
+    report: &ExplosionReport,
+) {
+    for (request, draw) in report.draws.iter().enumerate() {
+        let (reference, count) = subject_drawing(draw.subject, state, scene);
+        gaps.check("draw drawing", &reference, &draw.drawing);
+        if let Some(picture) = &report.picture {
+            let frame = &picture.sprite_frame;
+            let counted = place_rows(request, frame)
+                .len()
+                .strict_add(unshown(request, frame));
+            gaps.check("draw budget", &count, &counted);
+        }
+    }
+}
+
+fn check_draws(gaps: &mut Mismatches<'_>, vector: &Vector, report: &ExplosionReport) {
+    for rows in [
+        vector.after.draws.as_ref(),
+        vector.output.described.as_ref(),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        let actual: Vec<DrawRow> = report.draws.iter().map(draw_row).collect();
         gaps.check("draws", rows, &actual);
     }
-    let frame = sprite_frame(&drawn, budget::Rules::REFERENCE);
+    if let Some(rows) = &vector.output.described_burst {
+        gaps.check("described bursts", rows, &described_bursts(&report.draws));
+    }
+    let Some(picture) = &report.picture else {
+        return;
+    };
+    let frame = &picture.sprite_frame;
     if let Some(rows) = &vector.after.pieces {
-        let actual: Vec<(String, Vec<PlaceRow>)> = drawn
+        let actual: Vec<(String, Vec<PlaceRow>)> = report
+            .draws
             .iter()
             .enumerate()
-            .map(|(request, draw)| (subject_name(draw.subject), place_rows(request, &frame)))
+            .map(|(request, draw)| (subject_name(draw.subject), place_rows(request, frame)))
             .filter(|(_, places)| !places.is_empty())
             .collect();
         gaps.check("pieces", rows, &actual);
     }
-    for (request, draw) in drawn.iter().enumerate() {
-        let expected = subject_drawing(draw.subject, state, scene);
-        gaps.check("draw drawing", &expected, &draw.drawing.reference);
-        let counted = place_rows(request, &frame)
-            .len()
-            .strict_add(unshown(request, &frame));
-        gaps.check("draw budget", &draw.drawing.figure.pieces().len(), &counted);
-    }
-    drawn
+    gaps.check("draw outcomes", &report.draws.len(), &frame.outcomes.len());
+    let fronts_first = frame
+        .writes
+        .iter()
+        .is_sorted_by_key(|write| (write.request, write.piece));
+    gaps.check("published write order", &true, &fronts_first);
+}
+
+#[derive(Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+struct DescribedBurst {
+    id: String,
+    drawing: String,
+    at: [i16; 2],
+    colours: String,
+}
+
+fn described_bursts(draws: &[SceneDrawDescription]) -> Vec<DescribedBurst> {
+    draws
+        .iter()
+        .filter_map(|draw| {
+            let DrawSubject::Burst(_) = draw.subject else {
+                return None;
+            };
+            Some(DescribedBurst {
+                id: subject_name(draw.subject),
+                drawing: draw.drawing.0.clone(),
+                at: [draw.place.x, draw.place.y],
+                colours: draw.colours.name.clone(),
+            })
+        })
+        .collect()
 }
 
 fn expected_sky((large, small, frame): (f64, f64, u8)) -> (Fixed, Fixed, u8) {
@@ -746,18 +783,18 @@ fn expected_events(output: &Output) -> Vec<SceneEvent> {
         .collect()
 }
 
-fn expected_picture<'scene>(
-    vector: &Vector,
-    state_draws: Vec<SceneDraw<'scene>>,
-) -> PublishedPicture<'scene> {
-    match vector.output.picture.as_deref() {
-        Some("draws") => PublishedPicture::Draws {
-            sprite_frame: sprite_frame(&state_draws, budget::Rules::REFERENCE),
-            draws: state_draws,
-        },
-        Some("none") => PublishedPicture::None,
-        other => panic!("{}: output picture {other:?}", vector.id),
-    }
+fn check_picture(
+    gaps: &mut Mismatches<'_>,
+    expected: Option<&str>,
+    report: &ExplosionReport,
+    state: &ExplosionState,
+) {
+    let Some(picture) = &report.picture else {
+        gaps.check("picture", &expected, &Some("none"));
+        return;
+    };
+    gaps.check("plane", &transform(state.pose), &picture.plane);
+    gaps.check("picture", &expected, &Some("draws"));
 }
 
 struct Mismatches<'a> {
@@ -846,35 +883,44 @@ fn every_vector_passes() {
             id: &vector.id,
             found: &mut found,
         };
-        let scene = scene_for(vector.scene.as_ref());
-        let rules = rules_for(vector.rules.as_ref());
-        let mut station = stand_in_station(start_of(vector, &scene));
+        let scene = &scene_for(vector.scene.as_ref());
+        let explosion = model(scene, rules_for(vector.rules.as_ref()));
+        let mut station = stand_in_station(start_of(vector, scene));
         let before = station.clone();
-        check_before(&mut gaps, vector, &station.scene, &scene);
+        let mut finished = FinishedPasses::default();
+        check_before(&mut gaps, vector, &station.scene, scene);
         let music = vector.music();
-        let result = step(
-            &mut station,
-            &mut FinishedPasses::default(),
-            &scene,
-            vector.advance(&music, rules),
-        );
-        check_after(&mut gaps, vector, &station.scene, &scene);
+        let result = explosion.step(&mut station, &mut finished, vector.advance(&music));
+        check_after(&mut gaps, vector, &station.scene, scene);
         let refused = vector.output.refused.unwrap_or(false);
         gaps.check("refused", &refused, &result.is_err());
-        let events = if let Ok(report) = result {
-            let state_draws = check_draws(&mut gaps, vector, &station.scene, &scene);
-            let expected = expected_picture(vector, state_draws);
-            gaps.check("picture", &expected, &report.picture);
-            let expected_plane = match expected {
-                PublishedPicture::Draws { .. } => Some(transform(station.scene.pose)),
-                PublishedPicture::None => None,
-            };
-            gaps.check("plane", &expected_plane, &report.plane);
-            report.events
-        } else {
-            gaps.check("refused state", &before, &station);
-            gaps.check("refused picture", &None, &vector.output.picture);
-            Vec::new()
+        let events = match result {
+            Ok(report) => {
+                check_draws(&mut gaps, vector, &report);
+                check_draw_sources(&mut gaps, &station.scene, scene, &report);
+                check_picture(
+                    &mut gaps,
+                    vector.output.picture.as_deref(),
+                    &report,
+                    &station.scene,
+                );
+                report.events
+            }
+            Err(refusal) => {
+                assert!(
+                    matches!(refusal, ExplosionRefusal::OriginOutsideRows(_)),
+                    "{}",
+                    vector.id
+                );
+                gaps.check("refused state", &before, &station);
+                gaps.check("refused picture", &None, &vector.output.picture);
+                gaps.check(
+                    "refused completed passes",
+                    &FinishedPasses::default(),
+                    &finished,
+                );
+                Vec::new()
+            }
         };
         gaps.check("output", &expected_events(&vector.output), &events);
     }
@@ -888,6 +934,84 @@ fn every_vector_passes() {
 }
 
 #[test]
+fn held_draws_matches_the_unfinished_report() {
+    let vector = vectors()
+        .into_iter()
+        .find(|vector| vector.id == "C-held-burst-order")
+        .unwrap();
+    let scene = scene_for(vector.scene.as_ref());
+    let mut station = stand_in_station(start_of(&vector, &scene));
+    let before = station.clone();
+    let mut finished = FinishedPasses(300);
+    let held = scene.held_draws(&station.scene).unwrap();
+    let report = model(&scene, Rules::SPACE_REFERENCE)
+        .step(&mut station, &mut finished, FrameAdvance::Unfinished)
+        .unwrap();
+    assert_eq!(
+        report,
+        ExplosionReport {
+            draws: held,
+            events: vec![],
+            picture: None,
+        }
+    );
+    assert_eq!(station, before);
+    assert_eq!(finished, FinishedPasses(300));
+}
+
+#[test]
+fn held_draws_uses_the_scene_tracks_to_admit_the_cursor() {
+    let scene = shipped_scene(None);
+    let mut other_scene = scene.clone();
+    other_scene.tracks[BurstGroup::First] = track(1, 1, None, 1);
+    let burst = Burst {
+        id: burst_id_of("first-1"),
+        cursor: cursor_at_update(&scene.tracks[BurstGroup::First], 1),
+        position: point(120.0, 100.0),
+    };
+    let station = restore_station(700, vec![burst]);
+
+    assert!(
+        scene
+            .held_draws(&station.scene)
+            .unwrap()
+            .iter()
+            .any(|draw| draw.subject == DrawSubject::Burst(burst.id))
+    );
+    assert_eq!(
+        other_scene.held_draws(&station.scene),
+        Err(ExplosionRefusal::InvalidBurstCursor(burst.id))
+    );
+}
+
+#[test]
+fn held_draws_admits_bursts_even_while_the_scene_is_pending() {
+    let scene = shipped_scene(None);
+    let mut state = ExplosionState::begun();
+    let burst = Burst {
+        id: burst_id_of("first-1"),
+        cursor: clip::START,
+        position: point(120.0, 100.0),
+    };
+
+    state.bursts.push(burst);
+    assert_eq!(scene.held_draws(&state), Ok(Vec::new()));
+
+    state.bursts.push(burst);
+    assert_eq!(
+        scene.held_draws(&state),
+        Err(ExplosionRefusal::DuplicateBurstId(burst.id))
+    );
+
+    state.bursts.pop();
+    state.bursts[0].cursor.at = program::At::Before(program::StepIndex(1));
+    assert_eq!(
+        scene.held_draws(&state),
+        Err(ExplosionRefusal::InvalidBurstCursor(burst.id))
+    );
+}
+
+#[test]
 fn imported_asteroid_motion_wraps_a_negative_fraction_after_addition() {
     let mut scene = shipped_scene(None);
     scene.sky.asteroids[AsteroidField::Large].speed = subpixels(-0.25);
@@ -896,54 +1020,56 @@ fn imported_asteroid_motion_wraps_a_negative_fraction_after_addition() {
     station.scene.asteroids[AsteroidField::Large] = subpixels(0.125);
 
     let music = music_reply(MusicWaiting::Pending);
-    let advance = finished_cut(&music, Rules::SPACE_REFERENCE);
-    let report = step(
-        &mut station,
-        &mut FinishedPasses::default(),
-        &scene,
-        advance,
-    )
-    .unwrap();
+    let advance = finished_cut(&music);
+    let report = model(&scene, Rules::SPACE_REFERENCE)
+        .step(&mut station, &mut FinishedPasses::default(), advance)
+        .unwrap();
 
     assert_eq!(
         station.scene.asteroids[AsteroidField::Large],
         subpixels(511.875)
     );
-    let PublishedPicture::Draws { draws, .. } = report.picture else {
-        panic!("the sky should publish on a finished music wait");
-    };
-    assert_eq!(draws.first().unwrap().place.x, 511);
+    assert!(
+        report.picture.is_some(),
+        "the sky should publish on a finished music wait"
+    );
+    assert_eq!(report.draws.first().unwrap().place.x, 511);
 }
 
 #[test]
-fn an_imported_blank_holds_while_drifting_then_jumps_to_end() {
+fn an_authored_blank_holds_while_drifting_then_ends() {
     let mut scene = shipped_scene(None);
     scene.pivot = Pair { x: 30, y: 60 };
     let blank_hold = program::Frames::new(2).unwrap();
-    scene.tracks[BurstGroup::First].program = program::Program(Vec::from([
-        program::Step::Show {
-            hold: blank_hold,
-            shows: BurstShow::Blank,
-        },
-        program::Step::Goto(program::StepIndex(3)),
-        program::Step::Show {
-            hold: program::Frames::ONE,
-            shows: BurstShow::Drawing(sprite("skipped")),
-        },
-        program::Step::End,
-    ]));
+    let palette = scene.tracks[BurstGroup::First].palette.clone();
+    scene.tracks[BurstGroup::First] = BurstTrack::new(
+        program::Program(vec![
+            clip::show(BurstShow::Blank, blank_hold),
+            program::Step::End,
+        ]),
+        palette,
+    )
+    .unwrap();
     let mut station = stand_in_station(ExplosionState::begun());
     station.scene.stage = ExplosionStage::Station;
     station.scene.age = PictureAge(128);
+    let explosion = model(&scene, Rules::SPACE_REFERENCE);
     let advance = |station: &mut Station| {
         let music = music_reply(MusicWaiting::Pending);
-        let advance = finished_cut(&music, Rules::SPACE_REFERENCE);
-        let report = step(station, &mut FinishedPasses::default(), &scene, advance).unwrap();
-        let PublishedPicture::Draws { draws, .. } = report.picture else {
-            panic!("the sky should publish even when the burst is blank");
-        };
+        let report = explosion
+            .step(
+                station,
+                &mut FinishedPasses::default(),
+                finished_cut(&music),
+            )
+            .unwrap();
         assert!(
-            !draws
+            report.picture.is_some(),
+            "the sky should publish even when the burst is blank"
+        );
+        assert!(
+            !report
+                .draws
                 .iter()
                 .any(|draw| matches!(draw.subject, DrawSubject::Burst(_)))
         );
@@ -972,6 +1098,7 @@ fn an_imported_blank_holds_while_drifting_then_jumps_to_end() {
 #[test]
 fn a_setup_cut_completing_two_frames_runs_the_scene_once() {
     let scene = shipped_scene(None);
+    let explosion = model(&scene, Rules::SPACE_REFERENCE);
     let mut setup = stand_in_station(ExplosionState::begun());
     setup.scene.stage = ExplosionStage::Pending(DarkFrames::new(0).unwrap());
     let mut one_finished = FinishedPasses(700);
@@ -981,20 +1108,16 @@ fn a_setup_cut_completing_two_frames_runs_the_scene_once() {
     let music = music_reply(MusicWaiting::Pending);
     let two = CompletedFrames::new(2).unwrap();
 
-    let once = step(
-        &mut one_frame,
-        &mut one_finished,
-        &scene,
-        finished_cut(&music, Rules::SPACE_REFERENCE),
-    )
-    .unwrap();
-    let report = step(
-        &mut two_frames,
-        &mut two_finished,
-        &scene,
-        cut_completing(two, &music, Rules::SPACE_REFERENCE),
-    )
-    .unwrap();
+    let once = explosion
+        .step(&mut one_frame, &mut one_finished, finished_cut(&music))
+        .unwrap();
+    let report = explosion
+        .step(
+            &mut two_frames,
+            &mut two_finished,
+            cut_completing(two, &music),
+        )
+        .unwrap();
 
     assert_eq!(two_frames.scene.stage, ExplosionStage::WaitingForMusic);
     let installs = report
@@ -1010,8 +1133,8 @@ fn a_setup_cut_completing_two_frames_runs_the_scene_once() {
 }
 
 #[test]
-fn the_vector_file_holds_53_vectors() {
-    assert_eq!(vectors().len(), 53);
+fn the_vector_file_holds_55_vectors() {
+    assert_eq!(vectors().len(), 55);
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1245,18 +1368,17 @@ fn expected_observation(observation: &str, flight: Option<&CarriedRow>) -> Obser
 }
 
 #[derive(Default)]
-struct EntryRun<'scene> {
+struct EntryRun {
     finished: FinishedPasses,
     station: Option<Station>,
     refusal: Option<Refusal>,
     events: Vec<SceneEvent>,
-    pictures: Vec<PublishedPicture<'scene>>,
-    planes: Vec<Option<PlaneTransform>>,
+    pictures: Vec<Option<PublishedPicture>>,
     reads: Vec<Observation>,
 }
 
-impl<'scene> EntryRun<'scene> {
-    fn take(&mut self, vector: &EntryVector, take: Take, scene: &'scene ExplosionScene) {
+impl EntryRun {
+    fn take(&mut self, vector: &EntryVector, take: Take, explosion: &Explosion<'_>) {
         let music = music_reply(MusicWaiting::Pending);
         let advance = match take {
             Take::Admit => return self.admit(vector),
@@ -1265,15 +1387,15 @@ impl<'scene> EntryRun<'scene> {
                 return;
             }
             Take::Observe => return self.observe(),
-            Take::Finish => finished_cut(&music, Rules::SPACE_REFERENCE),
+            Take::Finish => finished_cut(&music),
             Take::Stall => FrameAdvance::Unfinished,
         };
         let station = self.station.as_mut().expect("a cut follows admission");
-        let report = step(station, &mut self.finished, scene, advance)
+        let report = explosion
+            .step(station, &mut self.finished, advance)
             .expect("the dark opening refuses no step");
         self.events.extend(report.events);
         self.pictures.push(report.picture);
-        self.planes.push(report.plane);
     }
 
     fn admit(&mut self, vector: &EntryVector) {
@@ -1294,7 +1416,7 @@ impl<'scene> EntryRun<'scene> {
     fn observe(&mut self) {
         let station = self.station();
         let before = station.clone();
-        let observation = station.observe(self.finished);
+        let observation = station.observe(self.finished, None).unwrap();
         assert_eq!(station, &before, "observing changes nothing");
         self.reads.push(observation);
     }
@@ -1306,11 +1428,11 @@ impl<'scene> EntryRun<'scene> {
     }
 }
 
-fn run_entry<'scene>(
+fn run_entry(
     vector: &EntryVector,
-    scene: &'scene ExplosionScene,
+    explosion: &Explosion<'_>,
     station: Option<Station>,
-) -> EntryRun<'scene> {
+) -> EntryRun {
     let flight = vector
         .before
         .as_ref()
@@ -1322,7 +1444,7 @@ fn run_entry<'scene>(
         ..EntryRun::default()
     };
     for &take in &vector.takes {
-        run.take(vector, take, scene);
+        run.take(vector, take, explosion);
     }
     run
 }
@@ -1384,8 +1506,8 @@ fn check_scene(gaps: &mut Mismatches<'_>, after: &EntryAfter, scene: &ExplosionS
 fn check_admission(
     gaps: &mut Mismatches<'_>,
     vector: &EntryVector,
-    run: &EntryRun<'_>,
-    scene: &ExplosionScene,
+    run: &EntryRun,
+    explosion: &Explosion<'_>,
 ) {
     let Some(admission) = &vector.after.admission else {
         return;
@@ -1407,24 +1529,26 @@ fn check_admission(
         gaps.check("admitted", &true, &false);
         return;
     };
-    let drawn = draws(&station.scene, scene).unwrap();
-    gaps.check("admission draws", &0, &drawn.len());
+    let mut station = station.clone();
+    let mut finished = run.finished;
+    let report = explosion
+        .step(&mut station, &mut finished, FrameAdvance::Unfinished)
+        .unwrap();
+    gaps.check("admission draws", &0, &report.draws.len());
 }
 
-fn check_publication(gaps: &mut Mismatches<'_>, after: &EntryAfter, run: &EntryRun<'_>) {
+fn check_publication(gaps: &mut Mismatches<'_>, after: &EntryAfter, run: &EntryRun) {
     if let Some(rows) = &after.events {
         no_rows(gaps, "event rows", rows);
         gaps.check("events", &Vec::new(), &run.events);
     }
     if let Some(picture) = &after.picture {
         assert_eq!(picture, "none", "the entry vectors publish no picture");
-        let unpublished = vec![PublishedPicture::None; run.pictures.len()];
-        gaps.check("picture", &unpublished, &run.pictures);
-        gaps.check("plane", &vec![None; run.planes.len()], &run.planes);
+        gaps.check("picture", &vec![None; run.pictures.len()], &run.pictures);
     }
 }
 
-fn check_refusal(gaps: &mut Mismatches<'_>, after: &EntryAfter, run: &EntryRun<'_>) {
+fn check_refusal(gaps: &mut Mismatches<'_>, after: &EntryAfter, run: &EntryRun) {
     gaps.check(
         "refused",
         &after.refused.unwrap_or(false),
@@ -1455,13 +1579,13 @@ fn check_reads(gaps: &mut Mismatches<'_>, after: &EntryAfter, reads: &[Observati
 fn check_each_stage(
     gaps: &mut Mismatches<'_>,
     vector: &EntryVector,
-    scene: &ExplosionScene,
+    explosion: &Explosion<'_>,
     stages: &[String],
 ) {
     let before = vector.before.as_ref().expect("stages are a before field");
     let reads: Vec<Observation> = stages
         .iter()
-        .flat_map(|stage| run_entry(vector, scene, Some(observed_station(before, stage))).reads)
+        .flat_map(|stage| run_entry(vector, explosion, Some(observed_station(before, stage))).reads)
         .collect();
     let expected: Vec<Observation> = vector
         .after
@@ -1473,20 +1597,20 @@ fn check_each_stage(
     gaps.check("observations", &expected, &reads);
 }
 
-fn check_entry_vector(gaps: &mut Mismatches<'_>, vector: &EntryVector, scene: &ExplosionScene) {
+fn check_entry_vector(gaps: &mut Mismatches<'_>, vector: &EntryVector, explosion: &Explosion<'_>) {
     let before = vector.before.as_ref();
     if let Some(stages) = before.and_then(|before| before.stages.as_ref()) {
-        return check_each_stage(gaps, vector, scene, stages);
+        return check_each_stage(gaps, vector, explosion, stages);
     }
     let station = before
         .map(|before| observed_station(before, before.stage.as_deref().expect("a before stage")));
-    let run = run_entry(vector, scene, station);
+    let run = run_entry(vector, explosion, station);
     let after = &vector.after;
     if let Some(station) = &run.station {
         check_carries(gaps, after, station, run.finished);
         check_scene(gaps, after, &station.scene);
     }
-    check_admission(gaps, vector, &run, scene);
+    check_admission(gaps, vector, &run, explosion);
     check_publication(gaps, after, &run);
     check_refusal(gaps, after, &run);
     check_reads(gaps, after, &run.reads);
@@ -1496,6 +1620,7 @@ fn check_entry_vector(gaps: &mut Mismatches<'_>, vector: &EntryVector, scene: &E
 fn every_entry_vector_passes() {
     let vectors = entry_vectors();
     let scene = shipped_scene(None);
+    let explosion = model(&scene, Rules::SPACE_REFERENCE);
     let mut found = Vec::new();
     for vector in &vectors {
         assert!(
@@ -1508,7 +1633,7 @@ fn every_entry_vector_passes() {
             id: &vector.id,
             found: &mut found,
         };
-        check_entry_vector(&mut gaps, vector, &scene);
+        check_entry_vector(&mut gaps, vector, &explosion);
     }
     assert!(
         found.is_empty(),
@@ -1520,6 +1645,537 @@ fn every_entry_vector_passes() {
 }
 
 #[test]
+fn a_fresh_or_restored_empty_station_needs_no_tracks_to_validate_or_observe() {
+    let station = stand_in_station(ExplosionState::begun());
+    let finished = FinishedPasses(700);
+    assert_eq!(station.validate_bursts(None), Ok(()));
+    assert_eq!(
+        station.observe(finished, None),
+        Ok(StationObservation::Stage(
+            scenes::explosion::StationStage::Dark
+        ))
+    );
+
+    let mut station = station;
+    station.scene.stage = ExplosionStage::Complete;
+    let saved = restored(&station);
+    assert_eq!(saved.validate_bursts(None), Ok(()));
+    let expected = CarriedRow {
+        finished: finished.0,
+        ..STAND_IN_CARRIES
+    };
+    assert_eq!(
+        saved.observe(finished, None),
+        Ok(StationObservation::HandOnPending(expected.flight()))
+    );
+}
+
+#[test]
 fn the_entry_vector_file_holds_13_vectors() {
     assert_eq!(entry_vectors().len(), 13);
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum BurstRestoreVector {
+    Cursors(CursorVector),
+    Duplicates(DuplicateVector),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CursorVector {
+    id: String,
+    source: String,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
+    cases: Vec<RestoredCut>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DuplicateVector {
+    id: String,
+    source: String,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
+    advance: Vec<RestoredCutEnd>,
+    age: Option<u32>,
+    bursts: Vec<RestoredBurst>,
+    refusal: RefusedBurst,
+    state_retained: Retention,
+    completed_retained: Retention,
+    display_retained: Retention,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RestoredCut {
+    advance: RestoredCutEnd,
+    id: String,
+    at: [i16; 2],
+    cursor: SavedCursor,
+    refusal: Option<BurstRefusalReason>,
+    picture: Option<String>,
+    described_burst: Option<Vec<DescribedBurst>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RestoredBurst {
+    id: String,
+    at: [i16; 2],
+    cursor: SavedCursor,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SavedCursor {
+    before: Option<program::StepIndex>,
+    on: Option<program::StepIndex>,
+    hold: program::Frames,
+    counter: Option<program::Times>,
+}
+
+impl SavedCursor {
+    fn cursor(&self) -> program::Cursor {
+        let at = match (self.before, self.on) {
+            (Some(step), None) => program::At::Before(step),
+            (None, Some(step)) => program::At::On(step),
+            _ => panic!("a restored cursor is either before or on a step"),
+        };
+        program::Cursor {
+            at,
+            hold: self.hold,
+            counter: self.counter,
+        }
+    }
+
+    fn burst(&self, id: &str, [x, y]: [i16; 2]) -> Burst {
+        Burst {
+            id: burst_id_of(id),
+            cursor: self.cursor(),
+            position: point(f64::from(x), f64::from(y)),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Deserialize)]
+enum BurstRefusalReason {
+    InvalidBurstCursor,
+    DuplicateBurstId,
+}
+
+impl BurstRefusalReason {
+    const fn at(self, id: BurstId) -> ExplosionRefusal {
+        match self {
+            Self::InvalidBurstCursor => ExplosionRefusal::InvalidBurstCursor(id),
+            Self::DuplicateBurstId => ExplosionRefusal::DuplicateBurstId(id),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RefusedBurst {
+    id: String,
+    reason: BurstRefusalReason,
+}
+
+fn restore_station(age: u32, bursts: Vec<Burst>) -> Station {
+    let mut station = stand_in_station(ExplosionState::begun());
+    station.scene.stage = ExplosionStage::Dimming;
+    station.scene.light = ScreenLight::FULL;
+    station.scene.age = PictureAge(age);
+    station.scene.bursts = bursts;
+    restored(&station)
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(transparent)]
+struct RestoredCutEnd(#[serde(deserialize_with = "cut_end")] CutEnd);
+
+fn cut_end<'de, D: Deserializer<'de>>(deserializer: D) -> Result<CutEnd, D::Error> {
+    Ok(if bool::deserialize(deserializer)? {
+        CutEnd::Finished
+    } else {
+        CutEnd::Unfinished
+    })
+}
+
+impl RestoredCutEnd {
+    const fn advance(self, music: &MusicReply) -> FrameAdvance<'_> {
+        match self.0 {
+            CutEnd::Unfinished => FrameAdvance::Unfinished,
+            CutEnd::Finished => finished_cut(music),
+        }
+    }
+}
+
+#[derive(Debug, Deserialize, PartialEq, Eq)]
+#[serde(from = "bool")]
+enum Retention {
+    Retained,
+    Changed,
+}
+
+impl From<bool> for Retention {
+    fn from(retained: bool) -> Self {
+        if retained {
+            Self::Retained
+        } else {
+            Self::Changed
+        }
+    }
+}
+
+fn check_restored_cursors(vector: &CursorVector, explosion: &Explosion<'_>) {
+    assert_eq!(vector.source, "constructed", "{}", vector.id);
+    for case in &vector.cases {
+        check_restored_cut(case, explosion, &vector.id);
+    }
+}
+
+fn check_restored_cut(case: &RestoredCut, explosion: &Explosion<'_>, id: &str) {
+    let music = music_reply(MusicWaiting::Pending);
+    let burst = case.cursor.burst(&case.id, case.at);
+    let mut station = restore_station(700, vec![burst]);
+    let before = station.clone();
+    let before_finished = FinishedPasses(300);
+    let mut finished = before_finished;
+    let result = explosion.step(&mut station, &mut finished, case.advance.advance(&music));
+    assert_eq!(station, before);
+    assert_eq!(finished, before_finished);
+    if let Some(reason) = case.refusal {
+        let expected = reason.at(burst.id);
+        assert_eq!(result, Err(expected), "{id} {}", case.id);
+        assert_eq!(
+            explosion.scene.held_draws(&station.scene),
+            Err(expected),
+            "{id} {}",
+            case.id
+        );
+        assert_eq!(
+            station.validate_bursts(Some(&explosion.scene.tracks)),
+            Err(expected)
+        );
+        assert_eq!(
+            station.observe(finished, Some(&explosion.scene.tracks)),
+            Err(expected)
+        );
+        return;
+    }
+    assert_eq!(
+        station.validate_bursts(Some(&explosion.scene.tracks)),
+        Ok(())
+    );
+    assert_eq!(
+        station.validate_bursts(None),
+        Err(ExplosionRefusal::InvalidBurstCursor(burst.id))
+    );
+    let report = result.expect("the restored sample is admitted");
+    assert_eq!(
+        explosion.scene.held_draws(&station.scene).unwrap(),
+        report.draws
+    );
+    let actual = if report.picture.is_some() {
+        "draws"
+    } else {
+        "none"
+    };
+    assert_eq!(case.picture.as_deref(), Some(actual));
+    assert_eq!(
+        described_bursts(&report.draws),
+        case.described_burst.as_deref().unwrap_or_default()
+    );
+}
+
+fn check_duplicate(vector: &DuplicateVector, explosion: &Explosion<'_>) {
+    assert_eq!(vector.source, "constructed", "{}", vector.id);
+    let music = music_reply(MusicWaiting::Pending);
+    let mut before_finished = FinishedPasses(300);
+    let mut previous = restore_station(700, Vec::new());
+    let previous_report = explosion
+        .step(&mut previous, &mut before_finished, finished_cut(&music))
+        .unwrap();
+    let previously_displayed = previous_report
+        .picture
+        .expect("the previous finished cut publishes");
+    let before = restore_station(
+        vector.age.unwrap_or(700),
+        vector
+            .bursts
+            .iter()
+            .map(|burst| burst.cursor.burst(&burst.id, burst.at))
+            .collect(),
+    );
+    let id = burst_id_of(&vector.refusal.id);
+    let expected = vector.refusal.reason.at(id);
+    if before
+        .scene
+        .bursts
+        .iter()
+        .filter(|burst| burst.id == id)
+        .count()
+        > 1
+    {
+        assert_eq!(
+            before.validate_bursts(Some(&explosion.scene.tracks)),
+            Err(expected)
+        );
+        assert_eq!(explosion.scene.held_draws(&before.scene), Err(expected));
+        assert_eq!(
+            before.observe(before_finished, Some(&explosion.scene.tracks)),
+            Err(expected)
+        );
+    }
+    for &advance in &vector.advance {
+        let mut station = before.clone();
+        let mut finished = before_finished;
+        let result = explosion.step(&mut station, &mut finished, advance.advance(&music));
+        let display = result
+            .as_ref()
+            .ok()
+            .and_then(|report| report.picture.as_ref())
+            .unwrap_or(&previously_displayed);
+        assert_eq!(
+            vector.state_retained,
+            Retention::from(station == before),
+            "{}",
+            vector.id
+        );
+        assert_eq!(
+            vector.completed_retained,
+            Retention::from(finished == before_finished),
+            "{}",
+            vector.id
+        );
+        assert_eq!(
+            vector.display_retained,
+            Retention::from(display == &previously_displayed),
+            "{}",
+            vector.id
+        );
+        assert_eq!(result, Err(expected), "{}", vector.id);
+    }
+}
+
+#[test]
+fn every_restored_burst_vector_passes() {
+    let scene = shipped_scene(None);
+    let explosion = model(&scene, Rules::SPACE_REFERENCE);
+    let vectors = vector_file().burst_restore;
+    assert_eq!(vectors.len(), 3);
+    for vector in &vectors {
+        match vector {
+            BurstRestoreVector::Cursors(vector) => check_restored_cursors(vector, &explosion),
+            BurstRestoreVector::Duplicates(vector) => check_duplicate(vector, &explosion),
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct SavedBurstTrack {
+    program: BurstProgram,
+    palette: PictureColours,
+}
+
+fn burst_repeat(from: usize, times: u16) -> program::Step<clip::Clip<BurstShow>> {
+    program::Step::Repeat {
+        from: program::StepIndex(from),
+        times: program::Times::new(times).unwrap(),
+    }
+}
+
+type BurstProgram = program::Program<clip::Clip<BurstShow>>;
+
+fn invalid_burst_programs() -> impl IntoIterator<Item = (&'static str, BurstProgram)> {
+    let show = || clip::show(BurstShow::Blank, program::Frames::ONE);
+    let repeat = || burst_repeat(0, 2);
+    [
+        ("no rows", vec![]),
+        ("no shows", vec![program::Step::End]),
+        ("empty repeat", vec![repeat(), program::Step::End]),
+        ("no end", vec![show()]),
+        ("rows after end", vec![show(), program::Step::End, show()]),
+        (
+            "second end",
+            vec![show(), program::Step::End, program::Step::End],
+        ),
+        (
+            "jump",
+            vec![
+                show(),
+                program::Step::Goto(program::StepIndex(0)),
+                program::Step::End,
+            ],
+        ),
+        ("repeat without an end", vec![show(), repeat()]),
+        (
+            "interior repeat",
+            vec![show(), repeat(), show(), program::Step::End],
+        ),
+        (
+            "second repeat",
+            vec![show(), repeat(), repeat(), program::Step::End],
+        ),
+        (
+            "repeat from another show",
+            vec![show(), show(), burst_repeat(1, 2), program::Step::End],
+        ),
+    ]
+    .map(|(case, rows)| (case, program::Program(rows)))
+}
+
+#[test]
+fn burst_track_rejects_malformed_construction_and_readback() {
+    for (case, program) in invalid_burst_programs() {
+        assert!(
+            BurstTrack::new(program.clone(), colours("Bursts")).is_err(),
+            "{case}"
+        );
+        let encoded = toml::to_string(&SavedBurstTrack {
+            program,
+            palette: colours("Bursts"),
+        })
+        .unwrap();
+        assert!(toml::from_str::<BurstTrack>(&encoded).is_err(), "{case}");
+    }
+}
+
+#[test]
+fn burst_track_preserves_valid_authored_content_on_readback() {
+    let show = || clip::show(BurstShow::Blank, program::Frames::ONE);
+    for rows in [
+        vec![show(), program::Step::End],
+        vec![show(), burst_repeat(0, 1), program::Step::End],
+        vec![
+            clip::show(
+                BurstShow::Drawing(sprite("picture")),
+                program::Frames::of::<2>(),
+            ),
+            show(),
+            burst_repeat(0, 2),
+            program::Step::End,
+        ],
+    ] {
+        let program = program::Program(rows);
+        let track = BurstTrack::new(program.clone(), colours("Bursts")).unwrap();
+        let encoded = toml::to_string(&track).unwrap();
+        let content: SavedBurstTrack = toml::from_str(&encoded).unwrap();
+        assert_eq!(content.program, program);
+        assert_eq!(content.palette, track.palette);
+        assert_eq!(toml::from_str::<BurstTrack>(&encoded).unwrap(), track);
+    }
+}
+
+#[test]
+fn the_station_admits_every_reachable_burst_sample_through_the_last_pass() {
+    let scene = shipped_scene(None);
+    let explosion = model(&scene, Rules::SPACE_REFERENCE);
+    let music = music_reply(MusicWaiting::Pending);
+    for (group, longest_delay, pass_frames, passes) in [
+        (BurstGroup::Final, 1, 30, 1),
+        (BurstGroup::First, 64, 18, 1),
+        (BurstGroup::Middle, 1, 34, 6),
+        (BurstGroup::Last, 16, 28, 7),
+    ] {
+        let id = BurstId {
+            group,
+            occurrence: num::NonZeroU8::MIN,
+        };
+        let burst = Burst {
+            id,
+            cursor: program::Cursor {
+                hold: program::Frames::new(longest_delay).unwrap(),
+                ..clip::START
+            },
+            position: point(120.0, 100.0),
+        };
+        let mut station = restore_station(700, vec![burst]);
+        station.scene.stage = ExplosionStage::WaitingForMusic;
+        let mut finished = FinishedPasses(300);
+        let live_frames = longest_delay + pass_frames * passes;
+        for _ in 0..live_frames {
+            check_held_sample(&explosion, &mut station, &mut finished, id);
+            assert!(
+                explosion
+                    .step(&mut station, &mut finished, finished_cut(&music))
+                    .unwrap()
+                    .picture
+                    .is_some()
+            );
+        }
+        assert!(
+            station.scene.bursts.is_empty(),
+            "{group:?} after its final pass"
+        );
+    }
+}
+
+fn check_held_sample(
+    explosion: &Explosion<'_>,
+    station: &mut Station,
+    finished: &mut FinishedPasses,
+    id: BurstId,
+) {
+    let [sample] = &station.scene.bursts[..] else {
+        panic!("expected one live {:?} burst", id.group);
+    };
+    let cursor = sample.cursor;
+    let before = *finished;
+    let tracks = &explosion.scene.tracks;
+    assert_eq!(station.validate_bursts(Some(tracks)), Ok(()));
+    let held = explosion
+        .step(station, finished, FrameAdvance::Unfinished)
+        .unwrap();
+    assert_eq!(station.scene.bursts[0].cursor, cursor);
+    assert_eq!(*finished, before);
+    assert!(held.picture.is_none());
+    let drawing = held
+        .draws
+        .iter()
+        .find(|draw| draw.subject == DrawSubject::Burst(id));
+    match tracks[id.group].program().showing(cursor) {
+        Some(BurstShow::Drawing(expected)) => {
+            assert_eq!(drawing.unwrap().drawing, expected.reference);
+        }
+        Some(BurstShow::Blank) | None => assert!(drawing.is_none()),
+    }
+}
+
+#[test]
+fn the_station_refuses_counters_from_a_different_track() {
+    let scene = shipped_scene(None);
+    let last = &scene.tracks[BurstGroup::Last];
+    for update in [30, 54] {
+        let cursor = cursor_at_update(last, update);
+        assert_eq!(cursor.counter, program::Times::new(6));
+        let mut burst = Burst {
+            id: burst_id_of("last-1"),
+            cursor,
+            position: point(120.0, 100.0),
+        };
+        let station = restore_station(700, vec![burst]);
+        assert_eq!(station.validate_bursts(Some(&scene.tracks)), Ok(()));
+        for group in [BurstGroup::Middle, BurstGroup::Final] {
+            burst.id.group = group;
+            let station = restore_station(700, vec![burst]);
+            let without_counter = Burst {
+                cursor: program::Cursor {
+                    counter: None,
+                    ..cursor
+                },
+                ..burst
+            };
+            assert_eq!(
+                restore_station(700, vec![without_counter]).validate_bursts(Some(&scene.tracks)),
+                Ok(())
+            );
+            assert_eq!(
+                station.validate_bursts(Some(&scene.tracks)),
+                Err(ExplosionRefusal::InvalidBurstCursor(burst.id))
+            );
+        }
+    }
 }

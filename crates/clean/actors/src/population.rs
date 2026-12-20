@@ -27,6 +27,7 @@ use crate::shaft::lights::{Lights, LightsInputs};
 use crate::shaft::overlay::{OverlayTurn, turn_shaft_overlay};
 use crate::slots::Slot;
 use crate::vent::VentTurn;
+use crate::vent::figures::VentFigures;
 use crate::warning::state::WarningState;
 
 const PUFF_WORTH: u16 = 0;
@@ -41,6 +42,7 @@ pub enum PopulationScope {
 pub struct TurnInputs<'a> {
     pub ridley: Option<&'a RidleyRun>,
     pub ridley_content: &'a RidleyContent,
+    pub vent_figures: &'a VentFigures,
     pub owners: PaletteOwners,
     pub warning: Option<(WarningState, Option<CeresDefeat>, WarningGlowUpdate)>,
     pub lights: Option<LightsInputs>,
@@ -70,7 +72,10 @@ pub fn take_population_turn(
     if start.presence == HerPresence::InPassage {
         inputs.contact = None;
     }
-    let (actors, station) = actors.take_turns(start, rules, |at, actor, _| {
+    let (actors, station) = actors.take_turns(start, rules, |at, actor, _, hit| {
+        if hit.is_some() {
+            inputs.contact = None;
+        }
         actor_turn(at, actor, &inputs, rules)
     })?;
     let overlay = station.turns.iter().find_map(|turn| turn.overlay);
@@ -103,14 +108,18 @@ fn actor_turn(
         StationActor::Head(head) => head_turn(at, head, inputs, rules)?,
         StationActor::Room(RoomActor::Door(_)) => return None,
         StationActor::Room(RoomActor::Vent(vent)) => {
-            let touch = vent.run(inputs.camera, inputs.contact.as_ref(), rules);
+            let touch = vent.run(
+                inputs.camera,
+                inputs.contact.as_ref(),
+                (inputs.vent_figures, rules),
+            );
             vent_turn(at, VentTurn::Unmounted { touch })
         }
         StationActor::Room(RoomActor::MountedVent(mounted)) => {
             let participation = mounted.run(
                 (inputs.camera, inputs.view?),
                 inputs.contact.as_ref(),
-                rules,
+                (inputs.vent_figures, rules),
             );
             vent_turn(at, VentTurn::Mounted(participation))
         }

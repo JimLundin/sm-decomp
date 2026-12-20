@@ -1,135 +1,161 @@
 use crate::explosion::state::{
-    AsteroidField, BackdropFrame, BurstId, ExplosionScene, ExplosionStage, ExplosionState,
-    PictureColours, SpriteDrawing,
+    AsteroidField, Burst, ExplosionScene, ExplosionStage, ExplosionState, PictureColours,
+    SpriteDrawing,
 };
 use render::budget::{self, Placing};
-use render::plane::whole_pixel;
+use render::plane::{transform, whole_pixel};
 use render::sprite::{
-    SpriteClip, SpriteColours, SpriteDrawRequest, SpriteFrame, SpriteFrameOrder, SpriteLayer,
-    SpritePicture, SpriteRank, frame,
+    self, SpriteClip, SpriteColours, SpriteDrawRequest, SpriteFrameOrder, SpriteLayer, SpriteRank,
 };
 use types::Pair;
 
-use crate::explosion::{bursts, sky};
+use super::report::{
+    DrawSubject, ExplosionRefusal, OriginOutsideRows, PublishedPicture, SceneDrawDescription,
+};
+use super::{bursts, sky};
 
-const LARGE_ASTEROIDS_RANK: SpriteRank = SpriteRank::of::<0>();
-const BURSTS_RANK: SpriteRank = SpriteRank::of::<1>();
-const SMALL_ASTEROIDS_PLACE: u16 = 2;
-const BACKGROUND_PLACE: u16 = 3;
-const SMALL_ASTEROIDS_RANK: SpriteRank = SpriteRank::of::<SMALL_ASTEROIDS_PLACE>();
-const BACKGROUND_RANK: SpriteRank = SpriteRank::of::<BACKGROUND_PLACE>();
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DrawSubject {
-    LargeAsteroids,
-    Burst(BurstId),
-    SmallAsteroids,
-    Backdrop(BackdropFrame),
-}
-
-impl DrawSubject {
-    const fn rank(self) -> SpriteRank {
-        match self {
-            Self::LargeAsteroids => LARGE_ASTEROIDS_RANK,
-            Self::Burst(_) => BURSTS_RANK,
-            Self::SmallAsteroids => SMALL_ASTEROIDS_RANK,
-            Self::Backdrop(_) => BACKGROUND_RANK,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SceneDraw<'scene> {
-    pub subject: DrawSubject,
-    pub drawing: &'scene SpriteDrawing,
-    pub place: Pair<i16>,
-    pub colours: &'scene PictureColours,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct OriginOutsideRows {
-    pub subject: DrawSubject,
-    pub row: i16,
-}
-
-pub fn draws<'scene>(
-    state: &ExplosionState,
-    scene: &'scene ExplosionScene,
-) -> Result<Vec<SceneDraw<'scene>>, OriginOutsideRows> {
-    if matches!(state.stage, ExplosionStage::Pending(_)) {
-        return Ok(Vec::new());
-    }
-    let sky = &scene.sky;
-    let asteroids = |field: AsteroidField, subject: DrawSubject| SceneDraw {
-        subject,
-        drawing: &sky.asteroids[field].drawing,
-        place: Pair {
-            x: whole_pixel(state.asteroids[field]),
-            y: sky.asteroids[field].start.y,
-        },
-        colours: &sky.palette,
-    };
-    let shown_bursts = state.bursts.iter().filter_map(|burst| {
-        let track = &scene.tracks[burst.id.group];
-        bursts::shown_drawing(track, burst.cursor).map(|drawing| SceneDraw {
-            subject: DrawSubject::Burst(burst.id),
-            drawing,
-            place: Pair {
-                x: whole_pixel(burst.position.x),
-                y: whole_pixel(burst.position.y),
-            },
-            colours: &track.palette,
-        })
-    });
-    let backdrop = sky::backdrop_frame(state.age);
-    let background = SceneDraw {
-        subject: DrawSubject::Backdrop(backdrop),
-        drawing: &sky.backdrop.drawings[backdrop],
-        place: sky.backdrop.place,
-        colours: &sky.palette,
-    };
-    core::iter::once(asteroids(AsteroidField::Large, DrawSubject::LargeAsteroids))
-        .chain(shown_bursts)
-        .chain([
-            asteroids(AsteroidField::Small, DrawSubject::SmallAsteroids),
-            background,
-        ])
-        .map(SceneDraw::within_rows)
-        .collect()
-}
-
-#[must_use]
-pub fn sprite_frame(draws: &[SceneDraw<'_>], sprite_budget: budget::Rules) -> SpriteFrame {
-    let requests: Vec<SpriteDrawRequest<'_>> = draws.iter().map(SceneDraw::request).collect();
-    frame(
-        sprite_budget,
-        &SpriteFrameOrder::ANY_OTHER_SCREEN,
-        &requests,
-    )
+struct SceneDraw<'scene> {
+    subject: DrawSubject,
+    drawing: &'scene SpriteDrawing,
+    place: Pair<i16>,
+    colours: &'scene PictureColours,
 }
 
 impl<'scene> SceneDraw<'scene> {
-    fn within_rows(self) -> Result<Self, OriginOutsideRows> {
-        match u8::try_from(self.place.y) {
-            Ok(_) => Ok(self),
-            Err(_) => Err(OriginOutsideRows {
+    fn describe(&self) -> Result<SceneDrawDescription, ExplosionRefusal> {
+        let row = self.place.y;
+        u8::try_from(row).map_err(|_| {
+            ExplosionRefusal::OriginOutsideRows(OriginOutsideRows {
                 subject: self.subject,
-                row: self.place.y,
-            }),
-        }
+                row,
+            })
+        })?;
+        Ok(SceneDrawDescription {
+            subject: self.subject,
+            drawing: self.drawing.reference.clone(),
+            place: self.place,
+            colours: self.colours.clone(),
+        })
     }
 
-    const fn request(&self) -> SpriteDrawRequest<'scene> {
+    const fn request(&self, rank: SpriteRank) -> SpriteDrawRequest<'scene> {
         SpriteDrawRequest {
-            layer: SpriteLayer::SceneObjects,
-            rank: self.subject.rank(),
-            figure: &self.drawing.figure,
-            place: self.place,
+            rank,
             colours: SpriteColours::Replaced(self.colours.row),
-            art_base: SpritePicture::FIRST,
-            placing: Placing::Capped,
             clip: SpriteClip::Parks,
-            window: None,
+            ..SpriteDrawRequest::unclipped(
+                SpriteLayer::SceneObjects,
+                &self.drawing.figure,
+                self.place,
+                Placing::Capped,
+            )
         }
+    }
+}
+
+impl ExplosionScene {
+    /// Checks the carried bursts against this scene and reads the held draws front to back.
+    pub fn held_draws(
+        &self,
+        state: &ExplosionState,
+    ) -> Result<Vec<SceneDrawDescription>, ExplosionRefusal> {
+        bursts::validate(&state.bursts, Some(&self.tracks))?;
+        self.describe_admitted_draws(state)
+    }
+
+    pub(super) fn describe_admitted_draws(
+        &self,
+        state: &ExplosionState,
+    ) -> Result<Vec<SceneDrawDescription>, ExplosionRefusal> {
+        if matches!(state.stage, ExplosionStage::Pending(_)) {
+            return Ok(Vec::new());
+        }
+        let mut ordered = state.bursts.clone();
+        bursts::order_front_to_back(&mut ordered);
+        self.draw_groups(state, &ordered)
+            .flatten()
+            .map(|draw| draw.describe())
+            .collect()
+    }
+
+    pub(super) fn publish_picture(
+        &self,
+        state: &ExplosionState,
+        sprite_budget: budget::Rules,
+    ) -> Result<(Vec<SceneDrawDescription>, PublishedPicture), ExplosionRefusal> {
+        let mut descriptions = Vec::new();
+        let mut requests = Vec::new();
+        let ranked =
+            self.draw_groups(state, &state.bursts)
+                .zip(0_u8..)
+                .flat_map(|(group, index)| {
+                    let rank = SpriteRank::new(index).unwrap_or(SpriteRank::of::<0>());
+                    group.map(move |draw| (draw, rank))
+                });
+        for (draw, rank) in ranked {
+            descriptions.push(draw.describe()?);
+            requests.push(draw.request(rank));
+        }
+        let picture = PublishedPicture {
+            sprite_frame: sprite::frame(
+                sprite_budget,
+                &SpriteFrameOrder::only(SpriteLayer::SceneObjects),
+                &requests,
+            ),
+            plane: transform(state.pose),
+        };
+        Ok((descriptions, picture))
+    }
+
+    fn draw_groups<'scene>(
+        &'scene self,
+        state: &ExplosionState,
+        ordered_bursts: &'scene [Burst],
+    ) -> impl Iterator<Item = impl Iterator<Item = SceneDraw<'scene>>> {
+        let sky = &self.sky;
+        let asteroid = |field: AsteroidField, subject| {
+            let content = &sky.asteroids[field];
+            SceneDraw {
+                subject,
+                drawing: &content.drawing,
+                place: Pair {
+                    x: whole_pixel(state.asteroids[field]),
+                    y: content.start.y,
+                },
+                colours: &sky.palette,
+            }
+        };
+        let backdrop = sky::backdrop_frame(state.age);
+        let shown_burst = |burst: &'scene Burst| {
+            let track = &self.tracks[burst.id.group];
+            Some(SceneDraw {
+                subject: DrawSubject::Burst(burst.id),
+                drawing: bursts::shown_drawing(track, burst.cursor)?,
+                place: Pair {
+                    x: whole_pixel(burst.position.x),
+                    y: whole_pixel(burst.position.y),
+                },
+                colours: &track.palette,
+            })
+        };
+        let background = SceneDraw {
+            subject: DrawSubject::Backdrop(backdrop),
+            drawing: &sky.backdrop.drawings[backdrop],
+            place: sky.backdrop.place,
+            colours: &sky.palette,
+        };
+        let single = |draw| (Some(draw), &[][..]);
+        [
+            single(asteroid(AsteroidField::Large, DrawSubject::LargeAsteroids)),
+            (None, ordered_bursts),
+            single(asteroid(AsteroidField::Small, DrawSubject::SmallAsteroids)),
+            single(background),
+        ]
+        .into_iter()
+        .map(move |(fixed, bursts)| {
+            fixed
+                .into_iter()
+                .chain(bursts.iter().filter_map(shown_burst))
+        })
     }
 }

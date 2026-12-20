@@ -7,16 +7,20 @@ mod frame;
 mod observation;
 mod opening;
 mod plane;
+mod report;
 mod sky;
 pub mod state;
 mod station;
 
 pub use crate::cut::CutEnd;
 pub use crate::hold::Rules;
-pub use draws::{DrawSubject, OriginOutsideRows, SceneDraw, draws, sprite_frame};
 pub use entry::{AdmissionRefused, HandOn, StationState};
 pub use events::{MapRegion, SceneEvent};
-pub use frame::{ExplosionReport, FrameAdvance, PublishedPicture, step};
+pub use frame::{Explosion, FrameAdvance};
 pub use observation::{StationObservation, StationStage};
+pub use report::{
+    DrawSubject, ExplosionRefusal, ExplosionReport, OriginOutsideRows, PublishedPicture,
+    SceneDrawDescription,
+};
 pub use save_files::SavedStart;
 pub use sky::backdrop_frame;

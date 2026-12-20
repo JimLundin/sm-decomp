@@ -4,13 +4,13 @@ use core::num::Wrapping;
 
 use enum_map::{EnumMap, enum_map};
 use render::Colour;
-use render::budget::{self, Draw, Pieces, Placing};
+use render::budget::{self, Draw, Pieces, Placement, Placing};
 use render::light::{FadeCount, Level, ScreenLight};
 use render::piece::PieceOffset;
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
 use render::sprite::{
-    SpriteColourRow, SpriteFigure, SpriteFrame, SpritePicture, SpritePiece, SpritePriority,
-    SpriteSize,
+    SpriteColourRow, SpriteDecodedPlace, SpriteFigure, SpriteFrame, SpriteLook, SpritePicture,
+    SpritePiece, SpritePriority, SpriteRequestOutcome, SpriteSize,
 };
 use scenes::flight::state::{
     Drift, Drifter, DriftingSprite, FlightSprites, FlightStage, Keystroke, LabelPlace, RushSpeed,
@@ -144,6 +144,17 @@ struct InputsRow {
     track_waits: Option<MusicWaiting>,
     music_reply: Option<MusicReplyRow>,
     scene: Option<SceneRow>,
+    #[serde(default, deserialize_with = "table_size")]
+    sprite_slots: Option<budget::TableSize>,
+}
+
+fn table_size<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<budget::TableSize>, D::Error> {
+    let slots = u16::deserialize(deserializer)?;
+    budget::TableSize::new(slots)
+        .map(Some)
+        .ok_or_else(|| serde::de::Error::custom("invalid sprite table size"))
 }
 
 #[derive(Deserialize)]
@@ -243,6 +254,11 @@ struct OutputRow {
     music: Option<Vec<MusicRequest>>,
     music_sample: Option<MusicSampleRow>,
     drawn: Option<Vec<DrawnRow>>,
+    admitted: Option<Vec<AdmittedRow>>,
+    written: Option<Vec<u16>>,
+    capped: Option<Vec<u16>>,
+    window_dropped: Option<Vec<usize>>,
+    surviving_points: Option<Vec<(u16, usize, usize)>>,
     budget: Option<Vec<BudgetRow>>,
     random_draws: Option<u8>,
 }
@@ -330,6 +346,13 @@ struct DrawnRow {
     y: i16,
     look: Option<VortexLook>,
     pieces: Option<Vec<PieceRow>>,
+}
+
+#[derive(Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+struct AdmittedRow {
+    kind: String,
+    request: usize,
 }
 
 #[derive(Deserialize)]
@@ -543,11 +566,13 @@ fn turn(row: Option<&TurnRow>) -> SceneTurn {
 const fn stand_in_piece(offset: PieceOffset) -> SpritePiece {
     SpritePiece {
         offset,
-        size: SpriteSize::Small,
-        picture: SpritePicture::FIRST,
-        colour_row: SpriteColourRow::FIRST,
-        priority: SpritePriority::BEHIND_ALL,
-        flip: types::Flip::None,
+        look: SpriteLook {
+            size: SpriteSize::Small,
+            picture: SpritePicture::FIRST,
+            colour_row: SpriteColourRow::FIRST,
+            priority: SpritePriority::BEHIND_ALL,
+            flip: types::Flip::None,
+        },
     }
 }
 
@@ -555,7 +580,11 @@ fn look(row: Option<&Vec<PieceOffset>>) -> SpriteFigure {
     let Some(offsets) = row else {
         return SpriteFigure::EMPTY;
     };
-    SpriteFigure::new(offsets.iter().copied().map(stand_in_piece).collect()).unwrap()
+    SpriteFigure::new(
+        offsets.iter().copied().map(stand_in_piece).collect(),
+        Vec::new(),
+    )
+    .unwrap()
 }
 
 const STAND_IN_COLOURS: SpriteColourRows = SpriteColourRows {
@@ -715,10 +744,15 @@ fn run(vector: &Vector) -> Vec<String> {
             .as_ref()
             .expect("a frame's vector has a before"),
     );
+    let sprite_budget = budget::Rules {
+        slots: inputs
+            .and_then(|inputs| inputs.sprite_slots)
+            .unwrap_or(budget::TableSize::REFERENCE),
+    };
     let report = Flight {
         scene,
         rules,
-        sprite_budget: budget::Rules::REFERENCE,
+        sprite_budget,
     }
     .step(&mut actual, &music);
     assert_eq!(transform(actual.pose), report.plane, "{}", vector.id);
@@ -730,6 +764,7 @@ fn run(vector: &Vector) -> Vec<String> {
     if let Some(output) = vector.output.as_ref() {
         differences.extend(music_sample_difference(output, &report));
         differences.extend(plane_differences(output, &report));
+        check_draw_list(output, &report, &vector.id);
         differences.extend(event_differences(output, &report));
         differences.extend(hand_on_difference(output, &actual));
         differences.extend(drawn_difference(
@@ -869,10 +904,6 @@ fn appearance(row: &DrawnRow) -> Appearance {
     }
 }
 
-const PARKED: (u16, u8) = (384, 224);
-const FIRST_ROW_ABOVE: u8 = 224;
-const PLANE_ROWS: i16 = 256;
-
 fn landing(row: &PieceRow) -> Option<Pair<i16>> {
     match row {
         PieceRow::Shown(place) => Some(whole(*place)),
@@ -883,45 +914,35 @@ fn landing(row: &PieceRow) -> Option<Pair<i16>> {
 
 fn pieces_of(sprite: &DrawnSprite, frame: &SpriteFrame) -> Vec<Option<Pair<i16>>> {
     frame
-        .pieces
+        .writes
         .iter()
         .filter(|piece| piece.request == sprite.request)
-        .map(|piece| {
-            let row = i16::from(piece.row);
-            let y = if piece.row < FIRST_ROW_ABOVE {
-                row
-            } else {
-                row.strict_sub(PLANE_ROWS)
-            };
-            if (piece.column, piece.row) == PARKED {
-                None
-            } else {
-                Some(Pair {
-                    x: i16::try_from(piece.column).unwrap(),
-                    y,
-                })
-            }
+        .map(|piece| match piece.decoded {
+            SpriteDecodedPlace::Point(point) => Some(point),
+            SpriteDecodedPlace::Parked => None,
+            SpriteDecodedPlace::Sunk { .. } => panic!("flight parks pieces"),
         })
         .collect()
 }
 
 fn capped_draws(report: &FlightReport) -> Vec<Draw> {
-    let frame = &report.sprite_frame;
     report
-        .sprites
+        .sprite_frame
+        .outcomes
         .iter()
-        .map(|sprite| {
-            let unshown = frame
-                .unshown
-                .iter()
-                .filter(|unshown| unshown.request == sprite.request)
-                .map(|unshown| unshown.count.0)
-                .sum::<u16>();
-            let placed = pieces_of(sprite, frame).len();
-            Pieces(u16::try_from(placed).unwrap().strict_add(unshown))
+        .filter_map(|outcome| match outcome {
+            SpriteRequestOutcome::Admitted {
+                written, capped, ..
+            } => {
+                let count = written.0.strict_add(capped.0);
+                if count > 0 {
+                    Some(Draw::Capped(Pieces(count)))
+                } else {
+                    None
+                }
+            }
+            SpriteRequestOutcome::MissingLayer | SpriteRequestOutcome::OutsideWindow => None,
         })
-        .filter(|&count| count != Pieces(0))
-        .map(Draw::Capped)
         .collect()
 }
 
@@ -949,6 +970,76 @@ fn drawn_difference(
     } else {
         Some(format!("drawn: got {got:?}, frame {frame:?}"))
     }
+}
+
+fn check_draw_list(output: &OutputRow, report: &FlightReport, id: &str) {
+    let frame = &report.sprite_frame;
+    if let Some(wanted) = &output.admitted {
+        let admitted: Vec<_> = report
+            .sprites
+            .iter()
+            .map(|sprite| {
+                let kind = match sprite.appearance {
+                    Appearance::RushingStars => "RushingStars".to_owned(),
+                    Appearance::Drifting(kind) => format!("{kind:?}"),
+                    Appearance::Vortex(_) => "Vortex".to_owned(),
+                };
+                AdmittedRow {
+                    kind,
+                    request: sprite.request.0,
+                }
+            })
+            .collect();
+        assert_eq!(wanted, &admitted, "{id}: admitted source ordinals");
+    }
+    let mut written_counts = Vec::new();
+    let mut capped_counts = Vec::new();
+    let mut outside = Vec::new();
+    for (index, outcome) in frame.outcomes.iter().enumerate() {
+        let (written, capped) = match outcome {
+            SpriteRequestOutcome::Admitted {
+                written,
+                capped,
+                clipped,
+                refused,
+            } => {
+                assert_eq!(*clipped, Pieces(0), "{id}: flight parks pieces");
+                assert_eq!(
+                    *refused,
+                    Pieces(0),
+                    "{id}: capped draws always fit their budget"
+                );
+                (written.0, capped.0)
+            }
+            SpriteRequestOutcome::OutsideWindow => {
+                outside.push(index);
+                (0, 0)
+            }
+            SpriteRequestOutcome::MissingLayer => panic!("{id}: flight offers its own layer"),
+        };
+        written_counts.push(written);
+        capped_counts.push(capped);
+    }
+    if let Some(wanted) = &output.written {
+        assert_eq!(wanted, &written_counts, "{id}: written counts");
+    }
+    if let Some(wanted) = &output.capped {
+        assert_eq!(wanted, &capped_counts, "{id}: capped counts");
+    }
+    if let Some(wanted) = &output.window_dropped {
+        assert_eq!(wanted, &outside, "{id}: window refusals");
+    }
+    if let Some(wanted) = &output.surviving_points {
+        let points: Vec<_> = frame.ordinary_points().map(point_source).collect();
+        assert_eq!(wanted, &points, "{id}: surviving ordinary points");
+    }
+}
+
+fn point_source(write: &render::sprite::SpritePlacedPiece) -> (u16, usize, usize) {
+    let Placement::Slot(slot) = write.placement else {
+        panic!("ordinary point must occupy a slot");
+    };
+    (slot.get(), write.request.0, write.piece.0)
 }
 
 #[test]
@@ -1069,7 +1160,7 @@ fn vortex_spends_its_hold_outside_the_view() {
         assert_eq!(vortex.cursor, Some(on_show(show, remaining)));
         assert_eq!(vortex.motion.place.x, part(x, "0000"));
         assert_eq!(picture.sprites, []);
-        assert_eq!(picture.sprite_frame.pieces, []);
+        assert_eq!(picture.sprite_frame.writes, []);
     }
 }
 

@@ -12,11 +12,7 @@ const PLANE_ROWS: RangeInclusive<i16> = 0..=255;
 const PLANE_ROW_COUNT: i16 = 256;
 const ROWS_SHOWN: RangeInclusive<i16> = -32..=223;
 const FIRST_ROW_ABOVE: u8 = 224;
-const PARKED: PlaneSpot = PlaneSpot {
-    column: 384,
-    row: 224,
-    decoded: SpriteDecodedPlace::Parked,
-};
+const PARKING_POSITION: (u16, u8) = (384, 224);
 const SINKING_ROW: u8 = 240;
 const LARGE_CARRY_FROM: u32 = 32_768;
 const SMALL_CARRY_FROM: u32 = 65_536;
@@ -26,52 +22,53 @@ const SMALL_CARRY_FROM: u32 = 65_536;
 pub enum SpriteDecodedPlace {
     Point(Pair<i16>),
     Parked,
-    Sunk,
+    Sunk { column: u16 },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PlaneSpot {
-    pub column: u16,
-    pub row: u8,
-    pub decoded: SpriteDecodedPlace,
-}
+impl SpriteDecodedPlace {
+    #[must_use]
+    pub const fn encoded_position(self) -> (u16, u8) {
+        match self {
+            Self::Point(point) => (point.x.cast_unsigned(), plane_row(point.y)),
+            Self::Parked => PARKING_POSITION,
+            Self::Sunk { column } => (column, SINKING_ROW),
+        }
+    }
 
-impl PlaneSpot {
-    fn ordinary(column: u16, row: u8) -> Self {
+    fn point(column: u16, row: u8) -> Self {
         let y = if row < FIRST_ROW_ABOVE {
             i16::from(row)
         } else {
             i16::from(row).strict_sub(PLANE_ROW_COUNT)
         };
-        Self {
-            column,
-            row,
-            decoded: SpriteDecodedPlace::Point(Pair {
-                x: column.cast_signed(),
-                y,
-            }),
-        }
+        Self::Point(Pair {
+            x: column.cast_signed(),
+            y,
+        })
     }
 }
 
-pub fn spot(clip: SpriteClip, place: Pair<i16>, piece: &SpritePiece) -> Option<PlaneSpot> {
-    let column = column(place.x, piece.offset.x());
+pub(super) fn spot(
+    clip: SpriteClip,
+    place: Pair<i16>,
+    piece: &SpritePiece,
+) -> Option<SpriteDecodedPlace> {
+    let dx = piece.offset.x();
+    let x = column(place.x, dx);
     let dy = i16::from(piece.offset.y());
     match clip {
-        SpriteClip::Wraps => Some(PlaneSpot::ordinary(
-            column,
+        SpriteClip::Wraps => Some(SpriteDecodedPlace::point(
+            x,
             plane_row(place.y.wrapping_add(dy)),
         )),
-        SpriteClip::LeavesOut(rows) => left_out(rows, column, place.y.wrapping_add(dy)),
-        SpriteClip::Parks => Some(parks(column, place.y, dy)),
-        SpriteClip::Sinks { column_carry } => {
-            let carry = if column_carry {
-                carry(piece.size, place.x, piece.offset.x())
-            } else {
-                0
-            };
-            Some(sinks(column, place.y, dy.wrapping_add(carry)))
-        }
+        SpriteClip::LeavesOut(rows) => left_out(rows, x, place.y.wrapping_add(dy)),
+        SpriteClip::Parks => Some(parks(x, place.y, dy)),
+        SpriteClip::Sinks => Some(sinks(x, place.y, dy)),
+        SpriteClip::SinksWithColumnCarry => Some(sinks(
+            x,
+            place.y,
+            dy.strict_add(carry(piece.look.size, place.x, dx)),
+        )),
     }
 }
 
@@ -84,9 +81,9 @@ const fn plane_row(y: i16) -> u8 {
     low
 }
 
-fn left_out(rows: SpriteSpan, column: u16, y: i16) -> Option<PlaneSpot> {
+fn left_out(rows: SpriteSpan, column: u16, y: i16) -> Option<SpriteDecodedPlace> {
     if rows.holds(y) {
-        Some(PlaneSpot::ordinary(column, plane_row(y)))
+        Some(SpriteDecodedPlace::point(column, plane_row(y)))
     } else {
         None
     }
@@ -94,8 +91,7 @@ fn left_out(rows: SpriteSpan, column: u16, y: i16) -> Option<PlaneSpot> {
 
 fn projected_row(y: i16, dy: i16, visible: &RangeInclusive<i16>) -> Option<u8> {
     let on_plane = PLANE_ROWS.contains(&y);
-    let from = if on_plane { y } else { i16::from(plane_row(y)) };
-    let row = from.wrapping_add(dy);
+    let row = i16::from(plane_row(y)).strict_add(dy);
     if visible.contains(&row) == on_plane {
         Some(plane_row(row))
     } else {
@@ -103,22 +99,18 @@ fn projected_row(y: i16, dy: i16, visible: &RangeInclusive<i16>) -> Option<u8> {
     }
 }
 
-fn parks(column: u16, y: i16, dy: i16) -> PlaneSpot {
+fn parks(column: u16, y: i16, dy: i16) -> SpriteDecodedPlace {
     let Some(row) = projected_row(y, dy, &ROWS_SHOWN) else {
-        return PARKED;
+        return SpriteDecodedPlace::Parked;
     };
-    PlaneSpot::ordinary(column, row)
+    SpriteDecodedPlace::point(column, row)
 }
 
-fn sinks(column: u16, y: i16, dy_and_carry: i16) -> PlaneSpot {
+fn sinks(column: u16, y: i16, dy_and_carry: i16) -> SpriteDecodedPlace {
     let Some(row) = projected_row(y, dy_and_carry, &PLANE_ROWS) else {
-        return PlaneSpot {
-            column,
-            row: SINKING_ROW,
-            decoded: SpriteDecodedPlace::Sunk,
-        };
+        return SpriteDecodedPlace::Sunk { column };
     };
-    PlaneSpot::ordinary(column, row)
+    SpriteDecodedPlace::point(column, row)
 }
 
 const fn carry_from(size: SpriteSize) -> u32 {

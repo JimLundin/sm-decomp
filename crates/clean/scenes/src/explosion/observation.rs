@@ -1,8 +1,10 @@
+use enum_map::EnumMap;
 use serde::{Deserialize, Serialize};
 
+use super::report::ExplosionRefusal;
 use crate::blackout::FinishedPasses;
 use crate::explosion::entry::StationState;
-use crate::explosion::state::{DarkFrames, ExplosionStage};
+use crate::explosion::state::{BurstGroup, BurstTrack, DarkFrames, ExplosionStage};
 use crate::zebes::HandOn;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -19,9 +21,13 @@ pub enum StationObservation<Health, Sprites> {
 }
 
 impl<Health: Clone, Sprites: Clone> StationState<Health, Sprites> {
-    #[must_use]
-    pub fn observe(&self, finished: FinishedPasses) -> StationObservation<Health, Sprites> {
-        match self.scene.stage {
+    pub fn observe(
+        &self,
+        finished: FinishedPasses,
+        tracks: Option<&EnumMap<BurstGroup, BurstTrack>>,
+    ) -> Result<StationObservation<Health, Sprites>, ExplosionRefusal> {
+        self.validate_bursts(tracks)?;
+        Ok(match self.scene.stage {
             ExplosionStage::Pending(dark) => StationObservation::Stage(opening(dark)),
             ExplosionStage::WaitingForMusic
             | ExplosionStage::Revealing
@@ -32,7 +38,7 @@ impl<Health: Clone, Sprites: Clone> StationState<Health, Sprites> {
             ExplosionStage::Complete => {
                 StationObservation::HandOnPending(self.flight_hand_on(finished))
             }
-        }
+        })
     }
 
     fn flight_hand_on(&self, finished: FinishedPasses) -> HandOn<Health, Sprites> {

@@ -2,6 +2,7 @@ use std::cmp::Reverse;
 
 use serde::{Deserialize, Serialize};
 
+use crate::clock::ActorClock;
 use crate::slots::Slot;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -33,6 +34,26 @@ pub struct PreScrollView(pub RoomPoint);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DrawView(pub RoomPoint);
+
+impl DrawView {
+    pub(crate) fn mounted_origin(
+        self,
+        mount: RoomPoint,
+        offset: Displacement,
+        clock: &mut ActorClock,
+    ) -> Option<ScreenPoint> {
+        let shake = Displacement {
+            dx: clock.spend_shake(),
+            dy: 0,
+        };
+        let origin = mount.relative_to(self.0).shifted(offset).shifted(shake);
+        if origin.in_picture_window() {
+            Some(origin)
+        } else {
+            None
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Displacement {

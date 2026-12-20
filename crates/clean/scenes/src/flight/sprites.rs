@@ -8,7 +8,7 @@ use types::program::clip;
 
 const STAR_SPEED_RISE: i16 = 128;
 const SPEED_TO_FRACTION: i32 = 256;
-const WRAP_WIDTH: u16 = 512;
+const DRIFT_WRAP_WIDTH: u16 = 512;
 
 pub fn rush(sprites: &mut FlightSprites, scroll: &mut Pair<Fixed>) {
     let Some(stars) = sprites.rushing_stars.as_mut() else {
@@ -36,9 +36,13 @@ pub fn drift(sprites: &mut FlightSprites) {
 fn drift_one(sprite: &mut DriftingSprite) {
     let x = sprite.place.x + Wrapping(sprite.drift.0.cast_unsigned());
     sprite.place.x = match sprite.wrap {
-        SpriteWrap::Wraps => fixed(Wrapping(x.pixel().0 % WRAP_WIDTH), x.sub()),
+        SpriteWrap::Wraps => wrap_drift(x),
         SpriteWrap::RunsOn => x,
     };
+}
+
+fn wrap_drift(x: Fixed) -> Fixed {
+    fixed(Wrapping(x.pixel().0 % DRIFT_WRAP_WIDTH), x.sub())
 }
 
 pub fn advance_vortex(sprites: &mut FlightSprites, program: &VortexProgram) {

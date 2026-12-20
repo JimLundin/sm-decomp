@@ -1,5 +1,7 @@
 use core::num;
+use std::collections::BTreeSet;
 
+use super::report::ExplosionRefusal;
 use crate::explosion::state::{
     Burst, BurstGroup, BurstId, BurstShow, BurstTrack, ExplosionState, PictureAge, SpriteDrawing,
 };
@@ -29,7 +31,12 @@ const fn placed(x: i16, y: i16, delay: u16) -> Placement {
 }
 
 const AT_ONCE: u16 = 1;
-const PROGRAM_START: program::StepIndex = program::StepIndex(0);
+const BURST_ORDER: [BurstGroup; 4] = [
+    BurstGroup::Final,
+    BurstGroup::First,
+    BurstGroup::Middle,
+    BurstGroup::Last,
+];
 
 const FIRST_GROUP: [Placement; 5] = [
     placed(16, -16, 1),
@@ -145,9 +152,8 @@ fn launch(bursts: &mut Vec<Burst>, id: BurstId, placement: Placement, anchor: Pa
     bursts.push(Burst {
         id,
         cursor: program::Cursor {
-            at: program::At::Before(PROGRAM_START),
             hold: placement.first_picture_delay,
-            counter: None,
+            ..clip::START
         },
         position: Pair {
             x: anchor.x + placement.offset.x,
@@ -177,18 +183,48 @@ pub fn update(bursts: &mut Vec<Burst>, tracks: &EnumMap<BurstGroup, BurstTrack>)
     bursts.retain_mut(|burst| {
         burst.position.x += BURST_DRIFT.x;
         burst.position.y += BURST_DRIFT.y;
-        let program = &tracks[burst.id.group].program;
+        let program = tracks[burst.id.group].program();
         let Some(cursor) = clip::run(burst.cursor, program).after else {
             return false;
         };
         burst.cursor = cursor;
         true
     });
-    bursts.sort_by_key(|burst| burst.id);
+    order_front_to_back(bursts);
+}
+
+pub fn order_front_to_back(bursts: &mut [Burst]) {
+    bursts.sort_by_key(front_to_back);
+}
+
+fn front_to_back(burst: &Burst) -> (Option<usize>, num::NonZeroU8) {
+    let group = BURST_ORDER
+        .iter()
+        .position(|group| *group == burst.id.group);
+    (group, burst.id.occurrence)
+}
+
+pub fn validate(
+    bursts: &[Burst],
+    tracks: Option<&EnumMap<BurstGroup, BurstTrack>>,
+) -> Result<(), ExplosionRefusal> {
+    let mut seen = BTreeSet::new();
+    for burst in bursts {
+        if !seen.insert(burst.id) {
+            return Err(ExplosionRefusal::DuplicateBurstId(burst.id));
+        }
+        let Some(tracks) = tracks else {
+            return Err(ExplosionRefusal::InvalidBurstCursor(burst.id));
+        };
+        if !tracks[burst.id.group].admits(burst.cursor) {
+            return Err(ExplosionRefusal::InvalidBurstCursor(burst.id));
+        }
+    }
+    Ok(())
 }
 
 pub fn shown_drawing(track: &BurstTrack, cursor: program::Cursor) -> Option<&SpriteDrawing> {
-    match track.program.showing(cursor)? {
+    match track.program().showing(cursor)? {
         BurstShow::Drawing(drawing) => Some(drawing),
         BurstShow::Blank => None,
     }

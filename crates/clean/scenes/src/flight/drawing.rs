@@ -5,42 +5,26 @@ use crate::flight::state::{
 use render::budget::{self, Placing};
 use render::sprite::{
     SpriteClip, SpriteColourRow, SpriteColours, SpriteDrawRequest, SpriteFigure, SpriteFrame,
-    SpriteFrameOrder, SpriteLayer, SpritePicture, SpriteRank, SpriteRequestIndex, SpriteSpan,
-    SpriteWindow, frame,
+    SpriteFrameOrder, SpriteLayer, SpriteRank, SpriteRequestIndex, SpriteRequestOutcome,
+    SpriteSpan, SpriteWindow, frame,
 };
 
+const FIRST_CINEMATIC_ROW: i16 = -128;
+const LAST_CINEMATIC_ROW: i16 = 382;
+
 pub const CINEMATIC_SPRITE_WINDOW: SpriteWindow = SpriteWindow {
-    rows: SpriteSpan {
-        from: -128,
-        to: 382,
-    },
+    rows: SpriteSpan::new(FIRST_CINEMATIC_ROW, LAST_CINEMATIC_ROW)
+        .expect("the cinematic window has ordered rows"),
     columns: None,
 };
 
-const STATION_PLACE: u16 = 2;
-const SMALL_ASTEROIDS_PLACE: u16 = 3;
-const VORTEX_PLACE: u16 = 4;
-const DISTANT_STARS_PLACE: u16 = 5;
-
-pub const DRAW_ORDER: [(FlightSprite, SpriteRank); 6] = [
-    (FlightSprite::RushingStars, SpriteRank::of::<0>()),
-    (
-        FlightSprite::Drifting(Drifter::LargeAsteroids),
-        SpriteRank::of::<1>(),
-    ),
-    (
-        FlightSprite::Drifting(Drifter::Station),
-        SpriteRank::of::<STATION_PLACE>(),
-    ),
-    (
-        FlightSprite::Drifting(Drifter::SmallAsteroids),
-        SpriteRank::of::<SMALL_ASTEROIDS_PLACE>(),
-    ),
-    (FlightSprite::Vortex, SpriteRank::of::<VORTEX_PLACE>()),
-    (
-        FlightSprite::Drifting(Drifter::DistantStars),
-        SpriteRank::of::<DISTANT_STARS_PLACE>(),
-    ),
+pub const DRAW_ORDER: [FlightSprite; 6] = [
+    FlightSprite::RushingStars,
+    FlightSprite::Drifting(Drifter::LargeAsteroids),
+    FlightSprite::Drifting(Drifter::Station),
+    FlightSprite::Drifting(Drifter::SmallAsteroids),
+    FlightSprite::Vortex,
+    FlightSprite::Drifting(Drifter::DistantStars),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -57,55 +41,53 @@ pub struct DrawnSprite {
     pub request: SpriteRequestIndex,
 }
 
-struct PlacedSprite {
-    appearance: Appearance,
-    place: WholePlace,
-    rank: SpriteRank,
-}
-
 pub fn drawn(
     sprites: &FlightSprites,
     scene: &Scene,
     sprite_budget: budget::Rules,
 ) -> (Vec<DrawnSprite>, SpriteFrame) {
-    let placed: Vec<PlacedSprite> = DRAW_ORDER
+    let (appearances, requests): (Vec<_>, Vec<_>) = DRAW_ORDER
         .into_iter()
-        .filter_map(|(kind, rank)| {
-            placed(sprites, &scene.vortex, kind).map(|(appearance, place)| PlacedSprite {
-                appearance,
-                place: whole_pixels(place),
+        .zip(0_u8..)
+        .filter_map(|(kind, index)| {
+            let rank = SpriteRank::new(index).unwrap_or(SpriteRank::of::<0>());
+            let (appearance, place) = placed(sprites, &scene.vortex, kind)?;
+            let request = SpriteDrawRequest {
                 rank,
-            })
+                colours: SpriteColours::Replaced(colour_row(scene.colours, appearance)),
+                clip: SpriteClip::Parks,
+                window: Some(CINEMATIC_SPRITE_WINDOW),
+                ..SpriteDrawRequest::unclipped(
+                    SpriteLayer::SceneObjects,
+                    look(&scene.looks, appearance),
+                    whole_pixels(place),
+                    Placing::Capped,
+                )
+            };
+            Some((appearance, request))
         })
-        .collect();
-    let requests: Vec<SpriteDrawRequest<'_>> = placed
-        .iter()
-        .map(|sprite| SpriteDrawRequest {
-            layer: SpriteLayer::SceneObjects,
-            rank: sprite.rank,
-            figure: look(&scene.looks, sprite.appearance),
-            place: sprite.place,
-            colours: SpriteColours::Replaced(colour_row(scene.colours, sprite.appearance)),
-            art_base: SpritePicture::FIRST,
-            placing: Placing::Capped,
-            clip: SpriteClip::Parks,
-            window: Some(CINEMATIC_SPRITE_WINDOW),
-        })
-        .collect();
+        .unzip();
     let sprite_frame = frame(
         sprite_budget,
-        &SpriteFrameOrder::ANY_OTHER_SCREEN,
+        &SpriteFrameOrder::only(SpriteLayer::SceneObjects),
         &requests,
     );
-    let shown = placed
-        .iter()
+    let shown = appearances
+        .into_iter()
+        .zip(requests)
+        .zip(&sprite_frame.outcomes)
         .enumerate()
-        .map(|(index, sprite)| DrawnSprite {
-            appearance: sprite.appearance,
-            place: sprite.place,
-            request: SpriteRequestIndex(index),
+        .filter_map(|(index, ((appearance, request), outcome))| {
+            if matches!(outcome, SpriteRequestOutcome::Admitted { .. }) {
+                Some(DrawnSprite {
+                    appearance,
+                    place: request.place,
+                    request: SpriteRequestIndex(index),
+                })
+            } else {
+                None
+            }
         })
-        .filter(|sprite| !sprite_frame.dropped.contains(&sprite.request))
         .collect();
     (shown, sprite_frame)
 }

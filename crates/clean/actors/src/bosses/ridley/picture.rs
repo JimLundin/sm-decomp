@@ -1,12 +1,14 @@
 use render::budget::Placing;
+use render::sprite::{
+    SpriteActorDepth, SpriteClip, SpriteColourRow, SpriteColours, SpriteDrawRequest, SpriteFigure,
+    SpriteLayer, SpriteSpan,
+};
 use types::bounded::Bounded;
 use types::bounded_quantity;
 use types::{Pair, Px};
 
 use crate::bosses::ridley::Drawn;
-use crate::bosses::ridley::art::{
-    ArtFigure, ArtPiece, LinkFigure, PictureFigure, PiecePalette, PieceSize, RidleyArt,
-};
+use crate::bosses::ridley::art::{LinkFigure, PictureFigure, RidleyArt};
 use crate::bosses::ridley::baby::BabyLook;
 use crate::bosses::ridley::fight::picture::{
     BabyPicture, FightColours, FightParts, FightPictureOrder, RoomLayerOrder,
@@ -24,36 +26,26 @@ const LINKS: [LinkFigure; TAIL_SEGMENTS - 1] = [
     LinkFigure::Base,
 ];
 
-const PICTURE_LINES: i16 = 224;
-
-const PARTS_WINDOW: core::ops::RangeInclusive<i16> = -128..=383;
-const BODY_LINES: core::ops::RangeInclusive<i16> = 0..=255;
-const BODY_PARKED_LINE: i16 = 240;
+const FIRST_SCREEN_ROW: i16 = 0;
+const LAST_SCREEN_ROW: i16 = 223;
+const SCREEN_ROWS: SpriteSpan =
+    SpriteSpan::new(FIRST_SCREEN_ROW, LAST_SCREEN_ROW).expect("ordered screen rows");
+const PARTS_WINDOW: core::ops::RangeInclusive<i32> = -128..=383;
 const MOST_SHAKE_FRAMES: u16 = 64;
+const DOORS_COLOUR_ROW: u16 = 7;
+const HIS_DOOR_COLOUR_ROW: u16 = 2;
+const NORMAL_COLOURS: SpriteColours =
+    SpriteColours::Replaced(SpriteColourRow::of::<DOORS_COLOUR_ROW>());
+const HURT_COLOURS: SpriteColours = SpriteColours::Replaced(SpriteColourRow::FIRST);
+const DOOR_COLOURS: SpriteColours =
+    SpriteColours::Replaced(SpriteColourRow::of::<HIS_DOOR_COLOUR_ROW>());
 
 const DOOR_LINES: u16 = 256;
-const DOOR_SHOWN_LINES: core::ops::RangeInclusive<i16> = -32..=223;
-const DOOR_PARKED: Pair<i16> = Pair { x: 384, y: 224 };
 const DOOR_SHAKE_FRAMES: u16 = 4;
 const FAR_SHIFT_FRAME: u16 = 2;
 const NEAR_SHIFT_FRAME: u16 = 3;
 const FAR_SHIFT: i16 = -4;
 const NEAR_SHIFT: i16 = -1;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct DrawnPiece<L> {
-    pub place: Pair<i16>,
-    pub size: PieceSize,
-    pub look: L,
-    pub palette: PiecePalette,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PictureDraw<L> {
-    pub figure: PictureFigure,
-    pub placing: Placing,
-    pub pieces: Vec<DrawnPiece<L>>,
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RoomAsDrawn {
@@ -77,24 +69,9 @@ pub struct BodyShake {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct BodyDraw<L> {
-    pub draw: Option<PictureDraw<L>>,
+pub struct BodyDraw<'figure> {
+    pub requests: Vec<SpriteDrawRequest<'figure>>,
     pub frames_left: BodyShakeFrames,
-}
-
-#[derive(Clone, Copy)]
-enum DrawPalette {
-    PiecesOwn,
-    All(PiecePalette),
-}
-
-impl DrawPalette {
-    const fn of<L>(self, piece: &ArtPiece<L>) -> PiecePalette {
-        match self {
-            Self::PiecesOwn => piece.palette,
-            Self::All(palette) => palette,
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -107,87 +84,87 @@ pub struct HisPicture {
 
 impl HisPicture {
     #[must_use]
-    pub fn early_draws<L: Copy>(
-        &self,
-        art: &RidleyArt<'_, L>,
-        room: RoomAsDrawn,
-    ) -> Vec<PictureDraw<L>> {
+    pub fn early_draws(self, art: &RidleyArt, room: RoomAsDrawn) -> Vec<SpriteDrawRequest<'_>> {
         let mut draws = self.tail_and_wings(art, room.view);
         if self.order.opportunity == RoomLayerOrder::Before {
-            draws.extend(self.baby_and_door(art, room));
+            draws.extend(self.baby_and_door(art, room, SpriteLayer::ActorsDuringTurns));
         }
         draws
     }
 
     #[must_use]
-    pub fn body_draw<L: Copy>(
-        &self,
-        art: &RidleyArt<'_, L>,
-        view: Pair<Px>,
+    pub fn body_draw(
+        self,
+        art: &RidleyArt,
+        (view, depth): (Pair<Px>, SpriteActorDepth),
         shake: BodyShake,
-    ) -> BodyDraw<L> {
+    ) -> BodyDraw<'_> {
         let Some(body) = self.body else {
             return BodyDraw {
-                draw: None,
+                requests: Vec::new(),
                 frames_left: shake.frames_left,
             };
         };
         let (place, frames_left) = shaken(on_screen(body.position, view), shake);
+        let colours = self.parts_palette();
+        let requests = art.bodies[body.look]
+            .iter()
+            .filter_map(|part| {
+                let origin = part_origin(place, part.offset)?;
+                Some(SpriteDrawRequest {
+                    colours,
+                    clip: SpriteClip::SinksWithColumnCarry,
+                    ..SpriteDrawRequest::unclipped(
+                        SpriteLayer::Actors(depth),
+                        &part.figure,
+                        origin,
+                        Placing::Wrapping,
+                    )
+                })
+            })
+            .collect();
         BodyDraw {
-            draw: Some(PictureDraw {
-                figure: PictureFigure::Body(body.look),
-                placing: Placing::Wrapping,
-                pieces: body_pieces(art, body.look, place, self.parts_palette()),
-            }),
+            requests,
             frames_left,
         }
     }
 
     #[must_use]
-    pub fn body_draw_with_clock<L: Copy>(
-        &self,
-        art: &RidleyArt<'_, L>,
-        view: Pair<Px>,
+    pub fn body_draw_with_clock<'figure>(
+        self,
+        art: &'figure RidleyArt,
+        view_and_depth: (Pair<Px>, SpriteActorDepth),
         clock: &mut ActorClock,
-    ) -> Option<BodyDraw<L>> {
+    ) -> Option<BodyDraw<'figure>> {
         let shake = BodyShake {
             frames_left: BodyShakeFrames::new(u8::try_from(clock.shake).ok()?)?,
             runs: clock.count,
         };
-        let result = self.body_draw(art, view, shake);
+        let result = self.body_draw(art, view_and_depth, shake);
         clock.shake = u16::from(result.frames_left.get());
         Some(result)
     }
 
     #[must_use]
-    pub fn late_draws<L: Copy>(
-        &self,
-        art: &RidleyArt<'_, L>,
-        room: RoomAsDrawn,
-    ) -> Vec<PictureDraw<L>> {
+    pub fn late_draws(self, art: &RidleyArt, room: RoomAsDrawn) -> Vec<SpriteDrawRequest<'_>> {
         if self.order.opportunity == RoomLayerOrder::After {
-            self.baby_and_door(art, room)
+            self.baby_and_door(art, room, SpriteLayer::ActorsLast)
         } else {
             Vec::new()
         }
     }
 
-    fn parts_palette(&self) -> PiecePalette {
+    fn parts_palette(&self) -> SpriteColours {
         match self.parts.map(|parts| parts.colours) {
-            Some(FightColours::Hurt) => PiecePalette::HURT,
-            Some(FightColours::Normal) | None => PiecePalette::HIS,
+            Some(FightColours::Hurt) => HURT_COLOURS,
+            Some(FightColours::Normal) | None => NORMAL_COLOURS,
         }
     }
 
-    fn tail_and_wings<L: Copy>(
-        &self,
-        art: &RidleyArt<'_, L>,
-        view: Pair<Px>,
-    ) -> Vec<PictureDraw<L>> {
+    fn tail_and_wings(self, art: &RidleyArt, view: Pair<Px>) -> Vec<SpriteDrawRequest<'_>> {
         let Some(parts) = self.parts else {
             return Vec::new();
         };
-        let palette = DrawPalette::All(self.parts_palette());
         let tail = parts.tail.into_iter().flat_map(|tail| {
             core::iter::once(PictureFigure::Tip(tail.tip))
                 .chain(LINKS.map(PictureFigure::Link))
@@ -201,28 +178,36 @@ impl HisPicture {
             (figure, wing.anchor)
         });
         tail.chain(wings)
-            .map(|(figure, place)| {
-                clipped(figure, art.pieces(figure), on_screen(place, view), palette)
+            .map(|(figure, place)| SpriteDrawRequest {
+                colours: self.parts_palette(),
+                ..clipped(
+                    SpriteLayer::ActorsDuringTurns,
+                    art.figure(figure),
+                    on_screen(place, view),
+                )
             })
             .collect()
     }
 
-    fn baby_and_door<L: Copy>(
-        &self,
-        art: &RidleyArt<'_, L>,
+    fn baby_and_door(
+        self,
+        art: &RidleyArt,
         room: RoomAsDrawn,
-    ) -> Vec<PictureDraw<L>> {
+        layer: SpriteLayer,
+    ) -> Vec<SpriteDrawRequest<'_>> {
         let baby = self
             .baby
             .filter(|_| self.order.baby == BabyPicture::WithRidley)
             .map(|baby| {
-                let figure = PictureFigure::Baby(baby.look);
-                let place = on_screen(baby.position, room.view);
-                clipped(figure, art.pieces(figure), place, DrawPalette::PiecesOwn)
+                clipped(
+                    layer,
+                    &art.babies[baby.look],
+                    on_screen(baby.position, room.view),
+                )
             });
         let door = room
             .door
-            .map(|position| door_draw(art.door, position, room.shaking));
+            .map(|position| door_draw(layer, &art.door, position, room.shaking));
         baby.into_iter().chain(door).collect()
     }
 }
@@ -234,41 +219,14 @@ const fn on_screen(position: Pair<Px>, view: Pair<Px>) -> Pair<i16> {
     }
 }
 
-fn offset_from<L>(place: Pair<i16>, piece: &ArtPiece<L>) -> Pair<i16> {
-    Pair {
-        x: place.x.wrapping_add(piece.x.offset()),
-        y: place.y.wrapping_add(i16::from(piece.y)),
-    }
-}
-
-fn clipped<L: Copy>(
-    figure: PictureFigure,
-    pieces: ArtFigure<'_, L>,
+const fn clipped(
+    layer: SpriteLayer,
+    figure: &SpriteFigure,
     place: Pair<i16>,
-    palette: DrawPalette,
-) -> PictureDraw<L> {
-    PictureDraw {
-        figure,
-        placing: Placing::Wrapping,
-        pieces: pieces
-            .iter()
-            .map(|piece| (offset_from(place, piece), piece))
-            .filter(|(at, _)| (0..PICTURE_LINES).contains(&at.y))
-            .map(|(at, piece)| drawn(at, piece, palette.of(piece)))
-            .collect(),
-    }
-}
-
-const fn drawn<L: Copy>(
-    place: Pair<i16>,
-    piece: &ArtPiece<L>,
-    palette: PiecePalette,
-) -> DrawnPiece<L> {
-    DrawnPiece {
-        place,
-        size: piece.size,
-        look: piece.look,
-        palette,
+) -> SpriteDrawRequest<'_> {
+    SpriteDrawRequest {
+        clip: SpriteClip::LeavesOut(SCREEN_ROWS),
+        ..SpriteDrawRequest::unclipped(layer, figure, place, Placing::Wrapping)
     }
 }
 
@@ -283,66 +241,36 @@ const fn shaken(place: Pair<i16>, shake: BodyShake) -> (Pair<i16>, BodyShakeFram
     (moved, BodyShakeFrames(left))
 }
 
-fn body_pieces<L: Copy>(
-    art: &RidleyArt<'_, L>,
-    look: RidleyLook,
-    place: Pair<i16>,
-    palette: PiecePalette,
-) -> Vec<DrawnPiece<L>> {
-    art.body(look)
-        .iter()
-        .map(|part| {
-            let at = Pair {
-                x: place.x.wrapping_add(part.offset.x),
-                y: place.y.wrapping_add(part.offset.y),
-            };
-            (at, part.pieces)
-        })
-        .filter(|(at, _)| PARTS_WINDOW.contains(&at.x) && PARTS_WINDOW.contains(&at.y))
-        .flat_map(|(at, pieces)| {
-            pieces
-                .iter()
-                .map(move |piece| body_piece(at, piece, palette))
-        })
-        .collect()
+fn part_origin(body: Pair<i16>, offset: Pair<i16>) -> Option<Pair<i16>> {
+    fn admitted(body: i16, offset: i16) -> Option<i16> {
+        let (sum, carry) = body.cast_unsigned().overflowing_add(offset.cast_unsigned());
+        let origin = sum.cast_signed();
+        if PARTS_WINDOW.contains(&i32::from(origin).strict_add(i32::from(carry))) {
+            Some(origin)
+        } else {
+            None
+        }
+    }
+    Some(Pair {
+        x: admitted(body.x, offset.x)?,
+        y: admitted(body.y, offset.y)?,
+    })
 }
 
-fn body_piece<L: Copy>(
-    part: Pair<i16>,
-    piece: &ArtPiece<L>,
-    palette: PiecePalette,
-) -> DrawnPiece<L> {
-    let carried = part.x.cast_unsigned().checked_add(piece.x.word()).is_none();
-    let mut at = offset_from(part, piece);
-    if carried {
-        at.y = at.y.wrapping_add(1);
-    }
-    if !BODY_LINES.contains(&at.y) {
-        at.y = BODY_PARKED_LINE;
-    }
-    drawn(at, piece, palette)
-}
-
-fn door_draw<L: Copy>(door: ArtFigure<'_, L>, position: Pair<Px>, shaking: u16) -> PictureDraw<L> {
+const fn door_draw(
+    layer: SpriteLayer,
+    door: &SpriteFigure,
+    position: Pair<Px>,
+    shaking: u16,
+) -> SpriteDrawRequest<'_> {
     let place = Pair {
         x: position.x.0.cast_signed().wrapping_add(door_shift(shaking)),
         y: (position.y.0 % DOOR_LINES).cast_signed(),
     };
-    PictureDraw {
-        figure: PictureFigure::Door,
-        placing: Placing::Capped,
-        pieces: door
-            .iter()
-            .map(|piece| {
-                let at = offset_from(place, piece);
-                let at = if DOOR_SHOWN_LINES.contains(&at.y) {
-                    at
-                } else {
-                    DOOR_PARKED
-                };
-                drawn(at, piece, PiecePalette::HIS_DOOR)
-            })
-            .collect(),
+    SpriteDrawRequest {
+        colours: DOOR_COLOURS,
+        clip: SpriteClip::Parks,
+        ..SpriteDrawRequest::unclipped(layer, door, place, Placing::Capped)
     }
 }
 

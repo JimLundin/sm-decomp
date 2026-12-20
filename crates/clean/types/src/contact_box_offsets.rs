@@ -1,0 +1,60 @@
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "[i16; 4]", into = "[i16; 4]")]
+pub struct ContactBoxOffsets {
+    left: i16,
+    top: i16,
+    right: i16,
+    bottom: i16,
+}
+
+impl ContactBoxOffsets {
+    #[must_use]
+    pub const fn new(left: i16, top: i16, right: i16, bottom: i16) -> Option<Self> {
+        if left <= right && top <= bottom {
+            Some(Self {
+                left,
+                top,
+                right,
+                bottom,
+            })
+        } else {
+            None
+        }
+    }
+
+    #[must_use]
+    pub const fn left(self) -> i16 {
+        self.left
+    }
+
+    #[must_use]
+    pub const fn top(self) -> i16 {
+        self.top
+    }
+
+    #[must_use]
+    pub const fn right(self) -> i16 {
+        self.right
+    }
+
+    #[must_use]
+    pub const fn bottom(self) -> i16 {
+        self.bottom
+    }
+}
+
+impl TryFrom<[i16; 4]> for ContactBoxOffsets {
+    type Error = &'static str;
+
+    fn try_from([left, top, right, bottom]: [i16; 4]) -> Result<Self, Self::Error> {
+        Self::new(left, top, right, bottom).ok_or("a contact box has ordered edges")
+    }
+}
+
+impl From<ContactBoxOffsets> for [i16; 4] {
+    fn from(offsets: ContactBoxOffsets) -> Self {
+        [offsets.left, offsets.top, offsets.right, offsets.bottom]
+    }
+}

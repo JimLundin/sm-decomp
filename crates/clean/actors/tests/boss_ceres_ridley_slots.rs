@@ -1,5 +1,7 @@
 #![cfg(test)]
 
+mod vent_fixture;
+
 use core::num::Wrapping;
 
 use actors::bosses::ridley::fight::picture::FightPictureInputs;
@@ -26,12 +28,13 @@ use actors::population::roster::{
 };
 use actors::population::rules::Rules;
 use actors::population::stage::{ColourSet, Stage};
-use actors::shaft::ActorPictures;
 use actors::shaft::lights::{BeaconStep, LightsInputs};
 use actors::shaft::overlay::{ShaftOverlayPhase, place_shaft_overlay};
-use actors::shaft::picture::{DrawView, PreScrollView, ShaftPictureOrder};
+use actors::shaft::picture::{DrawView, PreScrollView};
 use actors::shaft::rotation::{ShaftRotation, ShaftRotationMode, TiltDirection};
+use actors::shaft::{ActorPictures, ShaftDrawViews};
 use actors::slots::Slot;
+use actors::vent::figures::{VentDrawStyle, VentFigures};
 use actors::vent::puff::{Puff, PuffFigure, VentFacing};
 use actors::vent::{FirstPuffWait, MountedVent, Vent, VentMount, VentPhase, VentTurn};
 use actors::warning::state::WarningState;
@@ -40,6 +43,8 @@ use actors::{
     SupplementaryActors, answer_population, take_population_turn,
 };
 use enum_map::enum_map;
+use render::budget::Placing;
+use render::sprite::{SpriteActorDepth, SpriteArtBase, SpriteClip, SpriteColourRow, SpriteRank};
 use render::{ActorOwner, Colour, SeenColours};
 use serde::{Deserialize, Serialize};
 use shared_random::RandomNumber;
@@ -164,12 +169,13 @@ fn ridley_run(ridley: &CeresRidley, content: &RidleyContent, rules: &Rules) -> R
 fn inputs<'a>(
     actors: &StationActors,
     ridley: Option<&'a RidleyRun>,
-    content: &'a RidleyContent,
+    (content, figures): (&'a RidleyContent, &'a VentFigures),
     stage: Stage,
 ) -> TurnInputs<'a> {
     TurnInputs {
         ridley,
         ridley_content: content,
+        vent_figures: figures,
         owners: colour_sets().owners,
         warning: actors
             .warning_for_turn()
@@ -199,7 +205,13 @@ fn advance(actors: &mut StationActors, start: &FrameStart) -> PopulationFrame {
     let ridley = actors
         .ridley_for_turn()
         .map(|ridley| ridley_run(ridley, &content, &rules));
-    let inputs = inputs(actors, ridley.as_ref(), &content, start.progress.stage);
+    let figures = vent_fixture::vent_figures();
+    let inputs = inputs(
+        actors,
+        ridley.as_ref(),
+        (&content, &figures),
+        start.progress.stage,
+    );
     let frame = take_population_turn(
         (actors, &SupplementaryActors::empty()),
         (start, PopulationScope::Room),
@@ -541,7 +553,12 @@ fn a_mixed_population_combines_starting_boxes_only_on_an_ordinary_room_turn() {
         take_population_turn(
             (&placed.actors, &placed.supplementary),
             (start, scope),
-            inputs(&placed.actors, None, &content, Stage::Calm),
+            inputs(
+                &placed.actors,
+                None,
+                (&content, &vent_fixture::vent_figures()),
+                Stage::Calm,
+            ),
             &Rules::default(),
         )
         .unwrap()
@@ -620,7 +637,8 @@ fn the_warning_takes_his_slot_and_its_turn_and_keeps_the_others() {
     ])
     .unwrap();
     let content = content();
-    let mut inputs = inputs(&actors, None, &content, Stage::Calm);
+    let figures = vent_fixture::vent_figures();
+    let mut inputs = inputs(&actors, None, (&content, &figures), Stage::Calm);
     let next = WarningState {
         phase: actors::warning::state::WarningPhase::Escape,
         ..WarningState::ready()
@@ -791,7 +809,8 @@ fn incomplete_turn_inputs_leave_all_slots_untouched() {
     .unwrap();
     let before = actors.clone();
     let content = content();
-    let mut inputs = inputs(&actors, None, &content, Stage::Escape);
+    let figures = vent_fixture::vent_figures();
+    let mut inputs = inputs(&actors, None, (&content, &figures), Stage::Escape);
     inputs.view = None;
     assert!(
         take_population_turn(
@@ -817,7 +836,8 @@ fn the_overlay_burst_changes_the_following_door_shake() {
     };
     let rules = Rules::default();
     let content = content();
-    let mut inputs = inputs(&actors, None, &content, Stage::Escape);
+    let figures = vent_fixture::vent_figures();
+    let mut inputs = inputs(&actors, None, (&content, &figures), Stage::Escape);
     inputs.drawn = 0x100;
     let run = |actors| {
         take_population_turn(
@@ -864,7 +884,8 @@ fn the_first_steam_touch_wins_in_slot_order() {
         ..start()
     };
     let content = content();
-    let mut inputs = inputs(&actors, None, &content, Stage::Calm);
+    let figures = vent_fixture::vent_figures();
+    let mut inputs = inputs(&actors, None, (&content, &figures), Stage::Calm);
     inputs.contact = Some(Her {
         position: PLACE,
         body: Pair {
@@ -892,7 +913,7 @@ fn the_first_steam_touch_wins_in_slot_order() {
         Some((Side::Right, 5))
     );
     let later = frame.station.turns.get(2).unwrap();
-    assert!(later.vent.and_then(VentTurn::touch).is_some());
+    assert!(later.vent.and_then(VentTurn::touch).is_none());
     assert_eq!(later.hit, None);
 }
 
@@ -909,23 +930,52 @@ fn mounted_vent_pictures_use_the_actual_slot_and_visits() {
         },
         ..puff
     };
+    let clipped = Vent {
+        position: Pair {
+            x: Wrapping(300),
+            ..PLACE
+        },
+        ..puff
+    };
     let mut actors = StationActors::new(vec![
         head(overlay()),
         StationActor::Room(RoomActor::Vent(puff)),
         StationActor::Room(RoomActor::MountedVent(MountedVent::new(outside))),
         ordinary_door(),
         StationActor::Room(RoomActor::MountedVent(MountedVent::new(puff))),
+        StationActor::Room(RoomActor::MountedVent(MountedVent::new(clipped))),
+        StationActor::Room(RoomActor::MountedVent(MOUNTED)),
     ])
     .unwrap();
-    actors.mounted_vent_mut(slot(2)).unwrap().clock.shake = 1;
-    actors.mounted_vent_mut(slot(4)).unwrap().clock.shake = 2;
+    for (at, shake) in [(2, 1), (4, 2), (5, 1), (6, 1)] {
+        actors.mounted_vent_mut(slot(at)).unwrap().clock.shake = shake;
+    }
     let mut frame = advance(&mut actors, &start());
     let overlay = (frame.overlay.unwrap(), 0);
-    let view = (
-        PreScrollView(PLACE.into()),
-        DrawView(PLACE.into()),
-        ActorShake::Unasked,
-    );
+    let view = ShaftDrawViews {
+        before: PreScrollView(PLACE.into()),
+        draw: DrawView(
+            Pair {
+                x: PLACE.x - Wrapping(200),
+                ..PLACE
+            }
+            .into(),
+        ),
+        refresh: ActorShake::Unasked,
+    };
+    let style = |at| {
+        assert_eq!(at, slot(4));
+        VentDrawStyle {
+            depth: SpriteActorDepth::new(1).unwrap(),
+            rank: SpriteRank::of::<0>(),
+            colour_row: SpriteColourRow::FIRST,
+            art_base: SpriteArtBase::ZERO,
+            placing: Placing::Wrapping,
+            clip: SpriteClip::Wraps,
+        }
+    };
+    let figures = vent_fixture::vent_figures();
+    let drawing = (view, (&figures, style));
     let mut incomplete = frame.station.turns.clone();
     incomplete.retain(|turn| turn.at != slot(4));
     let duplicate = incomplete
@@ -936,18 +986,34 @@ fn mounted_vent_pictures_use_the_actual_slot_and_visits() {
     let mut duplicated = incomplete.clone();
     duplicated.push(duplicate);
     for invalid in [incomplete, duplicated] {
-        assert!(ActorPictures::resolve(&mut frame.actors, overlay, &invalid, view).is_none());
+        assert!(ActorPictures::resolve(&mut frame.actors, overlay, &invalid, drawing).is_none());
         assert_eq!(frame.actors, actors);
     }
-    let pictures =
-        ActorPictures::resolve(&mut actors, overlay, &frame.station.turns, view).unwrap();
-    let [(_, _, picture)] = pictures.vents.as_slice() else {
-        panic!("one visible mounted vent");
-    };
-    assert_eq!(picture.order, ShaftPictureOrder::Vent(slot(4)));
-    assert_eq!(picture.origin.x, 1);
-    assert_eq!(actors.mounted_vent_mut(slot(2)).unwrap().clock.count, 0);
-    assert_eq!(actors.mounted_vent_mut(slot(2)).unwrap().clock.shake, 1);
-    assert_eq!(actors.mounted_vent_mut(slot(4)).unwrap().clock.count, 1);
-    assert_eq!(actors.mounted_vent_mut(slot(4)).unwrap().clock.shake, 1);
+    for (refresh, expected_clocks) in [
+        (
+            ActorShake::Unasked,
+            [(2, 0, 1), (4, 1, 1), (5, 1, 0), (6, 1, 1)],
+        ),
+        (
+            ActorShake::Asked,
+            [(2, 0, 1), (4, 1, 2), (5, 1, 2), (6, 1, 2)],
+        ),
+    ] {
+        let mut actors = actors.clone();
+        let pictures = ActorPictures::resolve(
+            &mut actors,
+            overlay,
+            &frame.station.turns,
+            (ShaftDrawViews { refresh, ..view }, (&figures, style)),
+        )
+        .unwrap();
+        let [(at, picture)] = pictures.vents.as_slice() else {
+            panic!("one visible mounted vent");
+        };
+        assert_eq!((*at, picture.place.x), (slot(4), 201));
+        for (at, count, shake) in expected_clocks {
+            let clock = actors.mounted_vent_mut(slot(at)).unwrap().clock;
+            assert_eq!((clock.count, clock.shake), (count, shake));
+        }
+    }
 }

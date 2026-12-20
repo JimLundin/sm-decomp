@@ -1,10 +1,10 @@
 pub mod figure;
+pub(crate) mod kind;
 pub mod phase;
 
-use core::num::Wrapping;
-
+use collision::DoorContact;
 use serde::{Deserialize, Serialize};
-use types::{Hitbox, Pair, Px, Radius, Side};
+use types::{Hitbox, Pair, Px, Side};
 
 use crate::bosses::ridley::outcome::RidleyOutcome;
 use crate::door::figure::{Figure, figures};
@@ -15,23 +15,12 @@ use crate::population::stage::{
     DoorColours, DoorOwner, ShakeLayers, ShakeMotion, ShakeStart, Stage,
 };
 
-pub const BOX_RADIUS: Radius = Pair {
-    x: Wrapping(8),
-    y: Wrapping(32),
-};
+pub use kind::{DoorKind, REFERENCE_DOOR_RADIUS};
 
 const PAUSE_FRAMES: u16 = 2;
 const PAUSE: Wait = Wait::new(PAUSE_FRAMES).expect("the pause is 2 frames, not 0");
 const LOCK_LOOK_FRAMES: u16 = 2;
 const LOCK_LOOK: Wait = Wait::new(LOCK_LOOK_FRAMES).expect("the lock's look is 2 frames, not 0");
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum DoorKind {
-    Door,
-    GetawayWall,
-    RidleyDoor,
-    ShaftDoor,
-}
 
 impl DoorKind {
     const fn first_phase(self, stage: Stage, rules: &Rules) -> Phase {
@@ -206,10 +195,29 @@ impl CeresDoor {
     }
 
     #[must_use]
-    pub const fn hitbox(self) -> Hitbox {
-        Hitbox {
-            centre: self.position,
-            radius: BOX_RADIUS,
+    pub fn shot_contact(self, rules: &Rules) -> DoorContact {
+        let Some(hitbox) = self.contact_box(rules) else {
+            return DoorContact::Passable;
+        };
+        DoorContact::Box(hitbox)
+    }
+
+    #[must_use]
+    pub fn blocking(self, rules: &Rules) -> Option<Hitbox> {
+        if matches!(self.kind, DoorKind::GetawayWall) {
+            return None;
+        }
+        self.contact_box(rules)
+    }
+
+    fn contact_box(self, rules: &Rules) -> Option<Hitbox> {
+        if self.phase.solid() {
+            Some(Hitbox {
+                centre: self.position,
+                radius: rules.door_radii[self.kind],
+            })
+        } else {
+            None
         }
     }
 }

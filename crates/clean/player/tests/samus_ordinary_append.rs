@@ -11,8 +11,9 @@ use player::health::ProtectionFrames;
 use player::pose::{Action, Aim, Body, Gun, Legs, Pose, Sprite};
 use render::budget::{Placing, Rules, SlotsUsed};
 use render::sprite::{
-    SpriteClip, SpriteColourRow, SpriteColours, SpriteContribution, SpriteFrameOrder, SpriteLayer,
-    SpriteLook, SpritePicture, SpritePriority, SpriteSize, contribution,
+    SpriteArtBase, SpriteClip, SpriteColourRow, SpriteColours, SpriteContribution,
+    SpriteFrameOrder, SpriteLayer, SpriteLook, SpritePicture, SpritePriority, SpriteSize,
+    contribution,
 };
 use serde::Deserialize;
 use serde::de::IgnoredAny;
@@ -275,12 +276,12 @@ fn appended(draws: &[BodyDraw], start: u16) -> SpriteContribution {
         assert_eq!(request.place, Pair { x: 0, y: 0 });
         assert_eq!(request.clip, SpriteClip::Wraps);
         assert_eq!(request.colours, SpriteColours::Own);
-        assert_eq!(request.art_base, SpritePicture::FIRST);
+        assert_eq!(request.art_base, SpriteArtBase::ZERO);
         assert_eq!(request.window, None);
         assert_eq!(request.placing, draw.placing);
         assert_eq!(request.figure.pieces().len(), draw.pieces.len());
     }
-    let order = SpriteFrameOrder::new(vec![SpriteLayer::Samus]).unwrap();
+    let order = SpriteFrameOrder::only(SpriteLayer::Samus);
     contribution(Rules::REFERENCE, &order, SlotsUsed(start), &requests)
         .expect("expected the contribution to be placed")
 }
@@ -388,10 +389,13 @@ fn check_projected(vector: &AppendVector) {
             );
         }
     }
-    let placed = appended(&draws, vector.start.unwrap()).pieces;
+    let placed = appended(&draws, vector.start.unwrap()).writes;
     let plane: Vec<[u16; 2]> = placed
         .iter()
-        .map(|piece| [piece.column, u16::from(piece.row)])
+        .map(|piece| {
+            let (column, row) = piece.decoded.encoded_position();
+            [column, u16::from(row)]
+        })
         .collect();
     assert_eq!(
         &plane,
@@ -471,7 +475,7 @@ fn check_empty(vector: &AppendVector) {
                 let start = vector.start.unwrap();
                 let appended = appended(&draws, start);
                 assert!(
-                    appended.pieces.is_empty(),
+                    appended.writes.is_empty(),
                     "{id}: an empty map takes no slot"
                 );
                 assert_eq!(appended.next, SlotsUsed(start), "{id}: the cursor stays");
@@ -490,7 +494,7 @@ fn check_malformed(vector: &AppendVector) {
     );
     let group = draws[0].sprite_group().unwrap();
     assert_eq!(
-        group.request().figure.pieces()[0].look(),
+        group.request().figure.pieces()[0].look,
         sprite_look(vector.normalized_look.unwrap(), Size::Small),
         "{id}: the content look taken modulo its ranges"
     );
@@ -548,9 +552,9 @@ fn check_stray(vector: &AppendVector) {
             Some(plain_map(counts[1], Size::Large)),
         ),
     );
-    let placed = appended(&draws, vector.start.unwrap()).pieces;
+    let placed = appended(&draws, vector.start.unwrap()).writes;
     let first_lower = placed[1];
-    let settings = u8::from(first_lower.column >= 256)
+    let settings = u8::from(first_lower.decoded.encoded_position().0 >= 256)
         | (u8::from(first_lower.look.size == SpriteSize::Large) << 1);
     assert_eq!(
         Some(settings),

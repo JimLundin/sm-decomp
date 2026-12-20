@@ -19,9 +19,29 @@ impl Drawn {
 pub struct PastTheReach;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct InvalidCursor;
+
+impl SlotsUsed {
+    pub const fn restore(rules: Rules, raw: u16) -> Result<Self, InvalidCursor> {
+        if raw <= rules.slots.reach() {
+            Ok(Self(raw))
+        } else {
+            Err(InvalidCursor)
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HiddenSlots {
     pub first: SlotIndex,
     pub last: SlotIndex,
+}
+
+impl HiddenSlots {
+    #[must_use]
+    pub fn contains(self, slot: SlotIndex) -> bool {
+        (self.first..=self.last).contains(&slot)
+    }
 }
 
 pub const fn begin_frame(used: &mut SlotsUsed) {
@@ -46,6 +66,16 @@ pub const fn finish_frame(rules: Rules, used: &mut SlotsUsed) -> Option<HiddenSl
     };
     *used = SlotsUsed::NONE;
     hidden
+}
+
+pub const fn finish_checked(
+    rules: Rules,
+    used: &mut SlotsUsed,
+) -> Result<Option<HiddenSlots>, InvalidCursor> {
+    match SlotsUsed::restore(rules, used.0) {
+        Ok(_) => Ok(finish_frame(rules, used)),
+        Err(invalid) => Err(invalid),
+    }
 }
 
 const fn first_placement(rules: Rules, used: SlotsUsed) -> Result<Placement, PastTheReach> {

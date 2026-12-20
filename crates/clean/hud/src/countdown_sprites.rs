@@ -3,8 +3,8 @@ use std::borrow::Borrow;
 use enum_map::EnumMap;
 use render::budget::{Pieces, Placing, Rules, SlotsUsed};
 use render::sprite::{
-    SpriteClip, SpriteColours, SpriteContribution, SpriteContributionRefused, SpriteDrawRequest,
-    SpriteFigure, SpriteFrameOrder, SpriteLayer, SpritePicture, SpriteRank, contribution,
+    SpriteColours, SpriteContribution, SpriteContributionRefused, SpriteDrawRequest, SpriteFigure,
+    SpriteFrameOrder, SpriteLayer, contribution,
 };
 use types::Pair;
 
@@ -13,8 +13,6 @@ use crate::figures::{
     COUNTDOWN_COLOURS, Digit, FIGURES, Figure, FigurePieces, PlacedFigure, placed_figures,
     total_pieces,
 };
-
-const COUNTDOWN_RANK: SpriteRank = SpriteRank::of::<0>();
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CountdownArt {
@@ -93,24 +91,21 @@ fn placed<ArtRefusal>(
 
 fn request(art: &CountdownArt, placed: PlacedFigure) -> SpriteDrawRequest<'_> {
     SpriteDrawRequest {
-        layer: SpriteLayer::Countdown,
-        rank: COUNTDOWN_RANK,
-        figure: art.of(placed.figure),
-        place: Pair {
-            x: placed.at.x.cast_signed(),
-            y: placed.at.y.cast_signed(),
-        },
         colours: SpriteColours::Replaced(COUNTDOWN_COLOURS.row()),
-        art_base: SpritePicture::FIRST,
-        placing: Placing::Capped,
-        clip: SpriteClip::Wraps,
-        window: None,
+        ..SpriteDrawRequest::unclipped(
+            SpriteLayer::Countdown,
+            art.of(placed.figure),
+            Pair {
+                x: placed.at.x.cast_signed(),
+                y: placed.at.y.cast_signed(),
+            },
+            Placing::Capped,
+        )
     }
 }
 
 fn countdown_order() -> SpriteFrameOrder {
-    SpriteFrameOrder::new(vec![SpriteLayer::Countdown])
-        .unwrap_or(SpriteFrameOrder::ANY_OTHER_SCREEN)
+    SpriteFrameOrder::only(SpriteLayer::Countdown)
 }
 
 #[cfg(test)]

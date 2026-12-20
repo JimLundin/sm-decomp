@@ -1,5 +1,3 @@
-use std::borrow::Cow;
-
 use serde::{Deserialize, Serialize};
 use types::bounded::Bounded;
 use types::bounded_quantity;
@@ -41,14 +39,12 @@ pub enum SpriteLayer {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "Vec<SpriteLayer>", into = "Vec<SpriteLayer>")]
-pub struct SpriteFrameOrder(Cow<'static, [SpriteLayer]>);
+pub struct SpriteFrameOrder(Vec<SpriteLayer>);
 
 impl SpriteFrameOrder {
-    pub const ANY_OTHER_SCREEN: Self = Self(Cow::Borrowed(&[SpriteLayer::SceneObjects]));
-
     #[must_use]
     pub fn only(layer: SpriteLayer) -> Self {
-        Self(Cow::Owned(vec![layer]))
+        Self(vec![layer])
     }
 
     #[must_use]
@@ -57,11 +53,7 @@ impl SpriteFrameOrder {
             .iter()
             .enumerate()
             .all(|(place, layer)| !layers.iter().take(place).any(|earlier| earlier == layer));
-        if each_once {
-            Some(Self(Cow::Owned(layers)))
-        } else {
-            None
-        }
+        if each_once { Some(Self(layers)) } else { None }
     }
 
     #[must_use]
@@ -84,6 +76,6 @@ impl TryFrom<Vec<SpriteLayer>> for SpriteFrameOrder {
 
 impl From<SpriteFrameOrder> for Vec<SpriteLayer> {
     fn from(order: SpriteFrameOrder) -> Self {
-        order.0.into_owned()
+        order.0
     }
 }
