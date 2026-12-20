@@ -2,30 +2,12 @@ use crate::blackout::{CompletedFrames, FinishedPasses};
 use crate::explosion::entry::StationState;
 use crate::explosion::state::{ExplosionScene, ExplosionStage, ExplosionState};
 use render::budget;
-use render::plane::{PlaneTransform, transform};
-use render::sprite::SpriteFrame;
 use sound::MusicReply;
 
-use crate::explosion::draws::{self, OriginOutsideRows, SceneDraw};
+use super::report::{ExplosionRefusal, ExplosionReport};
 use crate::explosion::events::SceneEvent;
 use crate::explosion::{bursts, departure, opening, sky, station};
 use crate::hold::Rules;
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum PublishedPicture<'scene> {
-    Draws {
-        draws: Vec<SceneDraw<'scene>>,
-        sprite_frame: SpriteFrame,
-    },
-    None,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ExplosionReport<'scene> {
-    pub events: Vec<SceneEvent>,
-    pub picture: PublishedPicture<'scene>,
-    pub plane: Option<PlaneTransform>,
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FrameAdvance<'a> {
@@ -33,71 +15,52 @@ pub enum FrameAdvance<'a> {
     Finished {
         completed: CompletedFrames,
         music: &'a MusicReply,
-        rules: Rules,
-        sprite_budget: budget::Rules,
     },
 }
 
-pub fn step<'scene, Health, Sprites>(
-    station: &mut StationState<Health, Sprites>,
-    finished: &mut FinishedPasses,
-    scene: &'scene ExplosionScene,
-    advance: FrameAdvance<'_>,
-) -> Result<ExplosionReport<'scene>, OriginOutsideRows> {
-    let FrameAdvance::Finished {
-        completed,
-        music,
-        rules,
-        sprite_budget,
-    } = advance
-    else {
-        draws::draws(&station.scene, scene)?;
-        return Ok(ExplosionReport {
-            events: Vec::new(),
-            picture: PublishedPicture::None,
-            plane: None,
-        });
-    };
-    let state = &mut station.scene;
-    let started = state.stage;
-    let mut next = state.clone();
-    let events = finish(&mut next, music, scene, rules);
-    let draws = draws::draws(&next, scene)?;
-    let (picture, plane) = if pictures_run(started, next.stage) {
-        let sprite_frame = draws::sprite_frame(&draws, sprite_budget);
-        (
-            PublishedPicture::Draws {
-                draws,
-                sprite_frame,
-            },
-            Some(transform(next.pose)),
-        )
-    } else {
-        (PublishedPicture::None, None)
-    };
-    *state = next;
-    *finished = finished.counted_on(completed);
-    Ok(ExplosionReport {
-        events,
-        picture,
-        plane,
-    })
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Explosion<'scene> {
+    pub scene: &'scene ExplosionScene,
+    pub rules: Rules,
+    pub sprite_budget: budget::Rules,
 }
 
-fn finish(
-    state: &mut ExplosionState,
-    music: &MusicReply,
-    scene: &ExplosionScene,
-    rules: Rules,
-) -> Vec<SceneEvent> {
-    let started = state.stage;
-    let events = apply_stage(state, music, scene, rules);
-    if pictures_run(started, state.stage) {
-        sky::advance(state, &scene.sky);
-        bursts::launch_scheduled(state, scene.pivot);
-        bursts::update(&mut state.bursts, &scene.tracks);
+impl Explosion<'_> {
+    pub fn step<Health, Sprites>(
+        &self,
+        station: &mut StationState<Health, Sprites>,
+        finished: &mut FinishedPasses,
+        advance: FrameAdvance<'_>,
+    ) -> Result<ExplosionReport, ExplosionRefusal> {
+        let FrameAdvance::Finished { completed, music } = advance else {
+            return Ok(ExplosionReport {
+                events: Vec::new(),
+                draws: self.scene.held_draws(&station.scene)?,
+                picture: None,
+            });
+        };
+        station.validate_bursts(Some(&self.scene.tracks))?;
+        let state = &mut station.scene;
+        let mut next = state.clone();
+        let events = apply_stage(&mut next, music, self.scene, self.rules);
+        let (draws, picture) = if pictures_run(state.stage, next.stage) {
+            sky::advance(&mut next, &self.scene.sky);
+            bursts::launch_scheduled(&mut next, self.scene.pivot);
+            bursts::update(&mut next.bursts, &self.scene.tracks);
+            bursts::validate(&next.bursts, Some(&self.scene.tracks))?;
+            let (draws, picture) = self.scene.publish_picture(&next, self.sprite_budget)?;
+            (draws, Some(picture))
+        } else {
+            (self.scene.describe_admitted_draws(&next)?, None)
+        };
+        *state = next;
+        *finished = finished.counted_on(completed);
+        Ok(ExplosionReport {
+            events,
+            draws,
+            picture,
+        })
     }
-    events
 }
 
 fn apply_stage(

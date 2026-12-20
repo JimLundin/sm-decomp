@@ -1,0 +1,639 @@
+use std::collections::BTreeMap;
+
+use render::budget::{Placing, Rules};
+use render::sprite::{
+    SpriteArtBase, SpriteClip, SpriteColourRow, SpriteColours, SpriteDecodedPlace,
+    SpriteDrawRequest, SpriteFigure, SpriteFrameOrder, SpriteLayer, SpriteLook, SpritePicture,
+    SpritePiece, SpritePlacedPiece, SpritePriority, SpriteRank, SpriteRequestOutcome, SpriteSize,
+    SpriteSpan, SpriteWindow, frame,
+};
+use serde::de::DeserializeOwned;
+use serde::de::value::{Error, SeqDeserializer};
+use serde::{Deserialize, Serialize};
+use types::{ContactBoxOffsets, Pair};
+
+use super::{FixtureCheck, HiddenRow, PieceRow, counts, fixtures, flip, named, piece_rows, rules};
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+pub(super) enum AdmissionVector {
+    Spans(SpanVector),
+    Defaults(DefaultVector),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct SpanVector {
+    id: String,
+    #[serde(rename = "source")]
+    _source: String,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
+    spans: Vec<SpanRow>,
+    windows: Vec<WindowRow>,
+    clips: Vec<ClipRow>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SpanRow {
+    bounds: SpanInput,
+    accepted: FixtureCheck,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WindowRow {
+    window: WindowInput,
+    origin: (i16, i16),
+    admitted: Option<bool>,
+    accepted: Option<bool>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ClipRow {
+    clip: LeavesOutInput,
+    accepted: FixtureCheck,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct SpanInput {
+    from: Option<i64>,
+    to: Option<i64>,
+}
+
+impl SpanInput {
+    fn span(&self) -> Option<SpriteSpan> {
+        SpriteSpan::new(
+            i16::try_from(self.from?).ok()?,
+            i16::try_from(self.to?).ok()?,
+        )
+    }
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct WindowInput {
+    rows: SpanInput,
+    columns: Option<SpanInput>,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct LeavesOutInput {
+    leaves_out: SpanInput,
+}
+
+#[derive(Deserialize, Serialize)]
+struct Envelope<T> {
+    value: T,
+}
+
+fn decode<T: DeserializeOwned>(input: &impl Serialize) -> Result<T, toml::de::Error> {
+    let text = toml::to_string(&Envelope { value: input }).unwrap();
+    toml::from_str::<Envelope<T>>(&text).map(|row| row.value)
+}
+
+impl SpanVector {
+    fn check(&self) {
+        for row in &self.spans {
+            let built = row.bounds.span();
+            let decoded = decode::<SpriteSpan>(&row.bounds).ok();
+            assert_eq!(built, decoded, "{}: {:?}", self.id, row.bounds);
+            assert_eq!(
+                decoded.is_some(),
+                bool::from(row.accepted),
+                "{}: {:?}",
+                self.id,
+                row.bounds
+            );
+        }
+        for row in &self.windows {
+            row.check(&self.id);
+        }
+        for row in &self.clips {
+            let decoded = decode::<SpriteClip>(&row.clip);
+            assert_eq!(
+                decoded.is_ok(),
+                bool::from(row.accepted),
+                "{}: {:?}",
+                self.id,
+                row.clip
+            );
+            assert_eq!(
+                decoded.ok(),
+                row.clip.leaves_out.span().map(SpriteClip::LeavesOut)
+            );
+        }
+    }
+}
+
+impl WindowRow {
+    fn check(&self, id: &str) {
+        let decoded = decode::<SpriteWindow>(&self.window);
+        assert_eq!(
+            decoded.is_ok(),
+            self.accepted.unwrap_or(true),
+            "{id}: {:?}",
+            self.window
+        );
+        let Ok(window) = decoded else {
+            return;
+        };
+        let (x, y) = self.origin;
+        let layer = SpriteLayer::SceneObjects;
+        let empty = SpriteFigure::EMPTY;
+        let request = SpriteDrawRequest {
+            window: Some(window),
+            ..SpriteDrawRequest::unclipped(layer, &empty, Pair { x, y }, Placing::Capped)
+        };
+        let plan = frame(Rules::REFERENCE, &SpriteFrameOrder::only(layer), &[request]);
+        let expected = if self.admitted.unwrap() {
+            counts(0, 0, 0, 0)
+        } else {
+            SpriteRequestOutcome::OutsideWindow
+        };
+        assert_eq!(plan.outcomes, [expected], "{id}: {:?}", self.window);
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct DefaultVector {
+    id: String,
+    #[serde(rename = "source")]
+    _source: String,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
+    input: DefaultInput,
+    expected: DefaultExpected,
+    write: DefaultWrite,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DefaultInput {
+    layer: SpriteLayer,
+    place: (i16, i16),
+    placing: String,
+    piece: PieceRow,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DefaultExpected {
+    rank: SpriteRank,
+    base: SpriteArtBase,
+    colours: SpriteColours,
+    clip: SpriteClip,
+    window: String,
+    placing: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DefaultWrite {
+    at: u16,
+    column: u16,
+    row: u8,
+    picture: SpritePicture,
+    colours: SpriteColourRow,
+    priority: SpritePriority,
+    flip: String,
+}
+
+impl DefaultVector {
+    fn check(&self) {
+        let layer = self.input.layer;
+        let figure = SpriteFigure::new(
+            piece_rows(core::slice::from_ref(&self.input.piece)),
+            Vec::new(),
+        )
+        .unwrap();
+        let (x, y) = self.input.place;
+        let request =
+            SpriteDrawRequest::unclipped(layer, &figure, Pair { x, y }, named(&self.input.placing));
+        assert_eq!(request.rank, self.expected.rank, "{}", self.id);
+        assert_eq!(request.art_base, self.expected.base, "{}", self.id);
+        assert_eq!(request.colours, self.expected.colours, "{}", self.id);
+        assert_eq!(request.clip, self.expected.clip, "{}", self.id);
+        assert_eq!(
+            request.placing,
+            named(&self.expected.placing),
+            "{}",
+            self.id
+        );
+        assert_eq!(self.expected.window, "none", "{}", self.id);
+        assert_eq!(request.window, None, "{}", self.id);
+        let plan = frame(Rules::REFERENCE, &SpriteFrameOrder::only(layer), &[request]);
+        let [write] = &plan.writes[..] else {
+            panic!("{}: expected one write", self.id);
+        };
+        assert_eq!(
+            super::destination(write),
+            (Some(self.write.at), None),
+            "{}",
+            self.id
+        );
+        assert_eq!(
+            write.decoded.encoded_position(),
+            (self.write.column, self.write.row),
+            "{}",
+            self.id
+        );
+        assert_eq!(
+            write.look,
+            SpriteLook {
+                size: SpriteSize::Small,
+                picture: self.write.picture,
+                colour_row: self.write.colours,
+                priority: self.write.priority,
+                flip: flip(Some(&self.write.flip)),
+            },
+            "{}",
+            self.id
+        );
+    }
+}
+
+#[test]
+fn every_request_admission_vector_passes() {
+    let rows = fixtures().admission;
+    assert!(!rows.is_empty());
+    for row in &rows {
+        match row {
+            AdmissionVector::Spans(spans) => spans.check(),
+            AdmissionVector::Defaults(defaults) => defaults.check(),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct CleanupVector {
+    id: String,
+    #[serde(rename = "source")]
+    _source: String,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
+    slots: u16,
+    cases: Vec<CleanupRow>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CleanupRow {
+    range: HiddenRow,
+    accepted: FixtureCheck,
+}
+
+#[test]
+fn every_cleanup_fixture_admission_vector_passes() {
+    let rows = fixtures().cleanup_fixture;
+    assert!(!rows.is_empty());
+    for vector in &rows {
+        for row in &vector.cases {
+            let bounds = row.range.range(rules(Some(vector.slots)).slots);
+            assert_eq!(bounds.is_ok(), bool::from(row.accepted), "{}", vector.id);
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+pub(super) enum FigureVector {
+    Content(FigureContent),
+    Multipart(MultipartContent),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct FigureContent {
+    id: String,
+    #[serde(rename = "source")]
+    _source: String,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
+    figures: Vec<FigureRow>,
+    replacement: ReplacementRow,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FigureRow {
+    key: String,
+    pieces: Vec<PieceRow>,
+    boxes: Vec<BoxRow>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BoxRow {
+    bounds: [i16; 4],
+    accepted: FixtureCheck,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReplacementRow {
+    key: String,
+    pieces: Vec<PieceRow>,
+    expected_pictures: Vec<SpritePicture>,
+    expected_boxes: Vec<[i16; 4]>,
+}
+
+#[derive(Serialize)]
+struct FigureInput<'a> {
+    pieces: &'a [SpritePiece],
+    contact_boxes: &'a [[i16; 4]],
+}
+
+impl FigureRow {
+    fn figure(&self, id: &str) -> SpriteFigure {
+        let pieces = piece_rows(&self.pieces);
+        let mut boxes = Vec::new();
+        for row in &self.boxes {
+            let [left, top, right, bottom] = row.bounds;
+            let built = ContactBoxOffsets::new(left, top, right, bottom);
+            let decoded = decode::<ContactBoxOffsets>(&row.bounds).ok();
+            assert_eq!(built, decoded, "{id}: {:?}", row.bounds);
+            assert_eq!(
+                decoded.is_some(),
+                bool::from(row.accepted),
+                "{id}: {:?}",
+                row.bounds
+            );
+            let encoded = FigureInput {
+                pieces: &pieces,
+                contact_boxes: &[row.bounds],
+            };
+            let decoded_figure = decode::<SpriteFigure>(&encoded).ok();
+            let expected =
+                built.map(|offsets| SpriteFigure::new(pieces.clone(), vec![offsets]).unwrap());
+            assert_eq!(decoded_figure, expected, "{id}: nested {:?}", row.bounds);
+            boxes.extend(built);
+        }
+        let checked = SpriteFigure::new(pieces, boxes).unwrap();
+        assert_eq!(
+            decode::<SpriteFigure>(&checked).unwrap(),
+            checked,
+            "{id}: {}",
+            self.key
+        );
+        checked
+    }
+}
+
+impl FigureContent {
+    fn check(&self) {
+        let mut fixtures: BTreeMap<_, _> = self
+            .figures
+            .iter()
+            .map(|row| (&row.key, row.figure(&self.id)))
+            .collect();
+        let art = &self.replacement;
+        let figure = fixtures.get_mut(&art.key).unwrap();
+        figure.replace_pieces(piece_rows(&art.pieces)).unwrap();
+        let pictures: Vec<_> = figure
+            .pieces()
+            .iter()
+            .map(|piece| piece.look.picture)
+            .collect();
+        let boxes: Vec<[i16; 4]> = figure
+            .contact_boxes()
+            .iter()
+            .copied()
+            .map(Into::into)
+            .collect();
+        assert_eq!(pictures, art.expected_pictures, "{}", self.id);
+        assert_eq!(boxes, art.expected_boxes, "{}", self.id);
+        let contained = SpriteSpan::new(0, 0).unwrap();
+        let layer = SpriteLayer::SceneObjects;
+        let request = SpriteDrawRequest {
+            window: Some(SpriteWindow {
+                rows: contained,
+                columns: None,
+            }),
+            ..SpriteDrawRequest::unclipped(layer, figure, Pair { x: 0, y: 1 }, Placing::Capped)
+        };
+        let planned = frame(Rules::REFERENCE, &SpriteFrameOrder::only(layer), &[request]);
+        assert!(planned.writes.is_empty(), "{}", self.id);
+        assert_eq!(
+            planned.outcomes,
+            [SpriteRequestOutcome::OutsideWindow],
+            "{}",
+            self.id
+        );
+        let boxes: Vec<[i16; 4]> = figure
+            .contact_boxes()
+            .iter()
+            .copied()
+            .map(Into::into)
+            .collect();
+        assert_eq!(boxes, art.expected_boxes, "{}", self.id);
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct MultipartContent {
+    id: String,
+    #[serde(rename = "source")]
+    _source: String,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
+    origin: (i16, i16),
+    parts: Vec<PartRow>,
+    expected_points: Vec<(i16, i16, SpritePicture)>,
+    expected_boxes: Vec<[i16; 4]>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PartRow {
+    offset: (i16, i16),
+    pieces: Vec<PieceRow>,
+    boxes: Vec<ContactBoxOffsets>,
+}
+
+impl MultipartContent {
+    fn check(&self) {
+        let layer = SpriteLayer::SceneObjects;
+        let figures: Vec<_> = self
+            .parts
+            .iter()
+            .map(|part| SpriteFigure::new(piece_rows(&part.pieces), part.boxes.clone()).unwrap())
+            .collect();
+        let requests: Vec<_> = self
+            .parts
+            .iter()
+            .zip(&figures)
+            .map(|(part, figure)| {
+                let (x, y) = self.origin;
+                let (dx, dy) = part.offset;
+                let place = Pair {
+                    x: x.strict_add(dx),
+                    y: y.strict_add(dy),
+                };
+                SpriteDrawRequest::unclipped(layer, figure, place, Placing::Capped)
+            })
+            .collect();
+        let planned = frame(Rules::REFERENCE, &SpriteFrameOrder::only(layer), &requests);
+        let points: Vec<_> = planned.ordinary_points().map(projected_point).collect();
+        let boxes: Vec<_> = requests.iter().flat_map(translated_boxes).collect();
+        assert_eq!(points, self.expected_points, "{}", self.id);
+        assert_eq!(boxes, self.expected_boxes, "{}", self.id);
+    }
+}
+
+fn projected_point(write: &SpritePlacedPiece) -> (i16, i16, SpritePicture) {
+    let SpriteDecodedPlace::Point(point) = write.decoded else {
+        panic!("a surviving point");
+    };
+    (point.x, point.y, write.look.picture)
+}
+
+fn translated_boxes(request: &SpriteDrawRequest<'_>) -> impl Iterator<Item = [i16; 4]> {
+    let Pair { x, y } = request.place;
+    request.figure.contact_boxes().iter().map(move |offsets| {
+        [
+            x.strict_add(offsets.left()),
+            y.strict_add(offsets.top()),
+            x.strict_add(offsets.right()),
+            y.strict_add(offsets.bottom()),
+        ]
+    })
+}
+
+#[test]
+fn every_figure_content_vector_passes() {
+    let rows = fixtures().figure_content;
+    assert!(!rows.is_empty());
+    for row in &rows {
+        match row {
+            FigureVector::Content(content) => content.check(),
+            FigureVector::Multipart(multipart) => multipart.check(),
+        }
+    }
+}
+
+#[test]
+fn checked_bounds_decode_from_positional_serde_inputs() {
+    let span = |bounds: [i16; 2]| {
+        SpriteSpan::deserialize(SeqDeserializer::<_, Error>::new(bounds.into_iter()))
+    };
+    assert_eq!(
+        span([-32768, 32767]).unwrap(),
+        SpriteSpan::new(-32768, 32767).unwrap()
+    );
+    assert!(span([4, 3]).is_err());
+    let contact_box = |bounds: [i16; 4]| {
+        ContactBoxOffsets::deserialize(SeqDeserializer::<_, Error>::new(bounds.into_iter()))
+    };
+    assert_eq!(
+        contact_box([3, 4, 3, 4]).unwrap(),
+        ContactBoxOffsets::new(3, 4, 3, 4).unwrap()
+    );
+    assert!(contact_box([-3, 2, 4, 1]).is_err());
+}
+
+fn plain_piece() -> SpritePiece {
+    SpritePiece {
+        offset: render::piece::PieceOffset::new(0, 0).unwrap(),
+        look: SpriteLook {
+            picture: SpritePicture::FIRST,
+            size: SpriteSize::Small,
+            flip: types::Flip::None,
+            priority: SpritePriority::BEHIND_ALL,
+            colour_row: SpriteColourRow::FIRST,
+        },
+    }
+}
+
+#[test]
+fn a_sunk_or_parked_write_has_no_point_at_an_identical_encoded_position() {
+    let layer = SpriteLayer::SceneObjects;
+    let figure = SpriteFigure::new(vec![plain_piece()], Vec::new()).unwrap();
+    let requests = [
+        (SpriteClip::Wraps, Pair { x: 384, y: 224 }),
+        (SpriteClip::Parks, Pair { x: 384, y: 224 }),
+        (SpriteClip::Wraps, Pair { x: 23, y: 240 }),
+        (SpriteClip::Sinks, Pair { x: 23, y: -16 }),
+    ]
+    .map(|(clip, origin)| SpriteDrawRequest {
+        clip,
+        ..SpriteDrawRequest::unclipped(layer, &figure, origin, Placing::Capped)
+    });
+    let plan = frame(Rules::REFERENCE, &SpriteFrameOrder::only(layer), &requests);
+    let positions: Vec<_> = plan
+        .writes
+        .iter()
+        .map(|write| write.decoded.encoded_position())
+        .collect();
+    let surviving: Vec<_> = plan.ordinary_points().map(projected_point).collect();
+    assert_eq!(positions, [(384, 224), (384, 224), (23, 240), (23, 240)]);
+    assert_eq!(
+        surviving,
+        [
+            (384, -32, SpritePicture::FIRST),
+            (23, -16, SpritePicture::FIRST)
+        ]
+    );
+}
+
+#[test]
+fn a_maximum_figure_keeps_exact_piece_counts() {
+    let piece = plain_piece();
+    let maximum = usize::from(u16::MAX);
+    let geometry = ContactBoxOffsets::new(0, 0, 0, 0).unwrap();
+    let mut figure = SpriteFigure::new(vec![piece; maximum], vec![geometry]).unwrap();
+    let oversized = vec![piece; maximum.strict_add(1)];
+    assert!(SpriteFigure::new(oversized.clone(), Vec::new()).is_none());
+    assert!(figure.replace_pieces(oversized).is_err());
+    assert_eq!(figure.pieces().len(), maximum);
+    assert_eq!(figure.contact_boxes(), &[geometry]);
+
+    let layer = SpriteLayer::SceneObjects;
+    let order = SpriteFrameOrder::only(layer);
+    let rules = rules(Some(16));
+    let request =
+        SpriteDrawRequest::unclipped(layer, &figure, Pair { x: 0, y: 0 }, Placing::Wrapping);
+    let cases = [
+        (request, counts(0, 65_535, 0, 0), 65_535),
+        (
+            SpriteDrawRequest {
+                placing: Placing::Capped,
+                ..request
+            },
+            counts(0, 16, 65_519, 0),
+            16,
+        ),
+        (
+            SpriteDrawRequest {
+                placing: Placing::Lone,
+                ..request
+            },
+            counts(0, 17, 0, 65_518),
+            17,
+        ),
+        (
+            SpriteDrawRequest {
+                clip: SpriteClip::LeavesOut(SpriteSpan::new(1, 1).unwrap()),
+                ..request
+            },
+            counts(65_535, 0, 0, 0),
+            0,
+        ),
+    ];
+    for (request, outcome, writes) in cases {
+        let plan = frame(rules, &order, &[request]);
+        assert_eq!(plan.outcomes, [outcome], "{:?}", request.placing);
+        assert_eq!(plan.writes.len(), writes, "{:?}", request.placing);
+        assert_eq!(
+            plan.writes.last().map(|write| write.piece.0),
+            writes.checked_sub(1)
+        );
+    }
+}

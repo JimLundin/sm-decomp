@@ -6,10 +6,17 @@ const LAST_PICTURE: u16 = 511;
 const LAST_COLOUR_ROW: u16 = 7;
 const LAST_PRIORITY: u16 = 3;
 const ART_PICTURES: u16 = 512;
-const FLIPS_IN_TURN: [Flip; 4] = [Flip::None, Flip::Across, Flip::Down, Flip::Both];
 
 bounded_quantity! {
     pub struct SpritePicture(Bounded<u16, 0, LAST_PICTURE>) as u16;
+}
+
+bounded_quantity! {
+    pub struct SpriteArtBase(Bounded<u16, 0, LAST_PICTURE>) as u16;
+}
+
+impl SpriteArtBase {
+    pub const ZERO: Self = Self(Bounded::LOWEST);
 }
 
 impl SpritePicture {
@@ -68,7 +75,7 @@ pub struct SpriteLook {
 }
 
 impl SpriteLook {
-    pub(super) fn resolved(self, art_base: SpritePicture, colours: SpriteColours) -> Self {
+    pub(super) const fn resolved(self, art_base: SpriteArtBase, colours: SpriteColours) -> Self {
         let moved = self.on_art_base(art_base);
         Self {
             colour_row: coloured(moved.colour_row, colours),
@@ -76,17 +83,20 @@ impl SpriteLook {
         }
     }
 
-    fn on_art_base(self, art_base: SpritePicture) -> Self {
+    const fn on_art_base(self, art_base: SpriteArtBase) -> Self {
         let reach = self.picture.get().strict_add(art_base.get());
-        let past_the_last = reach.checked_sub(ART_PICTURES).and_then(SpritePicture::new);
-        match (SpritePicture::new(reach), past_the_last) {
-            (Some(picture), _) => Self { picture, ..self },
-            (None, Some(picture)) => Self { picture, ..self }.carried(),
-            (None, None) => self,
+        let moved = Self {
+            picture: SpritePicture(Bounded::clamped(reach % ART_PICTURES)),
+            ..self
+        };
+        if reach >= ART_PICTURES {
+            moved.carried()
+        } else {
+            moved
         }
     }
 
-    fn carried(self) -> Self {
+    const fn carried(self) -> Self {
         if let Some(colour_row) = SpriteColourRow::new(self.colour_row.get().strict_add(1)) {
             return Self { colour_row, ..self };
         }
@@ -105,20 +115,19 @@ impl SpriteLook {
     }
 }
 
-fn next_flip(flip: Flip) -> Flip {
-    FLIPS_IN_TURN
-        .iter()
-        .cycle()
-        .skip_while(|turn| **turn != flip)
-        .nth(1)
-        .copied()
-        .unwrap_or(flip)
+const fn next_flip(flip: Flip) -> Flip {
+    match flip {
+        Flip::None => Flip::Across,
+        Flip::Across => Flip::Down,
+        Flip::Down => Flip::Both,
+        Flip::Both => Flip::None,
+    }
 }
 
-fn coloured(own: SpriteColourRow, colours: SpriteColours) -> SpriteColourRow {
+const fn coloured(own: SpriteColourRow, colours: SpriteColours) -> SpriteColourRow {
     match colours {
         SpriteColours::Own => own,
         SpriteColours::Replaced(row) => row,
-        SpriteColours::Joined(row) => SpriteColourRow::new(own.get() | row.get()).unwrap_or(row),
+        SpriteColours::Joined(row) => SpriteColourRow(own.0.joined(row.0)),
     }
 }

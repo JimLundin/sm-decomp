@@ -10,7 +10,7 @@ use render::plane::PlanePose;
 use render::sprite::{SpriteColourRow, SpriteFigure};
 use types::bounded::Bounded;
 use types::program;
-use types::program::clip::Clip;
+use types::program::clip::{self, Clip};
 use types::{Fixed, Pair, ZERO, bounded_quantity};
 
 const OPENING_DARK_FRAMES: u16 = 9;
@@ -165,9 +165,86 @@ pub enum BurstShow {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "BurstTrackContent")]
 pub struct BurstTrack {
-    pub program: program::Program<Clip<BurstShow>>,
+    program: program::Program<Clip<BurstShow>>,
     pub palette: PictureColours,
+}
+
+const INVALID_BURST_TRACK: &str =
+    "a burst track must have timed shows, an optional repeat from the first show, and an end";
+
+impl BurstTrack {
+    pub fn new(
+        program: program::Program<Clip<BurstShow>>,
+        palette: PictureColours,
+    ) -> Result<Self, &'static str> {
+        let (shows, _) = burst_pass(&program.0).ok_or(INVALID_BURST_TRACK)?;
+        if shows.is_empty()
+            || shows
+                .iter()
+                .any(|step| !matches!(step, program::Step::Show { .. }))
+        {
+            return Err(INVALID_BURST_TRACK);
+        }
+        Ok(Self { program, palette })
+    }
+
+    #[must_use]
+    pub const fn program(&self) -> &program::Program<Clip<BurstShow>> {
+        &self.program
+    }
+
+    pub(super) fn admits(&self, cursor: program::Cursor) -> bool {
+        if cursor.at == clip::START.at {
+            return cursor.counter.is_none();
+        }
+        if !clip::admits(
+            program::Cursor {
+                counter: None,
+                ..cursor
+            },
+            self.program(),
+        ) {
+            return false;
+        }
+        let Some(counter) = cursor.counter else {
+            return true;
+        };
+        matches!(burst_pass(&self.program.0), Some((_, Some(passes))) if counter < passes)
+    }
+}
+
+type BurstPass<'a> = (&'a [program::Step<Clip<BurstShow>>], Option<program::Times>);
+
+fn burst_pass(rows: &[program::Step<Clip<BurstShow>>]) -> Option<BurstPass<'_>> {
+    let [pass @ .., program::Step::End] = rows else {
+        return None;
+    };
+    match pass {
+        [shows @ .., program::Step::Repeat { from, times }]
+            if clip::START.at == program::At::Before(*from) =>
+        {
+            Some((shows, Some(*times)))
+        }
+        [.., program::Step::Repeat { .. }] => None,
+        shows => Some((shows, None)),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename = "BurstTrack")]
+struct BurstTrackContent {
+    program: program::Program<Clip<BurstShow>>,
+    palette: PictureColours,
+}
+
+impl TryFrom<BurstTrackContent> for BurstTrack {
+    type Error = &'static str;
+
+    fn try_from(content: BurstTrackContent) -> Result<Self, Self::Error> {
+        Self::new(content.program, content.palette)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

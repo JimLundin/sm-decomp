@@ -8,7 +8,8 @@ use hud::{
 use render::budget::{Placement, Rules, SlotsUsed};
 use render::piece::PieceOffset;
 use render::sprite::{
-    SpriteColourRow, SpriteFigure, SpritePicture, SpritePiece, SpritePriority, SpriteSize,
+    SpriteColourRow, SpriteFigure, SpriteLook, SpritePicture, SpritePiece, SpritePriority,
+    SpriteRequestOutcome, SpriteSize,
 };
 use serde::Deserialize;
 use serde::de::IgnoredAny;
@@ -148,11 +149,13 @@ fn identity(figure: Figure) -> SpritePicture {
 fn plain_piece(picture: SpritePicture) -> SpritePiece {
     SpritePiece {
         offset: PieceOffset::new(0, 0).unwrap(),
-        size: SpriteSize::Small,
-        picture,
-        colour_row: SpriteColourRow::new(INVENTED_OWN_ROW).unwrap(),
-        priority: SpritePriority::BEHIND_ALL,
-        flip: Flip::None,
+        look: SpriteLook {
+            size: SpriteSize::Small,
+            picture,
+            colour_row: SpriteColourRow::new(INVENTED_OWN_ROW).unwrap(),
+            priority: SpritePriority::BEHIND_ALL,
+            flip: Flip::None,
+        },
     }
 }
 
@@ -180,7 +183,7 @@ impl Content {
 
     fn resolve(&self) -> Result<CountdownArt, TooManyPiecesInContent> {
         let figure = |figure: Figure, count: usize| {
-            SpriteFigure::new(vec![plain_piece(identity(figure)); count])
+            SpriteFigure::new(vec![plain_piece(identity(figure)); count], Vec::new())
                 .ok_or(TooManyPiecesInContent)
         };
         match self {
@@ -190,7 +193,7 @@ impl Content {
             }),
             Self::Counts([time, digits @ ..]) => counted_art(*time, digits, figure),
             Self::TimeOnly(piece) => Ok(CountdownArt {
-                time: SpriteFigure::new(vec![*piece]).unwrap(),
+                time: SpriteFigure::new(vec![*piece], Vec::new()).unwrap(),
                 digits: EnumMap::from_fn(|_| SpriteFigure::EMPTY),
             }),
         }
@@ -201,11 +204,13 @@ fn normalised(offset: PieceOffset, input: &InputPieceIn, vector: &CountdownVecto
     let output = vector.output_piece.as_ref().unwrap();
     SpritePiece {
         offset,
-        size: size(&input.size),
-        picture: output.picture,
-        colour_row: input.colour,
-        priority: output.priority,
-        flip: input.flip,
+        look: SpriteLook {
+            size: size(&input.size),
+            picture: output.picture,
+            colour_row: input.colour,
+            priority: output.priority,
+            flip: input.flip,
+        },
     }
 }
 
@@ -312,20 +317,33 @@ fn check_placed(
     problems: &mut Vec<String>,
 ) {
     let slots: Vec<u16> = placed
-        .pieces
+        .writes
         .iter()
         .map(|piece| match piece.placement {
             Placement::Slot(slot) => slot.get(),
             Placement::Beyond(setting) => RULES.slots.slots().strict_add(setting.get()),
         })
         .collect();
-    let columns: Vec<u16> = placed.pieces.iter().map(|piece| piece.column).collect();
+    let columns: Vec<u16> = placed
+        .writes
+        .iter()
+        .map(|piece| piece.decoded.encoded_position().0)
+        .collect();
     let colours: Vec<u8> = placed
-        .pieces
+        .writes
         .iter()
         .map(|p| p.look.colour_row.get())
         .collect();
-    let unshown = placed.unshown.iter().map(|u| u.count.0).sum::<u16>();
+    let unshown = placed
+        .outcomes
+        .iter()
+        .map(|outcome| match outcome {
+            SpriteRequestOutcome::Admitted { capped, .. } => capped.0,
+            SpriteRequestOutcome::MissingLayer | SpriteRequestOutcome::OutsideWindow => {
+                panic!("each countdown request is admitted")
+            }
+        })
+        .sum::<u16>();
     same(
         "written slots",
         vector.written_slots.as_deref(),
@@ -351,10 +369,10 @@ fn check_placed(
             .iter()
             .map(|name| identity(figure(name)))
             .enumerate()
-            .take(placed.pieces.len())
+            .take(placed.writes.len())
             .collect();
         let written: Vec<(usize, SpritePicture)> = placed
-            .pieces
+            .writes
             .iter()
             .map(|piece| (piece.request.0, piece.look.picture))
             .collect();
@@ -375,14 +393,15 @@ fn check_output(
     placed: &render::sprite::SpriteContribution,
     problems: &mut Vec<String>,
 ) {
-    let Some(piece) = placed.pieces.first() else {
+    let Some(piece) = placed.writes.first() else {
         problems.push("the normalised piece was not written".into());
         return;
     };
     let look = piece.look;
+    let (column, row) = piece.decoded.encoded_position();
     let got = (
-        piece.column,
-        piece.row,
+        column,
+        row,
         look.picture,
         look.colour_row,
         look.priority,

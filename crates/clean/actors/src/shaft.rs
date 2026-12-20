@@ -13,7 +13,8 @@ use crate::shaft::picture::{
 };
 use crate::slots::Slot;
 use crate::vent::MountedVent;
-use crate::vent::puff::{PuffFigure, VentFacing};
+use crate::vent::figures::{VentDrawStyle, VentFigures};
+use render::sprite::SpriteDrawRequest;
 use types::quake::ActorShake;
 
 const OVERLAY_RIGHT: i32 = 256;
@@ -60,32 +61,41 @@ impl ActorDrawVisit {
 
     #[must_use]
     pub fn draw(self, clock: &mut ActorClock, view: DrawView) -> Option<FigureRequest> {
-        let shift = Displacement {
-            dx: clock.spend_shake(),
-            dy: 0,
-        };
-        let (origin, order) = match self.actor {
-            ShaftActor::Overlay { centre, .. } => (
-                centre.relative_to(view.0).shifted(shift),
-                ShaftPictureOrder::Overlay,
-            ),
-            ShaftActor::Vent {
-                slot,
-                mount,
-                offset,
-            } => (
-                mount.relative_to(view.0).shifted(offset).shifted(shift),
-                ShaftPictureOrder::Vent(slot),
-            ),
-        };
-        if matches!(order, ShaftPictureOrder::Vent(_)) && !origin.in_picture_window() {
-            return None;
-        }
+        let (origin, order) = self.actor.place(clock, view)?;
         Some(FigureRequest {
             figure: self.figure,
             origin,
             order,
         })
+    }
+}
+
+impl ShaftActor {
+    fn place(
+        self,
+        clock: &mut ActorClock,
+        view: DrawView,
+    ) -> Option<(picture::ScreenPoint, ShaftPictureOrder)> {
+        match self {
+            Self::Overlay { centre, .. } => {
+                let shift = Displacement {
+                    dx: clock.spend_shake(),
+                    dy: 0,
+                };
+                Some((
+                    centre.relative_to(view.0).shifted(shift),
+                    ShaftPictureOrder::Overlay,
+                ))
+            }
+            Self::Vent {
+                slot,
+                mount,
+                offset,
+            } => Some((
+                view.mounted_origin(mount, offset, clock)?,
+                ShaftPictureOrder::Vent(slot),
+            )),
+        }
     }
 }
 
@@ -97,19 +107,29 @@ fn overlay_in_view(centre: RoomPoint, radius: u16, view: PreScrollView) -> bool 
         && (OVERLAY_TOP..=OVERLAY_BOTTOM).contains(&relative.y)
 }
 
-#[derive(Debug, Default)]
-pub struct ActorPictures {
-    pub overlay: Option<FigureRequest>,
-    pub vents: Vec<(VentFacing, PuffFigure, FigureRequest)>,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ShaftDrawViews {
+    pub before: PreScrollView,
+    pub draw: DrawView,
+    pub refresh: ActorShake,
 }
 
-impl ActorPictures {
+#[derive(Debug, Default)]
+pub struct ActorPictures<'figure> {
+    pub overlay: Option<FigureRequest>,
+    pub vents: Vec<(Slot, SpriteDrawRequest<'figure>)>,
+}
+
+impl<'figure> ActorPictures<'figure> {
     #[must_use]
     pub fn resolve(
         actors: &mut StationActors,
         (overlay, radius): (OverlayTurn, u16),
         turns: &[ActorTurn],
-        (before, draw, refresh): (PreScrollView, DrawView, ActorShake),
+        (views, (figures, style)): (
+            ShaftDrawViews,
+            (&'figure VentFigures, impl Fn(Slot) -> VentDrawStyle),
+        ),
     ) -> Option<Self> {
         let mounted = turns
             .iter()
@@ -131,15 +151,16 @@ impl ActorPictures {
                 FigureId(0),
             )
         });
-        let picture = ActorDrawVisit::schedule(Participation::Ran, shown, before)
-            .and_then(|visit| visit.draw(&mut head.clock, draw));
-        if refresh.asked() {
+        let picture = ActorDrawVisit::schedule(Participation::Ran, shown, views.before)
+            .and_then(|visit| visit.draw(&mut head.clock, views.draw));
+        if views.refresh.asked() {
             head.clock.refresh(Participation::Ran);
         }
         let mut vents = Vec::new();
-        for at in mounted {
-            let vent = actors.mounted_vent_mut(at.0)?;
-            vents.extend(vent_picture(vent, at, (before, draw, refresh)));
+        for (at, turn) in mounted {
+            let vent = actors.mounted_vent_mut(at)?;
+            let request = vent_picture(vent, turn, views, (figures, || style(at)));
+            vents.extend(request.map(|request| (at, request)));
         }
         Some(Self {
             overlay: picture,
@@ -148,32 +169,17 @@ impl ActorPictures {
     }
 }
 
-fn vent_picture(
+fn vent_picture<'figure>(
     vent: &mut MountedVent,
-    (slot, turn): (Slot, Participation),
-    (before, draw, refresh): (PreScrollView, DrawView, ActorShake),
-) -> Option<(VentFacing, PuffFigure, FigureRequest)> {
-    let request = vent.vent.shown_puff_figure().and_then(|figure| {
-        let narrow = |value: i32| {
-            let [lo, hi, ..] = value.to_le_bytes();
-            i16::from_le_bytes([lo, hi])
-        };
-        let actor = ShaftActor::Vent {
-            slot,
-            mount: vent.vent.position.into(),
-            offset: Displacement {
-                dx: narrow(vent.offset.0.x),
-                dy: narrow(vent.offset.0.y),
-            },
-        };
-        let visit = ActorDrawVisit::schedule(
-            turn,
-            Some((actor, FigureId(u16::from(figure.get())))),
-            before,
-        )?;
-        Some((vent.vent.facing, figure, visit.draw(&mut vent.clock, draw)?))
-    });
-    if refresh.asked() {
+    turn: Participation,
+    views: ShaftDrawViews,
+    (figures, style): (&'figure VentFigures, impl FnOnce() -> VentDrawStyle),
+) -> Option<SpriteDrawRequest<'figure>> {
+    let request = match turn {
+        Participation::Ran => vent.draw(figures, views.draw, style),
+        Participation::Skipped => None,
+    };
+    if views.refresh.asked() {
         vent.clock.refresh(turn);
     }
     request

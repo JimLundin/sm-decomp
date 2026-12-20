@@ -198,6 +198,19 @@ macro_rules! storage_form {
 storage_form!(u8, u8, Some, core::convert::identity);
 storage_form!(u16, u16, Some, core::convert::identity);
 
+impl<const MAX: u16> Bounded<u8, 0, MAX> {
+    #[must_use]
+    pub const fn joined(self, other: Self) -> Self {
+        const {
+            assert!(
+                Self::HOLDS_VALUES && (MAX & MAX.wrapping_add(1)) == 0,
+                "joining requires a bound with all its low bits set"
+            );
+        };
+        Self(self.0 | other.0)
+    }
+}
+
 impl<const MIN: u16, const MAX: u16> Bounded<u16, MIN, MAX> {
     #[must_use]
     pub const fn clamped(number: u16) -> Self {

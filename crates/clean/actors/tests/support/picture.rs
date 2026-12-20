@@ -3,8 +3,7 @@ use std::collections::BTreeMap;
 
 use actors::ColourRun;
 use actors::bosses::ridley::art::{
-    ArtFigure, ArtPiece, BodyPart, LinkFigure, PictureFigure, PiecePalette, PieceSize, PieceX,
-    RidleyArt, TIP_LOOKS, WING_BEATS, WingFigures,
+    BodyPart, LinkFigure, PictureFigure, RidleyArt, TIP_LOOKS, WING_BEATS, WingFigures,
 };
 use actors::bosses::ridley::baby::{BabyColours, BabyLook};
 use actors::bosses::ridley::colours::RidleyColours;
@@ -16,7 +15,7 @@ use actors::bosses::ridley::fight::picture::{
 use actors::bosses::ridley::flyby::{FlybyZoom, GetawayEffects, GetawayView};
 use actors::bosses::ridley::getaway::GetawayBackdrop;
 use actors::bosses::ridley::picture::{
-    BodyShake, BodyShakeFrames, HisPicture, PictureDraw, RoomAsDrawn,
+    BodyDraw, BodyShake, BodyShakeFrames, HisPicture, RoomAsDrawn,
 };
 use actors::bosses::ridley::roar::RidleyLook;
 use actors::bosses::ridley::waking::{BodyColours, EyeColours, FadeSets, RidleyContent};
@@ -25,10 +24,16 @@ use actors::clock::ActorClock;
 use actors::door::{CeresDoor, DoorKind};
 use actors::population::stage::Stage;
 use enum_map::enum_map;
-use render::budget::Placing;
+use render::budget::{Placing, Rules as BudgetRules};
+use render::piece::PieceOffset;
+use render::sprite::{
+    SpriteActorDepth, SpriteColourRow, SpriteDrawRequest, SpriteFigure, SpriteFrameOrder,
+    SpriteLayer, SpriteLook, SpritePicture, SpritePiece, SpritePlacedPiece, SpritePriority,
+    SpriteSize, frame,
+};
 use render::{Colour, SeenColours};
 use serde::Deserialize;
-use types::{Pair, Px, Side};
+use types::{Flip, Pair, Px, Side};
 
 use super::population::{OwnerName, PALETTE_OWNERS};
 use super::source::Source;
@@ -43,19 +48,40 @@ enum PieceRow {
 }
 
 impl PieceRow {
-    fn piece(&self) -> ArtPiece<&str> {
-        let (word, y, look, palette) = match self {
+    fn cells(&self) -> (u16, i8, &str, u8) {
+        match self {
             Self::Plain(word, y, look) => (*word, *y, look, 0),
             Self::Coloured(word, y, look, palette) => (*word, *y, look, *palette),
-        };
-        ArtPiece {
-            x: PieceX::new(word).expect("an x word is 0 to 511"),
-            y,
-            size: PieceSize::Small,
-            look: look.as_str(),
-            palette: PiecePalette::new(palette).expect("a piece palette is 0 to 7"),
         }
     }
+
+    fn piece(&self, names: &[&str]) -> SpritePiece {
+        let (word, y, look, palette) = self.cells();
+        let x = match word {
+            0..=255 => word.cast_signed(),
+            256..=511 => word.cast_signed().strict_sub(512),
+            _ => panic!("a fixture column is 0 to 511"),
+        };
+        let picture = names.iter().position(|&name| name == look).unwrap();
+        SpritePiece {
+            offset: PieceOffset::new(x, y).unwrap(),
+            look: SpriteLook {
+                picture: SpritePicture::new(u16::try_from(picture).unwrap()).unwrap(),
+                size: SpriteSize::Small,
+                colour_row: SpriteColourRow::new(palette).unwrap(),
+                priority: SpritePriority::BEHIND_ALL,
+                flip: Flip::None,
+            },
+        }
+    }
+}
+
+fn sprite_figure(rows: &[PieceRow], names: &[&str]) -> SpriteFigure {
+    SpriteFigure::new(
+        rows.iter().map(|row| row.piece(names)).collect(),
+        Vec::new(),
+    )
+    .unwrap()
 }
 
 #[derive(Deserialize)]
@@ -169,7 +195,7 @@ struct BodyShakeRow {
     runs: u16,
 }
 
-#[derive(Deserialize, Debug, PartialEq, Eq)]
+#[derive(Clone, Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct DrawRow {
     figure: String,
@@ -177,7 +203,7 @@ struct DrawRow {
     pieces: Vec<(i16, i16, String, u8)>,
 }
 
-#[derive(Deserialize, Debug, PartialEq, Eq)]
+#[derive(Clone, Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct ColourRow {
     set: RidleyColours,
@@ -198,7 +224,7 @@ struct SetsRow {
     flyby_body: Option<Vec<u16>>,
 }
 
-#[derive(Deserialize, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Deserialize, Debug, PartialEq, Eq, Default)]
 #[serde(deny_unknown_fields)]
 struct PictureAfter {
     #[serde(default)]
@@ -288,26 +314,116 @@ fn figure_name(figure: PictureFigure) -> String {
         PictureFigure::Wings { facing, beat } => format!("Wing{facing:?}{}", beat.get()),
         PictureFigure::Baby(look) => format!("Baby{look:?}"),
         PictureFigure::Door => "Door".to_owned(),
-        PictureFigure::Body(look) => format!("Body{look:?}"),
     }
 }
 
-fn draw_row(draw: &PictureDraw<&str>) -> DrawRow {
-    DrawRow {
-        figure: figure_name(draw.figure),
-        placing: draw.placing,
-        pieces: draw
-            .pieces
-            .iter()
-            .map(|piece| {
-                (
-                    piece.place.x,
-                    piece.place.y,
-                    piece.look.to_owned(),
-                    piece.palette.number(),
-                )
+const BODY_DEPTH: SpriteActorDepth = SpriteActorDepth::new(3).unwrap();
+const BODY_LAYER: SpriteLayer = SpriteLayer::Actors(BODY_DEPTH);
+
+fn drawn_piece(piece: &SpritePlacedPiece, names: &[&str]) -> (i16, i16, String, u8) {
+    let (x, y) = piece.decoded.encoded_position();
+    (
+        x.cast_signed(),
+        i16::from(y),
+        names[usize::from(piece.look.picture.get())].to_owned(),
+        piece.look.colour_row.get(),
+    )
+}
+
+fn drawn_rows(
+    requests: &[SpriteDrawRequest<'_>],
+    (start, writes): (usize, &[SpritePlacedPiece]),
+    art: &RidleyArt,
+    names: &[&str],
+) -> Vec<DrawRow> {
+    let figures = figure_names();
+    requests
+        .iter()
+        .enumerate()
+        .map(|(index, request)| {
+            let figure = figures
+                .iter()
+                .find(|(_, figure)| core::ptr::eq(art.figure(*figure), request.figure))
+                .unwrap();
+            DrawRow {
+                figure: figure.0.clone(),
+                placing: request.placing,
+                pieces: writes
+                    .iter()
+                    .filter(|piece| piece.request.0 == start.strict_add(index))
+                    .map(|piece| drawn_piece(piece, names))
+                    .collect(),
+            }
+        })
+        .collect()
+}
+
+impl PictureAfter {
+    fn use_plane_coordinates(&mut self) {
+        for draw in self
+            .early
+            .iter_mut()
+            .chain(&mut self.body)
+            .chain(&mut self.late)
+        {
+            draw.use_plane_coordinates();
+        }
+    }
+}
+
+impl DrawRow {
+    fn use_plane_coordinates(&mut self) {
+        for (x, y, _, _) in &mut self.pieces {
+            *x = x.rem_euclid(512);
+            *y = y.rem_euclid(256);
+        }
+    }
+}
+
+fn wing_figures(
+    facing: Side,
+    figure: impl Fn(PictureFigure) -> SpriteFigure,
+) -> [SpriteFigure; WING_BEATS] {
+    core::array::from_fn(|beat| {
+        let beat = WingBeat::new(u8::try_from(beat).unwrap()).unwrap();
+        figure(PictureFigure::Wings { facing, beat })
+    })
+}
+
+fn picture_art(vector: &PictureVector, names: &[&str]) -> RidleyArt {
+    let figure = |wanted| {
+        let name = figure_name(wanted);
+        let rows = vector
+            .figures
+            .get(&name)
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        sprite_figure(rows, names)
+    };
+    RidleyArt {
+        tips: core::array::from_fn(|look| {
+            figure(PictureFigure::Tip(
+                TailTipLook::new(u8::try_from(look).unwrap()).unwrap(),
+            ))
+        }),
+        links: enum_map! { link => figure(PictureFigure::Link(link)) },
+        wings: WingFigures {
+            left: wing_figures(Side::Left, figure),
+            right: wing_figures(Side::Right, figure),
+        },
+        babies: enum_map! { look => figure(PictureFigure::Baby(look)) },
+        door: figure(PictureFigure::Door),
+        bodies: enum_map! { look => vector.bodies.iter()
+            .find(|(name, _)| ridley_look(**name) == look)
+            .into_iter()
+            .flat_map(|(_, parts)| parts)
+            .map(|row| BodyPart {
+                offset: Pair { x: row.offset[0], y: row.offset[1] },
+                figure: sprite_figure(&row.pieces, names),
             })
-            .collect(),
+            .collect()
+        },
+        body_reactions: None,
     }
 }
 
@@ -317,7 +433,9 @@ impl PictureVector {
             return self.check_colours(shown);
         }
         let actual = self.picture();
-        if actual == self.after {
+        let mut expected = self.after.clone();
+        expected.use_plane_coordinates();
+        if actual == expected {
             return None;
         }
         Some(format!(
@@ -362,63 +480,26 @@ impl PictureVector {
         ))
     }
 
-    fn figure_pieces(&self) -> Vec<(PictureFigure, Vec<ArtPiece<&str>>)> {
-        let names = figure_names();
+    fn picture(&self) -> PictureAfter {
+        let figures = figure_names();
         for name in self.figures.keys() {
             assert!(
-                names.iter().any(|(known, _)| known == name),
+                figures.iter().any(|(known, _)| known == name),
                 "{}: no figure {name}",
                 self.id
             );
         }
-        names
-            .into_iter()
-            .map(|(name, figure)| {
-                let pieces = self
-                    .figures
-                    .get(&name)
-                    .into_iter()
-                    .flatten()
-                    .map(PieceRow::piece)
-                    .collect();
-                (figure, pieces)
-            })
-            .collect()
-    }
-
-    fn picture(&self) -> PictureAfter {
-        let figures = self.figure_pieces();
-        let body_pieces: Vec<(BodyName, Vec<Vec<ArtPiece<&str>>>)> = self
-            .bodies
-            .iter()
-            .map(|(name, parts)| {
-                let pieces = parts
-                    .iter()
-                    .map(|part| part.pieces.iter().map(PieceRow::piece).collect())
-                    .collect();
-                (*name, pieces)
-            })
+        let mut names: Vec<_> = self
+            .figures
+            .values()
+            .flatten()
+            .chain(self.bodies.values().flatten().flat_map(|part| &part.pieces))
+            .map(|piece| piece.cells().2)
             .collect();
-        let bodies: Vec<(RidleyLook, Vec<BodyPart<&str>>)> = body_pieces
-            .iter()
-            .zip(self.bodies.values())
-            .map(|((name, pieces), rows)| {
-                let parts = rows
-                    .iter()
-                    .zip(pieces)
-                    .map(|(row, pieces)| BodyPart {
-                        offset: Pair {
-                            x: row.offset[0],
-                            y: row.offset[1],
-                        },
-                        pieces,
-                    })
-                    .collect();
-                (ridley_look(*name), parts)
-            })
-            .collect();
-        let art = art(&figures, &bodies);
-        self.draws(&art)
+        names.sort_unstable();
+        names.dedup();
+        let art = picture_art(self, &names);
+        self.draws(&art, &names)
     }
 
     fn his_picture(&self) -> HisPicture {
@@ -456,7 +537,7 @@ impl PictureVector {
         }
     }
 
-    fn draws(&self, art: &RidleyArt<'_, &str>) -> PictureAfter {
+    fn draws(&self, art: &RidleyArt, names: &[&str]) -> PictureAfter {
         let picture = self.his_picture();
         let view = point(self.view);
         let mut room_before = RoomAsDrawn {
@@ -476,7 +557,7 @@ impl PictureVector {
             shake.frames_left = BodyShakeFrames::new(row.frames).expect("his shake is 0 to 64");
             shake.runs = row.runs;
         }
-        let body = body_with_clock(picture, art, view, shake);
+        let body = body_with_clock(picture, art, (view, BODY_DEPTH), shake);
         let late = picture.late_draws(
             art,
             RoomAsDrawn {
@@ -490,22 +571,47 @@ impl PictureVector {
         } else {
             None
         };
+        let requests: Vec<_> = early
+            .iter()
+            .chain(&body.requests)
+            .chain(&late)
+            .copied()
+            .collect();
+        let order = SpriteFrameOrder::new(vec![
+            SpriteLayer::ActorsDuringTurns,
+            SpriteLayer::Samus,
+            SpriteLayer::SamusShots,
+            BODY_LAYER,
+            SpriteLayer::ActorsLast,
+        ])
+        .unwrap();
+        let frame = frame(BudgetRules::REFERENCE, &order, &requests);
+        let late_start = early.len().strict_add(body.requests.len());
         PictureAfter {
-            early: early.iter().map(draw_row).collect(),
-            body: body.draw.as_ref().map(draw_row),
-            late: late.iter().map(draw_row).collect(),
+            early: drawn_rows(&early, (0, &frame.writes), art, names),
+            body: picture.body.map(|body| DrawRow {
+                figure: format!("Body{:?}", body.look),
+                placing: Placing::Wrapping,
+                pieces: frame
+                    .writes
+                    .iter()
+                    .filter(|piece| (early.len()..late_start).contains(&piece.request.0))
+                    .map(|piece| drawn_piece(piece, names))
+                    .collect(),
+            }),
+            late: drawn_rows(&late, (late_start, &frame.writes), art, names),
             body_shake,
             colours: None,
         }
     }
 }
 
-fn body_with_clock<'a>(
+fn body_with_clock(
     picture: HisPicture,
-    art: &RidleyArt<'_, &'a str>,
-    view: Pair<Px>,
+    art: &RidleyArt,
+    view: (Pair<Px>, SpriteActorDepth),
     shake: BodyShake,
-) -> actors::bosses::ridley::picture::BodyDraw<&'a str> {
+) -> BodyDraw<'_> {
     let mut clock = ActorClock {
         count: shake.runs,
         shake: u16::from(shake.frames_left.get()),
@@ -521,17 +627,7 @@ fn body_with_clock<'a>(
 
 #[test]
 fn body_draw_rejects_a_shake_beyond_64_before_touching_the_clock() {
-    let art = RidleyArt::<()> {
-        tips: [&[]; TIP_LOOKS],
-        links: enum_map! { _ => &[] },
-        wings: WingFigures {
-            left: [&[]; WING_BEATS],
-            right: [&[]; WING_BEATS],
-        },
-        babies: enum_map! { _ => &[] },
-        door: &[],
-        bodies: enum_map! { _ => &[] },
-    };
+    let art = empty_art();
     let picture = HisPicture {
         parts: None,
         order: actors::bosses::ridley::fight::picture::FightPictureStage::Getaway.order(),
@@ -542,7 +638,7 @@ fn body_draw_rejects_a_shake_beyond_64_before_touching_the_clock() {
     for shake in [64, 65, 256] {
         let before = ActorClock { count: 3, shake };
         let mut clock = before;
-        let result = picture.body_draw_with_clock(&art, view, &mut clock);
+        let result = picture.body_draw_with_clock(&art, (view, BODY_DEPTH), &mut clock);
         assert_eq!(result.is_some(), shake == 64);
         assert_eq!(clock, before);
     }
@@ -569,44 +665,18 @@ fn parts(row: &PartsRow) -> FightParts {
     }
 }
 
-fn art<'a>(
-    figures: &'a [(PictureFigure, Vec<ArtPiece<&'a str>>)],
-    bodies: &'a [(RidleyLook, Vec<BodyPart<'a, &'a str>>)],
-) -> RidleyArt<'a, &'a str> {
-    let figure = |wanted: PictureFigure| -> ArtFigure<'a, &'a str> {
-        figures
-            .iter()
-            .find(|(figure, _)| *figure == wanted)
-            .map(|(_, pieces)| pieces.as_slice())
-            .unwrap()
-    };
-    let body = |wanted: RidleyLook| -> &'a [BodyPart<'a, &'a str>] {
-        bodies
-            .iter()
-            .find(|(look, _)| *look == wanted)
-            .map(|(_, parts)| parts.as_slice())
-            .unwrap_or_default()
-    };
-    let wings = |facing: Side| {
-        core::array::from_fn(|beat| {
-            let beat = WingBeat::new(u8::try_from(beat).unwrap()).unwrap();
-            figure(PictureFigure::Wings { facing, beat })
-        })
-    };
+pub(super) fn empty_art() -> RidleyArt {
     RidleyArt {
-        tips: core::array::from_fn(|look| {
-            figure(PictureFigure::Tip(
-                TailTipLook::new(u8::try_from(look).unwrap()).unwrap(),
-            ))
-        }),
-        links: enum_map! { link => figure(PictureFigure::Link(link)) },
+        tips: [const { SpriteFigure::EMPTY }; TIP_LOOKS],
+        links: enum_map! { _ => SpriteFigure::EMPTY },
         wings: WingFigures {
-            left: wings(Side::Left),
-            right: wings(Side::Right),
+            left: [const { SpriteFigure::EMPTY }; WING_BEATS],
+            right: [const { SpriteFigure::EMPTY }; WING_BEATS],
         },
-        babies: enum_map! { look => figure(PictureFigure::Baby(look)) },
-        door: figure(PictureFigure::Door),
-        bodies: enum_map! { look => body(look) },
+        babies: enum_map! { _ => SpriteFigure::EMPTY },
+        door: SpriteFigure::EMPTY,
+        bodies: enum_map! { _ => Vec::new() },
+        body_reactions: None,
     }
 }
 

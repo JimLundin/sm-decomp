@@ -109,6 +109,12 @@ const ANGLES_PER_LOOK: u8 = 16;
 const ROUND_TIP: u16 = 8;
 const RESTING_TIP: u16 = 11;
 const LAST_TIP_LOOK: u16 = 15;
+pub const TIP_LOOKS: usize = {
+    let mut bytes = 0_usize.to_le_bytes();
+    let [low, high, ..] = &mut bytes;
+    [*low, *high] = LAST_TIP_LOOK.to_le_bytes();
+    usize::from_le_bytes(bytes).strict_add(1)
+};
 
 bounded_quantity! {
     pub struct TailTipLook(Bounded<u8, 0, LAST_TIP_LOOK>) as u8;

@@ -1,0 +1,729 @@
+use actors::bosses::ridley::Drawn;
+use actors::bosses::ridley::art::{BodyPart, PictureFigure};
+use actors::bosses::ridley::baby::BabyLook;
+use actors::bosses::ridley::fight::WingBeat;
+use actors::bosses::ridley::fight::picture::{
+    FightColours, FightParts, FightPictureStage, TailIntent, TailTipLook, WingIntent,
+};
+use actors::bosses::ridley::picture::{BodyShake, BodyShakeFrames, HisPicture, RoomAsDrawn};
+use actors::bosses::ridley::roar::RidleyLook;
+use actors::bosses::ridley::tail::flight::TAIL_SEGMENTS;
+use actors::door::{CeresDoor, DoorKind};
+use actors::population::contact::Her;
+use actors::population::roster::{RoomActor, StationActor, StationActors};
+use actors::population::rules::Rules;
+use actors::population::stage::Stage;
+use actors::shaft::picture::DrawView;
+use actors::vent::figures::{VentDrawStyle, VentFigures};
+use actors::vent::puff::{Puff, PuffFigure, VentFacing};
+use actors::vent::{MountedVent, MountedVentParticipation, Vent, VentPhase};
+use collision::{DoorContact, overlaps_door, wrapped_radii_overlap};
+use render::budget::{Placement, Placing, Rules as BudgetRules, SlotsUsed, TableSize};
+use render::piece::PieceOffset;
+use render::sprite::{
+    SpriteActorDepth, SpriteArtBase, SpriteClip, SpriteColourRow, SpriteFigure, SpriteFrameOrder,
+    SpriteLayer, SpriteLook, SpritePicture, SpritePiece, SpritePlacedPiece, SpritePriority,
+    SpriteRank, contribution, frame,
+};
+use serde::Deserialize;
+use types::ceres_shaft::ShaftView;
+use types::{ContactBoxOffsets, Flip, Hitbox, Pair, Side};
+
+use super::picture::empty_art;
+use super::source::Source;
+use crate::flag::RecordedFlag;
+use crate::vent_fixture::vent_figures;
+
+#[test]
+fn admitted_picture_keys_select_their_authored_figures() {
+    let point_figure = |index| {
+        let x = i16::try_from(index).unwrap();
+        let point = ContactBoxOffsets::new(x, 0, x, 0).unwrap();
+        SpriteFigure::new(Vec::new(), vec![point]).unwrap()
+    };
+    let mut art = empty_art();
+    art.tips = core::array::from_fn(point_figure);
+    art.wings.left = core::array::from_fn(point_figure);
+    art.wings.right = core::array::from_fn(point_figure);
+    for (index, authored) in art.tips.iter().enumerate() {
+        let look = TailTipLook::new(u8::try_from(index).unwrap()).unwrap();
+        assert!(core::ptr::eq(
+            art.figure(PictureFigure::Tip(look)),
+            authored
+        ));
+    }
+    assert!(TailTipLook::new(u8::try_from(art.tips.len()).unwrap()).is_none());
+    for (facing, figures) in [
+        (Side::Left, &art.wings.left),
+        (Side::Right, &art.wings.right),
+    ] {
+        for (index, authored) in figures.iter().enumerate() {
+            let beat = WingBeat::new(u8::try_from(index).unwrap()).unwrap();
+            assert!(core::ptr::eq(
+                art.figure(PictureFigure::Wings { facing, beat }),
+                authored
+            ));
+        }
+        assert!(WingBeat::new(u8::try_from(figures.len()).unwrap()).is_none());
+    }
+    let mut vents = vent_figures();
+    for facing in [
+        VentFacing::Down,
+        VentFacing::Left,
+        VentFacing::Right,
+        VentFacing::Up,
+    ] {
+        vents.puffs[facing] = core::array::from_fn(point_figure);
+        for (index, authored) in vents.puffs[facing].iter().enumerate() {
+            let look = PuffFigure::new(u8::try_from(index).unwrap().strict_add(1)).unwrap();
+            assert!(core::ptr::eq(vents.puff(facing, look), authored));
+        }
+        let beyond = u8::try_from(vents.puffs[facing].len())
+            .unwrap()
+            .strict_add(1);
+        assert!(PuffFigure::new(beyond).is_none());
+    }
+    assert!(PuffFigure::new(0).is_none());
+}
+
+#[derive(Deserialize)]
+pub struct FigureVector {
+    pub id: String,
+    pub source: Source,
+    pub entries: Vec<String>,
+    #[serde(flatten)]
+    case: FigureCase,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum FigureCase {
+    Steam(SteamVector),
+    Door(DoorVector),
+    Family(ImporterVector),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SteamVector {
+    figures: Vec<PuffRow>,
+    at: [u16; 2],
+    camera: [u16; 2],
+    drawing_offset: [i32; 2],
+    her: HerRow,
+    cases: Vec<SteamCase>,
+    look_replacement: PuffReplacement,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct PuffRow {
+    facing: VentFacing,
+    index: PuffFigure,
+    pieces: Vec<(i16, i8, u16)>,
+    boxes: Vec<ContactBoxOffsets>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct HerRow {
+    position: [u16; 2],
+    body: [u16; 2],
+    protection: u16,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SteamCase {
+    facing: VentFacing,
+    starting: (PuffFigure, u8),
+    remaining: (PuffFigure, u8),
+    contact: TouchSide,
+    hit_count: u8,
+    draw: [u16; 3],
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+enum TouchSide {
+    None,
+    Left,
+    Right,
+}
+
+impl From<Option<Side>> for TouchSide {
+    fn from(side: Option<Side>) -> Self {
+        match side {
+            None => Self::None,
+            Some(Side::Left) => Self::Left,
+            Some(Side::Right) => Self::Right,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PuffReplacement {
+    facing: VentFacing,
+    index: PuffFigure,
+    pieces: Vec<(i16, i8, u16)>,
+    contact: TouchSide,
+    draw: [u16; 3],
+}
+
+const ACTOR_DEPTH: SpriteActorDepth = SpriteActorDepth::new(3).unwrap();
+const ACTOR_LAYER: SpriteLayer = SpriteLayer::Actors(ACTOR_DEPTH);
+
+const VENT_STYLE: VentDrawStyle = VentDrawStyle {
+    depth: ACTOR_DEPTH,
+    rank: SpriteRank::of::<0>(),
+    colour_row: SpriteColourRow::FIRST,
+    art_base: SpriteArtBase::ZERO,
+    placing: Placing::Wrapping,
+    clip: SpriteClip::Wraps,
+};
+
+pub(crate) fn puff_figures(rows: &[PuffRow]) -> VentFigures {
+    let mut figures = vent_figures();
+    for row in rows {
+        figures.puffs[row.facing][usize::from(row.index.get().strict_sub(1))] =
+            SpriteFigure::new(puff_pieces(&row.pieces), row.boxes.clone()).unwrap();
+    }
+    figures
+}
+
+fn puff_pieces(rows: &[(i16, i8, u16)]) -> Vec<SpritePiece> {
+    rows.iter()
+        .map(|&(x, y, picture)| sprite_piece(x, y, picture, SpriteColourRow::FIRST))
+        .collect()
+}
+
+fn sprite_piece(x: i16, y: i8, picture: u16, colour_row: SpriteColourRow) -> SpritePiece {
+    SpritePiece {
+        offset: PieceOffset::new(x, y).unwrap(),
+        look: SpriteLook {
+            size: render::sprite::SpriteSize::Small,
+            picture: SpritePicture::new(picture).unwrap(),
+            colour_row,
+            priority: SpritePriority::BEHIND_ALL,
+            flip: Flip::None,
+        },
+    }
+}
+
+fn drawn_point(piece: &SpritePlacedPiece) -> [u16; 3] {
+    let (x, y) = piece.decoded.encoded_position();
+    [x, u16::from(y), piece.look.picture.get()]
+}
+
+impl SteamVector {
+    fn check(&self) {
+        let mut figures = puff_figures(&self.figures);
+        for case in &self.cases {
+            self.check_case(&figures, case);
+        }
+        let replacement = &self.look_replacement;
+        let selected = &mut figures.puffs[replacement.facing]
+            [usize::from(replacement.index.get().strict_sub(1))];
+        let boxes = selected.contact_boxes().to_vec();
+        selected
+            .replace_pieces(puff_pieces(&replacement.pieces))
+            .unwrap();
+        assert_eq!(selected.contact_boxes(), boxes);
+        let original = self
+            .cases
+            .iter()
+            .find(|case| {
+                case.facing == replacement.facing
+                    && case.starting.0 == replacement.index
+                    && case.remaining.0 == replacement.index
+            })
+            .unwrap();
+        self.check_case(
+            &figures,
+            &SteamCase {
+                contact: replacement.contact,
+                draw: replacement.draw,
+                ..*original
+            },
+        );
+    }
+
+    fn check_case(&self, figures: &VentFigures, case: &SteamCase) {
+        let position = crate::point(self.at);
+        let camera = crate::point(self.camera);
+        let her = Her {
+            position: crate::point(self.her.position),
+            body: crate::point(self.her.body),
+            protection: self.her.protection,
+        };
+        let [dx, dy] = self.drawing_offset;
+        let pivot_axis = |anchor: u16, offset: i32| {
+            u16::try_from(i32::from(anchor).strict_add(offset.strict_mul(2))).unwrap()
+        };
+        let pivot = crate::point([pivot_axis(position.x.0, dx), pivot_axis(position.y.0, dy)]);
+        let mut vent = MountedVent::new(Vent {
+            facing: case.facing,
+            position,
+            phase: VentPhase::Puffing(Puff::new(case.starting.0, case.starting.1).unwrap()),
+        });
+        let view = ShaftView {
+            pivot,
+            matrix: [128, 0, 0, 128],
+        };
+        let turn = vent.run((camera, view), Some(&her), (figures, &Rules::default()));
+        let MountedVentParticipation::Ran { touch } = turn else {
+            panic!("the vent took its turn");
+        };
+        assert_eq!(TouchSide::from(touch.map(|hit| hit.side)), case.contact);
+        assert_eq!(u8::from(touch.is_some()), case.hit_count);
+        assert_eq!(vent.offset.0, Pair { x: dx, y: dy });
+        assert_eq!(
+            vent.vent.phase,
+            VentPhase::Puffing(Puff::new(case.remaining.0, case.remaining.1).unwrap())
+        );
+        let request = vent
+            .draw(figures, DrawView(camera.into()), || VENT_STYLE)
+            .unwrap();
+        assert!(core::ptr::eq(
+            request.figure,
+            figures.puff(case.facing, case.remaining.0)
+        ));
+        let frame = frame(
+            BudgetRules::REFERENCE,
+            &SpriteFrameOrder::only(ACTOR_LAYER),
+            &[request],
+        );
+        assert_eq!(
+            frame.writes.iter().map(drawn_point).collect::<Vec<_>>(),
+            [case.draw]
+        );
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DoorVector {
+    at: [u16; 2],
+    radii: [u16; 2],
+    shot_radius: [u16; 2],
+    shots: Vec<ShotRow>,
+    #[serde(rename = "box")]
+    hitbox: BoxRow,
+    reference_box: BoxRow,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ShotRow {
+    centre: [u16; 2],
+    overlaps: RecordedFlag,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BoxRow {
+    centre: [u16; 2],
+    radius: [u16; 2],
+    edges: Option<[u16; 4]>,
+}
+
+impl BoxRow {
+    fn hitbox(&self) -> Hitbox {
+        let hitbox = Hitbox {
+            centre: crate::point(self.centre),
+            radius: crate::point(self.radius),
+        };
+        if let Some([left, top, right, bottom]) = self.edges {
+            let centre = hitbox.centre;
+            let radius = hitbox.radius;
+            assert_eq!(
+                [
+                    (centre.x - radius.x).0,
+                    (centre.y - radius.y).0,
+                    (centre.x + radius.x).0,
+                    (centre.y + radius.y).0,
+                ],
+                [left, top, right, bottom]
+            );
+        }
+        hitbox
+    }
+}
+
+impl DoorVector {
+    fn check(&self) {
+        let door = CeresDoor::place(
+            DoorKind::Door,
+            Side::Right,
+            crate::point(self.at),
+            Stage::Calm,
+        )
+        .door;
+        let reference = Rules::default();
+        let mut adjusted = reference;
+        adjusted.door_radii[DoorKind::Door] = crate::point(self.radii);
+        let actors = StationActors::new(vec![StationActor::Room(RoomActor::Door(door))]).unwrap();
+        let reference_box = self.reference_box.hitbox();
+        let hitbox = self.hitbox.hitbox();
+        assert_eq!(actors.blocking(&reference), [reference_box]);
+        assert_eq!(
+            door.shot_contact(&reference),
+            DoorContact::Box(reference_box)
+        );
+        let blocking = actors.blocking(&adjusted);
+        let [movement_box] = blocking.as_slice() else {
+            panic!("only the placed door blocks movement");
+        };
+        let DoorContact::Box(shot_target) = door.shot_contact(&adjusted) else {
+            panic!("the door is solid");
+        };
+        assert_eq!(*movement_box, hitbox);
+        assert_eq!(shot_target, hitbox);
+        for shot in &self.shots {
+            let figure = Hitbox {
+                centre: crate::point(shot.centre),
+                radius: crate::point(self.shot_radius),
+            };
+            assert_eq!(overlaps_door(figure, shot_target), shot.overlaps.is_set());
+            assert_eq!(
+                wrapped_radii_overlap(figure, *movement_box),
+                shot.overlaps.is_set()
+            );
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ImporterVector {
+    #[serde(rename = "cases")]
+    _cases: Vec<serde::de::IgnoredAny>,
+}
+
+impl FigureVector {
+    pub fn check(&self) {
+        match &self.case {
+            FigureCase::Steam(vent) => vent.check(),
+            FigureCase::Door(door) => door.check(),
+            FigureCase::Family(ImporterVector { .. }) => {
+                assert_eq!(self.entries, ["FigureContactFamilyImport"]);
+            }
+        }
+    }
+}
+
+#[derive(Deserialize)]
+pub struct MultipartVector {
+    pub id: String,
+    pub source: Source,
+    pub entries: Vec<String>,
+    #[serde(flatten)]
+    case: MultipartCase,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum MultipartCase {
+    Window(WindowVector),
+    Draw(PartDrawVector),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WindowVector {
+    origins: Vec<WindowCase>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WindowCase {
+    body: [i16; 2],
+    offset: [i16; 2],
+    offered_at: Option<[i16; 2]>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PartDrawVector {
+    origin: [u16; 2],
+    parts: Vec<PartRow>,
+    points: Vec<[u16; 3]>,
+    slot_start: Vec<u16>,
+    destinations: Vec<Vec<Destination>>,
+    next: Vec<u16>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PartRow {
+    offset: [i16; 2],
+    pieces: Vec<PieceRow>,
+    boxes: Vec<ContactBoxOffsets>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PieceRow {
+    x: i16,
+    y: i8,
+    picture: SpritePicture,
+    size: Option<render::sprite::SpriteSize>,
+}
+
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[serde(untagged)]
+enum Destination {
+    Slot(u16),
+    Beyond(String),
+}
+
+impl From<Placement> for Destination {
+    fn from(placement: Placement) -> Self {
+        match placement {
+            Placement::Slot(slot) => Self::Slot(slot.get()),
+            Placement::Beyond(setting) => Self::Beyond(format!("beyond:{}", setting.get())),
+        }
+    }
+}
+
+impl PartRow {
+    fn body_part(&self) -> BodyPart {
+        let [x, y] = self.offset;
+        BodyPart {
+            offset: Pair { x, y },
+            figure: SpriteFigure::new(
+                self.pieces.iter().map(PieceRow::piece).collect(),
+                self.boxes.clone(),
+            )
+            .unwrap(),
+        }
+    }
+}
+
+impl PieceRow {
+    fn piece(&self) -> SpritePiece {
+        let mut piece = sprite_piece(self.x, self.y, self.picture.get(), SpriteColourRow::FIRST);
+        piece.look.size = self.size.unwrap_or(render::sprite::SpriteSize::Small);
+        piece
+    }
+}
+
+const NO_SHAKE: BodyShake = BodyShake {
+    frames_left: BodyShakeFrames::NONE,
+    runs: 0,
+};
+
+fn picture_at(origin: [u16; 2]) -> HisPicture {
+    HisPicture {
+        body: Some(Drawn {
+            look: RidleyLook::Rest,
+            position: crate::point(origin),
+        }),
+        baby: None,
+        parts: None,
+        order: FightPictureStage::Getaway.order(),
+    }
+}
+
+impl MultipartVector {
+    pub fn check(&self) {
+        match &self.case {
+            MultipartCase::Window(window) => window.check(),
+            MultipartCase::Draw(draw) => draw.check(),
+        }
+    }
+}
+
+impl WindowVector {
+    fn check(&self) {
+        let mut art = empty_art();
+        for case in &self.origins {
+            let [x, y] = case.offset;
+            art.bodies[RidleyLook::Rest] = vec![BodyPart {
+                offset: Pair { x, y },
+                figure: SpriteFigure::EMPTY,
+            }];
+            let draws = picture_at(case.body.map(i16::cast_unsigned)).body_draw(
+                &art,
+                (crate::point([0, 0]), ACTOR_DEPTH),
+                NO_SHAKE,
+            );
+            let places: Vec<_> = draws
+                .requests
+                .iter()
+                .map(|request| [request.place.x, request.place.y])
+                .collect();
+            assert_eq!(places, case.offered_at.as_slice());
+        }
+    }
+}
+
+impl PartDrawVector {
+    fn check(&self) {
+        let mut art = empty_art();
+        art.bodies[RidleyLook::Rest] = self.parts.iter().map(PartRow::body_part).collect();
+        let picture = picture_at(self.origin);
+        let draw = picture.body_draw(&art, (crate::point([0, 0]), ACTOR_DEPTH), NO_SHAKE);
+        assert_eq!(draw.requests.len(), self.parts.len());
+        for (request, part) in draw.requests.iter().zip(&self.parts) {
+            assert_eq!(request.figure.contact_boxes(), part.boxes);
+        }
+        let order = SpriteFrameOrder::only(ACTOR_LAYER);
+        let budget = BudgetRules {
+            slots: TableSize::new(16).unwrap(),
+        };
+        assert_eq!(self.slot_start.len(), self.destinations.len());
+        assert_eq!(self.slot_start.len(), self.next.len());
+        for ((&from, expected), &next) in self
+            .slot_start
+            .iter()
+            .zip(&self.destinations)
+            .zip(&self.next)
+        {
+            let result = contribution(budget, &order, SlotsUsed(from), &draw.requests).unwrap();
+            assert_eq!(
+                result.writes.iter().map(drawn_point).collect::<Vec<_>>(),
+                self.points
+            );
+            let destinations: Vec<_> = result
+                .writes
+                .iter()
+                .map(|piece| Destination::from(piece.placement))
+                .collect();
+            assert_eq!(&destinations, expected);
+            assert_eq!(result.next, SlotsUsed(next));
+        }
+        drop(draw);
+        let figure = &mut art.bodies[RidleyLook::Rest][0].figure;
+        figure.replace_pieces(Vec::new()).unwrap();
+        let draw = picture.body_draw(&art, (crate::point([0, 0]), ACTOR_DEPTH), NO_SHAKE);
+        assert_eq!(draw.requests[0].figure.contact_boxes(), self.parts[0].boxes);
+        let rendered = frame(budget, &order, &draw.requests);
+        assert!(rendered.writes.iter().all(|piece| piece.request.0 != 0));
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FigureColourVector {
+    pub id: String,
+    pub source: Source,
+    pub entries: Vec<String>,
+    cases: Vec<ColourCase>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum ColourSubject {
+    Tail,
+    Wings,
+    Body,
+    Baby,
+    Door,
+}
+
+#[derive(Deserialize)]
+enum ColourCue {
+    Normal,
+    Hurt,
+    NoParts,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ColourCase {
+    subject: ColourSubject,
+    cue: ColourCue,
+    authored_row: SpriteColourRow,
+    placed_row: SpriteColourRow,
+}
+
+impl FigureColourVector {
+    pub fn check(&self) {
+        for case in &self.cases {
+            case.check();
+        }
+    }
+}
+
+impl ColourCase {
+    fn check(&self) {
+        let mut art = empty_art();
+        let mut picture = picture_at([40, 40]);
+        picture.order = FightPictureStage::BeforeOrdinaryAnimation.order();
+        let origin = picture.body.unwrap().position;
+        let colour = match self.cue {
+            ColourCue::Normal => Some(FightColours::Normal),
+            ColourCue::Hurt => Some(FightColours::Hurt),
+            ColourCue::NoParts => None,
+        };
+        picture.parts = colour.map(|colours| FightParts {
+            wing: None,
+            tail: None,
+            colours,
+        });
+        let painted =
+            SpriteFigure::new(vec![sprite_piece(0, 0, 1, self.authored_row)], Vec::new()).unwrap();
+        let room = RoomAsDrawn {
+            view: crate::point([0, 0]),
+            door: None,
+            shaking: 0,
+        };
+        let mut requests = Vec::new();
+        match self.subject {
+            ColourSubject::Tail => {
+                art.tips[0] = painted;
+                picture.parts.as_mut().unwrap().tail = Some(TailIntent {
+                    anchors: [origin; TAIL_SEGMENTS],
+                    tip: TailTipLook::new(0).unwrap(),
+                });
+                requests.extend(picture.early_draws(&art, room));
+            }
+            ColourSubject::Wings => {
+                art.wings.left[0] = painted;
+                picture.parts.as_mut().unwrap().wing = Some(WingIntent {
+                    facing: Side::Left,
+                    beat: WingBeat::new(0).unwrap(),
+                    anchor: origin,
+                });
+                requests.extend(picture.early_draws(&art, room));
+            }
+            ColourSubject::Body => {
+                art.bodies[RidleyLook::Rest] = vec![BodyPart {
+                    offset: Pair { x: 0, y: 0 },
+                    figure: painted,
+                }];
+                requests.extend(
+                    picture
+                        .body_draw(&art, (room.view, ACTOR_DEPTH), NO_SHAKE)
+                        .requests,
+                );
+            }
+            ColourSubject::Baby => {
+                art.babies[BabyLook::First] = painted;
+                picture.baby = Some(Drawn {
+                    look: BabyLook::First,
+                    position: origin,
+                });
+                requests.extend(picture.early_draws(&art, room));
+            }
+            ColourSubject::Door => {
+                art.door = painted;
+                requests.extend(picture.early_draws(
+                    &art,
+                    RoomAsDrawn {
+                        door: Some(origin),
+                        ..room
+                    },
+                ));
+            }
+        }
+        let order =
+            SpriteFrameOrder::new(vec![SpriteLayer::ActorsDuringTurns, ACTOR_LAYER]).unwrap();
+        let drawn = frame(BudgetRules::REFERENCE, &order, &requests);
+        let [piece] = drawn.writes.as_slice() else {
+            panic!("one painted piece");
+        };
+        assert_eq!(piece.look.colour_row, self.placed_row);
+    }
+}

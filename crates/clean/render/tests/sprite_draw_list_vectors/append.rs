@@ -1,0 +1,405 @@
+use render::budget::{
+    HiddenSlots, InvalidCursor, PastTheReach, Placing, Rules, SlotsUsed, finish_checked,
+};
+use render::piece::PieceOffset;
+use render::sprite::{
+    SpriteColourRow, SpriteContribution, SpriteContributionRefused, SpriteDrawRequest,
+    SpriteFigure, SpriteFrameOrder, SpriteLayer, SpriteLook, SpritePicture, SpritePiece,
+    SpritePriority, SpriteRequestOutcome, SpriteSize, contribution,
+};
+use serde::Deserialize;
+use types::{Flip, Pair};
+
+use super::{
+    FigureRows, FixtureCheck, OutcomeRow, RequestRow, WriteRow, check_writes, destination, figures,
+    fixtures, request, rules,
+};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct AppendVector {
+    id: String,
+    #[serde(rename = "source")]
+    _source: String,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
+    start: u16,
+    groups: Vec<GroupRow>,
+    hide: Vec<u16>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct GroupRow {
+    runs: Vec<(Placing, usize)>,
+    pieces: Option<Vec<InputPiece>>,
+    outcomes: Vec<OutcomeRow>,
+    writes: Vec<WriteRow>,
+    next: u16,
+    refusal: Option<String>,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+struct InputPiece(u16, u8, SpritePicture, u8);
+
+const PLAIN: InputPiece = InputPiece(0, 0, SpritePicture::FIRST, 0);
+
+impl InputPiece {
+    fn piece(self) -> SpritePiece {
+        let Self(column, row, picture, size) = self;
+        let x = if column >= 256 {
+            column.cast_signed().strict_sub(512)
+        } else {
+            column.cast_signed()
+        };
+        let size = match size {
+            0 => SpriteSize::Small,
+            1 => SpriteSize::Large,
+            _ => panic!("a piece's size bit is zero or one"),
+        };
+        SpritePiece {
+            offset: PieceOffset::new(x, row.cast_signed()).expect("a point on the plane"),
+            look: SpriteLook {
+                size,
+                picture,
+                colour_row: SpriteColourRow::FIRST,
+                priority: SpritePriority::BEHIND_ALL,
+                flip: Flip::None,
+            },
+        }
+    }
+}
+
+fn hidden_range(hidden: Option<HiddenSlots>) -> Vec<u16> {
+    let Some(slots) = hidden else {
+        return Vec::new();
+    };
+    vec![slots.first.get(), slots.last.get()]
+}
+
+fn outcomes(rows: &[OutcomeRow]) -> Vec<SpriteRequestOutcome> {
+    rows.iter().map(OutcomeRow::outcome).collect()
+}
+
+fn append_group(order: &SpriteFrameOrder, cursor: &mut SlotsUsed, group: &GroupRow, id: &str) {
+    let total = group.runs.iter().map(|(_, count)| count).sum();
+    let parts = group.pieces.as_deref().unwrap_or_default();
+    assert!(group.pieces.is_none() || parts.len() == total, "{id}");
+    let mut pieces = parts.iter().copied().chain(core::iter::repeat(PLAIN));
+    let figures: Vec<_> = group
+        .runs
+        .iter()
+        .map(|(_, count)| {
+            SpriteFigure::new(
+                pieces
+                    .by_ref()
+                    .take(*count)
+                    .map(InputPiece::piece)
+                    .collect(),
+                Vec::new(),
+            )
+            .unwrap()
+        })
+        .collect();
+    let requests: Vec<_> = group
+        .runs
+        .iter()
+        .zip(&figures)
+        .map(|((mode, _), figure)| {
+            SpriteDrawRequest::unclipped(
+                SpriteLayer::SceneObjects,
+                figure,
+                Pair { x: 0, y: 0 },
+                *mode,
+            )
+        })
+        .collect();
+    let result = contribution(Rules::REFERENCE, order, *cursor, &requests);
+    match group.refusal.as_deref() {
+        None => {
+            let accepted = result.unwrap();
+            assert_eq!(accepted.outcomes, outcomes(&group.outcomes), "{id}");
+            check_writes(
+                &group.writes,
+                &accepted.writes,
+                Rules::REFERENCE.slots,
+                |index| requests[index].placing,
+            );
+            *cursor = accepted.next;
+        }
+        Some("PastTheReach") => {
+            assert_eq!(
+                result.unwrap_err(),
+                SpriteContributionRefused::PastTheReach {
+                    outcomes: outcomes(&group.outcomes)
+                },
+                "{id}"
+            );
+            assert!(group.writes.is_empty(), "{id}");
+        }
+        Some(word) => panic!("{id}: unknown refusal {word}"),
+    }
+    assert_eq!(*cursor, SlotsUsed(group.next), "{id}");
+}
+
+#[test]
+fn every_append_plan_passes() {
+    let vectors = fixtures().append;
+    assert!(!vectors.is_empty());
+    let order = SpriteFrameOrder::only(SpriteLayer::SceneObjects);
+    for vector in &vectors {
+        let mut cursor = SlotsUsed::restore(Rules::REFERENCE, vector.start).unwrap();
+        for group in &vector.groups {
+            append_group(&order, &mut cursor, group, &vector.id);
+        }
+        assert_eq!(
+            hidden_range(finish_checked(Rules::REFERENCE, &mut cursor).unwrap()),
+            vector.hide,
+            "{}",
+            vector.id
+        );
+        assert_eq!(cursor, SlotsUsed::NONE, "{}", vector.id);
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+pub(super) enum ContributionVector {
+    Ordered(OrderedVector),
+    Cursor(CursorVector),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct OrderedVector {
+    id: String,
+    #[serde(rename = "source")]
+    _source: String,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
+    slots: u16,
+    start: Option<u16>,
+    order: SpriteFrameOrder,
+    figures: FigureRows,
+    requests: Vec<RequestRow>,
+    combined: Vec<CallRow>,
+    separate: Option<Vec<CallRow>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CallRow {
+    requests: Vec<usize>,
+    next: u16,
+    expected_outcomes: Vec<OutcomeRow>,
+    placement_runs: Vec<(usize, usize, u16, u16)>,
+    refusal: Option<String>,
+}
+
+impl OrderedVector {
+    fn check(&self) {
+        let figures = figures(&self.figures);
+        let offerings: Vec<_> = self
+            .requests
+            .iter()
+            .map(|row| request(row, &figures))
+            .collect();
+        self.check_calls(&offerings, &self.combined);
+        if let Some(separate) = &self.separate {
+            self.check_calls(&offerings, separate);
+        }
+    }
+
+    fn check_calls(&self, offerings: &[SpriteDrawRequest<'_>], calls: &[CallRow]) {
+        let rules = rules(Some(self.slots));
+        let mut cursor = SlotsUsed::restore(rules, self.start.unwrap_or(0)).unwrap();
+        for call in calls {
+            let requests: Vec<_> = call
+                .requests
+                .iter()
+                .map(|&index| offerings[index])
+                .collect();
+            let result = contribution(rules, &self.order, cursor, &requests);
+            cursor = call.check_result(result, cursor, &self.id);
+            assert_eq!(cursor, SlotsUsed(call.next), "{}", self.id);
+        }
+    }
+}
+
+impl CallRow {
+    fn check_result(
+        &self,
+        result: Result<SpriteContribution, SpriteContributionRefused>,
+        previous: SlotsUsed,
+        id: &str,
+    ) -> SlotsUsed {
+        let Some(word) = self.refusal.as_deref() else {
+            return self.check_accepted(&result.unwrap(), id);
+        };
+        assert_eq!(word, "PastTheReach", "{id}");
+        assert_eq!(
+            result.unwrap_err(),
+            SpriteContributionRefused::PastTheReach {
+                outcomes: outcomes(&self.expected_outcomes)
+            },
+            "{id}"
+        );
+        assert!(self.placement_runs.is_empty(), "{id}");
+        previous
+    }
+
+    fn check_accepted(&self, accepted: &SpriteContribution, id: &str) -> SlotsUsed {
+        assert_eq!(accepted.outcomes, outcomes(&self.expected_outcomes), "{id}");
+        let actual: Vec<_> = accepted
+            .writes
+            .iter()
+            .map(|write| (write.request.0, write.piece.0, destination(write)))
+            .collect();
+        let expected: Vec<_> = self
+            .placement_runs
+            .iter()
+            .copied()
+            .flat_map(expand_placements)
+            .collect();
+        assert_eq!(actual, expected, "{id}");
+        accepted.next
+    }
+}
+
+type ExpectedPlacement = (usize, usize, (Option<u16>, Option<u16>));
+
+fn expand_placements(
+    (request, piece, slot, count): (usize, usize, u16, u16),
+) -> impl Iterator<Item = ExpectedPlacement> {
+    (0..count).map(move |ahead| {
+        (
+            request,
+            piece.strict_add(usize::from(ahead)),
+            (Some(slot.strict_add(ahead)), None),
+        )
+    })
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct CursorVector {
+    id: String,
+    #[serde(rename = "source")]
+    _source: String,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
+    cursor: Vec<CursorRow>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CursorRow {
+    slots: u16,
+    start: u16,
+    restore: FixtureCheck,
+    finish: FinishRow,
+    accepts_empty: FixtureCheck,
+    lone_refusal: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FinishRow {
+    next: u16,
+    hidden: Option<Vec<u16>>,
+    refusal: Option<String>,
+}
+
+impl CursorRow {
+    fn check(&self, id: &str) {
+        let rules = rules(Some(self.slots));
+        let start = SlotsUsed(self.start);
+        let mut next = start;
+        let restored = SlotsUsed::restore(rules, self.start);
+        assert_eq!(
+            restored,
+            if bool::from(self.restore) {
+                Ok(start)
+            } else {
+                Err(InvalidCursor)
+            },
+            "{id}"
+        );
+        let finished = finish_checked(rules, &mut next);
+        match self.finish.refusal.as_deref() {
+            None => assert_eq!(
+                Some(hidden_range(finished.unwrap())),
+                self.finish.hidden,
+                "{id}"
+            ),
+            Some("InvalidCursor") => assert_eq!(finished, Err(InvalidCursor), "{id}"),
+            Some(word) => panic!("{id}: unknown refusal {word}"),
+        }
+        assert_eq!(next, SlotsUsed(self.finish.next), "{id}");
+        self.check_append(rules, start, id);
+    }
+
+    fn check_append(&self, rules: Rules, start: SlotsUsed, id: &str) {
+        let layer = SpriteLayer::SceneObjects;
+        let order = SpriteFrameOrder::only(layer);
+        let empty = contribution(rules, &order, start, &[]);
+        if bool::from(self.accepts_empty) {
+            let empty = empty.unwrap();
+            assert!(empty.writes.is_empty() && empty.outcomes.is_empty(), "{id}");
+            assert_eq!(empty.next, start, "{id}");
+        } else {
+            assert_eq!(
+                empty.unwrap_err(),
+                SpriteContributionRefused::InvalidCursor(InvalidCursor),
+                "{id}"
+            );
+        }
+        let figure = SpriteFigure::new(vec![PLAIN.piece()], Vec::new()).unwrap();
+        let request =
+            SpriteDrawRequest::unclipped(layer, &figure, Pair { x: 0, y: 0 }, Placing::Lone);
+        let lone = contribution(rules, &order, start, &[request]);
+        match self.lone_refusal.as_deref() {
+            None => assert!(lone.is_ok(), "{id}: {lone:?}"),
+            Some("InvalidCursor") => assert_eq!(
+                lone.unwrap_err(),
+                SpriteContributionRefused::InvalidCursor(InvalidCursor),
+                "{id}"
+            ),
+            Some("PastTheReach") => {
+                assert_eq!(
+                    lone.unwrap_err(),
+                    SpriteContributionRefused::PastTheReach {
+                        outcomes: vec![super::counts(0, 0, 0, 1)]
+                    },
+                    "{id}"
+                );
+                assert_eq!(
+                    PastTheReach,
+                    render::budget::draw(rules, &mut { start }, render::budget::Draw::Lone)
+                        .unwrap_err()
+                );
+            }
+            Some(word) => panic!("{id}: unknown refusal {word}"),
+        }
+    }
+}
+
+impl CursorVector {
+    fn check(&self) {
+        for row in &self.cursor {
+            row.check(&self.id);
+        }
+    }
+}
+
+#[test]
+fn every_contribution_vector_passes() {
+    let vectors = fixtures().contribution;
+    assert!(!vectors.is_empty());
+    for vector in &vectors {
+        match vector {
+            ContributionVector::Ordered(ordered) => ordered.check(),
+            ContributionVector::Cursor(vector) => vector.check(),
+        }
+    }
+}

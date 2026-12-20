@@ -1,4 +1,29 @@
-use types::{Hitbox, Pair, Px, Radius};
+use core::num::Wrapping;
+
+use collision::ContactEdges;
+use types::{ContactBoxOffsets, Hitbox, Pair, Px, Radius};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct FigureTouchReaction(pub u16);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct FigureShotReaction(pub u16);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct FigureContactReactions {
+    pub touch: FigureTouchReaction,
+    pub shot: FigureShotReaction,
+}
+
+pub(crate) fn placed_edges(offsets: ContactBoxOffsets, origin: Pair<Px>) -> ContactEdges {
+    let at = |position: Px, offset| Wrapping(position.0.wrapping_add_signed(offset));
+    ContactEdges {
+        left: at(origin.x, offsets.left()),
+        top: at(origin.y, offsets.top()),
+        right: at(origin.x, offsets.right()),
+        bottom: at(origin.y, offsets.bottom()),
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Her {

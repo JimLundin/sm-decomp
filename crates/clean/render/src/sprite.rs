@@ -7,11 +7,12 @@ mod request;
 
 pub use figure::{SpriteFigure, SpritePiece};
 pub use frame::{
-    SpriteContribution, SpriteContributionRefused, SpriteFrame, SpritePlacedPiece,
-    SpriteRequestIndex, SpriteUnshown, contribution, frame,
+    SpriteContribution, SpriteContributionRefused, SpriteFrame, SpritePieceIndex,
+    SpritePlacedPiece, SpriteRequestIndex, SpriteRequestOutcome, contribution, frame,
 };
 pub use look::{
-    SpriteColourRow, SpriteColours, SpriteLook, SpritePicture, SpritePriority, SpriteSize,
+    SpriteArtBase, SpriteColourRow, SpriteColours, SpriteLook, SpritePicture, SpritePriority,
+    SpriteSize,
 };
 pub use order::{SpriteActorDepth, SpriteFrameOrder, SpriteLayer, SpriteRank};
 pub use plane::SpriteDecodedPlace;

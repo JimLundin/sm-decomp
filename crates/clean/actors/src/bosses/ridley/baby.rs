@@ -10,7 +10,7 @@ const HOLD_DOWN: Px = Wrapping(22);
 const FIDGET_RUNS: u8 = 10;
 const ODD_BIT: u16 = 1;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, serde::Serialize)]
 pub enum BabyLook {
     First,
     Second,

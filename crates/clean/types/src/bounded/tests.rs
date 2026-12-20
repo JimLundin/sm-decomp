@@ -251,3 +251,14 @@ fn a_derived_word_stays_within_both_ends() {
     assert_eq!(Count::clamped(4096), Count::HIGHEST);
     assert_eq!(Count::clamped(u16::MAX), Count::HIGHEST);
 }
+
+#[test]
+fn joining_admitted_rows_combines_their_bits() {
+    for left in 0..=7 {
+        let first = Bounded::<u8, 0, 7>::new(left).unwrap();
+        for right in 0..=7 {
+            let second = Bounded::<u8, 0, 7>::new(right).unwrap();
+            assert_eq!(first.joined(second).get(), left | right);
+        }
+    }
+}

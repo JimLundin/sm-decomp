@@ -1,9 +1,11 @@
 use core::num;
 use core::num::Wrapping;
 
-use types::Px;
+use enum_map::{EnumMap, enum_map};
+use types::{Px, Radius};
 
 use crate::bosses::ridley::wait::WakeWait;
+use crate::door::kind::{DoorKind, REFERENCE_DOOR_RADIUS};
 use crate::door::phase::Wait;
 use crate::population::stage::Shake;
 use crate::shaft::pad::wait::PadWait;
@@ -42,6 +44,7 @@ const STEAM_REST: num::NonZeroU8 =
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Rules {
     pub reach: u16,
+    pub door_radii: EnumMap<DoorKind, Radius>,
     pub poll: Wait,
     pub hold: Wait,
     pub strong_below: u16,
@@ -61,6 +64,7 @@ impl Default for Rules {
     fn default() -> Self {
         Self {
             reach: REACH,
+            door_radii: enum_map! { _ => REFERENCE_DOOR_RADIUS },
             poll: POLL,
             hold: HOLD,
             strong_below: STRONG_BELOW,

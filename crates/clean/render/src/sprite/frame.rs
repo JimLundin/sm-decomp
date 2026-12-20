@@ -1,54 +1,91 @@
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
 use super::look::SpriteLook;
 use super::order::SpriteFrameOrder;
-use super::plane::{PlaneSpot, SpriteDecodedPlace, spot};
+use super::plane::{SpriteDecodedPlace, spot};
 use super::request::SpriteDrawRequest;
 use crate::budget::{
-    self, Draw, HiddenSlots, Pieces, Placement, Placing, Rules, SlotsUsed, begin_frame,
-    finish_frame,
+    self, Draw, HiddenSlots, InvalidCursor, PastTheReach, Pieces, Placement, Placing, Rules,
+    SlotIndex, SlotsUsed,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct SpriteRequestIndex(pub usize);
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct SpritePieceIndex(pub usize);
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SpritePlacedPiece {
     pub request: SpriteRequestIndex,
+    pub piece: SpritePieceIndex,
     pub placement: Placement,
-    pub column: u16,
-    pub row: u8,
     pub decoded: SpriteDecodedPlace,
     pub mode: Placing,
     pub look: SpriteLook,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SpriteUnshown {
-    pub request: SpriteRequestIndex,
-    pub count: Pieces,
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SpriteRequestOutcome {
+    MissingLayer,
+    OutsideWindow,
+    Admitted {
+        clipped: Pieces,
+        written: Pieces,
+        capped: Pieces,
+        refused: Pieces,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SpriteFrame {
-    pub pieces: Vec<SpritePlacedPiece>,
-    pub missing_layers: Vec<SpriteRequestIndex>,
-    pub dropped: Vec<SpriteRequestIndex>,
-    pub unshown: Vec<SpriteUnshown>,
-    pub refused: Vec<SpriteRequestIndex>,
+    pub writes: Vec<SpritePlacedPiece>,
+    pub outcomes: Vec<SpriteRequestOutcome>,
     pub hidden: Option<HiddenSlots>,
+}
+
+impl SpriteFrame {
+    #[must_use]
+    pub fn refusal(&self) -> Option<PastTheReach> {
+        refusal(&self.outcomes)
+    }
+
+    pub fn ordinary_points(&self) -> impl Iterator<Item = &SpritePlacedPiece> {
+        let hidden = self.hidden;
+        last_ordinary_writes(&self.writes)
+            .into_iter()
+            .filter(move |(slot, write)| {
+                matches!(write.decoded, SpriteDecodedPlace::Point(_))
+                    && !matches!(hidden, Some(hidden) if hidden.contains(*slot))
+            })
+            .map(|(_, write)| write)
+    }
+}
+
+fn last_ordinary_writes(writes: &[SpritePlacedPiece]) -> BTreeMap<SlotIndex, &SpritePlacedPiece> {
+    let mut slots = BTreeMap::new();
+    for write in writes {
+        if let Placement::Slot(slot) = write.placement {
+            slots.insert(slot, write);
+        }
+    }
+    slots
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SpriteContribution {
-    pub pieces: Vec<SpritePlacedPiece>,
-    pub missing_layers: Vec<SpriteRequestIndex>,
-    pub dropped: Vec<SpriteRequestIndex>,
-    pub unshown: Vec<SpriteUnshown>,
+    pub writes: Vec<SpritePlacedPiece>,
+    pub outcomes: Vec<SpriteRequestOutcome>,
     pub next: SlotsUsed,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SpriteContributionRefused {
-    pub refused: Vec<SpriteRequestIndex>,
+pub enum SpriteContributionRefused {
+    InvalidCursor(InvalidCursor),
+    PastTheReach { outcomes: Vec<SpriteRequestOutcome> },
 }
 
 #[must_use]
@@ -57,9 +94,19 @@ pub fn frame(
     order: &SpriteFrameOrder,
     requests: &[SpriteDrawRequest<'_>],
 ) -> SpriteFrame {
-    let mut drawing = Drawing::begin(rules);
-    drawing.draw_listed(order, requests);
-    drawing.finish()
+    let mut used = SlotsUsed::NONE;
+    budget::begin_frame(&mut used);
+    let SpriteContribution {
+        writes,
+        outcomes,
+        mut next,
+    } = plan(rules, order, used, requests);
+    let hidden = budget::finish_frame(rules, &mut next);
+    SpriteFrame {
+        writes,
+        outcomes,
+        hidden,
+    }
 }
 
 pub fn contribution(
@@ -68,160 +115,145 @@ pub fn contribution(
     from: SlotsUsed,
     requests: &[SpriteDrawRequest<'_>],
 ) -> Result<SpriteContribution, SpriteContributionRefused> {
-    let mut drawing = Drawing::from_slots(rules, from);
-    drawing.draw_listed(order, requests);
-    let drawn = drawing.frame;
-    if !drawn.refused.is_empty() {
-        return Err(SpriteContributionRefused {
-            refused: drawn.refused,
-        });
+    let used =
+        SlotsUsed::restore(rules, from.0).map_err(SpriteContributionRefused::InvalidCursor)?;
+    let planned = plan(rules, order, used, requests);
+    if refusal(&planned.outcomes).is_some() {
+        Err(SpriteContributionRefused::PastTheReach {
+            outcomes: planned.outcomes,
+        })
+    } else {
+        Ok(planned)
     }
-    Ok(SpriteContribution {
-        pieces: drawn.pieces,
-        missing_layers: drawn.missing_layers,
-        dropped: drawn.dropped,
-        unshown: drawn.unshown,
-        next: drawing.used,
-    })
 }
 
-fn window_keeps(request: &SpriteDrawRequest<'_>) -> bool {
-    let Some(window) = request.window else {
-        return true;
-    };
-    window.keeps(request.place)
+fn refusal(outcomes: &[SpriteRequestOutcome]) -> Option<PastTheReach> {
+    let refused = outcomes.iter().any(|outcome| {
+        matches!(outcome, SpriteRequestOutcome::Admitted { refused, .. } if *refused != Pieces(0))
+    });
+    if refused { Some(PastTheReach) } else { None }
 }
 
-fn in_frame_order<'list, 'figure>(
+fn plan(
+    rules: Rules,
     order: &SpriteFrameOrder,
-    requests: &'list [SpriteDrawRequest<'figure>],
-    missing_layers: &mut Vec<SpriteRequestIndex>,
-) -> Vec<(SpriteRequestIndex, &'list SpriteDrawRequest<'figure>)> {
-    let mut listed = Vec::new();
-    for (index, request) in requests.iter().enumerate() {
-        match order.place_of(request.layer) {
-            Some(layer_place) => listed.push((layer_place, SpriteRequestIndex(index), request)),
-            None => missing_layers.push(SpriteRequestIndex(index)),
-        }
+    used: SlotsUsed,
+    requests: &[SpriteDrawRequest<'_>],
+) -> SpriteContribution {
+    let mut outcomes = vec![SpriteRequestOutcome::MissingLayer; requests.len()];
+    let mut listed: Vec<_> = requests
+        .iter()
+        .zip(&mut outcomes)
+        .enumerate()
+        .filter_map(|(index, (request, outcome))| {
+            order
+                .place_of(request.layer)
+                .map(|layer| (layer, index, request, outcome))
+        })
+        .collect();
+    listed.sort_unstable_by_key(|(layer, index, request, _)| (*layer, request.rank, *index));
+
+    let mut drawing = Drawing {
+        rules,
+        used,
+        writes: Vec::new(),
+    };
+    for (_, index, request, outcome) in listed {
+        *outcome = drawing.request(SpriteRequestIndex(index), request);
     }
-    listed.sort_by_key(|&(layer_place, _, request)| (layer_place, request.rank));
-    listed
-        .into_iter()
-        .map(|(_, index, request)| (index, request))
-        .collect()
+    SpriteContribution {
+        writes: drawing.writes,
+        outcomes,
+        next: drawing.used,
+    }
 }
 
 struct KeptPiece {
-    spot: PlaneSpot,
+    index: SpritePieceIndex,
+    decoded: SpriteDecodedPlace,
     look: SpriteLook,
 }
 
-fn kept_pieces(request: &SpriteDrawRequest<'_>) -> Vec<KeptPiece> {
-    request
-        .figure
-        .pieces()
-        .iter()
-        .filter_map(|piece| {
-            spot(request.clip, request.place, piece).map(|spot| KeptPiece {
-                spot,
-                look: piece.look().resolved(request.art_base, request.colours),
-            })
-        })
-        .collect()
-}
-
-fn pieces_of(kept: &[KeptPiece]) -> Pieces {
-    Pieces(u16::try_from(kept.len()).unwrap_or(u16::MAX))
+fn kept_pieces(request: &SpriteDrawRequest<'_>) -> (Vec<KeptPiece>, Pieces, Pieces) {
+    let mut kept = Vec::new();
+    let mut count = 0_u16;
+    let mut clipped = 0_u16;
+    for (index, piece) in request.figure.pieces().iter().enumerate() {
+        let Some(decoded) = spot(request.clip, request.place, piece) else {
+            clipped = clipped.strict_add(1);
+            continue;
+        };
+        count = count.strict_add(1);
+        kept.push(KeptPiece {
+            index: SpritePieceIndex(index),
+            decoded,
+            look: piece.look.resolved(request.art_base, request.colours),
+        });
+    }
+    (kept, Pieces(count), Pieces(clipped))
 }
 
 struct Drawing {
     rules: Rules,
     used: SlotsUsed,
-    frame: SpriteFrame,
+    writes: Vec<SpritePlacedPiece>,
 }
 
 impl Drawing {
-    const fn begin(rules: Rules) -> Self {
-        let mut used = SlotsUsed::NONE;
-        begin_frame(&mut used);
-        Self::from_slots(rules, used)
-    }
-
-    fn draw_listed(&mut self, order: &SpriteFrameOrder, requests: &[SpriteDrawRequest<'_>]) {
-        let listed = in_frame_order(order, requests, &mut self.frame.missing_layers);
-        for (request, drawn) in listed {
-            self.draw_one(request, drawn);
+    fn request(
+        &mut self,
+        index: SpriteRequestIndex,
+        request: &SpriteDrawRequest<'_>,
+    ) -> SpriteRequestOutcome {
+        if matches!(request.window, Some(window) if !window.keeps(request.place)) {
+            return SpriteRequestOutcome::OutsideWindow;
         }
-        self.frame.dropped.sort_unstable();
-    }
-
-    fn draw_one(&mut self, request: SpriteRequestIndex, drawn: &SpriteDrawRequest<'_>) {
-        if window_keeps(drawn) {
-            self.request(request, drawn);
-        } else {
-            self.frame.dropped.push(request);
-        }
-    }
-
-    const fn from_slots(rules: Rules, used: SlotsUsed) -> Self {
-        Self {
-            rules,
-            used,
-            frame: SpriteFrame {
-                pieces: Vec::new(),
-                missing_layers: Vec::new(),
-                dropped: Vec::new(),
-                unshown: Vec::new(),
-                refused: Vec::new(),
-                hidden: None,
-            },
-        }
-    }
-
-    fn request(&mut self, request: SpriteRequestIndex, drawn: &SpriteDrawRequest<'_>) {
-        let kept = kept_pieces(drawn);
-        match drawn.placing {
-            Placing::Wrapping => self.draw(request, Draw::Wrapping(pieces_of(&kept)), &kept),
-            Placing::Capped => self.draw(request, Draw::Capped(pieces_of(&kept)), &kept),
-            Placing::Lone => self.draw_each_alone(request, &kept),
-        }
-    }
-
-    fn draw_each_alone(&mut self, request: SpriteRequestIndex, kept: &[KeptPiece]) {
-        for piece in kept {
-            self.draw(request, Draw::Lone, core::slice::from_ref(piece));
-        }
-    }
-
-    fn draw(&mut self, request: SpriteRequestIndex, draw: Draw, kept: &[KeptPiece]) {
-        let Ok(drawn) = budget::draw(self.rules, &mut self.used, draw) else {
-            self.frame.refused.push(request);
-            return;
+        let (kept, count, clipped) = kept_pieces(request);
+        let (capped, refused) = match request.placing {
+            Placing::Wrapping => self.draw(index, Draw::Wrapping(count), &kept),
+            Placing::Capped => self.draw(index, Draw::Capped(count), &kept),
+            Placing::Lone => (Pieces(0), self.draw_alone(index, &kept)),
         };
-        let placed = drawn
-            .placements
-            .into_iter()
-            .zip(kept)
-            .map(|(placement, piece)| SpritePlacedPiece {
-                request,
-                placement,
-                column: piece.spot.column,
-                row: piece.spot.row,
-                decoded: piece.spot.decoded,
-                mode: draw.placing(),
-                look: piece.look,
-            });
-        self.frame.pieces.extend(placed);
-        if drawn.unshown != Pieces(0) {
-            self.frame.unshown.push(SpriteUnshown {
-                request,
-                count: drawn.unshown,
-            });
+        SpriteRequestOutcome::Admitted {
+            clipped,
+            written: Pieces(count.0.strict_sub(capped.0).strict_sub(refused.0)),
+            capped,
+            refused,
         }
     }
 
-    fn finish(mut self) -> SpriteFrame {
-        self.frame.hidden = finish_frame(self.rules, &mut self.used);
-        self.frame
+    fn draw_alone(&mut self, index: SpriteRequestIndex, kept: &[KeptPiece]) -> Pieces {
+        let mut refused = 0;
+        for piece in kept {
+            let (_, count) = self.draw(index, Draw::Lone, core::slice::from_ref(piece));
+            refused = count.0.strict_add(refused);
+        }
+        Pieces(refused)
+    }
+
+    fn draw(
+        &mut self,
+        request: SpriteRequestIndex,
+        draw: Draw,
+        kept: &[KeptPiece],
+    ) -> (Pieces, Pieces) {
+        let Ok(drawn) = budget::draw(self.rules, &mut self.used, draw) else {
+            return (Pieces(0), draw.pieces());
+        };
+        self.writes.extend(
+            drawn
+                .placements
+                .into_iter()
+                .zip(kept)
+                .map(|(placement, piece)| SpritePlacedPiece {
+                    request,
+                    piece: piece.index,
+                    placement,
+                    decoded: piece.decoded,
+                    mode: draw.placing(),
+                    look: piece.look,
+                }),
+        );
+        (drawn.unshown, Pieces(0))
     }
 }
