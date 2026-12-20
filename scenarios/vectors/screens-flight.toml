@@ -37,10 +37,11 @@
 #   or "none" while it plays, not checked when absent; music, the requests this frame in order,
 #   each with change, delay in services and admission. An absent music field expects no requests.
 #   music_sample, the actual readiness read as a full reply or "none".
-#   drawn, the sprites drawn this frame, front first, each { kind, x, y, look, pieces }: look
-#   for the vortex only; pieces (optional, not checked when absent), each [x, y] shown or
-#   "hidden"; [] when none is drawn. budget, the draws handed to the sprite budget in order,
-#   each { placing, count }. random_draws, the draws of the game's random number this frame.
+#   drawn, the admitted figures front first, each { kind, x, y, look, pieces }: look
+#   for the vortex only; pieces projects the ordered writes, each decoded [x, y] point or
+#   "hidden" for a parked write. surviving_points checks the shared ordinary placement
+#   view as [slot, request ordinal, piece ordinal]. budget checks the capped piece counts
+#   for the admitted requests with nonempty figures. random_draws counts random draws.
 #   Other absent fields are not checked.
 # - Content is invented: no place, angle, zoom, speed, drift, letter or hold of a scene is the
 #   game's. The recorded cases (named by row and cut elsewhere) keep the State as recorded and
@@ -380,7 +381,7 @@ entries = ["PiecesArePlaced", "SpritesDrawFrontToBack"]
 before = { stage = "Done", angle = "00", zoom = 0, plane = [[0, "0000"], [0, "0000"]], sprites = { Station = [10, "0000", 100, "0000", 0, false], SmallAsteroids = [40, "0000", 95, "0000", 0, false], DistantStars = [60, "0000", 50, "0000", 0, false] }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0 }
 inputs = { scene = { looks = { Station = [[0, 123], [0, 124], [-20, 0], [255, 0]], SmallAsteroids = [[0, -127], [0, -128]] } } }
 after = { stage = "Done", angle = "00", zoom = 0, plane = [[0, "0000"], [0, "0000"]], sprites = { Station = [10, "0000", 100, "0000", 0, false], SmallAsteroids = [40, "0000", 95, "0000", 0, false], DistantStars = [60, "0000", 50, "0000", 0, false] }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0 }
-output = { drawn = [{ kind = "Station", x = 10, y = 100, pieces = [[10, 223], "hidden", [502, 100], [265, 100]] }, { kind = "SmallAsteroids", x = 40, y = 95, pieces = [[40, -32], "hidden"] }, { kind = "DistantStars", x = 60, y = 50, pieces = [] }], budget = [{ placing = "Capped", count = 4 }, { placing = "Capped", count = 2 }] }
+output = { drawn = [{ kind = "Station", x = 10, y = 100, pieces = [[10, 223], "hidden", [502, 100], [265, 100]] }, { kind = "SmallAsteroids", x = 40, y = 95, pieces = [[40, -32], "hidden"] }, { kind = "DistantStars", x = 60, y = 50, pieces = [] }], surviving_points = [[0, 0, 0], [2, 0, 2], [3, 0, 3], [4, 1, 0]], budget = [{ placing = "Capped", count = 4 }, { placing = "Capped", count = 2 }] }
 
 [[vector]]
 id = "C-pieces-edges"
@@ -399,3 +400,14 @@ before = { stage = "Done", angle = "00", zoom = 0, plane = [[0, "0000"], [0, "00
 inputs = { scene = { looks = { LargeAsteroids = [[0, 127], [0, 126]], Station = [[0, 98], [0, 97], [0, 127], [0, -127], [0, -128]], SmallAsteroids = [[0, -33], [0, -32], [0, 127]] } } }
 after = { stage = "Done", angle = "00", zoom = 0, plane = [[0, "0000"], [0, "0000"]], sprites = { LargeAsteroids = [16, "0000", 353, "0000", 0, false], Station = [0, "0000", 382, "0000", 0, false], SmallAsteroids = [16, "0000", 256, "0000", 0, false] }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0 }
 output = { drawn = [{ kind = "LargeAsteroids", x = 16, y = 353, pieces = [[16, -32], "hidden"] }, { kind = "Station", x = 0, y = 382, pieces = [[0, -32], "hidden", [0, -3], "hidden", "hidden"] }, { kind = "SmallAsteroids", x = 16, y = 256, pieces = [[16, 223], "hidden", "hidden"] }], budget = [{ placing = "Capped", count = 2 }, { placing = "Capped", count = 5 }, { placing = "Capped", count = 3 }] }
+
+# Request ordinals are local to the list of figures offered before the origin test.
+# A 16-slot table makes a capped-out reference observable without repeating full-size art.
+[[vector]]
+id = "C-flight-admitted-figures"
+source = "constructed"
+entries = ["SpritesDrawFrontToBack", "OutOfRangeSpritesAreLeftOut"]
+before = { stage = "Done", angle = "00", zoom = 0, plane = [[0, "0000"], [0, "0000"]], sprites = { RushingStars = [0, "0000", 20, "0000", 0], LargeAsteroids = [15, "0000", 383, "0000", 0, false], Station = [25, "0000", 25, "0000", 0, false] }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0 }
+inputs = { sprite_slots = 16, scene = { looks = { RushingStars = [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0], [6, 0], [7, 0], [8, 0], [9, 0], [10, 0], [11, 0], [12, 0], [13, 0], [14, 0], [15, 0]], LargeAsteroids = [[0, 0]], Station = [[0, 0]] } } }
+after = { stage = "Done", angle = "00", zoom = 0, plane = [[0, "0000"], [0, "0000"]], sprites = { RushingStars = [0, "0000", 20, "0000", 0], LargeAsteroids = [15, "0000", 383, "0000", 0, false], Station = [25, "0000", 25, "0000", 0, false] }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0 }
+output = { admitted = [{ kind = "RushingStars", request = 0 }, { kind = "Station", request = 2 }], written = [16, 0, 0], capped = [0, 0, 1], window_dropped = [1] }

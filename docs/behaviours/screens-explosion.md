@@ -1,6 +1,7 @@
 # The station explosion
 
-Mechanisms: render::colour_effects, render::light, render::plane, types::program, render::budget
+Mechanisms: render::colour_effects, render::light, render::plane, types::program, render::budget,
+  render::sprite
 
 Mechanism spec: its music requests are rows of the
 [music request](audio-music-request.md#the-senders-rows): `sound::MusicRequest`, and its reply
@@ -34,8 +35,10 @@ T1 supplies completed scene frames. How many frames a cut takes, the setup's two
 included, is T1's. The music request receives its requests. Each cut is given its reply, whether
 a request still waits (`sound::MusicReply`'s `waiting`), as a value with the cut. E2 installs the
 art. E4 draws the plane using the scene's [shared transform](plane.md#planetransforms),
-and E1 encodes the scene's ordered draws. The sprite
-budget places them, and the integrator loads the space palette on the scene's
+and E1 encodes the scene's sprite frame. The picture owner supplies
+`render::budget::Rules` as scene configuration independently of the
+cut's finished count. The draw list plans slots when the cut publishes.
+The integrator loads the space palette on the scene's
 `ReplaceSpacePalette` edge. world-palette-effects stops the running colour effects and
 runs the navigation light when the scene asks. The scene names the light by world-palette-effects'
 own `ColourEffectRef`, so its start request carries that effect.
@@ -56,10 +59,10 @@ Draw list: the scene's draws are rows of [the sprite draw list](sprite-draw-list
 | Pose | `PlanePose`, the [shared pose](plane.md#values) | StationBrightens, StationBreaks, ShipDeparts, E4 |
 | Plane drawing | `Station` or `Gunship` and the imported pivot in whole pixels | StationBreaks, E2, E4 |
 | Picture age | Count of scene frames since pictures were placed, including the placement frame | SpaceDrifts, StationBursts, SceneDrawOrder |
-| Picture | The cut's published picture: its draws, or none when the cut publishes no picture and the sprite table keeps what it holds | output (E1 and the sprite budget), SceneDrawOrder |
-| Draws | `SceneDraws`, ordered list of shown drawings, first in front, each with its drawing reference, its origin in whole screen pixels, its colours reference, and its pieces in order, each at a column and row in whole pixels or hidden. They are the picture the State describes, readable from the State on any cut. The cut's output carries them when Picture is its draws | output (E1 and the sprite budget), Picture |
+| Picture | `scenes::explosion::ExplosionReport::picture` is an `Option<PublishedPicture>`. A `scenes::explosion::PublishedPicture` is a struct with the `render::sprite::SpriteFrame` and resulting `render::plane::PlaneTransform`. | output, SceneDrawOrder |
+| Draws | Owned `scenes::explosion::SceneDrawDescription` values in the `ExplosionReport`, front first. Each contains its `DrawSubject` (a `BurstId` for a burst), selected `DrawingReference`, whole-pixel `Pair<i16>` origin and `PictureColours` reference including its typed colour row. | output, SceneDrawOrder |
 | Asteroid x | `Fixed`, signed 16.16 pixels before wrapping into the field | SpaceDrifts, E1 |
-| Burst state | Each live burst's group and occurrence, signed sample age in frames, `Pair<Fixed>` position, and current sample in presentation order | StationBursts, E1 |
+| Burst state | Each live burst's unique `BurstId` (group and occurrence), `types::program::Cursor` in its track and `Pair<Fixed>` position | StationBursts, RestoredBurstCursor, SceneDrawOrder |
 | Hold | Whole frames left, 1 through 65,535 while Holding | SpaceHolds |
 | Music busy | `sound::MusicReply`'s `waiting`, given with each cut: whether a request still waits in the music request's queue after the music service on a completed WaitingForMusic frame | StationAwaitsMusic |
 
@@ -69,8 +72,8 @@ and emit no new F4 event [C-lag]. Audio and transfers can progress separately. A
 restorable departure snapshot has already passed the last burst group's start. After
 placement advance the sky and live bursts on every finished scene frame through
 the handoff cut.
-A cut that publishes a picture also publishes a `PlaneTransform` from its resulting pose
-(`SceneDrawOrder`). The imported pivot stays with the scene's drawing content.
+The scene returns its descriptions once on each admitted cut. A picture publication
+also carries the `PlaneTransform` from the resulting pose (`SceneDrawOrder`). The imported pivot stays with the scene's drawing content.
 Page installs, effect starts, audio requests and the flow handoff are edges.
 
 ## Imported content
@@ -243,13 +246,17 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
   before its first show with the initial picture delay. A delay of one starts the first
   show on the launch cut. Longer delays keep the burst hidden while it drifts
   [R-first-group, R-first-picture, R-drift].
-- Within each group the bursts appear in the stated launch order, with earlier
-  entries in front when they overlap. The middle group draws in front of the last group.
-  The final burst draws in front of the survivors at breakup. Remove a burst before drawing
-  when its program ends [R-middle-next, R-last-group, R-flash, R-burst-end].
+- Put the groups in the order `Final`, `First`, `Middle`, `Last`, front
+  first. Within each group order them by increasing occurrence. This order
+  applies to held and advancing cuts. Remove a burst before drawing when its
+  program ends [R-middle-next, R-last-group, R-flash, R-burst-end, C-held-burst-order].
 - Each program follows the shared [program rules](world-blocks.md#thescriptsrun). A pass is
   a sequence of shows with frame holds. A blank is a timed show with no drawing. Repeat the
   pass for the stated number of passes in total, then end the program.
+  A track admits at least one timed show, optionally followed by one
+  repeat back to the first show, then a single end. A blank counts as a
+  timed show. Refuse any other shape when accepting the track, including
+  a jump, an interior repeat, an empty pass and rows past the end.
 - The first group shows six pictures of three frames apiece. The middle group
   plays that sequence six times. Each pass ends with 16 blank frames.
   The last group has seven passes. Each pass shows four pictures for five frames
@@ -347,18 +354,46 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
 
 ## Order that matters
 
+### RestoredBurstCursor
+
+- kind: mechanic.
+- summary: a carried burst must name an admitted delay or sample of its own track.
+- params: the burst's track in `ExplosionScene`.
+- switch: Fixed.
+- Before stepping or reporting a carried scene, check for repeated burst
+  identities and validate every burst's cursor against its track.
+  `Before(0)` with a positive hold and no repeat counter keeps the
+  burst in its first-picture delay. `On` must name a timed show (drawing or blank)
+  with a positive remaining hold no greater than that show's hold
+  [C-restored-burst-admission].
+- A carried repeat counter on a valid show belongs to the track's repeated
+  pass. It is positive and below the authored total passes. A blank is still
+  a live and valid sample. A held cut preserves the cursor and reports a drawing
+  only when that admitted sample has one [C-restored-burst-admission].
+- A cursor that fails one of these checks → `scenes::explosion::ExplosionRefusal::InvalidBurstCursor`
+  with the `BurstId`, before advancing or reporting on any cut. State, completed
+  passes, displayed sprites and displayed plane hold [C-restored-burst-admission].
+- A repeated identity in the carried state or the resulting candidate picture →
+  `ExplosionRefusal::DuplicateBurstId` with the duplicated `BurstId` and the
+  same atomic retention. An advancing cut also checks the live roster after
+  launching and running its bursts, before committing any change
+  [C-duplicate-burst-id, C-duplicate-after-launch].
+- checked: constructed (C-restored-burst-admission, C-duplicate-burst-id,
+  C-duplicate-after-launch).
+
 ### SceneDrawOrder
 
 - kind: mechanic.
 - summary: the sky and the bursts draw in one fixed order; pieces off the top or bottom hide.
-- params: hidden rows above −32 px or at 224 px and below.
+- params: the draw list's parking clip and the scene's allowed origin rows.
 - switch: Fixed.
 - `Pending` → no draws, and the cut publishes no picture, finished or stalled
   [R-dark-first, C-dark-waits, C-dark-stall, C-setup-waits, C-begin].
 - The setup cut, and every later finished cut through the handoff cut → the cut publishes
   the picture its draws describe and the transform of its pose after the scene update.
-  Draw the plane with the scene's imported pivot [R-setup, R-sky, R-first-picture, R-flash,
-  R-handoff].
+  The descriptions select their drawings from the resulting samples. Draw the plane
+  with the scene's imported pivot [R-setup, R-sky, R-first-picture, R-flash,
+  R-handoff, C-burst-sample-after-advance].
 - Pictures placed → draw, first in front: the large asteroids, then each live burst showing a
   picture in the front-to-back order `StationBursts` gives, then the small asteroids, then the
   purple background's current drawing. A burst hidden by its first-picture delay or a blank
@@ -369,17 +404,11 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
 - The handoff cut draws its advanced picture. A `Complete` scene keeps its last draws
   under the blanked view and publishes neither a picture nor a transform
   [R-handoff, C-complete, C-complete-holds].
-- A stalled frame publishes neither a picture nor a transform. The renderer keeps the
-  last picture and transform it was given [R-audio-stall, C-lag].
-- A piece's top row is the draw's origin row plus the piece's row offset. A piece whose top
-  row is above −32 px or at 224 px or below is hidden: it shows nothing and still counts.
-  Rows −32 through 223 show at their row. No shipped cut hides a piece [C-hidden-pieces].
-- A shown piece's column is `(origin column + column offset) mod 512`, 0 through 511.
-  E1 places it at that column on the 512-wide sprite plane [C-hidden-pieces].
-- Each draw reports its pieces in order, hidden ones included, each with its column and row
-  or as hidden [C-hidden-pieces].
-- The draws use `Capped` placing. The sprite budget receives each draw's piece count in
-  this order. Once the table is full, the rest of the frame's pieces don't show
+- Draw each offered figure with the draw list's [parking clip](sprite-draw-list.md#spritepiecespark).
+  The shared decoded placement gives its ordinary and parked writes in piece order
+  [C-hidden-pieces].
+- Offer the admitted draws as `Capped` requests in `SceneObjects` under the
+  scene's sprite budget. The draw list places them in this order
   [replay sprite witness].
 - A draw whose origin row is 0 through 255 → it draws as above [C-origin-top, C-origin-bottom].
 - A step, finished or stalled and in any stage, whose resulting State's picture has a draw
@@ -387,6 +416,9 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
   publish a picture. The State stays as it was before the step, nothing is published (no
   picture either), and the refusal is reported. The shipped scene never reaches such a row
   [C-origin-refused, C-origin-below, C-origin-above, C-origin-stalled].
+- An unfinished cut with valid carried cursors and origins → give the carried
+  scene's ordered descriptions and their selected drawing references. Hold its
+  last sprite publication and plane transform [R-audio-stall, C-lag].
 - checked: oracle; constructed; replay sprite witness.
 
 ## Source references
@@ -401,10 +433,9 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
   - `ShipDeparts` (`DEPARTURE_DRIFT`, `DEPARTURE_ZOOM_STEP`, `depart`)
   - `SpaceHolds` (`hold`)
 - [src/explosion/draws.rs](../../crates/clean/scenes/src/explosion/draws.rs)
-  - `SceneDrawOrder` (`DrawingAt<'_>::placed`, `FIRST_ROW_BELOW`, `HIGHEST_SHOWN_ROW`, module,
-    `OriginOutsideRows`, `SPRITE_PLANE_COLUMNS`, `SceneDraw::budget`, `draws`, `piece_place`)
+  - `SceneDrawOrder` (`draws`, `sprite_frame`, `OriginOutsideRows`)
 - [src/explosion/frame.rs](../../crates/clean/scenes/src/explosion/frame.rs)
-  - `SceneDrawOrder` (`ExplosionReport::picture`, `ExplosionReport::plane`, `PublishedPicture`,
+  - `SceneDrawOrder` (`ExplosionReport::picture`, `PublishedPicture`,
     `pictures_run`, `step`)
   - `SpaceDrifts` (`pictures_run`)
 - [src/explosion/opening.rs](../../crates/clean/scenes/src/explosion/opening.rs)

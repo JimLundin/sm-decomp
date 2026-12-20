@@ -5106,6 +5106,8 @@ ridley_after = { phase = "TakingOff", takeoff_figure = 2, takeoff_runs = 1, look
 #   to state and production's to hand to samus-health; no vector holds it.
 # - placing: vent = { facing, position }, random, 16-bit hex, the number its placing draws;
 #   vents_after holds the one vent placed.
+# - puff_figures gives invented local boxes and pieces per facing and figure used in this test.
+#   Unspecified figure keys carry empty art and geometry in this fixture. Placed has a point.
 # - rules may hold steam_rest (runs, VentRests). Without it: steam_rest 64.
 # - The recorded cases ST1 to ST18 (whose rows and frames the observer keeps) are moved, with her
 #   and the camera, 1,000 px right and 600 px down; their phases, her body and protection are the
@@ -5168,6 +5170,7 @@ vents_after = [{ phase = "Waiting", wait = 5, shown = false }]
 id = "ST-wait-ends"
 source = "constructed"
 entries = ["VentWaits", "VentPuffs"]
+puff_figures = [{ facing = "Up", index = 1, boxes = [], pieces = [[1, -1, 41]] }]
 vents = [{ facing = "Up", position = [1112, 756], phase = "Waiting", wait = 1 }]
 camera = [1000, 745]
 vents_after = [{ phase = "Puffing", figure = 1, runs = 3, shown = true }]
@@ -5179,6 +5182,7 @@ vents_after = [{ phase = "Puffing", figure = 1, runs = 3, shown = true }]
 id = "ST-puff-counts"
 source = "constructed"
 entries = ["VentPuffs"]
+puff_figures = [{ facing = "Left", index = 5, boxes = [[-42, -13, -25, 3]], pieces = [[5, -5, 45]] }]
 vents = [{ facing = "Left", position = [1062, 904], phase = "Puffing", figure = 5, runs = 3 }]
 camera = [1000, 856]
 vents_after = [{ phase = "Puffing", figure = 5, runs = 2, shown = true }]
@@ -5188,6 +5192,7 @@ vents_after = [{ phase = "Puffing", figure = 5, runs = 2, shown = true }]
 id = "ST-puff-next"
 source = "constructed"
 entries = ["VentPuffs"]
+puff_figures = [{ facing = "Left", index = 4, boxes = [[-40, -12, -17, 7]], pieces = [[4, -4, 44]] }, { facing = "Left", index = 5, boxes = [], pieces = [[5, -5, 45]] }]
 vents = [{ facing = "Left", position = [1062, 904], phase = "Puffing", figure = 4, runs = 1 }]
 camera = [1000, 856]
 vents_after = [{ phase = "Puffing", figure = 5, runs = 3, shown = true }]
@@ -5197,6 +5202,7 @@ vents_after = [{ phase = "Puffing", figure = 5, runs = 3, shown = true }]
 id = "ST-puff-last"
 source = "constructed"
 entries = ["VentPuffs", "VentRests"]
+puff_figures = [{ facing = "Up", index = 7, boxes = [], pieces = [[7, -7, 47]] }]
 vents = [{ facing = "Up", position = [1136, 1004], phase = "Puffing", figure = 7, runs = 1 }]
 camera = [1000, 856]
 vents_after = [{ phase = "Resting", runs = 64, shown = false }]
@@ -5226,6 +5232,7 @@ vents_after = [{ phase = "Resting", runs = 29, shown = false }]
 id = "ST-rest-ends"
 source = "constructed"
 entries = ["VentRests"]
+puff_figures = [{ facing = "Up", index = 1, boxes = [], pieces = [[1, -1, 41]] }]
 vents = [{ facing = "Up", position = [1120, 878], phase = "Resting", runs = 1 }]
 camera = [1000, 726]
 vents_after = [{ phase = "Puffing", figure = 1, runs = 3, shown = true }]
@@ -5235,6 +5242,7 @@ vents_after = [{ phase = "Puffing", figure = 1, runs = 3, shown = true }]
 id = "ST-rest-adjusted"
 source = "constructed"
 entries = ["VentRests", "VentPuffs"]
+puff_figures = [{ facing = "Right", index = 7, boxes = [], pieces = [[7, -7, 47]] }]
 rules = { steam_rest = 10 }
 vents = [{ facing = "Right", position = [300, 100], phase = "Puffing", figure = 7, runs = 1 }]
 camera = [200, 0]
@@ -5245,6 +5253,7 @@ vents_after = [{ phase = "Resting", runs = 10, shown = false }]
 id = "ST-rest-adjusted-one"
 source = "constructed"
 entries = ["VentRests", "VentPuffs"]
+puff_figures = [{ facing = "Right", index = 7, boxes = [], pieces = [[7, -7, 47]] }]
 rules = { steam_rest = 1 }
 vents = [{ facing = "Right", position = [300, 100], phase = "Puffing", figure = 7, runs = 1 }]
 camera = [200, 0]
@@ -5285,6 +5294,7 @@ vents_after = [{ phase = "Waiting", wait = 13, shown = false }]
 id = "ST-view-right-edge"
 source = "constructed"
 entries = ["VentInView", "VentPuffs"]
+puff_figures = [{ facing = "Left", index = 1, boxes = [[-17, -10, 0, 8]], pieces = [[1, -1, 41]] }]
 vents = [{ facing = "Left", position = [1440, 768], phase = "Puffing", figure = 1, runs = 2 }]
 camera = [1176, 600]
 vents_after = [{ phase = "Puffing", figure = 1, runs = 1, shown = true }]
@@ -5339,6 +5349,7 @@ vents_after = [{ phase = "Waiting", wait = 3, shown = false }]
 id = "ST-view-wrap"
 source = "constructed"
 entries = ["VentInView"]
+puff_figures = [{ facing = "Up", index = 3, boxes = [[-9, -34, 9, -7]], pieces = [[3, -3, 43]] }]
 vents = [{ facing = "Up", position = [4, 100], phase = "Puffing", figure = 3, runs = 2 }]
 camera = [65530, 0]
 vents_after = [{ phase = "Puffing", figure = 3, runs = 1, shown = true }]
@@ -5348,6 +5359,7 @@ vents_after = [{ phase = "Puffing", figure = 3, runs = 1, shown = true }]
 id = "ST-out-touching"
 source = "constructed"
 entries = ["VentInView", "PuffTouches"]
+puff_figures = [{ facing = "Right", index = 2, boxes = [[1, -10, 24, 8]], pieces = [[2, -2, 42]] }]
 vents = [{ facing = "Right", position = [300, 100], phase = "Puffing", figure = 2, runs = 2 }]
 camera = [309, 0]
 her = { position = [310, 100], body = [5, 21], protection = 0 }
@@ -5360,6 +5372,7 @@ vents_after = [{ phase = "Puffing", figure = 2, runs = 2, shown = true }]
 id = "ST-hit-left"
 source = "constructed"
 entries = ["PuffTouches", "PuffReach", "VentPuffs"]
+puff_figures = [{ facing = "Up", index = 1, boxes = [[-9, -18, 9, 0]], pieces = [[1, -1, 41]] }]
 vents = [{ facing = "Up", position = [1112, 756], phase = "Puffing", figure = 1, runs = 3 }]
 camera = [1000, 600]
 her = { position = [1101, 725], body = [5, 19], protection = 0 }
@@ -5371,6 +5384,7 @@ hit = { side = "Left", push = 5 }
 id = "ST-hit-right"
 source = "constructed"
 entries = ["PuffTouches", "PuffReach", "VentPuffs"]
+puff_figures = [{ facing = "Up", index = 2, boxes = [[-9, -25, 9, 0]], pieces = [[2, -2, 42]] }, { facing = "Up", index = 3, boxes = [], pieces = [[3, -3, 43]] }]
 vents = [{ facing = "Up", position = [1160, 804], phase = "Puffing", figure = 2, runs = 1 }]
 camera = [1011, 600]
 her = { position = [1171, 777], body = [5, 21], protection = 0 }
@@ -5382,6 +5396,7 @@ hit = { side = "Right", push = 5 }
 id = "ST-protected-room-2"
 source = "constructed"
 entries = ["PuffTouches"]
+puff_figures = [{ facing = "Left", index = 1, boxes = [[-17, -10, 0, 8]], pieces = [[1, -1, 41]] }]
 vents = [{ facing = "Left", position = [1440, 768], phase = "Puffing", figure = 1, runs = 3 }]
 camera = [1256, 600]
 her = { position = [1429, 765], body = [5, 21], protection = 54 }
@@ -5392,6 +5407,7 @@ vents_after = [{ phase = "Puffing", figure = 1, runs = 2, shown = true }]
 id = "ST-protected-after-hit"
 source = "constructed"
 entries = ["PuffTouches"]
+puff_figures = [{ facing = "Up", index = 3, boxes = [[-9, -34, 9, -7]], pieces = [[3, -3, 43]] }]
 vents = [{ facing = "Up", position = [1160, 804], phase = "Puffing", figure = 3, runs = 3 }]
 camera = [1008, 600]
 her = { position = [1168, 772], body = [5, 12], protection = 95 }
@@ -5402,6 +5418,7 @@ vents_after = [{ phase = "Puffing", figure = 3, runs = 2, shown = true }]
 id = "ST-near-miss"
 source = "constructed"
 entries = ["PuffTouches"]
+puff_figures = [{ facing = "Up", index = 1, boxes = [[-9, -18, 9, 0]], pieces = [[1, -1, 41]] }]
 vents = [{ facing = "Up", position = [1120, 878], phase = "Puffing", figure = 1, runs = 3 }]
 camera = [1000, 723]
 her = { position = [1153, 835], body = [5, 21], protection = 0 }
@@ -5412,16 +5429,18 @@ vents_after = [{ phase = "Puffing", figure = 1, runs = 2, shown = true }]
 id = "ST-protected-one"
 source = "constructed"
 entries = ["PuffTouches"]
+puff_figures = [{ facing = "Down", index = 2, boxes = [[-10, -2, 10, 24]], pieces = [[2, -2, 42]] }]
 vents = [{ facing = "Down", position = [300, 100], phase = "Puffing", figure = 2, runs = 2 }]
 camera = [200, 0]
 her = { position = [300, 120], body = [5, 21], protection = 1 }
 vents_after = [{ phase = "Puffing", figure = 2, runs = 1, shown = true }]
 
 [[vector]]
-# a left puff's figure 4 reaches x 260 to 283: her box (x 256, half-width 5) runs 251 to 260, sharing its first column: the hit
+# her x 256 and half-width 5 give upper edge 261, one past the reach's first column at 260: the hit
 id = "ST-edge-left-in"
 source = "constructed"
 entries = ["PuffTouches", "PuffReach"]
+puff_figures = [{ facing = "Left", index = 4, boxes = [[-40, -12, -17, 7]], pieces = [[4, -4, 44]] }]
 vents = [{ facing = "Left", position = [300, 100], phase = "Puffing", figure = 4, runs = 2 }]
 camera = [200, 0]
 her = { position = [256, 100], body = [5, 21], protection = 0 }
@@ -5429,10 +5448,11 @@ vents_after = [{ phase = "Puffing", figure = 4, runs = 1, shown = true }]
 hit = { side = "Left", push = 5 }
 
 [[vector]]
-# her x 255: her box runs 250 to 259, short of 260: no hit
+# her x 255 gives upper edge 260, equal to the reach's first column: no hit
 id = "ST-edge-left-out"
 source = "constructed"
 entries = ["PuffTouches"]
+puff_figures = [{ facing = "Left", index = 4, boxes = [[-40, -12, -17, 7]], pieces = [[4, -4, 44]] }]
 vents = [{ facing = "Left", position = [300, 100], phase = "Puffing", figure = 4, runs = 2 }]
 camera = [200, 0]
 her = { position = [255, 100], body = [5, 21], protection = 0 }
@@ -5443,6 +5463,7 @@ vents_after = [{ phase = "Puffing", figure = 4, runs = 1, shown = true }]
 id = "ST-edge-right-in"
 source = "constructed"
 entries = ["PuffTouches", "PuffReach"]
+puff_figures = [{ facing = "Left", index = 4, boxes = [[-40, -12, -17, 7]], pieces = [[4, -4, 44]] }]
 vents = [{ facing = "Left", position = [300, 100], phase = "Puffing", figure = 4, runs = 2 }]
 camera = [200, 0]
 her = { position = [288, 100], body = [5, 21], protection = 0 }
@@ -5454,16 +5475,18 @@ hit = { side = "Left", push = 5 }
 id = "ST-edge-right-out"
 source = "constructed"
 entries = ["PuffTouches"]
+puff_figures = [{ facing = "Left", index = 4, boxes = [[-40, -12, -17, 7]], pieces = [[4, -4, 44]] }]
 vents = [{ facing = "Left", position = [300, 100], phase = "Puffing", figure = 4, runs = 2 }]
 camera = [200, 0]
 her = { position = [289, 100], body = [5, 21], protection = 0 }
 vents_after = [{ phase = "Puffing", figure = 4, runs = 1, shown = true }]
 
 [[vector]]
-# a down puff's figure 5 reaches y 123 to 138: her box (y 103, half-height 21) runs 82 to 123, sharing its first row: the hit
+# her y 103 and half-height 21 give upper edge 124, one past the first row of the reach at 123: the hit
 id = "ST-edge-top-in"
 source = "constructed"
 entries = ["PuffTouches", "PuffReach"]
+puff_figures = [{ facing = "Down", index = 5, boxes = [[-10, 23, 9, 38]], pieces = [[5, -5, 45]] }]
 vents = [{ facing = "Down", position = [300, 100], phase = "Puffing", figure = 5, runs = 3 }]
 camera = [200, 0]
 her = { position = [303, 103], body = [5, 21], protection = 0 }
@@ -5471,10 +5494,11 @@ vents_after = [{ phase = "Puffing", figure = 5, runs = 2, shown = true }]
 hit = { side = "Right", push = 5 }
 
 [[vector]]
-# her y 102: her box runs 81 to 122, short of 123: no hit
+# her y 102 gives upper edge 123, equal to the reach's first row: no hit
 id = "ST-edge-top-out"
 source = "constructed"
 entries = ["PuffTouches"]
+puff_figures = [{ facing = "Down", index = 5, boxes = [[-10, 23, 9, 38]], pieces = [[5, -5, 45]] }]
 vents = [{ facing = "Down", position = [300, 100], phase = "Puffing", figure = 5, runs = 3 }]
 camera = [200, 0]
 her = { position = [303, 102], body = [5, 21], protection = 0 }
@@ -5485,6 +5509,7 @@ vents_after = [{ phase = "Puffing", figure = 5, runs = 2, shown = true }]
 id = "ST-edge-bottom-in"
 source = "constructed"
 entries = ["PuffTouches", "PuffReach"]
+puff_figures = [{ facing = "Down", index = 5, boxes = [[-10, 23, 9, 38]], pieces = [[5, -5, 45]] }]
 vents = [{ facing = "Down", position = [300, 100], phase = "Puffing", figure = 5, runs = 3 }]
 camera = [200, 0]
 her = { position = [297, 159], body = [5, 21], protection = 0 }
@@ -5496,6 +5521,7 @@ hit = { side = "Left", push = 5 }
 id = "ST-edge-bottom-out"
 source = "constructed"
 entries = ["PuffTouches"]
+puff_figures = [{ facing = "Down", index = 5, boxes = [[-10, 23, 9, 38]], pieces = [[5, -5, 45]] }]
 vents = [{ facing = "Down", position = [300, 100], phase = "Puffing", figure = 5, runs = 3 }]
 camera = [200, 0]
 her = { position = [297, 160], body = [5, 21], protection = 0 }
@@ -5506,6 +5532,7 @@ vents_after = [{ phase = "Puffing", figure = 5, runs = 2, shown = true }]
 id = "ST-side-level"
 source = "constructed"
 entries = ["PuffTouches"]
+puff_figures = [{ facing = "Right", index = 1, boxes = [[-2, -10, 17, 8]], pieces = [[1, -1, 41]] }, { facing = "Right", index = 2, boxes = [], pieces = [[2, -2, 42]] }]
 vents = [{ facing = "Right", position = [300, 100], phase = "Puffing", figure = 1, runs = 1 }]
 camera = [200, 0]
 her = { position = [300, 100], body = [5, 21], protection = 0 }
@@ -5517,6 +5544,7 @@ hit = { side = "Right", push = 5 }
 id = "ST-wrap"
 source = "constructed"
 entries = ["PuffTouches", "PuffReach"]
+puff_figures = [{ facing = "Right", index = 1, boxes = [[-2, -10, 17, 8]], pieces = [[1, -1, 41]] }]
 vents = [{ facing = "Right", position = [65530, 100], phase = "Puffing", figure = 1, runs = 2 }]
 camera = [65400, 0]
 her = { position = [2, 100], body = [5, 21], protection = 0 }
@@ -5528,6 +5556,7 @@ hit = { side = "Right", push = 5 }
 id = "ST-figure-6"
 source = "constructed"
 entries = ["PuffReach", "PuffTouches"]
+puff_figures = [{ facing = "Up", index = 6, boxes = [], pieces = [[6, -6, 46]] }]
 vents = [{ facing = "Up", position = [300, 100], phase = "Puffing", figure = 6, runs = 2 }]
 camera = [200, 0]
 her = { position = [300, 80], body = [5, 21], protection = 0 }
@@ -5538,6 +5567,7 @@ vents_after = [{ phase = "Puffing", figure = 6, runs = 1, shown = true }]
 id = "ST-figure-7"
 source = "constructed"
 entries = ["PuffReach", "PuffTouches"]
+puff_figures = [{ facing = "Up", index = 7, boxes = [], pieces = [[7, -7, 47]] }]
 vents = [{ facing = "Up", position = [300, 100], phase = "Puffing", figure = 7, runs = 3 }]
 camera = [200, 0]
 her = { position = [300, 80], body = [5, 21], protection = 0 }
@@ -5548,6 +5578,7 @@ vents_after = [{ phase = "Puffing", figure = 7, runs = 2, shown = true }]
 id = "ST-waiting-untouched"
 source = "constructed"
 entries = ["PuffReach", "PuffTouches", "VentWaits"]
+puff_figures = [{ facing = "Up", index = 1, boxes = [], pieces = [[1, -1, 41]] }]
 vents = [{ facing = "Up", position = [300, 100], phase = "Waiting", wait = 1 }]
 camera = [200, 0]
 her = { position = [300, 90], body = [5, 21], protection = 0 }
@@ -5558,6 +5589,7 @@ vents_after = [{ phase = "Puffing", figure = 1, runs = 3, shown = true }]
 id = "ST-rest-ends-untouched"
 source = "constructed"
 entries = ["PuffReach", "PuffTouches", "VentRests"]
+puff_figures = [{ facing = "Up", index = 1, boxes = [], pieces = [[1, -1, 41]] }]
 vents = [{ facing = "Up", position = [300, 100], phase = "Resting", runs = 1 }]
 camera = [200, 0]
 her = { position = [300, 90], body = [5, 21], protection = 0 }
@@ -5568,6 +5600,7 @@ vents_after = [{ phase = "Puffing", figure = 1, runs = 3, shown = true }]
 id = "ST-touch-before-step"
 source = "constructed"
 entries = ["PuffTouches", "VentPuffs"]
+puff_figures = [{ facing = "Up", index = 5, boxes = [[-10, -44, 10, -22]], pieces = [[5, -5, 45]] }, { facing = "Up", index = 6, boxes = [], pieces = [[6, -6, 46]] }]
 vents = [{ facing = "Up", position = [300, 100], phase = "Puffing", figure = 5, runs = 1 }]
 camera = [200, 0]
 her = { position = [304, 60], body = [5, 21], protection = 0 }
@@ -5600,6 +5633,7 @@ vents_after = [{ phase = "Waiting", wait = 9, shown = false }]
 id = "ST-first-vent"
 source = "constructed"
 entries = ["PuffTouches"]
+puff_figures = [{ facing = "Up", index = 1, boxes = [[-9, -18, 10, -5]], pieces = [[1, -1, 41]] }]
 vents = [{ facing = "Up", position = [290, 140], phase = "Puffing", figure = 1, runs = 2 }, { facing = "Up", position = [310, 140], phase = "Puffing", figure = 1, runs = 2 }]
 camera = [200, 0]
 her = { position = [300, 120], body = [5, 21], protection = 0 }
@@ -5611,6 +5645,7 @@ hit = { side = "Right", push = 5 }
 id = "ST-second-vent"
 source = "constructed"
 entries = ["PuffTouches", "VentRests"]
+puff_figures = [{ facing = "Up", index = 2, boxes = [[-9, -25, 9, 0]], pieces = [[2, -2, 42]] }]
 vents = [{ facing = "Up", position = [290, 140], phase = "Resting", runs = 5 }, { facing = "Up", position = [310, 140], phase = "Puffing", figure = 2, runs = 3 }]
 camera = [200, 0]
 her = { position = [300, 120], body = [5, 21], protection = 0 }
@@ -8049,3 +8084,99 @@ stroke_on = []
 subtitle_on = []
 start_on = [5]
 last_tiles = [[2, 3, "A"]]
+
+# The figure rows below use invented art and local geometry. Contact selects the
+# starting phase's figure, and the same keyed set supplies the drawing after the turn.
+[[figure_contact]]
+id = "ST-look-and-reach"
+source = "constructed"
+entries = ["PuffReach", "PuffTouches", "VentDrawFollowsShaft", "VentPuffs"]
+figures = [
+  { facing = "Left", index = 2, pieces = [[-7, 1, 41]], boxes = [[20, -1, 25, 4], [-14, -1, -9, 4], [-12, 0, -10, 3]] },
+  { facing = "Left", index = 3, pieces = [[-3, 1, 42]], boxes = [[-6, -1, -1, 4]] },
+  { facing = "Right", index = 2, pieces = [[5, 1, 43]], boxes = [[5, -1, 12, 4]] },
+]
+at = [100, 60]
+camera = [20, 10]
+drawing_offset = [16, -4]
+her = { position = [89, 61], body = [1, 1], protection = 0 }
+cases = [
+  { facing = "Left", starting = [2, 2], remaining = [2, 1], contact = "Left", hit_count = 1, draw = [89, 47, 41] },
+  { facing = "Left", starting = [2, 1], remaining = [3, 3], contact = "Left", hit_count = 1, draw = [93, 47, 42] },
+  { facing = "Right", starting = [2, 2], remaining = [2, 1], contact = "None", hit_count = 0, draw = [101, 47, 43] },
+]
+look_replacement = { facing = "Left", index = 2, pieces = [[-4, 6, 44]], contact = "Left", draw = [92, 52, 44] }
+
+[[figure_contact]]
+id = "D-species-contact"
+source = "constructed"
+entries = ["Solid"]
+at = [150, 70]
+radii = [3, 9]
+shot_radius = [2, 2]
+shots = [
+  { centre = [154, 80], overlaps = true },
+  { centre = [155, 80], overlaps = false },
+  { centre = [154, 81], overlaps = false },
+]
+box = { centre = [150, 70], radius = [3, 9] }
+reference_box = { centre = [150, 70], radius = [8, 32], edges = [142, 38, 158, 102] }
+
+# The boundary following origin-plus-part-offset distinguishes the native extended
+# actor figure window from an ordinary already-translated origin window.
+[[multipart_picture]]
+id = "RP-body-part-window"
+source = "constructed"
+entries = ["BodyParts"]
+origins = [
+  { body = [40, -105], offset = [0, -24], offered_at = [40, -129] },
+  { body = [40, -106], offset = [0, -24] },
+  { body = [-5, 40], offset = [388, 0] },
+  { body = [330, 40], offset = [53, 0], offered_at = [383, 40] },
+  { body = [-130, 40], offset = [1, 0] },
+]
+
+[[multipart_picture]]
+id = "RP-body-part-draw"
+source = "constructed"
+entries = ["BodyParts", "PictureOrder"]
+origin = [5, 100]
+parts = [
+  { offset = [-15, 0], pieces = [{ x = 5, y = 0, picture = 21, size = "large" }, { x = 5, y = 0, picture = 22 }], boxes = [[-2, 0, 2, 5]] },
+  { offset = [15, 5], pieces = [{ x = 0, y = 0, picture = 23 }], boxes = [[0, 0, 2, 2]] },
+]
+points = [[507, 101, 21], [507, 100, 22], [20, 105, 23]]
+# These two starting cursors exercise the model's ordered budget plan on a 16-slot table.
+# At 14 the first part ends the ordinary table and the next part starts at 0.
+# At 16 the first piece has a beyond destination, then the requests use 1 and 2.
+# Exact native encoding of these miniature-table destinations is outside this vector.
+slot_start = [14, 16]
+destinations = [[14, 15, 0], ["beyond:0", 1, 2]]
+next = [1, 3]
+
+# Adjusted art has a nonzero authored row to distinguish Replaced, Joined and Own.
+[[figure_colour]]
+id = "RP-figure-colours"
+source = "constructed"
+entries = ["PartPalettes"]
+cases = [
+  { subject = "tail", cue = "Hurt", authored_row = 5, placed_row = 0 },
+  { subject = "wings", cue = "Normal", authored_row = 5, placed_row = 7 },
+  { subject = "body", cue = "Hurt", authored_row = 5, placed_row = 0 },
+  { subject = "body", cue = "NoParts", authored_row = 5, placed_row = 7 },
+  { subject = "baby", cue = "Hurt", authored_row = 5, placed_row = 5 },
+  { subject = "door", cue = "Hurt", authored_row = 5, placed_row = 2 },
+]
+
+# Invented reaction labels describe source import cases; figures keep ordered local boxes.
+[[figure_contact]]
+id = "C-figure-contact-family"
+source = "constructed"
+entries = ["FigureContactFamilyImport"]
+cases = [
+  { family = "visible_puffs", figures = [{ key = "left_1", boxes = [{ bounds = [1, 1, 3, 3], touch = "push", shot = "absorb" }, { bounds = [0, 0, 0, 0], touch = "push", shot = "absorb" }] }, { key = "right_1", boxes = [{ bounds = [-3, 1, -1, 3], touch = "push", shot = "absorb" }] }, { key = "left_7", boxes = [] }], accepted = true, reactions = ["push", "absorb"], imported_boxes = [[[1, 1, 3, 3], [0, 0, 0, 0]], [[-3, 1, -1, 3]], []] },
+  { family = "placed_vent", figures = [{ key = "placed", pieces = [], boxes = [{ bounds = [0, 0, 0, 0], touch = "hold", shot = "absorb" }] }], accepted = true, reactions = ["hold", "absorb"], imported_boxes = [[[0, 0, 0, 0]]] },
+  { family = "visible_puffs", figures = [{ key = "left_1", boxes = [{ bounds = [1, 1, 3, 3], touch = "push", shot = "absorb" }] }, { key = "right_1", boxes = [{ bounds = [-3, 1, -1, 3], touch = "hold", shot = "absorb" }] }], accepted = false },
+  { family = "ridley_body", figures = [{ key = "front", parts = [{ boxes = [{ bounds = [1, 1, 3, 3], touch = "push", shot = "absorb" }] }, { boxes = [{ bounds = [0, 0, 0, 0], touch = "push", shot = "pass" }] }] }], accepted = false },
+  { family = "visible_puffs", figures = [{ key = "left_7", boxes = [] }], accepted = true, imported_boxes = [[]] },
+]

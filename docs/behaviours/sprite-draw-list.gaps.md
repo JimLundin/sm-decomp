@@ -11,28 +11,31 @@ frames draw it before them as well. Whether those frames draw it a second time i
 place is not settled from the listings alone. Owner: interface-hud and screens-blackout, from
 the records of `chain-any-0011-DF45` around the elevator, before either moves.
 
-## G2. The column's carry for a large piece in Ridley's body
+## G2. Ridley's body-part migration
 
-`SpritePiecesSink` counts a large piece's size in the column's carry, as the actors' extended
-writers do; boss-ceres-ridley's `BodyParts` adds the piece's x word without it, so a large piece
-whose part lies left of the plane's start would show one row higher there than here. Owner:
-boss-ceres-ridley, before its body moves: a constructed vector with a large piece and a part at
-a negative x, and the record of any frame where his body straddles the left edge.
+Ridley's [ordinary body](boss-ceres-ridley.md#bodyparts) now makes one wrapping
+offer per part. The part-origin window accounts for the carry, and the extended
+actor clip includes size when it carries into the row. On `chain-any-0006-E0B5`
+cut 1083 the slot witness compares all twelve body entries at slots 14 through
+25 in the prepared and displayed tables. The complete fight picture checks at
+cuts 682 and 702 remain separate. Other layers at cut 1083 are outside this
+body-span check.
 
 ## G3. An art base past the last picture
 
-`SpriteArtBaseCarries` states the carry into the piece's row, priority and flips, as the
-original does. No content the engine imports is known to reach it. Owner: the importer, which
-may refuse a figure whose pictures and base pass 511 instead; the rule stays as stated either
-way.
+`SpriteArtBaseCarries` resolves the picture, row, priority and flips independently
+for each constructed piece, wrapping at the top of its packed look. The native
+writer can carry beyond the packed look into its subsequent cursor or pointer
+arithmetic. No shipped art is known to reach that overflow. Admission of source
+content beyond this boundary belongs to its importer.
 
 ## G4. Lone pieces' columns
 
 The lone writers store a piece's X low byte, Y, picture and attributes and leave the high
 table's X ninth bit and size bit as they were. The spec gives a lone piece its clip's column
 from 0 to 511, which matches whenever the bits were clear. Owner: samus-appearance (the chest
-piece) and the atmospheric effects, from the records, before they move; the encoder's rule for a
-lone piece's high-table bits is `exact::oam`'s.
+piece) and the atmospheric effects. The encoder owns the carried settings. Read
+final column and size through publication.
 
 ## G5. A producer's leftover write at the next slot
 
@@ -45,12 +48,24 @@ or weapons-projectiles moves.
 
 ## Round 2 interface follow-up
 
-- Origin handling (#1440 item 4). Flight windows draws outside rows −128 through 382.
-  Explosion refuses a resulting picture with an origin outside rows 0 through 255, on
-  finished and stalled cuts alike. The four existing explosion origin vectors retain
-  the refusal and unchanged State. No shipped cut exercises the refusal. Deciding
-  whether a missing draw should replace it requires a separate behavior ruling.
-- Beyond-table lone draws. The current draw-list vectors use a small piece in the
-  first half-plane when writing beyond the end. Exact encoding for legacy lone pieces
-  suppresses size and horizontal extension settings. The native consumer and its
-  replay must establish that boundary before callers with different looks migrate.
+- **Explosion origin policy.** Flight windows draws outside rows −128 through 382.
+  Explosion refuses an out-of-range origin outside 0 through 255, including on a
+  stalled cut. Preserve that constructed refusal and atomic State until a separate
+  ruling changes the boundary. No original shipped cut reaches it.
+- **Restored scene samples.** Explosion checks its [burst cursors](screens-explosion.md#restoredburstcursor)
+  before reporting held descriptions, including when publication is pending.
+  The existing Flight vortex restoration uses its own program and remains a
+  separate consumer boundary.
+- **Final location after publication.** The draw-list view reports surviving
+  ordinary points. Carried settings and beyond-table writes can change final
+  column and size, and the renderer determines covered pixels. Compare published
+  settings and selected geometry independently at the encoding boundary.
+- **Native overflow outside supported settings destinations.** The budget's
+  configured reach is a model limit. Keep the exact publisher's destination
+  validation and last committed picture on failure. See
+  [the sprite budget's gaps](sprite-budget.gaps.md).
+- **Consumer ownership.** Discovery supplies the ordered picture groups. The game
+  encodes them with the room and caret. Reversing the layers changes published
+  sprite memory at cut 1299. The countdown and Samus share the group publisher,
+  which checks placement and the outgoing cursor before clearing any settings.
+- **The shared vector runner.** This is the independent tooling slice of #1440.
