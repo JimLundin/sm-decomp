@@ -105,13 +105,13 @@ fn a_draw_at_the_reach_is_refused() {
 #[test]
 fn the_finish_hides_the_slots_no_draw_reached() {
     let mut batch = from(3);
-    batch.finalise_oam();
+    batch.finalise_oam().unwrap();
     assert!(batch.oam.low[..3].iter().all(|entry| entry.y == 0));
     assert!(batch.oam.low[3..].iter().all(|entry| entry.y == HIDDEN_Y));
     assert_eq!(batch.sprites, SlotsUsed(0));
 
     let mut full = from(128);
-    full.finalise_oam();
+    full.finalise_oam().unwrap();
     assert!(full.oam.low.iter().all(|entry| entry.y == 0));
 }
 

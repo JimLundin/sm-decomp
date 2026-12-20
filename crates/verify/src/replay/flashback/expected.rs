@@ -590,7 +590,7 @@ pub(crate) fn background(y: Option<i16>) -> Observation {
 pub(crate) fn draw(draw: &SpriteDraw) -> Result<Vec<u8>, Refusal> {
     let mut batch = NmiBatch::default();
     batch.draw_sprites(Placing::Wrapping, draw)?;
-    batch.finalise_oam();
+    batch.finalise_oam()?;
     let entries = batch
         .oam
         .low

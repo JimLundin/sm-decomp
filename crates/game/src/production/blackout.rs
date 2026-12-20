@@ -482,7 +482,9 @@ impl Step<'_> {
         if !unpublished || !matches!(self.state.owners.scene.pass, WorkPass::Finished) {
             return Ok(Default::default());
         }
-        self.video.publish_blackout_display();
+        self.video
+            .publish_blackout_display()
+            .map_err(Fault::Sprites)?;
         let serviced = if queued == StandingStrips::default() {
             StandingStrips::default()
         } else {

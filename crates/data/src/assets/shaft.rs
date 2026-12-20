@@ -28,18 +28,6 @@ pub struct Shaft {
     pub rotation: [RotationSample; ROTATION_SAMPLES],
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
-pub struct VentPictures {
-    pub up: [crate::spritemap::Spritemap; Self::FIGURES],
-    pub left: [crate::spritemap::Spritemap; Self::FIGURES],
-    pub down: [crate::spritemap::Spritemap; Self::FIGURES],
-    pub right: [crate::spritemap::Spritemap; Self::FIGURES],
-}
-
-impl VentPictures {
-    pub const FIGURES: usize = 7;
-}
-
 fn serialize_array<T: serde::Serialize, S: serde::Serializer, const N: usize>(
     values: &[T; N],
     serializer: S,

@@ -484,15 +484,20 @@ fn composed(
     output: &super::Publication,
     caret_figure: Option<&SpriteFigure>,
 ) -> Result<Option<NmiBatch>, super::Outcome> {
-    let room_figure = SpriteFigure::new(vec![SpritePiece {
-        offset: PieceOffset::new(0, 0)
-            .ok_or_else(|| super::data_failure(None, "discovery room witness offset"))?,
-        size: SpriteSize::Small,
-        picture: SpritePicture::FIRST,
-        colour_row: SpriteColourRow::FIRST,
-        priority: SpritePriority::BEHIND_ALL,
-        flip: types::Flip::None,
-    }])
+    let room_figure = SpriteFigure::new(
+        vec![SpritePiece {
+            offset: PieceOffset::new(0, 0)
+                .ok_or_else(|| super::data_failure(None, "discovery room witness offset"))?,
+            look: render::sprite::SpriteLook {
+                size: SpriteSize::Small,
+                picture: SpritePicture::FIRST,
+                colour_row: SpriteColourRow::FIRST,
+                priority: SpritePriority::BEHIND_ALL,
+                flip: types::Flip::None,
+            },
+        }],
+        Vec::new(),
+    )
     .ok_or_else(|| super::data_failure(None, "discovery room witness figure"))?;
     let room = SpriteDrawRequest::unclipped(
         SpriteLayer::Samus,

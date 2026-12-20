@@ -1,5 +1,5 @@
 use super::super::{compare::Observation, data_failure, result::Outcome};
-use super::drawing::{quantity, words};
+use super::drawing::{group_id, quantity, words};
 use super::projections::{phase, sample, track};
 use super::{FINISHED, word};
 use data::assets::explosion::Station;
@@ -7,8 +7,11 @@ use game::production::Production;
 use game::production::played::departure::Scene;
 use game::production::played::explosion::Output;
 use oracle_record::FrameRecord;
-use scenes::explosion::state::{BackdropFrame, BurstGroup, ExplosionStage};
-use scenes::explosion::{DrawSubject, SceneEvent};
+use scenes::explosion::state::{
+    AsteroidField, BackdropFrame, BurstShow, ExplosionScene, ExplosionStage,
+};
+use scenes::explosion::{DrawSubject, SceneDrawDescription, SceneEvent};
+use types::program::Step;
 
 const PICTURES: usize = 0x1a5d;
 const XS: usize = 0x1a7d;
@@ -139,13 +142,36 @@ fn low_table(record: &FrameRecord) -> Result<&[u8], Outcome> {
         .ok_or_else(|| data_failure(Some(record.index), "station OAM low table"))
 }
 
-const fn group_id(group: BurstGroup) -> u16 {
-    match group {
-        BurstGroup::First => 1,
-        BurstGroup::Middle => 2,
-        BurstGroup::Last => 3,
-        BurstGroup::Final => 4,
+fn drawing_id(draw: &SceneDrawDescription, scene: &ExplosionScene) -> Option<[u16; 3]> {
+    let sky = &scene.sky;
+    let (drawing, id) = match draw.subject {
+        DrawSubject::LargeAsteroids => {
+            (&sky.asteroids[AsteroidField::Large].drawing, [LARGE, 0, 0])
+        }
+        DrawSubject::SmallAsteroids => {
+            (&sky.asteroids[AsteroidField::Small].drawing, [SMALL, 0, 0])
+        }
+        DrawSubject::Backdrop(frame) => (
+            &sky.backdrop.drawings[frame],
+            [BACKDROP, 0, u16::from(frame == BackdropFrame::Second)],
+        ),
+        DrawSubject::Burst(id) => {
+            let track = &scene.tracks[id.group];
+            let mut samples = track.program().0.iter().enumerate().filter(|(_, step)| {
+                matches!(step, Step::Show { shows: BurstShow::Drawing(art), .. } if art.reference == draw.drawing)
+            });
+            let (index, _) = samples.next()?;
+            if samples.next().is_some() || draw.colours != track.palette {
+                return None;
+            }
+            let shown = u16::try_from(index.checked_add(1)?).ok()?;
+            return Some([BURST, group_id(id.group), shown]);
+        }
+    };
+    if drawing.reference != draw.drawing || draw.colours != sky.palette {
+        return None;
     }
+    Some(id)
 }
 
 pub(crate) fn actual(
@@ -172,33 +198,27 @@ pub(crate) fn actual(
     };
     let mut requests = Vec::new();
     let mut drawn = Vec::new();
-    let listed = scenes::explosion::draws(scene, &content.scene)
-        .map_err(|_| data_failure(None, "station scoped draws"))?;
-    for event in output.into_iter().flat_map(|output| &output.events) {
+    for event in output.into_iter().flat_map(|output| &output.scene.events) {
         if matches!(event, SceneEvent::StopColourEffects) {
             requests.push(8);
         } else if matches!(event, SceneEvent::StartColourEffect(_)) {
             requests.push(9);
         }
     }
-    for draw in &listed {
-        let (kind, group, shown) = match draw.subject {
-            DrawSubject::LargeAsteroids => (LARGE, 0, 0),
-            DrawSubject::SmallAsteroids => (SMALL, 0, 0),
-            DrawSubject::Backdrop(frame) => {
-                (BACKDROP, 0, u16::from(frame == BackdropFrame::Second))
-            }
-            DrawSubject::Burst(id) => {
-                let burst = scene
-                    .bursts
-                    .iter()
-                    .find(|burst| burst.id == id)
-                    .ok_or_else(|| data_failure(None, "station scoped burst"))?;
-                let sample = super::drawing::burst_sample(burst, &content.scene.tracks[id.group])?
-                    .ok_or_else(|| data_failure(None, "station scoped burst sample"))?;
-                (BURST, group_id(id.group), sample)
-            }
-        };
+    // The no-step control retains the ordered picture, with no new publication.
+    let held;
+    let descriptions = if let Some(output) = output {
+        &output.scene.draws
+    } else {
+        held = content
+            .scene
+            .held_draws(scene)
+            .map_err(|_| data_failure(None, "held station draws"))?;
+        &held
+    };
+    for draw in descriptions {
+        let [kind, group, shown] = drawing_id(draw, &content.scene)
+            .ok_or_else(|| data_failure(None, "station scoped drawing reference"))?;
         drawn.extend([
             kind,
             group,
@@ -208,9 +228,9 @@ pub(crate) fn actual(
         ]);
     }
     let draws_published =
-        Publication::from(matches!(output, Some(output) if output.picture.is_some()));
+        Publication::from(matches!(output, Some(output) if output.scene.picture.is_some()));
     let plane_handed_over =
-        Publication::from(matches!(output, Some(output) if output.plane.is_some()));
+        Publication::from(matches!(output, Some(output) if output.plane().is_some()));
     Ok(Vec::from([
         quantity("stage", stage),
         quantity("dark", dark),

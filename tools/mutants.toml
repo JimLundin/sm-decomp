@@ -629,8 +629,8 @@ name = "played-ridley-slam-hold-one-longer"
 rule = "boss-ceres-ridley/SlamShut"
 responsibility = "played"
 file = "crates/verify/src/replay/played.rs"
-before = "ceres: actors::population::rules::Rules::default(),"
-after = "ceres: actors::population::rules::Rules { slam: actors::door::phase::Wait::new(3).unwrap_or(actors::population::rules::Rules::default().slam), ..actors::population::rules::Rules::default() },"
+before = "ceres: actors.population_rules(),"
+after = "ceres: actors::population::rules::Rules { slam: actors::door::phase::Wait::new(3).unwrap_or(actors.population_rules().slam), ..actors.population_rules() },"
 case = "chain-any-0005-E06B/0-320"
 
 [[fault]]
@@ -2296,8 +2296,6 @@ after = '''Cut::Unfinished => (
                 FrameAdvance::Finished {
                     completed: CompletedFrames::ONE,
                     music: &sound::MusicRequestState::POWER_ON.reply(),
-                    rules: rules.scene,
-                    sprite_budget: rules.sprites,
                 },
                 1,
             ),'''
@@ -2697,8 +2695,8 @@ name = "shaft-mounted-first-draw-omitted"
 rule = "enemy-interactions/ShaftActorDraw"
 responsibility = "shaft-picture"
 file = "crates/game/src/production/played/shaft/composition.rs"
-before = "draws.extend(actors.vents.into_iter().map(|(facing, look, figure)| {"
-after = "draws.extend(actors.vents.into_iter().skip(1).map(|(facing, look, figure)| {"
+before = "draws.extend(actors.vents.into_iter().map(|(slot, request)| {"
+after = "draws.extend(actors.vents.into_iter().skip(1).map(|(slot, request)| {"
 case = "enemy-interactions/shaft-actor-picture"
 
 [[fault]]
@@ -2706,8 +2704,8 @@ name = "shaft-held-sprite-publication-withheld"
 rule = "enemy-interactions/ShaftPictureOrder"
 responsibility = "shaft-picture"
 file = "crates/game/src/production/played/room_video.rs"
-before = "if bool::from(std::mem::take(&mut self.sprite_pending)) {"
-after = "if bool::from(std::mem::take(&mut self.sprite_pending)) && self.pending_platform.is_none() {"
+before = "let Sprites::Pending = self.sprite_pending else {"
+after = "let (Sprites::Pending, None) = (self.sprite_pending, self.pending_platform) else {"
 case = "enemy-interactions/shaft-actor-picture"
 
 
@@ -2739,8 +2737,8 @@ case = "chain-any-0010-DF8D/0-518"
 name = "played-flight-piece-row-moves"
 responsibility = "played"
 file = "crates/game/src/exact/encode/sprites.rs"
-before = "            let entry = low_entry(x, piece.row, look);"
-after = "            let entry = low_entry(x, piece.row.wrapping_add(1), look);"
+before = "            let entry = low_entry(x, row, look);"
+after = "            let entry = low_entry(x, row.wrapping_add(1), look);"
 case = "any-fly-to-ceres/0-802"
 
 [[fault]]
@@ -2779,18 +2777,19 @@ name = "station-burst-first-show-held"
 rule = "screens-explosion/StationBursts"
 responsibility = "explosion"
 file = "crates/game/src/production/played/explosion.rs"
-before = '''        let report =
-            scenes::explosion::step(&mut next.model, &mut finished, &content.scene, advance)
-                .map_err(Fault::Origin)?;'''
+before = '''        let explosion = Explosion {
+            scene: &content.scene,'''
 after = '''        let mut scene = content.scene.clone();
-        let track = &mut scene.tracks[scenes::explosion::state::BurstGroup::First].program;
-        if let Some(types::program::Step::Show { hold, .. }) = track.0.first_mut() {
+        let track = &mut scene.tracks[scenes::explosion::state::BurstGroup::First];
+        let mut program = track.program().clone();
+        if let Some(types::program::Step::Show { hold, .. }) = program.0.first_mut() {
             if let Some(longer) = types::program::Frames::new(hold.get().saturating_add(1)) {
                 *hold = longer;
             }
         }
-        let report = scenes::explosion::step(&mut next.model, &mut finished, &scene, advance)
-            .map_err(Fault::Origin)?;'''
+        *track = scenes::explosion::state::BurstTrack::new(program,track.palette.clone()).unwrap();
+        let explosion = Explosion {
+            scene: &scene,'''
 case = "explosion/dark-light-and-draws"
 
 [[fault]]
@@ -2798,20 +2797,21 @@ name = "station-burst-middle-pass-omitted"
 rule = "screens-explosion/StationBursts"
 responsibility = "explosion"
 file = "crates/game/src/production/played/explosion.rs"
-before = '''        let report =
-            scenes::explosion::step(&mut next.model, &mut finished, &content.scene, advance)
-                .map_err(Fault::Origin)?;'''
+before = '''        let explosion = Explosion {
+            scene: &content.scene,'''
 after = '''        let mut scene = content.scene.clone();
-        let track = &mut scene.tracks[scenes::explosion::state::BurstGroup::Middle].program;
-        for row in &mut track.0 {
+        let track = &mut scene.tracks[scenes::explosion::state::BurstGroup::Middle];
+        let mut program = track.program().clone();
+        for row in &mut program.0 {
             if let types::program::Step::Repeat { times, .. } = row {
                 if let Some(fewer) = types::program::Times::new(times.get().saturating_sub(1)) {
                     *times = fewer;
                 }
             }
         }
-        let report = scenes::explosion::step(&mut next.model, &mut finished, &scene, advance)
-            .map_err(Fault::Origin)?;'''
+        *track = scenes::explosion::state::BurstTrack::new(program,track.palette.clone()).unwrap();
+        let explosion = Explosion {
+            scene: &scene,'''
 case = "explosion/dark-light-and-draws"
 
 [[fault]]
@@ -3014,10 +3014,10 @@ rule = "screens-zebes/PlanetAppears"
 responsibility = "played"
 file = "crates/game/src/production/played/zebes.rs"
 before = """    batch
-        .append_sprite_writes(&placement)
+        .append_sprite_request(&request)
         .map_err(Fault::Sprites)
 }"""
-after = """    let _ = placement;
+after = """    let _ = (batch, request);
     Ok(())
 }"""
 case = "chain-any-0011-DF45/1004-2123"
@@ -3097,3 +3097,18 @@ after = '''let mut music = music;
         music.events.retain(|event| !matches!(event, OpeningEvent::Sample(Mode::Intro, _)));
         let ceres_flight = music.events.iter().find_map(flight_handoff);'''
 case = "any-power-on/0-569"
+
+[[fault]]
+name = "station-burst-drawing-reference-lost"
+rule = "screens-explosion/SceneDrawOrder"
+responsibility = "explosion"
+file = "crates/game/src/production/played/explosion.rs"
+before = "        let mut effects = EventEffects::default();"
+after = '''        let mut report = report;
+        for draw in &mut report.draws {
+            if matches!(draw.subject, scenes::explosion::DrawSubject::Burst(_)) {
+                draw.drawing.0.clear();
+            }
+        }
+        let mut effects = EventEffects::default();'''
+case = "explosion/dark-light-and-draws"

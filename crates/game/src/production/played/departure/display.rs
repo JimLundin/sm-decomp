@@ -14,7 +14,7 @@ fn publish(video: &mut Video, palette: &render::Palette, oam: &Oam) {
 }
 
 pub(super) fn station(video: &mut Video, state: &explosion::State, out: &explosion::Output) {
-    let Some((transform, pivot)) = out.plane else {
+    let Some((transform, pivot)) = out.plane() else {
         return;
     };
     let regs = &mut video.batch.registers;

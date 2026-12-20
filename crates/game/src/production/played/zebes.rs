@@ -13,11 +13,10 @@ use crate::exact::encode::colours;
 pub use crate::production::systems::zebes::Cut;
 use crate::state::video::{CgramWord, NmiBatch, Oam};
 use data::spritemap::{Spritemap, wrapping_column};
-use render::budget::{Placing, Rules as SpriteRules};
+use render::budget::Placing;
 use render::piece::PieceOffset;
 use render::sprite::{
-    self, SpriteColourRow, SpriteColours, SpriteDrawRequest, SpriteFigure, SpriteFrameOrder,
-    SpriteLayer,
+    SpriteColourRow, SpriteColours, SpriteDrawRequest, SpriteFigure, SpriteLayer,
 };
 use types::Pair;
 
@@ -226,7 +225,7 @@ impl State {
                 .ok_or(Fault::Sprite)?;
             append_picture(&mut batch, map, *intent)?;
         }
-        batch.finalise_oam();
+        batch.finalise_oam().map_err(Fault::Sprites)?;
         self.oam = batch.oam;
         Ok(())
     }
@@ -250,8 +249,11 @@ fn append_picture(
         )?;
         Some(piece)
     });
-    let figure = SpriteFigure::new(pieces.collect::<Option<_>>().ok_or(Fault::Sprite)?)
-        .ok_or(Fault::Sprite)?;
+    let figure = SpriteFigure::new(
+        pieces.collect::<Option<_>>().ok_or(Fault::Sprite)?,
+        Vec::new(),
+    )
+    .ok_or(Fault::Sprite)?;
     let request = SpriteDrawRequest {
         colours: SpriteColours::Replaced(palette),
         ..SpriteDrawRequest::unclipped(
@@ -261,15 +263,8 @@ fn append_picture(
             Placing::Wrapping,
         )
     };
-    let placement = sprite::contribution(
-        SpriteRules::REFERENCE,
-        &SpriteFrameOrder::ANY_OTHER_SCREEN,
-        batch.sprites,
-        &[request],
-    )
-    .map_err(|_| Fault::Sprites(crate::production::sprite_budget::Refusal::PastTheReach))?;
     batch
-        .append_sprite_writes(&placement)
+        .append_sprite_request(&request)
         .map_err(Fault::Sprites)
 }
 

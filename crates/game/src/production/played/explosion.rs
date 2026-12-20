@@ -6,7 +6,7 @@ use render::sprite::SpriteFrame;
 use scenes::blackout::{CompletedFrames, FinishedPasses};
 use scenes::explosion::state::ExplosionStage;
 use scenes::explosion::{
-    FrameAdvance, MapRegion, OriginOutsideRows, PublishedPicture, SceneEvent, StationState,
+    Explosion, ExplosionRefusal, ExplosionReport, FrameAdvance, MapRegion, SceneEvent, StationState,
 };
 use serde::{Deserialize, Serialize};
 use sound::MusicReply;
@@ -58,10 +58,19 @@ pub enum Pages {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Output {
     pub opening: StationOpening,
-    pub events: Vec<SceneEvent>,
-    pub picture: Option<SpriteFrame>,
-    pub plane: Option<AffinePlane>,
+    pub scene: ExplosionReport,
     pub pages: Vec<Pages>,
+    pivot: Pair<i16>,
+}
+
+impl Output {
+    #[must_use]
+    pub fn plane(&self) -> Option<AffinePlane> {
+        self.scene
+            .picture
+            .as_ref()
+            .map(|picture| (picture.plane, self.pivot))
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,7 +78,7 @@ pub enum Fault {
     ZebesFlight,
     Artwork,
     State,
-    Origin(OriginOutsideRows),
+    Scene(ExplosionRefusal),
     ColourEffect(effects::palette::Unsupported),
     Sprites(crate::production::sprite_budget::Refusal),
 }
@@ -90,6 +99,9 @@ impl State {
         if self.model.carried.destination != NamedStart::LandingSite {
             return Err(Fault::State);
         }
+        self.model
+            .validate_bursts(Some(&content.scene.tracks))
+            .map_err(Fault::Scene)?;
         effects::palette::check_state(
             &self.model.places,
             &content.effects,
@@ -113,17 +125,20 @@ impl State {
                 FrameAdvance::Finished {
                     completed: CompletedFrames::new(u16::from(*frames)).ok_or(Fault::State)?,
                     music,
-                    rules: rules.scene,
-                    sprite_budget: rules.sprites,
                 },
                 *frames,
             ),
         };
         let mut next = self.clone();
         let mut finished = FinishedPasses(clock.finished_frames);
-        let report =
-            scenes::explosion::step(&mut next.model, &mut finished, &content.scene, advance)
-                .map_err(Fault::Origin)?;
+        let explosion = Explosion {
+            scene: &content.scene,
+            rules: rules.scene,
+            sprite_budget: rules.sprites,
+        };
+        let report = explosion
+            .step(&mut next.model, &mut finished, advance)
+            .map_err(Fault::Scene)?;
         let mut effects = EventEffects::default();
         for event in &report.events {
             next.receive(content, event, &mut effects)?;
@@ -139,23 +154,15 @@ impl State {
             },
         )
         .map_err(Fault::ColourEffect)?;
-        let picture = match report.picture {
-            PublishedPicture::Draws { sprite_frame, .. } => Some(sprite_frame),
-            PublishedPicture::None => None,
-        };
-        if let Some(sprite_frame) = &picture {
-            next.draw(sprite_frame)?;
+        if let Some(picture) = &report.picture {
+            next.draw(&picture.sprite_frame)?;
         }
-        let plane = report
-            .plane
-            .map(|transform| (transform, content.scene.pivot));
         clock.finished_frames = finished.0;
         *self = next;
         Ok(Output {
             opening,
-            events: report.events,
-            picture,
-            plane,
+            scene: report,
+            pivot: content.scene.pivot,
             pages: effects.pages,
         })
     }

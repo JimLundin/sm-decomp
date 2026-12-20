@@ -56,7 +56,7 @@ fn append_fixed(out: &mut Vec<u16>, value: Fixed) {
     out.extend([u16::from_le_bytes([c, d]), u16::from_le_bytes([a, b])]);
 }
 
-const fn group_id(group: BurstGroup) -> u16 {
+pub(super) const fn group_id(group: BurstGroup) -> u16 {
     match group {
         BurstGroup::First => 1,
         BurstGroup::Middle => 2,
@@ -128,14 +128,14 @@ pub(crate) fn actual(
         fields.push(quantity("dark", dark.get()));
     }
     if let Some(output) = output {
-        if output.plane.is_some() {
-            plane.0 = output.plane;
+        if let Some(view) = output.plane() {
+            plane.0 = Some(view);
         }
         fields.extend(page_writes(output));
         if !matches!(scene.stage, ExplosionStage::Pending(_)) {
             fields.extend(drawn(state, plane, hold, content)?);
         }
-        fields.push(ordered_requests(&output.events)?);
+        fields.push(ordered_requests(&output.scene.events)?);
     } else {
         fields.push(words("requests", []));
     }
@@ -198,8 +198,8 @@ fn page_writes(output: &Output) -> Vec<Observation> {
     fields
 }
 
-pub(crate) fn burst_sample(burst: &Burst, track: &BurstTrack) -> Result<Option<u16>, Outcome> {
-    match (burst.cursor.at, track.program.showing(burst.cursor)) {
+fn burst_sample(burst: &Burst, track: &BurstTrack) -> Result<Option<u16>, Outcome> {
+    match (burst.cursor.at, track.program().showing(burst.cursor)) {
         (At::On(step), Some(BurstShow::Drawing(_))) => u16::try_from(step.0.saturating_add(1))
             .map(Some)
             .map_err(|_| data_failure(None, "station burst sample")),
@@ -213,13 +213,13 @@ fn burst_age(burst: &Burst, track: &BurstTrack) -> Option<i16> {
     let At::On(step) = burst.cursor.at else {
         return i16::try_from(remaining).ok()?.checked_neg();
     };
-    let Step::Show { hold, .. } = track.program.0.get(step.0)? else {
+    let Step::Show { hold, .. } = track.program().0.get(step.0)? else {
         return None;
     };
     let mut pass = 0_u32;
     let mut before = 0_u32;
     let mut prior_passes = 0;
-    for (index, row) in track.program.0.iter().enumerate() {
+    for (index, row) in track.program().0.iter().enumerate() {
         match row {
             Step::Show { hold, .. } => {
                 let frames = u32::from(hold.get());

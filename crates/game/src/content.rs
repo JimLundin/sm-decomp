@@ -56,7 +56,7 @@ impl Content {
             graphics: Some(ceres.graphics.clone()),
             shaft_track: Some(shaft::track(shaft)),
             wall_jump_dust_art: Some(ceres.wall_jump_dust),
-            shaft_vent_art: Some(looks.shaft_vents.clone()),
+            vent_figures: looks.shaft_vents.clone(),
             shaft_burst_art: Some(
                 shaft::BurstArt::new(ceres.shaft_burst.clone())
                     .map_err(|_| ImportFault::ShaftBurstEncoding)?,
@@ -64,7 +64,7 @@ impl Content {
             movement: intake.movement,
             appearance: AppearanceContent::from_cartridge(assets),
             samus_uploads: Some(assets.samus_body.uploads.clone()),
-            ridley_picture: Some(looks.ridley.clone()),
+            ridley_picture: Some(looks.ridley.ordinary.clone()),
             colour_groups: intake.colour_groups,
             loader: loader::loader_content(
                 &assets.rooms,

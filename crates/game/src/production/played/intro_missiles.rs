@@ -259,6 +259,6 @@ fn draw(pictures: w1::IntroPictures, content: &Content) -> Result<SpriteDraw, Fa
 pub fn prepare_sprite_visits(visits: &[SpriteDraw]) -> Result<Oam, Refusal> {
     let mut batch = NmiBatch::default();
     batch.append_archived_visits(visits, SpriteLayer::SamusShots)?;
-    batch.finalise_oam();
+    batch.finalise_oam()?;
     Ok(batch.oam)
 }

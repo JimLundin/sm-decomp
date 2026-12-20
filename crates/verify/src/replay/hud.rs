@@ -550,15 +550,23 @@ pub(crate) fn countdown_drawn(
     figures: &data::assets::countdown::Figures,
     clock: hud::BegunCountdown,
 ) -> Option<(game::state::video::NmiBatch, usize)> {
-    let (draw, sprites) = game::production::hud::CountdownFigures::new(figures)
-        .ok()?
-        .sprites(hud::CountdownPicture::Shown {
-            place: clock.place.whole_pixels(),
-            time: clock.time_left,
-        })?;
+    let picture = hud::CountdownPicture::Shown {
+        place: clock.place.whole_pixels(),
+        time: clock.time_left,
+    };
     let mut batch = game::state::video::NmiBatch::default();
-    batch.draw_counted(draw, &sprites).ok()?;
-    Some((batch, sprites.pieces.len()))
+    let contribution = picture
+        .sprite_contribution(
+            || game::production::hud::countdown_art(figures),
+            render::budget::Rules::REFERENCE,
+            batch.sprites,
+        )
+        .ok()?;
+    let hud::CountdownContribution::Placed(placed) = contribution else {
+        return None;
+    };
+    batch.write_sprite_group(&placed, 0..0).ok()?;
+    Some((batch, placed.writes.len()))
 }
 
 #[cfg(test)]

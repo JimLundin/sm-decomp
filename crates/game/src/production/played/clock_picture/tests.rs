@@ -42,3 +42,65 @@ fn a_saved_ready_picture_publishes_without_drawing_it_again() {
     restored.publish();
     assert_eq!(restored.published, Vec::<[u8; 5]>::new());
 }
+
+#[test]
+fn the_clock_encodes_signed_offsets_and_replaces_the_colour_row() {
+    use data::spritemap::{SpriteAttributes, SpriteSize, Spritemap, SpritemapEntry};
+    let figures = Figures {
+        frame: Spritemap {
+            entries: vec![SpritemapEntry {
+                x: 511,
+                y: 255,
+                size: SpriteSize::Large,
+                attributes: SpriteAttributes {
+                    tile: 1025,
+                    palette: 7,
+                    priority: 7,
+                    flip: types::Flip::Both,
+                },
+            }],
+        },
+        digits: Default::default(),
+    };
+    let mut clock = ClockPicture::default();
+    clock.prepare(&figures, zero()).unwrap();
+    assert_eq!(clock.prepared, [[127, 47, 1, 0xfa, 2]]);
+    assert_eq!(clock.published, Vec::<[u8; 5]>::new());
+}
+
+fn zero() -> CountdownPicture {
+    CountdownPicture::Shown {
+        place: hud::PicturePlace::new(types::Pair { x: 128, y: 48 }).unwrap(),
+        time: hud::TimeLeft::new(0, 0, 0).unwrap(),
+    }
+}
+
+#[test]
+fn only_a_kept_clock_skips_art_checks_and_refusals_preserve_both_pictures() {
+    use data::spritemap::{Spritemap, SpritemapEntry};
+    let pieces = |n| Spritemap {
+        entries: vec![SpritemapEntry::default(); n],
+    };
+    let mut art = Figures {
+        frame: pieces(1),
+        digits: core::array::from_fn(|_| pieces(1)),
+    };
+    art.digits[9] = pieces(65_536);
+    let mut clock = ClockPicture {
+        prepared: vec![[1; 5]],
+        published: vec![[2; 5]],
+    };
+    let before = clock.clone();
+    assert_eq!(clock.prepare(&art, CountdownPicture::Absent), None);
+    assert_eq!(clock, before);
+    clock.prepare(&art, CountdownPicture::Kept).unwrap();
+    assert_eq!(clock, before);
+    clock.publish();
+    assert_eq!(clock.published, before.prepared);
+
+    art.digits[9] = pieces(1);
+    art.frame = pieces(65_530);
+    let mut clock = before.clone();
+    assert_eq!(clock.prepare(&art, zero()), None);
+    assert_eq!(clock, before);
+}

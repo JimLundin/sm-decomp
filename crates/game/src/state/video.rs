@@ -664,6 +664,7 @@ pub struct NmiBatch {
     pub registers: Registers,
     pub fixed_colour: [ColourWrite; 3],
     pub oam: Oam,
+    #[serde(deserialize_with = "restore_sprite_cursor")]
     pub sprites: render::budget::SlotsUsed,
     #[serde(with = "serde_big_array::BigArray")]
     pub cgram: [CgramWord; CGRAM_COLOURS],
@@ -671,6 +672,15 @@ pub struct NmiBatch {
     pub samus_tiles: SamusTileUploads,
     pub standing_strips: StandingStrips,
     pub level: LevelUploads,
+}
+
+fn restore_sprite_cursor<'de, D: serde::Deserializer<'de>>(
+    reader: D,
+) -> Result<render::budget::SlotsUsed, D::Error> {
+    use render::budget::{Rules, SlotsUsed};
+    let stored = SlotsUsed::deserialize(reader)?;
+    SlotsUsed::restore(Rules::REFERENCE, stored.0)
+        .map_err(|_| serde::de::Error::custom("sprite cursor beyond the physical table's reach"))
 }
 
 impl Default for NmiBatch {
@@ -721,12 +731,12 @@ pub struct Video {
 
 impl Video {
     pub(crate) const fn has_valid_image(video: Option<&Self>) -> bool {
-        matches!(video, Some(image) if image.has_vram())
+        matches!(video, Some(image) if image.valid_image())
     }
 
     #[must_use]
-    pub(crate) const fn has_vram(&self) -> bool {
-        self.memory.vram.len() == VRAM_WORDS
+    pub(crate) const fn valid_image(&self) -> bool {
+        self.memory.vram.len() == VRAM_WORDS && self.batch.valid_cursor()
     }
 
     #[must_use]

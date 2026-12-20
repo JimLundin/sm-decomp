@@ -120,7 +120,7 @@ impl RoomVideo {
     pub(super) fn prepare_shaft_picture(
         &mut self,
         platform: Option<AlternatingLook>,
-        draws: Vec<ShaftDraw>,
+        draws: Vec<ShaftDraw<'_>>,
         content: &Content,
     ) -> Result<(), Fault> {
         let art = &content.graphics.as_deref().ok_or(Fault::Escape)?.shaft;
@@ -302,11 +302,14 @@ impl RoomVideo {
         Ok(start..usize::from(self.video.batch.sprites.0))
     }
 
-    pub(super) fn publish_sprites(&mut self) {
-        if bool::from(std::mem::take(&mut self.sprite_pending)) {
-            self.video.batch.finalise_oam();
-            self.video.upload_oam();
-        }
+    pub(super) fn publish_sprites(&mut self) -> Result<(), Fault> {
+        let Sprites::Pending = self.sprite_pending else {
+            return Ok(());
+        };
+        self.video.batch.finalise_oam().map_err(Fault::Sprites)?;
+        self.video.upload_oam();
+        self.sprite_pending = Sprites::Published;
+        Ok(())
     }
 
     pub(super) fn publish_room(

@@ -9,6 +9,7 @@ pub mod countdown;
 pub mod discovery;
 pub mod enemy;
 pub mod explosion;
+mod figure;
 pub mod flashback;
 pub mod flight;
 pub mod frames;

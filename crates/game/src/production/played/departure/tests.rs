@@ -132,8 +132,12 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
         let Scene::Station(station) = &run.scene else {
             panic!("the checkpoint must contain the last station picture");
         };
-        let observed =
-            SceneObservation::Station(station.model.observe(scenes::blackout::FinishedPasses(0)));
+        let observed = SceneObservation::Station(
+            station
+                .model
+                .observe(scenes::blackout::FinishedPasses(0), None)
+                .unwrap(),
+        );
         let plan = schedule_scene_cut(&run.departure, observed);
         let start = plan
             .flight_entry()

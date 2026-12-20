@@ -1,8 +1,12 @@
+use crate::figure::{ContactFamily, actor_figure};
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
-use data::assets::ridley_picture::{Art, BodyLooks};
-use data::assets::world::Pair;
-use data::spritemap::{ExtendedMap, ExtendedPiece, Spritemap};
+use actors::bosses::ridley::art::{BodyPart, LinkFigure, RidleyArt, TIP_LOOKS, WingFigures};
+use actors::bosses::ridley::baby::BabyLook;
+use actors::bosses::ridley::roar::RidleyLook;
+use data::assets::ridley_picture::Art;
+use data::spritemap::SpriteFigure;
+use enum_map::enum_map;
 
 const BANK: u8 = 0xa6;
 const WINGS: u16 = 0xdb02;
@@ -10,42 +14,57 @@ const TIPS: u16 = 0xdcba;
 
 pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
     let read = Reader::new(rom, "Ceres Ridley art");
-    let wings = |side: usize| {
-        let name = format!("Ceres Ridley wings side {side}");
-        let read = read.record(&name);
-        let counts = [6, 5, 3, 3, 5, 6, 5, 3, 3, 5];
-        let addresses = Place::new(BANK, WINGS);
-        maps(
-            read,
-            counts.into_iter().enumerate().map(|(beat, count)| {
-                let pointer = pointer(
-                    read,
-                    addresses,
-                    side.saturating_mul(counts.len())
-                        .saturating_add(beat)
-                        .saturating_mul(2),
-                )?;
-                simple(read, pointer, count)
-            }),
+    let mut contacts = ContactFamily::default();
+    let mut body = |at| extended(read, Place::new(BANK, at), 4, &mut contacts);
+    let bodies = enum_map! {
+        RidleyLook::Rest => body(0xe983)?,
+        RidleyLook::Open => body(0xe9c7)?,
+        RidleyLook::Wide => body(0xe9e9)?,
+        RidleyLook::TakeOff1 => body(0xea4f)?,
+        RidleyLook::TakeOff2 => body(0xea71)?,
+    };
+    let right = enum_map! {
+        RidleyLook::Rest => body(0xe9a5)?,
+        RidleyLook::Open => body(0xea0b)?,
+        RidleyLook::Wide => body(0xea2d)?,
+        RidleyLook::TakeOff1 => body(0xea93)?,
+        RidleyLook::TakeOff2 => body(0xeab5)?,
+    };
+    let front = extended(read, Place::new(BANK, 0xead7), 1, &mut contacts)?;
+    let baby = |offset| {
+        let baby = read.record("Ceres Ridley baby");
+        let simple = baby.spritemap(Place::new(BANK, offset))?;
+        if simple.entries.len() != 5 {
+            return Err(baby.refused(Why::Layout));
+        }
+        simple.figure().ok_or_else(|| baby.refused(Why::Range))
+    };
+    let link = |offset| {
+        simple(
+            read.record("Ceres Ridley tail links"),
+            Place::new(BANK, offset),
+            1,
         )
     };
-    let extended = |name, at, count| extended(read.record(name), Place::new(BANK, at), count);
-    let baby = read.record("Ceres Ridley baby");
-    let links = read.record("Ceres Ridley tail links");
     let tip = read.record("Ceres Ridley tail tip");
-    Ok(Art {
-        baby: maps(
-            baby,
-            [0xbffd, 0xc018, 0xc033].map(|at| simple(baby, Place::new(BANK, at), 5)),
-        )?,
-        wings: [wings(0)?, wings(1)?],
-        links: maps(
-            links,
-            [0xdc90, 0xdc97, 0xdc9e].map(|at| simple(links, Place::new(BANK, at), 1)),
-        )?,
-        tip: maps(
+    let ordinary = RidleyArt {
+        babies: enum_map! {
+            BabyLook::First => baby(0xbffd)?,
+            BabyLook::Second => baby(0xc018)?,
+            BabyLook::Third => baby(0xc033)?,
+        },
+        wings: WingFigures {
+            left: wings(read, 0)?,
+            right: wings(read, 1)?,
+        },
+        links: enum_map! {
+            LinkFigure::Base => link(0xdc90)?,
+            LinkFigure::Middle => link(0xdc97)?,
+            LinkFigure::Outer => link(0xdc9e)?,
+        },
+        tips: maps(
             tip,
-            (0_usize..16).map(|look| {
+            (0..TIP_LOOKS).map(|look| {
                 simple(
                     tip,
                     pointer(tip, Place::new(BANK, TIPS), look.saturating_mul(2))?,
@@ -53,76 +72,71 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
                 )
             }),
         )?,
-        left: BodyLooks {
-            rest: extended("Ceres Ridley left rest", 0xe983, 4)?,
-            open: extended("Ceres Ridley left open", 0xe9c7, 4)?,
-            wide: extended("Ceres Ridley left wide", 0xe9e9, 4)?,
-            takeoff1: extended("Ceres Ridley left takeoff1", 0xea4f, 4)?,
-            takeoff2: extended("Ceres Ridley left takeoff2", 0xea71, 4)?,
-        },
-        right: BodyLooks {
-            rest: extended("Ceres Ridley right rest", 0xe9a5, 4)?,
-            open: extended("Ceres Ridley right open", 0xea0b, 4)?,
-            wide: extended("Ceres Ridley right wide", 0xea2d, 4)?,
-            takeoff1: extended("Ceres Ridley right takeoff1", 0xea93, 4)?,
-            takeoff2: extended("Ceres Ridley right takeoff2", 0xeab5, 4)?,
-        },
-        front: extended("Ceres Ridley front", 0xead7, 1)?,
-        attached_door: crate::actors::attached_ridley_door(rom)?,
+        door: actor_figure(
+            read.record("Ceres Ridley door"),
+            &crate::actors::attached_ridley_door(rom)?,
+            Vec::new(),
+        )?,
+        bodies,
+        body_reactions: contacts.reactions,
+    };
+    Ok(Art {
+        ordinary,
+        right,
+        front,
     })
+}
+
+fn wings(
+    read: Reader<'_>,
+    side: usize,
+) -> Result<[SpriteFigure; actors::bosses::ridley::art::WING_BEATS], Refused> {
+    let read = read.record("Ceres Ridley wings");
+    let counts = [6, 5, 3, 3, 5, 6, 5, 3, 3, 5];
+    maps(
+        read,
+        counts.into_iter().enumerate().map(|(beat, count)| {
+            let index = side.saturating_mul(counts.len()).saturating_add(beat);
+            simple(
+                read,
+                pointer(read, Place::new(BANK, WINGS), index.saturating_mul(2))?,
+                count,
+            )
+        }),
+    )
+}
+
+fn simple(read: Reader<'_>, at: Place, count: usize) -> Result<SpriteFigure, Refused> {
+    if usize::from(read.word(at)?) != count {
+        return Err(read.refused(Why::Layout));
+    }
+    actor_figure(read, &read.spritemap(at)?, Vec::new())
 }
 
 fn maps<const N: usize>(
     read: Reader<'_>,
-    input: impl IntoIterator<Item = Result<Spritemap, Refused>>,
-) -> Result<[Spritemap; N], Refused> {
+    input: impl IntoIterator<Item = Result<SpriteFigure, Refused>>,
+) -> Result<[SpriteFigure; N], Refused> {
     let maps = input.into_iter().collect::<Result<Vec<_>, _>>()?;
     maps.try_into().map_err(|_| read.refused(Why::Layout))
 }
 
-fn simple(read: Reader<'_>, at: Place, count: usize) -> Result<Spritemap, Refused> {
-    if usize::from(read.word(at)?) != count {
-        return Err(read.refused(Why::Layout));
-    }
-    read.spritemap(at)
-}
-
-fn extended(read: Reader<'_>, at: Place, count: usize) -> Result<Vec<ExtendedMap>, Refused> {
+fn extended(
+    read: Reader<'_>,
+    at: Place,
+    count: usize,
+    contacts: &mut ContactFamily,
+) -> Result<Vec<BodyPart>, Refused> {
     if usize::from(read.word(at)?) != count {
         return Err(read.refused(Why::Layout));
     }
     (0..count)
         .map(|index| {
-            const SUBMAP_BYTES: usize = 8;
-            let start = index.saturating_mul(SUBMAP_BYTES).saturating_add(2);
-            let map = pointer(read, at, start.saturating_add(4))?;
-            let count = usize::from(read.word(map)?);
-            if !(1..=32).contains(&count) {
+            let (offset, figure) = contacts.part(read, at, index)?;
+            if !(1..=32).contains(&figure.pieces().len()) {
                 return Err(read.refused(Why::Layout));
             }
-            let entries = read.advance(map, 2)?;
-            let pieces = read
-                .bytes(entries, count.saturating_mul(5))?
-                .as_chunks::<5>()
-                .0
-                .iter()
-                .map(|&bytes| {
-                    let [low, high, ..] = bytes;
-                    ExtendedPiece {
-                        sprite: crate::spritemap::entry(bytes),
-                        x_word: u16::from_le_bytes([low, high]),
-                    }
-                })
-                .collect();
-            Ok(ExtendedMap {
-                offset: Pair {
-                    x: read.word(read.advance(at, start)?)?.cast_signed(),
-                    y: read
-                        .word(read.advance(at, start.saturating_add(2))?)?
-                        .cast_signed(),
-                },
-                pieces,
-            })
+            Ok(BodyPart { offset, figure })
         })
         .collect()
 }

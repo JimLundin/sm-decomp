@@ -115,7 +115,7 @@ pub struct Content {
     pub shaft_track: Option<shaft::Track>,
     pub graphics: Option<std::sync::Arc<data::assets::RoomGraphics>>,
     pub wall_jump_dust_art: Option<data::assets::samus::WallJumpDustArt>,
-    pub shaft_vent_art: Option<data::assets::shaft::VentPictures>,
+    pub vent_figures: actors::vent::figures::VentFigures,
     pub shaft_burst_art: Option<shaft::BurstArt>,
     pub movement: MovementContent,
     pub appearance: AppearanceContent,
@@ -134,7 +134,7 @@ pub struct Content {
     pub ridley: RidleyContent,
     pub ridley_ribs_art: Option<data::assets::ridley_ribs::Art>,
     pub warning: Option<warning::Content>,
-    pub ridley_picture: Option<data::assets::ridley_picture::Art>,
+    pub ridley_picture: Option<actors::bosses::ridley::art::RidleyArt>,
 }
 
 fn serialize_rooms<S: serde::Serializer>(rooms: &Rooms, serializer: S) -> Result<S::Ok, S::Error> {
@@ -348,7 +348,7 @@ impl State {
         if passing.timing.publishes() {
             sinks
                 .display
-                .stage(|| Self::publish_sprites(room_video, content));
+                .receive((), || Self::publish_sprites(room_video, content))?;
             output.serviced_vram =
                 room_video.publish_room(content.standing.as_ref(), sinks.display)?;
         }
@@ -367,13 +367,14 @@ impl State {
         );
     }
 
-    fn publish_sprites(room_video: &mut RoomVideo, content: &Content) {
-        room_video.publish_sprites();
+    fn publish_sprites(room_video: &mut RoomVideo, content: &Content) -> Result<(), Fault> {
+        room_video.publish_sprites()?;
         let Some(uploads) = &content.samus_uploads else {
-            return;
+            return Ok(());
         };
         room_video.video.transfer_samus_tiles(uploads);
         room_video.video.batch.samus_tiles = crate::state::video::SamusTileUploads::default();
+        Ok(())
     }
 
     fn play(

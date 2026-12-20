@@ -1,63 +1,48 @@
-use super::Figures;
 use crate::production::played::room_video::RoomVideo;
 use crate::production::played::station::Enemies;
 use crate::production::played::tests::{content, state};
+use actors::bosses::ridley::art::{BodyPart, RidleyArt, WingFigures};
 use actors::bosses::ridley::baby::BabyLook;
 use actors::bosses::ridley::picture::{HisPicture, RoomAsDrawn};
 use core::num::Wrapping;
-use data::assets::ridley_picture::{Art, BodyLooks};
-use data::spritemap::{ExtendedMap, ExtendedPiece, SpriteAttributes, Spritemap, SpritemapEntry};
+use data::spritemap::{SpriteAttributes, SpriteFigure, Spritemap, SpritemapEntry};
 use types::Pair;
 
-fn piece(tile: u16, palette: u8) -> SpritemapEntry {
-    SpritemapEntry {
-        attributes: SpriteAttributes {
-            tile,
-            palette,
-            ..SpriteAttributes::default()
-        },
-        ..SpritemapEntry::default()
-    }
-}
-
-fn map(tile: u16, palette: u8) -> Spritemap {
+fn figure(tile: u16, palette: u8) -> SpriteFigure {
     Spritemap {
-        entries: vec![piece(tile, palette)],
-    }
-}
-
-fn art(door_palette: u8) -> Art {
-    let body = BodyLooks {
-        rest: vec![ExtendedMap {
-            offset: Pair { x: 0, y: 0 },
-            pieces: vec![ExtendedPiece {
-                sprite: piece(2, 0),
-                x_word: 0,
-            }],
+        entries: vec![SpritemapEntry {
+            attributes: SpriteAttributes {
+                tile,
+                palette,
+                ..SpriteAttributes::default()
+            },
+            ..SpritemapEntry::default()
         }],
-        open: Vec::new(),
-        wide: Vec::new(),
-        takeoff1: Vec::new(),
-        takeoff2: Vec::new(),
-    };
-    Art {
-        baby: [map(1, 3), Spritemap::default(), Spritemap::default()],
-        wings: core::array::from_fn(|_| core::array::from_fn(|_| Spritemap::default())),
-        links: core::array::from_fn(|_| Spritemap::default()),
-        tip: core::array::from_fn(|_| Spritemap::default()),
-        left: body.clone(),
-        right: body,
-        front: Vec::new(),
-        attached_door: map(3, door_palette),
     }
+    .figure()
+    .unwrap()
 }
 
-#[test]
-fn the_content_keeps_the_babys_palette_and_refuses_one_the_writer_would_or_in() {
-    let figures = Figures::new(&art(0)).unwrap();
-    let first = &figures.babies[BabyLook::First];
-    assert_eq!(first.first().map(|piece| piece.palette.number()), Some(3));
-    assert!(Figures::new(&art(2)).is_err());
+fn art() -> RidleyArt {
+    use actors::bosses::ridley::roar::RidleyLook;
+    let mut art = RidleyArt {
+        tips: [const { SpriteFigure::EMPTY }; actors::bosses::ridley::art::TIP_LOOKS],
+        links: enum_map::EnumMap::from_fn(|_| SpriteFigure::EMPTY),
+        wings: WingFigures {
+            left: core::array::from_fn(|_| SpriteFigure::EMPTY),
+            right: core::array::from_fn(|_| SpriteFigure::EMPTY),
+        },
+        babies: enum_map::EnumMap::from_fn(|_| SpriteFigure::EMPTY),
+        door: figure(3, 0),
+        bodies: enum_map::EnumMap::default(),
+        body_reactions: None,
+    };
+    art.babies[BabyLook::First] = figure(1, 3);
+    art.bodies[RidleyLook::Rest].push(BodyPart {
+        offset: Pair { x: 0, y: 0 },
+        figure: figure(2, 0),
+    });
+    art
 }
 
 #[test]
@@ -86,7 +71,7 @@ fn without_ridley_only_her_picture_is_written() {
         .unwrap();
     assert_eq!(spans.samus, Some(0..1));
     assert_eq!(spans.door, None);
-    let figures = Figures::new(&art(0)).unwrap();
+    let art = art();
     let room = RoomAsDrawn {
         view: Pair {
             x: Wrapping(0),
@@ -107,7 +92,7 @@ fn without_ridley_only_her_picture_is_written() {
             },
         }),
     };
-    let draws = figures.with_art(|art| picture.late_draws(art, room));
+    let draws = picture.late_draws(&art, room);
     assert_eq!(draws.len(), 1);
 }
 
@@ -121,7 +106,7 @@ fn discarding_the_body_writer_still_spends_ridleys_retained_shake() {
 
     let mut room = state(Vec::new());
     let mut content = content();
-    content.ridley_picture = Some(art(0));
+    content.ridley_picture = Some(art());
     let ridley = CeresRidley {
         clock: ActorClock { count: 1, shake: 2 },
         phase: RidleyPhase::InFlight(FlightPhase::Hovering),

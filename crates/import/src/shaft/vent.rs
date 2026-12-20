@@ -1,35 +1,56 @@
-use crate::reader::{Reader, Refused};
-use crate::rom::{Lorom, RomAddress};
-use data::assets::shaft::VentPictures;
-use data::spritemap::Spritemap;
+use crate::figure::ContactFamily;
+use crate::reader::{Place, Reader, Refused, Why};
+use crate::rom::Lorom;
+use actors::vent::figures::VentFigures;
+use actors::vent::puff::{PUFF_FIGURES, VentFacing};
+use data::spritemap::SpriteFigure;
+use enum_map::enum_map;
 
 const BANK: u8 = 0xa6;
 const FIGURE_BYTES: usize = 10;
-const SPRITEMAP_POINTER: usize = 6;
 
-pub fn import(rom: Lorom<'_>) -> Result<VentPictures, Refused> {
+pub fn import(rom: Lorom<'_>) -> Result<VentFigures, Refused> {
     let read = Reader::new(rom, "shaft vent figures");
-    Ok(VentPictures {
-        up: direction(read.record("shaft vent up"), 0xf142)?,
-        left: direction(read.record("shaft vent left"), 0xf188)?,
-        down: direction(read.record("shaft vent down"), 0xf1ce)?,
-        right: direction(read.record("shaft vent right"), 0xf214)?,
+    let mut initial = ContactFamily::default();
+    let placed = figure(read, Place::new(0xa0, 0x804f), &mut initial)?;
+    let mut puffs = ContactFamily::default();
+    let mut direction = |start| {
+        let first = Place::new(BANK, start);
+        let mut figures = [const { SpriteFigure::EMPTY }; PUFF_FIGURES];
+        for (index, slot) in figures.iter_mut().enumerate() {
+            *slot = figure(
+                read,
+                read.advance(first, index.saturating_mul(FIGURE_BYTES))?,
+                &mut puffs,
+            )?;
+        }
+        Ok::<_, Refused>(figures)
+    };
+    let figures = enum_map! {
+        VentFacing::Up => direction(0xf142)?,
+        VentFacing::Left => direction(0xf188)?,
+        VentFacing::Down => direction(0xf1ce)?,
+        VentFacing::Right => direction(0xf214)?,
+    };
+    Ok(VentFigures {
+        placed,
+        placed_reactions: initial.reactions,
+        puffs: figures,
+        puff_reactions: puffs.reactions,
     })
 }
 
-fn direction(read: Reader<'_>, start: u16) -> Result<[Spritemap; VentPictures::FIGURES], Refused> {
-    let first = RomAddress::new(BANK, start);
-    let mut figures = [const {
-        Spritemap {
-            entries: Vec::new(),
-        }
-    }; VentPictures::FIGURES];
-    for (figure, map) in figures.iter_mut().enumerate() {
-        let offset = figure
-            .wrapping_mul(FIGURE_BYTES)
-            .wrapping_add(SPRITEMAP_POINTER);
-        let pointer = read.word(read.advance(first, offset)?)?;
-        *map = read.spritemap(RomAddress::new(BANK, pointer))?;
+fn figure(
+    read: Reader<'_>,
+    at: Place,
+    family: &mut ContactFamily,
+) -> Result<SpriteFigure, Refused> {
+    if read.byte(at)? != 1 {
+        return Err(read.refused(Why::Layout));
     }
-    Ok(figures)
+    let (offset, figure) = family.part(read, at, 0)?;
+    if offset.x != 0 || offset.y != 0 {
+        return Err(read.refused(Why::Layout));
+    }
+    Ok(figure)
 }

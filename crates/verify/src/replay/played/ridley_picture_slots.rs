@@ -5,7 +5,7 @@ use crate::replay::landing_site;
 use game::state::video::Oam;
 
 const ROW: &str = "chain-any-0006-E0B5";
-const BODY: [(u64, usize, usize); 11] = [
+const BODY: [(u64, usize, usize); 12] = [
     (577, 22, 26),
     (682, 25, 29),
     (702, 24, 29),
@@ -17,6 +17,7 @@ const BODY: [(u64, usize, usize); 11] = [
     (881, 10, 25),
     (1027, 7, 26),
     (1028, 17, 26),
+    (1083, 14, 12),
 ];
 const DOOR: [(u64, usize, usize); 6] = [
     (7, 5, 5),
