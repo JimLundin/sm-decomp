@@ -54,18 +54,23 @@ pub use hurt::{PulseOutcome, Pulsed};
 pub use inputs::{
     Activity, AppearanceContent, ButtonHold, Charge, Dash, DashDuringMoves, DashEnd, DashReport,
     DashStart, DrawVerticalHeading, Figure, GrappleActivity, Inputs, Liquid, MissingClip,
-    MoveEvent, PulseColours, SoundsWaiting, Submersion,
+    MoveEvent, PulseColours, Submersion,
 };
-pub use passage::{PassageBodies, PassageDrawing};
+pub use passage::{
+    PassageBodies, PassageDrawing, PassageSpinOpportunity, PassageSpinRefusal, passage_spin_restart,
+};
 pub use placement::StandingPlacement;
 pub use progress::{ClipProgress, InvalidClipProgress};
 pub use reach::{ElevatorReach, StandingClip};
 pub use rules::AppearanceRules;
-pub use sounds::{GraphicalContact, Sound, SoundOffer, SoundQueue};
+pub use run::BoostSound;
+pub use sounds::{GraphicalContact, at_the_door, spin_end};
 pub use sprite_group::BodySpriteGroup;
 pub use state::{Animation, Appearance, Laps, LapsLeft};
 pub use touchdown::{
     Air, AppearanceMoves, LandingAtmosphereCleared, MissingHalfHeight, TouchdownGraphics,
     UnsupportedAir,
 };
-pub use update::{AppearanceFrame, FrameOutputs, FramePart, update};
+pub use update::{
+    AppearanceFrame, AppearanceRefusal, FrameOutputs, FramePart, PlayerSoundOffers, update,
+};

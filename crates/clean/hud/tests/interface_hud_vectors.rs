@@ -702,12 +702,17 @@ mod shape {
     #[serde(try_from = "String")]
     pub struct EventIn(pub HudEvent);
 
+    impl EventIn {
+        const CLICK: HudEvent =
+            HudEvent::Click(sound::EffectOffer::usual(sound::CueId::ItemSwitchClick));
+    }
+
     impl TryFrom<String> for EventIn {
         type Error = String;
         fn try_from(text: String) -> Result<Self, String> {
             let item = match text.strip_prefix("Switched:") {
                 Some(item) => item,
-                None if text == "Click" => return Ok(Self(HudEvent::Click)),
+                None if text == "Click" => return Ok(Self(Self::CLICK)),
                 None => return Err(format!("unknown event {text}")),
             };
             let item = ItemName::deserialize(

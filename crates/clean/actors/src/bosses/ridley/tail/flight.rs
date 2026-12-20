@@ -1,5 +1,7 @@
 use core::num;
 
+use sound::{CueId, EffectOffer};
+
 use types::bounded::Bounded;
 use types::bounded_quantity;
 use types::{Pair, Px};
@@ -95,23 +97,19 @@ bounded_quantity! {
 }
 
 impl SwishRuns {
-    fn tick(&mut self, pace: SwingPace) -> Option<TailSwish> {
+    fn tick(&mut self, pace: SwingPace) -> Option<EffectOffer> {
         let swish = pace == SwingPace::Whip && self.0 == Bounded::HIGHEST;
         self.0 = if pace == SwingPace::Whip && !swish {
             self.0.saturating_successor()
         } else {
             Bounded::LOWEST
         };
-        if swish { Some(TailSwish) } else { None }
+        if swish {
+            Some(EffectOffer::usual(CueId::TailSwish))
+        } else {
+            None
+        }
     }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TailSwish;
-
-impl TailSwish {
-    pub const CHANNEL: u8 = 3;
-    pub const QUEUE_LIMIT: u8 = 6;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -241,7 +239,7 @@ impl FlightTail {
         (position, curl): (Pair<Px>, TailCurl),
         aim: TailAim,
         her: Option<&Her>,
-    ) -> Option<TailSwish> {
+    ) -> Option<EffectOffer> {
         // Spec: GetawayBackdrop.
         let swish = self.swish.tick(self.pace);
         let swings = aim.phase != RidleyPhase::GETAWAY_START;

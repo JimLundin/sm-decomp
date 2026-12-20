@@ -1,10 +1,10 @@
 use super::Presence;
 use player::appearance::{
     Appearance, AppearanceProgram, AppearanceRules, Clip, ClipMarks, ClipProgress, Control, Dash,
-    DashReport, ElevatorReach, FramePart, Frames, MoveEvent, Sound, StandingClip,
-    StandingPlacement, Step,
+    DashReport, ElevatorReach, FramePart, Frames, MoveEvent, StandingClip, StandingPlacement, Step,
 };
 use serde::Deserialize;
+use sound::CueId;
 use types::program::{self, Program};
 use types::{Side, set_of};
 
@@ -78,7 +78,7 @@ impl RecoilVector {
         );
         let (id, source) = (&self.id, &self.source);
         assert_eq!(after, state(&self.after), "{id} ({source}): her State");
-        let spin_ended = asked(&outputs) == [Sound::SpinEnded];
+        let spin_ended = asked(&outputs) == [CueId::SpinEnded];
         assert_eq!(
             spin_ended,
             bool::from(self.spin_ends),

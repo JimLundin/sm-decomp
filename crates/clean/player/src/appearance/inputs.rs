@@ -186,7 +186,6 @@ pub enum Activity {
 }
 
 const MOST_CHARGE: u16 = 32767;
-const MOST_SOUNDS_WAITING: u16 = 15;
 
 bounded_quantity! {
     pub struct Charge(Bounded<u16, 0, MOST_CHARGE>) as u16;
@@ -215,12 +214,7 @@ pub struct Inputs {
     pub energy: WholeEnergy,
     pub items: Equipment,
     pub liquid: Liquid,
-    pub sounds_waiting: SoundsWaiting,
     pub activities: Set<Activity>,
     pub shoot_held: ButtonHold,
     pub charge: Charge,
-}
-
-bounded_quantity! {
-    pub struct SoundsWaiting(Bounded<u8, 0, MOST_SOUNDS_WAITING>) as u8;
 }

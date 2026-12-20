@@ -11,7 +11,6 @@ mod report;
 mod rules;
 mod state;
 
-pub use crate::menu::MenuSound;
 pub use begin::{Beginning, begin_after_title};
 pub use frame::frame_end;
 pub use input::SaveMemory;

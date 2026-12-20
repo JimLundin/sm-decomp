@@ -1,6 +1,6 @@
 use crate::file_select::phase::WayOut;
 
-use crate::menu::MenuSound;
+use sound::EffectOffer;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum FrameOfWork {
@@ -10,7 +10,7 @@ pub enum FrameOfWork {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileSelectReport {
-    pub sounds: Vec<MenuSound>,
+    pub sounds: Vec<EffectOffer>,
     pub frame: FrameOfWork,
 }
 
@@ -21,7 +21,7 @@ impl FileSelectReport {
     };
 
     #[must_use]
-    pub fn asking(sounds: &[MenuSound]) -> Self {
+    pub fn asking(sounds: &[EffectOffer]) -> Self {
         Self {
             sounds: sounds.to_vec(),
             frame: FrameOfWork::Ends,

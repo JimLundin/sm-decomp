@@ -1,6 +1,7 @@
 #![cfg(test)]
 
 mod body_vectors;
+mod boost_effect_vectors;
 mod cannon_vectors;
 mod colour_vectors;
 mod dust_vectors;
@@ -17,16 +18,17 @@ use std::collections::BTreeMap;
 use enum_map::EnumMap;
 use player::appearance::{
     Activity, Ahead, Animation, Appearance, AppearanceContent, AppearanceFrame, AppearanceProgram,
-    AppearanceRules, BoostStage, Branch, CannonDelay, Charge, ChargeGlowPosition, Clip, ClipMarks,
-    ClipProgress, ClipSlowdown, ColourSequences, Control, Dash, Figure, FrameOutputs, FramePart,
-    Frames, Hold, HurtCount, Inputs, Laps, LapsLeft, Liquid, MissingClip, MountedFrame, MoveEvent,
-    Pace, Paces, PaletteOpportunity, PulseColours, Reading, ShownFrames, Sound, SoundsWaiting,
-    Step, VisorDelay, VisorStep, update,
+    AppearanceRefusal, AppearanceRules, BoostStage, Branch, CannonDelay, Charge,
+    ChargeGlowPosition, Clip, ClipMarks, ClipProgress, ClipSlowdown, ColourSequences, Control,
+    Dash, Figure, FrameOutputs, FramePart, Frames, Hold, HurtCount, Inputs, Laps, LapsLeft, Liquid,
+    MissingClip, MountedFrame, MoveEvent, Pace, Paces, PaletteOpportunity, PulseColours, Reading,
+    ShownFrames, Step, VisorDelay, VisorStep, update,
 };
 use player::pose::{Action, ClipEnd, Gun, Legs, Sprite};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde::de::value::{Error, StrDeserializer};
+use sound::{CueId, EffectOccasion, SoundsWaiting};
 use types::program::{self, Program};
 use types::suit::Suit;
 use types::{Fixed, Item, Set, WholeEnergy};
@@ -762,17 +764,31 @@ fn kept(state: Appearance) -> Appearance {
     restored
 }
 
+fn play_observing(
+    state: Appearance,
+    (frame, waiting): (&AppearanceFrame, SoundsWaiting),
+    content: &impl AppearanceContent,
+    rules: &AppearanceRules,
+) -> (Appearance, FrameOutputs) {
+    let (after, outputs) = match update(
+        kept(state),
+        (frame, player::appearance::BoostSound::Observed(waiting)),
+        content,
+        rules,
+    ) {
+        Ok(played) => played,
+        Err(refused) => panic!("appearance refused {refused:?}"),
+    };
+    (kept(after), outputs)
+}
+
 fn play(
     state: Appearance,
     frame: &AppearanceFrame,
     content: &impl AppearanceContent,
     rules: &AppearanceRules,
 ) -> (Appearance, FrameOutputs) {
-    let (after, outputs) = match update(kept(state), frame, content, rules) {
-        Ok(played) => played,
-        Err(MissingClip(figure)) => panic!("expected a clip for {figure:?}"),
-    };
-    (kept(after), outputs)
+    play_observing(state, (frame, SoundsWaiting::NONE), content, rules)
 }
 
 struct VectorContent<'a> {
@@ -876,7 +892,6 @@ fn inputs(given: &VectorInputs) -> Inputs {
             start_slowdown: slowdown(given.start_slowdown),
             submerged: given.submerged,
         },
-        sounds_waiting: sounds_waiting(given.sounds_waiting),
         activities,
         shoot_held: given.shoot_held,
         charge: charge(given.charge),
@@ -921,22 +936,16 @@ fn end(name: &str) -> Option<ClipEnd> {
     }
 }
 
-fn sounds(names: &[String]) -> Vec<Sound> {
+fn sounds(names: &[String]) -> Vec<CueId> {
     names.iter().map(|name| named(name)).collect()
 }
 
-fn asked(outputs: &FrameOutputs) -> Vec<Sound> {
+fn asked(outputs: &FrameOutputs) -> Vec<CueId> {
     outputs
-        .sounds
-        .iter()
+        .offers()
         .map(|offer| {
-            assert_eq!(
-                *offer,
-                offer.sound.offer(),
-                "expected the queue and allowance of {:?}",
-                offer.sound
-            );
-            offer.sound
+            assert_eq!(offer.occasion, EffectOccasion::Usual, "{:?}", offer.cue);
+            offer.cue
         })
         .collect()
 }
@@ -961,7 +970,12 @@ fn run(vector: &Vector, library: &Library) -> Result<(), String> {
         "{}: expected the read-ahead samus-movement asks before its step",
         vector.id
     );
-    let (after, outputs) = play(before, &frame, &content, &rules(&vector.rules));
+    let (after, outputs) = play_observing(
+        before,
+        (&frame, sounds_waiting(given.sounds_waiting)),
+        &content,
+        &rules(&vector.rules),
+    );
     let expected = (
         after_state(&vector.after, before),
         sounds(&vector.after.sounds),
@@ -1025,8 +1039,16 @@ fn a_figure_with_no_clip_is_given_back() {
     let none = library.without_clips();
     let state = initialized();
     assert_eq!(
-        update(state, &frame, &none, &AppearanceRules::VANILLA),
-        Err(MissingClip(frame.inputs.figure)),
+        update(
+            state,
+            (
+                &frame,
+                player::appearance::BoostSound::Observed(SoundsWaiting::NONE)
+            ),
+            &none,
+            &AppearanceRules::VANILLA
+        ),
+        Err(AppearanceRefusal::Clip(MissingClip(frame.inputs.figure))),
         "expected the starting figure missing"
     );
     assert_eq!(
@@ -1039,8 +1061,18 @@ fn a_figure_with_no_clip_is_given_back() {
         library: &library,
     };
     assert_eq!(
-        update(state, &frame, &only_start, &AppearanceRules::VANILLA),
-        Err(MissingClip(frame.inputs.figure_after)),
+        update(
+            state,
+            (
+                &frame,
+                player::appearance::BoostSound::Observed(SoundsWaiting::NONE)
+            ),
+            &only_start,
+            &AppearanceRules::VANILLA
+        ),
+        Err(AppearanceRefusal::Clip(MissingClip(
+            frame.inputs.figure_after
+        ))),
         "expected the figure she takes missing"
     );
 }
@@ -1079,7 +1111,12 @@ fn run_opportunity(vector: &OpportunityVector, library: &Library) {
     let before = before_state(&vector.before, untouched());
     let frame = frame(given, set_of([part]));
     let content = moving_content(id, given, library);
-    let (after, outputs) = play(before, &frame, &content, &AppearanceRules::VANILLA);
+    let (after, outputs) = play_observing(
+        before,
+        (&frame, sounds_waiting(given.sounds_waiting)),
+        &content,
+        &AppearanceRules::VANILLA,
+    );
     assert_eq!(
         after,
         after_state(&vector.after, before),
@@ -1142,7 +1179,12 @@ fn run_work(work: &AppearanceWork, library: &Library) {
     let content = moving_content(id, &work.inputs, library);
     let unnamed = Appearance::initialized(whole_energy(work.inputs.energy));
     let before = before_state(&work.before, unnamed);
-    let (after, outputs) = play(before, &frame, &content, &AppearanceRules::VANILLA);
+    let (after, outputs) = play_observing(
+        before,
+        (&frame, sounds_waiting(work.inputs.sounds_waiting)),
+        &content,
+        &AppearanceRules::VANILLA,
+    );
     assert!(
         work.after.sounds.is_empty(),
         "{id}: expected the sounds at the case's top level"

@@ -1,9 +1,11 @@
 #![cfg(test)]
 
+mod offer_bank;
 mod support;
+use offer_bank::{opening_bank, opening_rows};
 use serde::Deserialize;
 use serde::de::value::{Error as NameError, StrDeserializer};
-use sound::frame::{self, EffectCadence, FrameCadence, TurnCount};
+use sound::frame::{AudioPlayback, EffectCadence, FrameCadence, TurnCount};
 use sound::*;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::num::NonZeroU8;
@@ -39,23 +41,36 @@ const fn mp(value: u8) -> MusicalPitch {
 const fn ep(value: u8) -> EffectPitch {
     EffectPitch::new(value).expect("admitted effect pitch")
 }
-fn named<'de, T: Deserialize<'de>>(name: &'de str) -> T {
-    T::deserialize(StrDeserializer::<NameError>::new(name)).expect(name)
+fn transport_cue(name: &str) -> Result<CueId, NameError> {
+    let cue = match name {
+        "Spin" => "PlainSpin",
+        name => name,
+    };
+    CueId::deserialize(StrDeserializer::<NameError>::new(cue))
+}
+fn named_cue(name: &str) -> CueId {
+    transport_cue(name).expect(name)
+}
+fn cue_list<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Vec<CueId>, D::Error> {
+    Vec::<String>::deserialize(deserializer)?
+        .iter()
+        .map(|name| transport_cue(name).map_err(serde::de::Error::custom))
+        .collect()
 }
 fn request_named(name: &str) -> Request {
     if name == "Absent" {
         Request::Absent
     } else {
-        Request::Cue(named(name))
+        Request::Cue(named_cue(name))
     }
 }
 fn alias_cue(value: u8) -> CueId {
     match value {
-        7 => CueId::Spin,
+        7 => CueId::PlainSpin,
         8 => CueId::ShaftExplosion,
         other => {
             assert_eq!(other, 9, "cue alias");
-            CueId::EndSpin
+            CueId::SpinEnded
         }
     }
 }
@@ -250,24 +265,9 @@ fn idle_group(parts: usize) -> GroupState {
         playback: Playback::Empty,
     }
 }
-fn ready() -> SenderState {
-    SenderState {
-        queue: CueQueue::default(),
-        progress: SenderProgress::Ready,
-    }
-}
 fn fresh_state(song: SongState) -> State {
     State {
-        senders: enum_map::enum_map! {
-            SoundGroup::Action => ready(),
-            SoundGroup::Ambient => ready(),
-            SoundGroup::Contact => ready(),
-        },
-        request_lines: enum_map::enum_map! {
-            SoundGroup::Action => Request::Absent,
-            SoundGroup::Ambient => Request::Absent,
-            SoundGroup::Contact => Request::Absent,
-        },
+        sender: SenderCheckpoint::new(OfferCurrent::ENABLED),
         groups: enum_map::enum_map! {
             SoundGroup::Action => idle_group(1),
             SoundGroup::Ambient => idle_group(1),
@@ -279,8 +279,12 @@ fn fresh_state(song: SongState) -> State {
         reservations: BTreeSet::new(),
     }
 }
-const fn content(effects: BTreeMap<CueId, EffectClip>, tracks: Vec<TrackContent>) -> Content {
-    Content { effects, tracks }
+fn content(effects: BTreeMap<CueId, EffectClip>, tracks: Vec<TrackContent>) -> Content {
+    Content {
+        effect_bank: opening_bank(),
+        effects,
+        tracks,
+    }
 }
 #[derive(serde::Serialize, Deserialize)]
 struct Saved<T> {
@@ -295,12 +299,27 @@ fn roundtrip<T: Clone + serde::Serialize + serde::de::DeserializeOwned>(state: &
         .expect("State restoration")
         .saved
 }
-fn play(state: &mut State, content: &Content, offers: &[Offer], cadence: FrameCadence) {
-    let mut restored = roundtrip(state);
+fn play(state: &mut State, content: &Content, work: &[EffectWork], cadence: FrameCadence) {
+    let restored = roundtrip(state);
     assert_eq!(&restored, state, "restoring changes nothing");
-    frame::play(state, content, offers, cadence);
-    frame::play(&mut restored, content, offers, cadence);
-    assert_eq!(&restored, state, "a restored State plays the same frame");
+    let admission = Admission {
+        timbres: 2,
+        echo_delay: 2,
+    };
+    let mut resumed = AudioPlayback::restore(content, admission, restored, None)
+        .expect("admitted restored State");
+    let mut live = AudioPlayback::restore(content, admission, state.clone(), None)
+        .expect("admitted fixture State");
+    live.play(work, cadence).expect("admitted frame");
+    resumed
+        .play(work, cadence)
+        .expect("admitted restored frame");
+    assert_eq!(
+        resumed.state(),
+        live.state(),
+        "a restored State plays the same frame"
+    );
+    *state = live.into_state();
 }
 fn sender_progress(kind: ProgressKind, value: u8) -> SenderProgress {
     let turns = || nz(value);
@@ -315,28 +334,30 @@ fn sender_progress(kind: ProgressKind, value: u8) -> SenderProgress {
 fn sender_vector(row: &SenderRow) {
     let id = &row.id;
     let group = row.group.unwrap_or(SoundGroup::Action);
-    let mut sender = SenderState {
+    let mut before = SenderCheckpoint::new(OfferCurrent::ENABLED);
+    before.senders[group] = SenderState {
         queue: alias_queue(&row.queue),
         progress: sender_progress(row.state, row.value),
     };
-    for cue in sender.queue.cues() {
-        assert_eq!(cue.group(), group, "{id}: queued cue group");
-    }
-    let reply = alias_request(row.reply);
-    if let Request::Cue(cue) = reply {
-        assert_eq!(cue.group(), group, "{id}: reply group");
-    }
     let carried_line = Request::Cue(match group {
         SoundGroup::Action => CueId::SamusSilence,
         SoundGroup::Ambient => CueId::BackgroundSilence,
         SoundGroup::Contact => CueId::Footstep,
     });
-    let mut line = carried_line;
-    let (mut restored_sender, mut restored_line) = roundtrip(&(sender.clone(), line));
-    assert_eq!((&restored_sender, restored_line), (&sender, line), "{id}");
-    serve(&mut sender, &mut line, reply);
-    serve(&mut restored_sender, &mut restored_line, reply);
-    assert_eq!((&restored_sender, restored_line), (&sender, line), "{id}");
+    before.request_lines[group] = carried_line;
+    let restored = roundtrip(&before);
+    assert_eq!(restored, before, "{id}");
+    let bank = opening_bank();
+    let mut live = EffectSender::restore(&bank, before).unwrap();
+    let mut resumed = EffectSender::restore(&bank, restored).unwrap();
+    let work = [SenderWork::Service {
+        group,
+        reply: alias_request(row.reply),
+    }];
+    live.apply(&work).unwrap();
+    resumed.apply(&work).unwrap();
+    assert_eq!(resumed.state(), live.state(), "{id}");
+    let sender = &live.state().senders[group];
     assert_eq!(
         sender.progress,
         sender_progress(row.after_state, row.after_value),
@@ -348,42 +369,33 @@ fn sender_vector(row: &SenderRow) {
     } else {
         alias_request(u8::try_from(row.present).expect("presented cue alias"))
     };
-    assert_eq!(line, presented, "{id}");
+    assert_eq!(live.state().request_lines[group], presented, "{id}");
 }
 fn offer_vector(row: &OfferRow) {
     let id = &row.id;
     let cue = alias_cue(row.cue);
-    assert_eq!(
-        cue.group(),
-        row.group.unwrap_or(SoundGroup::Action),
-        "{id}: offered cue group"
-    );
-    let mut queue = alias_queue(&row.queue);
-    let permission = OfferCurrent {
+    let group = row.group.unwrap_or(SoundGroup::Action);
+    let mut rows = opening_rows();
+    let bank_row = rows
+        .iter_mut()
+        .find(|bank_row| bank_row.cue == cue && bank_row.occasion == EffectOccasion::Usual)
+        .unwrap();
+    assert_eq!(bank_row.queue, Some(group), "{id}: offered cue group");
+    bank_row.allowance = row.allowance;
+    let bank = EffectBank::new(rows).unwrap();
+    let mut before = SenderCheckpoint::new(OfferCurrent {
         sounds: row.enabled,
         demo: row.demo,
         power_bomb: row.exploding,
-    }
-    .permission();
-    let allowance = match row.allowance {
-        1 => QueueAllowance::One,
-        3 => QueueAllowance::Three,
-        6 => QueueAllowance::Six,
-        9 => QueueAllowance::Nine,
-        other => {
-            assert_eq!(other, 15);
-            QueueAllowance::Fifteen
-        }
-    };
-    offer(
-        &mut queue,
-        Offer {
-            cue,
-            allowance,
-            permission,
-        },
+    });
+    before.senders[group].queue = alias_queue(&row.queue);
+    let mut sender = EffectSender::restore(&bank, before).unwrap();
+    sender.offer(EffectOffer::usual(cue)).unwrap();
+    assert_eq!(
+        sender.state().senders[group].queue,
+        alias_queue(&row.after_queue),
+        "{id}"
     );
-    assert_eq!(queue, alias_queue(&row.after_queue), "{id}");
 }
 struct MusicTurn {
     before: SongState,
@@ -528,6 +540,20 @@ fn restart_vector(row: &RestartRow, fixture_mix: &MixFixture) {
 }
 fn control_vector(row: &ControlRow, fixture_mix: &MixFixture) {
     let id = &row.id;
+    if matches!(row.filter, Some(filter) if filter != 0) {
+        let (before, graphs) = song(&row.tracks, row.mix.as_ref().unwrap_or(fixture_mix));
+        let content = content(BTreeMap::new(), graphs);
+        let admission = Admission {
+            timbres: 2,
+            echo_delay: 2,
+        };
+        assert_eq!(
+            AudioPlayback::restore(&content, admission, fresh_state(before), None).unwrap_err(),
+            Inadmissible::SongGraph,
+            "{id}"
+        );
+        return;
+    }
     let turn = music_turn(
         &row.tracks,
         row.mix.as_ref().unwrap_or(fixture_mix),

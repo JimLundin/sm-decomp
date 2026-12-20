@@ -1,13 +1,15 @@
+use crate::effect_bank::EffectBank;
+pub use crate::effect_bank::{CueAllowance, CueId, SoundGroup};
 pub use crate::pitch::{EffectPitch, MusicalPitch};
-use enum_map::{Enum, EnumMap};
+use crate::sender::SenderCheckpoint;
+pub use crate::sender::{
+    CueQueue, OfferPermission, QueueOverfull, Request, SenderProgress, SenderState, count_down,
+};
+use enum_map::EnumMap;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU8;
 
-#[must_use]
-pub const fn count_down(count: NonZeroU8) -> Option<NonZeroU8> {
-    NonZeroU8::new(count.get().saturating_sub(1))
-}
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MusicTurns(pub NonZeroU8);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -34,117 +36,6 @@ pub enum VoiceId {
     FirstMusic,
     SecondMusic,
     Effect(EffectVoiceId),
-}
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Enum, Serialize, Deserialize)]
-pub enum SoundGroup {
-    Action,
-    Ambient,
-    Contact,
-}
-impl SoundGroup {
-    pub const IN_TURN_ORDER: [Self; 3] = [Self::Action, Self::Ambient, Self::Contact];
-}
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-pub enum CueId {
-    Footstep,
-    Spin,
-    EndSpin,
-    Land,
-    Beam,
-    SamusSilence,
-    BackgroundSilence,
-    Door,
-    ShaftExplosion,
-}
-impl CueId {
-    #[must_use]
-    pub const fn group(self) -> SoundGroup {
-        match self {
-            Self::Spin | Self::EndSpin | Self::Beam | Self::SamusSilence => SoundGroup::Action,
-            Self::BackgroundSilence | Self::ShaftExplosion => SoundGroup::Ambient,
-            Self::Footstep | Self::Land | Self::Door => SoundGroup::Contact,
-        }
-    }
-}
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Request {
-    Absent,
-    Cue(CueId),
-}
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum CueAllowance {
-    One,
-    Three,
-    Six,
-    Nine,
-    Fifteen,
-}
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum OfferPermission {
-    Enabled,
-    Disabled,
-    Demo,
-    Explosion,
-}
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum SenderProgress {
-    Ready,
-    AwaitCue(CueId),
-    ClearDelay(NonZeroU8),
-    AwaitClear,
-    ResetDelay(NonZeroU8),
-}
-pub const QUEUE_CAPACITY: usize = 15;
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "VecDeque<CueId>", into = "VecDeque<CueId>")]
-pub struct CueQueue(VecDeque<CueId>);
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct QueueOverfull;
-impl std::fmt::Display for QueueOverfull {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("a sound queue holds at most fifteen cues")
-    }
-}
-impl TryFrom<VecDeque<CueId>> for CueQueue {
-    type Error = QueueOverfull;
-    fn try_from(cues: VecDeque<CueId>) -> Result<Self, Self::Error> {
-        if cues.len() > QUEUE_CAPACITY {
-            return Err(QueueOverfull);
-        }
-        Ok(Self(cues))
-    }
-}
-impl From<CueQueue> for VecDeque<CueId> {
-    fn from(queue: CueQueue) -> Self {
-        queue.0
-    }
-}
-impl CueQueue {
-    #[must_use]
-    pub const fn cues(&self) -> &VecDeque<CueId> {
-        &self.0
-    }
-    #[must_use]
-    pub fn len(&self) -> usize {
-        self.0.len()
-    }
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
-    }
-    pub fn push(&mut self, cue: CueId) {
-        if self.0.len() < QUEUE_CAPACITY {
-            self.0.push_back(cue);
-        }
-    }
-    pub fn pop_oldest(&mut self) -> Option<CueId> {
-        self.0.pop_front()
-    }
-}
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SenderState {
-    pub queue: CueQueue,
-    pub progress: SenderProgress,
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LoudnessRamp {
@@ -332,8 +223,7 @@ pub struct ResidentMusicReply {
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct State {
-    pub senders: EnumMap<SoundGroup, SenderState>,
-    pub request_lines: EnumMap<SoundGroup, Request>,
+    pub sender: SenderCheckpoint,
     pub groups: EnumMap<SoundGroup, GroupState>,
     pub song: SongState,
     pub music_reply: ResidentMusicReply,
@@ -342,6 +232,7 @@ pub struct State {
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Content {
+    pub effect_bank: EffectBank,
     pub effects: BTreeMap<CueId, EffectClip>,
     pub tracks: Vec<TrackContent>,
 }

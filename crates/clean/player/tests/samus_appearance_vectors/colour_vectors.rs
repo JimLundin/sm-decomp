@@ -297,8 +297,16 @@ fn start(vectors: &ColourVectors, history: &History, hurt: HurtCount) -> Kept {
 
 fn play_frame(kept: Kept, frame: &AppearanceFrame, library: &Library) -> (Kept, FrameOutputs) {
     let content = library.without_clips();
-    let (appearance, outputs) = update(kept.appearance, frame, &content, &AppearanceRules::VANILLA)
-        .expect("expected a frame without movement to read no clip");
+    let (appearance, outputs) = update(
+        kept.appearance,
+        (
+            frame,
+            player::appearance::BoostSound::Observed(sound::SoundsWaiting::NONE),
+        ),
+        &content,
+        &AppearanceRules::VANILLA,
+    )
+    .expect("expected a frame without movement to read no clip");
     let after = restored(&Kept {
         appearance,
         palettes: kept.palettes,
@@ -324,7 +332,10 @@ fn pulsed(kept: &Kept) -> Kept {
 }
 
 fn check_quiet(before: &Kept, after: &Kept, outputs: &FrameOutputs, id: &str) {
-    assert!(outputs.sounds.is_empty(), "{id}: expected no requests");
+    assert!(
+        outputs.offers().next().is_none(),
+        "{id}: expected no requests"
+    );
     assert_eq!(outputs.contact, None, "{id}: expected no graphics");
     assert_eq!(
         after.appearance.animation, before.appearance.animation,

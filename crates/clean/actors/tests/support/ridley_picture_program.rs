@@ -17,6 +17,7 @@ use actors::population::inputs::GameFrames;
 use actors::population::roster::{HeadActor, StationActor, StationActors};
 use actors::population::rules::Rules;
 use serde::Deserialize;
+use sound::CueId;
 use types::program::{At, Cursor, Frames, Program, Step, StepIndex, Times};
 use types::{Pair, Px};
 
@@ -71,7 +72,7 @@ enum PictureEvent {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct ShowRow {
+pub(super) struct ShowRow {
     program: PictureProgramKind,
     row: RowName,
     hold: Option<u16>,
@@ -279,7 +280,7 @@ fn point([x, y]: [u16; 2]) -> Pair<Px> {
     }
 }
 
-fn phase(name: RidleyPhaseName, wait: Option<u8>) -> RidleyPhase {
+pub(super) fn phase(name: RidleyPhaseName, wait: Option<u8>) -> RidleyPhase {
     let phase = match name {
         RidleyPhaseName::ReadyToRoar => {
             return RidleyPhase::ReadyToRoar {
@@ -356,7 +357,7 @@ fn step_matching(
 }
 
 impl ShowRow {
-    fn picture(&self, content: &RidleyContent) -> RidleyPicture {
+    pub(super) fn picture(&self, content: &RidleyContent) -> RidleyPicture {
         let rows = content.picture_program(self.program).rows();
         let index = step_index(self.program, self.row, rows);
         let Some(hold) = self.hold else {
@@ -542,9 +543,17 @@ fn check_parts_anchor(run: &RidleyRun, expected: Pair<Px>) {
 
 fn picture_events(before: CeresRidley, run: &RidleyRun) -> Vec<PictureEvent> {
     let mut events = Vec::new();
-    if run.roar.is_some() {
-        events.push(PictureEvent::Cue);
-    }
+    events.extend(run.sounds.iter().filter_map(|offer| {
+        if offer.cue != CueId::RidleyRoar {
+            return None;
+        }
+        let result = super::effects::resolve(*offer, CueId::RidleyRoar);
+        assert_eq!(
+            (result.queue, result.allowance.cues()),
+            (sound::SoundGroup::Ambient, 6)
+        );
+        Some(PictureEvent::Cue)
+    }));
     if let Some(wing) = run.parts.and_then(|parts| parts.wing)
         && wing.anchor != run.ridley.position
     {

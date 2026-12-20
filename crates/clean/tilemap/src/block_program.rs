@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
+use sound::EffectOffer;
 
 use types::program::{self, Frames, Program, Step, StepIndex};
 use types::room_cell::{ReactsTo, StandInWay};
@@ -30,7 +31,7 @@ pub struct Blocks;
 impl program::Family for Blocks {
     type Shows = Vec<PatternLine>;
     type Hold = Frames;
-    type Signal = SoundRequest;
+    type Signal = EffectOffer;
     type Spawn = NoSpawn;
     type Own = OwnStep;
 }
@@ -148,12 +149,6 @@ pub enum ContentRefusal {
     },
     MissingSlot(LookSlot),
     DuplicateSlot(LookSlot),
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SoundRequest {
-    pub sound: String,
-    pub queue_limit: u16,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

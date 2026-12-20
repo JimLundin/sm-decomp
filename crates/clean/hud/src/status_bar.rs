@@ -2,6 +2,7 @@ use std::{iter, mem};
 
 use enum_map::EnumMap;
 use player::pose::Action;
+use sound::{CueId, EffectOffer};
 use types::supplies::{Ammo, Reserve, ReserveMode, Selectable, Stock, Supplies};
 use types::{Look, WholeEnergy};
 
@@ -64,7 +65,7 @@ impl HudState {
         let highlight_moved = self.highlight(pictures);
         self.one_shot_flash(rules, pictures, inputs.frame);
         if highlight_moved && allows_click(inputs.click_context) {
-            Some(HudEvent::Click)
+            Some(HudEvent::Click(EffectOffer::usual(CueId::ItemSwitchClick)))
         } else {
             None
         }

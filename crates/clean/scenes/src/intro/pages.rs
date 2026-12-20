@@ -4,7 +4,7 @@ use crate::intro::state::{
     Caret, CaretScript, ClickTurn, ColourSet, EyesScript, Glow, IntroStage, IntroState, PageScript,
     ScriptPlace, TextPlace,
 };
-use sound::MusicRequest;
+use sound::{CueId, EffectOffer, MusicRequest};
 use types::{Pair, Px};
 
 use crate::fade_rhythm::Rules;
@@ -98,7 +98,9 @@ pub fn letter_is_typed(
 ) {
     state.click = state.click.turned();
     if state.click == ClickTurn::On && letter.glyph != SPACE {
-        report.events.push(IntroEvent::Click);
+        report
+            .events
+            .push(IntroEvent::Effect(EffectOffer::usual(CueId::IntroClick)));
     }
     state.glows.place(Glow {
         at: letter.at,

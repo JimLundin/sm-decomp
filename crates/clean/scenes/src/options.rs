@@ -12,12 +12,12 @@ mod stage;
 mod state;
 
 use crate::menu::FrameEnd;
-pub use crate::menu::MenuSound;
 use crate::menu::{self, MenuAction};
 pub use begin::{MenuBegins, begin};
 pub use entry::HandOn;
 pub use frame::{FileStart, NextPiece};
 pub use load::{LoadWorkEnd, end_load_work};
+use sound::EffectOffer;
 pub use stage::{
     BlockSize, DissolveCursor, Dissolving, LoadStep, OptionsItem, OptionsStage, SpecialItem, WayOut,
 };
@@ -29,7 +29,7 @@ pub fn step(
     state: &mut OptionsState,
     frame_end: FrameEnd,
     begins: FileBegins,
-) -> Result<Vec<MenuSound>, NextPiece> {
+) -> Result<Vec<EffectOffer>, NextPiece> {
     in_menu(state.stage)?;
     let mut played = *state;
     let mut sounds = Vec::new();
@@ -53,7 +53,7 @@ fn finished_frame(
     state: &mut OptionsState,
     actions: Set<MenuAction>,
     begins: FileBegins,
-    sounds: &mut Vec<MenuSound>,
+    sounds: &mut Vec<EffectOffer>,
 ) -> OptionsStage {
     let OptionsState {
         stage,

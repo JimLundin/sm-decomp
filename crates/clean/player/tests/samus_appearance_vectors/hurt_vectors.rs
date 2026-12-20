@@ -7,11 +7,15 @@ use player::appearance::{
 use player::pose::{Action, Aim, Body, Gun, Legs, Pose, Sprite, Turn};
 use render::{Colour, RowColours};
 use serde::Deserialize;
+use sound::{
+    CueAllowance, CueId, EffectBank, EffectBankRow, EffectOccasion, EffectOffer, EffectSender,
+    OfferCurrent, SoundGroup,
+};
 use types::suit::Suit;
-use types::{Facing, QueueAllowance, Set, WholeEnergy};
+use types::{Facing, Set, WholeEnergy};
 
 use super::{
-    Library, VectorContent, VectorInputs, action, asked, frame, named, play, read_file, sounds,
+    Library, VectorContent, VectorInputs, action, frame, named, play, read_file, sounds,
     suit_reading, untouched, whole_energy,
 };
 
@@ -94,7 +98,7 @@ struct After {
     count: u8,
     row: Fixture,
     sounds: Vec<String>,
-    allowances: Option<Vec<QueueAllowance>>,
+    allowances: Option<Vec<u8>>,
 }
 
 #[derive(Deserialize)]
@@ -291,6 +295,44 @@ fn hurt_count(frames: u8) -> HurtCount {
     count
 }
 
+fn check_sounds(vector: &HurtVector, outputs: &FrameOutputs) {
+    let id = &vector.id;
+    let expected: Vec<_> = sounds(&vector.after.sounds)
+        .into_iter()
+        .map(|cue| {
+            if cue == CueId::Hurt {
+                EffectOffer::usual(cue)
+            } else {
+                assert!(matches!(
+                    cue,
+                    CueId::PlainSpin | CueId::SpaceJump | CueId::ScrewAttack
+                ));
+                EffectOffer::new(cue, EffectOccasion::HurtSpinRestart)
+            }
+        })
+        .collect();
+    assert_eq!(
+        outputs.offers().collect::<Vec<_>>(),
+        expected,
+        "{id}: expected the listed offers in order"
+    );
+    if let Some(allowances) = &vector.after.allowances {
+        let bank = EffectBank::new([EffectBankRow::new(
+            CueId::ScrewAttack,
+            SoundGroup::Action,
+            EffectOccasion::HurtSpinRestart,
+            CueAllowance::Six,
+        )])
+        .unwrap();
+        let mut sender = EffectSender::new(&bank, OfferCurrent::ENABLED);
+        let actual: Vec<_> = outputs
+            .offers()
+            .map(|offer| sender.offer(offer).unwrap().allowance.cues())
+            .collect();
+        assert_eq!(&actual, allowances, "{id}: expected the offers' allowances");
+    }
+}
+
 fn run(vector: &HurtVector, library: &Library) {
     let id = &vector.id;
     let given = VectorInputs {
@@ -352,15 +394,7 @@ fn run(vector: &HurtVector, library: &Library) {
         vector.after.row,
         "{id}: expected her row as `after` gives it"
     );
-    assert_eq!(
-        asked(&outputs),
-        sounds(&vector.after.sounds),
-        "{id}: expected, in order, what the speaker plays as `after` lists it"
-    );
-    if let Some(allowances) = &vector.after.allowances {
-        let actual: Vec<_> = outputs.sounds.iter().map(|offer| offer.allowance).collect();
-        assert_eq!(&actual, allowances, "{id}: expected the offers' allowances");
-    }
+    check_sounds(vector, &outputs);
     assert_eq!(outputs.contact, None, "{id}: expected no graphical contact");
     let outcome = if vector.parts.contains(&HurtPart::Palette) {
         Some(vector.outcome.expected())

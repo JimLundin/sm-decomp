@@ -32,7 +32,7 @@ fn effect_fixture(row: &EffectRow) -> EffectFixture {
     });
     let cue = match (&motion, group) {
         (Some(_), _) => CueId::Door,
-        (None, SoundGroup::Action) => CueId::Spin,
+        (None, SoundGroup::Action) => CueId::PlainSpin,
         (None, SoundGroup::Ambient) => CueId::BackgroundSilence,
         (None, SoundGroup::Contact) => CueId::Footstep,
     };
@@ -118,7 +118,7 @@ fn release_fixture(declared: &[u8], count: usize) -> ReleaseHistory {
 fn effect_state(fixture: &EffectFixture, mix: &MixFixture) -> State {
     let mut state = fresh_state(silent_song(mix));
     state.groups[fixture.group] = fixture.audio.clone();
-    state.request_lines[fixture.group] = Request::Cue(fixture.cue);
+    state.sender.request_lines[fixture.group] = Request::Cue(fixture.cue);
     state.reservations.clone_from(&fixture.occupied);
     state
 }
@@ -200,11 +200,7 @@ fn shaft_explosion_plays_one_finite_ambient_part() {
         }]),
     };
     let content = content(BTreeMap::from([(cue, clip)]), Vec::new());
-    let offer = Offer {
-        cue,
-        allowance: QueueAllowance::Six,
-        permission: OfferPermission::Enabled,
-    };
+    let offer = EffectWork::Offer(EffectOffer::usual(cue));
     let group = SoundGroup::Ambient;
     play(&mut state, &content, &[offer], ONE_EFFECT_TURN);
     play(&mut state, &content, &[], ONE_EFFECT_TURN);
@@ -268,13 +264,13 @@ pub fn staged_vector(row: &StagedRow, mix: &MixFixture) {
             })]),
         },
     };
-    state.request_lines[group] = staged;
+    state.sender.request_lines[group] = staged;
     play(&mut state, &content, &[], ONE_EFFECT_TURN);
     let audio = &state.groups[group];
     let id = &row.id;
     assert_eq!(audio.handled, request_named(&row.after_handled), "{id}");
     assert_eq!(audio.reply, request_named(&row.after_reply), "{id}");
-    assert_eq!(audio.staged, state.request_lines[group], "{id}");
+    assert_eq!(audio.staged, state.sender.request_lines[group], "{id}");
     let decision = if matches!(audio.playback, Playback::Prepared { .. }) {
         Decision::Prepare
     } else {

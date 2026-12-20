@@ -9,11 +9,13 @@ use scenes::blackout::{
     CarriedOwners, CountdownRuns, Counts, DepartureHandoff, ElevatorEntry, ElevatorReach,
     FinishedPasses, FlightRoute, Health, OrdinaryHudInputs, PassSprite, PreparedPicture, Reach,
     Request, RoomName, RoomOpportunity, RoomPass, RoomPassResult, RoomWork, ShaftStage,
-    SoundChannel, StatusBarFrames, StatusBarStock, Surroundings, TimerActivity, TimerCentiseconds,
-    TimerSprite, WaitPasses, WorkPass, advance, offer,
+    StatusBarFrames, StatusBarStock, Surroundings, TimerActivity, TimerCentiseconds, TimerSprite,
+    WaitPasses, WorkPass, advance, offer,
 };
 use scenes::zebes::content::SubtitleChoice;
-use sound::{MusicAdmission, MusicChange, MusicPasses, MusicRequest};
+use sound::{
+    CueId, EffectOccasion, EffectOffer, MusicAdmission, MusicChange, MusicPasses, MusicRequest,
+};
 use types::NamedStart;
 use types::options::Language;
 use types::save_files::ExploredCells;
@@ -224,9 +226,12 @@ fn the_scene_runs_from_the_reach_to_the_dispatch() {
                 delay: MusicPasses::new(8).expect("the usual delay"),
                 admission: MusicAdmission::DropAtSeven,
             }),
-            Request::Silence(SoundChannel::One),
-            Request::Silence(SoundChannel::Two),
-            Request::Silence(SoundChannel::Three),
+            Request::Effect(EffectOffer::usual(CueId::SamusSilence)),
+            Request::Effect(EffectOffer::usual(CueId::BackgroundSilence)),
+            Request::Effect(EffectOffer::new(
+                CueId::ContactSilence,
+                EffectOccasion::Blackout
+            )),
             Request::PrepareStationExplosion(route),
         ]
     );

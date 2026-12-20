@@ -1,6 +1,7 @@
 use crate::cut::CutEnd;
 use crate::discovery::state::{BabyMotion, DiscoveryOrder, DiscoveryState, Egg, Hatchling, Pulse};
 use crate::intro::{DiscoveryReply, DiscoveryRequest};
+use sound::EffectOffer;
 use types::Pair;
 
 use crate::discovery::baby::{self, BabyCall, HatchRelease};
@@ -8,7 +9,7 @@ use crate::discovery::drawing::{self, DiscoveryDrawing, PictureGroup, Publicatio
 use crate::discovery::egg::{self, EggTurn};
 use crate::discovery::room::{DiscoveryRoom, RoomView};
 use crate::discovery::rules::Rules;
-use crate::discovery::scene::{DiscoveryScene, SoundOffer};
+use crate::discovery::scene::DiscoveryScene;
 use crate::discovery::{pulse, shell, slime};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -19,7 +20,7 @@ pub struct Cut {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DiscoveryReport<F> {
-    pub sounds: Vec<SoundOffer>,
+    pub sounds: Vec<EffectOffer>,
     pub reply: DiscoveryReply,
     pub picture: Publication<F>,
 }

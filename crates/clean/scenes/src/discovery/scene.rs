@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::discovery::state::{Offset, RoomPoint};
-use types::QueueAllowance;
+use sound::EffectOffer;
 use types::program::Program;
 use types::program::clip::Clip;
 
@@ -17,15 +17,6 @@ pub struct PaletteRef(pub u16);
 pub struct SpriteRef {
     pub drawing: DrawingRef,
     pub palette: PaletteRef,
-}
-
-#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
-pub struct SoundRef(pub u16);
-
-#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
-pub struct SoundOffer {
-    pub sound: SoundRef,
-    pub allowance: QueueAllowance,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]
@@ -91,6 +82,6 @@ pub struct DiscoveryScene {
     pub fragments: Vec<FragmentContent>,
     pub droplets: Vec<DropletContent>,
     pub splash: PictureShow,
-    pub hatch_sound: SoundOffer,
-    pub cry_sound: SoundOffer,
+    pub hatch_sound: EffectOffer,
+    pub cry_sound: EffectOffer,
 }

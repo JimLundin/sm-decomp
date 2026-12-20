@@ -32,13 +32,6 @@ pub enum BabyColours {
     Rest,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct BabyCry;
-
-impl BabyCry {
-    pub const QUEUE_LIMIT: u8 = 6;
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum BabyFigure {
     Fidget(usize),

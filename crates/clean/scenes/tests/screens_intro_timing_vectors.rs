@@ -20,14 +20,12 @@ use scenes::intro::{
 };
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
-use sound::{MusicHeard, MusicReply, MusicRequest, MusicWaiting};
+use sound::{CueId, EffectOffer, MusicHeard, MusicReply, MusicRequest, MusicWaiting};
 use types::options::Settings;
 use types::program::{Frames, Program};
 use types::save_files::{Binding, Control, default_controls};
 use types::supplies::{Ammo, Stock};
-use types::{
-    ControllerButton, Pair, Parity, QueueAllowance, SoundIdentity, SoundLibrary, SoundRequest,
-};
+use types::{ControllerButton, Pair, Parity};
 
 const LONG_HOLD: u16 = 100;
 const PAGE_LETTER: char = 'A';
@@ -245,13 +243,6 @@ const fn art_of(picture: &RoomPicture<Drawn>) -> Option<EncounterArt> {
     }
 }
 
-const SOUND_IDENTITIES: [SoundIdentity; 4] = [
-    SoundIdentity::SpinEnded,
-    SoundIdentity::ScrewAttackEnded,
-    SoundIdentity::SamusLandedOrWallJumped,
-    SoundIdentity::SamusLandedHard,
-];
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Call {
     Install(IntroInstallation),
@@ -275,7 +266,7 @@ impl Call {
 }
 
 struct Room {
-    sounds: Vec<(SoundRequest, String)>,
+    sounds: Vec<(EffectOffer, String)>,
     art: EncounterArt,
     answer: Installation,
     installed: Option<IntroRoom>,
@@ -331,17 +322,16 @@ impl IntroRoomPlay for Room {
     }
 }
 
-fn room_sounds(names: &[String]) -> Vec<(SoundRequest, String)> {
+fn room_sounds(names: &[String]) -> Vec<(EffectOffer, String)> {
     names
         .iter()
-        .zip(SOUND_IDENTITIES)
-        .map(|(name, identity)| {
-            let sound = SoundRequest {
-                identity,
-                library: SoundLibrary::Library3,
-                queue_allowance: QueueAllowance(0),
+        .map(|name| {
+            let cue = match name.as_str() {
+                "actor" => CueId::SpinEnded,
+                "encounter" => CueId::ScrewAttackEnded,
+                other => panic!("unknown room offer {other}"),
             };
-            (sound, name.clone())
+            (EffectOffer::usual(cue), name.clone())
         })
         .collect()
 }
@@ -707,12 +697,18 @@ fn order_name(event: &Event) -> Option<&'static str> {
 fn sound_name(event: &Event, room: &Room) -> Option<String> {
     match event {
         IntroCutEvent::Music(_) => Some("music".to_owned()),
-        IntroCutEvent::Scene(IntroEvent::Click) => Some("click".to_owned()),
-        IntroCutEvent::RoomSound(sound) => room
-            .sounds
-            .iter()
-            .find(|(named, _)| named == sound)
-            .map(|(_, name)| name.clone()),
+        IntroCutEvent::Scene(IntroEvent::Effect(offer)) => {
+            assert_eq!(*offer, EffectOffer::usual(CueId::IntroClick));
+            Some("click".to_owned())
+        }
+        IntroCutEvent::RoomSound(sound) => {
+            let (_, name) = room
+                .sounds
+                .iter()
+                .find(|(named, _)| named == sound)
+                .expect("the room supplied this offer");
+            Some(name.clone())
+        }
         IntroCutEvent::Sampled { .. }
         | IntroCutEvent::DrawAsked
         | IntroCutEvent::Scene(_)

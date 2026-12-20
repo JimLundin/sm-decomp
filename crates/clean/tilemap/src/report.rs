@@ -1,4 +1,4 @@
-use crate::block_program::SoundRequest;
+use sound::EffectOffer;
 use types::room_cell::ReactingBody;
 use types::{Block, Cell};
 
@@ -9,7 +9,7 @@ pub struct Report {
     pub answers: Vec<Answer>,
     pub written: Vec<Cell>,
     pub drawn: Vec<Line>,
-    pub sounds: Vec<SoundRequest>,
+    pub sounds: Vec<EffectOffer>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

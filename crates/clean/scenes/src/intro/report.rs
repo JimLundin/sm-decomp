@@ -2,7 +2,7 @@ use crate::flashback::FlashRow;
 use crate::intro::state::{ColourSet, TextPlace};
 use player::intro_entry::state::{ControlMapChoice, EquipmentChange};
 use render::Palette;
-use sound::MusicRequest;
+use sound::{EffectOffer, MusicRequest};
 use types::supplies::Stock;
 use types::{Pair, Px};
 
@@ -57,7 +57,7 @@ pub enum TextTiles {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum IntroEvent {
     TextCleared,
-    Click,
+    Effect(EffectOffer),
     EquipmentSet(EquipmentChange),
     Flashback(FlashbackRequest),
     Discovery(DiscoveryRequest),

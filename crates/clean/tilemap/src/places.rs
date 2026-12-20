@@ -240,7 +240,7 @@ impl Running {
         for event in ran.handed {
             match event {
                 program::Event::Show { shows, .. } => room.show(shows, self.cell),
-                program::Event::Signal(sound) => room.report.sounds.push(sound.clone()),
+                program::Event::Signal(offer) => room.report.sounds.push(*offer),
                 program::Event::Spawn(_) => (),
             }
         }

@@ -1,3 +1,4 @@
+use sound::CueId;
 use std::collections::{BTreeMap, BTreeSet};
 
 use player::appearance::{
@@ -332,8 +333,16 @@ impl Cut {
             "{id}: read-ahead kept progress"
         );
         let play = |content| {
-            update(state, &frame, content, &AppearanceRules::VANILLA)
-                .expect("expected the clip to play")
+            update(
+                state,
+                (
+                    &frame,
+                    player::appearance::BoostSound::Observed(sound::SoundsWaiting::NONE),
+                ),
+                content,
+                &AppearanceRules::VANILLA,
+            )
+            .expect("expected the clip to play")
         };
         let (after, outputs) = play(&looks.base);
         assert_eq!(play(&looks.alternate), (after, outputs.clone()));
@@ -545,6 +554,18 @@ fn the_last_supported_position_counts_down_and_keeps_its_exact_due_time() {
     };
     assert_eq!(drawing.picture(&content), Err(MissingLook(look)));
 
+    let play = |state| {
+        update(
+            state,
+            (
+                &frame,
+                player::appearance::BoostSound::Observed(sound::SoundsWaiting::NONE),
+            ),
+            &content,
+            &AppearanceRules::VANILLA,
+        )
+        .unwrap()
+    };
     for (left, next) in [(0, 0), (1, 1), (2, 1), (255, 254)] {
         let before = untouched();
         let state = Appearance {
@@ -558,24 +579,21 @@ fn the_last_supported_position_counts_down_and_keeps_its_exact_due_time() {
             spin_turn: player::appearance::SpinTurn::NotFarEnough,
         };
         assert_eq!(Ahead::of(&state, figure, &content), Ok(ahead));
-        let observed = update(state, &frame, &content, &AppearanceRules::VANILLA).unwrap();
-        assert_eq!(
-            update(kept(state), &frame, &content, &AppearanceRules::VANILLA).unwrap(),
-            observed
-        );
+        let observed = play(state);
+        assert_eq!(play(kept(state)), observed);
         let (after, outputs) = observed;
         assert_eq!(
             after.animation.progress,
             ClipProgress::new(terminal, Frames(next))
         );
-        assert_eq!(outputs.sounds, []);
+        assert_eq!(outputs.offers().collect::<Vec<_>>(), []);
     }
 }
 
 #[test]
 fn replacing_a_show_leaves_an_identical_neighbour_at_its_own_step() {
     use player::appearance::{
-        AppearanceProgram, ClipMarks, ClipProgress, Control, FramePart, Frames, Sound,
+        AppearanceProgram, ClipMarks, ClipProgress, Control, FramePart, Frames,
     };
     use types::program::{Program, Step as Row};
 
@@ -639,11 +657,22 @@ fn replacing_a_show_leaves_an_identical_neighbour_at_its_own_step() {
         (Step::SECOND, 3, &base_art, None),
         (Step::SECOND, 2, &base_art, None),
         (Step::SECOND, 1, &base_art, None),
-        (Step::FIRST, 2, &new_art, Some(Sound::Footstep)),
+        (Step::FIRST, 2, &new_art, Some(CueId::Footstep)),
     ] {
         let read_ahead = |look| Ahead::of(&state, figure, look).unwrap();
         assert_eq!(read_ahead(&looks.base), read_ahead(&looks.alternate));
-        let play = |look| update(state, &frame, look, &AppearanceRules::VANILLA).unwrap();
+        let play = |look| {
+            update(
+                state,
+                (
+                    &frame,
+                    player::appearance::BoostSound::Observed(sound::SoundsWaiting::NONE),
+                ),
+                look,
+                &AppearanceRules::VANILLA,
+            )
+            .unwrap()
+        };
         let observed = play(&looks.base);
         assert_eq!(play(&looks.alternate), observed);
         let (after, outputs) = observed;
@@ -651,7 +680,10 @@ fn replacing_a_show_leaves_an_identical_neighbour_at_its_own_step() {
             after.animation.progress,
             ClipProgress::new(step, Frames(left))
         );
-        assert_eq!(outputs.sounds, sound.map(Sound::offer).as_slice());
+        assert_eq!(
+            outputs.offers().collect::<Vec<_>>(),
+            sound.map(sound::EffectOffer::usual).as_slice()
+        );
         looks.check_art(figure, after, [&base_art, replacement]);
         state = after;
     }

@@ -6,7 +6,7 @@ use scenes::clip;
 use scenes::discovery::pulse;
 use scenes::discovery::scene::{
     DiscoveryScene, DrawingRef, DropletContent, FragmentContent, PaletteRef, PictureShow,
-    ShellPictures, SoundOffer, SoundRef, SpriteRef, Track,
+    ShellPictures, SpriteRef, Track,
 };
 use scenes::discovery::state::{
     BabyMotion, Coord, DiscoveryOrder, DiscoveryState, DropletStage, Droplets, Egg, FlyingFragment,
@@ -17,13 +17,16 @@ use scenes::discovery::{
     DiscoveryRoom, Encounter, Figure, PictureGroup, Publication, RoomView,
 };
 use serde::Deserialize;
+use sound::{CueId, EffectOffer};
+use types::Pair;
 use types::program::clip::{Clip, show};
 use types::program::{Cursor, Frames, Program, Step, StepIndex};
-use types::{Pair, QueueAllowance};
 
 const EIGHTH: i32 = 8_192;
 const DEFAULT_CENTRE: [i32; 2] = [180, 147];
-const SAMPLE_ALLOWANCE: u16 = 6;
+const SHELL_BREAK: (&str, EffectOffer) = ("ShellBreak", EffectOffer::usual(CueId::DiscoveryHatch));
+const BABY_CRY: (&str, EffectOffer) = ("BabyCry", EffectOffer::usual(CueId::DiscoveryCry));
+const SOUND_NAMES: [(&str, EffectOffer); 2] = [SHELL_BREAK, BABY_CRY];
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -202,7 +205,6 @@ struct Inputs {
 #[derive(Default)]
 struct Names {
     sprites: Vec<String>,
-    sounds: Vec<String>,
 }
 
 impl Names {
@@ -214,21 +216,23 @@ impl Names {
         }
     }
 
-    fn sound(&mut self, name: &str) -> SoundOffer {
-        SoundOffer {
-            sound: SoundRef(index_of(&mut self.sounds, name)),
-            allowance: QueueAllowance(SAMPLE_ALLOWANCE),
-        }
-    }
-
     fn sprite_name(&self, sprite: SpriteRef) -> String {
         self.sprites[usize::from(sprite.drawing.0)].clone()
     }
+}
 
-    fn sound_name(&self, offer: SoundOffer) -> String {
-        assert_eq!(offer.allowance, QueueAllowance(SAMPLE_ALLOWANCE));
-        self.sounds[usize::from(offer.sound.0)].clone()
-    }
+fn named_offer(name: &str) -> EffectOffer {
+    let Some(&(_, offer)) = SOUND_NAMES.iter().find(|(known, _)| *known == name) else {
+        panic!("unknown sound {name}");
+    };
+    offer
+}
+
+fn sound_name(offer: EffectOffer) -> String {
+    let Some(&(name, _)) = SOUND_NAMES.iter().find(|(_, known)| *known == offer) else {
+        panic!("unexpected offer {offer:?}");
+    };
+    name.to_owned()
 }
 
 fn index_of(names: &mut Vec<String>, name: &str) -> u16 {
@@ -344,8 +348,8 @@ fn scene(rows: &SceneRows, names: &mut Names) -> DiscoveryScene {
         fragments,
         droplets,
         splash: ending(names, &rows.splash),
-        hatch_sound: names.sound(&rows.shatter),
-        cry_sound: names.sound(&rows.cry),
+        hatch_sound: named_offer(&rows.shatter),
+        cry_sound: named_offer(&rows.cry),
     }
 }
 
@@ -530,13 +534,7 @@ fn observe(
             Some(BabyMotion::Rising { slime, .. }) => Some(slime == Slime::Shed),
             _ => None,
         },
-        sound: Some(
-            report
-                .sounds
-                .iter()
-                .map(|offer| names.sound_name(*offer))
-                .collect(),
-        ),
+        sound: Some(report.sounds.iter().copied().map(sound_name).collect()),
         cue: Some(report.reply == DiscoveryReply::ReadyForPageThree),
         fragments: Some(fragments.collect()),
         drops: Some(drops.collect()),

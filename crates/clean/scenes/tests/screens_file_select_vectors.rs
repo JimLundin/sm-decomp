@@ -1,8 +1,10 @@
 #![cfg(test)]
 
+mod menu_offers;
+
 use render::light::{FadeCount, Level, ScreenLight};
 use scenes::file_select::{
-    Beginning, FileSelectReport, FrameOfWork, MenuSound, Rules, SaveMemory, UnsupportedWayOut,
+    Beginning, FileSelectReport, FrameOfWork, Rules, SaveMemory, UnsupportedWayOut,
     begin_after_title, frame_end,
 };
 use scenes::file_select::{CopyAndClear, HelmetTurn, MenuItem, MenuPhase, TurnLeft, WayOut};
@@ -360,15 +362,6 @@ fn rules(vector: &Vector) -> Rules {
     rules
 }
 
-const fn sound_name(sound: MenuSound) -> &'static str {
-    match sound {
-        MenuSound::MenuOpens => "menu-opens",
-        MenuSound::CursorMoved => "cursor-moved",
-        MenuSound::ChoiceMade => "choice-made",
-        MenuSound::Selected => "selected",
-    }
-}
-
 fn compare<T: PartialEq + std::fmt::Debug>(
     failures: &mut Vec<String>,
     field: &str,
@@ -390,11 +383,10 @@ fn goes_on(frame: Option<&FileSelectReport>) -> bool {
 }
 
 fn check_reports(failures: &mut Vec<String>, after: &After, reports: &[FileSelectReport]) {
-    let expected = after.requests.clone().unwrap_or_default();
-    let actual: Vec<String> = reports
+    let expected = menu_offers::expected(after.requests.as_deref().unwrap_or_default());
+    let actual: Vec<_> = reports
         .iter()
-        .flat_map(|report| report.sounds.iter())
-        .map(|&sound| sound_name(sound).to_owned())
+        .flat_map(|report| report.sounds.iter().copied())
         .collect();
     compare(failures, "requests", Some(&expected), Some(&actual));
     compare(

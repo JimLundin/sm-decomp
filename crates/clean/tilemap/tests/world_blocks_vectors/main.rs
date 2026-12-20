@@ -7,9 +7,10 @@ use core::num;
 
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer};
+use sound::{CueId, EffectOccasion, EffectOffer};
 use tilemap::block_program::{
     Becomes, Blocks, ContentRefusal, Direction, LookReplacement, LookSlot, OwnStep, PatternCell,
-    PatternLine, Reaction, SoundRequest, content_frames,
+    PatternLine, Reaction, content_frames,
 };
 use tilemap::{
     Answer, Bodies, Change, DoorLeads, Family, FirstStep, Frame, HitBy, HitRule, HoldUntilRun,
@@ -846,10 +847,12 @@ fn frames(count: u16) -> Frames {
 
 type Reactions = BTreeMap<ReactionName, Reaction>;
 
-fn sound(row: &SoundRow) -> SoundRequest {
-    SoundRequest {
-        sound: row.sound.clone(),
-        queue_limit: row.queue_limit,
+fn sample_offer(row: &SoundRow) -> EffectOffer {
+    match (row.sound.as_str(), row.queue_limit) {
+        ("Crack", 2) => EffectOffer::new(CueId::BlockCrumbles, EffectOccasion::BombBlock),
+        ("Pop", 4) => EffectOffer::new(CueId::BlockCrumbles, EffectOccasion::SuperMissileBlock),
+        ("Shatter", 5) => EffectOffer::usual(CueId::BlockBreaksOnContact),
+        (name, limit) => panic!("unknown invented sound pair {name} / {limit}"),
     }
 }
 
@@ -879,7 +882,7 @@ impl PatternLineRow {
 
 fn step(row: &StepRow) -> program::Step<Blocks> {
     match row {
-        StepRow::Sound(row) => program::Step::Signal(sound(row)),
+        StepRow::Sound(row) => program::Step::Signal(sample_offer(row)),
         StepRow::Show(row) => program::Step::Show {
             shows: row
                 .show
@@ -1376,7 +1379,7 @@ fn after(reactions: &Reactions, vector: &Vector) -> (State, Report) {
         answers: side.answers.iter().flatten().map(|a| answer(a)).collect(),
         written: side.written.iter().flatten().map(|&at| cell(at)).collect(),
         drawn: Vec::new(),
-        sounds: side.sounds.iter().flatten().map(sound).collect(),
+        sounds: side.sounds.iter().flatten().map(sample_offer).collect(),
     };
     (state, report)
 }

@@ -1,3 +1,4 @@
+use sound::PopulationSoundOffers;
 use types::{Hit, Hitbox, Position, WholeEnergy};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -83,6 +84,7 @@ pub struct OwnerCandidate<C, D> {
 pub struct PopulationReceipt<C, D> {
     pub owner: OwnerCandidate<C, D>,
     pub encounter: PopulationEncounter,
+    pub sounds: PopulationSoundOffers,
 }
 
 pub trait PopulationTurn {

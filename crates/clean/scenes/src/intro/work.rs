@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
-use sound::{MusicReply, MusicRequest};
-use types::{Parity, SoundRequest};
+use sound::{EffectOffer, MusicReply, MusicRequest};
+use types::Parity;
 
 use crate::intro::frame::{AdvancePress, EncounterReplies, HeldFrame, ScriptContext, begin_frame};
 use crate::intro::permissions::CutPermissions;
@@ -154,7 +154,7 @@ pub enum IntroRoomTurn {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct IntroRoomTurned<Picture> {
     pub replies: EncounterReplies,
-    pub sounds: Vec<SoundRequest>,
+    pub sounds: Vec<EffectOffer>,
     pub picture: RoomContributions<Picture>,
 }
 
@@ -221,7 +221,7 @@ pub enum IntroCutEvent<Picture> {
     InstallationRefused(IntroRoom),
     RoomRefused(IntroRoom),
     RoomTurned(IntroRoomTurn),
-    RoomSound(SoundRequest),
+    RoomSound(EffectOffer),
     WorkCompleted,
     Published(Box<PreparedFrame<Picture>>),
 }
@@ -514,7 +514,7 @@ const fn room_finished(event: IntroEvent) -> Option<IntroRoom> {
         IntroEvent::Flashback(FlashbackRequest::StartZebesFight)
         | IntroEvent::Discovery(DiscoveryRequest::StartDiscovery)
         | IntroEvent::TextCleared
-        | IntroEvent::Click
+        | IntroEvent::Effect(_)
         | IntroEvent::EquipmentSet(_)
         | IntroEvent::PictureSelected(_)
         | IntroEvent::FlashingLightsBegin
@@ -530,7 +530,7 @@ const fn room_started(event: IntroEvent) -> Option<IntroRoom> {
         IntroEvent::Flashback(FlashbackRequest::HideFightSamusAndShots)
         | IntroEvent::Discovery(DiscoveryRequest::FinishDiscovery)
         | IntroEvent::TextCleared
-        | IntroEvent::Click
+        | IntroEvent::Effect(_)
         | IntroEvent::EquipmentSet(_)
         | IntroEvent::PictureSelected(_)
         | IntroEvent::FlashingLightsBegin

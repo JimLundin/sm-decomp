@@ -420,9 +420,12 @@ fn effects_row(
         );
         request.delay.get()
     });
-    row.stroke = effects.stroke.map(|WarningStroke| {
-        assert_eq!(WarningStroke::EFFECTS_CHANNEL, 2);
-        assert_eq!(WarningStroke::QUEUE_LIMIT, 3);
+    row.stroke = effects.stroke.map(|offer| {
+        let result = super::effects::resolve(offer, sound::CueId::WarningStroke);
+        assert_eq!(
+            (result.queue, result.allowance.cues()),
+            (sound::SoundGroup::Ambient, 3)
+        );
         true
     });
     if let Some(activation) = effects.activation {

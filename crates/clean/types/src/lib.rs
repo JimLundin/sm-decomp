@@ -207,30 +207,6 @@ impl Facing {
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct VerticalSpeed(pub Fixed);
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub enum SoundIdentity {
-    SpinEnded,
-    ScrewAttackEnded,
-    SamusLandedOrWallJumped,
-    SamusLandedHard,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub enum SoundLibrary {
-    Samus,
-    Library3,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub struct QueueAllowance(pub u16);
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub struct SoundRequest {
-    pub identity: SoundIdentity,
-    pub library: SoundLibrary,
-    pub queue_allowance: QueueAllowance,
-}
-
 const LONGEST_PUSH: u16 = 45;
 
 bounded_quantity! {

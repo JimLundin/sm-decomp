@@ -2,6 +2,7 @@ pub use collision::ShotCount;
 use core::num;
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
+use sound::EffectOffer;
 use std::collections::BTreeMap;
 use types::Pair;
 use types::supplies::{Ammo, Selectable};
@@ -544,10 +545,16 @@ pub trait World: Clone {
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Event {
-    FireSound(ShotSlot),
+    FireSound {
+        slot: ShotSlot,
+        offer: EffectOffer,
+    },
     Protection(collision::ProtectionFrames),
     PendingAimConsumed,
-    ImpactSound(ShotSlot),
+    ImpactSound {
+        slot: ShotSlot,
+        offer: EffectOffer,
+    },
     Trail {
         slot: ShotSlot,
         position: Pair<FixedPosition>,

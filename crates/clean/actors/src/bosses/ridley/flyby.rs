@@ -6,6 +6,7 @@ use crate::bosses::ridley::getaway::progress::{
 use crate::population::inputs::GameFrames;
 use enum_map::{Enum, EnumMap};
 use render::Colour;
+use sound::{CueId, EffectOffer};
 use types::bounded_quantity;
 use types::quake::{QuakeDirection, QuakeDuration, QuakeKind, QuakeReach, QuakeSize};
 use types::{Pair, Picture};
@@ -144,17 +145,9 @@ impl GetawayView {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct GetawaySound;
-
-impl GetawaySound {
-    pub const EFFECTS_CHANNEL: u8 = 2;
-    pub const QUEUE_LIMIT: u8 = 6;
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GetawayEffects {
     pub stage: Option<Stage>,
-    pub sound: Option<GetawaySound>,
+    pub sound: Option<EffectOffer>,
     pub push: Option<OutOfTheWay>,
     pub quake: Option<QuakeRequest>,
     pub view: GetawayView,
@@ -186,7 +179,10 @@ pub(super) fn step(
     let passing = shown == BEFORE_PASS;
     let (next_state, view) = fitted_frame(frame, shown, (scroll, turn, beats), (finished, content));
     let (getaway_stage, sound) = if first {
-        (Some(Stage::Getaway), Some(GetawaySound))
+        (
+            Some(Stage::Getaway),
+            Some(EffectOffer::usual(CueId::RidleyGetaway)),
+        )
     } else {
         (None, None)
     };

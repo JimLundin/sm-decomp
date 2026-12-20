@@ -1,7 +1,4 @@
 use projectiles::Event;
-use rooms::doors::{Report, RoomSound};
-use sound::audio::Request;
-use sound::{Offer, RumbleCue, RumbleHold, RumbleRelease, RumbleSender, RumbleTurn};
 
 pub trait ShotOwner {
     type Contact;
@@ -53,18 +50,4 @@ impl<Contacts: IntoIterator, Draw> ShotWork<Contacts, Draw> {
             drawing,
         })
     }
-}
-
-pub fn room_sound_work(
-    sender: &mut RumbleSender,
-    report: &Report,
-    cue: RumbleCue,
-    reply: Option<Request>,
-) -> Option<Offer> {
-    sender.turn(RumbleTurn {
-        hold: RumbleHold::from(report.room_sounds[RoomSound::Held]),
-        cue,
-        release: RumbleRelease::from(report.room_sounds[RoomSound::LetThrough]),
-        reply,
-    })
 }

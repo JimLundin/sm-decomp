@@ -64,13 +64,6 @@ pub enum RidleyPhase {
 const BODY_FADES_IN: MusicRequest =
     MusicRequest::usual(MusicChange::Track(MusicTrack::STATION_THEME));
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct RoarSound;
-
-impl RoarSound {
-    pub const QUEUE_LIMIT: u8 = 6;
-}
-
 pub(super) struct PhaseRun {
     pub phase: RidleyPhase,
     pub eye: Option<EyeColours>,

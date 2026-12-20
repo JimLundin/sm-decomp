@@ -483,6 +483,7 @@ impl From<bool> for SenderService {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FrameStep {
+    #[serde(deserialize_with = "cue_list")]
     pub offers: Vec<CueId>,
     pub before: u8,
     pub service: SenderService,
@@ -494,6 +495,7 @@ pub struct FrameStep {
 #[serde(deny_unknown_fields)]
 pub struct FrameCut {
     pub progress: String,
+    #[serde(deserialize_with = "cue_list")]
     pub queue: Vec<CueId>,
     pub request: String,
     pub staged: String,
@@ -512,6 +514,7 @@ pub struct FrameRow {
     pub source: Option<String>,
     pub group: SoundGroup,
     pub progress: String,
+    #[serde(deserialize_with = "cue_list")]
     pub queue: Vec<CueId>,
     pub request: String,
     pub staged: String,

@@ -19,7 +19,7 @@ use scenes::intro::{
     ScenePicture, ScriptContext, Shows, Signal, Step, TextTiles, begin_frame, step,
 };
 use serde::{Deserialize, Deserializer, Serialize};
-use sound::{MusicHeard, MusicReply, MusicRequest};
+use sound::{CueId, EffectOffer, MusicHeard, MusicReply, MusicRequest};
 use types::Pair;
 use types::program::{At, Cursor, Frames, Program, StepIndex, Times};
 
@@ -710,10 +710,13 @@ fn check_output(failures: &mut Failures, output: &Output, report: &IntroReport) 
         })
         .collect();
     failures.check("typed", output.typed.as_ref(), &typed);
-    let clicks = report
-        .events
-        .iter()
-        .filter(|&&event| event == IntroEvent::Click);
+    let clicks = report.events.iter().filter(|event| {
+        if let IntroEvent::Effect(offer) = event {
+            assert_eq!(*offer, EffectOffer::usual(CueId::IntroClick));
+            return true;
+        }
+        false
+    });
     failures.check("clicks", output.clicks, clicks.count());
     let cleared = happened(report, IntroEvent::TextCleared);
     failures.check("cleared", output.cleared, cleared);

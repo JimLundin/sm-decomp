@@ -65,9 +65,7 @@ impl Clip {
                 position.next().and_then(|step| self.hold(step)).is_some()
             }
             Control::Again(step) => self.shows_at(step),
-            Control::Branch(branch) => [branch.spin, branch.space_jump, branch.screw_attack]
-                .into_iter()
-                .all(|step| self.shows_at(step)),
+            Control::Branch(branch) => branch.shown_in(self),
             Control::End | Control::EndUnlessJump => self.admits_end(pose),
         }
     }

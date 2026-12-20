@@ -1,0 +1,298 @@
+use super::{
+    ClipTable, Library, VectorContent, VectorInputs, animation, clip, frame, hold, read_file,
+    stage_laps, untouched,
+};
+use enum_map::EnumMap;
+use player::appearance::{
+    Appearance, AppearanceRefusal, AppearanceRules, BoostSound, BoostStage, FrameOutputs,
+    FramePart, Frames, LapsLeft, Step, update,
+};
+use sound::frame::{AudioPlayback, EffectCadence, FrameCadence, TurnCount};
+use sound::{
+    Admission, Content, CueAllowance, CueId, CueQueue, EchoWrites, EffectBank, EffectBankRow,
+    EffectDisposition, EffectOccasion, EffectOffer, EffectOfferResult, EffectRefusal, EffectSender,
+    EffectWork, GroupState, Loudness, OfferCurrent, OfferPermission, Playback, ReleaseMemory,
+    Request, ResidentMusicReply, SenderCheckpoint, SenderProgress, SongMix, SongState, SoundGroup,
+    SoundsWaiting,
+};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use types::set_of;
+
+const FOOTSTEP: EffectOffer = EffectOffer::usual(CueId::Footstep);
+const BOOSTING: EffectOffer = EffectOffer::usual(CueId::Boosting);
+
+#[test]
+fn boost_uses_the_chosen_queue_after_the_earlier_stride() {
+    let (file, library) = read_file();
+    let clip = running_clip(file.clips.get("run").unwrap().steps.clone(), vec![4]);
+    let bank = effect_bank(SoundGroup::Ambient);
+    let mut before = SenderCheckpoint::new(OfferCurrent::ENABLED);
+    before.senders[SoundGroup::Contact].queue = queue([CueId::Land; 4]);
+    let ambient = &mut before.senders[SoundGroup::Ambient];
+    ambient.queue = queue([CueId::ShaftExplosion]);
+    ambient.progress = SenderProgress::AwaitCue(CueId::BackgroundSilence);
+    before.request_lines[SoundGroup::Ambient] = Request::Cue(CueId::BackgroundSilence);
+    let mut expected_after = before.clone();
+    expected_after.senders[SoundGroup::Ambient].queue =
+        queue([CueId::ShaftExplosion, CueId::Footstep, CueId::Boosting]);
+    let sender = EffectSender::restore(&bank, before.clone()).unwrap();
+
+    let mut batch = sender.clone().batch();
+    let sound = BoostSound::Live(&mut batch);
+    let (after, outputs) = boost(&clip, &library, sound).unwrap();
+    assert_eq!(sender.state(), &before);
+    assert_eq!(outputs.offers().collect::<Vec<_>>(), [FOOTSTEP, BOOSTING]);
+    assert!(outputs.contact.is_some());
+    assert_boost(after, Frames(5), 4);
+    check_refusal(
+        &clip,
+        &library,
+        (&bank, sender.state()),
+        (None, EffectRefusal::UnknownCue),
+    );
+    check_refusal(
+        &clip,
+        &library,
+        (&bank, sender.state()),
+        (
+            Some(EffectOccasion::Touchdown),
+            EffectRefusal::UnknownOccasion,
+        ),
+    );
+
+    let reports = [
+        joined(FOOTSTEP, SoundGroup::Ambient, 1),
+        joined(BOOSTING, SoundGroup::Ambient, 2),
+    ];
+    let (after, actual) = batch.finish();
+    assert_eq!(actual, reports);
+    assert_eq!(after.state(), &expected_after);
+    check_staged(
+        &bank,
+        before,
+        &outputs.offers().collect::<Vec<_>>(),
+        (&expected_after, &reports),
+    );
+}
+
+#[test]
+fn five_waiting_uses_stage_three_pace_and_joins_the_boost() {
+    let (_, library) = read_file();
+    let rows = ["4", "4", "3", "2", "4", "again 0"].map(str::to_owned);
+    let clip = running_clip(rows.into(), Vec::new());
+    let bank = effect_bank(SoundGroup::Contact);
+    let mut before = SenderCheckpoint::new(OfferCurrent::ENABLED);
+    before.senders[SoundGroup::Contact].queue = queue([CueId::Footstep; 5]);
+    let mut expected_after = before.clone();
+    expected_after.senders[SoundGroup::Contact].queue =
+        queue([CueId::Footstep; 5].into_iter().chain([CueId::Boosting]));
+    let sender = EffectSender::restore(&bank, before.clone()).unwrap();
+
+    let mut batch = sender.clone().batch();
+    let sound = BoostSound::Live(&mut batch);
+    let (after, outputs) = boost(&clip, &library, sound).unwrap();
+    assert_eq!(sender.state(), &before);
+    assert_eq!(outputs.offers().collect::<Vec<_>>(), [BOOSTING]);
+    assert_eq!(outputs.contact, None);
+    assert_boost(after, Frames(3), 3);
+
+    let reports = [joined(BOOSTING, SoundGroup::Contact, 5)];
+    let (after, actual) = batch.finish();
+    assert_eq!(actual, reports);
+    assert_eq!(after.state(), &expected_after);
+}
+
+fn effect_bank(boost_queue: SoundGroup) -> EffectBank {
+    let row = |cue, group| EffectBankRow::new(cue, group, EffectOccasion::Usual, CueAllowance::Six);
+    EffectBank::new([
+        row(CueId::Footstep, boost_queue),
+        row(CueId::Boosting, boost_queue),
+        row(CueId::Land, SoundGroup::Contact),
+        row(CueId::ShaftExplosion, SoundGroup::Ambient),
+        EffectBankRow::new(
+            CueId::BackgroundSilence,
+            SoundGroup::Ambient,
+            EffectOccasion::Usual,
+            CueAllowance::Fifteen,
+        ),
+    ])
+    .unwrap()
+}
+
+fn queue(cues: impl IntoIterator<Item = CueId>) -> CueQueue {
+    CueQueue::try_from(cues.into_iter().collect::<VecDeque<_>>()).unwrap()
+}
+
+fn running_clip(steps: Vec<String>, contacts: Vec<u8>) -> ClipTable {
+    ClipTable {
+        steps,
+        contacts,
+        kick: None,
+        fast_fall: None,
+        rising: None,
+    }
+}
+
+fn boost(
+    running: &ClipTable,
+    library: &Library,
+    sound: BoostSound<'_>,
+) -> Result<(Appearance, FrameOutputs), AppearanceRefusal> {
+    let fixture = clip(running, []);
+    let mut paces = library.paces.clone();
+    for (pace, first_hold) in paces.boosted.values_mut().zip([9, 7, 5, 3, 1]) {
+        *pace.0.first_mut().unwrap() = hold(first_hold);
+    }
+    let library = Library {
+        clips: BTreeMap::new(),
+        pulse_colours: library.pulse_colours,
+        paces,
+    };
+    let frame = frame(
+        &VectorInputs {
+            pose: "Upright Running Right Forward".into(),
+            dash: "On".into(),
+            run_held: player::appearance::ButtonHold::Held,
+            items: vec!["SpeedBooster".into()],
+            ..VectorInputs::default()
+        },
+        set_of([FramePart::Movement]),
+    );
+    let content = VectorContent {
+        clips: vec![(frame.inputs.figure, &fixture)],
+        library: &library,
+    };
+    let before = Appearance {
+        animation: animation(4, 1, 3, 1),
+        ..untouched()
+    };
+    let rules = AppearanceRules {
+        laps_per_stage: EnumMap::from_array([2, 3, 4, 3, 4].map(stage_laps)),
+        ..AppearanceRules::VANILLA
+    };
+    update(before, (&frame, sound), &content, &rules)
+}
+
+fn assert_boost(after: Appearance, first_hold: Frames, laps: u8) {
+    assert_eq!(after.animation.stage, BoostStage::Boosting);
+    assert_eq!(after.animation.progress.step(), Step::FIRST);
+    assert_eq!(after.animation.progress.time_left(), first_hold);
+    assert_eq!(
+        after.animation.laps_left,
+        LapsLeft::WithBooster(stage_laps(laps))
+    );
+}
+
+fn joined(offer: EffectOffer, queue: SoundGroup, waiting: u8) -> EffectOfferResult {
+    EffectOfferResult {
+        cue: offer.cue,
+        occasion: offer.occasion,
+        allowance: CueAllowance::Six,
+        queue,
+        waiting: SoundsWaiting::new(waiting).unwrap(),
+        permission: OfferPermission::Enabled,
+        result: EffectDisposition::Joined,
+    }
+}
+
+fn check_refusal(
+    running: &ClipTable,
+    library: &Library,
+    (bank, sender): (&EffectBank, &SenderCheckpoint),
+    (other_occasion, refusal): (Option<EffectOccasion>, EffectRefusal),
+) {
+    let original_rows = Vec::<EffectBankRow>::from(bank.clone());
+    let rows = original_rows
+        .into_iter()
+        .filter(|row| row.cue != CueId::Boosting);
+    let other_row = other_occasion.map(|occasion| {
+        EffectBankRow::new(
+            CueId::Boosting,
+            SoundGroup::Ambient,
+            occasion,
+            CueAllowance::Six,
+        )
+    });
+    let refusing_bank = EffectBank::new(rows.chain(other_row)).unwrap();
+    let saved_sender = sender.clone();
+    let mut probe = EffectSender::restore(&refusing_bank, saved_sender.clone()).unwrap();
+    assert_eq!(
+        probe.offer(FOOTSTEP).unwrap(),
+        joined(FOOTSTEP, SoundGroup::Ambient, 1)
+    );
+    assert_eq!(probe.offer(BOOSTING), Err(refusal));
+    let carried = EffectSender::restore(&refusing_bank, saved_sender.clone()).unwrap();
+    let mut batch = carried.batch();
+    assert_eq!(
+        boost(running, library, BoostSound::Live(&mut batch)),
+        Err(AppearanceRefusal::Sound(refusal)),
+    );
+    assert_eq!(sender, &saved_sender);
+}
+
+fn check_staged(
+    bank: &EffectBank,
+    before: SenderCheckpoint,
+    offers: &[EffectOffer],
+    (after, reports): (&SenderCheckpoint, &[EffectOfferResult]),
+) {
+    let groups = EnumMap::from_fn(|group| GroupState {
+        history: vec![ReleaseMemory::Inactive; if group == SoundGroup::Contact { 2 } else { 1 }],
+        handled: Request::Absent,
+        staged: if group == SoundGroup::Ambient {
+            Request::Cue(CueId::BackgroundSilence)
+        } else {
+            Request::Absent
+        },
+        reply: Request::Absent,
+        playback: Playback::Empty,
+    });
+    let resident = ResidentMusicReply {
+        identity: "invented".into(),
+        original_byte: 0,
+    };
+    let content = Content {
+        effect_bank: bank.clone(),
+        effects: BTreeMap::new(),
+        tracks: Vec::new(),
+    };
+    let admission = Admission {
+        timbres: 0,
+        echo_delay: 2,
+    };
+    let state = sound::State {
+        sender: before,
+        groups: groups.clone(),
+        song: SongState {
+            tracks: vec![],
+            mix: SongMix {
+                master: Loudness(0),
+                percussion: 0,
+                echo_voices: BTreeSet::new(),
+                echo_left: 0,
+                echo_right: 0,
+                echo_delay: admission.echo_delay,
+                feedback: 0,
+                filter: 0,
+                echo_enabled: EchoWrites::Disabled,
+            },
+        },
+        music_reply: resident.clone(),
+        resident_music_reply: resident,
+        reservations: BTreeSet::new(),
+    };
+    let mut audio = AudioPlayback::restore(&content, admission, state, None).unwrap();
+    let work: Vec<_> = offers.iter().copied().map(EffectWork::Offer).collect();
+    let frame = audio
+        .play(
+            &work,
+            FrameCadence {
+                effects: EffectCadence::WithoutService(TurnCount::ZERO),
+                music: TurnCount::ZERO,
+            },
+        )
+        .unwrap();
+    assert_eq!(frame.offers, reports);
+    assert_eq!(&audio.state().sender, after);
+    assert_eq!(audio.state().groups, groups);
+}

@@ -12,6 +12,12 @@ use hud::{
     MiniMapInputs, MiniMapPower, MovedBy, Pair, Picture, Room, Rules, SelectButton, Selectable,
     Selection, Shown, StartTime, StockAtStart, Tile, TimeLeft, UnsupportedFrame,
 };
+use sound::{
+    CueAllowance, CueId, CueQueue, EffectBank, EffectBankRow, EffectDisposition, EffectOccasion,
+    EffectOffer, EffectOfferResult, EffectSender, OfferCurrent, OfferPermission, SenderCheckpoint,
+    SoundGroup, SoundsWaiting,
+};
+use std::collections::VecDeque;
 use types::supplies::{Reserve, ReserveMode, Stock, Supplies};
 use types::{Facing, WholeEnergy};
 
@@ -223,7 +229,7 @@ fn fresh_restoration_continues_with_equal_complete_state_and_events() {
             HudEvent::Switched {
                 item: Some(super_missiles),
             },
-            HudEvent::Click
+            HudEvent::Click(sound::EffectOffer::usual(sound::CueId::ItemSwitchClick))
         ]
     );
     assert_eq!(
@@ -233,6 +239,9 @@ fn fresh_restoration_continues_with_equal_complete_state_and_events() {
     check_switch_outcome(outputs.item_control_outcome, super_missiles);
     assert_eq!(restored, control);
     assert_ne!(control.countdown, begun(), "the countdown ran");
+    let mut another_switch = control.clone();
+    let next = another_switch.frame_of_play(content, &inputs).unwrap();
+    assert_switch_click_admission([&outputs.events, &next.events]);
     inputs.frame = FrameCount(0);
     inputs.controls.select = SelectButton::NotPressed;
     inputs.mini_map.room.cell = at(63, 30);
@@ -242,6 +251,72 @@ fn fresh_restoration_continues_with_equal_complete_state_and_events() {
         control.frame_of_play(content, &inputs)
     );
     assert_eq!(*restored, control);
+}
+
+fn assert_switch_click_admission(turns: [&[HudEvent]; 2]) {
+    let offers = turns.map(|events| {
+        assert!(matches!(
+            events,
+            [HudEvent::Switched { .. }, HudEvent::Click(_)]
+        ));
+        events
+            .iter()
+            .find_map(|event| match event {
+                HudEvent::Click(offer) => Some(*offer),
+                HudEvent::Switched { .. } => None,
+            })
+            .unwrap()
+    });
+    let click = EffectOffer::usual(CueId::ItemSwitchClick);
+    assert_eq!(offers, [click; 2]);
+    let bank = EffectBank::new([
+        EffectBankRow::new(
+            CueId::PlainSpin,
+            SoundGroup::Action,
+            EffectOccasion::Usual,
+            CueAllowance::Six,
+        ),
+        EffectBankRow::new(
+            click.cue,
+            SoundGroup::Action,
+            click.occasion,
+            CueAllowance::Six,
+        ),
+        EffectBankRow::new(
+            CueId::Footstep,
+            SoundGroup::Contact,
+            EffectOccasion::Usual,
+            CueAllowance::Six,
+        ),
+    ])
+    .unwrap();
+    let mut seed = SenderCheckpoint::new(OfferCurrent::ENABLED);
+    let action = VecDeque::from([CueId::PlainSpin; 5]);
+    let contact = VecDeque::from([CueId::Footstep; 8]);
+    seed.senders[SoundGroup::Action].queue = CueQueue::try_from(action.clone()).unwrap();
+    seed.senders[SoundGroup::Contact].queue = CueQueue::try_from(contact).unwrap();
+    let mut sender = EffectSender::restore(&bank, seed.clone()).unwrap();
+    let actual = offers.map(|offer| sender.offer(offer).unwrap());
+    let report = |waiting, result| EffectOfferResult {
+        cue: click.cue,
+        occasion: click.occasion,
+        queue: SoundGroup::Action,
+        allowance: CueAllowance::Six,
+        waiting: SoundsWaiting::new(waiting).unwrap(),
+        permission: OfferPermission::Enabled,
+        result,
+    };
+    assert_eq!(
+        actual,
+        [
+            report(5, EffectDisposition::Joined),
+            report(6, EffectDisposition::AtLimit),
+        ]
+    );
+    let mut action = action;
+    action.push_back(click.cue);
+    seed.senders[SoundGroup::Action].queue = CueQueue::try_from(action).unwrap();
+    assert_eq!(sender.state(), &seed);
 }
 
 fn check_switch_outcome(outcome: hud::ItemControlOutcome, after: Selectable) {

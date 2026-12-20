@@ -1,6 +1,7 @@
 use core::fmt;
 
 use serde::{Deserialize, Serialize};
+use sound::EffectOffer;
 use types::{Hit, Hitbox, Pair, Px};
 
 use crate::bosses::ridley::CeresRidley;
@@ -10,7 +11,7 @@ use crate::bosses::ridley::getaway::progress::OutOfTheWay;
 use crate::bosses::ridley::outcome::{CeresDefeat, RidleyOutcome};
 use crate::bosses::ridley::waking::RidleyContent;
 use crate::colour::ColourRun;
-use crate::door::{CeresDoor, DoorProgram, OpeningSound, Run};
+use crate::door::{CeresDoor, DoorProgram, Run};
 use crate::population::inputs::Inputs;
 use crate::population::rules::Rules;
 use crate::population::stage::{DoorColours, ShakeStart, Stage};
@@ -163,7 +164,9 @@ pub struct ActorTurn {
     pub placed: Option<PlacedWalls>,
     pub colours: Vec<ShownColours>,
     pub door_shake_frames_left: Option<u16>,
-    pub door_sound: Option<OpeningSound>,
+    pub sounds: Vec<EffectOffer>,
+    pub picture_sound: Option<EffectOffer>,
+    pub late_room_sound: Option<EffectOffer>,
     pub vent: Option<VentTurn>,
     pub overlay: Option<OverlayTurn>,
     pub flyby: Option<FlybyRequests>,
@@ -182,7 +185,9 @@ impl ActorTurn {
             placed: None,
             colours: Vec::new(),
             door_shake_frames_left: None,
-            door_sound: None,
+            sounds: Vec::new(),
+            picture_sound: None,
+            late_room_sound: None,
             vent: None,
             overlay: None,
             flyby: None,
@@ -196,7 +201,7 @@ impl ActorTurn {
         };
         Some(Run {
             door: *door,
-            sound: self.door_sound,
+            sounds: self.sounds.clone(),
             shake: self.shake,
         })
     }
@@ -230,6 +235,12 @@ pub struct ActorsFrame {
 impl ActorsFrame {
     pub fn colours(&self) -> impl Iterator<Item = &ShownColours> + '_ {
         self.turns.iter().flat_map(|turn| turn.colours.iter())
+    }
+
+    pub fn sounds(&self) -> impl Iterator<Item = EffectOffer> + '_ {
+        self.turns
+            .iter()
+            .flat_map(|turn| turn.sounds.iter().copied())
     }
 
     #[must_use]
@@ -282,7 +293,7 @@ impl ActorsFrame {
         Some(ActorTurn {
             shake: run.shake,
             door_shake_frames_left: Some(inputs.shake_frames_left),
-            door_sound: run.sound,
+            sounds: run.sounds,
             ..ActorTurn::quiet(at)
         })
     }

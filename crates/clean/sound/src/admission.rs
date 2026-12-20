@@ -1,7 +1,7 @@
 use crate::audio::{
     Content, CueId, EffectClip, EffectPartContent, EffectVoiceId, GroupState, MusicEvent,
-    PartState, Playback, Request, ResidentMusicReply, SenderProgress, SongMix, SongState,
-    SoundGroup, State, TrackContent, TrackPosition,
+    PartState, Playback, ResidentMusicReply, SongMix, SongState, SoundGroup, State, TrackContent,
+    TrackPosition,
 };
 use crate::music::fractional;
 use std::collections::BTreeSet;
@@ -34,7 +34,7 @@ impl Admission {
         if !content
             .effects
             .iter()
-            .all(|(cue, clip)| self.admits_clip(*cue, clip))
+            .all(|(cue, clip)| self.admits_cue_clip(content, *cue, clip))
         {
             return Err(Inadmissible::EffectContent);
         }
@@ -55,16 +55,17 @@ impl Admission {
         if !self.admits_song(&state.song, content) {
             return Err(Inadmissible::SavedSong);
         }
-        if !state
-            .senders
-            .iter()
-            .all(|(group, sender)| sends_own_cues(group, sender))
-        {
-            return Err(Inadmissible::SenderGroup);
-        }
+        state
+            .sender
+            .check_senders(&content.effect_bank)
+            .map_err(|_| Inadmissible::SenderGroup)?;
+        state
+            .sender
+            .check_lines(&content.effect_bank)
+            .map_err(|_| Inadmissible::RequestFamily)?;
         let mut voices = BTreeSet::new();
         for (group, saved) in &state.groups {
-            admit_requests(group, saved, state.request_lines[group], content)?;
+            admit_requests(group, saved, content)?;
             admit_playback(state, content, group, &mut voices)?;
         }
         Ok(())
@@ -111,9 +112,15 @@ impl Admission {
             | MusicEvent::Complete => true,
         }
     }
-    fn admits_clip(self, cue: CueId, clip: &EffectClip) -> bool {
+    fn admits_cue_clip(self, content: &Content, cue: CueId, clip: &EffectClip) -> bool {
+        let Ok(group) = content.effect_bank.queue(cue) else {
+            return false;
+        };
+        self.admits_clip(group, clip)
+    }
+    fn admits_clip(self, group: SoundGroup, clip: &EffectClip) -> bool {
         !clip.parts.is_empty()
-            && clip.parts.len() <= most_parts(cue.group())
+            && clip.parts.len() <= most_parts(group)
             && clip.parts.iter().all(|part| self.admits_part(part))
     }
     fn admits_part(self, part: &EffectPartContent) -> bool {
@@ -204,34 +211,20 @@ const fn most_parts(group: SoundGroup) -> usize {
         SoundGroup::Contact => 2,
     }
 }
-fn sends_own_cues(group: SoundGroup, sender: &crate::audio::SenderState) -> bool {
-    let awaits_own = match sender.progress {
-        SenderProgress::AwaitCue(cue) => cue.group() == group,
-        SenderProgress::Ready
-        | SenderProgress::ClearDelay(_)
-        | SenderProgress::AwaitClear
-        | SenderProgress::ResetDelay(_) => true,
-    };
-    awaits_own && sender.queue.cues().iter().all(|cue| cue.group() == group)
-}
 fn plays(content: &Content, group: SoundGroup, cue: CueId) -> bool {
-    cue.group() == group && content.effects.contains_key(&cue)
+    content.effect_bank.require_group(group, cue).is_ok() && content.effects.contains_key(&cue)
 }
 fn admit_requests(
     group: SoundGroup,
     saved: &GroupState,
-    line: Request,
     content: &Content,
 ) -> Result<(), Inadmissible> {
     if saved.history.len() != most_parts(group) {
         return Err(Inadmissible::EffectHistory);
     }
-    let admitted = [saved.handled, saved.staged, saved.reply, line]
+    let admitted = [saved.handled, saved.staged, saved.reply]
         .into_iter()
-        .all(|request| match request {
-            Request::Absent => true,
-            Request::Cue(cue) => plays(content, group, cue),
-        });
+        .all(|request| request.check(&content.effect_bank, group).is_ok());
     if admitted {
         Ok(())
     } else {
@@ -256,7 +249,7 @@ fn admit_playback(
         }
         Playback::Active { cue, parts } => {
             let clip = content.effects.get(cue).ok_or(Inadmissible::LiveCue)?;
-            if cue.group() != group
+            if content.effect_bank.require_group(group, *cue).is_err()
                 || parts.len() != clip.parts.len()
                 || parts.len() > saved.history.len()
             {

@@ -7,11 +7,12 @@ pub mod rules;
 pub mod stage;
 pub mod supplementary;
 
-use sound::Offer;
+use sound::{EffectOffer, PopulationSoundOffers};
 use types::ceres_shaft::ShaftView;
 use types::{Hitbox, Pair, Px};
 
 use crate::bosses::ridley::RidleyRun;
+use crate::bosses::ridley::fight::picture::RoomLayerOrder;
 use crate::bosses::ridley::outcome::CeresDefeat;
 use crate::bosses::ridley::tail::TAIL_DAMAGE;
 use crate::bosses::ridley::waking::RidleyContent;
@@ -46,12 +47,20 @@ pub struct TurnInputs<'a> {
     pub vent_content: &'a VentContent,
     pub overlay_program: &'a OverlayProgram,
     pub owners: PaletteOwners,
-    pub warning: Option<(WarningState, Option<CeresDefeat>, WarningGlowUpdate)>,
+    pub warning: Option<WarningTurn>,
     pub lights: Option<LightsInputs>,
     pub camera: Pair<Px>,
     pub contact: Option<Her>,
     pub view: Option<ShaftView>,
     pub drawn: u16,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct WarningTurn {
+    pub state: WarningState,
+    pub defeat: Option<CeresDefeat>,
+    pub glow: WarningGlowUpdate,
+    pub sound: Option<EffectOffer>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -60,7 +69,7 @@ pub struct PopulationFrame {
     pub station: ActorsFrame,
     pub supplementary: Option<SupplementaryActors>,
     pub blocking: Vec<Hitbox>,
-    pub sounds: Vec<Offer>,
+    pub sound_offers: PopulationSoundOffers,
     pub overlay: Option<OverlayTurn>,
 }
 
@@ -83,21 +92,35 @@ pub fn take_population_turn(
         })?;
     let overlay = station.turns.iter().find_map(|turn| turn.overlay);
     let mut blocking = station.blocking.clone();
-    let (supplementary, sounds) = match scope {
+    let mut sounds = station.sounds().collect::<Vec<_>>();
+    let supplementary = match scope {
         PopulationScope::Room => {
             let turn = supplementary.turn(start.presence);
             blocking.extend(turn.blocking);
-            (Some(turn.candidate), turn.deferred)
+            sounds.extend(turn.deferred);
+            Some(turn.candidate)
         }
-        PopulationScope::RidleyFlyby => (None, Vec::new()),
+        PopulationScope::RidleyFlyby => None,
     };
     Some(PopulationFrame {
         actors,
-        station,
         supplementary,
         blocking,
-        sounds,
+        sound_offers: PopulationSoundOffers {
+            turns: sounds,
+            picture: station
+                .turns
+                .iter()
+                .filter_map(|turn| turn.picture_sound)
+                .collect(),
+            late_room: station
+                .turns
+                .iter()
+                .filter_map(|turn| turn.late_room_sound)
+                .collect(),
+        },
         overlay,
+        station,
     })
 }
 
@@ -162,11 +185,12 @@ fn head_turn(
             ridley_turn(at, run, inputs)
         }
         HeadActor::Warning { state, .. } => {
-            let (next, defeat, glow) = inputs.warning?;
-            *state = next;
+            let warning = inputs.warning?;
+            *state = warning.state;
             ActorTurn {
-                defeat,
-                colours: match glow {
+                defeat: warning.defeat,
+                sounds: warning.sound.into_iter().collect(),
+                colours: match warning.glow {
                     WarningGlowUpdate::Keep => Vec::new(),
                     WarningGlowUpdate::Publish => vec![ShownColours::Glow],
                 },
@@ -179,8 +203,16 @@ fn head_turn(
 
 fn ridley_turn(at: Slot, run: &RidleyRun, inputs: &TurnInputs<'_>) -> ActorTurn {
     let colours = run.colour_runs(inputs.ridley_content, inputs.owners);
+    let (early_picture, picture_sound) = match run.baby_picture_sound() {
+        Some((RoomLayerOrder::Before, cry)) => (Some(cry), None),
+        Some((RoomLayerOrder::After, cry)) => (None, Some(cry)),
+        None => (None, None),
+    };
     ActorTurn {
         shake: run.shake,
+        sounds: run.sounds.iter().copied().chain(early_picture).collect(),
+        picture_sound,
+        late_room_sound: run.getaway.and_then(|getaway| getaway.sound),
         hit: run.hit.map(|hit| FrameHit {
             hit,
             worth: TAIL_DAMAGE,
@@ -208,6 +240,7 @@ fn overlay_turn(at: Slot, overlay: OverlayTurn, drawn: u16) -> ActorTurn {
     let beacon = overlay.lights.and_then(|lights| lights.beacon);
     ActorTurn {
         drew: overlay.burst.map(|_| drawn),
+        sounds: overlay.burst.map(|burst| burst.sound).into_iter().collect(),
         colours: beacon.map(|_| ShownColours::Beacon).into_iter().collect(),
         overlay: Some(overlay),
         ..ActorTurn::quiet(at)

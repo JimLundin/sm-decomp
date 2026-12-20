@@ -1,18 +1,46 @@
 #![cfg(test)]
 
-use play::{ShotOwner, ShotWork, ShotWorkReport, room_sound_work};
+use core::num::Wrapping;
+use enum_map::EnumMap;
+use play::{
+    OrdinarySoundOffers, PadHold, PassageRoomSound, PassageSoundAppearance, RoomLock,
+    RoomPlayerAdmission, RoomSound, RoomSoundRefusal, RoomSoundReport, RoomSoundService, ShotOwner,
+    ShotWork, ShotWorkReport, passage_jump_history,
+};
+use player::State;
+use player::appearance::{
+    AppearanceContent, AppearanceProgram, Branch, ButtonHold, Charge, Clip, ClipMarks,
+    ClipProgress, Control, Figure, Frames, Hold, Pace, Paces, PassageSpinRefusal, PulseColours,
+    Step,
+};
+use player::pose::{Action, Sprite};
 use projectiles::{Event, ShotSlot};
-use rooms::doors::{Report, RoomSound};
+use render::{Colour, PALETTE_SLOTS, Palette, Palettes};
+use rooms::doors::{
+    ColourGroup, ContentsProgress, Door, Doors, EscapeContext, Exports, FadeTime, Finishing,
+    FrameOfPlay, HerSound, Inputs, ItemVisibility, Passage, PassagePublication,
+    PassageSoundPermission, PassageSounds, PassageTimer, PassageWork, Phase, Report, RoomMusic,
+    Rules, Scene,
+};
 use serde::Deserialize;
-use sound::audio::Request;
-use sound::{CueId, RumbleCue, RumbleSender, Sounds};
-use types::set_of;
+use session::modes::WorkStart;
+use sound::{
+    CueAllowance, CueId, EffectBank, EffectBankRow, EffectDisposition, EffectOccasion, EffectOffer,
+    EffectOfferResult, EffectRefusal, EffectSender, EffectService, MusicHeard, MusicReply,
+    MusicWaiting, OfferCurrent, PopulationSoundOffers, Request, SoundGroup, Sounds,
+};
+use types::{DoorwayId, Facing, Pair, WholeEnergy, ZERO, program};
+
+mod sound_motion;
+
+mod room_order;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VectorFile {
     shot_work: Vec<ShotVector>,
     room_sound_work: Vec<RoomSoundVector>,
+    room_offer_order: Vec<RoomOrderVector>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -79,12 +107,151 @@ struct RoomSoundVector {
     _visits: Option<Vec<String>>,
 }
 
+type OfferRow = (CueId, EffectOccasion);
+type ReceiptRow = (
+    CueId,
+    EffectOccasion,
+    SoundGroup,
+    u8,
+    u8,
+    sound::OfferPermission,
+    EffectDisposition,
+);
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+enum ServiceKind {
+    Withheld,
+    Ordinary,
+    AmbientOnly,
+    MusicHeld,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+enum PassageCut {
+    FirstQuieting,
+    LastBrightening,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+enum ActorMoment {
+    ActorTurn,
+    ActorPicture,
+    LateRoom,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum Progress {
+    Ready,
+    AwaitCue,
+    AwaitClear,
+    ClearDelay,
+    AwaitInterruptedClear,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize)]
+#[serde(from = "bool")]
+enum CaseFlag {
+    #[default]
+    Off,
+    On,
+}
+
+types::stored_choice!(CaseFlag, false => Off, true => On);
+
+impl CaseFlag {
+    const fn is_set(self) -> bool {
+        matches!(self, Self::On)
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Boost {
+    marked_stride: CaseFlag,
+    first_holds: [u8; 5],
+    laps: [u8; 5],
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RoomOrderVector {
+    id: String,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
+    source: Source,
+    #[serde(rename = "row")]
+    _row: Option<String>,
+    #[serde(rename = "cut")]
+    _cut: Option<u16>,
+    service_kind: Option<ServiceKind>,
+    room: Option<PassageCut>,
+    permission_before: Option<Sounds>,
+    permission_after: Option<Sounds>,
+    continued_from: Option<String>,
+    #[serde(default)]
+    before: std::collections::BTreeMap<SoundGroup, Vec<String>>,
+    #[serde(default)]
+    before_lines: std::collections::BTreeMap<SoundGroup, CueId>,
+    #[serde(default)]
+    before_progress: std::collections::BTreeMap<SoundGroup, Progress>,
+    #[serde(default)]
+    actor_turn: Vec<OfferRow>,
+    #[serde(default)]
+    actor_offers: Vec<(u16, CueId, ActorMoment)>,
+    #[serde(default)]
+    late_room: Vec<OfferRow>,
+    cry_at_picture: Option<ActorMoment>,
+    #[serde(default)]
+    discard_picture: CaseFlag,
+    touchdown: Option<CueId>,
+    doorway_sound: Option<CueId>,
+    held_spin: Option<CueId>,
+    boost: Option<Boost>,
+    first_hold: Option<u8>,
+    laps_left: Option<u8>,
+    #[serde(default)]
+    low_energy: CaseFlag,
+    #[serde(default)]
+    drew_end_of_spin: CaseFlag,
+    #[serde(default)]
+    changed_item: CaseFlag,
+    #[serde(default)]
+    player_held: CaseFlag,
+    #[serde(default)]
+    hurt_palette: CaseFlag,
+    #[serde(default)]
+    replies: std::collections::BTreeMap<SoundGroup, String>,
+    #[serde(default)]
+    offers: Vec<ReceiptRow>,
+    #[serde(default)]
+    writes: Vec<(SoundGroup, String)>,
+    refusal: Option<String>,
+    #[serde(default)]
+    after: std::collections::BTreeMap<SoundGroup, Vec<String>>,
+    #[serde(default)]
+    after_lines: std::collections::BTreeMap<SoundGroup, CueId>,
+    #[serde(default)]
+    after_progress: std::collections::BTreeMap<SoundGroup, Progress>,
+    #[serde(default)]
+    after_delay: std::collections::BTreeMap<SoundGroup, u8>,
+}
+
 fn vectors() -> VectorFile {
     let text = vector_file::read("shot-audio-order").expect("expected the shot and sound vectors");
     toml::from_str(&text).expect("expected the vectors to parse")
 }
 
-const UPDATE_EVENT: Event = Event::PendingAimConsumed;
+const UPDATE_EVENTS: [Event; 3] = [
+    Event::PendingAimConsumed,
+    Event::FireSound {
+        slot: ShotSlot::Slot1,
+        offer: EffectOffer::usual(CueId::Beam),
+    },
+    Event::ImpactSound {
+        slot: ShotSlot::Slot0,
+        offer: EffectOffer::usual(CueId::BeamImpact),
+    },
+];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct AdmittedContact {
@@ -120,7 +287,7 @@ impl ShotOwner for Owner {
         self.visits.push("Update".to_owned());
         match self.refusal {
             Some(Refused::Update) => Err(Refused::Update),
-            Some(Refused::Draw) | None => Ok(vec![UPDATE_EVENT]),
+            Some(Refused::Draw) | None => Ok(Vec::from(UPDATE_EVENTS)),
         }
     }
 
@@ -189,7 +356,7 @@ fn each_constructed_shot_visits_update_contacts_in_order_then_draw() {
         assert_eq!(owner.visits, row.visits, "{id}: visits");
         assert_eq!(result.as_ref().err().copied(), row.refusal, "{id}: refusal");
         let Ok(report) = result else { continue };
-        assert_eq!(report.events, vec![UPDATE_EVENT], "{id}: update events");
+        assert_eq!(report.events, UPDATE_EVENTS, "{id}: ordered update events");
         let receipts: Vec<_> = row
             .contacts
             .iter()
@@ -218,20 +385,65 @@ fn a_refused_draw_reaches_the_caller_after_the_contacts() {
     assert_eq!(result.err(), Some(Refused::Draw));
 }
 
-fn service_reply(row: &RoomSoundVector) -> Option<Request> {
-    match row.service {
-        Some(true) => Some(Request::Absent),
-        Some(false) | None => None,
-    }
+const SHAFT: EffectOffer = EffectOffer::usual(CueId::ShaftExplosion);
+const SILENCE: EffectOffer = EffectOffer::usual(CueId::BackgroundSilence);
+const SAMUS_SILENCE: EffectOffer = EffectOffer::usual(CueId::SamusSilence);
+const STOP_SPIN: EffectOffer = EffectOffer::usual(CueId::SpinEnded);
+const RESTART: EffectOffer =
+    EffectOffer::new(CueId::ScrewAttack, EffectOccasion::PassageSpinRestart);
+
+fn effect_bank(restart_occasion: EffectOccasion) -> EffectBank {
+    EffectBank::new([
+        EffectBankRow::new(
+            CueId::BackgroundSilence,
+            SoundGroup::Ambient,
+            EffectOccasion::Usual,
+            CueAllowance::Fifteen,
+        ),
+        EffectBankRow::new(
+            CueId::ShaftExplosion,
+            SoundGroup::Ambient,
+            EffectOccasion::Usual,
+            CueAllowance::Six,
+        ),
+        EffectBankRow::new(
+            CueId::SamusSilence,
+            SoundGroup::Action,
+            EffectOccasion::Usual,
+            CueAllowance::Fifteen,
+        ),
+        EffectBankRow::new(
+            CueId::SpinEnded,
+            SoundGroup::Action,
+            EffectOccasion::Usual,
+            CueAllowance::Fifteen,
+        ),
+        EffectBankRow::new(
+            CueId::ScrewAttack,
+            SoundGroup::Action,
+            restart_occasion,
+            CueAllowance::Nine,
+        ),
+        EffectBankRow::new(
+            CueId::Door,
+            SoundGroup::Contact,
+            EffectOccasion::Usual,
+            CueAllowance::One,
+        ),
+    ])
+    .unwrap()
 }
 
-fn sender_before(row: &RoomSoundVector) -> RumbleSender {
-    let mut sender = RumbleSender::ready(Sounds::from(row.permission_before.unwrap_or(true)));
+fn sender_before(bank: &EffectBank, row: &RoomSoundVector) -> EffectSender {
+    let mut sender = EffectSender::new(
+        bank,
+        OfferCurrent {
+            sounds: Sounds::from(row.permission_before.unwrap_or(true)),
+            ..OfferCurrent::ENABLED
+        },
+    );
     if row.service == Some(true) {
-        sender.sender.queue = std::iter::once(CueId::ShaftExplosion)
-            .collect::<std::collections::VecDeque<_>>()
-            .try_into()
-            .expect("one cue fits the queue");
+        sender.offer(SHAFT).unwrap();
     }
     sender
 }
@@ -239,50 +451,79 @@ fn sender_before(row: &RoomSoundVector) -> RumbleSender {
 fn rooms_report(row: &RoomSoundVector) -> Report {
     let mut report = Report::play();
     if row.release == Some(true) {
-        report.room_sounds = set_of([RoomSound::LetThrough]);
+        report.sound_permission = Some(PassageSoundPermission::Release);
     }
     report
 }
 
+const AMBIENT_SERVICE: RoomSoundService = RoomSoundService::Ambient(Request::Absent);
+const NO_SERVICE: RoomSoundService = RoomSoundService::All(EffectService::Withheld);
+
+fn send_crossing<A: AppearanceContent>(
+    sender: &EffectSender,
+    (room, offers): (&Report, &[EffectOffer]),
+    appearance: Option<PassageSoundAppearance<'_, A>>,
+    service: RoomSoundService,
+) -> Result<RoomSoundReport, RoomSoundRefusal> {
+    PassageRoomSound {
+        room,
+        actors: &PopulationSoundOffers {
+            turns: offers.to_vec(),
+            ..PopulationSoundOffers::default()
+        },
+        drawing: None,
+        appearance,
+    }
+    .run(sender.clone(), service)
+}
+
 #[test]
 fn each_constructed_room_sound_turn_goes_to_the_carried_sender() {
-    let file = vectors();
-    for row in file
+    let bank = effect_bank(EffectOccasion::PassageSpinRestart);
+    for row in vectors()
         .room_sound_work
         .iter()
         .filter(|row| row.source == Source::Constructed)
     {
         let id = &row.id;
-        let mut sender = sender_before(row);
-        let queued_before = sender.sender.queue.len();
-        let cue = RumbleCue::from(row.cue.unwrap_or(false));
-        let reply = service_reply(row);
-        let offer = room_sound_work(&mut sender, &rooms_report(row), cue, reply);
-        assert_eq!(
-            offer.is_some(),
-            cue == RumbleCue::Burst,
-            "{id}: offer generated"
-        );
+        let sender = sender_before(&bank, row);
+        let queued_before = sender.waiting(CueId::ShaftExplosion).unwrap().get();
+        let offers: &[_] = if row.cue == Some(true) { &[SHAFT] } else { &[] };
+        let room = rooms_report(row);
+        let service = if row.service == Some(true) {
+            AMBIENT_SERVICE
+        } else {
+            NO_SERVICE
+        };
+        let RoomSoundReport {
+            sender,
+            offers: reports,
+            ..
+        } = send_crossing::<WallJump>(&sender, (&room, offers), None, service).unwrap();
+        assert_eq!(reports.len(), offers.len(), "{id}: offers generated");
         if let Some(admitted) = row.offer_admitted {
-            let queued = sender.sender.queue.cues().contains(&CueId::ShaftExplosion);
-            assert_eq!(queued, admitted, "{id}: offer admitted");
+            assert_eq!(
+                reports.first().unwrap().result == EffectDisposition::Joined,
+                admitted,
+                "{id}: offer admitted"
+            );
         }
         if let Some(after) = row.permission_after {
             assert_eq!(
-                sender.permission,
+                sender.state().current.sounds,
                 Sounds::from(after),
-                "{id}: permission after"
+                "{id}: permission"
             );
         }
-        if reply.is_some() {
+        if row.service == Some(true) {
             assert_eq!(
-                sender.request,
+                sender.state().request_lines[SoundGroup::Ambient],
                 Request::Cue(CueId::ShaftExplosion),
                 "{id}: served"
             );
             assert_eq!(
-                sender.sender.queue.len(),
-                queued_before - 1,
+                sender.waiting(CueId::ShaftExplosion).unwrap().get(),
+                queued_before.checked_sub(1).unwrap(),
                 "{id}: served once"
             );
         }
@@ -290,12 +531,555 @@ fn each_constructed_room_sound_turn_goes_to_the_carried_sender() {
 }
 
 #[test]
-fn a_hold_disables_the_offer_of_the_same_turn() {
-    let mut sender = RumbleSender::ready(Sounds::Enabled);
-    let mut report = Report::play();
-    report.room_sounds = set_of([RoomSound::Silence, RoomSound::Held]);
-    let offer = room_sound_work(&mut sender, &report, RumbleCue::Burst, None);
-    assert!(offer.is_some());
-    assert!(sender.sender.queue.is_empty());
-    assert_eq!(sender.permission, Sounds::Disabled);
+fn the_recorded_hall_hold_and_shaft_release_reach_the_sender() {
+    let bank = effect_bank(EffectOccasion::PassageSpinRestart);
+    let held = held_wall_jump();
+    let content = WallJump::admitted(held.figure);
+    for row in vectors()
+        .room_sound_work
+        .iter()
+        .filter(|row| row.source == Source::Recorded)
+    {
+        let room = match row.id.as_str() {
+            "R-hall-silent" => {
+                passage_cut(
+                    Doors::Passing(passage()),
+                    PassageWork::Ready,
+                    PassageSounds::Pending,
+                )
+                .report
+            }
+            "R-shaft-audible" => Report::play(),
+            id => panic!("unrecognized recorded room vector {id}"),
+        };
+        let sender = EffectSender::new(&bank, OfferCurrent::ENABLED);
+        let report = send_crossing(
+            &sender,
+            (&room, &[SHAFT]),
+            Some(passage_appearance(&held, &content)),
+            NO_SERVICE,
+        )
+        .unwrap();
+        let shaft = report.offers.last().unwrap();
+        assert_eq!(shaft.cue, CueId::ShaftExplosion);
+        assert_eq!(
+            shaft.result == EffectDisposition::Joined,
+            row.offer_admitted.unwrap()
+        );
+    }
+}
+
+struct WallJump {
+    figure: Figure,
+    clip: Clip,
+    paces: Paces,
+}
+
+const WALL_SCREW_START: Step = Step(3);
+
+impl WallJump {
+    fn admitted(figure: Figure) -> Self {
+        let shown = AppearanceProgram::show(Hold::new(1).unwrap(), None);
+        let branch = Branch {
+            spin: Step::FIRST,
+            space_jump: Step(2),
+            screw_attack: WALL_SCREW_START,
+        };
+        let clip = Clip::new(
+            program::Program(vec![
+                shown.clone(),
+                program::Step::Family(Control::Branch(branch)),
+                shown.clone(),
+                shown,
+                program::Step::Family(Control::Again(WALL_SCREW_START)),
+            ]),
+            ClipMarks::default(),
+        );
+        let paces = Paces {
+            plain: Pace(Vec::new()),
+            boosted: EnumMap::from_fn(|_| Pace(Vec::new())),
+        };
+        assert!(
+            clip.admits(figure, &paces),
+            "expected an admitted wall-jump clip for {figure:?}"
+        );
+        Self {
+            figure,
+            clip,
+            paces,
+        }
+    }
+}
+
+impl AppearanceContent for WallJump {
+    fn clip(&self, figure: &Figure) -> Option<&Clip> {
+        if *figure == self.figure {
+            Some(&self.clip)
+        } else {
+            None
+        }
+    }
+
+    fn paces(&self) -> &Paces {
+        &self.paces
+    }
+
+    fn pulse_colours(&self) -> &PulseColours {
+        panic!("the passage sound visit has no palette input");
+    }
+}
+
+fn held_wall_jump() -> State {
+    let mut state = State::appears(Pair { x: ZERO, y: ZERO }, Facing::Right, WholeEnergy::ZERO);
+    state.figure.pose.action = Action::WallJumping;
+    state.figure.sprite = Sprite::Plain;
+    state.movement.pose = state.figure.pose;
+    state.appearance.animation.progress = ClipProgress::new(WALL_SCREW_START, Frames::NONE);
+    state
+}
+
+fn passage_appearance<'a>(
+    held: &'a State,
+    content: &'a WallJump,
+) -> PassageSoundAppearance<'a, WallJump> {
+    PassageSoundAppearance {
+        held,
+        content,
+        shoot_held: ButtonHold::Held,
+        charge: Charge::new(Charge::QUIET_BELOW).unwrap(),
+    }
+}
+
+fn passage() -> Passage {
+    Passage::through(Door {
+        doorway: DoorwayId(1),
+        items_dark: ItemVisibility::Visible,
+    })
+}
+
+fn passage_cut(doors: Doors, turn_ready: PassageWork, sounds_sent: PassageSounds) -> Exports {
+    passage_cut_with_publication(
+        doors,
+        turn_ready,
+        sounds_sent,
+        PassagePublication::Publishes,
+    )
+}
+
+fn passage_cut_with_publication(
+    doors: Doors,
+    turn_ready: PassageWork,
+    sounds_sent: PassageSounds,
+    publishes: PassagePublication,
+) -> Exports {
+    let quiet = Palette([Colour::BLACK; PALETTE_SLOTS]);
+    let scene = Scene {
+        her: Pair { x: ZERO, y: ZERO },
+        seen: Pair {
+            x: Wrapping(0),
+            y: Wrapping(0),
+        },
+        camera: Pair { x: ZERO, y: ZERO },
+        palettes: Palettes {
+            current: quiet.clone(),
+            target: quiet,
+        },
+    };
+    let rules = Rules::default();
+    let inputs = Inputs {
+        play: FrameOfPlay {
+            reached: &[],
+            door_cells: &[],
+            here_dark: ItemVisibility::Visible,
+        },
+        turn_ready,
+        publishes,
+        sounds_sent,
+        timer_running: PassageTimer::Dormant,
+        doorway: None,
+        groups: [ColourGroup::Other; PALETTE_SLOTS],
+        music_reply: &MusicReply {
+            waiting: MusicWaiting::Ready,
+            set: None,
+            track: MusicHeard::Silence,
+        },
+        room_music: &RoomMusic {
+            set: None,
+            track: None,
+        },
+        contents: ContentsProgress::BeforeSet,
+        escape: EscapeContext::NoEscape,
+    };
+    doors.step(scene, &inputs, &rules)
+}
+
+fn final_brightening() -> Doors {
+    let last = u16::from(Rules::default().fade_steps).saturating_add(2);
+    Doors::Passing(Passage {
+        phase: Phase::Brightening(FadeTime(last)),
+        ..passage()
+    })
+}
+
+fn named(results: &[EffectOfferResult]) -> Vec<(EffectOffer, EffectDisposition)> {
+    results
+        .iter()
+        .map(|report| (EffectOffer::new(report.cue, report.occasion), report.result))
+        .collect()
+}
+
+fn held_after_spin() -> State {
+    let mut held = State::appears(Pair { x: ZERO, y: ZERO }, Facing::Right, WholeEnergy::ZERO);
+    held.appearance.kept_action = Action::Spinning;
+    held
+}
+
+fn ordinary_held_offers(
+    sender: EffectSender,
+    admission: RoomPlayerAdmission,
+    player: &State,
+) -> RoomSoundReport {
+    RoomSound::new(sender)
+        .finish(
+            OrdinarySoundOffers {
+                player: None,
+                warning: None,
+                held_drawing: admission.held_drawing(player),
+                hud: &[],
+                late_population: None,
+            },
+            NO_SERVICE,
+        )
+        .unwrap()
+}
+
+#[test]
+fn ordinary_held_drawing_reuses_retained_action_until_locked_preparation() {
+    let bank = effect_bank(EffectOccasion::PassageSpinRestart);
+    let sender = EffectSender::new(&bank, OfferCurrent::ENABLED);
+    let mut held = held_after_spin();
+    let start = held.clone();
+    let pad_hold = RoomPlayerAdmission {
+        lock: RoomLock::Open,
+        pad: PadHold::Holding,
+    };
+    pad_hold.prepare_held(&mut held);
+    let first = ordinary_held_offers(sender, pad_hold, &held);
+    let repeated = ordinary_held_offers(first.sender, pad_hold, &held);
+    assert_eq!(
+        named(&first.offers),
+        [(STOP_SPIN, EffectDisposition::Joined)]
+    );
+    assert_eq!(named(&repeated.offers), named(&first.offers));
+    assert_eq!(held, start);
+
+    let open = RoomPlayerAdmission {
+        pad: PadHold::Released,
+        ..pad_hold
+    };
+    assert_eq!(open.held_drawing(&held), None);
+
+    let locked = RoomPlayerAdmission {
+        lock: RoomLock::Locked,
+        ..open
+    };
+    locked.prepare_held(&mut held);
+    let prepared = ordinary_held_offers(repeated.sender, locked, &held);
+    assert_eq!(prepared.offers, []);
+    assert_eq!(held.appearance.kept_action, Action::Still);
+    assert_eq!(held.appearance.animation, start.appearance.animation);
+    assert_eq!(held.movement, start.movement);
+    assert_eq!(held.last_draw_jump, start.last_draw_jump);
+}
+
+#[test]
+fn quieting_gives_held_drawing_the_new_permission() {
+    let bank = effect_bank(EffectOccasion::PassageSpinRestart);
+    let sender = EffectSender::new(&bank, OfferCurrent::ENABLED);
+    let held = held_after_spin();
+    let content = WallJump::admitted(held.figure);
+    let start = Doors::Passing(passage());
+    let quieting = passage_cut(start.clone(), PassageWork::Ready, PassageSounds::Pending);
+    let visit = passage_jump_history(&start, WorkStart::Began, &quieting.report);
+    let report = PassageRoomSound {
+        room: &quieting.report,
+        actors: &PopulationSoundOffers::default(),
+        drawing: visit.drawing_sound(&held),
+        appearance: Some(PassageSoundAppearance {
+            shoot_held: ButtonHold::Released,
+            charge: Charge::new(0).unwrap(),
+            ..passage_appearance(&held, &content)
+        }),
+    }
+    .run(sender, NO_SERVICE)
+    .unwrap();
+    assert_eq!(
+        named(&report.offers),
+        [
+            (SAMUS_SILENCE, EffectDisposition::Joined),
+            (SILENCE, EffectDisposition::Joined),
+            (STOP_SPIN, EffectDisposition::Disabled),
+        ]
+    );
+}
+
+#[test]
+fn last_brightening_draws_on_the_overrun_and_keeps_the_release_continuation_quiet() {
+    let bank = effect_bank(EffectOccasion::PassageSpinRestart);
+    let sender = EffectSender::new(
+        &bank,
+        OfferCurrent {
+            sounds: Sounds::Disabled,
+            ..OfferCurrent::ENABLED
+        },
+    );
+    let held = held_after_spin();
+    let content = WallJump::admitted(held.figure);
+    let start = final_brightening();
+    let pending = passage_cut_with_publication(
+        start.clone(),
+        PassageWork::Pending,
+        PassageSounds::Sent,
+        PassagePublication::Held,
+    );
+    assert_eq!(pending.report.finishing, Finishing::Overrun);
+    let visit = passage_jump_history(&start, WorkStart::Began, &pending.report);
+    let draw = PassageRoomSound {
+        room: &pending.report,
+        actors: &PopulationSoundOffers {
+            turns: vec![SHAFT],
+            ..PopulationSoundOffers::default()
+        },
+        drawing: visit.drawing_sound(&held),
+        appearance: Some(passage_appearance(&held, &content)),
+    }
+    .run(sender, NO_SERVICE)
+    .unwrap();
+    assert_eq!(
+        named(&draw.offers),
+        [
+            (SHAFT, EffectDisposition::Disabled),
+            (STOP_SPIN, EffectDisposition::Disabled)
+        ],
+    );
+    assert_eq!(draw.sender.state().current.sounds, Sounds::Disabled);
+
+    let release = passage_cut(start.clone(), PassageWork::Ready, PassageSounds::Sent);
+    assert_eq!(*release.doors(), Doors::Play);
+    let visit = passage_jump_history(&start, WorkStart::Continues, &release.report);
+    let released = PassageRoomSound {
+        room: &release.report,
+        actors: &PopulationSoundOffers::default(),
+        drawing: visit.drawing_sound(&held),
+        appearance: Some(passage_appearance(&held, &content)),
+    }
+    .run(draw.sender, NO_SERVICE)
+    .unwrap();
+    assert_eq!(released.offers, []);
+    assert_eq!(released.sender.state().current.sounds, Sounds::Enabled);
+    let later = ordinary_held_offers(
+        released.sender,
+        RoomPlayerAdmission {
+            lock: RoomLock::Open,
+            pad: PadHold::Holding,
+        },
+        &held,
+    );
+    assert_eq!(
+        named(&later.offers),
+        [(STOP_SPIN, EffectDisposition::Joined)]
+    );
+}
+
+#[test]
+fn passage_orders_the_doorway_hold_release_restart_and_later_shaft_offer() {
+    let bank = effect_bank(EffectOccasion::PassageSpinRestart);
+    let sender = EffectSender::new(&bank, OfferCurrent::ENABLED);
+    let held = held_wall_jump();
+    let content = WallJump::admitted(held.figure);
+    let progress = held.appearance.animation.progress;
+    assert_eq!(progress.step(), WALL_SCREW_START);
+    assert_eq!(progress.time_left(), Frames::NONE);
+    let appearance = || Some(passage_appearance(&held, &content));
+
+    let quieting = passage_cut(
+        Doors::Passing(passage()),
+        PassageWork::Ready,
+        PassageSounds::Pending,
+    );
+    let entry = send_crossing(
+        &sender,
+        (&quieting.report, &[SHAFT]),
+        appearance(),
+        NO_SERVICE,
+    )
+    .unwrap();
+    assert_eq!(
+        named(&entry.offers),
+        [
+            (STOP_SPIN, EffectDisposition::Joined),
+            (SILENCE, EffectDisposition::Joined),
+            (SHAFT, EffectDisposition::Disabled)
+        ]
+    );
+    let sender = entry.sender;
+    assert_eq!(sender.state().current.sounds, Sounds::Disabled);
+    assert_eq!(
+        sender.state().request_lines[SoundGroup::Ambient],
+        Request::Absent
+    );
+
+    let waiting = passage_cut(
+        quieting.doors().clone(),
+        PassageWork::Ready,
+        PassageSounds::Pending,
+    );
+    assert_eq!(waiting.doors(), quieting.doors());
+    assert_eq!(
+        send_crossing(&sender, (&waiting.report, &[]), appearance(), NO_SERVICE)
+            .unwrap()
+            .offers,
+        []
+    );
+
+    let saved = toml::to_string(sender.state()).unwrap();
+    let checkpoint = toml::from_str(&saved).unwrap();
+    let sender = EffectSender::restore(&bank, checkpoint).unwrap();
+    assert_eq!(sender.state().current.sounds, Sounds::Disabled);
+
+    let pending = passage_cut(
+        final_brightening(),
+        PassageWork::Pending,
+        PassageSounds::Sent,
+    );
+    assert_eq!(
+        send_crossing(&sender, (&pending.report, &[]), appearance(), NO_SERVICE)
+            .unwrap()
+            .offers,
+        []
+    );
+    let release = passage_cut(
+        pending.doors().clone(),
+        PassageWork::Ready,
+        PassageSounds::Sent,
+    );
+    assert_eq!(*release.doors(), Doors::Play);
+    let door = EffectOffer::usual(CueId::Door);
+    let finished = PassageRoomSound {
+        room: &release.report,
+        actors: &PopulationSoundOffers {
+            turns: vec![SHAFT, door],
+            ..PopulationSoundOffers::default()
+        },
+        drawing: Some(STOP_SPIN),
+        appearance: appearance(),
+    }
+    .run(sender, NO_SERVICE)
+    .unwrap();
+    assert_eq!(
+        named(&finished.offers),
+        [
+            (SHAFT, EffectDisposition::Disabled),
+            (door, EffectDisposition::Disabled),
+            (STOP_SPIN, EffectDisposition::Disabled),
+            (RESTART, EffectDisposition::Joined)
+        ]
+    );
+    let sender = finished.sender;
+    assert_eq!(sender.state().current.sounds, Sounds::Enabled);
+
+    let later =
+        send_crossing::<WallJump>(&sender, (&Report::play(), &[SHAFT]), None, AMBIENT_SERVICE)
+            .unwrap();
+    assert_eq!(named(&later.offers), [(SHAFT, EffectDisposition::Joined)]);
+    let sender = later.sender;
+    assert_eq!(
+        sender.state().request_lines[SoundGroup::Ambient],
+        Request::Cue(CueId::BackgroundSilence)
+    );
+    assert_eq!(sender.waiting(CueId::ShaftExplosion).unwrap().get(), 1);
+}
+
+#[test]
+fn refused_restart_withholds_the_release_and_earlier_results() {
+    let bank = effect_bank(EffectOccasion::Usual);
+    let current = OfferCurrent {
+        sounds: Sounds::Disabled,
+        ..OfferCurrent::ENABLED
+    };
+    let sender = EffectSender::new(&bank, current);
+    let before = sender.state().clone();
+    let held = held_wall_jump();
+    let content = WallJump::admitted(held.figure);
+    let release = passage_cut(final_brightening(), PassageWork::Ready, PassageSounds::Sent);
+    assert_eq!(
+        send_crossing(
+            &sender,
+            (&release.report, &[SHAFT]),
+            Some(passage_appearance(&held, &content)),
+            AMBIENT_SERVICE,
+        ),
+        Err(RoomSoundRefusal::Sender(EffectRefusal::UnknownOccasion))
+    );
+    assert_eq!(sender.state(), &before);
+}
+
+#[test]
+fn release_refuses_when_the_selected_wall_jump_clip_is_missing() {
+    let held = held_wall_jump();
+    let content = WallJump::admitted(Figure {
+        sprite: Sprite::OtherSuit,
+        ..held.figure
+    });
+    assert!(content.clip(&held.figure).is_none());
+    let release = passage_cut(final_brightening(), PassageWork::Ready, PassageSounds::Sent);
+    let bank = effect_bank(EffectOccasion::PassageSpinRestart);
+    let sender = EffectSender::new(&bank, OfferCurrent::ENABLED);
+    assert_eq!(
+        send_crossing(
+            &sender,
+            (&release.report, &[SHAFT]),
+            Some(passage_appearance(&held, &content)),
+            NO_SERVICE,
+        ),
+        Err(RoomSoundRefusal::SpinRestart(
+            PassageSpinRefusal::UnavailableWallJumpSections
+        ))
+    );
+}
+
+#[test]
+fn required_passage_appearance_refuses_when_the_held_player_is_missing() {
+    let release = passage_cut(final_brightening(), PassageWork::Ready, PassageSounds::Sent);
+    let bank = effect_bank(EffectOccasion::PassageSpinRestart);
+    let sender = EffectSender::new(&bank, OfferCurrent::ENABLED);
+    assert_eq!(
+        send_crossing::<WallJump>(&sender, (&release.report, &[SHAFT]), None, NO_SERVICE),
+        Err(RoomSoundRefusal::MissingAppearance(HerSound::SpinAgain))
+    );
+}
+
+#[test]
+fn a_refused_actor_offer_withholds_quieting_offers_and_hold() {
+    let bank = effect_bank(EffectOccasion::PassageSpinRestart);
+    let sender = EffectSender::new(&bank, OfferCurrent::ENABLED);
+    let before = sender.state().clone();
+    let held = held_wall_jump();
+    let content = WallJump::admitted(held.figure);
+    let quieting = passage_cut(
+        Doors::Passing(passage()),
+        PassageWork::Ready,
+        PassageSounds::Pending,
+    );
+    let actor = EffectOffer::usual(CueId::TailSwish);
+    assert_eq!(
+        send_crossing(
+            &sender,
+            (&quieting.report, &[actor]),
+            Some(passage_appearance(&held, &content)),
+            NO_SERVICE,
+        ),
+        Err(RoomSoundRefusal::Sender(EffectRefusal::UnknownCue))
+    );
+    assert_eq!(sender.state(), &before);
 }

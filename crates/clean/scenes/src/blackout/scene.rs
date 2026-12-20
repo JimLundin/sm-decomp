@@ -1,7 +1,7 @@
 use crate::zebes::content::SubtitleChoice;
 use render::light::{AtEnd, FadeRow, Levels, Pace, Progress, Way};
 use serde::{Deserialize, Serialize};
-use sound::MusicRequest;
+use sound::{CueId, EffectOccasion, EffectOffer, MusicRequest};
 use types::NamedStart;
 use types::options::Language;
 use types::supplies::Supplies;
@@ -48,16 +48,6 @@ pub enum BlackoutCut {
     SaveCompleted,
     Published,
 }
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SoundChannel {
-    One,
-    Two,
-    Three,
-}
-
-pub const SILENCED_CHANNELS: &[SoundChannel] =
-    &[SoundChannel::One, SoundChannel::Two, SoundChannel::Three];
 
 pub const PLAY_FRAMES_PER_PASS: u8 = 1;
 
@@ -110,7 +100,7 @@ pub enum Request {
     CaptureEscapeSave(FlightRoute),
     FinishSaveWrite,
     Music(MusicRequest),
-    Silence(SoundChannel),
+    Effect(EffectOffer),
     PrepareStationExplosion(FlightRoute),
     DispatchExplosion(Box<DepartureHandoff>),
 }
@@ -317,13 +307,17 @@ fn save_completed(state: &mut BlackoutState) -> Vec<Request> {
             state.shaft = ShaftStage::Cleared;
             state.timer.activity = TimerActivity::Retired;
             state.phase = BlackoutPhase::Explosion(route);
-            let mut requests = vec![
+            vec![
                 Request::FinishSaveWrite,
                 Request::Music(MusicRequest::stop()),
-            ];
-            requests.extend(SILENCED_CHANNELS.iter().copied().map(Request::Silence));
-            requests.push(Request::PrepareStationExplosion(route));
-            requests
+                Request::Effect(EffectOffer::usual(CueId::SamusSilence)),
+                Request::Effect(EffectOffer::usual(CueId::BackgroundSilence)),
+                Request::Effect(EffectOffer::new(
+                    CueId::ContactSilence,
+                    EffectOccasion::Blackout,
+                )),
+                Request::PrepareStationExplosion(route),
+            ]
         }
         BlackoutPhase::Shaft
         | BlackoutPhase::Hold(_)

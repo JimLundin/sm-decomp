@@ -110,7 +110,7 @@ pub struct Outcome {
     pub pose_change: Option<Pose>,
     pub deferred_motion: DeferredMotion,
     pub floor_response: Option<crate::movement::touchdown::FloorResponse>,
-    pub touchdown_requests: Vec<types::SoundRequest>,
+    pub touchdown_requests: Vec<sound::EffectOffer>,
     pub touchdown_graphics: TouchdownGraphics,
     pub pending_aim: Option<types::weapons::FiringDirection>,
     pub travelled: crate::movement::travel::DirectionalTravels,

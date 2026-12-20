@@ -9,6 +9,7 @@ use player::movement::{
 };
 use player::pose::{Action, Aim, Body, ClipEnd, Gun, LandedFrom, Legs, Pose, Sprite, Turn};
 use serde::Deserialize;
+use sound::{CueId, EffectOccasion, EffectOffer};
 use types::{
     Block, Buttons, Cell, Facing, Fixed, GridCell, Heading, Hitbox, Item, Pair, Parity, Parts,
     Position, Px, Radius, Set, Side, Slope, SlopeFaces, Span, SpanWay, Touch, Way, World, ZERO,
@@ -717,7 +718,7 @@ impl Before {
 struct After {
     seated: Option<bool>,
     floor_response: Option<ExpectedFloor>,
-    touchdown_requests: Option<Vec<types::SoundIdentity>>,
+    touchdown_requests: Option<Vec<TouchdownCueName>>,
     touchdown_graphics: Option<bool>,
     pending_aim: Option<PendingAim>,
     position: Option<[Quantity; 2]>,
@@ -905,29 +906,22 @@ fn show_floor(response: Option<player::movement::FloorResponse>) -> String {
     format!("{kind:?} {count:?} {}", speed_y(r.speed.0).show())
 }
 
-fn expected_sound(identity: types::SoundIdentity) -> types::SoundRequest {
-    use types::{QueueAllowance, SoundIdentity, SoundLibrary, SoundRequest};
+#[derive(Clone, Copy, Deserialize)]
+enum TouchdownCueName {
+    SpinEnded,
+    ScrewAttackEnded,
+    SamusLandedOrWallJumped,
+    SamusLandedHard,
+}
+
+fn expected_sound(identity: TouchdownCueName) -> EffectOffer {
     match identity {
-        SoundIdentity::SpinEnded => SoundRequest {
-            identity: SoundIdentity::SpinEnded,
-            library: SoundLibrary::Samus,
-            queue_allowance: QueueAllowance(6),
-        },
-        SoundIdentity::ScrewAttackEnded => SoundRequest {
-            identity: SoundIdentity::ScrewAttackEnded,
-            library: SoundLibrary::Samus,
-            queue_allowance: QueueAllowance(6),
-        },
-        SoundIdentity::SamusLandedOrWallJumped => SoundRequest {
-            identity: SoundIdentity::SamusLandedOrWallJumped,
-            library: SoundLibrary::Library3,
-            queue_allowance: QueueAllowance(6),
-        },
-        SoundIdentity::SamusLandedHard => SoundRequest {
-            identity: SoundIdentity::SamusLandedHard,
-            library: SoundLibrary::Library3,
-            queue_allowance: QueueAllowance(6),
-        },
+        TouchdownCueName::SpinEnded => {
+            EffectOffer::new(CueId::SpinEnded, EffectOccasion::Touchdown)
+        }
+        TouchdownCueName::ScrewAttackEnded => EffectOffer::usual(CueId::ScrewAttackEnded),
+        TouchdownCueName::SamusLandedOrWallJumped => EffectOffer::usual(CueId::Land),
+        TouchdownCueName::SamusLandedHard => EffectOffer::usual(CueId::HardLand),
     }
 }
 
@@ -3182,16 +3176,12 @@ fn ordinary_call_delivers_outputs_and_comparison_checks_transport_fields() {
     };
     assert!(matches(&outcome));
     for index in 0..outcome.touchdown_requests.len() {
-        let mut wrong_library = outcome.clone();
-        wrong_library.touchdown_requests[index].library =
-            match wrong_library.touchdown_requests[index].library {
-                types::SoundLibrary::Samus => types::SoundLibrary::Library3,
-                types::SoundLibrary::Library3 => types::SoundLibrary::Samus,
-            };
-        assert!(!matches(&wrong_library), "wrong library must fail");
-        let mut wrong_allowance = outcome.clone();
-        wrong_allowance.touchdown_requests[index].queue_allowance = types::QueueAllowance(1);
-        assert!(!matches(&wrong_allowance), "wrong allowance must fail");
+        let mut wrong_cue = outcome.clone();
+        wrong_cue.touchdown_requests[index].cue = CueId::Footstep;
+        assert!(!matches(&wrong_cue), "wrong cue must fail");
+        let mut wrong_occasion = outcome.clone();
+        wrong_occasion.touchdown_requests[index].occasion = EffectOccasion::HurtSpinRestart;
+        assert!(!matches(&wrong_occasion), "wrong occasion must fail");
     }
     let later_request = outcome.touchdown_requests[0];
     let mut transport = outcome.touchdown_requests.clone();
@@ -4617,4 +4607,325 @@ fn a_creation_or_a_stand_refuses_unknown_or_missing_parts() {
         made.after.choices.before.pose().is_some(),
         "an earlier pose read"
     );
+}
+
+mod spin_end_offers {
+    use super::{ActionName, ButtonName, GunName, file, receipt};
+    use enum_map::EnumMap;
+    use player::appearance::{
+        Appearance, AppearanceContent, AppearanceFrame, AppearanceRules, BoostSound, ButtonHold,
+        Charge, Clip, Dash, DrawVerticalHeading, Figure, FramePart, Inputs, Liquid, Paces,
+        PaletteOpportunity, PulseColours, update,
+    };
+    use player::pose::{Action, Sprite};
+    use render::{Colour, RowColours};
+    use sound::{
+        CueAllowance, CueId, CueQueue, EffectBank, EffectBankRow, EffectDisposition,
+        EffectOccasion, EffectOffer, EffectSender, OfferCurrent, OfferPermission, SenderCheckpoint,
+        SoundGroup, SoundsWaiting,
+    };
+    use std::collections::VecDeque;
+    use types::{Set, WholeEnergy, ZERO, set_of};
+
+    const TOUCHDOWN_END: EffectOffer =
+        EffectOffer::new(CueId::SpinEnded, EffectOccasion::Touchdown);
+    const DRAW_END: EffectOffer = EffectOffer::usual(CueId::SpinEnded);
+    const LAND: EffectOffer = EffectOffer::usual(CueId::Land);
+    const SCREW_END: EffectOffer = EffectOffer::usual(CueId::ScrewAttackEnded);
+
+    const SPIN_ROWS: [EffectBankRow; 5] = [
+        EffectBankRow::new(
+            CueId::PlainSpin,
+            SoundGroup::Action,
+            EffectOccasion::Usual,
+            CueAllowance::Six,
+        ),
+        EffectBankRow::new(
+            CueId::SpinEnded,
+            SoundGroup::Action,
+            EffectOccasion::Touchdown,
+            CueAllowance::Six,
+        ),
+        EffectBankRow::new(
+            CueId::SpinEnded,
+            SoundGroup::Action,
+            EffectOccasion::Usual,
+            CueAllowance::Fifteen,
+        ),
+        EffectBankRow::new(
+            CueId::ScrewAttackEnded,
+            SoundGroup::Action,
+            EffectOccasion::Usual,
+            CueAllowance::Six,
+        ),
+        EffectBankRow::new(
+            CueId::Land,
+            SoundGroup::Contact,
+            EffectOccasion::Usual,
+            CueAllowance::Six,
+        ),
+    ];
+
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    struct Admission {
+        queue: SoundGroup,
+        allowance: CueAllowance,
+        waiting: u8,
+        result: EffectDisposition,
+    }
+
+    impl Admission {
+        const fn joined(queue: SoundGroup, allowance: CueAllowance, waiting: u8) -> Self {
+            Self {
+                queue,
+                allowance,
+                waiting,
+                result: EffectDisposition::Joined,
+            }
+        }
+
+        const fn at_limit(allowance: CueAllowance, waiting: u8) -> Self {
+            Self {
+                queue: SoundGroup::Action,
+                allowance,
+                waiting,
+                result: EffectDisposition::AtLimit,
+            }
+        }
+    }
+
+    #[test]
+    fn accepted_touchdown_and_drawing_have_distinct_ordered_offers() {
+        let mut movement = file();
+        for (id, sprite, expected) in [
+            (
+                "C-output-spin-soft",
+                Sprite::Plain,
+                [TOUCHDOWN_END, LAND, DRAW_END],
+            ),
+            (
+                "C-output-spin-soft",
+                Sprite::ScrewAttack,
+                [SCREW_END, LAND, DRAW_END],
+            ),
+        ] {
+            let frame = movement.vector.iter_mut().find(|row| row.id == id).unwrap();
+            frame.sprite_before_movement = Some(sprite);
+            let before = Figure {
+                pose: frame.pose.pose(),
+                sprite,
+            };
+            let (samus, moved) = receipt(frame);
+            assert!(moved.floor_response.is_some());
+            let after = Figure {
+                pose: samus.pose,
+                sprite: moved.sprite,
+            };
+            let mut offers = moved.touchdown_requests;
+            offers.extend(drawing(before, after));
+            assert_eq!(offers, expected);
+            assert_admission(
+                &offers,
+                5,
+                &[
+                    Admission::joined(SoundGroup::Action, CueAllowance::Six, 5),
+                    Admission::joined(SoundGroup::Contact, CueAllowance::Six, 0),
+                    Admission::joined(SoundGroup::Action, CueAllowance::Fifteen, 6),
+                ],
+            );
+        }
+    }
+
+    #[test]
+    fn accepted_touchdown_and_drawing_use_their_own_limits() {
+        let frame = file()
+            .vector
+            .into_iter()
+            .find(|row| row.id == "C-output-spin-end")
+            .unwrap();
+        let before = Figure {
+            pose: frame.pose.pose(),
+            sprite: Sprite::Plain,
+        };
+        let (samus, moved) = receipt(&frame);
+        assert!(moved.floor_response.is_some());
+        let after = Figure {
+            pose: samus.pose,
+            sprite: moved.sprite,
+        };
+        let mut offers = moved.touchdown_requests;
+        offers.extend(drawing(before, after));
+        assert_eq!(offers, [TOUCHDOWN_END, DRAW_END]);
+        for (waiting, drawing) in [
+            (
+                6,
+                Admission::joined(SoundGroup::Action, CueAllowance::Fifteen, 6),
+            ),
+            (
+                14,
+                Admission::joined(SoundGroup::Action, CueAllowance::Fifteen, 14),
+            ),
+            (15, Admission::at_limit(CueAllowance::Fifteen, 15)),
+        ] {
+            assert_admission(
+                &offers,
+                waiting,
+                &[Admission::at_limit(CueAllowance::Six, waiting), drawing],
+            );
+        }
+    }
+
+    #[test]
+    fn ending_a_spin_in_the_air_only_offers_at_drawing() {
+        let mut air = file()
+            .vector
+            .into_iter()
+            .find(|row| row.id == "C-output-spin-end")
+            .unwrap();
+        air.world.floor_top = None;
+        air.pad = vec![ButtonName::Shoot];
+        air.pressed = vec![ButtonName::Shoot];
+        let next = air.next_pose.as_mut().unwrap();
+        next.action = ActionName::Jumping;
+        next.landed_from = None;
+        next.gun = GunName::Drawn;
+        next.radius = Some([5, 19]);
+        let before = Figure {
+            pose: air.pose.pose(),
+            sprite: Sprite::Plain,
+        };
+        let (samus, moved) = receipt(&air);
+        assert!(moved.floor_response.is_none());
+        assert_eq!(moved.touchdown_requests, []);
+        assert_eq!(samus.pose.action, Action::Jumping);
+        let after = Figure {
+            pose: samus.pose,
+            sprite: moved.sprite,
+        };
+        let offers = drawing(before, after);
+        assert_eq!(offers, [DRAW_END]);
+        assert_admission(
+            &offers,
+            6,
+            &[Admission::joined(
+                SoundGroup::Action,
+                CueAllowance::Fifteen,
+                6,
+            )],
+        );
+    }
+
+    fn assert_admission(offers: &[EffectOffer], waiting: u8, expected: &[Admission]) {
+        let bank = EffectBank::new(SPIN_ROWS).unwrap();
+        let initial =
+            std::iter::repeat_n(CueId::PlainSpin, usize::from(waiting)).collect::<VecDeque<_>>();
+        let mut seed = SenderCheckpoint::new(OfferCurrent::ENABLED);
+        seed.senders[SoundGroup::Action].queue = CueQueue::try_from(initial).unwrap();
+        let mut sender = EffectSender::restore(&bank, seed.clone()).unwrap();
+        assert_eq!(offers.len(), expected.len());
+        for (&offer, admission) in offers.iter().zip(expected) {
+            let report = sender.offer(offer).unwrap();
+            assert_eq!((report.cue, report.occasion), (offer.cue, offer.occasion));
+            assert_eq!(report.permission, OfferPermission::Enabled);
+            let actual = Admission {
+                queue: report.queue,
+                allowance: report.allowance,
+                waiting: report.waiting.get(),
+                result: report.result,
+            };
+            assert_eq!(actual, *admission);
+        }
+        assert_final_queues((&seed, sender.state()), (offers, expected));
+    }
+
+    fn assert_final_queues(
+        (before, after): (&SenderCheckpoint, &SenderCheckpoint),
+        (offers, expected): (&[EffectOffer], &[Admission]),
+    ) {
+        assert_eq!(after.request_lines, before.request_lines);
+        assert_eq!(after.current, before.current);
+        for (group, sender) in &after.senders {
+            assert_eq!(sender.progress, before.senders[group].progress);
+            let joined = joined_offers(group, offers, expected);
+            let expected_queue = before.senders[group]
+                .queue
+                .cues()
+                .iter()
+                .copied()
+                .chain(joined)
+                .collect::<VecDeque<_>>();
+            assert_eq!(sender.queue.cues(), &expected_queue);
+        }
+    }
+
+    fn joined_offers<'a>(
+        group: SoundGroup,
+        offers: &'a [EffectOffer],
+        expected: &'a [Admission],
+    ) -> impl Iterator<Item = CueId> + 'a {
+        offers
+            .iter()
+            .zip(expected)
+            .filter(move |(_, admission)| {
+                admission.queue == group && admission.result == EffectDisposition::Joined
+            })
+            .map(|(offer, _)| offer.cue)
+    }
+
+    fn drawing(figure: Figure, figure_after: Figure) -> Vec<sound::EffectOffer> {
+        let black = RowColours([Colour::BLACK; 16]);
+        let content = DrawingContent {
+            colours: PulseColours {
+                hurt: black,
+                suits: EnumMap::from_fn(|_| black),
+                cinematic_grey: black,
+            },
+        };
+        let frame = AppearanceFrame {
+            inputs: Inputs {
+                figure,
+                figure_after,
+                moves: Set::default(),
+                dash: Dash::Off,
+                run_held: ButtonHold::Released,
+                heading_down: DrawVerticalHeading::UpOrStill,
+                vertical_speed: ZERO,
+                energy: WholeEnergy::ZERO,
+                items: Set::default().into(),
+                liquid: Liquid::NONE,
+                activities: Set::default(),
+                shoot_held: ButtonHold::Released,
+                charge: Charge::new(0).unwrap(),
+            },
+            parts: set_of([FramePart::Preparation, FramePart::Drawing]),
+            item_controls: types::item_controls::ItemControlOutcome::Skipped,
+            palette: PaletteOpportunity::Absent,
+        };
+        let (_, outputs) = update(
+            Appearance::initialized(WholeEnergy::ZERO),
+            (&frame, BoostSound::Observed(SoundsWaiting::NONE)),
+            &content,
+            &AppearanceRules::VANILLA,
+        )
+        .unwrap();
+        outputs.offers().collect::<Vec<_>>()
+    }
+
+    struct DrawingContent {
+        colours: PulseColours,
+    }
+
+    impl AppearanceContent for DrawingContent {
+        fn clip(&self, _: &Figure) -> Option<&Clip> {
+            None
+        }
+
+        fn paces(&self) -> &Paces {
+            panic!("a drawing opportunity does no clip playback")
+        }
+
+        fn pulse_colours(&self) -> &PulseColours {
+            &self.colours
+        }
+    }
 }

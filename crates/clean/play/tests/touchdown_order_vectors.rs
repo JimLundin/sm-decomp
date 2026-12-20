@@ -8,9 +8,8 @@ use player::appearance::{
 };
 use player::pose::Sprite;
 use serde::Deserialize;
-use types::{
-    Facing, Pair, QueueAllowance, SoundIdentity, SoundLibrary, SoundRequest, WholeEnergy, ZERO,
-};
+use sound::{CueId, EffectOccasion, EffectOffer};
+use types::{Facing, Pair, WholeEnergy, ZERO};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -76,7 +75,7 @@ struct Receivers {
     contact: ContactCase,
     air: Air,
     visits: Vec<Exchange>,
-    offered: Vec<SoundRequest>,
+    offered: Vec<EffectOffer>,
     graphics: Option<(AppearanceMoves, Figure)>,
     cleared: Option<LandingAtmosphereCleared>,
 }
@@ -92,12 +91,12 @@ impl Receivers {
 impl TouchdownReceivers for Receivers {
     type Refusal = ReceiverRefusal;
 
-    fn contact(&mut self, requests: &[SoundRequest]) -> Result<(), Self::Refusal> {
+    fn contact(&mut self, offers: &[EffectOffer]) -> Result<(), Self::Refusal> {
         self.visits.push(Exchange::Contact);
         if self.contact == ContactCase::Refused {
             return Err(ReceiverRefusal::Contact);
         }
-        self.offered = requests.to_vec();
+        self.offered = offers.to_vec();
         Ok(())
     }
 
@@ -115,13 +114,7 @@ impl TouchdownReceivers for Receivers {
     }
 }
 
-const LANDING_ALLOWANCE: QueueAllowance = QueueAllowance(6);
-
-const LANDING: SoundRequest = SoundRequest {
-    identity: SoundIdentity::SamusLandedOrWallJumped,
-    library: SoundLibrary::Samus,
-    queue_allowance: LANDING_ALLOWANCE,
-};
+const LANDING: EffectOffer = EffectOffer::usual(CueId::Land);
 
 fn vectors() -> Vec<TouchdownVector> {
     let text = vector_file::read("touchdown-order").expect("expected the touchdown vectors");
@@ -141,7 +134,7 @@ fn completed_figure() -> Figure {
     }
 }
 
-fn requests(case: ContactCase) -> &'static [SoundRequest] {
+fn offers(case: ContactCase) -> &'static [EffectOffer] {
     match case {
         ContactCase::Land | ContactCase::Refused => &[LANDING],
         ContactCase::Empty => &[],
@@ -180,7 +173,7 @@ fn each_touchdown_visits_contact_then_landing_graphics_with_its_values() {
     for row in vectors() {
         let id = &row.id;
         let publication = TouchdownPublication {
-            requests: requests(row.contact),
+            offers: offers(row.contact),
             moves: moves(row.graphics),
             completed: completed_figure(),
         };
@@ -200,7 +193,7 @@ fn each_touchdown_visits_contact_then_landing_graphics_with_its_values() {
         assert_eq!(receivers.published(), row.published, "{id}: published");
         assert_eq!(refusal, row.refusal, "{id}: refusal");
         if refusal != Some(Exchange::Contact) {
-            assert_eq!(receivers.offered, publication.requests, "{id}: requests");
+            assert_eq!(receivers.offered, publication.offers, "{id}: offers");
         }
         if row.visits.contains(&Exchange::Graphics) {
             assert_eq!(
@@ -210,4 +203,28 @@ fn each_touchdown_visits_contact_then_landing_graphics_with_its_values() {
             );
         }
     }
+}
+
+#[test]
+fn a_touchdown_forwards_action_and_contact_offers_in_producer_order() {
+    let offers = [
+        EffectOffer::new(CueId::SpinEnded, EffectOccasion::Touchdown),
+        LANDING,
+    ];
+    let publication = TouchdownPublication {
+        offers: &offers,
+        moves: moves(GraphicsCase::Clear),
+        completed: completed_figure(),
+    };
+    let mut receivers = Receivers {
+        contact: ContactCase::Land,
+        air: Air::Dry,
+        visits: Vec::new(),
+        offered: Vec::new(),
+        graphics: None,
+        cleared: None,
+    };
+    publication.publish(&mut receivers).unwrap();
+    assert_eq!(receivers.offered, offers);
+    assert_eq!(receivers.visits, [Exchange::Contact, Exchange::Graphics]);
 }

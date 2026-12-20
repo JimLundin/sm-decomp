@@ -7,20 +7,24 @@ mod vent_fixture;
 
 use core::num::Wrapping;
 
-use actors::bosses::ridley::fight::picture::FightPictureInputs;
+use actors::bosses::ridley::baby::{Baby, BabyFigure};
+use actors::bosses::ridley::fight::picture::{FightPictureInputs, RoomLayerOrder};
 use actors::bosses::ridley::flight::Fight;
 use actors::bosses::ridley::flyby::FlybyZoom;
 use actors::bosses::ridley::getaway::progress::{
     FlybyBeats, FlybyProgress, FlybyTurn, GetawayState,
 };
 use actors::bosses::ridley::outcome::RidleyOutcome;
-use actors::bosses::ridley::phase::{CoastRuns, RidleyPassage, RidleyPhase};
-use actors::bosses::ridley::waking::RidleyContent;
+use actors::bosses::ridley::phase::{CoastRuns, FlightPhase, RidleyPassage, RidleyPhase};
+use actors::bosses::ridley::picture_program::{PictureProgramKind, RidleyPicture};
+use actors::bosses::ridley::tail::flight::{FlightTail, SwingPace, SwishRuns};
+use actors::bosses::ridley::waking::{RidleyContent, RoarWait};
 use actors::bosses::ridley::{CeresRidley, RidleyFrame, RidleyRun};
 use actors::colour::PaletteOwners;
-use actors::door::{CeresDoor, DoorKind, DoorVariant};
+use actors::door::phase::Phase;
+use actors::door::{CeresDoor, DoorKind, DoorProgram, DoorVariant};
+use actors::effect::{Burst, BurstKind, EffectClip, EffectClips, EffectSlots};
 use actors::passage_fade::FadeSteps;
-use actors::population::TurnInputs;
 use actors::population::contact::Her;
 use actors::population::inputs::GameFrames;
 use actors::population::placing::{PopulationColourSets, RidleyRoomColours};
@@ -30,18 +34,27 @@ use actors::population::roster::{
 };
 use actors::population::rules::Rules;
 use actors::population::stage::{ColourSet, Stage};
+use actors::population::{TurnInputs, WarningTurn};
 use actors::shaft::lights::{BeaconStep, LightsInputs};
 use actors::shaft::overlay::{
-    OverlayFigure, OverlayProgram, ShaftOverlayPhase, place_shaft_overlay,
+    BurstPoint, BurstWait, OverlayFigure, OverlayProgram, RumbleParticle, RumbleTurns,
+    ShaftOverlayPhase, place_shaft_overlay,
 };
-use actors::shaft::picture::{DrawView, FigureId, PreScrollView};
+use actors::shaft::picture::{DrawView, FigureId, PreScrollView, RoomPoint};
 use actors::shaft::rotation::{ShaftRotation, ShaftRotationMode, TiltDirection};
 use actors::shaft::{ActorPictures, ShaftDrawViews};
 use actors::slots::Slot;
 use actors::vent::figures::VentDrawStyle;
 use actors::vent::puff::VentFacing;
 use actors::vent::{FirstPuffWait, MountedVent, Vent, VentContent, VentMount, VentPhase, VentTurn};
-use actors::warning::state::WarningState;
+use actors::warning::picture::{
+    PositionedGlyph, WarningColourPair, WarningContent, WarningForeground,
+};
+use actors::warning::state::{
+    WARNING_GLOW_LOOKS, WarningPhase, WarningState, WarningTypingProgress,
+};
+use actors::warning::text::{WarningEnglishCell, WarningEnglishProgram, WarningTerminalRest};
+use actors::warning::{WarningInputs, WarningStroke, WarningTurnMode, step_warning};
 use actors::{
     ActorFamily, Population, PopulationEntry, PopulationFrame, PopulationScope,
     SupplementaryActors, answer_population, take_population_turn,
@@ -49,13 +62,15 @@ use actors::{
 use enum_map::enum_map;
 use render::budget::Placing;
 use render::sprite::{SpriteActorDepth, SpriteArtBase, SpriteClip, SpriteColourRow, SpriteRank};
-use render::{ActorOwner, SeenColours};
+use render::{ActorOwner, Colour, SeenColours};
 use serde::{Deserialize, Serialize};
 use shared_random::RandomNumber;
+use sound::{CueId, EffectOccasion, EffectOffer};
 use types::ceres_shaft::ShaftView;
-use types::program::Frames;
+use types::options::Language;
+use types::program::{At, Cursor, Frames, Program, Step, StepIndex, clip};
 use types::quake::ActorShake;
-use types::{Pair, Px, Side};
+use types::{Look, Pair, Picture, Px, Side};
 
 const STATION_SLOTS: usize = 32;
 const PLACE: Pair<Px> = Pair {
@@ -167,9 +182,12 @@ fn inputs<'a>(
         vent_content,
         overlay_program,
         owners: colour_sets().owners,
-        warning: actors
-            .warning_for_turn()
-            .map(|state| (state, None, WarningGlowUpdate::Keep)),
+        warning: actors.warning_for_turn().map(|state| WarningTurn {
+            state,
+            defeat: None,
+            glow: WarningGlowUpdate::Keep,
+            sound: None,
+        }),
         lights: if actors.has_lights() {
             Some(LightsInputs {
                 finished_frames: 0,
@@ -597,13 +615,19 @@ fn a_mixed_population_combines_starting_boxes_only_on_an_ordinary_room_turn() {
             .collect::<Vec<_>>(),
         [PLACE, shutter]
     );
-    assert_eq!(room.sounds.len(), 1);
+    assert_eq!(
+        room.sound_offers.turns,
+        [EffectOffer::new(
+            CueId::Door,
+            EffectOccasion::ShutterOpening
+        )]
+    );
     assert_eq!(room.supplementary.unwrap().blocking(), []);
     assert_eq!(placed.supplementary.blocking().len(), 1);
 
     let during_passage = run(&passage, PopulationScope::Room);
     assert_eq!(during_passage.blocking, during_passage.station.blocking);
-    assert_eq!(during_passage.sounds, []);
+    assert_eq!(during_passage.sound_offers.turns, []);
     assert_eq!(
         during_passage.supplementary.as_ref(),
         Some(&placed.supplementary)
@@ -612,7 +636,7 @@ fn a_mixed_population_combines_starting_boxes_only_on_an_ordinary_room_turn() {
     let flyby = run(&ordinary, PopulationScope::RidleyFlyby);
     assert_eq!(flyby.station, room.station);
     assert_eq!(flyby.blocking, flyby.station.blocking);
-    assert_eq!(flyby.sounds, []);
+    assert_eq!(flyby.sound_offers.turns, []);
     assert_eq!(flyby.supplementary, None);
 }
 
@@ -673,7 +697,12 @@ fn the_warning_takes_his_slot_and_its_turn_and_keeps_the_others() {
         phase: actors::warning::state::WarningPhase::Escape,
         ..WarningState::ready()
     };
-    inputs.warning = Some((next, None, WarningGlowUpdate::Publish));
+    inputs.warning = Some(WarningTurn {
+        state: next,
+        defeat: None,
+        glow: WarningGlowUpdate::Publish,
+        sound: None,
+    });
     let frame = take_population_turn(
         (&actors, &SupplementaryActors::empty()),
         (&start(), PopulationScope::Room),
@@ -1048,8 +1077,7 @@ fn mounted_vent_pictures_use_the_actual_slot_and_visits() {
         .find(|turn| turn.at == slot(2))
         .unwrap()
         .clone();
-    let mut duplicated = incomplete.clone();
-    duplicated.push(duplicate);
+    let duplicated = incomplete.iter().cloned().chain([duplicate]).collect();
     for invalid in [incomplete, duplicated] {
         assert!(ActorPictures::resolve(&mut frame.actors, overlay, &invalid, drawing).is_none());
         assert_eq!(frame.actors, actors);
@@ -1081,4 +1109,263 @@ fn mounted_vent_pictures_use_the_actual_slot_and_visits() {
             assert_eq!((clock.count, clock.shake), (count, shake));
         }
     }
+}
+
+fn door_due_to_open(program: &DoorProgram) -> StationActor {
+    let variant = DoorVariant::DoorRight;
+    let index = program
+        .rows()
+        .0
+        .iter()
+        .position(|row| {
+            matches!(row, Step::Show { shows, .. }
+                if shows.variant == variant && shows.presentation.phase == Phase::Closed)
+        })
+        .unwrap();
+    StationActor::Room(RoomActor::Door(CeresDoor {
+        variant,
+        position: PLACE,
+        cursor: Cursor {
+            at: At::On(StepIndex(index)),
+            hold: Frames::ONE,
+            counter: None,
+        },
+    }))
+}
+
+#[test]
+fn shaft_and_door_offers_precede_shutter_even_when_the_burst_is_culled() {
+    let content = ShaftTurnContent::reference();
+    let (placed, _) = answer_population(
+        &population([ActorFamily::Shutter]),
+        CALM,
+        &colour_sets(),
+        &content.doors,
+    )
+    .unwrap();
+    let mut overlay = place_shaft_overlay(Stage::Escape, PLACE).overlay;
+    overlay.phase = ShaftOverlayPhase::Rumbling {
+        remaining: RumbleTurns::MAX,
+        wait: BurstWait::ZERO,
+        point: BurstPoint::First,
+    };
+    let actors = StationActors::new(vec![
+        head(&HeadActor::Overlay(overlay)),
+        door_due_to_open(&content.doors),
+    ])
+    .unwrap();
+    let ordinary = FrameStart {
+        presence: HerPresence::InTheRoom,
+        ..start()
+    };
+    let shaft = EffectOffer::usual(CueId::ShaftExplosion);
+    let door = EffectOffer::usual(CueId::Door);
+    let shutter = EffectOffer::new(CueId::Door, EffectOccasion::ShutterOpening);
+    let run = |actors, supplementary, start| {
+        take_population_turn(
+            (actors, supplementary),
+            (start, PopulationScope::Room),
+            content.escape_inputs(actors),
+            &Rules::default(),
+        )
+        .unwrap()
+    };
+    let room = run(&actors, &placed.supplementary, &ordinary);
+    assert_eq!(room.sound_offers.turns, [shaft, door, shutter]);
+    assert_eq!(room.station.door_runs(&room.actors)[0].sounds, [door]);
+
+    let burst = room.overlay.and_then(|overlay| overlay.burst).unwrap();
+    assert_eq!(burst.particle, RumbleParticle::Smoke);
+    let clips: EffectClips = enum_map! { _ => EffectClip::showing((FigureId(0), Frames::ONE), []) };
+    let mut particles = EffectSlots::default();
+    particles.accept([Burst {
+        kind: BurstKind::Smoke,
+        centre: burst.centre.into(),
+    }]);
+    assert!(particles.places().iter().any(Option::is_some));
+    particles.advance(PreScrollView(RoomPoint { x: 0x400, y: 0x400 }), &clips);
+    assert!(particles.places().iter().all(Option::is_none));
+    assert_eq!(room.sound_offers.turns, [shaft, door, shutter]);
+
+    let passage = start();
+    let during_passage = run(&actors, &placed.supplementary, &passage);
+    assert_eq!(during_passage.sound_offers.turns, [shaft, door]);
+    assert_eq!(
+        during_passage.supplementary.as_ref(),
+        Some(&placed.supplementary),
+    );
+    let afterwards = run(
+        &room.actors,
+        room.supplementary.as_ref().unwrap(),
+        &ordinary,
+    );
+    assert_eq!(afterwards.sound_offers.turns, []);
+}
+
+#[test]
+fn ridley_offers_the_roar_or_swish_before_the_babys_cry() {
+    let content = content();
+    let baby = Baby::from_legacy(BabyFigure::Fidget(7), 10, None, &content.baby_program).unwrap();
+    let roaring = CeresRidley {
+        phase: RidleyPhase::Roaring {
+            wait: RoarWait::FULL,
+        },
+        picture: Some(RidleyPicture {
+            program: PictureProgramKind::Roar,
+            progress: content
+                .picture_program(PictureProgramKind::Roar)
+                .progress_at_figure(1, Some(6))
+                .unwrap(),
+        }),
+        baby,
+        ..ridley()
+    };
+    let mut tail = FlightTail::comes_loose(roaring.position);
+    tail.pace = SwingPace::Whip;
+    tail.swish = SwishRuns::new(15).unwrap();
+    let flying = CeresRidley {
+        phase: RidleyPhase::InFlight(FlightPhase::Rising),
+        flight_tail: Some(tail),
+        baby,
+        ..ridley()
+    };
+
+    let rules = Rules::default();
+    let cry = EffectOffer::usual(CueId::CeresBabyCry);
+    for (boss, turn_cue, opportunity) in [
+        (ridley(), None, RoomLayerOrder::Before),
+        (roaring, Some(CueId::RidleyRoar), RoomLayerOrder::After),
+        (flying, Some(CueId::TailSwish), RoomLayerOrder::After),
+    ] {
+        let boss = CeresRidley { baby, ..boss };
+        let run = ridley_run(&boss, &content, &rules);
+        assert!(
+            run.sounds
+                .iter()
+                .copied()
+                .eq(turn_cue.map(EffectOffer::usual))
+        );
+        assert_eq!(run.baby_picture_sound(), Some((opportunity, cry)));
+        assert!(run.colours.is_some());
+
+        let actors = StationActors::new(vec![head(&HeadActor::Ridley(boss))]).unwrap();
+        let fixture = ShaftTurnContent::reference();
+        let mut inputs = fixture.escape_inputs(&actors);
+        inputs.ridley = Some(&run);
+        let frame = take_population_turn(
+            (&actors, &SupplementaryActors::empty()),
+            (&start(), PopulationScope::Room),
+            inputs,
+            &rules,
+        )
+        .unwrap();
+        let turn = turn_cue
+            .map(EffectOffer::usual)
+            .into_iter()
+            .chain((opportunity == RoomLayerOrder::Before).then_some(cry));
+        assert!(frame.sound_offers.turns.iter().copied().eq(turn));
+        let picture = (opportunity == RoomLayerOrder::After).then_some(cry);
+        assert!(frame.sound_offers.picture.iter().copied().eq(picture));
+    }
+}
+
+#[test]
+fn an_audible_warning_cell_offers_once_in_its_roster_turn() {
+    let warning = WarningState {
+        phase: WarningPhase::Typing(WarningTypingProgress::Running(clip::START)),
+        ..WarningState::ready()
+    };
+    let returned = CeresRidley {
+        phase: RidleyPhase::Getaway(GetawayState::WarningReady),
+        ..ridley()
+    };
+    let actors = StationActors::new(vec![head(&HeadActor::Warning {
+        state: warning,
+        last: returned,
+    })])
+    .unwrap();
+    let english = WarningEnglishProgram {
+        cells: Program(vec![
+            clip::show(
+                WarningEnglishCell::Letter {
+                    glyph: PositionedGlyph {
+                        cell: Pair { x: 0, y: 0 },
+                        glyph: Look::unflipped(Picture::new(1).unwrap()),
+                    },
+                    stroke: Some(WarningStroke),
+                },
+                Frames::of::<3>(),
+            ),
+            Step::End,
+        ]),
+        terminal_rest: WarningTerminalRest::new(0).unwrap(),
+    };
+    let words = WarningContent::<u8> {
+        schedule: &[],
+        heading: &[],
+        subtitle: None,
+        english: &english,
+        glow_palettes: &[[Colour::BLACK; 3]; WARNING_GLOW_LOOKS],
+    };
+    let colours = WarningColourPair {
+        slot_one: Colour::BLACK,
+        slot_three: Colour::BLACK,
+    };
+    let mut input = WarningInputs {
+        mode: WarningTurnMode::Held,
+        finished: GameFrames(1),
+        fade_steps: FadeSteps::NONE,
+        language: Language::English,
+        foreground: WarningForeground {
+            palette_zero: colours,
+            palette_one: colours,
+        },
+    };
+    let mut next = warning;
+    let held = step_warning(&mut next, input, &words);
+    assert_eq!(held.stroke, None);
+    assert_eq!(next, warning);
+
+    input.mode = WarningTurnMode::Playing;
+    let typed = step_warning(&mut next, input, &words);
+    assert_eq!(typed.picture.text().count(), 1);
+    let content = ShaftTurnContent::reference();
+    let mut turns = content.escape_inputs(&actors);
+    turns.warning = Some(WarningTurn {
+        state: next,
+        defeat: None,
+        glow: WarningGlowUpdate::Keep,
+        sound: typed.stroke,
+    });
+    let frame = take_population_turn(
+        (&actors, &SupplementaryActors::empty()),
+        (&start(), PopulationScope::Room),
+        turns,
+        &Rules::default(),
+    )
+    .unwrap();
+    assert_eq!(frame.actors.warning(), Some(next));
+    assert_eq!(
+        frame.sound_offers.turns,
+        [EffectOffer::usual(CueId::WarningStroke)]
+    );
+    let holding = step_warning(&mut next, input, &words);
+    assert_eq!(holding.stroke, None);
+    assert_eq!(holding.picture.text().count(), 0);
+}
+
+#[test]
+fn the_first_flyby_picture_publishes_stage_and_offer() {
+    let ready = CeresRidley {
+        phase: RidleyPhase::GETAWAY_START,
+        ..ridley()
+    };
+    let mut actors = StationActors::new(vec![head(&HeadActor::Ridley(ready))]).unwrap();
+    let first = advance(&mut actors, &start());
+    assert_eq!(
+        first.sound_offers.late_room,
+        [EffectOffer::usual(CueId::RidleyGetaway)]
+    );
+    assert_eq!(first.station.progress.stage, Stage::Getaway);
+    assert_eq!(advance(&mut actors, &start()).sound_offers.late_room, []);
 }

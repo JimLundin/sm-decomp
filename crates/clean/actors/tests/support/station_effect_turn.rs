@@ -1,0 +1,318 @@
+use core::num::Wrapping;
+
+use actors::bosses::ridley::CeresRidley;
+use actors::bosses::ridley::flight::Fight;
+use actors::bosses::ridley::outcome::RidleyOutcome;
+use actors::bosses::ridley::tail::flight::{FlightTail, SwishRuns};
+use actors::bosses::ridley::waking::RidleyContent;
+use actors::door::{CeresDoor, DoorKind, DoorProgram};
+use actors::population::TurnInputs;
+use actors::population::roster::{FrameStart, HerPresence, StationProgress};
+use actors::shaft::overlay::OverlayProgram;
+use actors::shaft::picture::FigureId;
+use actors::{PopulationFrame, PopulationScope, SupplementaryActors, take_population_turn};
+use serde::Deserialize;
+use sound::{CueId, EffectOccasion, EffectOffer};
+use types::Pair;
+use types::program::Frames;
+
+use super::effects::{Queues, ReportRow, check_offers};
+use super::population::PALETTE_OWNERS;
+use super::ridley_baby_program::SavedBaby;
+use super::ridley_picture_program::{RidleyPhaseName, ShowRow, phase as ridley_phase};
+use crate::{
+    HeadActor, PhaseRow, RecordedFlag, RoomActor, Rules, SideName, Source, Stage, StationActor,
+    StationActors, compare, door_variant, door_vectors, frame, phase, point, swing_pace,
+    vent_fixture, wait,
+};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StationEffectVector {
+    pub id: String,
+    pub source: Source,
+    pub entries: Vec<String>,
+    restore: RecordedFlag,
+    random: Option<u16>,
+    her: Option<[u16; 2]>,
+    ridley: Option<RidleyRow>,
+    baby: Option<SavedBaby>,
+    tail: Option<TailRow>,
+    #[serde(default)]
+    doors: Vec<DoorRow>,
+    #[serde(default)]
+    before_queues: Queues,
+    reports: Vec<ReportRow>,
+    after_queues: Queues,
+    after: After,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RidleyRow {
+    phase: RidleyPhaseName,
+    wait: Option<u8>,
+    position: [u16; 2],
+    speed: Option<[i16; 2]>,
+    show: Option<ShowRow>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TailRow {
+    pace: u8,
+    swish: SwishRuns,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DoorRow {
+    kind: DoorKind,
+    facing: SideName,
+    position: [u16; 2],
+    before: PhaseRow,
+}
+
+impl DoorRow {
+    fn restored(&self, program: &DoorProgram) -> CeresDoor {
+        door_vectors::restored(
+            program,
+            door_variant(self.kind, self.facing),
+            point(self.position),
+            (
+                phase(self.before.phase, self.before.step),
+                wait(self.before.wait),
+            ),
+        )
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct After {
+    show: Option<ShowRow>,
+    baby: Option<SavedBaby>,
+    swish: Option<SwishRuns>,
+    #[serde(default)]
+    doors: Vec<PhaseRow>,
+    #[serde(default)]
+    by_slot: Vec<u8>,
+    offers: Vec<(CueId, EffectOccasion)>,
+}
+
+impl StationEffectVector {
+    pub fn check(&self, content: &RidleyContent, doors: &DoorProgram) -> Result<(), String> {
+        let turn = self.run(&self.restored(content, doors), content, doors);
+        let mut differences = Vec::new();
+        let owner_offers = turn
+            .sound_offers
+            .turns
+            .iter()
+            .chain(&turn.sound_offers.picture)
+            .chain(&turn.sound_offers.late_room)
+            .copied()
+            .collect::<Vec<_>>();
+        self.after
+            .check((&turn, &owner_offers), (content, doors), &mut differences);
+        differences.extend(check_offers(
+            &owner_offers,
+            &self.reports,
+            (&self.before_queues, &self.after_queues),
+        ));
+        vector_file::case_result(&self.id, &differences)
+    }
+
+    fn restored(&self, content: &RidleyContent, doors: &DoorProgram) -> StationActors {
+        assert!(
+            self.restore.is_set(),
+            "{}: the turn starts from a restored roster",
+            self.id
+        );
+        let boss = self.ridley.as_ref().map(|row| {
+            let ridley = self.ridley(row, content);
+            StationActor::Head(Box::new(HeadActor::Ridley(ridley)))
+        });
+        assert_eq!(self.ridley.is_some(), self.baby.is_some(), "{}", self.id);
+        assert!(self.tail.is_none() || self.ridley.is_some(), "{}", self.id);
+        let doors_in_room = self
+            .doors
+            .iter()
+            .map(|row| StationActor::Room(RoomActor::Door(row.restored(doors))));
+        let roster = StationActors::new(boss.into_iter().chain(doors_in_room).collect()).unwrap();
+        let saved = toml::to_string(&roster).unwrap();
+        let restored: StationActors = toml::from_str(&saved).unwrap();
+        assert_eq!(restored, roster, "{}: roster round trip", self.id);
+        assert!(
+            restored.ridley_picture_admitted(content),
+            "{}: Ridley restore",
+            self.id
+        );
+        assert!(restored.doors_admitted(doors), "{}: door restore", self.id);
+        restored
+    }
+
+    fn ridley(&self, row: &RidleyRow, content: &RidleyContent) -> CeresRidley {
+        let position = point(row.position);
+        let [x, y] = row.speed.unwrap_or_default();
+        CeresRidley {
+            phase: ridley_phase(row.phase, row.wait),
+            position,
+            speed: Pair {
+                x: Wrapping(x),
+                y: Wrapping(y),
+            },
+            picture: row.show.as_ref().map(|show| show.picture(content)),
+            baby: self.baby.as_ref().unwrap().admitted(&content.baby_program),
+            flight_tail: self.tail.as_ref().map(|row| {
+                let mut tail = FlightTail::comes_loose(position);
+                tail.pace = swing_pace(row.pace);
+                tail.swish = row.swish;
+                tail
+            }),
+            ..CeresRidley::place(RidleyOutcome::Undefeated)
+                .unwrap()
+                .ridley
+        }
+    }
+
+    fn run(
+        &self,
+        actors: &StationActors,
+        content: &RidleyContent,
+        doors: &DoorProgram,
+    ) -> PopulationFrame {
+        let start = FrameStart {
+            her: point(self.her.unwrap_or_default()),
+            presence: HerPresence::InTheRoom,
+            progress: StationProgress {
+                stage: Stage::Calm,
+                ridley: RidleyOutcome::Undefeated,
+            },
+            shake_frames_left: 0,
+            random: self.random.unwrap_or_default(),
+        };
+        let rules = Rules::default();
+        let boss_turn = actors.ridley_for_turn().map(|ridley| {
+            ridley.run(
+                frame(0),
+                (
+                    start.random,
+                    None,
+                    Fight {
+                        her_energy: 99,
+                        hits_taken: 0,
+                    },
+                ),
+                (content, &rules, doors),
+            )
+        });
+        take_population_turn(
+            (actors, &SupplementaryActors::empty()),
+            (&start, PopulationScope::Room),
+            TurnInputs {
+                ridley: boss_turn.as_ref(),
+                ridley_content: content,
+                door_program: doors,
+                vent_content: &vent_fixture::vent_content(),
+                overlay_program: &OverlayProgram::new(FigureId(0), Frames::ONE),
+                owners: PALETTE_OWNERS,
+                warning: None,
+                lights: None,
+                camera: start.her,
+                contact: None,
+                view: None,
+                drawn: 0,
+            },
+            &rules,
+        )
+        .unwrap()
+    }
+}
+
+impl After {
+    fn check(
+        &self,
+        (turn, produced): (&PopulationFrame, &[EffectOffer]),
+        (content, doors): (&RidleyContent, &DoorProgram),
+        differences: &mut Vec<String>,
+    ) {
+        let offers: Vec<_> = self
+            .offers
+            .iter()
+            .map(|&(cue, occasion)| EffectOffer::new(cue, occasion))
+            .collect();
+        compare(
+            differences,
+            ("Actor", "offers"),
+            &offers.as_slice(),
+            &produced,
+        );
+        if let Some(ridley) = turn.actors.ridley() {
+            self.check_ridley(ridley, content, differences);
+        } else {
+            assert!(self.show.is_none() && self.baby.is_none() && self.swish.is_none());
+        }
+        let expected_doors: Vec<_> = self
+            .doors
+            .iter()
+            .map(|row| (phase(row.phase, row.step), wait(row.wait)))
+            .collect();
+        let actual_doors: Vec<_> = turn
+            .actors
+            .doors()
+            .map(|door| (door.presentation(doors).unwrap().phase, door.cursor.hold))
+            .collect();
+        compare(
+            differences,
+            ("Actor", "held doors"),
+            &expected_doors,
+            &actual_doors,
+        );
+        let offered_by = turn
+            .station
+            .turns
+            .iter()
+            .filter(|receipt| {
+                matches!(
+                    turn.actors.get(receipt.at),
+                    Some(StationActor::Room(RoomActor::Door(_)))
+                )
+            })
+            .flat_map(|receipt| std::iter::repeat_n(receipt.at.ordinal(), receipt.sounds.len()))
+            .collect();
+        compare(
+            differences,
+            ("Actor", "door offer slots"),
+            &self.by_slot,
+            &offered_by,
+        );
+    }
+
+    fn check_ridley(
+        &self,
+        ridley: &CeresRidley,
+        content: &RidleyContent,
+        differences: &mut Vec<String>,
+    ) {
+        let picture = self.show.as_ref().map(|show| show.picture(content));
+        compare(
+            differences,
+            ("Actor", "held Ridley picture"),
+            &picture,
+            &ridley.picture,
+        );
+        let baby = self.baby.as_ref().unwrap().admitted(&content.baby_program);
+        compare(
+            differences,
+            ("Actor", "held baby picture"),
+            &baby.cursor,
+            &ridley.baby.cursor,
+        );
+        compare(
+            differences,
+            ("Actor", "swish count"),
+            &self.swish,
+            &ridley.flight_tail.map(|tail| tail.swish),
+        );
+    }
+}
