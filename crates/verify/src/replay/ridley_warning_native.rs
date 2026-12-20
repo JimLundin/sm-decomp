@@ -109,6 +109,56 @@ const fn consumed(pointer: u16) -> Option<u16> {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum TextCell {
+    Letter(usize),
+    Blank(usize),
+}
+
+pub(crate) fn transfers(rom: import::rom::Lorom<'_>) -> Option<Vec<std::ops::Range<usize>>> {
+    use import::rom::RomAddress;
+    let mut transfers = Vec::new();
+    for (start, count) in [(0xc4cb, 7_usize), (0xc4fe, 8)] {
+        let table = rom
+            .read(RomAddress::new(0xa6, start), count.checked_mul(7)?)
+            .ok()?;
+        for row in table.as_chunks::<7>().0 {
+            transfers.push(transfer_span(*row)?);
+        }
+    }
+    Some(transfers)
+}
+
+fn transfer_span([lo, hi, _, _, _, dest_lo, dest_hi]: [u8; 7]) -> Option<std::ops::Range<usize>> {
+    let bytes = u16::from_le_bytes([lo, hi]);
+    let destination = usize::from(u16::from_le_bytes([dest_lo, dest_hi]));
+    let end = destination.checked_add(usize::from(bytes / 2))?;
+    if bytes == 0 || !bytes.is_multiple_of(2) || end > 0x8000 {
+        return None;
+    }
+    Some(destination..end)
+}
+
+pub(crate) fn text_cells(rom: import::rom::Lorom<'_>) -> Option<Vec<TextCell>> {
+    use import::rom::RomAddress;
+    let encoded = rom.read(RomAddress::new(0xa6, 0xc450), 76).ok()?;
+    let mut cells = Vec::new();
+    for (command, count) in [(4, 22), (30, 18), (52, 18)] {
+        let block = encoded.get(command..)?;
+        let [13, 0, low, high, letters @ ..] = block else {
+            return None;
+        };
+        let start = usize::from(u16::from_le_bytes([*low, *high]));
+        for (position, byte) in (start..).zip(letters.get(..count)?) {
+            cells.push(match *byte {
+                b' ' => TextCell::Blank(position),
+                _ => TextCell::Letter(position),
+            });
+        }
+    }
+    Some(cells)
+}
+
 fn phase(wram: &[u8]) -> Result<Phase, Outcome> {
     let bad = || data_failure(None, "native warning phase or progress");
     Ok(match (word(wram, ROUTINE)?, word(wram, PHASE)?) {

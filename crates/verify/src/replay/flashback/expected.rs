@@ -291,7 +291,13 @@ fn decode_slot(state: &mut EncounterState, record: &FrameRecord, slot: u8) -> Op
             }
             state.bursts[place] = Some(FlashbackBurst {
                 at: point,
-                clip: shown(index, hold),
+                clip: match index {
+                    0 => Cursor {
+                        hold,
+                        ..types::program::clip::START
+                    },
+                    _ => shown(index.checked_sub(1)?, hold),
+                },
                 rank,
             });
         }
@@ -506,7 +512,10 @@ fn burst_words(burst: Option<&FlashbackBurst>) -> [u16; 6] {
         1,
         burst.at.x.0,
         burst.at.y.0,
-        step(burst.clip),
+        match burst.clip.at {
+            At::Before(_) => 0,
+            At::On(_) => step(burst.clip).saturating_add(1),
+        },
         burst.clip.hold.get(),
         u16::from(burst.rank.0),
     ]

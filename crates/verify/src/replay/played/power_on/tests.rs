@@ -239,6 +239,9 @@ fn power_on_resumes_after_opening_and_battle_setup() {
         if cut == 2219 || cut == 2220 {
             compare_live_fight_entry(&mut uninterrupted.state().unwrap().clone(), &frame, cut);
         }
+        if cut == 2320 {
+            check_battle_restore(&uninterrupted);
+        }
         check_title_sequence(&uninterrupted.production, cut);
         if unfinished.contains(&cut) {
             assert!(!super::super::finished(&frame));
@@ -249,6 +252,36 @@ fn power_on_resumes_after_opening_and_battle_setup() {
         previous = frame;
     }
     assert_eq!(restored, checkpoints.len() + unfinished.len());
+}
+
+fn check_battle_restore(run: &super::Run) {
+    use game::production::AdmissionFault;
+    let saved = run.production.save().unwrap();
+    let mut world = run.production.world().clone();
+    let Some(game::ModeState::FrontEnd(entry)) = &mut world.mode else {
+        panic!("expected the opening")
+    };
+    let battle = intro_actors(&mut entry.state).battle.as_mut().unwrap();
+    let brain = battle.encounter.brain.as_mut().unwrap();
+    brain.breath = types::program::clip::START;
+    let invalid = Production::admit_scene_state(
+        world,
+        SceneContent::FrontEnd(run.admitted.clone()),
+        ProductionRules {
+            front_end: Some(super::RULES),
+            ..ProductionRules::default()
+        },
+    );
+    assert_eq!(
+        invalid,
+        Err(AdmissionFault::FrontEnd(
+            super::front_end::Fault::CheckpointContent
+        ))
+    );
+    assert_eq!(
+        run.production.restore_from(&saved).unwrap().save().unwrap(),
+        saved
+    );
 }
 
 fn check_title_sequence(production: &Production, cut: u64) {

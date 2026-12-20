@@ -1,6 +1,6 @@
 use crate::intent::{SpriteDraw, on_screen};
 use data::assets::flashback::Scene;
-use render::{Palette, RowColours};
+use render::Palette;
 use scenes::flashback::{Art, BurstSize};
 pub use scenes::flashback::{
     Effects, EncounterState, EncounterTurn, FightCue, FlashRow, ReturnDissolve, RingKnockback,
@@ -8,23 +8,10 @@ pub use scenes::flashback::{
 };
 use types::{Pair, Px};
 
-pub const fn start(state: &mut EncounterState, background_y: RoomBackgroundY) {
-    scenes::flashback::admit_start(state, background_y);
-}
-
-pub fn turn(
-    state: &mut EncounterState,
-    rules: Rules,
-    turn: EncounterTurn<'_>,
-    normal: RowColours,
-) -> Effects {
-    scenes::flashback::beat(state, rules, turn, normal)
-}
-
 #[must_use]
 pub fn draw(state: &EncounterState, art: &Scene, camera: Pair<Px>) -> SpriteDraw {
     let mut draw = SpriteDraw::default();
-    for picture in scenes::flashback::pictures(state) {
+    for picture in scenes::flashback::pictures(state, &art.programs) {
         let clip = match picture.art {
             Art::MotherBrain => art.brain.as_slice(),
             Art::Ring(_) => art.ring.as_slice(),
@@ -83,10 +70,10 @@ pub(in crate::production) fn advance(
 ) -> Publication {
     let effects = match cut.phase {
         Phase::Start(y) => {
-            start(state, y);
+            scenes::flashback::admit_start(state, y);
             None
         }
-        Phase::Turn(cut) => Some(turn(state, rules, cut, art.normal_boss)),
+        Phase::Turn(cut) => Some(scenes::flashback::beat(state, rules, cut, &art.programs)),
         Phase::Held => None,
     };
     Publication {

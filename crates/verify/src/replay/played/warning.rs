@@ -2,11 +2,12 @@ use super::{Frame, played};
 use crate::replay::compare::Observation;
 use crate::replay::ridley_warning_native as native;
 use crate::replay::{data_failure, result::Outcome};
-use actors::warning::state::{StrokeBeat, TypingWait, WarningPhase};
-use data::assets::ridley_warning::{Art, Place};
+use actors::warning::state::{WarningPhase, WarningTypingProgress};
+use game::exact::encode::tiles;
 use game::production::played::warning_drawing::TextColours;
 use session::progress::Progress;
 use std::ops::Range;
+use types::program::{At, Cursor, clip};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum WarningPlane {
@@ -17,7 +18,7 @@ pub(crate) enum WarningPlane {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Picture {
     colours: TextColours,
-    footprint: Option<Footprint>,
+    footprint: Footprint,
     plane: WarningPlane,
     timer: data::assets::countdown::Figures,
 }
@@ -25,7 +26,7 @@ pub(crate) struct Picture {
 impl Picture {
     pub(super) fn at_entry(
         origin: &super::Start<'_>,
-        assets: &data::assets::Content,
+        source: &crate::replay::movement::Content,
         video: &mut played::room_video::RoomVideo,
     ) -> Result<Self, Outcome> {
         let plane = match origin {
@@ -37,25 +38,21 @@ impl Picture {
                 WarningPlane::Unadmitted
             }
         };
-        Ok(Self::new(
-            assets.looks.clock.clone(),
-            Some(&assets.ceres.warning),
-            plane,
-        ))
+        Self::new(source, plane)
     }
 
-    pub(crate) fn new(
-        timer: data::assets::countdown::Figures,
-        art: Option<&Art>,
+    pub(super) fn new(
+        source: &crate::replay::movement::Content,
         plane: WarningPlane,
-    ) -> Self {
-        let footprint = art.and_then(Footprint::new);
-        Self {
+    ) -> Result<Self, Outcome> {
+        let footprint = Footprint::new(source.rom.lorom())
+            .ok_or_else(|| data_failure(None, "Ceres warning footprint"))?;
+        Ok(Self {
             colours: TextColours::default(),
             footprint,
             plane,
-            timer,
-        }
+            timer: source.assets.looks.clock.clone(),
+        })
     }
 
     pub(crate) fn checked(
@@ -72,7 +69,13 @@ impl Picture {
         } = *frame;
         let bad = || data_failure(Some(cut), "Ceres warning picture");
         let state = room.station.actors.warning().ok_or_else(bad)?;
+        let before = native::state(previous)?;
         let expected = native::state(current)?;
+        self.footprint.check_writes(
+            cut,
+            (before.phase, expected.phase),
+            outputs.station.warning.as_ref(),
+        )?;
         let mut fields = Vec::from([
             phase(expected.phase),
             named("glow", i64::from(expected.glow)),
@@ -80,7 +83,7 @@ impl Picture {
             named("main-boss", i64::from(expected.main_boss())),
             named(
                 "defeat-offer",
-                i64::from(!native::state(previous)?.main_boss() && expected.main_boss()),
+                i64::from(!before.main_boss() && expected.main_boss()),
             ),
             named("music", native_music(native::music(previous, current)?)),
             named("stroke", i64::from(native::strokes(previous, current)?)),
@@ -114,7 +117,8 @@ impl Picture {
         state: actors::warning::state::WarningState,
         warning: Option<&played::warning::Output>,
     ) -> Result<Vec<Observation>, Outcome> {
-        let mut fields = warning_activity(room, progress, state, warning)?;
+        let current = self.footprint.model_phase(state.phase)?;
+        let mut fields = warning_activity(room, progress, (state, current), warning);
         let (live, published) = self.colours.values();
         for (field, (live, published)) in ["english", "heading"]
             .into_iter()
@@ -130,16 +134,16 @@ impl Picture {
             ));
         }
         fields.extend(
-            self.art(model_phase(state.phase)?, &video.memory.vram)
+            self.art(current, &video.memory.vram)
                 .ok_or_else(|| data_failure(None, "Ceres warning picture"))?,
         );
         Ok(fields)
     }
 
     fn art(&self, phase: native::Phase, vram: &[u16]) -> Option<[Observation; 2]> {
-        let (sheets, text) = self.footprint.as_ref()?.ranges(phase, self.plane);
+        let (sheets, text) = self.footprint.ranges(phase, self.plane);
         Some([
-            art_words("ridley.warning.art", vram, &sheets)?,
+            art_words("ridley.warning.art", vram, sheets)?,
             art_words("ridley.warning.text", vram, &text)?,
         ])
     }
@@ -255,11 +259,11 @@ fn optional_music(warning: Option<&played::warning::Output>) -> i64 {
 fn warning_activity(
     room: &played::State,
     progress: &Progress,
-    state: actors::warning::state::WarningState,
+    (state, current): (actors::warning::state::WarningState, native::Phase),
     warning: Option<&played::warning::Output>,
-) -> Result<Vec<Observation>, Outcome> {
-    Ok(Vec::from([
-        phase(model_phase(state.phase)?),
+) -> Vec<Observation> {
+    Vec::from([
+        phase(current),
         named("glow", i64::from(state.glow.get())),
         named(
             "stage",
@@ -286,7 +290,7 @@ fn warning_activity(
             "stroke",
             i64::from(matches!(warning, Some(warning) if warning.stroke.is_some())),
         ),
-    ]))
+    ])
 }
 
 fn clock_pieces(image: &[u8], pieces: &[[u8; 5]], count: usize) -> i64 {
@@ -339,27 +343,43 @@ fn phase(phase: native::Phase) -> Observation {
     words("ridley.warning.phase", parts)
 }
 
-fn model_phase(phase: WarningPhase) -> Result<native::Phase, Outcome> {
-    let bad = || data_failure(None, "Ceres warning progress");
-    Ok(match phase {
-        WarningPhase::WarningReady => native::Phase::Ready,
-        WarningPhase::SettingArt(progress) => {
-            native::Phase::Art(u16::try_from(progress.get()).map_err(|_| bad())?)
-        }
-        WarningPhase::Heading(left) => native::Phase::Heading(u16::from(left.get())),
-        WarningPhase::Typing(typing) => native::Phase::Typing {
-            consumed: u16::try_from(typing.consumed).map_err(|_| bad())?,
-            wait: match typing.wait {
-                TypingWait::Ready => 0,
-                TypingWait::OneRun => 1,
-                TypingWait::TwoRuns => 2,
-            },
-            audible: typing.beat == StrokeBeat::Audible,
-        },
-        WarningPhase::EscapeReady => native::Phase::EscapeReady,
-        WarningPhase::Escape => native::Phase::Escape,
-        WarningPhase::SubtitleWait { .. } => return Err(bad()),
-    })
+impl Footprint {
+    fn model_phase(&self, phase: WarningPhase) -> Result<native::Phase, Outcome> {
+        let bad = || data_failure(None, "Ceres warning progress");
+        Ok(match phase {
+            WarningPhase::WarningReady => native::Phase::Ready,
+            WarningPhase::SettingArt(progress) => {
+                native::Phase::Art(u16::try_from(progress.get()).map_err(|_| bad())?)
+            }
+            WarningPhase::Heading(left) => native::Phase::Heading(u16::from(left.get())),
+            WarningPhase::Typing(WarningTypingProgress::Running(cursor)) => {
+                self.typing(cursor).ok_or_else(bad)?
+            }
+            WarningPhase::EscapeReady => native::Phase::EscapeReady,
+            WarningPhase::Escape => native::Phase::Escape,
+            WarningPhase::Typing(WarningTypingProgress::EarlyEnd(_))
+            | WarningPhase::SubtitleWait { .. } => return Err(bad()),
+        })
+    }
+
+    fn typing(&self, cursor: Cursor) -> Option<native::Phase> {
+        let count = match cursor.at {
+            At::Before(_) if cursor == clip::START => 0,
+            At::Before(_) => return None,
+            At::On(index) => index.0.checked_add(1)?,
+        };
+        let printed = self
+            .english
+            .get(..count)?
+            .iter()
+            .filter(|cell| matches!(cell, native::TextCell::Letter(_)))
+            .count();
+        Some(native::Phase::Typing {
+            consumed: u16::try_from(count).ok()?,
+            wait: cursor.hold.get().checked_sub(1)?,
+            audible: printed % 2 == 1,
+        })
+    }
 }
 
 fn named(field: &str, value: i64) -> Observation {
@@ -393,59 +413,99 @@ fn read_live_colours(
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Footprint {
-    sprites: Vec<Range<usize>>,
-    foreground: Vec<Range<usize>>,
+    sheets: Vec<Range<usize>>,
     heading: Range<usize>,
-    english: Vec<(Range<usize>, bool)>,
+    english: Vec<native::TextCell>,
 }
 
 impl Footprint {
-    fn new(art: &Art) -> Option<Self> {
-        let patch = |patch: &data::assets::ridley_warning::SheetPatch| {
-            let start =
-                0x6000_usize.checked_add(usize::from(patch.first.0).checked_mul(16)?)? % 32768;
-            Some(start..start.checked_add(patch.tiles.0.len().checked_mul(16)?)?)
-        };
-        let english = art
-            .english
-            .iter()
-            .map(|letter| Some((map(letter.place, 1)?, letter.glyph.is_some())))
-            .collect::<Option<_>>()?;
+    fn new(rom: import::rom::Lorom<'_>) -> Option<Self> {
         Some(Self {
-            sprites: art.sprites.iter().map(patch).collect::<Option<_>>()?,
-            foreground: art
-                .foreground
-                .iter()
-                .map(|value| patch(&value.patch))
-                .collect::<Option<_>>()?,
-            heading: map(art.heading.first, art.heading.cells.len())?,
-            english,
+            sheets: native::transfers(rom)?,
+            heading: 0x50cb..0x50d4,
+            english: native::text_cells(rom)?,
         })
+    }
+
+    fn loaded(&self, phase: native::Phase) -> usize {
+        match phase {
+            native::Phase::Ready => 0,
+            // The last sprite and first foreground transfer share a turn.
+            native::Phase::Art(n) => usize::from(n).saturating_add(usize::from(n >= 7)),
+            native::Phase::Heading(_)
+            | native::Phase::Typing { .. }
+            | native::Phase::EscapeReady
+            | native::Phase::Escape => self.sheets.len(),
+        }
+    }
+
+    fn text_writes(&self, previous: native::Phase, current: native::Phase) -> Range<usize> {
+        use native::{Phase, TextCell};
+        match (previous, current) {
+            (Phase::Art(_), Phase::Heading(_)) => self.heading.clone(),
+            (
+                Phase::Typing {
+                    consumed: index, ..
+                },
+                Phase::Typing { consumed, .. },
+            ) if consumed > index => match self.english.get(usize::from(index)) {
+                Some(TextCell::Letter(at)) => *at..at.saturating_add(1),
+                _ => 0..0,
+            },
+            _ => 0..0,
+        }
+    }
+
+    fn check_writes(
+        &self,
+        cut: u64,
+        (previous, current): (native::Phase, native::Phase),
+        output: Option<&played::warning::Output>,
+    ) -> Result<(), Outcome> {
+        let expected = self
+            .sheets
+            .get(self.loaded(previous)..self.loaded(current))
+            .ok_or_else(|| data_failure(Some(cut), "Ceres warning transfers"))?;
+        let art = output
+            .into_iter()
+            .flat_map(|warning| &warning.art)
+            .map(tiles::warning_sheet_span);
+        if !art.eq(expected.iter().cloned().map(Some)) {
+            return Err(Outcome::Difference {
+                cut,
+                field: "ridley.warning.art".into(),
+            });
+        }
+        let text = output
+            .into_iter()
+            .flat_map(|warning| &warning.text)
+            .map(|letter| {
+                letter.glyph?;
+                Some(tiles::warning_text_span(letter.place, 1)?.start)
+            });
+        if !text.eq(self.text_writes(previous, current).map(Some)) {
+            return Err(Outcome::Difference {
+                cut,
+                field: "ridley.warning.text".into(),
+            });
+        }
+        Ok(())
     }
 
     fn ranges(
         &self,
         phase: native::Phase,
         plane: WarningPlane,
-    ) -> (Vec<Range<usize>>, Vec<Range<usize>>) {
-        let (loaded, heading, consumed) = match phase {
-            native::Phase::Ready => (0, None, 0),
-            native::Phase::Art(loaded) => (usize::from(loaded), None, 0),
-            native::Phase::Heading(_) => (14, Some(&self.heading), 0),
-            native::Phase::Typing { consumed, .. } => {
-                (14, Some(&self.heading), usize::from(consumed))
-            }
+    ) -> (&[Range<usize>], Vec<Range<usize>>) {
+        let (heading, consumed) = match phase {
+            native::Phase::Ready | native::Phase::Art(_) => (None, 0),
+            native::Phase::Heading(_) => (Some(&self.heading), 0),
+            native::Phase::Typing { consumed, .. } => (Some(&self.heading), usize::from(consumed)),
             native::Phase::EscapeReady | native::Phase::Escape => {
-                (14, Some(&self.heading), self.english.len())
+                (Some(&self.heading), self.english.len())
             }
         };
-        let sheets = self
-            .sprites
-            .iter()
-            .take(loaded)
-            .chain(self.foreground.iter().take(loaded.saturating_sub(6)))
-            .cloned()
-            .collect();
+        let sheets = self.sheets.get(..self.loaded(phase)).unwrap_or_default();
         let text = heading
             .cloned()
             .into_iter()
@@ -453,19 +513,16 @@ impl Footprint {
                 self.english
                     .iter()
                     .take(consumed)
-                    .filter(|(_, glyph)| plane == WarningPlane::Admitted || *glyph)
-                    .map(|(range, _)| range.clone()),
+                    .filter_map(|cell| match cell {
+                        native::TextCell::Blank(_) if plane == WarningPlane::Unadmitted => None,
+                        native::TextCell::Letter(position) | native::TextCell::Blank(position) => {
+                            Some(*position..position.saturating_add(1))
+                        }
+                    }),
             )
             .collect();
         (sheets, text)
     }
-}
-
-fn map(place: Place, columns: usize) -> Option<Range<usize>> {
-    let start = 0x5000_usize
-        .checked_add(usize::from(place.row).checked_mul(32)?)?
-        .checked_add(usize::from(place.column))?;
-    Some(start..start.checked_add(columns)?)
 }
 
 fn art_words(field: &str, vram: &[u16], spans: &[Range<usize>]) -> Option<Observation> {

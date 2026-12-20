@@ -24,7 +24,7 @@ const TILE_WORDS: usize = 16;
 const MAP_SIDE: usize = 32;
 
 #[must_use]
-pub fn warning_sheet(vram: &mut [u16], patch: &SheetPatch) -> Option<Range<usize>> {
+pub fn warning_sheet_span(patch: &SheetPatch) -> Option<Range<usize>> {
     let first = usize::from(patch.first.0);
     if first >= 1024 || patch.tiles.0.is_empty() {
         return None;
@@ -33,7 +33,12 @@ pub fn warning_sheet(vram: &mut [u16], patch: &SheetPatch) -> Option<Range<usize
         .checked_add(first.checked_mul(TILE_WORDS)?)?
         % VRAM_WORDS;
     let end = start.checked_add(patch.tiles.0.len().checked_mul(TILE_WORDS)?)?;
-    let span = start..end;
+    Some(start..end)
+}
+
+#[must_use]
+pub fn warning_sheet(vram: &mut [u16], patch: &SheetPatch) -> Option<Range<usize>> {
+    let span = warning_sheet_span(patch)?;
     let words = vram.get_mut(span.clone())?;
     let bytes = planar_4bpp(&patch.tiles);
     for (word, &source) in words.iter_mut().zip(bytes.as_chunks::<2>().0) {
@@ -52,7 +57,7 @@ pub fn warning_letter(vram: &mut [u16], letter: &Letter) -> Option<Range<usize>>
     if let Some(glyph) = letter.glyph {
         return cells(vram, letter.place, std::slice::from_ref(&glyph));
     }
-    let span = map_span(letter.place, 1)?;
+    let span = warning_text_span(letter.place, 1)?;
     vram.get(span.clone())?;
     Some(span)
 }
@@ -74,14 +79,15 @@ pub(crate) fn publish_warning(
 }
 
 fn cells(vram: &mut [u16], place: Place, updates: &[Cell]) -> Option<Range<usize>> {
-    let span = map_span(place, updates.len())?;
+    let span = warning_text_span(place, updates.len())?;
     for (word, &cell) in vram.get_mut(span.clone())?.iter_mut().zip(updates) {
         *word = cell_word(cell);
     }
     Some(span)
 }
 
-fn map_span(place: Place, width: usize) -> Option<Range<usize>> {
+#[must_use]
+pub fn warning_text_span(place: Place, width: usize) -> Option<Range<usize>> {
     let column = usize::from(place.column);
     let row = usize::from(place.row);
     if width == 0 || column.checked_add(width)? > MAP_SIDE || row >= MAP_SIDE {
