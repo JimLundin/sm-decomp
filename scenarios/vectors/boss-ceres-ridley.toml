@@ -9266,3 +9266,64 @@ reject = [
   { phase = "Hidden", clock = 63, picture = { at = "On", row = 0, hold = 1 } },
   { phase = "Hidden", clock = 63, picture = { at = "Before", row = 0, hold = 1 } },
 ]
+
+# ---------------------------------------------------------------- Ceres effect offers from restored station turns
+#
+# Each station_effect_turn starts with admitted calm-room actors using the named
+# shows, remaining holds and supplied opportunity. Use the reference Ceres
+# programs. Restore carries the roster through its ordinary saved admission
+# before the turn. In Rising, start with the tail's takeoff shape at the supplied
+# boss position, then set its starting pace and swish count. A pictureless Rising
+# start uses the legacy admission in RidleyPictureRestores. For doors, position
+# and Samus's previous position are in whole pixels. After names the resulting
+# shows or swish count and the produced offers in order. Offer pairs name cue
+# and occasion. Reports and queue seeds use audio-sender's format.
+
+[[station_effect_turn]]
+id = "S-roar-and-cry"
+source = "constructed"
+entries = ["Roars", "BabyCries", "RidleyPictureRestores", "BabyProgramRestores"]
+restore = true
+random = 262
+ridley = { phase = "Roaring", wait = 30, position = [153, 147], show = { program = "Roar", row = "Waiting", hold = 1 } }
+baby = { routine = "Fidget", step = 7, hold = 1 }
+after = { show = { program = "Roar", row = "Opening", hold = 8 }, baby = { routine = "Glow", step = 0, hold = 6 }, offers = [["RidleyRoar", "Usual"], ["CeresBabyCry", "Usual"]] }
+reports = [
+  ["RidleyRoar", "Usual", "Ambient", 6, 0, "Enabled", "Joined"],
+  ["CeresBabyCry", "Usual", "Contact", 6, 0, "Enabled", "Joined"],
+]
+after_queues = { Ambient = ["RidleyRoar"], Contact = ["CeresBabyCry"] }
+
+[[station_effect_turn]]
+id = "S-swish-and-cry"
+source = "constructed"
+entries = ["TailSwishes", "BabyCries", "RidleyPictureRestores", "BabyProgramRestores"]
+restore = true
+random = 42
+ridley = { phase = "Rising", position = [139, 138], speed = [0, -256] }
+baby = { routine = "Fidget", step = 7, hold = 1 }
+tail = { pace = 8, swish = 15 }
+before_queues = { Contact = ["Footstep*5"] }
+after = { swish = 0, baby = { routine = "Glow", step = 0, hold = 6 }, offers = [["TailSwish", "Usual"], ["CeresBabyCry", "Usual"]] }
+reports = [
+  ["TailSwish", "Usual", "Contact", 6, 5, "Enabled", "Joined"],
+  ["CeresBabyCry", "Usual", "Contact", 6, 6, "Enabled", "AtLimit"],
+]
+after_queues = { Contact = ["Footstep*5", "TailSwish"] }
+
+[[station_effect_turn]]
+id = "S-two-doors-open"
+source = "constructed"
+entries = ["Opening", "DoorProgramRestores", "ActorsTakeTurns"]
+restore = true
+her = [160, 155]
+doors = [
+  { kind = "Door", facing = "Right", position = [148, 149], before = { phase = "Closed", wait = 1 } },
+  { kind = "Door", facing = "Left", position = [174, 150], before = { phase = "Closed", wait = 1 } },
+]
+after = { doors = [{ phase = "Opening", step = 1, wait = 5 }, { phase = "Opening", step = 1, wait = 5 }], by_slot = [0, 1], offers = [["Door", "Usual"], ["Door", "Usual"]] }
+reports = [
+  ["Door", "Usual", "Contact", 6, 0, "Enabled", "Joined"],
+  ["Door", "Usual", "Contact", 6, 1, "Enabled", "Joined"],
+]
+after_queues = { Contact = ["Door", "Door"] }

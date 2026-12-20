@@ -110,14 +110,13 @@ outside the domain (1,688), and the masked boost frame (terrain-quicksand 156, t
 
 ## Sound opportunities and bounded native admission
 
-The spec's §9 supplies FootContact, generic SpinStarts, normal-drawing SpinEnds and
-first-passage AtTheDoor. Imported contact-step content and actual ordinary Ceres movement, selection and drawing
-opportunities produce ordered typed requests through `TickOutput`. No indexed case witnesses
-the first-entry AtTheDoor request until the played run carries the sound queue, and the spinning
-passage arms still need their callers.
-WallJumpBranch's and BoostStages' sounds join the frame's one list of sounds (spec §9.1, §9.2)
-without another animation update. Normal drawing during Quieting must run SpinEnds with remembered
-movement and frozen animation. The first-entry passage request precedes holding sounds.
+The [room turn](shot-audio-order.md#roomsoundwork) passes the ordered foot contact,
+spin and touchdown offers to Sound. Drawing still compares the kept and current actions
+during Quieting when animation is held. The first passage's silence precedes the hold.
+At release, [the held figure and clip](samus-passage-spin.md#passagespinrestart)
+select the spin restart offer. Wall-jump and boost cues use the same animation update.
+These checks cover the offer and the sender's answer. Service opportunities and replies
+remain supplied inputs, and an accepted offer alone gives no evidence of audible playback.
 
 Cinematic, boss and special-colour suppression need typed owning inputs or native-seed
 validated inactive capabilities; no default-false bridge admission is evidence. Charge,
@@ -137,10 +136,7 @@ source opportunities alone do not establish native prefix sound-State equality.
 Normal drawing's kept action is appearance State (spec §9.1), separate from `Samus.previous`
 pose-change history. The engine carries it with the rest of the appearance State, tells the
 model which frames prepare her work, and keeps it through paused drawing that bypasses
-preparation. Frozen animation alone is not a refresh guard. Production keeps only the
-animation part of the appearance State today, so the kept action, the cannon delay and the
-colour sequences need the whole State carried before drawing, item controls or the palette
-opportunity get an owner.
+preparation. A held animation alone does not decide whether to refresh the kept action.
 
 The ordinary producer capability is separately admitted from independently decoded native
 seed facts: no cinematic, boss, special colour, charge/resume, echo, debug, time-up or liquid
@@ -209,9 +205,11 @@ replay doesn't see the difference.
 - **Samus spritemaps with a zero pointer or past the table.**
   `data::pose::spritemap` returns no map for these pointers. The original reads a pointer or
   count from neighbouring data or work RAM. No reachable vanilla animation selects one.
-- **Samus's animation timing spec's defined domain.** Five waiting sounds at boost start,
-  a clip end without its required pose handover, and an `again` or `branch` target or a rest
-  successor that is not a shown step are outside the clean animation contract. The original may
-  continue
-  through neighbouring bytes. The five-sound case can occur in vanilla; see
-  [the animation input domain](samus-appearance.md#15-the-inputs-domain).
+- **Five waiting sounds at boost start.** Vanilla can reach this count and reads
+  neighbouring data for the first hold and number of laps. The clean
+  [BoostingLap](samus-appearance.md#boostinglap) uses the retained stage-three values.
+  Sound independently admits the boost cue as the sixth when effects are enabled.
+- **Other animation timing contract limits.** A clip end without its required pose handover,
+  and an `again` or `branch` target or a rest successor without a shown step,
+  remain outside the clean animation contract. The original may continue
+  through neighbouring bytes. See [the animation input domain](samus-appearance.md#15-the-inputs-domain).

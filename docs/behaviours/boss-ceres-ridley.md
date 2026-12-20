@@ -24,6 +24,9 @@ Mechanism spec: the shaft vent and Ridley's picture use
 [the sprite draw list](sprite-draw-list.md) in `render::sprite`.
 
 Mechanism spec: station actor placement and turns are rows of [actor slots](actor-slots.md).
+The door, the roar, the baby and the tail give ordered `sound::EffectOffer` values.
+Their [cue and occasion rows](audio-sender.md#the-senders-rows) use Sound's
+[EffectRows](audio-sender.md#effectrows).
 
 ## Header
 
@@ -46,8 +49,8 @@ together, piece by piece, and says whose colours each of his colour sets goes ov
 **The Ceres door program.** The `actors::door` family plays the room's imported door rows on
 [`types::program`](world-blocks.md#thescriptsrun). Its placement variants enter that same
 family. It reads `actors::population::inputs::Inputs` for Samus's position and the turn's
-stage, boss outcome, random number and shake time. Its turn gives the opening cue through
-`actors::door::Run` and `actors::population::stage::ShakeStart` to the station. The held
+stage, boss outcome, random number and shake time. Its turn gives the opening offer
+and `actors::population::stage::ShakeStart` to the station. The held
 presentation supplies drawing and the contact exchange below. `actors::population` owns
 placement and turn order.
 The program replaces the phase transitions in `actors::door`, the phase countdown in
@@ -71,8 +74,8 @@ roar and takeoff programs from its `actors::bosses::ridley::waking::RidleyConten
 Both use [`types::program`](world-blocks.md#thescriptsrun). The existing
 `RidleyPhase` and flight turns supply the opportunities in `ReadyToRoar`, `Roars`
 and `TakesOff`. The picture gives the actor's drawing its
-`actors::bosses::ridley::roar::RidleyLook`. Its cue goes to `RidleyRun::roar`
-as `actors::bosses::ridley::phase::RoarSound`. Takeoff's movements use the boss's
+`actors::bosses::ridley::roar::RidleyLook`. The boss turn carries the roar's offer.
+Takeoff's movements use the boss's
 existing position, speed and phase. This replaces the figure rows and countdowns
 of `actors::bosses::ridley::roar`, `actors::bosses::ridley::takeoff` and their
 uses of `actors::bosses::ridley::sequence`. The boss, the baby, the tail, the
@@ -83,7 +86,7 @@ service retain their own rules.
 program from `actors::bosses::ridley::waking::RidleyContent`. It plays the shows with
 [`types::program`](world-blocks.md#thescriptsrun) and uses the boss turn's supplied random
 number. The held show gives Ridley's picture a `BabyLook`, and `BabyHeld` supplies its
-position. The program's entrance signals give `RidleyRun::cry` its `BabyCry` and
+position. The program's entrance signals give the boss turn its cry offer and
 `RidleyRun::colours` its `BabyColours`. `ColourRun` gives the colour selection to the
 existing `Baby` owner (§23.1, `ColoursWhere`). This replaces the handwritten routine,
 figure lengths and transitions in `actors::bosses::ridley::baby`. The boss supplies the
@@ -284,7 +287,7 @@ The station gives `actors::population::inputs::Inputs` for each turn.
 | its figure | a figure (§1), or none, from the held presentation | output: drawing |
 | movement contact | `Option<types::Hitbox>` (`Solid`) | samus-movement |
 | power-shot contact | `collision::DoorContact` (`Solid`) | [contact](contact.md) |
-| a sound | `Option<actors::door::OpeningSound>` in the door turn's `Run` (`Opening`) | output: the station reports the cue on that door's turn receipt |
+| a sound | `sound::EffectOffer` on a door turn that begins opening (`Opening`) | the station's turn receipt and Sound |
 | a shake | `Option<actors::population::stage::ShakeStart>` (`EscapeShakes`) | output: the station passes it to the shared [quake](world-quake.md) (R3) |
 | drawn with Ridley | `bool`, from the held presentation (`DrawnWithRidley`) | output: Ridley's drawing (§12.4) |
 | the doors' colours | `actors::population::stage::DoorColours` at placement (`TheDoorsColours`) | output: the target colours for the passage fade (world-doors, §22.5) |
@@ -438,12 +441,12 @@ The station gives `actors::population::inputs::Inputs` for each turn.
   until it is open; then it is hidden and she can pass.
 - params: the hold, `h` = 5 frames for each figure.
 - switch: **Parameter**, the hold (params).
-- `Closed` steps, she is near → `Opening(1)`, its wait `h`, and exactly one opening cue
-  from this door. Every other Ceres door continuation gives zero opening cues
-  [D-closed-near-opens, D-closed-left-of, D-closed-edge-y, D-wrap-near,
-  D-hold-adjusted-opening, DP-opening-offer-admission]. The cue means
-  `sound::CueId::Door` with `sound::CueAllowance::Six` at the sound receiver. The proof
-  compares the cue in the station's per-door turn receipt.
+- `Closed` steps, she is near → `Opening(1)`, its wait `h`, and exactly one `Door`
+  offer on the `Usual` occasion from this door. Every other Ceres door continuation gives
+  zero opening offers [D-closed-near-opens, D-closed-left-of, D-closed-edge-y, D-wrap-near,
+  D-hold-adjusted-opening, DP-opening-offer-admission, S-two-doors-open].
+  The station's per-door turn receipt records the offer. Sound resolves its usual
+  allowance of six.
 - `Opening(n)` steps, `n` under 4 → `Opening(n + 1)`, its wait `h`, whether she is near or not
   [D-opening-step, D-opening-ignores-her, D-hold-adjusted-opening-step]
 - `Opening(4)` steps → `Open`, its wait the poll [D-opening-last, D-opening-last-left,
@@ -1033,7 +1036,7 @@ can restore the state as `BabyProgramRestores` says.
 | the stage | `Calm`, as he is placed | progress (P1) |
 | his room's colours | as he is placed, these goal colours: `Baby` and `HisDoor` take what his room's content holds for them; every colour `Doors` shows turns black, and with them `Ridley`'s, the colours he is drawn in, because the two share the set (§22.5's owners) | the passage's fade (world-doors) |
 | the baby's colours | `Option<BabyColours>` in `RidleyRun::colours`. `Glow1`, `Glow2`, `Glow3` and `Rest` name the supplied colour sets, which the screen shows over `Baby` (`ColoursWhere`) | the screen's colours (the renderer) |
-| the baby's cry | `Option<BabyCry>` in `RidleyRun::cry`, with a queue limit of 6 | the boss turn receipt |
+| the baby's cry | `sound::EffectOffer` for `CeresBabyCry` on the `Usual` occasion (`BabyCries`) | the boss turn and Sound |
 | his drawing | his look at his position, the baby's look at its position, and the door of his room while it is drawn with Ridley (`DrawnWithRidley`) | his picture (§23) |
 
 ### RidleyPlaced
@@ -1121,17 +1124,18 @@ can restore the state as `BabyProgramRestores` says.
 - switch: Fixed.
 - The last fidget's hold completed → the family's choice reads the turn's supplied random
   number. Odd goes straight to the first fidget with no cry or palette selection. Even
-  gives one cry, selects the first glow's colour and begins its show, all on that same
-  turn. The family reads parity only at this choice [K-calm, K-cries, F-baby-cries,
-  BP-quiet-choice, BP-cry-arrival].
+  offers one cry at the baby's picture, selects the first glow's colour and begins
+  its show on that same turn. The family reads parity only at this choice
+  [K-calm, K-cries, F-baby-cries, BP-quiet-choice, BP-cry-arrival,
+  S-roar-and-cry, S-swish-and-cry].
 - On completing a glow, except the last → select the next glow's authored colour and show
   it at its full hold. On completing the last glow → select `Rest` and begin the first
   fidget on that same turn, regardless of parity. Each palette selection is a turn output,
   including when the incoming colours already have those values [K-glow-next,
   K-glow-last, BP-cry-arrival, BP-glow-return].
 - The reference fidget cycle lasts 80 baby turns and a glow lasts 62. The existing
-  `ColourRun` uses the palette selection and `BabyCry` reaches the boss turn receipt
-  (§12.4) [K-cries, K-glow-last, F-baby-cries].
+  `ColourRun` uses the palette selection. The boss turn carries the offer (§12.4)
+  [K-cries, K-glow-last, F-baby-cries].
 - checked: oracle (the choice, selected palette and queue-request opportunities on both
   fight routes); constructed.
 
@@ -1223,7 +1227,7 @@ hold counts eligible picture runs. A caller can restore both as specified by
 | moving | `bool`: any phase from `BodyFading` on: his tail and wings move, and the baby is drawn with them | his tail and wings (part 4b); drawing (C1) |
 | roaring | `bool` from the show while the phase is `Roaring` | his tail's whip sound and his fireballs (parts 4b and 4c) |
 | the fight's music | `sound::MusicRequest` `Track(station_theme)`, `Usual`, on the run he turns tangible | the music request |
-| the roar | `Option<actors::bosses::ridley::phase::RoarSound>`, the `Opening` show's entrance signal with a six-sound allowance | boss turn receipt `RidleyRun::roar` |
+| the roar | `sound::EffectOffer` for `RidleyRoar` on the `Usual` occasion, from the `Opening` show's entrance signal (`Roars`) | the boss turn and Sound |
 | taking off | phase `TakingOff`: from that run on part 4c runs him | part 4c |
 | his drawing | his look at his position, and the baby as in §12.4 | drawing (C1) |
 
@@ -1294,7 +1298,8 @@ hold counts eligible picture runs. A caller can restore both as specified by
   repeated cue, a hop or
   a lift. Holds and looks come from the authored shows. The settled show keeps its look
   through the remainder of the phase wait [F-roar-opens, F-roar-wide, F-roar-shuts,
-  F-roar-rests, F-roar-held, FP-roar-program, FP-program-admission, FP-roar-presence-admission].
+  F-roar-rests, F-roar-held, FP-roar-program, FP-program-admission, FP-roar-presence-admission,
+  S-roar-and-cry].
 - A running `Roaring` turn beginning with phase wait zero → start `TakingOff` and give its
   first show on that run (`TakesOff`). Drop any pending roar advance. The resulting
   actor reports roaring false and issues no skipped cue
@@ -1494,10 +1499,11 @@ with 50 or more are that part's); her knockback and hurt colours at the tail's h
 (samus-movement, samus-appearance).
 
 **Running.** As in §13: every frame he runs is a run, and on a frame he doesn't run nothing of
-him changes. A run from his take-off on goes in this order: his phase's rule (`TakesOff`,
-`Rises`, `SlowsDown`, `Hovers`); his move by his speed (`Flies`); his tail (4c-1b); the baby,
-held at his position as his move leaves it (`BabyHeld`); then his take-off's figure steps on,
-with its hops and the lift-off (`TakesOff`). So a hop shows in the baby's place one run late.
+him changes. On a run from takeoff, his phase's rule (`TakesOff`, `Rises`,
+`SlowsDown`, `Hovers`) comes before his move by his speed (`Flies`). His tail
+runs next (4c-1b), then the baby takes its held position from the move
+(`BabyHeld`). His takeoff figure then advances, with its hops and lift-off
+(`TakesOff`). A hop shows in the baby's place one run late.
 
 ### 15.1 What the player can tell
 
@@ -2178,7 +2184,8 @@ phase after the phase rule, including any attack selected on that run.
 
 ### 17.2 Outputs
 
-The seven places go to drawing in base-to-tip order. The swish is an audio request.
+The seven places go to drawing in base-to-tip order. The boss turn gives Sound a
+`sound::EffectOffer` for `TailSwish` on the `Usual` occasion (`TailSwishes`).
 The hit is the shared event from §14.4. Her health applies the energy loss and
 protection, and her movement applies the push.
 
@@ -2332,14 +2339,13 @@ Cells: `x` and `y` denote `dx` and `dy`; `u` is the quotient above.
 
 - kind: mechanic.
 - summary: while the tail swings fast, it makes a swish every sixteen runs.
-- params: pace threshold 8, period 16 runs. Audio handles the swish request in
-  its third effects channel with a queue limit of six.
+- params: pace threshold 8, period 16 runs.
 - switch: Fixed.
 - Pace below 8 as the run starts → set count 0 [FT-lag-counts]
 - Pace at least 8 as the run starts and count below 15 → add 1 [FT-whip-stretch,
   FT-restart, FT-swish-next]
-- Pace at least 8 as the run starts and count 15 → request the whip's swish and set
-  count 0 [FT-swish]
+- Pace at least 8 as the run starts and count 15 → offer the whip's swish and set
+  count 0 [FT-swish, S-swish-and-cry]
 - checked: oracle (W9, W14 to W16); constructed (the run before the swish).
 
 ## Part 4c-4, the self-destruct warning
@@ -3085,6 +3091,7 @@ The frames of the passage around that call show none of the actors (world-doors'
 | Output | Type | Read by |
 | --- | --- | --- |
 | the turns' results | in turn order, one per actor that took a turn: its slot ordinal, and what its turn did that a later turn or the engine acts on: the shake it started, the number it drew, the stage and Ridley beaten it set, whether its touch became the frame's hit, the actors it placed and the colour sets it showed. A door's phase, step and wait after its turn are in the list (22.1), in part 1's form, not in its result | the engine, which carries each turn out in this order; a cut part-way through the turns finds those before it carried out |
+| effect offers | ordered `sound::EffectOffer` values from this population turn | Sound |
 | the shake under way | none, or the last shake an actor started this frame, with its strength, length, layers and motion, and the slot ordinal of the actor that started it | the room's quake (R3), which then takes its own update |
 | the frame's hit | none, or the shared hit (§14.4) with its worth and the slot ordinal of the actor it came from | samus-health and samus-movement, the same frame |
 | the boxes that block her | `types::Hitbox` list: the boxes the actors answered as the frame began, before any turn (`SolidAsTheFrameBegan`) | samus-movement, as `types::World`'s solid enemies |
@@ -3105,7 +3112,7 @@ frame the actors don't run.
 - A frame the actors run → offer turns to the eligible occupants in ascending slot order
   ([`SlotsTakeTurns`](actor-slots.md#slotstaketurns)).
   The turns' results come in that order [S-his-shake-first, S-two-doors, S-doors-in-turn,
-  S-burst-recorded, S-no-burst]
+  S-burst-recorded, S-no-burst, S-two-doors-open]
 - A frame the actors don't run → no actor takes a turn. Nothing of any actor changes, and none
   starts a shake, draws a number, touches her or shows a colour [S-no-turn]
 - A mounted vent offered a turn reports [`MountedVentParticipation`](#mountedventparticipation).
@@ -3313,6 +3320,13 @@ way, the number the overlay drew, the stage and Ridley beaten. The engine carrie
 turns' results in turn order. A flyby turn's effects take effect after her moves. The walls
 placed in a turn first run on the next frame.
 Every order here is in the vectors' `after` tables.
+
+When the opening roar and the baby's cry are due on one turn, Ridley offers
+the roar from his opening show before the baby offers its cry at its picture
+[S-roar-and-cry]. When the swish and cry coincide, the tail's turn offers the
+swish before the baby offers its cry at its picture [S-swish-and-cry]. Each
+door that starts opening gives its own offer in slot order [S-two-doors-open].
+Sound applies [EffectJoins](audio-sender.md#effectjoins) in offer order.
 
 ### 22.5 The room loader's population
 

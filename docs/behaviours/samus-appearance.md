@@ -153,7 +153,7 @@ the two (§9.2). On a frame she doesn't move, her pose after is her pose.
 | wall jump readied | `bool`: samus-movement's near-wall test readied a wall jump (`WallJump`) | `WallJumpReady` |
 | her vertical speed | signed `P.S`, pixels a frame, downward positive: samus-movement's `vertical speed after her moves` (its §1.4), as her moves leave her, before what they met acts and before the pose change. An input of its own, apart from heading down: she can rise fast in a fall's pose, and the moonfall and a rise a ceiling stops are not heading down whatever the speed | `FastFall` |
 | heading down | `DrawVerticalHeading`: samus-movement's `heading down` (its §1.4), as her moves leave her, before what they met acts and before the pose change: she falls, a fall at 0 included, and not in the moonfall (samus-movement's `Moonfall`: the spin she enters as a turn ends, which drops with no rise); a rise a ceiling stops this frame is not heading down | `RisingHold` |
-| sounds waiting | 0 to 15: the sounds waiting in the queue the speed booster's sound joins, before it (the sound domain). The caller supplies it on every frame; it is no part of her State and has no starting value | `BoostingLap` |
+| sounds waiting | `sound::SoundsWaiting`, 0 to 15 cues. [RoomSoundWork](shot-audio-order.md#roomsoundwork) gives the waiting count at the booster cue's offer. A scoped reader can supply that same count. | `BoostingLap` |
 | cinematic active | `bool` (the cinematic owner) | `FootContact`, `SpinStarts` |
 | boss active | `bool` (the boss owner) | `FootContact` |
 | special colours active | `bool`: special colour time remains (appearance's colour owner, part 2); not §11.2's special colouring | `FootContact` |
@@ -250,8 +250,8 @@ this spec (stated simplifications, docs/behaviours/samus-appearance.gaps.md):
   133 frames in the carried time left after adding both slowdowns. The time left admits 0 to
   255 frames. The restart's, the fast fall's and the rising frames (§4) are 1 to 126
   [C-program-long-start].
-- Not 5 sounds waiting when she starts boosting (`BoostingLap`): with 5 the game's behaviour is
-  outside this spec (the domain gap notes).
+- Five sounds waiting when she starts boosting (`BoostingLap`) uses a retained first
+  hold and lap count. The [gap notes](samus-appearance.gaps.md) describe the stock difference.
 - The laps left are 1 to the stage's laps with the speed booster, 0 without it or before her
   first dash since initialization (§1.6), when no rule reads them; each stage lasts 1 lap or
   more.
@@ -602,12 +602,15 @@ Cells: kept, step 1
   `w`'s pace's, and the laps left are stage `w`'s [C-boost-quirk-0, C-boost-quirk-2,
   C-boost-quirk-4]
 - The same, 6 or more waiting → stage 3's [C-boost-quirk-6]
-- So 5 waiting is outside the inputs' domain, as §1.5 states (the domain gap notes).
+- With 5 waiting → use the retained stage 3 pace and lap count. Queue admission
+  still gives the cue its usual allowance [C-boost-quirk-5,
+  C-boost-five in Sound's vectors].
+  The stock difference is in the [gap notes](samus-appearance.gaps.md).
 - So with no sound waiting, as on record, the first boosting lap starts on stage 0's first hold
   with stage 0's 1 lap; its other steps show the boosting pace, since her stage is 4
   (`RunPace`), and its lap end starts the next at the boosting pace [C-boosting-first-lap].
 - checked: oracle (5 on record, each with 0 waiting); constructed (C-boost-quirk-0,
-  C-boost-quirk-2, C-boost-quirk-4, C-boost-quirk-6, C-boosting-first-lap).
+  C-boost-quirk-2, C-boost-quirk-4, C-boost-quirk-5, C-boost-quirk-6, C-boosting-first-lap).
 
 ---
 

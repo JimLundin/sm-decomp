@@ -1,0 +1,53 @@
+# One finished or unfinished Discovery cut. Authored table references cue names.
+# The clip, positions and starting encounters are invented. Use a nonempty
+# fragment cohort and place it on the scatter marker. Each starting encounter
+# has an active room turn with the encounter drawn before the room.
+# The optional rules table replaces the authored bindings before the scene turns.
+# Queue observations come after Sound admits the produced offer, without service.
+
+[scene]
+hatch = [["Quiver", 4], ["Open", 2]]
+scatter_at = 2
+release_at = 4
+hatch_sound = "DiscoveryHatch"
+cry_sound = "DiscoveryCry"
+
+[[vector]]
+id = "C-hatch-default"
+source = "constructed"
+entries = ["DiscoverySoundChoices"]
+before = { hatch_age = 1, baby = "Inside" }
+finished = true
+after = { hatch_age = 2, shown = "Quiver", baby = "Inside", fragments_placed = true, offered = ["DiscoveryHatch"] }
+queues = { Ambient = ["DiscoveryHatch"] }
+
+[[vector]]
+id = "C-hatch-changed"
+source = "constructed"
+entries = ["DiscoverySoundChoices"]
+before = { hatch_age = 1, baby = "Inside" }
+finished = true
+after = { hatch_age = 2, shown = "Quiver", baby = "Inside", fragments_placed = true, offered = ["DiscoveryCry"] }
+queues = { Contact = ["DiscoveryCry"] }
+[vector.rules]
+hatch_sound = "DiscoveryCry"
+
+[[vector]]
+id = "C-hatch-waits"
+source = "constructed"
+entries = ["DiscoverySoundChoices"]
+before = { hatch_age = 1, baby = "Inside" }
+finished = false
+after = { hatch_age = 1, baby = "Inside", fragments_placed = false, offered = [] }
+queues = {}
+
+[[vector]]
+id = "C-cry-changed"
+source = "constructed"
+entries = ["DiscoverySoundChoices"]
+before = { hatch_age = 2, baby = "Rising", baby_y = 145, samus_y = 149, speed = -2 }
+finished = true
+after = { hatch_age = 3, shown = "Quiver", baby = "Rising", fragments_placed = false, offered = ["DiscoveryHatch"] }
+queues = { Ambient = ["DiscoveryHatch"] }
+[vector.rules]
+cry_sound = "DiscoveryHatch"

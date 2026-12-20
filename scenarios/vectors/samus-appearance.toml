@@ -1027,6 +1027,15 @@ before = { step = 0, left = 1, stage = 4, laps = 1 }
 inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = true, items = ["SpeedBooster"] }
 after = { step = 1, left = 7, stage = 4, laps = 1 }
 
+# Five waiting cues use the retained first hold and laps of stage 3.
+[[vector]]
+id = "C-boost-quirk-5"
+source = "constructed"
+entries = ["BoostingLap"]
+before = { step = 4, left = 1, stage = 3, laps = 1 }
+inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = true, items = ["SpeedBooster"], sounds_waiting = 5 }
+after = { step = 0, left = 7, stage = 4, laps = 1, sounds = ["Boosting"] }
+
 # with 6 waiting: stage 3's pace, 7, and its 1 lap
 [[vector]]
 id = "C-boost-quirk-6"

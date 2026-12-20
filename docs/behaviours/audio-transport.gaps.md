@@ -5,7 +5,7 @@ waits for the inputs below.
 
 | Model input | Engine owner or missing prerequisite |
 | --- | --- |
-| Cue offers, allowance and suppression | The indexed sender owns FIFO admission. Live callers deliver soft touchdown, the ordinary power beam, Ceres opening, and the first normal passage's silence pair. Each burst in the escape shaft offers its explosion cue to the Ambient queue. Footstep reaches the sender only in the scoped sender-offer cases, which offer their cues directly; production drops the appearance model's Footstep opportunity. Spin start/end, weapon impact, other actor cues and remaining timed caller joins still need producers. |
+| Cue offers, allowance and suppression | [Sound](audio-sender.md#effectjoins) resolves each cue and occasion against the imported bank. [Room work](shot-audio-order.md#roomsoundwork) orders movement, footstep, spin, warning, HUD and actor offers, including held drawings and doorway permission changes. A producer report alone cannot establish delivery or playback. See [remaining joins](audio-sender.gaps.md). |
 | Whether a frame runs a sender service | Borrowed per frame, like a lag cut, until T1 owns the CPU's frame timing. Sender downtime and queue reset are not modeled. |
 | Audio cadence per frame (effect turns before and after the service, music turns) | Borrowed per frame until T1 models the audio processor's clock. A record supplies it only when its APU port log carries the SPC's writes; the lean cache rows carry only the CPU side. |
 | Typed resident music and effects | A3 must import checked Forever roots, phrases and saved event positions, resolved dense non-noise timbres, sample-neutral instruments and fixed echo delay. No production importer supplies these assets. |
@@ -13,8 +13,8 @@ waits for the inputs below.
 | Controlled repeat expiry | The expiry arm is compared only through cut 64, before the external repeat-count intervention: its post-intervention seed carries no CPU sender State, which the frame form needs. FinitePhrases' return arm (a repeat count's expiry) has no indexed witness until that seed is re-cut from the capture's CPU memory; its repeat arm is compared by the control case at cuts 57 and 149. Production has no such externally owned edit. |
 
 The model emits, per frame, each line's reply and its sender, staged, handled and song State.
-During the escape shaft, the room carries the Ambient queue, CPU sender and outgoing line
-through each service. The indexed case supplies the replies the CPU reads. U1 still needs
+The room carries the three queues, sender progress and request lines across restoration.
+The escape shaft exercises its Ambient service with supplied replies. U1 still needs
 to encode the port writes and carry the replies through playback. A later mixer consumes
 the music and effects.
 
@@ -50,5 +50,4 @@ exercise dormant history when later playback consumes it.
 
 Native cases supply observed CPU offers and service order. A partially completed effect turn
 finishes in the next frame, so replies already published at the cut can differ. The played
-shaft supplies its burst offer and carries the Ambient sender. Its service opportunity and
-reply are replay inputs. Resident SPC state, effect playback and waveform remain unproved.
+shaft supplies its burst offer. The Ambient service opportunity and reply are replay inputs. Resident SPC state, effect playback and waveform remain unproved.
