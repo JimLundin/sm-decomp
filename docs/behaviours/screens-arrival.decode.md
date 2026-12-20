@@ -101,7 +101,7 @@ start, last pause and status bar report respectively.
   for N1, with C-begins-goal pinning that a non-black goal is carried). The report carries her
   place, her prior centre and her facing: the integrator hands them to samus-movement's
   `NewlyCreated` (#1060), which makes her movement State, and the arrival crate takes no dependency
-  on it. Her look is samus-appearance's initialization (`AppearanceState::INITIAL`, its §1.6). Her
+  on it. Her look is samus-appearance's initialization (`Appearance::initialized`, its §1.6). Her
   figure stays game's (`fresh` wraps the pose `NewlyCreated` makes in `Sprite::Plain`, gap G1)
   until samus-appearance takes it (#1064, or its next round).
 - **Her facing** (#1091). The original's initialisation (`$91:E00D`) writes pose 0 (facing

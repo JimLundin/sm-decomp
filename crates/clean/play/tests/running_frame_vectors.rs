@@ -4,9 +4,9 @@ use core::num::Wrapping;
 use enum_map::EnumMap;
 use play::{EarlyMiniMap, Player, PlayerTurn, RunningFrame};
 use player::appearance::{
-    AppearanceContent, AppearanceRules, Charge, Clip, Control, Figure, Hold, Instruction, Liquid,
-    Pace, Paces, PulseColours, PulseObservations, Reading, Sound, SoundOffer, SoundQueue,
-    SoundsWaiting, Step,
+    AppearanceContent, AppearanceProgram, AppearanceRules, Charge, Clip, ClipMarks, Control,
+    Figure, Hold, Liquid, Pace, Paces, PulseColours, PulseObservations, Reading, Sound, SoundOffer,
+    SoundQueue, SoundsWaiting, Step,
 };
 use player::movement::{FloorResponse, FloorResponseKind, GetawaySlowdown, MovementRules, Phase};
 use player::pose::{Action, Aim, Body, Gun, LandedFrom, Legs, Pose, Sprite};
@@ -251,17 +251,14 @@ impl Clips {
     }
 
     fn striding() -> Self {
-        Self::of(Some(Clip {
-            instructions: Vec::from([
-                Instruction::Show(hold(1)),
-                Instruction::Show(hold(1)),
-                Instruction::Control(Control::Again(Step::FIRST)),
+        Self::of(Some(Clip::new(
+            types::program::Program(vec![
+                AppearanceProgram::show(hold(1), None),
+                AppearanceProgram::show(hold(1), None),
+                types::program::Step::Family(Control::Again(Step::FIRST)),
             ]),
-            kick: None,
-            fast_fall: None,
-            rising: None,
-            contacts: std::collections::BTreeSet::new(),
-        }))
+            ClipMarks::default(),
+        )))
     }
 
     fn missing() -> Self {

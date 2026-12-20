@@ -5,7 +5,7 @@
 decisions = 5
 
 ["crates/game/src/production/animation.rs"]
-decisions = 7
+decisions = 3
 
 ["crates/game/src/production/audio.rs"]
 decisions = 0
@@ -143,7 +143,7 @@ decisions = 2
 decisions = 10
 
 ["crates/game/src/production/played/ridley_picture.rs"]
-decisions = 22
+decisions = 21
 
 ["crates/game/src/production/played/ridley_ribs.rs"]
 decisions = 3
@@ -161,7 +161,7 @@ decisions = 15
 decisions = 5
 
 ["crates/game/src/production/played/samus_picture.rs"]
-decisions = 5
+decisions = 4
 
 ["crates/game/src/production/played/save_snapshot.rs"]
 decisions = 0
@@ -222,15 +222,6 @@ decisions = 22
 
 ["crates/game/src/production/world.rs"]
 decisions = 3
-
-["crates/game/src/samus_appearance_bridge.rs"]
-decisions = 0
-
-["crates/game/src/samus_appearance_bridge/body.rs"]
-decisions = 3
-
-["crates/game/src/samus_appearance_bridge/elevator.rs"]
-decisions = 1
 
 ["crates/game/src/weapons_projectiles_bridge.rs"]
 decisions = 25

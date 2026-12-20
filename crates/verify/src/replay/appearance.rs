@@ -1,14 +1,14 @@
 use super::{compare::Observation, data_failure, result::Outcome};
 use data::pose::PoseId;
-use game::production::{AppearanceContent, FigureClip};
+use game::production::AppearanceContent;
 use import::rom::Rom;
 use import::samus::clips::{Clips, Imported};
 use import::samus::rom_tables::records::animation::AnimationFrame;
 use import::samus::rom_tables::records::{MovementType, Poses};
 use player::appearance::{
-    Activity, Animation, AppearanceFrame, AppearanceState, BoostStage, CannonDelay, Charge,
-    ChargeGlowPosition, ColourSequences, Dash, FramePart, Frames, GrappleActivity, HurtCount,
-    Inputs, Laps, LapsLeft, Liquid, MoveEvent, PaletteOpportunity, Playhead, PulseObservations,
+    Activity, Animation, Appearance, AppearanceFrame, BoostStage, CannonDelay, Charge,
+    ChargeGlowPosition, ClipProgress, ColourSequences, Dash, FramePart, Frames, GrappleActivity,
+    HurtCount, Inputs, Laps, LapsLeft, Liquid, MoveEvent, PaletteOpportunity, PulseObservations,
     Reading, VisorDelay, VisorStep,
 };
 use player::pose::Action;
@@ -29,32 +29,12 @@ impl Content {
 
     pub(crate) fn from_rom(rom: &Rom) -> Result<Self, Outcome> {
         let (assets, places) = super::cartridge::with_places(rom)?;
-        let palettes = &assets.rooms.samus;
-        let poses = places.samus_poses.clone();
-        let clips = places.samus_clips;
         Ok(Self {
-            appearance: production_content(palettes, &clips)?,
-            clips,
-            poses,
+            appearance: AppearanceContent::from_cartridge(&assets),
+            clips: places.samus_clips,
+            poses: places.samus_poses,
         })
     }
-}
-
-pub(crate) fn production_content(
-    palettes: &data::assets::samus::palettes::SamusPalettes,
-    clips: &Clips,
-) -> Result<AppearanceContent, Outcome> {
-    let pulse = game::production::pulse_colours(palettes);
-    let figures = clips
-        .poses()
-        .iter()
-        .map(|entry| FigureClip {
-            figure: entry.figure,
-            clip: entry.clip.clone(),
-        })
-        .collect();
-    AppearanceContent::new(figures, clips.paces().clone(), pulse)
-        .map_err(|_| data_failure(None, "animation content relation"))
 }
 
 fn word(wram: &[u8], at: usize) -> Result<u16, Outcome> {
@@ -82,14 +62,16 @@ fn figure<'a>(wram: &[u8], content: &'a Content) -> Result<&'a Imported, Outcome
         .clips
         .of(PoseId(id))
         .ok_or_else(|| data_failure(None, "appearance figure content"))?;
-    if imported.clip.kick.is_some()
-        || imported.clip.fast_fall.is_some()
-        || imported.clip.rising.is_some()
-        || imported.clip.instructions.iter().any(|instruction| {
+    let clip = content
+        .appearance
+        .get(imported.figure)
+        .ok_or_else(|| data_failure(None, "standing clip content"))?;
+    if clip.marks != player::appearance::ClipMarks::default()
+        || clip.program().0.iter().any(|row| {
             !matches!(
-                instruction,
-                player::appearance::Instruction::Show(_)
-                    | player::appearance::Instruction::Control(
+                row,
+                types::program::Step::Show { .. }
+                    | types::program::Step::Family(
                         player::appearance::Control::Breathe
                             | player::appearance::Control::Again(_)
                     )
@@ -136,10 +118,7 @@ fn animation(wram: &[u8], imported: &Imported) -> Result<Animation, Outcome> {
         .copied()
         .ok_or_else(|| data_failure(None, "observed boost"))?;
     Ok(Animation {
-        playhead: Playhead {
-            step,
-            time_left: Frames(timer),
-        },
+        progress: ClipProgress::new(step, Frames(timer)),
         stage,
         laps_left: booster_laps(laps),
     })
@@ -208,9 +187,9 @@ fn remembered(wram: &[u8]) -> Result<(CannonDelay, ColourSequences), Outcome> {
     ))
 }
 
-fn whole(wram: &[u8], content: &Content, imported: &Imported) -> Result<AppearanceState, Outcome> {
+fn whole(wram: &[u8], content: &Content, imported: &Imported) -> Result<Appearance, Outcome> {
     let (cannon, colours) = remembered(wram)?;
-    Ok(AppearanceState {
+    Ok(Appearance {
         animation: animation(wram, imported)?,
         kept_action: kept_action(wram, content, imported.figure.pose.action)?,
         cannon,
@@ -245,7 +224,7 @@ pub(crate) fn hurt_observation(count: HurtCount) -> Observation {
     Observation::quantity("appearance.hurt-count", i64::from(count.frames()))
 }
 
-pub fn seed(wram: &[u8], content: &Content) -> Result<AppearanceState, Outcome> {
+pub fn seed(wram: &[u8], content: &Content) -> Result<Appearance, Outcome> {
     whole(wram, content, figure(wram, content)?)
 }
 
@@ -281,7 +260,7 @@ fn drawn<'a>(wram: &[u8], content: &'a Content) -> Result<&'a Imported, Outcome>
 pub(crate) fn owner(
     wram: &[u8],
     content: &Content,
-) -> Result<(AppearanceState, player::appearance::Figure), Outcome> {
+) -> Result<(Appearance, player::appearance::Figure), Outcome> {
     let imported = drawn(wram, content)?;
     Ok((whole(wram, content, imported)?, imported.figure))
 }
@@ -388,7 +367,7 @@ pub fn expected(wram: &[u8], content: &Content) -> Result<Vec<Observation>, Outc
     Ok(initial(animation(wram, figure(wram, content)?)?, content))
 }
 
-pub fn actual(state: &AppearanceState, content: &Content) -> Vec<Observation> {
+pub fn actual(state: &Appearance, content: &Content) -> Vec<Observation> {
     initial(state.animation, content)
 }
 
@@ -405,8 +384,8 @@ pub fn initial(state: Animation, _content: &Content) -> Vec<Observation> {
         LapsLeft::WithBooster(laps) => laps.count(),
     };
     [
-        ("appearance.step", state.playhead.step.0),
-        ("appearance.time-left", state.playhead.time_left.0),
+        ("appearance.step", state.progress.step().0),
+        ("appearance.time-left", state.progress.time_left().0),
         ("appearance.boost-stage", boost),
         ("appearance.laps-left", laps),
     ]

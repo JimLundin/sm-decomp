@@ -2,10 +2,7 @@ use crate::production::blackout::StandingFrame;
 use crate::production::played::Inputs;
 use crate::production::played::room_video::RoomVideo;
 use crate::production::played::{
-    Content, Fault, ShaftPictureSink, State,
-    ridley_picture::Spans,
-    samus_picture::{self, BodyDraws},
-    station::Enemies,
+    Content, Fault, ShaftPictureSink, State, ridley_picture::Spans, samus_picture, station::Enemies,
 };
 use crate::production::systems::shaft_picture::{
     ShaftDraw, ShaftSprite, countdown_draw, dust_draw,
@@ -18,6 +15,7 @@ use actors::shaft::picture::{
 };
 use effects::quake::ActorShake;
 use hud::CountdownPicture;
+use player::appearance::BodyDraw;
 use types::{Pair, Parts, Position};
 
 pub(in crate::production::played) struct PictureFrame<'a> {
@@ -25,8 +23,8 @@ pub(in crate::production::played) struct PictureFrame<'a> {
     pub(in crate::production::played) shake: effects::quake::Offset,
     pub(in crate::production::played) refresh: ActorShake,
     pub(in crate::production::played) timer: CountdownPicture,
-    pub(in crate::production::played) body: Option<BodyDraws>,
-    pub(in crate::production::played) held_body: Option<BodyDraws>,
+    pub(in crate::production::played) body: Option<Vec<BodyDraw>>,
+    pub(in crate::production::played) held_body: Option<Vec<BodyDraw>>,
     pub(in crate::production::played) samus_turn: Option<&'a mut player::PlayerReport>,
 }
 
@@ -53,7 +51,7 @@ impl State {
         (her, health, view): (&player::PlayerReport, player::health::PlayedFrame, Position),
         (enemies, timing): (&Enemies, super::super::passage::Timing),
         (inputs, content): (&Inputs, &Content),
-    ) -> Result<(Option<BodyDraws>, ShaftPictureOpportunity), Fault> {
+    ) -> Result<(Option<Vec<BodyDraw>>, ShaftPictureOpportunity), Fault> {
         let route = ShaftRoute::Play(timing.work_begun.began().into());
         let opportunity = self.shaft_picture_opportunity(route, enemies);
         let when = route.ordinary_draw(|| samus_picture::DrawFrame::new(view, inputs));
@@ -83,14 +81,11 @@ impl State {
                 (enemies, content),
                 (opportunity, frame),
             )?;
-            Spans {
-                samus: None,
-                door: None,
-            }
+            Spans::default()
         } else {
             self.write_ordinary_sprites(
                 room_video,
-                (frame.body.as_ref(), frame.view),
+                (frame.body.as_deref(), frame.view),
                 (enemies, content, sinks),
             )?
         };
@@ -111,8 +106,10 @@ impl State {
         let ShaftPictureOpportunity::Prepare(_) = opportunity else {
             return Ok(());
         };
-        let (body, held_body) =
-            self.passage_shaft_body(samus, samus_picture::DrawFrame::new(view, inputs), content)?;
+        let (body, held_body) = self
+            .passage_shaft_body(samus, samus_picture::DrawFrame::new(view, inputs), content)?
+            .map(|bodies| (bodies.ordinary, Some(bodies.held)))
+            .unwrap_or_default();
         let frame = PictureFrame {
             view,
             shake: effects::quake::drawn_offset(enemies.quake, effects::quake::Time::Running),
@@ -197,7 +194,7 @@ impl State {
         &self,
         preparation: ShaftPreparation,
         view: Position,
-        (body, held): (Option<BodyDraws>, Option<BodyDraws>),
+        (body, held): (Option<Vec<BodyDraw>>, Option<Vec<BodyDraw>>),
     ) -> Vec<ShaftDraw> {
         let standing = preparation.visit(ShaftPictureOrder::Body(BodyChoice::Standing), || {
             StandingFrame::from_locked(&self.samus, view, self.passage.room.entry.view.transform())

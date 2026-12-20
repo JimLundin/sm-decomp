@@ -166,16 +166,22 @@ fn animation() -> (
             AppearanceContent::new(
                 vec![FigureClip {
                     figure,
-                    clip: animation::Clip {
-                        instructions: vec![
-                            animation::Instruction::Show(animation::Hold::new(4).unwrap()),
-                            animation::Instruction::Show(animation::Hold::new(6).unwrap()),
-                        ],
-                        kick: None,
-                        fast_fall: None,
-                        rising: None,
-                        contacts: std::collections::BTreeSet::new(),
-                    },
+                    clip: animation::Clip::new(
+                        types::program::Program(vec![
+                            animation::AppearanceProgram::show(
+                                animation::Hold::new(4).unwrap(),
+                                None,
+                            ),
+                            animation::AppearanceProgram::show(
+                                animation::Hold::new(6).unwrap(),
+                                None,
+                            ),
+                            types::program::Step::Family(animation::Control::Again(
+                                animation::Step::FIRST,
+                            )),
+                        ]),
+                        animation::ClipMarks::default(),
+                    ),
                 }],
                 animation::Paces {
                     plain: animation::Pace(Vec::new()),
@@ -190,17 +196,14 @@ fn animation() -> (
         ..Content::default()
     };
     let rules = ProductionRules::default();
-    let state = animation::AppearanceState {
+    let state = animation::Appearance {
         animation: animation::Animation {
-            playhead: animation::Playhead {
-                step: animation::Step::FIRST,
-                time_left: animation::Frames(3),
-            },
+            progress: animation::ClipProgress::new(animation::Step::FIRST, animation::Frames(3)),
             stage: player::appearance::BoostStage::Stage0,
             laps_left: animation::LapsLeft::WithoutBooster,
         },
         kept_action: player::pose::Action::Spinning,
-        ..animation::AppearanceState::initialized(types::WholeEnergy::new(99).unwrap())
+        ..animation::Appearance::initialized(types::WholeEnergy::new(99).unwrap())
     };
     let production = Production::admit(
         (
@@ -251,7 +254,7 @@ fn animation_carries_hold_through_restore_and_missing_clip_refuses_without_advan
     let saved = production.save().unwrap();
     let held = production.world().appearance.unwrap();
     assert_eq!(
-        held.animation.playhead.time_left,
+        held.animation.progress.time_left(),
         player::appearance::Frames(2)
     );
     let mut absent = frame.clone();
@@ -271,11 +274,11 @@ fn animation_carries_hold_through_restore_and_missing_clip_refuses_without_advan
     assert_eq!(restored.state(), production.state());
     let held = restored.world().appearance.unwrap();
     assert_eq!(
-        held.animation.playhead.step,
+        held.animation.progress.step(),
         player::appearance::Step::SECOND
     );
     assert_eq!(
-        held.animation.playhead.time_left,
+        held.animation.progress.time_left(),
         player::appearance::Frames(6)
     );
     assert_eq!(held.kept_action, player::pose::Action::Spinning);
@@ -343,7 +346,7 @@ fn selected_systems_commit_together_after_the_later_input_arrives() {
         camera::VerticalFraction(0x8000)
     );
     assert_eq!(
-        world.appearance.unwrap().animation.playhead.time_left,
+        world.appearance.unwrap().animation.progress.time_left(),
         player::appearance::Frames(2)
     );
 }

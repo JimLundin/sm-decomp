@@ -39,9 +39,7 @@ impl LockedLook {
         let pose = key_of(id).ok_or_else(bad)?;
         let frame = AnimationFrame(word(r, 0xa96)?);
         let step = clips
-            .poses()
-            .iter()
-            .find(|clip| clip.id == id)
+            .of(id)
             .and_then(|clip| clip.step_of(frame))
             .ok_or_else(bad)?;
         if word(r, 0x18a8)? != 0

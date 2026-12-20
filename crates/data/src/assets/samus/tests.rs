@@ -25,7 +25,6 @@ fn assets(clips: Vec<PoseArt>) -> SamusAssets {
         sheet: SpriteSheet::default(),
         clips,
         unkeyed: Vec::new(),
-        upload_sources: Vec::new(),
         chest: Chest {
             left: 0,
             up: 0,

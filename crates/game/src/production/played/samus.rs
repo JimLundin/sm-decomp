@@ -2,6 +2,7 @@ use super::station::Contact;
 use super::{Content, Fault, Rules};
 use crate::production::played::Inputs;
 use crate::production::world;
+use crate::state::video::SamusTileUploads;
 use core::num::Wrapping;
 use player::movement::{JumpButton, Outcome};
 use player::pose::Pose;
@@ -189,13 +190,19 @@ pub fn step_getaway(
 pub(super) fn tiles(
     her: &PlayerReport,
     content: &super::Content,
-) -> Result<Option<crate::state::video::SamusTileUploads>, Fault> {
-    content
-        .samus_body_art
-        .as_ref()
-        .filter(|_| her.outcome.is_some())
-        .map(|art| art.uploads(her.figure, her.appearance.animation.playhead.step))
-        .transpose()
+) -> Result<Option<SamusTileUploads>, Fault> {
+    let (Some(_), Some(_)) = (&content.samus_sheet, &her.outcome) else {
+        return Ok(None);
+    };
+    let look = her.body_look();
+    let tiles = look
+        .frame(content)
+        .and_then(|frame| frame.tiles)
+        .ok_or(Fault::SamusTiles(look.figure))?;
+    Ok(Some(SamusTileUploads {
+        top: Some(tiles.top),
+        bottom: tiles.bottom,
+    }))
 }
 
 #[cfg(test)]

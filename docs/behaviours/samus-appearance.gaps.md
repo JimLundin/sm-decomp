@@ -6,31 +6,33 @@ The integrator files them; the observer, or the neighbouring domain's observer, 
 
 ## The engine wiring
 
-The engine runs the model (`game::samus_appearance_bridge`) in place of its old animation, which is
-gone. Her clips and the run's paces are one importer's: `data` decodes the delay lists, through
-the frames the marks reach (`data::pose::animation::reached`), and the paces
-(`data::pose::animation::RunPaces`); the bridge turns them into the model's clips, each with its
-step map, and the harness reads the same clips from the engine's content. The engine's
-`Samus::animation` retains the complete clean State as a plain value. The RAM translation (D6,
-`verify::decode`)
-reads `0A96` through the step map of her pose's clip, `0A94` as is and `0B3E` as the stage and
-the laps; a frame on no step, a pose outside the domain, a time left past 255 or a stage past 4
-is a decode error. Each frame:
+The [importer](../../crates/import/src/samus/clips.rs) builds one checked program
+per figure. Each position carries its picture and tile material, including a control
+that can stay selected. The runtime content holds the programs, paces and sheet.
+Only the verifier uses the map from recorded frame numbers to compact steps. It
+refuses an unknown pose or step, a time above 255 or a boost stage above 4.
 
-- before samus-movement's step, the end her clip reaches and whether her spin has turned far are
-  read from the State the frame starts with (`Ahead::of`);
-- samus-movement's step carries its whole `Outcome` (`samus_movement_bridge::step::Stepped`); on a hand-over
-  the pose change takes samus-movement's pose in the sprite her equipment selects,
-  as the handed-over
-  pose (`samus_movement_bridge::step::next`, `pose::Asked`);
-- after the pose change, the update reads samus-movement's outputs (dashing after her moves, dash
-  began and lost, handed over, heading down, vertical speed after her moves, the standing
-  animation's restart, the readied wall jump; `samus_appearance_bridge::Moved`, which the harness reads
-  too), her animation energy and her items.
+`player::State` carries `Appearance` through play. `Ahead::of` reports the coming
+end and spin turn before Movement. After the move, the appearance update sees the
+movement outcome, the chosen figure, the energy after the hit and the active items.
+The [picture code](../../crates/game/src/production/played/samus_picture.rs) uses
+the same `BodyLook` as [tile selection](../../crates/game/src/production/played/samus.rs). The two consumers can run at different
+times, and a flicker can suppress drawing while tiles are still delivered.
 
-Her ordinary body is the model's (§16, §17): `samus_appearance_bridge::body` gives it each
-figure's step pictures from the imported clips, and each of its draws reaches the sprite budget
-with its own placing.
+### Saved progress and the zero-time rest
+
+The shared cursor changes the saved format and the mounted frames change content
+identity. Start from a fresh seed. Existing checkpoints have no migration reader.
+A held position can outlive the clip it came from. All 142 recorded kinds of kept
+figure pairs have corresponding positions. The constructed shorter clip keeps its
+progress and reports missing art when the consumer asks for an absent position.
+
+With a forced zero on a show immediately before a rest, the original countdown
+leaves 65,535. The appearance model retains zero under `C-contact-zero` and the
+declared range of 0 to 255. No installed ordinary recording reaches that setup.
+See [the bounded control](samus-appearance.decode.md#carried-progress).
+
+### Neighbouring inputs
 
 Inputs the engine reads as observed, each with its timing unproved (#1000):
 

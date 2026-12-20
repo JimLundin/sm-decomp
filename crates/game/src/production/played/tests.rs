@@ -121,7 +121,7 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
             last_draw_jump: player::movement::JumpButton::Up,
             travelled: player::movement::TravelledDistances::default(),
             movement: fixtures::samus(),
-            appearance: player::appearance::AppearanceState::initialized(
+            appearance: player::appearance::Appearance::initialized(
                 types::WholeEnergy::new(99).unwrap(),
             ),
             figure: figure(),
@@ -338,7 +338,7 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
         loader: loader(&rooms),
         owner_sets: crate::content::loader::owner_sets().unwrap(),
         ceres_colours: crate::content::loader::ceres_colours(&rooms.actors),
-        samus_body_art: None,
+        samus_sheet: None,
         ridley_picture: None,
         cartridge_format: crate::exact::save_files::Format::test_format(),
         clock_figures: clock_figures(),
@@ -369,15 +369,18 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
                         pose,
                         sprite: player::pose::Sprite::Plain,
                     },
-                    clip: player::appearance::Clip {
-                        instructions: vec![player::appearance::Instruction::Show(
-                            player::appearance::Hold::new(4).unwrap(),
-                        )],
-                        kick: None,
-                        fast_fall: None,
-                        rising: None,
-                        contacts: std::collections::BTreeSet::new(),
-                    },
+                    clip: player::appearance::Clip::new(
+                        types::program::Program(vec![
+                            player::appearance::AppearanceProgram::show(
+                                player::appearance::Hold::new(4).unwrap(),
+                                None,
+                            ),
+                            types::program::Step::Family(player::appearance::Control::Again(
+                                player::appearance::Step::FIRST,
+                            )),
+                        ]),
+                        player::appearance::ClipMarks::default(),
+                    ),
                 })
                 .collect(),
             player::appearance::Paces {

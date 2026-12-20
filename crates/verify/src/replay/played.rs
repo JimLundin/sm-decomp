@@ -376,7 +376,6 @@ fn room_content(
         assets,
         played::RoomIntake {
             movement: content.movement.movement.clone(),
-            appearance: content.appearance.appearance.clone(),
             colour_groups: colours::groups(),
             hud: hud.pictures,
             map: hud.map_in(area)?.clone(),

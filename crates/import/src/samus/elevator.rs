@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use super::body::body_piece;
-use data::assets::samus::body::StandingArt;
+use data::assets::samus::body::Standing;
 use data::assets::samus::{Frame, SamusAssets, SpriteId, TilesId, map};
 use data::dma::RomWords;
 use player::appearance::{
@@ -13,10 +13,7 @@ use super::Tables;
 use super::rom_tables::records::animation::DelayItem;
 use crate::reader::{Refused, Why};
 
-pub(super) fn from_tables(
-    tables: &Tables,
-    body: &SamusAssets,
-) -> Result<StandingArt<ElevatorArt<RomWords>>, Refused> {
+pub(super) fn from_tables(tables: &Tables, body: &SamusAssets) -> Result<Standing, Refused> {
     let bad = || Refused::new("Samus locked standing art", Why::Layout);
     let mut uploads = BTreeMap::new();
     let mut standing = |side| {
@@ -47,7 +44,7 @@ pub(super) fn from_tables(
             steps,
         })
     };
-    Ok(StandingArt {
+    Ok(Standing {
         pictures: ElevatorArt {
             left: standing(Side::Left)?,
             right: standing(Side::Right)?,
@@ -76,7 +73,7 @@ fn half_art(
 ) -> Option<BodyHalf<RomWords>> {
     let map = body.sheet.sprite(sprite)?;
     let upload = body.sheet.upload(tiles)?;
-    let &source = body.upload_sources.get(usize::from(tiles.0))?;
+    let source = upload.source;
     let mut strip = |from: data::dma::BusAddress, bytes: &[u8]| {
         let count = u16::try_from(bytes.len()).ok()?;
         if count == 0 || count > 256 || !count.is_multiple_of(2) {

@@ -295,13 +295,10 @@ impl RoomVideo {
 
     pub(super) fn append_ordinary_body(
         &mut self,
-        body: &super::samus_picture::BodyDraws,
+        body: &[player::appearance::BodyDraw],
     ) -> Result<core::ops::Range<usize>, Fault> {
         let start = usize::from(self.video.batch.sprites.0);
-        self.video
-            .batch
-            .append_body(&body.0)
-            .map_err(Fault::Sprites)?;
+        self.video.batch.append_body(body).map_err(Fault::Sprites)?;
         Ok(start..usize::from(self.video.batch.sprites.0))
     }
 
@@ -314,7 +311,7 @@ impl RoomVideo {
 
     pub(super) fn publish_room(
         &mut self,
-        standing: Option<&crate::samus_appearance_bridge::elevator::Art>,
+        standing: Option<&data::assets::samus::body::Standing>,
         display: super::RoomDisplay,
     ) -> Result<Vec<VramTransfer>, Fault> {
         display.receive((), || self.publish_picture(standing))?;
@@ -327,11 +324,9 @@ impl RoomVideo {
 
     fn publish_picture(
         &mut self,
-        standing: Option<&crate::samus_appearance_bridge::elevator::Art>,
+        standing: Option<&data::assets::samus::body::Standing>,
     ) -> Result<(), Fault> {
-        if let Some(art) = standing.filter(|art| {
-            crate::samus_appearance_bridge::elevator::accepts(art, self.video.batch.standing_strips)
-        }) {
+        if let Some(art) = standing.filter(|art| self.video.batch.standing_strips.matches(art)) {
             self.video.publish_standing_strips(art);
         }
         if let Some(platform) = self.pending_platform.take() {

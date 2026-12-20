@@ -66,6 +66,20 @@ after = '''let (first, _) = player::appearance::update(*state, frame, content, r
 case = "appearance/standing-clip"
 
 [[fault]]
+name = "appearance-holds-new-shows-an-extra-frame"
+rule = "samus-appearance/ClipPlays"
+responsibility = "appearance"
+file = "crates/game/src/production/animation.rs"
+before = '''    *state = after;'''
+after = '''    let moved = state.animation.progress.step() != after.animation.progress.step();
+    *state = after;
+    if moved {
+        let shown = after.animation.progress;
+        state.animation.progress = player::appearance::ClipProgress::new(shown.step(), player::appearance::Frames(shown.time_left().0.saturating_add(1)));
+    }'''
+case = "appearance/standing-clip"
+
+[[fault]]
 name = "progress-reports-omitted"
 rule = "run-progress/EventsHappen"
 responsibility = "progress"
@@ -131,7 +145,7 @@ file = "crates/game/src/production/played/samus.rs"
 before = '''        let player = play::Player {
             state: &self.samus,'''
 after = '''        let mut reseeded = self.samus.clone();
-        reseeded.appearance.animation.playhead = player::appearance::Playhead { step: player::appearance::Step::FIRST, time_left: player::appearance::Frames::NONE };
+        reseeded.appearance.animation.progress = player::appearance::ClipProgress::INITIAL;
         let player = play::Player {
             state: &reseeded,'''
 case = "chain-any-0003-DFD7/0-15"
@@ -165,7 +179,7 @@ rule = "samus-appearance/ClipPlays"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
 before = '''self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
-after = '''if her.appearance.animation.playhead.step < self.samus.appearance.animation.playhead.step { her.appearance.animation.playhead.step = self.samus.appearance.animation.playhead.step; }
+after = '''if her.appearance.animation.progress.step() < self.samus.appearance.animation.progress.step() { her.appearance.animation.progress = player::appearance::ClipProgress::new(self.samus.appearance.animation.progress.step(), her.appearance.animation.progress.time_left()); }
         self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
 case = "chain-any-0003-DFD7/0-15"
 

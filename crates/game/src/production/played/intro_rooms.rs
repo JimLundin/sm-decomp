@@ -539,7 +539,7 @@ impl Scoped {
         &mut self,
         (movement, appearance, figure): (
             &mut player::movement::Samus,
-            &mut player::appearance::AppearanceState,
+            &mut player::appearance::Appearance,
             &mut Figure,
         ),
         input: Opportunity,

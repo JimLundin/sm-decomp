@@ -1,6 +1,5 @@
 use crate::production::played::{Content, arrival, shaft, warning};
 use crate::production::{AppearanceContent, MovementContent, ridley};
-use crate::samus_appearance_bridge::body::BodyArt;
 use hud::{HerMap, HudPictures};
 use rooms::doors::ColourGroup;
 use types::options::Language;
@@ -9,7 +8,6 @@ pub mod loader;
 
 pub struct RoomIntake {
     pub movement: MovementContent,
-    pub appearance: AppearanceContent,
     pub colour_groups: [ColourGroup; render::PALETTE_SLOTS],
     pub hud: HudPictures,
     pub map: HerMap,
@@ -64,8 +62,8 @@ impl Content {
                     .map_err(|_| ImportFault::ShaftBurstEncoding)?,
             ),
             movement: intake.movement,
-            appearance: intake.appearance,
-            samus_body_art: Some(BodyArt::new(assets.samus_body.clone())),
+            appearance: AppearanceContent::from_cartridge(assets),
+            samus_sheet: Some(assets.samus_body.sheet.clone()),
             ridley_picture: Some(looks.ridley.clone()),
             colour_groups: intake.colour_groups,
             loader: loader::loader_content(

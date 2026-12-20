@@ -1,29 +1,23 @@
-use crate::production::played::room_video::RoomVideo;
 use actors::population::stage::Stage;
 use actors::shaft::picture::{BodyChoice, ShaftPictureOpportunity, ShaftPictureOrder};
 use player::appearance::{
-    BodyDraw, OrdinaryBodyDraw, PassageDrawing, RotatingView, ShaftView, TimedSpecialColour,
+    BodyContent, BodyDraw, BodyLook, Figure, MountedFrame, OrdinaryBodyDraw, PassageBodies,
+    PassageDrawing, RotatingView, ShaftView, TimedSpecialColour,
 };
 use player::health::PlayedFrame;
 use types::{Pair, Parity, Position};
-
-use crate::samus_appearance_bridge::body::{HerBody, sprite_draw};
-use crate::state::video::NmiBatch;
 
 use super::{Content, Fault, State};
 use crate::production::played::Inputs;
 use player::PlayerReport;
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct BodyDraws(pub(super) Vec<BodyDraw>);
+impl BodyContent for Content {
+    fn mounted_frame(&self, look: &BodyLook) -> Option<&MountedFrame> {
+        self.appearance.frame(*look)
+    }
 
-impl BodyDraws {
-    pub(crate) fn write(&self, batch: &mut NmiBatch) -> Result<(), Fault> {
-        for group in &self.0 {
-            let (placing, draw) = sprite_draw(group);
-            batch.draw_sprites(placing, &draw).map_err(Fault::Sprites)?;
-        }
-        Ok(())
+    fn half_height(&self, figure: &Figure) -> Option<u16> {
+        self.movement.radius(figure.pose).map(|radius| radius.y.0)
     }
 }
 
@@ -74,7 +68,7 @@ impl State {
         &self,
         frame: OrdinaryBodyFrame<'_>,
         content: &Content,
-    ) -> Result<Option<BodyDraws>, Fault> {
+    ) -> Result<Option<Vec<BodyDraw>>, Fault> {
         let fight = self.station.stage == Stage::Calm && self.station.actors.ridley().is_some();
         let shaft = shaft_draws_ordinary_body(frame.shaft_picture);
         if !fight && !shaft {
@@ -87,7 +81,7 @@ impl State {
                 parity,
                 timed_special_colour,
             }),
-        ) = (content.samus_body_art.as_ref(), frame.draw)
+        ) = (content.samus_sheet.as_ref(), frame.draw)
         else {
             return Ok(None);
         };
@@ -98,14 +92,14 @@ impl State {
             finished_frame_parity: parity,
         };
         if !chance.body_drawn() {
-            return Ok(Some(BodyDraws::default()));
+            return Ok(Some(Vec::new()));
         }
         let draws = frame
             .her
             .body_drawing(camera, self.rotating_view())
-            .picture(&body_content(content))
+            .picture(content)
             .map_err(|missing| Fault::SamusBody(missing.0.figure))?;
-        Ok(Some(BodyDraws(draws)))
+        Ok(Some(draws))
     }
 
     pub(super) fn passage_shaft_body(
@@ -117,9 +111,9 @@ impl State {
             timed_special_colour,
         }: DrawFrame,
         content: &Content,
-    ) -> Result<(Option<BodyDraws>, Option<BodyDraws>), Fault> {
-        if content.samus_body_art.is_none() {
-            return Ok((None, None));
+    ) -> Result<Option<PassageBodies>, Fault> {
+        if content.samus_sheet.is_none() {
+            return Ok(None);
         }
         let mut her = self.samus.held();
         her.samus = samus;
@@ -132,25 +126,10 @@ impl State {
                 finished_frame_parity: parity,
             },
         };
-        let bodies = drawing
-            .bodies(&body_content(content))
-            .map_err(|missing| Fault::SamusBody(missing.0.figure))?;
-        Ok((bodies.ordinary.map(BodyDraws), Some(BodyDraws(bodies.held))))
-    }
-
-    pub(super) fn write_ordinary_fight_body(
-        room_video: &mut RoomVideo,
-        body: &BodyDraws,
-    ) -> Result<core::ops::Range<usize>, Fault> {
-        room_video.begin_ordinary_sprites();
-        room_video.append_ordinary_body(body)
-    }
-}
-
-pub(super) const fn body_content(content: &Content) -> HerBody<'_> {
-    HerBody {
-        art: content.samus_body_art.as_ref(),
-        movement: &content.movement,
+        drawing
+            .bodies(content)
+            .map(Some)
+            .map_err(|missing| Fault::SamusBody(missing.0.figure))
     }
 }
 

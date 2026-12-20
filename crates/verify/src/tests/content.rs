@@ -23,9 +23,10 @@ fn the_pinned_cartridge_supplies_the_required_content() {
 #[test]
 #[ignore = "requires the player's ROM"]
 fn every_selectable_pose_has_a_unique_valid_clip() {
-    use player::appearance::{Control, Instruction};
+    use player::appearance::Control;
+    use types::program::Step;
     let rom = player_rom();
-    let (_, places) = import::content(&rom).unwrap();
+    let (assets, places) = import::content(&rom).unwrap();
     let clips = places.samus_clips;
     let poses = clips.poses();
     assert_eq!(poses.len(), data::assets::samus::map::MAP.len());
@@ -36,16 +37,23 @@ fn every_selectable_pose_has_a_unique_valid_clip() {
                 .skip(at.saturating_add(1))
                 .all(|other| other.figure != imported.figure)
         );
-        let shown = |step| matches!(imported.clip.at(step), Some(Instruction::Show(_)));
-        for instruction in &imported.clip.instructions {
-            assert!(match *instruction {
-                Instruction::Control(Control::Again(to)) => shown(to),
-                Instruction::Control(Control::Branch(branch)) =>
+        let clip = assets.samus_body.clips.get(imported.figure).unwrap();
+        let shown = |step| clip.hold(step).is_some();
+        for row in &clip.program().0 {
+            assert!(match *row {
+                Step::Family(Control::Again(to)) => shown(to),
+                Step::Family(Control::Branch(branch)) =>
                     shown(branch.spin) && shown(branch.space_jump) && shown(branch.screw_attack),
-                Instruction::Show(_)
-                | Instruction::Control(
+                Step::Show { shows: Some(_), .. }
+                | Step::Family(
                     Control::Rest | Control::Breathe | Control::End | Control::EndUnlessJump,
                 ) => true,
+                Step::Show { shows: None, .. }
+                | Step::Goto(_)
+                | Step::Repeat { .. }
+                | Step::Signal(_)
+                | Step::Spawn(_)
+                | Step::End => false,
             });
         }
     }

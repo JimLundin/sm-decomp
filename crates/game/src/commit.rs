@@ -1,5 +1,5 @@
 use crate::exact::vram_map::{SAMUS_BOTTOM, SAMUS_TOP};
-use crate::samus_appearance_bridge::elevator::Art as StandingArt;
+use data::assets::samus::body::Standing as StandingArt;
 use data::assets::samus::{SpriteSheet, TileUpload};
 use data::dma::{Graphics, GraphicsRef};
 use data::dma::{OAM_BUFFER, PALETTE_BUFFER};
@@ -141,28 +141,19 @@ impl Video {
         strips
     }
 
-    pub fn transfer_samus_tiles(&mut self, sheet: &SpriteSheet, sources: &[BusAddress]) {
+    pub fn transfer_samus_tiles(&mut self, sheet: &SpriteSheet) {
         let queued = self.batch.samus_tiles;
-        let uploads = [(queued.top, SAMUS_TOP), (queued.bottom, SAMUS_BOTTOM)];
-        for (upload, source, destinations) in
-            uploads
-                .into_iter()
-                .filter_map(|(definition, destinations)| {
-                    let id = definition?;
-                    let (upload, &source) = sheet.upload(id).zip(sources.get(usize::from(id.0)))?;
-                    Some((upload, source, destinations))
-                })
-        {
-            self.transfer_samus_half(upload, source, destinations);
+        let halves = [(queued.top, SAMUS_TOP), (queued.bottom, SAMUS_BOTTOM)];
+        let uploads = halves
+            .into_iter()
+            .filter_map(|(id, to)| Some((sheet.upload(id?)?, to)));
+        for (upload, destinations) in uploads {
+            self.transfer_samus_half(upload, destinations);
         }
     }
 
-    fn transfer_samus_half(
-        &mut self,
-        upload: &TileUpload,
-        source: BusAddress,
-        [first, second]: [VramWord; 2],
-    ) {
+    fn transfer_samus_half(&mut self, upload: &TileUpload, [first, second]: [VramWord; 2]) {
+        let source = upload.source;
         let (dma, memory, _) = self.dma_parts();
         let Some(channel) = dma.get_mut(VRAM_CHANNEL) else {
             return;

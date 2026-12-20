@@ -5,7 +5,7 @@ pub struct State {
     pub movement: Option<player::movement::Samus>,
     pub figure: Option<player::appearance::Figure>,
     pub mode: Option<ModeState>,
-    pub appearance: Option<player::appearance::AppearanceState>,
+    pub appearance: Option<player::appearance::Appearance>,
     pub camera: Option<camera::Camera>,
     pub progress: Option<session::progress::Progress>,
     pub projectiles: Option<Box<projectiles::State>>,

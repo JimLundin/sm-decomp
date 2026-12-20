@@ -4,7 +4,7 @@ use super::hud as played_hud;
 use super::passage::Timing;
 use super::{
     Content, Fault, Frame, Outputs, PictureSinks, RoomVideo, Rules, passage, quake, ridley, samus,
-    samus_picture, station, warning,
+    station, warning,
 };
 use ::hud::{FinishedFrames, FrameCount, FrameOutputs, HudState, OutOfPlayInputs};
 use actors::shaft::pad::PadAndCover;
@@ -162,7 +162,10 @@ impl play::OrdinaryRoom for OrdinaryReceivers<'_, '_> {
     type Candidate = OrdinaryCandidate;
     type Camera = camera::Camera;
     type CameraSubject = camera::Samus;
-    type Body = (Option<samus_picture::BodyDraws>, ShaftPictureOpportunity);
+    type Body = (
+        Option<Vec<player::appearance::BodyDraw>>,
+        ShaftPictureOpportunity,
+    );
     type Quake = effects::quake::State;
     type DrawShake = Offset;
     type QuakeEffects = Effects;

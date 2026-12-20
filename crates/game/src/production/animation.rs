@@ -1,21 +1,18 @@
 use data::assets::samus::palettes::SamusPalettes;
 use enum_map::enum_map;
 use player::appearance::{
-    AppearanceFrame, AppearanceRules, AppearanceState, Clip, Figure, FrameOutputs, MissingClip,
-    Paces, PulseColours,
+    Appearance, AppearanceFrame, AppearanceRules, Clip, Figure, FrameOutputs, MissingClip, Paces,
+    PulseColours,
 };
 use types::suit::Suit;
 
-#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
-pub struct FigureClip {
-    pub figure: Figure,
-    pub clip: Clip,
-}
+use data::assets::samus::body::Clips;
+pub use data::assets::samus::body::FigureClip;
+use std::sync::Arc;
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct AppearanceContent {
-    figures: Vec<FigureClip>,
-    paces: Paces,
+    clips: Arc<Clips>,
     pulse: PulseColours,
 }
 
@@ -26,33 +23,37 @@ pub enum ClipFault {
 }
 
 impl AppearanceContent {
+    #[must_use]
+    pub fn from_cartridge(assets: &data::assets::Content) -> Self {
+        Self {
+            clips: Arc::clone(&assets.samus_body.clips),
+            pulse: pulse_colours(&assets.rooms.samus),
+        }
+    }
+
     pub fn new(
         figures: Vec<FigureClip>,
         paces: Paces,
         pulse: PulseColours,
     ) -> Result<Self, ClipFault> {
-        let conflict = figures.iter().enumerate().find(|(index, entry)| {
-            figures
-                .iter()
-                .take(*index)
-                .any(|prior| prior.figure == entry.figure && prior.clip != entry.clip)
-        });
-        if let Some((_, entry)) = conflict {
-            return Err(ClipFault::Conflicting(entry.figure));
-        }
+        let clips = Clips::new(figures, paces).map_err(ClipFault::Conflicting)?;
         Ok(Self {
-            figures,
-            paces,
+            clips: clips.into(),
             pulse,
         })
     }
 
     #[must_use]
+    pub fn frame(
+        &self,
+        look: player::appearance::BodyLook,
+    ) -> Option<&player::appearance::MountedFrame> {
+        self.clips.frame(look)
+    }
+
+    #[must_use]
     pub fn get(&self, figure: Figure) -> Option<&Clip> {
-        self.figures
-            .iter()
-            .find(|entry| entry.figure == figure)
-            .map(|entry| &entry.clip)
+        self.clips.get(figure)
     }
 }
 
@@ -62,7 +63,7 @@ impl player::appearance::AppearanceContent for AppearanceContent {
     }
 
     fn paces(&self) -> &Paces {
-        &self.paces
+        &self.clips.paces
     }
 
     fn pulse_colours(&self) -> &PulseColours {
@@ -85,7 +86,7 @@ pub fn pulse_colours(palettes: &SamusPalettes) -> PulseColours {
 }
 
 pub(super) fn play(
-    state: &mut AppearanceState,
+    state: &mut Appearance,
     content: &AppearanceContent,
     rules: &AppearanceRules,
     frame: &AppearanceFrame,

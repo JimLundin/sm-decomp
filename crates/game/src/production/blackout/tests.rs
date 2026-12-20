@@ -252,7 +252,7 @@ fn an_unpublished_departure_cannot_be_admitted_as_finished() {
     );
 }
 
-fn standing_art() -> crate::samus_appearance_bridge::elevator::Art {
+fn standing_art() -> data::assets::samus::body::Standing {
     use data::dma::GraphicsRef;
     use player::appearance::{
         ArtDisplacement, BodyHalf, BodyPiece, ElevatorArt, ObjectSize, ObjectStyle,
@@ -260,8 +260,8 @@ fn standing_art() -> crate::samus_appearance_bridge::elevator::Art {
     };
     use types::Pair;
 
-    use crate::samus_appearance_bridge::elevator::Art;
     use crate::state::video::RomWords;
+    use data::assets::samus::body::Standing;
 
     let source = |offset| RomWords {
         from: GraphicsRef { bank: 0xa0, offset },
@@ -296,7 +296,7 @@ fn standing_art() -> crate::samus_appearance_bridge::elevator::Art {
         )]
         .into(),
     };
-    Art {
+    Standing {
         pictures: ElevatorArt {
             left: standing.clone(),
             right: standing,

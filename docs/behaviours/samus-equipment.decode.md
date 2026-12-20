@@ -133,7 +133,7 @@ It serializes the item set alone so a restored choice always follows its items.
   the hurt pulse still take separate suit observations.
 - [Pose art](../../crates/data/src/assets/samus/map.rs),
   [clips](../../crates/import/src/samus/clips.rs)
-  and [drawing](../../crates/game/src/samus_appearance_bridge/body.rs) use the selected figure.
+  and [drawing](../../crates/game/src/production/played/samus_picture.rs) use the selected figure.
 - [Room loading](../../crates/clean/rooms/src/loader/turn.rs) and
   [arrival](../../crates/game/src/production/played/arrival.rs) use the same
   [suit selector](../../crates/clean/types/src/suit.rs) to choose a

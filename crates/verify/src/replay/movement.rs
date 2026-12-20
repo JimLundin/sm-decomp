@@ -44,7 +44,7 @@ impl Content {
         let rom = super::cartridge::open(path)?;
         let (assets, places) = super::cartridge::with_places(&rom)?;
         let poses = &places.samus_poses;
-        let clips = places.samus_clips.clone();
+        let clips = places.samus_clips;
         let entries = map::MAP
             .iter()
             .map(|entry| {
@@ -66,7 +66,7 @@ impl Content {
             .collect::<Result<Vec<_>, Outcome>>()?;
         let movement = MovementContent::new(entries)
             .map_err(|_| data_failure(None, "movement content relation"))?;
-        let appearance = super::appearance::production_content(&assets.rooms.samus, &clips)?;
+        let appearance = game::production::AppearanceContent::from_cartridge(&assets);
         Ok(Self {
             movement,
             clips,
@@ -381,16 +381,16 @@ pub(crate) fn input_at(
         .get(usize::from(stage))
         .copied()
         .ok_or_else(|| data_failure(None, "appearance observed boost stage"))?;
-    let appearance = player::appearance::AppearanceState {
+    let appearance = player::appearance::Appearance {
         animation: player::appearance::Animation {
-            playhead: player::appearance::Playhead {
+            progress: player::appearance::ClipProgress::new(
                 step,
-                time_left: player::appearance::Frames(timer),
-            },
+                player::appearance::Frames(timer),
+            ),
             stage,
             laps_left: observed_laps(laps),
         },
-        ..player::appearance::AppearanceState::initialized(super::appearance::energy(wram)?)
+        ..player::appearance::Appearance::initialized(super::appearance::energy(wram)?)
     };
     let ahead = player::appearance::Ahead::of(&appearance, imported.figure, &content.appearance)
         .map_err(|_| unsupported("actual movement pose animation content"))?;
