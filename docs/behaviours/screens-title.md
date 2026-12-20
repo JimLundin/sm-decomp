@@ -16,9 +16,7 @@ on a press there, the title screen slowly dimming to black. Vectors:
 **Scope.** The title sequence, one frame end at a time, from the first frame that finishes
 after the game settles (the [power-on spec](screens-boot.md) leaves that frame here) until the
 frame that hands over to file select: its stage, the screen's brightness and whether it shows,
-the title screen's countdown to the demos, and the tunes it asks the audio side for. This
-introduces the title's owner. There is no old production owner to replace: the engine refuses
-power-on today.
+the title screen's countdown to the demos, and the tunes it asks the audio side for. The production front end hands on to this title owner.
 
 **Reads.**
 - From the platform, at each frame end: how many frames of work finished since the last frame
@@ -32,13 +30,12 @@ power-on today.
 tunes asked for in each frame, and which of the three ways out the title took: the opening
 playing on, the demos, or file select.
 
-**Leaves to others.** The count of finished frames and the shared random number's draws, which
-the game's frame owner carries across the power-on, the title and the menus (one count and one
-draw per finished frame of work; the seed as the game settles is borrowed until shared-random
-states the power-on's seeding). The pictures: the opening's and the title screen's backgrounds
+**Leaves to others.** Boot owns its count through release. The opening frame owner takes
+that count and the sequence from the [power-on reset](shared-random.md#poweronrandomreset).
+It counts the title and later opening work as it finishes and admits the ordinary draws. The pictures include the opening's and the title screen's backgrounds
 and sprites (the logo, the copyright line, the opening's text), the rotating and zooming picture
 of the creature in its tube, the colour gradient down the title screen, the tube's light and the
-flickering displays (all imported content and their owners' rules), and which layers show. The
+flickering displays (all imported content and their owners' rules), plus which layers show. The
 tunes themselves, their queue, their loading and every reply of the audio side. The save memory
 and the files on it. The opening's scenes when nothing is pressed, the demos, and file select,
 each a later piece.

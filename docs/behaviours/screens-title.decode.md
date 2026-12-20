@@ -85,24 +85,21 @@ disabled and cleared, the non-gameplay RAM `$198D..1C1F` cleared, then game stat
 0 forced blank and delay and counter 0, else the delay back to the counter). The demo timer is
 left at 899.
 
-### The frame owner's count and draw (not this spec's)
+### The frame owner's count and draw
 
-Source: Bank 80 `$80:9583` (the NMI counts requested frames at `$05B6`); `$80:8111` (the
-random number, shared-random's `AdvanceRandom`), called once per main loop pass at `$82:894F`,
-in every game state. The settle seeds `$05E5` with 61h (Bank 80 `$80:8482..856E`). No title rule
-reads the count or the number, so both belong to the shared frame owner (production's
-played/frame.rs, which already counts and draws once per begun frame for the played loop), and
-it carries them across the power-on, the title and the menus (the root's ruling). The power-on
-spec's own `FramesCounted` moves there at that spec's next touch; file select and the options
-follow the same rule. The harness below still compares both, as the frame owner's fields.
+[Bank 80](https://patrickjohnston.org/bank/80#9583) at `$80:9583` counts requested frames
+at `$05B6`. [Bank 82](https://patrickjohnston.org/bank/82#894F) at `$82:894F` admits
+one shared random draw per main pass. Boot keeps `FramesCounted` through release. The
+opening frame owner receives the carried count once on release, initializes the sequence
+with [PowerOnRandomReset](shared-random.decode.md#power-on-reset-and-title-continuation),
+and counts and draws for the title and menus. The frame owner supplies both values for verification.
 
 ### Shared with the power-on spec
 
 `SkipDims` is the power-on spec's `LogoDims` arithmetic (`$8B:90B8`, the same routine) and
 `TitleBrightens` its `LogoBrightens` (`$8B:9100`), each with the fast step 2 in place of the
 logo's 1; only the stage each ends in differs. `TitleLeaves` is a different fade (`$8B:90D5`, one
-level per pace). The power-on implementation's one `Fade` serves both; the integrator may share
-it.
+level per pace). Boot and Title share the [light rule](screen-light.md#lightfades).
 
 ## RAM mapping
 
@@ -122,25 +119,28 @@ it.
 
 Row `any-power-on`, continuing the power-on run (no new seed): the power-on owner hands over at
 cut 271, the first finished frame after its `Settling`, as `Begun` with its screen; the frame
-owner carries the count (0 there) and the seed 61h. The run plays cuts 271 to 392; cut 393 is
-file select's (game state 4) and stops the run as Unsupported until file select is owned.
+owner receives the count (0 there) and the sequence supplied by `PowerOnRandomReset`.
+Title owns work through the exit cut at 392. File select (game state 4) takes its first
+work at cut 393 in the same runner.
 
 Compared, per cut:
 - `screen` from `inidisp`, every cut;
-- `finished frames` (`$05B6`, the frame owner's), every cut. It is not an independent check:
-  the borrowed frames finished in each interval are read from its step, so the played count is
-  their sum. The screen and the random draws check the frames finished; at 308 the screen (11,
-  not 13) and the two random draws;
-- `random number` (`$05E5`, the frame owner's), at finished cuts only. At a lag cut the frame in
-  progress may or may not have drawn yet: it has at 272 to 307 (the draw comes before the
-  set-up), and has not at 316 to 353 (the music upload comes before the draw). Where the draw
-  falls in a frame is the platform's timing (T1, MODEL decision 35), so lag cuts mask it;
+- `finished frames` (`$05B6`, the frame owner's), every cut. The cut kind and separately
+  declared extra requested return at 308 supply work timing. The full word checks their
+  cumulative count and the screen supplies a separate check of the two work results at 308;
+- `random number` (`$05E5`, the frame owner's), at finished cuts only. The native
+  advance on unfinished 272 is visible through 307 (4063), during which the opening frame
+  owner still carries the result at 271 (758). At 308 the native interval contains one
+  advance, while the opening frame owner commits two from the two finished work opportunities.
+  Both reach 20588. One more draw at 309 reaches 37677. Unfinished cuts mask the number.
+  The wait at 316–353 precedes its native draw because music service is busy. T1 owns native
+  timing within unfinished work (MODEL decision 35);
 - `countdown` (`$1F53`), at the cuts 361 to 391, where the stage after the frame is
   `TitleScreen` or `Leaving`;
-- `tunes asked for`, at finished cuts: the music queue's entries that differ from those at the
-  last finished cut, against the tunes asked for since it. Expected and played are sorted, so
-  the order of two tunes asked for in one interval is not compared. The queue's head, its timers
-  and their removal (at 354, 363 and 371) are the audio side's (U1), not compared.
+- [Opening music](audio-music-request.decode.md#harness-contract) compares the ordered
+  requests and the queue after each cut, including service, wait and return from
+  the title load. The earlier isolated reference below compared sorted changes to
+  the queue over each finished interval.
 
 Planted fault for the case (the integrator's): the fast step at 3. The run must fail on `screen`
 at 308 (the model has `Lit(9)`, the record 0Bh). The reference model shows the same cut for a
@@ -162,9 +162,10 @@ Not compared, and why (the root's ruling: the picture is not compared, as for th
 - The fade delay outside `Leaving`, the skip index, the cinematic function: structure.
 
 Borrowed (named in the runner's `BORROWED`), under MODEL decision 35 (the root's rulings):
-- how many frames of work finished in each interval: the existing lag input, read from the cut
-  kind, and from the game's finished count where the record shows two finished by one cut (308);
-- the random number as the game settles (61h), until shared-random states the power-on's seeding.
+- how many frames of work finished in each interval: read from the cut kind and the indexed
+  extra requested end at 308. The total-interrupt count qualifies that timing;
+- the previous finished cut's button latch is reused for both work opportunities at 308. The
+  second work ignores skip presses once the fade has begun.
 
 ## Reference
 
