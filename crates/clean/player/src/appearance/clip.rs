@@ -179,8 +179,6 @@ pub struct Clip {
 }
 
 impl Clip {
-    /// Takes an imported program and its marks. A show can carry its frame here,
-    /// and a caller importing art by position can mount it with `mount_frame`.
     #[must_use]
     pub const fn new(program: Program<AppearanceProgram>, marks: ClipMarks) -> Self {
         Self {
@@ -209,7 +207,6 @@ impl Clip {
         }
     }
 
-    /// Mounts a frame on an existing appearance row during import.
     pub fn mount_frame(&mut self, step: Step, frame: MountedFrame) -> Result<(), Step> {
         match self.program.0.get_mut(step.index()) {
             Some(program::Step::Show { shows, .. }) => *shows = Some(frame),
@@ -234,7 +231,6 @@ impl Clip {
         }
     }
 
-    /// Replaces the picture and tile material of an existing mounted frame together.
     pub fn replace_frame(&mut self, step: Step, frame: MountedFrame) -> Option<MountedFrame> {
         let mounted = match self.program.0.get_mut(step.index())? {
             program::Step::Show { shows, .. } => shows.as_mut(),

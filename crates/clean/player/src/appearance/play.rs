@@ -35,8 +35,6 @@ impl ClipPlay<'_> {
         let progress = match (left, ran.handed.first()) {
             (Some(left), Some(Event::Show { .. })) => turn.slowed_show(left),
             (Some(left), _) => left,
-            // A due position with no successor retains its exact time, whether
-            // at the clip's last row or carried past the end of a shorter clip.
             (None, _) => animation.progress,
         };
         (turn.animation.with_progress(progress), turn.sound)

@@ -5,11 +5,6 @@ use types::program::{At, Cursor, Frames as ProgramFrames, StepIndex};
 
 use crate::appearance::clip::{ClipSlowdown, Frames, Hold, Step};
 
-/// The selected clip position and its exact time left.
-///
-/// The shared cursor requires a positive hold. `On(step)` stores a positive
-/// time as given, and `Before(step)` with hold one stores zero. Both select
-/// `step`, which remains available to drawing even with zero left.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "Cursor", into = "Cursor")]
 pub struct ClipProgress(Cursor);
@@ -71,8 +66,6 @@ impl ClipProgress {
         self.step().next()
     }
 
-    // A zero-time selection is already on its step. Run from its successor,
-    // just as for a selection with one frame left.
     pub(crate) const fn for_playback(self) -> Cursor {
         Cursor {
             at: At::On(position(self.0)),
