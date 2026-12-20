@@ -192,3 +192,47 @@ burst art. Its full-row comparison matches all 32 flash writes in the palette
 mirror and CGRAM. Its burst comparison matches the art family and image of
 every burst over 256 finished cuts from first appearance through hide. A
 reference that always supplies no burst art matches 1 of those cuts.
+
+## Imported picture programs
+
+The picture rows use bank 8B and their art uses bank 8C. Read each positive
+show hold and drawing reference together. Read the terminating destination
+and resolve it to a show in the same program. The two breathing sources
+`CB05..CB18` and `CB1F..CB32` normalize to the same program. `CB19` is the
+page 2 cue boundary, so the two successors use fresh playback of that
+program. The cue and phase change remain owned by the encounter. Use
+`CDEB..CE0C` for the rings. `B8C5` marks the first moving show at `CDF9`.
+Give only that show and subsequent shows the moving identity. The back edge
+is `CDF9`. A ring at its first moving show has still taken no displacement on
+that beat. A direct row mutation to begin moving at that show should separate
+at 106 in position, before a publication difference at 107.
+
+`CDCB..CDEA` and `CDAB..CDCA` are independent looping programs; a zero
+drawing in their final show means blank. Both back edges lead to the first
+picture. The first-picture delays come from `BA09` (small) and `B9CA`
+(large). Placement owns the delay, and a burst remains in its draw place
+while waiting or blank. The initial delay is never part of a lap. Check Near
+at 425/426 and Low at 432/433. Both have the same repeating blank interval, but
+Low had to wait eight beats at its original birth. Use the existing camera,
+priority, palette and sprite-budget path for the drawing. Keep each imported
+drawing's art reference and parts tied to its corresponding timed row.
+
+The pinned comparison currently numbers a waiting burst as step 0, the
+visible burst shows as steps 1 through 6, and the repeating blank as step
+7. Keep that existing observation encoding across the state representation
+change. This also preserves the distinction between a delay with no art
+and an ordinary blank show. The decoder must validate the imported row
+without using current production output to determine native art or timing.
+On every held cut, keep the carried picture and state and emit no new actor
+turn. A held cut can still publish a picture that its earlier work phase
+prepared.
+
+The independent reference compares normalized state on all 651 cuts,
+including 646 ordered OAM and background publications and 32 palette
+writes. Its native controls separate extended brain hold at 1, movement on
+the first moving show at 106, a ring restart at the forming loop at 148,
+wrong burst family art at 392, shortened repeating blank at 410, repeated
+Low placement delay at 433 and no breathing restart at 519. The invented
+program traces exercise shorter holds, different drawings and a different
+first moving row. Their altered-content checkpoints are relative to the
+start of each trace.

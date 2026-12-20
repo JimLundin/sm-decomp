@@ -2335,3 +2335,68 @@ consecutive cuts after hall 225 through shaft 239. The 3,223 participation decis
 with the observed clock deltas. There are 1,077 runs. A never-runs result matches 2,146
 decisions. Carried clocks agree on 3,223 observations, versus 984 with the placement
 clocks held at zero.
+
+## The warning's text programs
+
+`WarningHeading` uses the 32-run Japanese delay armed at `A6:C0DD..C0E0` and
+counted from the next qualified room run at `C0F5..C100`. `C383` places the
+four line batches at expiry and the same run also reaches English typing.
+Refer to `C3B8` for the imported rows. The shipped English route does not
+use the delay. The Japanese route and short-text ending remain constructed
+acceptance until a Japanese production route qualifies.
+
+`WarningTyping` reads `C450..C49B`, with initial timer reset 0, timing entry
+at `C450`, three placement entries and a terminator. At each cell opportunity
+the current reset is sampled before reading leading timing or placement
+entries, so the shipped first cell has zero additional waiting runs and
+later cells have two. A shared show therefore holds for one or three runs
+respectively, including the run on which it starts. The first cell of a new
+line uses the new destination immediately. A blank consumes its position
+and hold without modifying the foreground or the audible-letter order.
+Validate that placed glyphs and the subtitle rows fit the foreground,
+point to prepared tiles and have their original palette and priority.
+`C354..C378` establishes the offer on each even-numbered printed letter,
+as effects channel 2 with queue allowance 3. Carry the timed program rows
+with the imported content; the sound acceptance and renderer retain their
+existing owners. There is no requirement for the old text engine's byte
+command representation in clean code.
+
+An English delimiter in the last subtitle run is seen after writing the
+subtitle and advances to EscapeReady immediately. A delimiter before that
+run still loads the current reset into the wait and increments phase from
+8 to 10, cancelling the subtitle. The Ceres reset is two, so the actor spends
+two quiet opportunities, re-encounters the delimiter on the third and starts
+the escape on the fourth opportunity after the first delimiter.
+
+The terminal rest is the reset sampled at the delimiter opportunity, separate
+from the last cell's hold. For an invented stream with a timing change before
+its last cell, that cell takes the previously sampled reset plus one, and the
+delimiter takes the new reset. A timing change encountered on the delimiter
+opportunity itself arrives after that sampling. The reload after EscapeReady
+is scratch. The stock importer may validate the single leading timing entry,
+the three positioned rows and the terminator. The invented stream tests
+the clean program's independently supplied terminal rest without widening
+the importer to other native formats.
+
+The indexed warning's normal observation projects the current English
+show to the count of cells consumed, the number of quiet runs remaining,
+and whether the next printed letter is audible. Before the first cell
+those observations are zero, zero and silent. On a show the quiet-run
+number is the positive shared hold minus one. Count the visible shows and
+blank shows as text cells, and exclude zero-time stroke offers from the
+count. A restore must be qualified against the same admitted programs and
+retain the picture separately from the active show so earlier cells remain.
+
+The text comparison uses the heading publication at cut 1284 as its sole
+seed, and carries the result across 328 and 327 subsequent cuts of
+`chain-any-0006-E0B5` and `samus-ceres-push`. Compare the exact changed
+foreground positions, tile and priority, the full footprint at each cut,
+the live cell cursor and hold, and the actual queued stroke delta. The
+first hold and stroke controls differ at 1413, the blank-write control
+at 1423, and a displaced second-line origin at 1477. The synthetic subtitle
+placement occurs on trace cut 33, after one held cut, and a one-run
+shortening publishes it on 32. It writes before the English glyph when
+they share a cut. The constructed early end supplies four ordinary runs of
+terminal rest independently of a one-run last show. Ordinary pauses preserve
+the rest. A separate constructed vector reaches zero rest on the delimiter and
+still waits for the next ordinary completion opportunity.
