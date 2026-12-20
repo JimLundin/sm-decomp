@@ -131,7 +131,7 @@ pub(crate) fn actual(
         if let Some(view) = output.plane() {
             plane.0 = Some(view);
         }
-        fields.extend(page_writes(output));
+        fields.extend(page_writes(production, &output.pages)?);
         if !matches!(scene.stage, ExplosionStage::Pending(_)) {
             fields.extend(drawn(state, plane, hold, content)?);
         }
@@ -171,31 +171,53 @@ fn ordered_requests(source: &[SceneEvent]) -> Result<Observation, Outcome> {
     Ok(words("requests", events))
 }
 
-fn page_writes(output: &Output) -> Vec<Observation> {
+fn page_writes(production: &Production, pages: &[Pages]) -> Result<Vec<Observation>, Outcome> {
     let mut fields = Vec::new();
-    for page in &output.pages {
-        match page {
-            Pages::Station {
-                map,
-                graphics,
-                sprites,
-            } => {
-                fields.extend([
-                    bytes("map", map.clone()),
-                    bytes("plane-tiles", graphics.clone()),
-                    bytes("sprite-tiles", sprites.clone()),
-                ]);
-            }
-            Pages::Ship(region, map) => fields.push(bytes(
-                match region {
-                    MapRegion::Upper => "ship-front",
-                    MapRegion::Lower => "empty-lower",
-                },
-                map.clone(),
-            )),
-        }
+    for page in pages {
+        let vram = &production
+            .video()
+            .ok_or_else(|| data_failure(None, "station published video"))?
+            .memory
+            .vram;
+        fields.extend(published_page(vram, page)?);
     }
-    fields
+    Ok(fields)
+}
+
+fn published_page(vram: &[u16], page: &Pages) -> Result<Vec<Observation>, Outcome> {
+    let read = |range| {
+        vram.get(range)
+            .ok_or_else(|| data_failure(None, "station published drawing page"))
+    };
+    Ok(match page {
+        Pages::Station { .. } => {
+            let affine = read(0..0x4000)?;
+            vec![
+                bytes(
+                    "map",
+                    affine.iter().map(|&word| word.to_le_bytes()[0]).collect(),
+                ),
+                bytes(
+                    "plane-tiles",
+                    affine.iter().map(|&word| word.to_le_bytes()[1]).collect(),
+                ),
+                words("sprite-tiles", read(0x6000..0x8000)?.iter().copied()),
+            ]
+        }
+        Pages::Ship(region, _) => {
+            let (field, span) = match region {
+                MapRegion::Upper => ("ship-front", 0..0x300),
+                MapRegion::Lower => ("empty-lower", 0x300..0x600),
+            };
+            vec![bytes(
+                field,
+                read(span)?
+                    .iter()
+                    .map(|&word| word.to_le_bytes()[0])
+                    .collect(),
+            )]
+        }
+    })
 }
 
 fn burst_sample(burst: &Burst, track: &BurstTrack) -> Result<Option<u16>, Outcome> {

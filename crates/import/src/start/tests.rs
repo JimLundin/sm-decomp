@@ -136,3 +136,14 @@ fn the_named_starts_are_the_landing_site_and_ceres_elevator_shaft() {
     assert_eq!(landing.view, (0x0400, 0));
     assert_eq!(landing.her, (0x0480, 0x0080));
 }
+
+#[test]
+fn beam_source_must_match_the_published_transfer() {
+    let mut image = vec![0; 0x10_0000];
+    let pointer = super::RomAddress::new(0x90, 0xc3b1);
+    crate::rom::write_test_words(&mut image, pointer, &[0xf200]);
+    assert!(super::beam_tiles(Lorom::new(&image)).is_ok());
+    crate::rom::write_test_words(&mut image, pointer, &[0x8100]);
+    let error = super::beam_tiles(Lorom::new(&image)).unwrap_err();
+    assert_eq!(error.why, super::Why::Layout);
+}

@@ -1,5 +1,6 @@
 use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, RomAddress};
+use data::assets::art::Cell;
 use data::assets::countdown::{Figures, IndirectHdmaStart};
 use data::spritemap::Spritemap;
 
@@ -16,10 +17,6 @@ pub fn import(rom: Lorom<'_>) -> Result<Figures, Refused> {
             .spritemap(RomAddress::new(0x80, pointer))?;
     }
     Ok(Figures { frame, digits })
-}
-
-pub fn platform_tiles(rom: Lorom<'_>, source: RomAddress) -> Result<[u8; 4], Refused> {
-    Reader::new(rom, "shaft platform tilemap").array(source)
 }
 
 pub fn indirect_hdma_start(
@@ -136,6 +133,6 @@ fn raster_program(
     Err(read.refused(Why::Layout))
 }
 
-pub fn shaft_effects(rom: Lorom<'_>) -> Result<Vec<u16>, Refused> {
-    Reader::new(rom, "escape shaft effects tilemap").words(RomAddress::new(0x8a, 0xb279), 0x420)
+pub fn shaft_effects(rom: Lorom<'_>) -> Result<Vec<Cell>, Refused> {
+    Reader::new(rom, "escape shaft effects tilemap").cells(RomAddress::new(0x8a, 0xb279), 0x420)
 }

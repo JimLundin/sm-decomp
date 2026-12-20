@@ -178,7 +178,7 @@ pub(super) fn run_schedule(
         saved: Vec::new(),
         limit: schedule.len(),
     };
-    if matches!(actual, ActualReader::StandingBody) {
+    if matches!(actual, ActualReader::StandingBody(_)) {
         checkpoints.saved.extend(checkpoints.origin.take());
     }
     let mut stop = None;
@@ -455,7 +455,7 @@ fn origin_checkpoint(
     let Start::CacheCut { frame } = &case.start else {
         return Ok(None);
     };
-    if matches!(actual, ActualReader::StandingBody)
+    if matches!(actual, ActualReader::StandingBody(_))
         || matches!(inputs, InputReader::MovementTouchdown(_))
         || case.inputs == InputProvider::ObservedFixedProgressEvents
         || (case.inputs == InputProvider::PrecedingCutMovementInputs

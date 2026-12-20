@@ -36,13 +36,10 @@ fn first_locked_turn_reads_the_carried_look() -> Result<(), Outcome> {
         ..Mode7::default()
     };
     let standing = StandingFrame::from_locked(&samus, camera.position(), view);
+    let (_, places) = crate::replay::cartridge::with_places(&image)?;
     assert_eq!(
         standing,
-        standing::LockedLook::read(
-            &prior,
-            &crate::replay::cartridge::with_places(&image)?.1.samus_clips
-        )?
-        .drawing(&prior)?
+        standing::LockedLook::read(&prior, &places.samus_clips)?.drawing(&prior)?
     );
     let cut = blackout::Cut {
         standing: Some(standing),
@@ -57,7 +54,7 @@ fn first_locked_turn_reads_the_carried_look() -> Result<(), Outcome> {
     compared(
         165,
         &standing::expected(&current, rom)?.fields,
-        &standing::actual(&production, &output)?,
+        &standing::actual(&production, &output, &places.samus_standing_sources)?,
     )?;
     compared(
         165,
@@ -71,13 +68,16 @@ fn first_owners(
     image: &Rom,
     position: types::Position,
 ) -> Result<(game::State, blackout::Content), Outcome> {
-    let assets = crate::replay::cartridge::from_rom(image)?;
+    let (assets, places) = crate::replay::cartridge::with_places(image)?;
     let format = game::exact::save_files::Format(assets.save.clone());
     let rom = image.lorom();
     let (mut state, video, cartridge, clock) =
         seed::read(prior, rom, &format, super::Entry::Ordinary)?;
     let hud = carried_hud(prior, &assets.screens, &mut state)?;
-    let standing = assets.standing_samus.clone();
+    let standing = game::content::StandingArt {
+        art: assets.standing_samus.clone(),
+        observed_source: places.samus_standing_sources,
+    };
     Ok((
         game::State {
             mode: Some(game::ModeState::Blackout(Box::new(state))),

@@ -110,7 +110,7 @@ pub struct Inputs {
 pub struct Content {
     pub cartridge_format: crate::exact::save_files::Format,
     pub clock_figures: data::assets::countdown::Figures,
-    pub standing: Option<data::assets::samus::body::Standing>,
+    pub standing: Option<crate::content::StandingArt>,
     #[serde(serialize_with = "serialize_track")]
     pub shaft_track: Option<shaft::Track>,
     pub graphics: Option<std::sync::Arc<data::assets::RoomGraphics>>,
@@ -123,7 +123,7 @@ pub struct Content {
     pub shaft_burst_art: Option<shaft::BurstArt>,
     pub movement: MovementContent,
     pub appearance: AppearanceContent,
-    pub samus_uploads: Option<std::sync::Arc<[data::assets::samus::TileUpload]>>,
+    pub samus_uploads: Option<crate::content::SamusUploads>,
     #[serde(with = "serde_big_array::BigArray")]
     pub colour_groups: [ColourGroup; PALETTE_SLOTS],
     #[serde(serialize_with = "serialize_rooms")]
@@ -136,6 +136,7 @@ pub struct Content {
     pub map: HerMap,
     pub start: scenes::arrival::Start,
     pub ridley: RidleyContent,
+    pub ridley_flyby_art: Option<data::assets::ridley_flyby::Art>,
     pub ridley_ribs_art: Option<data::assets::ridley_ribs::Art>,
     pub warning: Option<warning::Content>,
     pub ridley_picture: Option<actors::bosses::ridley::art::RidleyArt>,
@@ -263,6 +264,7 @@ pub enum Fault {
     SamusBody(Figure),
     WallJumpDustArt,
     SamusTiles(Figure),
+    SamusTileUpload(data::assets::samus::TilesId),
     Sprites(crate::production::sprite_budget::Refusal),
     FamiliesDrawAtSeed,
 }
@@ -347,7 +349,14 @@ impl State {
         sinks.display.receive((), || {
             warning_drawing::publish(&mut room_video.video, output.station.warning.as_ref())?;
             self.prepare_affine(room_video);
-            Ok(())
+            output
+                .station
+                .ridley
+                .as_ref()
+                .and_then(|run| run.getaway)
+                .map_or(Ok(()), |effects| {
+                    room_video.prepare_flyby(effects.view, content.ridley_flyby_art.as_ref())
+                })
         })?;
         if passing.timing.publishes() {
             sinks
@@ -355,6 +364,7 @@ impl State {
                 .receive((), || Self::publish_sprites(room_video, content))?;
             output.serviced_vram =
                 room_video.publish_room(content.standing.as_ref(), sinks.display)?;
+            sinks.display.receive((), || room_video.publish_flyby())?;
         }
         Ok(output)
     }
@@ -376,7 +386,10 @@ impl State {
         let Some(uploads) = &content.samus_uploads else {
             return Ok(());
         };
-        room_video.video.transfer_samus_tiles(uploads);
+        room_video
+            .video
+            .transfer_samus_tiles(uploads)
+            .map_err(Fault::SamusTileUpload)?;
         room_video.video.batch.samus_tiles = crate::state::video::SamusTileUploads::default();
         Ok(())
     }

@@ -171,6 +171,17 @@ pub(crate) fn physical(
     ]
 }
 
+pub(super) fn seed_tiles(vram: &mut [u16], seed: &FrameRecord) -> Result<(), Outcome> {
+    let bad = || data_failure(Some(seed.index), "Ridley flyby origin VRAM");
+    for (start, count) in TILES {
+        let range = start..start.saturating_add(count);
+        vram.get_mut(range.clone())
+            .ok_or_else(bad)?
+            .copy_from_slice(seed.vram.get(range).ok_or_else(bad)?);
+    }
+    Ok(())
+}
+
 pub(crate) fn tile_fields(vram: &[u16]) -> Result<Vec<Observation>, Outcome> {
     TILES
         .iter()

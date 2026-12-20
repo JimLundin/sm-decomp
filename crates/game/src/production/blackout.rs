@@ -5,6 +5,7 @@ mod hud;
 mod live_room;
 mod picture;
 use super::save_files;
+use crate::content::StandingArt;
 use crate::exact::encode::display;
 use crate::exact::save_files::Format;
 use crate::state::video::{Oam, StandingStrips, Video, VramTransfer};
@@ -12,7 +13,6 @@ use ::hud::{Countdown, CountdownInputs, CountdownPicture, FinishedFrames};
 use ::save_files::{PendingAction, RunSnapshot};
 pub use body::StandingFrame;
 use data::assets::countdown::Figures;
-use data::assets::samus::body::Standing as StandingArt;
 pub use hud::{HudContent, LockedHud};
 pub use live_room::{LiveRoom, ReadyForBlank, RoomCut, TransferFault};
 pub use picture::Platform;
@@ -464,7 +464,7 @@ impl Step<'_> {
             return Ok(None);
         };
         let frame = standing.ok_or(Fault::StandingPicture)?;
-        body::prepare(&mut self.video.batch, frame, art)?;
+        body::prepare(&mut self.video.batch, frame, &art.art)?;
         Ok(Some(frame))
     }
 
@@ -473,7 +473,6 @@ impl Step<'_> {
         cut: Cut,
         content: &Content,
     ) -> Result<(StandingStrips, Vec<VramTransfer>), Fault> {
-        let queued = self.video.batch.standing_strips;
         let unpublished = matches!(self.state.owners.scene.pass, WorkPass::Prepared(_));
         if !cut.publication.requested() {
             return Ok(Default::default());
@@ -485,16 +484,9 @@ impl Step<'_> {
         self.video
             .publish_blackout_display()
             .map_err(Fault::Sprites)?;
-        let serviced = if queued == StandingStrips::default() {
-            StandingStrips::default()
-        } else {
-            let art = content
-                .standing
-                .as_ref()
-                .filter(|art| queued.matches(art))
-                .ok_or(Fault::StandingPicture)?;
-            self.video.publish_standing_strips(art)
-        };
+        let serviced = self
+            .video
+            .publish_standing_strips(content.standing.as_ref())?;
         let regular = self.video.process_vram_writes(&content.graphics);
         if let Some(platform) = self.state.platform.take() {
             platform.publish(self.video)?;

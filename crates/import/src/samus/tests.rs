@@ -54,7 +54,7 @@ fn every_pose_of_hers_imports_with_its_frames() {
 
 #[test]
 #[ignore = "requires the player's ROM"]
-fn sheet_uploads_preserve_the_queued_ids_and_tile_bytes() {
+fn sheet_uploads_preserve_the_queued_ids_and_tile_pixels() {
     let cartridge = rom().expect("player ROM required");
     let tables = read_tables(cartridge.lorom()).unwrap();
     let body = from_tables(&tables).unwrap();
@@ -88,22 +88,39 @@ fn check_upload(tables: &Tables, body: &SamusAssets, id: TileDefinitionId, tiles
     );
     let definition = tables.tiles.definition(id).unwrap();
     let upload = body.sheet.upload(tiles).unwrap();
-    assert_eq!(upload.source, definition.source.into());
     let first = if definition.first == 0 {
         0x1_0000
     } else {
         usize::from(definition.first)
     };
-    let first_matches =
-        tables.graphics.bytes(definition.source, first) == Some(upload.first.as_slice());
-    assert!(first_matches, "first upload bytes differ for {id:?}");
-    if definition.second == 0 {
-        assert_eq!(upload.second.len(), 0);
-    } else {
-        let second = usize::from(definition.second);
-        let second_matches = tables.graphics.bytes(definition.second_source(), second)
-            == Some(upload.second.as_slice());
-        assert!(second_matches, "second upload bytes differ for {id:?}");
+    let check_strip = |source, len, strip: &TileStrip| {
+        let native = tables.graphics.bytes(source, len).unwrap();
+        assert_eq!(strip.tiles().0.len(), native.len() / 32);
+        for (tile, packed) in strip.tiles().0.iter().zip(native.as_chunks::<32>().0) {
+            for (row, pixels) in tile.0.iter().enumerate() {
+                for (x, &pixel) in pixels.iter().enumerate() {
+                    let shift = 7_usize.wrapping_sub(x);
+                    let row = row.wrapping_mul(2);
+                    let expected = [0_usize, 1, 16, 17].into_iter().enumerate().fold(
+                        0,
+                        |pixel, (plane, offset)| {
+                            let plane_byte = packed[row.wrapping_add(offset)];
+                            pixel | (((plane_byte >> shift) & 1) << plane)
+                        },
+                    );
+                    assert!(pixel == expected, "Samus upload {id:?} pixel differs");
+                }
+            }
+        }
+    };
+    check_strip(definition.source, first, &upload.first);
+    assert_eq!(upload.second.is_some(), definition.second != 0);
+    if let Some(second) = &upload.second {
+        check_strip(
+            definition.second_source(),
+            usize::from(definition.second),
+            second,
+        );
     }
 }
 
@@ -115,9 +132,9 @@ fn shown_steps_project_the_cartridge_picture_and_strip_rows() {
     let tables = read_tables(rom).unwrap();
     let raw = from_tables(&tables).unwrap();
     let paces = rom_tables::animation::paces(rom).unwrap();
-    let (imported, _, appearance) = art_from_tables(&tables, &paces).unwrap();
+    let imported = art_from_tables(&tables, &paces).unwrap();
     let mut shifted = 0_usize;
-    let projected = appearance.poses().iter().zip(&raw.clips);
+    let projected = imported.clips.poses().iter().zip(&raw.clips);
     let frames = projected.flat_map(|(pose, source)| {
         source
             .frames
@@ -129,7 +146,7 @@ fn shown_steps_project_the_cartridge_picture_and_strip_rows() {
         let Some(step) = pose.step_of(AnimationFrame(u16::try_from(index).unwrap())) else {
             continue;
         };
-        let clip = imported.clips.get(pose.figure).unwrap();
+        let clip = imported.body.clips.get(pose.figure).unwrap();
         let actual = clip.frame(step).unwrap();
         let expected = body::step_picture(&raw.sheet, raw.chest, original);
         let matching_picture = actual.picture == expected;

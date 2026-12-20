@@ -22,6 +22,111 @@ fn the_pinned_cartridge_supplies_the_required_content() {
 
 #[test]
 #[ignore = "requires the player's ROM"]
+fn standard_background_round_trips_the_rom_sheet() {
+    let rom = player_rom();
+    let image = rom.lorom();
+    let graphics = import::landing_site::import(image).unwrap();
+    let encoded = game::exact::art::planar_2bpp(&graphics.background.0).unwrap();
+    let expected = image.read(RomAddress::new(0x9a, 0xb200), 0x2000).unwrap();
+    assert!(
+        encoded
+            .into_iter()
+            .flat_map(u16::to_le_bytes)
+            .eq(expected.iter().copied()),
+        "standard BG3 ROM bytes"
+    );
+}
+
+#[test]
+#[ignore = "requires the player's ROM"]
+fn standard_objects_round_trip_the_rom_sheet() {
+    use game::production::played::room_video::RoomVideo;
+
+    let rom = player_rom();
+    let image = rom.lorom();
+    let graphics = import::landing_site::import(image).unwrap();
+    let expected = image.read(RomAddress::new(0x9a, 0xd200), 0x2e00).unwrap();
+    let mut video = RoomVideo::default();
+    video.standard_graphics(&graphics, 0).unwrap();
+    video
+        .finish_standard_objects(&graphics.sprites, &[])
+        .unwrap();
+    let words = video
+        .video
+        .memory
+        .vram
+        .get(0x6000..0x6000_usize.saturating_add(expected.len() / 2))
+        .unwrap();
+    assert_eq!(words.len().saturating_mul(2), expected.len());
+    let difference = words
+        .iter()
+        .flat_map(|word| word.to_le_bytes())
+        .zip(expected)
+        .position(|(actual, &expected)| actual != expected);
+    assert_eq!(difference, None, "standard object ROM byte offset");
+}
+
+#[test]
+#[ignore = "requires the player's ROM"]
+fn samus_strips_encode_the_independent_cartridge_spans() {
+    use data::assets::samus::TileStrip;
+    use game::exact::art::planar_4bpp;
+    use import::samus::rom_tables::records::tiles::TileDefinitionId;
+
+    let image = player_rom();
+    let rom = image.lorom();
+    let (assets, places) = import::content(&image).unwrap();
+    let tables = import::samus::read_tables(rom).unwrap();
+    let compare = |strip: &TileStrip, source, count, family, id| {
+        let expected = rom.read(source, count).unwrap();
+        assert!(
+            planar_4bpp(strip.tiles()) == expected,
+            "Samus {family} strip {id} differs"
+        );
+    };
+    let uploads = &assets.samus_body.uploads;
+    assert_eq!(uploads.len(), tables.tiles.definition_count());
+    for (index, upload) in uploads.iter().enumerate() {
+        let id = TileDefinitionId(u16::try_from(index).unwrap());
+        let pointer = tables.tiles.pointer(id).unwrap();
+        let &[lo, hi, bank, first_lo, first_hi, second_lo, second_hi] = rom
+            .read(RomAddress::new(0x92, pointer), 7)
+            .unwrap()
+            .first_chunk::<7>()
+            .unwrap();
+        let offset = u16::from_le_bytes([lo, hi]);
+        let first = u16::from_le_bytes([first_lo, first_hi]);
+        let second = u16::from_le_bytes([second_lo, second_hi]);
+        let first_count = if first == 0 {
+            0x1_0000
+        } else {
+            usize::from(first)
+        };
+        let source = RomAddress::new(bank, offset);
+        assert_eq!(places.samus_sources[index], source.into());
+        compare(&upload.first, source, first_count, "ordinary first", id.0);
+        assert_eq!(upload.second.is_some(), second != 0);
+        if let Some(strip) = &upload.second {
+            let source = RomAddress::new(bank, offset.wrapping_add(first));
+            compare(strip, source, usize::from(second), "ordinary second", id.0);
+        }
+    }
+    let uploads = &assets.standing_samus.uploads;
+    assert_eq!(uploads.len(), places.samus_standing_sources.len());
+    for (&id, strip) in uploads {
+        let source = places.samus_standing_sources.get(&id).unwrap();
+        compare(
+            strip,
+            RomAddress::new(source.from.bank, source.from.offset),
+            usize::from(source.words).wrapping_mul(2),
+            "standing",
+            id.0,
+        );
+    }
+}
+
+#[test]
+#[ignore = "requires the player's ROM"]
 fn every_selectable_pose_has_a_unique_valid_clip() {
     use player::appearance::Control;
     use types::program::Step;

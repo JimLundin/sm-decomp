@@ -1,36 +1,45 @@
-use crate::exact::vram_map::{StationTarget, VideoLayout::Station, index};
-use crate::state::video::Video;
-use data::assets::art::{Cell, TILE_SIDE, Tile, TileSheet};
+use data::assets::art::{AffineTileIndex, Cell, TILE_SIDE, Tile, TileSheet};
 
 #[must_use]
 pub const fn cell_word(cell: Cell) -> u16 {
     cell.tilemap_word()
 }
 
-const TILE_BYTES: usize = 32;
+pub(crate) const TILE_WORDS: usize = 2 * TILE_SIDE;
+
+#[must_use]
+pub fn planar_2bpp(tiles: &[Tile]) -> Option<Vec<u16>> {
+    tiles
+        .iter()
+        .flat_map(|tile| &tile.0)
+        .map(|row| {
+            if row.iter().any(|&pixel| pixel > 3) {
+                return None;
+            }
+            let [low, high, ..] = row_planes(*row);
+            Some(u16::from_le_bytes([low, high]))
+        })
+        .collect()
+}
 
 #[must_use]
 pub fn planar_4bpp(sheet: &TileSheet) -> Vec<u8> {
-    sheet.0.iter().flat_map(planar_tile).collect()
+    planar_words(sheet).flat_map(u16::to_le_bytes).collect()
 }
 
-fn planar_tile(tile: &Tile) -> [u8; TILE_BYTES] {
-    let mut bytes = [0; TILE_BYTES];
-    let (planes, _) = bytes.as_chunks_mut::<16>();
-    let [low, high] = planes else {
-        return bytes;
-    };
-    for ((row, low), high) in tile
-        .0
-        .iter()
-        .zip(low.as_chunks_mut::<2>().0)
-        .zip(high.as_chunks_mut::<2>().0)
-    {
-        let [zero, one, two, three] = row_planes(*row);
-        *low = [zero, one];
-        *high = [two, three];
+pub(crate) fn planar_words(sheet: &TileSheet) -> impl Iterator<Item = u16> {
+    sheet.0.iter().flat_map(planar_tile)
+}
+
+pub(crate) fn planar_tile(tile: &Tile) -> [u16; TILE_WORDS] {
+    let mut words = [0; TILE_WORDS];
+    let (low, high) = words.split_at_mut(TILE_SIDE);
+    for ((&row, low), high) in tile.0.iter().zip(low).zip(high) {
+        let [zero, one, two, three] = row_planes(row);
+        *low = u16::from_le_bytes([zero, one]);
+        *high = u16::from_le_bytes([two, three]);
     }
-    bytes
+    words
 }
 
 fn row_planes(row: [u8; TILE_SIDE]) -> [u8; 4] {
@@ -46,38 +55,14 @@ fn row_planes(row: [u8; TILE_SIDE]) -> [u8; 4] {
     planes
 }
 
-pub(crate) fn station_pages(
-    video: &mut Video,
-    map: &[u8],
-    graphics: &[u8],
-    sprites: &[u8],
+pub(crate) fn affine_map_patch(
+    vram: &mut [u16],
+    start: usize,
+    tiles: impl ExactSizeIterator<Item = AffineTileIndex>,
 ) -> Option<()> {
-    let vram = &mut video.memory.vram;
-    let start = index(Station(StationTarget::UpperMap));
-    let words = vram.get_mut(start..start.checked_add(map.len())?)?;
-    if words.len() != graphics.len() || !sprites.len().is_multiple_of(2) {
-        return None;
-    }
-    for ((word, &map), &tile) in words.iter_mut().zip(map).zip(graphics) {
-        *word = u16::from_le_bytes([map, tile]);
-    }
-    let words = vram.get_mut(index(Station(StationTarget::SpritePage))..)?;
-    if words.len() != sprites.len() / 2 {
-        return None;
-    }
-    for (word, &pair) in words.iter_mut().zip(sprites.as_chunks::<2>().0) {
-        *word = u16::from_le_bytes(pair);
-    }
-    Some(())
-}
-
-pub(crate) fn station_map(video: &mut Video, start: usize, map: &[u8]) -> Option<()> {
-    let words = video
-        .memory
-        .vram
-        .get_mut(start..start.saturating_add(map.len()))?;
-    for (word, &cell) in words.iter_mut().zip(map) {
-        *word = (*word & 0xff00) | u16::from(cell);
+    let words = vram.get_mut(start..start.checked_add(tiles.len())?)?;
+    for (word, AffineTileIndex(tile)) in words.iter_mut().zip(tiles) {
+        *word = (*word & 0xff00) | u16::from(tile);
     }
     Some(())
 }

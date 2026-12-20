@@ -1,21 +1,49 @@
 use std::collections::BTreeMap;
 
 use super::body::body_piece;
-use data::assets::samus::body::Standing;
-use data::assets::samus::{Frame, SamusAssets, SpriteId, TilesId, map};
+use data::assets::samus::body::{Standing, StandingStripId};
+use data::assets::samus::{Frame, SamusAssets, SpriteId, TileStrip, TilesId, map};
 use data::dma::RomWords;
 use player::appearance::{
     ArtDisplacement, BodyHalf, ElevatorArt, StandingLook, StandingPoseArt, StandingStepArt, Step,
 };
 use types::Side;
 
-use super::Tables;
 use super::rom_tables::records::animation::DelayItem;
+use super::rom_tables::records::tiles::TileDefinitionId;
+use super::{StandingStripSources, Tables};
 use crate::reader::{Refused, Why};
 
-pub(super) fn from_tables(tables: &Tables, body: &SamusAssets) -> Result<Standing, Refused> {
+#[derive(Default)]
+struct Strips {
+    art: BTreeMap<StandingStripId, TileStrip>,
+    ids: BTreeMap<RomWords, StandingStripId>,
+}
+
+impl Strips {
+    fn add(
+        &mut self,
+        source: data::dma::GraphicsRef,
+        strip: &TileStrip,
+    ) -> Option<StandingStripId> {
+        let words = u16::try_from(strip.tiles().0.len()).ok()?.wrapping_mul(16);
+        let source = RomWords {
+            from: source,
+            words,
+        };
+        let next = StandingStripId(u16::try_from(self.art.len()).ok()?);
+        let id = *self.ids.entry(source).or_insert(next);
+        self.art.entry(id).or_insert_with(|| strip.clone());
+        Some(id)
+    }
+}
+
+pub(super) fn from_tables(
+    tables: &Tables,
+    body: &SamusAssets,
+) -> Result<(Standing, StandingStripSources), Refused> {
     let bad = || Refused::new("Samus locked standing art", Why::Layout);
-    let mut uploads = BTreeMap::new();
+    let mut strips = Strips::default();
     let mut standing = |side| {
         let (map, pictures) = map::MAP
             .iter()
@@ -32,7 +60,10 @@ pub(super) fn from_tables(tables: &Tables, body: &SamusAssets) -> Result<Standin
             .map(|(index, (frame, _))| {
                 let step = Step(u8::try_from(index).map_err(|_| bad())?);
                 let frame = pictures.frames.get(usize::from(frame.0)).ok_or_else(bad)?;
-                Ok((step, step_art(body, frame, &mut uploads).ok_or_else(bad)?))
+                Ok((
+                    step,
+                    step_art(tables, body, frame, &mut strips).ok_or_else(bad)?,
+                ))
             })
             .collect::<Result<BTreeMap<_, _>, Refused>>()?;
         if steps.is_empty() {
@@ -44,62 +75,55 @@ pub(super) fn from_tables(tables: &Tables, body: &SamusAssets) -> Result<Standin
             steps,
         })
     };
-    Ok(Standing {
-        pictures: ElevatorArt {
-            left: standing(Side::Left)?,
-            right: standing(Side::Right)?,
+    let pictures = ElevatorArt {
+        left: standing(Side::Left)?,
+        right: standing(Side::Right)?,
+    };
+    let sources = strips
+        .ids
+        .into_iter()
+        .map(|(source, id)| (id, source))
+        .collect();
+    Ok((
+        Standing {
+            pictures,
+            uploads: strips.art,
         },
-        uploads,
-    })
+        sources,
+    ))
 }
 
 fn step_art(
+    tables: &Tables,
     body: &SamusAssets,
     frame: &Frame,
-    uploads: &mut BTreeMap<RomWords, Box<[u8]>>,
-) -> Option<StandingStepArt<RomWords>> {
+    strips: &mut Strips,
+) -> Option<StandingStepArt<StandingStripId>> {
     let tiles = frame.tiles?;
     Some(StandingStepArt {
-        upper: half_art(body, frame.top?, tiles.top, uploads)?,
-        lower: half_art(body, frame.bottom?, tiles.bottom?, uploads)?,
+        upper: half_art(tables, body, frame.top?, tiles.top, strips)?,
+        lower: half_art(tables, body, frame.bottom?, tiles.bottom?, strips)?,
     })
 }
 
 fn half_art(
+    tables: &Tables,
     body: &SamusAssets,
     sprite: SpriteId,
     tiles: TilesId,
-    uploads: &mut BTreeMap<RomWords, Box<[u8]>>,
-) -> Option<BodyHalf<RomWords>> {
+    strips: &mut Strips,
+) -> Option<BodyHalf<StandingStripId>> {
     let map = body.sheet.sprite(sprite)?;
     let upload = body.sheet.upload(tiles)?;
-    let source = upload.source;
-    let mut strip = |from: data::dma::BusAddress, bytes: &[u8]| {
-        let count = u16::try_from(bytes.len()).ok()?;
-        if count == 0 || count > 256 || !count.is_multiple_of(2) {
-            return None;
-        }
-        let descriptor = RomWords {
-            from: data::dma::GraphicsRef {
-                bank: from.bank,
-                offset: from.offset,
-            },
-            words: count / 2,
-        };
-        uploads.entry(descriptor).or_insert_with(|| bytes.into());
-        Some(descriptor)
+    let original = tables.tiles.definition(TileDefinitionId(tiles.0))?;
+    let first_strip = strips.add(original.source, &upload.first)?;
+    let second_strip = match &upload.second {
+        Some(strip) => Some(strips.add(original.second_source(), strip)?),
+        None => None,
     };
-    let first = strip(source, &upload.first)?;
     Some(BodyHalf {
         pieces: map.entries.iter().map(body_piece).collect(),
-        first_strip: first,
-        second_strip: if upload.second.is_empty() {
-            None
-        } else {
-            Some(strip(
-                source.advanced(first.words.wrapping_mul(2)),
-                &upload.second,
-            )?)
-        },
+        first_strip,
+        second_strip,
     })
 }

@@ -65,8 +65,25 @@ pub struct Tile(pub [[u8; TILE_SIDE]; TILE_SIDE]);
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct TileSheet(pub Vec<Tile>);
 
+impl Tile {
+    #[must_use]
+    pub fn fits_4bpp(&self) -> bool {
+        self.0.iter().flatten().all(|&pixel| pixel < 16)
+    }
+}
+
+impl TileSheet {
+    #[must_use]
+    pub fn fits_4bpp(&self) -> bool {
+        self.0.iter().all(Tile::fits_4bpp)
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct TileRef(pub u16);
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct AffineTileIndex(pub u8);
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct PaletteRow(pub u8);

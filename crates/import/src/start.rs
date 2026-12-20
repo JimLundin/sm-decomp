@@ -1,6 +1,7 @@
+use crate::art::Depth;
 use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, RomAddress};
-use data::assets::art::Cell;
+use data::assets::art::{Cell, TileSheet};
 use data::assets::start::{NewGame, StartKey, StartPlace, Starts};
 use data::room::{Area, DoorKey, RoomKey};
 use types::NamedStart;
@@ -94,17 +95,14 @@ fn place(read: Reader<'_>, key: StartKey, list: u16) -> Result<StartPlace, Refus
     })
 }
 
-pub fn beam_tiles(rom: Lorom<'_>) -> Result<(data::dma::BusAddress, Vec<u16>), Refused> {
+pub fn beam_tiles(rom: Lorom<'_>) -> Result<TileSheet, Refused> {
     let read = Reader::new(rom, "new game beam tiles");
-    let source = RomAddress::new(0x9a, read.word(RomAddress::new(0x90, 0xc3b1))?);
-    let words = read.words(source, 0x80)?;
-    Ok((
-        data::dma::BusAddress {
-            bank: source.bank,
-            offset: source.offset,
-        },
-        words,
-    ))
+    let observed_source = data::dma::BEAM_TILE_SOURCE;
+    if read.word(RomAddress::new(0x90, 0xc3b1))? != observed_source.offset {
+        return Err(read.refused(Why::Layout));
+    }
+    let source = RomAddress::new(observed_source.bank, observed_source.offset);
+    read.sheet(source, Depth::Four, 8)
 }
 
 #[cfg(test)]

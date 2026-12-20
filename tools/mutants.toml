@@ -2096,17 +2096,17 @@ case = "ridley/alternate-flyby"
 name = "ridley-flyby-tile-low-bytes-withheld"
 rule = "boss-ceres-ridley/GetawayPicture"
 responsibility = "played"
-file = "crates/verify/src/replay/played/ridley/flyby.rs"
-before = "        publish_tiles(vram, uploads).ok_or_else(bad)?;"
-after = "        publish_tiles(vram, uploads.get(..0).unwrap_or_default()).ok_or_else(bad)?;"
+file = "crates/game/src/exact/encode/ridley.rs"
+before = "        affine_map_patch(vram, start, patch.tiles.iter().copied())?;"
+after = "        affine_map_patch(vram, start, patch.tiles.iter().copied().take(0))?;"
 case = "chain-any-0006-E0B5/0-3149"
 
 [[fault]]
 name = "station-explosion-ship-map"
 responsibility = "played"
-file = "crates/game/src/production/played/explosion.rs"
-before = "Pages::Ship(MapRegion::Upper, content.ship_front.clone())"
-after = "Pages::Ship(MapRegion::Upper, content.ship_back.clone())"
+file = "crates/game/src/exact/encode/tiles.rs"
+before = "    affine_drawing(video, target, map)"
+after = "    affine_drawing(video, target, map)?;\n    if matches!(target, StationTarget::UpperMap) {\n        *video.memory.vram.first_mut()? ^= 1;\n    }\n    Some(())"
 case = "chain-any-0011-DF45/239-2124"
 
 [[fault]]
@@ -2145,9 +2145,9 @@ case = "colour-effects/flight-to-zebes"
 [[fault]]
 name = "zebes-rear-map-omitted"
 responsibility = "played"
-file = "crates/game/src/production/played/zebes.rs"
-before = "ship_map: content.ship_map.clone(),"
-after = "ship_map: Vec::new(),"
+file = "crates/game/src/exact/encode/tiles.rs"
+before = "    affine_drawing(video, StationTarget::UpperMap, &pages.ship_map)?;"
+after = "    let _ = &pages.ship_map;"
 case = "chain-any-0011-DF45/239-2124"
 
 
@@ -2271,8 +2271,8 @@ rule = "samus-movement/GetawayTravels"
 name = "departure-loses-flight-capacity"
 responsibility = "played"
 file = "crates/game/src/production/played/departure.rs"
-before = ".advance(content, (frame, clock), capacity)"
-after = ".advance(content, (frame, clock), flight.health.energy.whole)"
+before = ".advance((video, content), (frame, clock), capacity)"
+after = ".advance((video, content), (frame, clock), flight.health.energy.whole)"
 case = "chain-any-0011-DF45/239-2124"
 
 
@@ -2462,10 +2462,7 @@ before = '''        if !cut.publication.requested() {
             return Ok(Default::default());
         }'''
 after = '''        if !cut.publication.requested() {
-            let serviced = content.standing.as_ref().map_or_else(
-                StandingStrips::default,
-                |art| self.video.publish_standing_strips(art),
-            );
+            let serviced = self.video.publish_standing_strips(content.standing.as_ref())?;
             return Ok((serviced, Vec::new()));
         }'''
 case = "appearance/elevator-standing-picture"
@@ -2475,12 +2472,14 @@ name = "appearance-elevator-body-drops-resumed-publication"
 rule = "samus-appearance/ElevatorStandingPicture"
 responsibility = "appearance"
 file = "crates/game/src/production/blackout.rs"
-before = '''            self.video.publish_standing_strips(art)'''
-after = '''            if matches!(cut.work, Work::SaveCompleted) {
-                StandingStrips::default()
-            } else {
-                self.video.publish_standing_strips(art)
-            }'''
+before = '''        let serviced = self
+            .video
+            .publish_standing_strips(content.standing.as_ref())?;'''
+after = '''        let serviced = if matches!(cut.work, Work::SaveCompleted) {
+            StandingStrips::default()
+        } else {
+            self.video.publish_standing_strips(content.standing.as_ref())?
+        };'''
 case = "appearance/elevator-standing-suspended"
 
 [[fault]]
@@ -2488,11 +2487,13 @@ name = "appearance-elevator-body-loses-lower-second-row"
 rule = "samus-appearance/ElevatorStandingPicture"
 responsibility = "appearance"
 file = "crates/game/src/production/blackout.rs"
-before = '''            self.video.publish_standing_strips(art)'''
-after = '''            self.video.batch.standing_strips.lower_second = None;
-            self.video.publish_standing_strips(art);
-            self.video.batch.standing_strips = queued;
-            queued'''
+before = '''        let serviced = self
+            .video
+            .publish_standing_strips(content.standing.as_ref())?;'''
+after = '''        let serviced = self.video.batch.standing_strips;
+        self.video.batch.standing_strips.lower_second = None;
+        self.video.publish_standing_strips(content.standing.as_ref())?;
+        self.video.batch.standing_strips = serviced;'''
 case = "appearance/elevator-standing-picture"
 
 [[fault]]

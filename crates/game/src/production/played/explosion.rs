@@ -1,4 +1,5 @@
-use data::assets::explosion::Station;
+use data::assets::art::{AffineTileIndex, TileSheet};
+use data::assets::explosion::{Station, StationMap};
 use effects::palette::Request;
 use flow::modes::StationOpening;
 use render::plane::PlaneTransform;
@@ -48,11 +49,11 @@ pub type AffinePlane = (PlaneTransform, Pair<i16>);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Pages {
     Station {
-        map: Vec<u8>,
-        graphics: Vec<u8>,
-        sprites: Vec<u8>,
+        map: StationMap,
+        graphics: TileSheet,
+        sprites: TileSheet,
     },
-    Ship(MapRegion, Vec<u8>),
+    Ship(MapRegion, Vec<AffineTileIndex>),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

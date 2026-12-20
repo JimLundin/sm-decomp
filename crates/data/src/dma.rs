@@ -31,6 +31,27 @@ pub struct DirectHdmaProgram {
     pub terminal_cursor: u16,
 }
 
+pub const STANDARD_OBJECT_SOURCE: BusAddress = BusAddress {
+    bank: 0x9a,
+    offset: 0xd200,
+};
+
+// LEGACY: The cartridge queue compares the rib strip sources as well as the resulting pixels.
+pub const RIBS_TILE_BANK: u8 = 0xb0;
+pub const RIBS_CLOSED: [u16; 2] = [0x9840, 0x9a40];
+pub const RIBS_PARTLY_OPEN: [u16; 2] = [0xb800, 0xb900];
+pub const RIBS_WIDE: [u16; 2] = [0xb840, 0xb940];
+
+pub const BEAM_TILE_SOURCE: BusAddress = BusAddress {
+    bank: 0x9a,
+    offset: 0xf200,
+};
+
+pub const SHAFT_OVERLAY_TILE_SOURCE: BusAddress = BusAddress {
+    bank: 0xb0,
+    offset: 0xc400,
+};
+
 pub const OAM_BUFFER: BusAddress = BusAddress {
     bank: 0x00,
     offset: 0x0370,

@@ -1,6 +1,7 @@
 use super::{Outcome, data_failure, digits, production, word};
 use crate::replay::{health_tail, hud, save_files::Capture};
 use ::save_files::{BatteryImage, PendingAction, Stored};
+use data::assets::shaft::PlatformTile;
 use game::exact::save_files::Format;
 use game::production::blackout::{Owners, Platform, State};
 use game::production::played::front_end::Cartridge;
@@ -90,7 +91,9 @@ pub(crate) fn read(
         let source = RomAddress::new(super::byte(ram, 0x2d3)?, word(ram, 0x2d1)?);
         Some(Platform {
             start: VramWord(word(ram, 0x2d6)?),
-            tiles: import::countdown::platform_tiles(rom, source).map_err(|_| bad())?,
+            tiles: <[u8; 4]>::try_from(rom.read(source, 4).map_err(|_| bad())?)
+                .map_err(|_| bad())?
+                .map(PlatformTile),
         })
     } else {
         None

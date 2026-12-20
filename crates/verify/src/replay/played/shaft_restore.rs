@@ -125,7 +125,7 @@ fn check_admission(live: &Run<'_>) {
     );
     let mut content = (*live.played).clone();
     let graphics = std::sync::Arc::make_mut(content.graphics.as_mut().unwrap());
-    *graphics.shaft.overlay.first_mut().unwrap() ^= 1;
+    graphics.shaft.overlay.0.first_mut().unwrap().0[0][0] ^= 1;
     assert_eq!(
         admit(content, live.played.rules().clone()).restore(&saved),
         Err(AdmissionFault::ContentChanged)

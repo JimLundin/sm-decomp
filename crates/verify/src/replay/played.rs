@@ -336,7 +336,6 @@ pub(crate) struct Run<'a> {
     room: seed::Room,
     content: &'a ordinary::Content,
     hud: super::hud::Content,
-    drawing: ridley::flyby::Drawing,
     warning_picture: warning::Picture,
     picture_scope: PictureScope,
     #[cfg(test)]
@@ -375,6 +374,8 @@ fn room_content(
     let played = played::Content::from_cartridge(
         assets,
         played::RoomIntake {
+            samus_sources: content.movement.samus_sources.clone(),
+            standing_sources: content.movement.standing_sources.clone(),
             movement: content.movement.movement.clone(),
             colour_groups: colours::groups(),
             hud: hud.pictures,
@@ -570,7 +571,6 @@ impl<'a> Run<'a> {
             room: self.room.clone(),
             content: self.content,
             hud: self.hud.clone(),
-            drawing: self.drawing.clone(),
             warning_picture: self.warning_picture.clone(),
             picture_scope: self.picture_scope,
             #[cfg(test)]
@@ -623,17 +623,10 @@ impl<'a> Run<'a> {
         witnesses: &'a witnesses::Witnesses,
     ) -> Result<Self, Outcome> {
         let assets = &content.movement.assets;
-        let flyby = assets.ceres.flyby.clone();
         let hud = super::hud::Content::from_screens(&assets.screens)?;
-        let (language, drawing) = match &origin {
-            Start::Preparing(_, arrival) => (
-                arrival.language()?,
-                ridley::flyby::Drawing::unpublished(flyby),
-            ),
-            Start::Room(seed) | Start::Fight(seed) => (
-                seed::language(&seed.wram)?,
-                ridley::flyby::Drawing::new(flyby, seed),
-            ),
+        let language = match &origin {
+            Start::Preparing(_, arrival) => arrival.language()?,
+            Start::Room(seed) | Start::Fight(seed) => seed::language(&seed.wram)?,
         };
         let entry = admit_room(origin, content, &hud, language)?;
         Ok(Self {
@@ -642,7 +635,6 @@ impl<'a> Run<'a> {
             room: entry.room,
             content,
             hud,
-            drawing,
             warning_picture: entry.warning_picture,
             picture_scope: PictureScope::Room,
             #[cfg(test)]
@@ -679,6 +671,7 @@ impl<'a> Run<'a> {
         let station = station::seed(&seed.wram, ceres_doors, room.ceres, admission)?;
         if station.actors.ridley().is_some() {
             ridley_ribs::admit(&mut room_video.video, seed)?;
+            ridley::flyby::admit(&mut room_video.video, seed)?;
         }
         seed::room_picture(seed, &mut room_video, &seeded, station.stage)?;
         let state = played::State {
@@ -867,7 +860,10 @@ impl<'a> Run<'a> {
         };
         let (more, stop) = explosion::through_admitted_shaft(
             shaft,
-            rows,
+            (
+                rows,
+                super::landing_site::object_rom(self.content.movement.rom.lorom())?,
+            ),
             (previous, cuts),
             #[cfg(test)]
             carried,
@@ -1511,7 +1507,7 @@ impl<'a> Run<'a> {
     }
 
     fn ridley_fields(
-        &mut self,
+        &self,
         frame: &Frame<'_>,
         outputs: &played::Outputs,
         (expected, actual): (&mut Vec<Observation>, &mut Vec<Observation>),
@@ -1546,7 +1542,11 @@ impl<'a> Run<'a> {
         };
         actual.extend(ridley::retreat::actual(live.state, Some(run)));
         if let Some(effects) = run.getaway {
-            actual.extend(self.drawing.actual(live.state, effects)?);
+            actual.extend(ridley::flyby::actual(
+                live.state,
+                &live.video.video,
+                effects,
+            )?);
         }
         actual.push(contact::actual("ridley.tail.hit", run.hit));
         if let Some(places) = &run.tail_places {

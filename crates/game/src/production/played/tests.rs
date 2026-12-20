@@ -10,8 +10,8 @@ use ::hud;
 use actors::door::CeresDoor;
 use actors::population::stage::Stage;
 use core::num::Wrapping;
-use data::assets::ridley_ribs::{Art as RibsArt, STRIP_WORDS, Strip};
-use data::dma::BusAddress;
+use data::assets::art::{TILE_SIDE, Tile};
+use data::assets::ridley_ribs::{Art as RibsArt, STRIP_TILES};
 use hud::{
     CancelButton, CountdownRuns, FrameCount, HerMap, HudPictures, SelectButton, StockAtStart,
 };
@@ -373,10 +373,7 @@ fn rooms() -> Rooms {
 pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalettes) -> Content {
     let poses = data::assets::samus::map::MAP.iter().map(|entry| entry.key);
     let strips = |top, bottom| {
-        [top, bottom].map(|word| Strip {
-            source: BusAddress::default(),
-            words: [word; STRIP_WORDS],
-        })
+        [top, bottom].map(|pixel| [Tile([[pixel; TILE_SIDE]; TILE_SIDE]); STRIP_TILES])
     };
     let rooms = rooms();
     Content {
@@ -460,6 +457,7 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
             own: render::RowColours([render::Colour::new(0x0123).unwrap(); 16]),
         },
         ridley: ridley_content(),
+        ridley_flyby_art: None,
         ridley_ribs_art: Some(RibsArt {
             closed: strips(1, 2),
             partly_open: strips(3, 4),

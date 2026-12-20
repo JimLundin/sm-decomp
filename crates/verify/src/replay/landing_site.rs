@@ -6,7 +6,7 @@ use super::readers::{
 };
 use super::result::Outcome;
 use super::{Sources, data_failure, production_failure};
-use data::assets::landing_site::Graphics;
+use data::dma::BusAddress;
 use data::map::MapCells;
 use game::exact::direct_dma::TransferPosition;
 use game::production::escape_departure::Output as EscapeOutput;
@@ -22,6 +22,7 @@ use game::state::video::{
     BBusRegister, ColourWrite, DmaChannel, DmaControl, NmiBatch, Oam, OamEntry, Registers,
     VideoMemory, VramWord,
 };
+use import::rom::{Lorom, RomAddress};
 use oracle_record::{Cut, FrameRecord};
 use render::budget::SlotsUsed;
 use shared_random::{RandomNumber, RandomSequence};
@@ -74,12 +75,52 @@ const ROOM: [usize; 6] = [0x079b, 0x078d, 0x0911, 0x0915, 0x0af6, 0x0afa];
 const COLOUR_QUEUE: [usize; 3] = [0x74, 0x75, 0x76];
 const MIRRORS: [usize; 10] = [0x51, 0x52, 0x55, 0x57, 0x58, 0x59, 0x5a, 0x5c, 0x5d, 0x5e];
 
-pub(crate) fn graphics(sources: &Sources) -> Result<Graphics, Outcome> {
-    Ok(super::cartridge::load(&sources.rom)?
-        .ceres
-        .graphics
-        .standard
-        .clone())
+// LEGACY: Keep the stock source for the receipt and continuation checks while they compare
+// physical bus positions and ROM bytes.
+pub(crate) const OBJECT_SOURCE: BusAddress = BusAddress {
+    bank: 0x9a,
+    offset: 0xd200,
+};
+pub(crate) const OBJECT_LENGTH: u16 = 0x4000;
+
+pub(crate) const fn object_address(accepted: u16) -> BusAddress {
+    BusAddress {
+        offset: OBJECT_SOURCE.offset.wrapping_add(accepted),
+        ..OBJECT_SOURCE
+    }
+}
+
+pub(crate) fn object_rom(rom: Lorom<'_>) -> Result<&[u8], Outcome> {
+    rom.read(
+        RomAddress::new(OBJECT_SOURCE.bank, OBJECT_SOURCE.offset),
+        0x2e00,
+    )
+    .map_err(|_| data_failure(None, "standard object ROM span"))
+}
+
+pub(crate) fn object_position(record: &FrameRecord) -> Result<TransferPosition, Outcome> {
+    let channel = channel(record.ppu.dma[1]);
+    let accepted = OBJECT_LENGTH
+        .checked_sub(channel.count)
+        .ok_or_else(|| data_failure(Some(record.index), "landing DMA remaining count"))?;
+    let ahead = channel
+        .source
+        .wrapping_sub(OBJECT_SOURCE.offset)
+        .wrapping_sub(accepted);
+    if channel.source_bank != OBJECT_SOURCE.bank
+        || ahead > 1
+        || !matches!(record.cut, Cut::VblankWithoutNmi)
+    {
+        return Err(data_failure(
+            Some(record.index),
+            "landing DMA read selection",
+        ));
+    }
+    Ok(if ahead == 1 {
+        TransferPosition::ReadSelected(accepted)
+    } else {
+        TransferPosition::BetweenReads(accepted)
+    })
 }
 
 pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
@@ -88,13 +129,16 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let lock = super::read_lock(sources)?;
     let mut rows = open_rows(sources, &lock, window.row)?;
     let (world, last) = carry_flight(sources, &mut rows, window.origin)?;
-    let graphics = graphics(sources)?;
-    let (arrival, accepted) = receiving(&mut rows, first, &last, &graphics)?;
+    let rom = super::cartridge::open(&sources.rom)?;
+    let object_rom = object_rom(rom.lorom())?;
+    let graphics = super::cartridge::from_rom(&rom)?
+        .ceres
+        .graphics
+        .standard
+        .clone();
+    let (arrival, accepted) = receiving(&mut rows, first, &last, object_rom.len())?;
 
-    let rom_end = graphics
-        .sprites
-        .len()
-        .min(usize::from(graphics.sprite_length));
+    let rom_end = object_rom.len().min(usize::from(OBJECT_LENGTH));
     let remaining = rom_end.saturating_sub(usize::from(accepted));
     let words =
         u64::try_from(remaining / 2).map_err(|_| data_failure(Some(first), "landing ROM span"))?;
@@ -119,7 +163,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         .as_ref()
         .map(game::VideoState::image)
         .ok_or_else(|| data_failure(Some(first), "landing carried video"))?;
-    let observations = observations(&video.published, &arrival, &graphics, window.cuts.clone())?;
+    let observations = observations(&video.published, &arrival, object_rom, window.cuts.clone())?;
     let production = Production::admit_scene_state(
         world,
         SceneContent::LandingSite(Box::new(graphics)),
@@ -165,7 +209,6 @@ fn carry_flight(
     departure: u64,
 ) -> Result<(game::State, FrameRecord), Outcome> {
     let (seed, mut last, crateria) = flight_origin(rows, departure)?;
-    let mut vram = last.vram.to_vec();
     let mut random = RandomSequence {
         number: RandomNumber(word(&last, 0x05e5)?),
     };
@@ -178,11 +221,8 @@ fn carry_flight(
         let output = production
             .advance(SceneFrame::Zebes(super::zebes::cadence(&current)).into())
             .map_err(|fault| production_failure(cut, fault))?;
-        let Some(EscapeOutput::Zebes(output)) = output.escape() else {
+        if !matches!(output.escape(), Some(EscapeOutput::Zebes(_))) {
             return Err(data_failure(Some(cut), "landing preceding flight scope"));
-        };
-        if let Some(pages) = output.pages.as_deref() {
-            pages.install(&mut vram);
         }
         if random.number.0 != word(&current, 0x05e5)? {
             return Err(Outcome::Difference {
@@ -192,6 +232,11 @@ fn carry_flight(
         }
         last = current;
     }
+    let vram = &production
+        .video()
+        .ok_or_else(|| data_failure(Some(departure), "landing carried flight video"))?
+        .memory
+        .vram;
     if vram.as_slice() != last.vram.as_ref() {
         return Err(Outcome::Difference {
             cut: departure,
@@ -230,7 +275,7 @@ fn carry_flight(
     };
     let video = game::exact::encode::dma::seeded(
         VideoMemory {
-            vram,
+            vram: vram.clone(),
             cgram: state.colours.cgram(),
             oam: oam(&last)?,
         },
@@ -371,19 +416,18 @@ const fn receiving_phase(record: &FrameRecord) -> bool {
     matches!(record.cut, Cut::VblankWithoutNmi) && record.cpu.k == 0x82 && record.cpu.pc == 0x8327
 }
 
-pub(crate) fn receiving(
+fn receiving(
     rows: &mut Rows<'_>,
     cut: u64,
     previous: &FrameRecord,
-    graphics: &Graphics,
+    rom_bytes: usize,
 ) -> Result<(FrameRecord, u16), Outcome> {
     let current = rows.successor(cut, previous)?;
     if receiving_phase(&current)
-        && let Work::Open(TransferPosition::ReadSelected(accepted)) =
-            explosion::receiving_work(&current, graphics)?
+        && let TransferPosition::ReadSelected(accepted) = object_position(&current)?
         && accepted > 0
-        && accepted < graphics.sprite_length
-        && usize::from(accepted) < graphics.sprites.len()
+        && accepted < OBJECT_LENGTH
+        && usize::from(accepted) < rom_bytes
     {
         return Ok((current, accepted));
     }
@@ -573,7 +617,7 @@ pub(crate) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
 struct CapturedArrival<'a> {
     published: &'a Registers,
     arrival: &'a FrameRecord,
-    graphics: &'a Graphics,
+    object_rom: &'a [u8],
 }
 
 #[derive(Clone, Copy)]
@@ -592,13 +636,13 @@ struct TransferProgress {
 fn observations(
     published: &Registers,
     arrival: &FrameRecord,
-    graphics: &Graphics,
+    object_rom: &[u8],
     cuts: std::ops::RangeInclusive<u64>,
 ) -> Result<Vec<ExpectedCut>, Outcome> {
     let first = *cuts.start();
     let source = channel(arrival.ppu.dma[1]).source;
     let mut accepted = source
-        .wrapping_sub(graphics.sprite_source.offset)
+        .wrapping_sub(OBJECT_SOURCE.offset)
         .checked_sub(1)
         .filter(|accepted| *accepted > 0)
         .ok_or_else(|| data_failure(Some(first), "landing observed sprite cursor"))?;
@@ -606,7 +650,7 @@ fn observations(
     let capture = CapturedArrival {
         published,
         arrival,
-        graphics,
+        object_rom,
     };
     let mut observed = Vec::from([expected(
         &capture,
@@ -621,7 +665,7 @@ fn observations(
         let next = accepted
             .checked_add(2)
             .ok_or_else(|| data_failure(Some(cut), "landing constructed word"))?;
-        commit_bytes(&mut vram, graphics, accepted..next, cut)?;
+        commit_bytes(&mut vram, object_rom, accepted..next, cut)?;
         observed.push(expected(
             &capture,
             &vram,
@@ -638,13 +682,12 @@ fn observations(
 
 fn commit_bytes(
     vram: &mut [u16],
-    graphics: &Graphics,
+    object_rom: &[u8],
     accepted: std::ops::Range<u16>,
     cut: u64,
 ) -> Result<(), Outcome> {
     for offset in accepted.start.saturating_sub(1)..accepted.end.saturating_sub(1) {
-        let value = graphics
-            .sprites
+        let value = object_rom
             .get(usize::from(offset))
             .copied()
             .ok_or_else(|| data_failure(Some(cut), "landing constructed source"))?;
@@ -670,7 +713,7 @@ fn expected(
     let CapturedArrival {
         published,
         arrival,
-        graphics,
+        object_rom,
     } = *capture;
     let TransferProgress {
         accepted,
@@ -678,8 +721,7 @@ fn expected(
         cut,
     } = progress;
     let pending = accepted.saturating_sub(1);
-    let value = graphics
-        .sprites
+    let value = object_rom
         .get(usize::from(pending))
         .copied()
         .ok_or_else(|| data_failure(Some(cut), "landing accepted byte identity"))?;
@@ -689,14 +731,14 @@ fn expected(
         .ok_or_else(|| data_failure(Some(cut), "landing observed channel"))?;
     if matches!(stage, TransferStage::Continued) {
         let mut continued = channel(*native);
-        continued.source = graphics.sprite_source.advanced(accepted).offset;
-        continued.count = graphics.sprite_length.saturating_sub(accepted);
+        continued.source = object_address(accepted).offset;
+        continued.count = OBJECT_LENGTH.saturating_sub(accepted);
         *native = io_bytes(continued);
     }
     let transfer = Transfer {
-        source: graphics.sprite_source,
+        source: OBJECT_SOURCE,
         destination: VramWord(0x6000),
-        length: graphics.sprite_length,
+        length: OBJECT_LENGTH,
         accepted,
         committed: pending,
         pending: Some(PendingWrite {
@@ -704,7 +746,7 @@ fn expected(
             value,
         }),
         selected: match stage {
-            TransferStage::Observed => Some(graphics.sprite_source.advanced(accepted)),
+            TransferStage::Observed => Some(object_address(accepted)),
             TransferStage::Continued => None,
         },
     };

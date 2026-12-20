@@ -7,7 +7,6 @@ use crate::replay::{
     readers::ExpectedCut,
     result::Outcome,
 };
-use data::assets::landing_site::Graphics;
 use game::exact::direct_dma::{PendingWrite, Transfer};
 use game::production::{
     Production,
@@ -195,7 +194,7 @@ fn observed_sprite_transfer(
     previous: &FrameRecord,
     current: &FrameRecord,
     successor: &FrameRecord,
-    graphics: &Graphics,
+    object_rom: &[u8],
 ) -> Result<Transfer, Outcome> {
     let bad = || {
         data_failure(
@@ -206,18 +205,19 @@ fn observed_sprite_transfer(
     if successor.video_frame != current.video_frame.wrapping_add(1) {
         return Err(bad());
     }
-    let span =
-        |record: &FrameRecord| sprite_bytes(&record.vram, graphics.sprite_length).ok_or_else(bad);
+    let span = |record: &FrameRecord| {
+        sprite_bytes(&record.vram, landing_site::OBJECT_LENGTH).ok_or_else(bad)
+    };
     let following = span(successor)?;
     let pending = pending_write(&span(previous)?, &span(current)?, &following).ok_or_else(bad)?;
     let accepted = pending.offset.checked_add(1).ok_or_else(bad)?;
     let prefix = ..usize::from(accepted);
-    if graphics.sprites.get(prefix) != following.get(prefix) {
+    if object_rom.get(prefix) != following.get(prefix) {
         return Err(bad());
     }
-    let address = graphics.sprite_source.advanced(accepted);
+    let address = landing_site::object_address(accepted);
     let channel = landing_site::channel(current.ppu.dma[1]);
-    let selected = if channel.source == address.advanced(1).offset {
+    let selected = if channel.source == address.offset.wrapping_add(1) {
         Some(address)
     } else if channel.source == address.offset {
         None
@@ -228,9 +228,9 @@ fn observed_sprite_transfer(
         return Err(bad());
     }
     Ok(Transfer {
-        source: graphics.sprite_source,
+        source: landing_site::OBJECT_SOURCE,
         destination: SPRITE_DESTINATION,
-        length: graphics.sprite_length,
+        length: landing_site::OBJECT_LENGTH,
         accepted,
         committed: pending.offset,
         pending: Some(pending),
@@ -240,7 +240,7 @@ fn observed_sprite_transfer(
 
 pub(crate) fn native(
     receiving: super::ReceivingCut<'_>,
-    graphics: &Graphics,
+    object_rom: &[u8],
     rows: &mut Rows<'_>,
 ) -> Result<ExpectedCut, Outcome> {
     let super::ReceivingCut {
@@ -293,7 +293,7 @@ pub(crate) fn native(
             previous,
             record,
             &rows.record(successor)?,
-            graphics,
+            object_rom,
         )?)
     } else {
         None

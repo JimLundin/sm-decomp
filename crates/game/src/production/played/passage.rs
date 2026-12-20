@@ -331,7 +331,7 @@ impl super::State {
         &mut self,
         (room_video, display): (&mut RoomVideo, super::RoomDisplay),
         work: super::ShaftBackground,
-        effects: &[u16],
+        effects: &[data::assets::art::Cell],
     ) -> Result<(), Fault> {
         if !self.passage.room.entry.view.affine() {
             return Ok(());

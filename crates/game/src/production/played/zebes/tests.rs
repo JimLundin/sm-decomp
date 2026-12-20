@@ -1,6 +1,6 @@
 use super::Rules;
 use super::{Colours, Cut, Flow, Frame, SceneSeed, State};
-use crate::state::video::Oam;
+use crate::state::video::{Oam, Video};
 use data::assets::zebes::{EffectContent, Zebes};
 use enum_map::EnumMap;
 use player::health::{EnergyAmount, ProtectionFrames, Warning};
@@ -55,9 +55,8 @@ pub(in crate::production::played) fn bare_content() -> Zebes {
             engine_accent: ColourEffectRef(0),
         },
         ship_map: Vec::new(),
-        ship_tiles: Vec::new(),
         flat_map: Vec::new(),
-        zebes_tiles: Vec::new(),
+        zebes_tiles: data::assets::art::TileSheet::default(),
         pictures: Vec::new(),
         effects: EffectContent::new(),
         navigation_light: ColourEffectRef(0),
@@ -100,7 +99,7 @@ fn handoff_refill_brings_energy_above_capacity_down_and_keeps_the_rest() {
         assert_eq!(live.validate(&content), Ok(()));
         let out = live
             .advance(
-                &content,
+                (&mut Video::default(), &content),
                 (
                     Frame {
                         rules: Rules::REFERENCE,

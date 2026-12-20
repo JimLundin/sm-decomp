@@ -242,16 +242,18 @@ impl super::State {
                     .map(|graphics| &graphics.standard)
                     .ok_or(Fault::ArrivalGraphics)?;
                 room_video
-                    .finish_standard_objects_with_display(&graphics.sprites, display)
+                    .finish_standard_objects_with_display((&graphics.sprites, &[]), display)
                     .ok_or(Fault::ArrivalGraphics)?;
             }
             Readiness::BeamGraphics if timing.work_done.is_ready() => {
-                let (from, words) = content
+                let beam = content
                     .graphics
                     .as_deref()
                     .map(|graphics| &graphics.beam)
                     .ok_or(Fault::ArrivalGraphics)?;
-                room_video.queue_beam_tiles(*from, words);
+                room_video
+                    .queue_beam_tiles(beam)
+                    .ok_or(Fault::ArrivalGraphics)?;
                 room_video.publish_room(None, display)?;
             }
             Readiness::RoomEffects => {
@@ -286,13 +288,15 @@ impl super::State {
         if !self.station.shaft_overlay() {
             return Ok(());
         }
-        let bytes = &content
+        let overlay = &content
             .graphics
             .as_deref()
             .ok_or(Fault::ArrivalGraphics)?
             .shaft
             .overlay;
-        room_video.queue_overlay_tiles(bytes);
+        room_video
+            .queue_overlay_tiles(overlay)
+            .ok_or(Fault::ArrivalGraphics)?;
         room_video.publish_room(None, display).map(|_| ())
     }
 }

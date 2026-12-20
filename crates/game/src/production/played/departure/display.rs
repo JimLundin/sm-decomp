@@ -30,7 +30,7 @@ pub(super) fn station(video: &mut Video, state: &explosion::State, out: &explosi
 pub(super) fn flight(video: &mut Video, state: &zebes::State, out: &zebes::Output) {
     let picture = &out.scene.picture;
     display::write_zebes(&mut video.batch.registers, picture);
-    if out.pages.is_some() {
+    if out.scene.requests.pages.is_some() {
         display::setup_flight(video);
     }
     publish(video, &state.colours.palette, &state.oam);

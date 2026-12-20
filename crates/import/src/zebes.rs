@@ -1,8 +1,10 @@
 use std::num::NonZeroU16;
 
+use crate::art::{Depth, cell, sheet as decode_sheet};
 use crate::frames::SheetBuilder;
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
+use data::assets::art::AffineTileIndex;
 use data::assets::zebes::{
     CaptionContent, CaptionHolds, Colour, ColourEffect, ColourEffectRef, DrawingPages,
     EffectContent, PageRefs, PaletteRef, PixelPoint, PlacedPicture, PlanetPictures,
@@ -100,14 +102,18 @@ pub fn import(rom: Lorom<'_>) -> Result<Zebes, Refused> {
     let ship_map = graphics(read.record("Zebes ship map"), 0x96, 0xfe69, 0x600)?
         .into_iter()
         .skip(0x300)
+        .map(AffineTileIndex)
         .collect();
-    let ship_tiles = graphics(read.record("Zebes ship tiles"), 0x95, 0xa82f, 0x4000)?;
-    let flat_map = words(&graphics(read.record("Zebes map"), 0x97, 0x8adb, 0x800)?);
-    let zebes_tiles = words(&graphics(read.record("Zebes tiles"), 0x96, 0xec76, 0x4000)?);
+    let flat_map = words(&graphics(read.record("Zebes map"), 0x97, 0x8adb, 0x800)?)
+        .into_iter()
+        .map(cell)
+        .collect();
+    let tiles = read.record("Zebes tiles");
+    let zebes_tiles = decode_sheet(&graphics(tiles, 0x96, 0xec76, 0x4000)?, Depth::Four)
+        .ok_or_else(|| tiles.refused(Why::Layout))?;
     Ok(Zebes {
         scene,
         ship_map,
-        ship_tiles,
         flat_map,
         zebes_tiles,
         pictures: placements

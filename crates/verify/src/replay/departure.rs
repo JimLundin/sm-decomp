@@ -16,12 +16,12 @@ pub(crate) struct ReceivingCut<'a> {
 pub(crate) fn check_receiving(
     production: &game::production::Production,
     receiving: ReceivingCut<'_>,
-    graphics: &data::assets::landing_site::Graphics,
+    object_rom: &[u8],
     rows: &mut Rows<'_>,
 ) -> Result<(), Outcome> {
     super::compared(
         receiving.cut,
-        &observations::native(receiving, graphics, rows)?.fields,
+        &observations::native(receiving, object_rom, rows)?.fields,
         &actual(production, receiving.cut)?,
     )
 }

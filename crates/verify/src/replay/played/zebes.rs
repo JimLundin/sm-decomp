@@ -5,8 +5,10 @@ use super::{
 use crate::replay::{data_failure, result::Outcome, zebes};
 use std::path::Path;
 
-const SEED: &[&str] =
-    &["station blackout, carried health, landing destination, palette and sprite buffer"];
+const SEED: &[&str] = &[
+    "station blackout, carried health, landing destination, palette and sprite buffer",
+    "carried video including the affine graphics",
+];
 const BORROWED: &[&str] = &["work completion (T1)"];
 pub(crate) const MASKED: &[&str] = &[
     "partial setup writes during lag (E2 and T1)",

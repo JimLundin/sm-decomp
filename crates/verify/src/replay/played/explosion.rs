@@ -7,6 +7,7 @@ pub(super) mod shaft;
 
 use super::{Report, Stop, rows::Rows};
 use crate::replay::index::Checkpoints;
+use crate::replay::landing_site::{OBJECT_LENGTH, OBJECT_SOURCE, object_position, object_rom};
 use crate::replay::{compared, data_failure, explosion, result::Outcome, zebes};
 use game::exact::direct_dma::TransferPosition;
 use game::production::played::departure::{Content, Fault, Input, Run};
@@ -27,11 +28,13 @@ pub(crate) fn play(
     previous: FrameRecord,
     (row, start, end): (&str, u64, u64),
 ) -> Result<Report, Outcome> {
+    let image = crate::replay::cartridge::open(path)?;
+    let object_rom = object_rom(image.lorom())?;
     let (held, stop, seed_held) = if shaft::starts(&previous)? {
         let (shaft, assets) = shaft::seed(path, &previous)?;
         let (held, stop) = through_shaft(
             (shaft, assets),
-            rows,
+            (rows, object_rom),
             (previous, start.saturating_add(1)..=end),
         )?;
         (held, stop, SHAFT_SEED)
@@ -39,7 +42,7 @@ pub(crate) fn play(
         let (production, assets) = admit_seed(path, &previous)?;
         let (held, stop) = through(
             (production, &assets, Checkpoints::Omitted),
-            rows,
+            (rows, object_rom),
             (previous, start.saturating_add(1)..=end),
             #[cfg(test)]
             None,
@@ -63,7 +66,7 @@ pub(crate) fn play(
 
 pub(crate) fn through_shaft(
     (shaft, assets): (game::State, game::production::escape_departure::Content),
-    rows: &mut Rows<'_>,
+    rows: (&mut Rows<'_>, &[u8]),
     window: (FrameRecord, core::ops::RangeInclusive<u64>),
 ) -> Result<(u64, Stop), Outcome> {
     let departure = assets.departure.clone();
@@ -79,7 +82,7 @@ pub(crate) fn through_shaft(
 
 pub(super) fn through_admitted_shaft(
     (production, departure): (Production, Content),
-    rows: &mut Rows<'_>,
+    rows: (&mut Rows<'_>, &[u8]),
     window: (FrameRecord, core::ops::RangeInclusive<u64>),
     #[cfg(test)] carried: Option<Production>,
 ) -> Result<(u64, Stop), Outcome> {
@@ -94,7 +97,7 @@ pub(super) fn through_admitted_shaft(
 
 fn through(
     (mut production, assets, checkpoints): (Production, &Content, Checkpoints),
-    rows: &mut Rows<'_>,
+    (rows, object_rom): (&mut Rows<'_>, &[u8]),
     (mut previous, cuts): (FrameRecord, core::ops::RangeInclusive<u64>),
     #[cfg(test)] mut carried: Option<Production>,
 ) -> Result<(u64, Stop), Outcome> {
@@ -106,7 +109,7 @@ fn through(
             return Err(data_failure(Some(cut), "departure row join"));
         }
         let timing = explosion::timing(&previous, &current)?;
-        let input = departure_input(&production, (&previous, &current), assets, timing.clone())?;
+        let input = departure_input(&production, (&previous, &current), timing.clone())?;
         let restore = rows.proving_checkpoints() || checks_shaft_cut(checkpoints, &input);
         let restored = if restore {
             Some(shaft_checkpoint(&production, cut)?)
@@ -178,7 +181,8 @@ fn through(
             current: &current,
             cut,
         };
-        let checked = station.check_outputs((&production, &output), observed, (assets, rows));
+        let checked =
+            station.check_outputs((&production, &output), observed, (assets, rows, object_rom));
         let checked = checked.and_then(|()| check_carried(&production, &current, &timing, cut));
         if let Err(why) = checked {
             return Ok((held, Stop::At(why)));
@@ -195,11 +199,10 @@ fn through(
 fn departure_input(
     production: &Production,
     (previous, current): (&FrameRecord, &FrameRecord),
-    assets: &Content,
     timing: game::production::played::explosion::Cut,
 ) -> Result<Input, Outcome> {
     Ok(match production.departure() {
-        Some(run) if run.loading() => Input::Loader(landing_work(run, current, &assets.landing)?),
+        Some(run) if run.loading() => Input::Loader(landing_work(run, current)?),
         Some(_) => Input::Scene(timing),
         None => Input::Shaft {
             work: crate::replay::blackout::work(
@@ -250,7 +253,7 @@ fn departure_work(output: &ProductionOutputs) -> Option<ModelWork> {
     } else if let Some(EscapeOutput::Zebes(output)) = output.escape() {
         Some(ModelWork::FlightToZebes {
             sprites_drawn: output.scene.picture.sprites.len(),
-            pages_published: output.pages.is_some(),
+            pages_published: output.scene.requests.pages.is_some(),
         })
     } else if matches!(output.escape(), Some(EscapeOutput::LandingSite)) {
         Some(ModelWork::LandingLoad)
@@ -295,7 +298,7 @@ impl StationWitness {
         &mut self,
         (production, output): (&Production, &ProductionOutputs),
         observed: crate::replay::departure::ReceivingCut<'_>,
-        (assets, rows): (&Content, &mut Rows<'_>),
+        (assets, rows, object_rom): (&Content, &mut Rows<'_>, &[u8]),
     ) -> Result<(), Outcome> {
         let crate::replay::departure::ReceivingCut {
             previous,
@@ -318,7 +321,7 @@ impl StationWitness {
                 &zebes::actual(production, output)?,
             )
         } else if matches!(output.escape(), Some(EscapeOutput::LandingSite)) {
-            crate::replay::departure::check_receiving(production, observed, &assets.landing, rows)
+            crate::replay::departure::check_receiving(production, observed, object_rom, rows)
         } else {
             Err(data_failure(Some(cut), "departure output scope"))
         }
@@ -377,53 +380,17 @@ const SHAFT_SEED: &[&str] = &[
 
 pub(crate) use shaft::{interrupted as shaft_interrupted, starts as shaft_starts};
 
-pub(crate) fn receiving_work(
-    record: &FrameRecord,
-    graphics: &data::assets::landing_site::Graphics,
-) -> Result<Work, Outcome> {
-    let channel = crate::replay::landing_site::channel(record.ppu.dma[1]);
-    let accepted = graphics
-        .sprite_length
-        .checked_sub(channel.count)
-        .ok_or_else(|| data_failure(Some(record.index), "landing DMA remaining count"))?;
-    let ahead = channel
-        .source
-        .wrapping_sub(graphics.sprite_source.offset)
-        .wrapping_sub(accepted);
-    if channel.source_bank != graphics.sprite_source.bank
-        || ahead > 1
-        || !matches!(record.cut, oracle_record::Cut::VblankWithoutNmi)
-    {
-        return Err(data_failure(
-            Some(record.index),
-            "landing DMA read selection",
-        ));
-    }
-    Ok(Work::Open(if ahead == 1 {
-        TransferPosition::ReadSelected(accepted)
-    } else {
-        TransferPosition::BetweenReads(accepted)
-    }))
-}
-
-fn landing_work(
-    run: &Run,
-    record: &FrameRecord,
-    graphics: &data::assets::landing_site::Graphics,
-) -> Result<Work, Outcome> {
+fn landing_work(run: &Run, record: &FrameRecord) -> Result<Work, Outcome> {
     match run.carry.landing.phase() {
-        landing_site::Phase::Pending => receiving_work(record, graphics),
-        landing_site::Phase::Sprites(transfer) => {
+        landing_site::Phase::Pending => Ok(Work::Open(object_position(record)?)),
+        landing_site::Phase::Sprites(_) => {
             let channel = crate::replay::landing_site::channel(record.ppu.dma[1]);
-            if channel.source_bank != transfer.source.bank {
+            if channel.source_bank != OBJECT_SOURCE.bank {
                 return Ok(Work::Transfer(TransferPosition::BetweenReads(
-                    transfer.length,
+                    OBJECT_LENGTH,
                 )));
             }
-            let Work::Open(position) = receiving_work(record, graphics)? else {
-                return Err(data_failure(Some(record.index), "landing transfer receipt"));
-            };
-            Ok(Work::Transfer(position))
+            Ok(Work::Transfer(object_position(record)?))
         }
         landing_site::Phase::Ready => Err(data_failure(
             Some(record.index),

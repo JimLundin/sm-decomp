@@ -3,7 +3,8 @@ use crate::exact::enemy_tiles::{ENEMY_SHEET_BYTES, ENEMY_UPLOAD_BYTES};
 use crate::exact::vram_map::index;
 use crate::state::video::Scroll;
 use data::assets::art::{TILE_SIDE, Tile};
-use data::assets::landing_site::Fills;
+use data::assets::landing_site::{BACKGROUND_TILES, Fills, OBJECT_TILES};
+use data::dma::BusAddress;
 
 fn restore(room: RoomVideo) -> RoomVideo {
     let bytes = canonical::try_to_bytes(&room).unwrap();
@@ -13,28 +14,48 @@ fn restore(room: RoomVideo) -> RoomVideo {
 
 #[test]
 fn room_video_restore_continues_the_selected_standard_object_read() {
-    let graphics = StandardGraphics {
-        background: vec![1; room_region(RoomRegion::StandardBg3).len()],
-        sprites: vec![2, 3, 4, 5],
-        sprite_source: BusAddress::default().advanced(2),
-        sprite_length: 4,
+    let mut graphics = StandardGraphics {
+        background: TileSheet(vec![Tile([[1; TILE_SIDE]; TILE_SIDE]); BACKGROUND_TILES]),
+        sprites: TileSheet(vec![Tile::default(); OBJECT_TILES]),
         fills: Fills {
             top_band: 0,
             first_blank: 0,
             second_blank: 0,
         },
     };
+    graphics.sprites.0[0].0[0] = [1, 2, 0, 0, 0, 0, 0, 0];
+    graphics.sprites.0[0].0[1] = [2, 1, 0, 0, 0, 0, 0, 0];
     let mut room = RoomVideo::default();
+    room.video.memory.vram[0x4800] = 0x4567;
+    let start = index(Room(RoomTarget::SpritePage));
+    room.video.memory.vram[start] = 0xbeef;
+    let mut invalid = graphics.clone();
+    invalid.background.0[1].0[2][3] = 4;
+    let before = room.clone();
+    assert!(room.standard_graphics(&invalid, 2).is_none());
+    assert_eq!(room, before);
+    invalid = graphics.clone();
+    invalid.sprites.0.last_mut().unwrap().0[7][7] = 16;
+    assert!(room.standard_graphics(&invalid, 2).is_none());
+    assert_eq!(room, before);
     room.standard_graphics(&graphics, 2).unwrap();
     let mut room = restore(room);
     let transfer = room.standard_objects().unwrap();
-    assert_eq!(transfer.selected, Some(graphics.sprite_source.advanced(2)));
-    assert_eq!(transfer.pending.unwrap().value, 3);
-    assert_eq!(room.standard_bg3().unwrap(), graphics.background);
-    room.finish_standard_objects(&graphics.sprites).unwrap();
-    let start = index(Room(RoomTarget::SpritePage));
-    assert_eq!(&room.video.memory.vram[start..][..2], &[0x0302, 0x0504]);
-    assert_eq!(room.standard_objects().unwrap().committed, 4);
+    assert_eq!(
+        transfer.selected,
+        Some(BusAddress {
+            bank: 0x9a,
+            offset: 0xd202
+        })
+    );
+    assert_eq!(transfer.pending.unwrap().value, 0x40);
+    assert_eq!(room.video.memory.vram[start], 0xbe80);
+    assert_eq!(room.standard_bg3().unwrap(), vec![0x00ff; 0x800]);
+    assert_eq!(room.video.memory.vram[0x4800], 0x4567);
+    room.finish_standard_objects(&graphics.sprites, &[])
+        .unwrap();
+    assert_eq!(&room.video.memory.vram[start..][..2], &[0x4080, 0x8040]);
+    assert_eq!(room.standard_objects().unwrap().committed, 0x2e00);
 }
 
 #[test]
@@ -109,8 +130,10 @@ fn room_video_restore_keeps_shaft_shadow_and_pending_publication() {
     room.video.batch.registers.scroll[1] = Scroll { x: 5, y: 6 };
     room.pending_platform = Some(Platform {
         start: platform,
-        tiles: [7, 8, 9, 10],
+        tiles: [7, 8, 9, 10].map(data::assets::shaft::PlatformTile),
     });
+    room.video.memory.vram[usize::from(platform.0)..][..4]
+        .copy_from_slice(&[0x1400, 0x3901, 0x9a02, 0xe403]);
     room.begin_ordinary_sprites();
     room.video.batch.oam.low[0].x = 12;
     room.video.memory.vram[shadow.clone()].fill(0);
@@ -143,7 +166,7 @@ fn room_video_restore_keeps_shaft_shadow_and_pending_publication() {
     assert!(room.pending_platform().is_none());
     assert_eq!(
         &room.video.memory.vram[usize::from(platform.0)..][..4],
-        &[7, 8, 9, 10]
+        &[0x1407, 0x3908, 0x9a09, 0xe40a]
     );
     assert_eq!(room.video.memory.oam.low[0].x, 12);
 }
@@ -196,4 +219,64 @@ fn restoring_and_finishing_a_pending_picture_share_the_physical_reach() {
     room.video.batch.oam.low[0].x = 21;
     room.publish_sprites().unwrap();
     assert_eq!(room.video.memory.oam.low[0].x, 17);
+}
+
+#[test]
+fn flyby_holds_pending_affine_patches_in_a_checkpoint() {
+    use actors::bosses::ridley::flyby::{FlybyTransform, FlybyZoom, GetawayView};
+    use data::assets::art::AffineTileIndex;
+    use data::assets::ridley_flyby::{Art, MapPatch};
+    use types::Pair;
+
+    let art = Art {
+        baby: [
+            vec![MapPatch {
+                first: Pair { x: 3, y: 2 },
+                tiles: vec![AffineTileIndex(0x56)],
+            }],
+            Vec::new(),
+            Vec::new(),
+        ],
+        wings: [Vec::new(), Vec::new()],
+    };
+    let mut room = RoomVideo::default();
+    let cell = 0x0103;
+    room.video.memory.vram[cell] = 0x3412;
+    let flyby = GetawayView::Flyby {
+        transform: FlybyTransform {
+            scroll: Pair { x: -1, y: 20 },
+            pivot: Pair { x: 64, y: 64 },
+            matrix: [12, 3, -3, 12],
+        },
+        zoom: FlybyZoom::new(0).unwrap(),
+        body_colours: [render::Colour::BLACK; 15],
+        baby_look: types::Picture::new(0),
+        wing_look: None,
+    };
+    room.prepare_flyby(flyby, Some(&art)).unwrap();
+    assert_eq!(room.video.memory.vram[cell], 0x3412);
+    let mut restored: RoomVideo =
+        canonical::from_bytes(&canonical::try_to_bytes(&room).unwrap()).unwrap();
+    restored.video.batch.registers.scroll[0] = crate::state::video::Scroll::default();
+    restored.publish_flyby().unwrap();
+    room.publish_flyby().unwrap();
+    assert_eq!(restored, room);
+    let video = &restored.video;
+    assert_eq!(video.memory.vram[cell], 0x3456);
+    assert_eq!(video.committed.mode, crate::state::video::BgMode::AFFINE);
+    assert_eq!(video.published.mode, crate::state::video::BgMode::TILED);
+    assert_eq!(
+        video.published.scroll[0],
+        crate::state::video::Scroll { x: 1023, y: 20 }
+    );
+
+    restored
+        .prepare_flyby(GetawayView::Room, Some(&art))
+        .unwrap();
+    restored.publish_flyby().unwrap();
+    let video = &restored.video;
+    assert_eq!(video.memory.vram[cell], 0x3456);
+    assert_eq!(video.committed.mode, crate::state::video::BgMode::TILED);
+    assert_eq!(video.batch.registers.mode7.matrix, [0; 4]);
+    assert_eq!(video.published.mode7.matrix, [12, 3, -3, 12]);
 }

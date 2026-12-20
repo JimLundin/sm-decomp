@@ -1,8 +1,10 @@
 use super::*;
 use crate::state::video::{ColourWrite, FixedColour};
+use data::assets::art::{TILE_SIDE, Tile, TileSheet};
+use data::assets::landing_site::OBJECT_TILES;
 
 #[test]
-fn direct_black_preserves_the_next_nmi_colour_writes() {
+fn opening_landing_publishes_background_and_keeps_queued_colour_writes() {
     let queued = [ColourWrite(0x25), ColourWrite(0x4c), ColourWrite(0x91)];
     let mut video = Video::default();
     video.committed.colour_math.fixed = FixedColour {
@@ -19,11 +21,9 @@ fn direct_black_preserves_the_next_nmi_colour_writes() {
             bg2: vec![0; 1024],
         },
     );
-    let graphics = Graphics {
-        background: vec![0; 4096],
-        sprites: vec![0],
-        sprite_source: data::dma::BusAddress::default(),
-        sprite_length: 1,
+    let mut graphics = Graphics {
+        background: TileSheet(vec![Tile::default(); BACKGROUND_TILES]),
+        sprites: TileSheet(vec![Tile::default(); OBJECT_TILES]),
         fills: data::assets::landing_site::Fills {
             top_band: 0x00f,
             first_blank: 0x06f,
@@ -33,6 +33,9 @@ fn direct_black_preserves_the_next_nmi_colour_writes() {
     let mut random = RandomSequence {
         number: shared_random::RandomNumber(0),
     };
+    let last_tile = graphics.background.0.last_mut().unwrap();
+    last_tile.0[TILE_SIDE - 1][0] = 2;
+    video.memory.vram[0x5000] = 0xbeef;
     loader
         .advance(
             types::NamedStart::LandingSite,
@@ -46,6 +49,7 @@ fn direct_black_preserves_the_next_nmi_colour_writes() {
         .unwrap();
     assert_eq!(video.committed.colour_math.fixed, FixedColour::default());
     assert_eq!(video.batch.fixed_colour, queued);
+    assert_eq!(video.memory.vram[0x4fff..=0x5000], [0x8000, 0xbeef]);
     video.commit_registers();
     assert_eq!(
         video.committed.colour_math.fixed,

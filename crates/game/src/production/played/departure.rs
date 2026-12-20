@@ -1,4 +1,4 @@
-use crate::exact::vram_map::{StationTarget, VideoLayout::Station, index};
+use crate::exact::encode::tiles;
 mod display;
 #[path = "../../frame/departure.rs"]
 mod frame;
@@ -191,11 +191,8 @@ impl Carry {
         (frame, clock): (zebes::Frame, &mut super::frame::State),
     ) -> Result<zebes::Output, Fault> {
         let out = flight
-            .advance(content, (frame, clock), capacity)
+            .advance((video, content), (frame, clock), capacity)
             .map_err(Fault::Flight)?;
-        if let Some(pages) = &out.pages {
-            pages.install_video(video);
-        }
         if frame.cut.finished() {
             display::flight(video, flight, &out);
         }
@@ -209,23 +206,16 @@ impl Carry {
                 graphics,
                 sprites,
             } => {
-                crate::exact::art::station_pages(video, map, graphics, sprites)
-                    .ok_or(Fault::Drawing)?;
+                tiles::station_pages(video, map, graphics, sprites).ok_or(Fault::Drawing)?;
                 self.landing
                     .pending_shadow()
                     .ok_or(Fault::Drawing)?
                     .bg2
                     .fill(0x002f);
             }
-            explosion::Pages::Ship(region, map) => crate::exact::art::station_map(
-                video,
-                index(Station(match region {
-                    scenes::explosion::MapRegion::Upper => StationTarget::UpperMap,
-                    scenes::explosion::MapRegion::Lower => StationTarget::LowerMap,
-                })),
-                map,
-            )
-            .ok_or(Fault::Drawing)?,
+            explosion::Pages::Ship(region, map) => {
+                tiles::station_drawing(video, *region, map).ok_or(Fault::Drawing)?;
+            }
         }
         Ok(())
     }

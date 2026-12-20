@@ -39,7 +39,7 @@ pub(crate) enum ExpectedReader {
 #[derive(Clone, PartialEq, Eq)]
 pub(crate) enum ActualReader {
     Blackout(super::blackout::Entry),
-    StandingBody,
+    StandingBody(std::rc::Rc<import::samus::StandingStripSources>),
     Intro,
     IntroRooms { missiles: u16 },
     Flashback,
@@ -279,9 +279,11 @@ impl ActualReader {
                 InputReader::LandingSite(_),
                 SceneOutputs::Escape(game::production::escape_departure::Output::LandingSite),
             ) => super::landing_site::actual(production),
-            (Self::StandingBody, InputReader::Blackout(_), SceneOutputs::Blackout(out)) => {
-                super::blackout::standing::actual(production, &out)
-            }
+            (
+                Self::StandingBody(sources),
+                InputReader::Blackout(_),
+                SceneOutputs::Blackout(out),
+            ) => super::blackout::standing::actual(production, &out, sources),
             (Self::Blackout(entry), InputReader::Blackout(_), SceneOutputs::Blackout(out)) => {
                 super::blackout::actual(production, &out, *entry)
             }
@@ -350,9 +352,10 @@ impl ActualReader {
             Self::Playback => super::playback::initial(production),
             Self::IntroMissiles => super::intro_missiles::actual(production, None),
             Self::Discovery => super::discovery::actual(production, None),
-            Self::StandingBody => super::blackout::standing::actual(
+            Self::StandingBody(sources) => super::blackout::standing::actual(
                 production,
                 &game::production::blackout::Output::default(),
+                sources,
             ),
             Self::Blackout(entry) => super::blackout::actual(
                 production,
