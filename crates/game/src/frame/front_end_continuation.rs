@@ -64,6 +64,11 @@ impl Continuation {
                 return Ok(());
             }
         };
+        if screens.opening.pending_end() == Some(flow::modes::ModeEnd::IntroFinished)
+            && intro.scene.intro.stage != scenes::intro::state::IntroStage::Done
+        {
+            return Err(Fault::CheckpointContent);
+        }
         let actors = &intro.actors;
         if actors.rooms.is_none() && actors.battle.is_none() && actors.discovery.is_none() {
             return Ok(());

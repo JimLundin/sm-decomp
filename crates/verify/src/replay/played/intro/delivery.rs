@@ -329,6 +329,7 @@ pub(crate) fn run(
                 colours: &state.scene.colours,
             });
             null.extend(publications(&[], None));
+            null.push(super::indexed::music(state.opening.music())?);
             let output = advance_and_restore(&mut live, admission, input, cut)
                 .map_err(|outcome| crate::replay::played::at(cut, outcome))?;
             let produced = Projection {
@@ -336,8 +337,13 @@ pub(crate) fn run(
                 report: output.as_deref(),
                 admission,
             };
-            let (expected, actual) = project(&mut reading, input, produced)
+            let (mut expected, mut actual) = project(&mut reading, input, produced)
                 .map_err(|outcome| crate::replay::played::at(cut, outcome))?;
+            super::indexed::expect_music(&mut expected, current)
+                .map_err(|outcome| crate::replay::played::at(cut, outcome))?;
+            actual.push(super::indexed::music(
+                delivery(&live, cut)?.opening.music(),
+            )?);
             compared(cut, &expected.fields, &actual)?;
             result.record(&expected, &null, cut)?;
             result.restored(1)?;
@@ -391,7 +397,6 @@ fn advance_and_restore(
             return Err(data_failure(Some(cut), "discovery room work timing"));
         }
     };
-    let current = input.current;
     let input = SceneFrame::Intro(ScriptCut {
         turn,
         load: flow::modes::MusicLoadTiming::NoReturn,
@@ -406,8 +411,6 @@ fn advance_and_restore(
     if restored.advance(input.into()).as_ref() != Ok(&output) || restored != *live {
         return Err(failure());
     }
-    let music = delivery(live, cut)?.opening.music();
-    super::music_request::compare(current, cut, music, &music.reply())?;
     let Some(SceneOutputs::Intro(report)) = output.scene else {
         return Err(data_failure(Some(cut), "delivery scene receipt"));
     };

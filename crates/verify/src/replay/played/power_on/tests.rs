@@ -268,6 +268,7 @@ fn check_flight_entry(
     let expected = *health;
     run.production = with_opening(&run, state, run.production.world().frame_clock);
     let opening = run.production.clone();
+    refuse_retired_intro(&opening, observed);
     let (flight, _) = run.into_flight(rom, handoff, observed).unwrap();
     check_transfers(&opening, handoff, &flight.production);
     assert_eq!(flight.owners().unwrap().arrival.health, expected);
@@ -278,6 +279,28 @@ fn check_flight_entry(
         flight.input.bindings,
         crate::replay::hud::Bindings::new(game::exact::pad::bit(L), game::exact::pad::bit(R),)
     );
+}
+
+fn refuse_retired_intro(opening: &Production, observed: ObservedCut<'_>) {
+    let saved = opening.save().unwrap();
+    let mut restored = opening.restore_from(&saved).unwrap();
+    let platform = super::Borrowed::read(observed.record, observed.record, None).unwrap();
+    let frame = super::front_end::Cut {
+        end: super::front_end::FrameInput {
+            work: scenes::menu::FrameEnd::OneFinished(types::Set::default()),
+            upload: scenes::boot::DriverUpload::Continuing,
+            load: flow::modes::MusicLoadTiming::NoReturn,
+            work_end: flow::modes::OpeningWorkTiming::AtFrameEnd,
+        },
+        in_flight: types::Set::default(),
+        platform: &platform,
+    };
+    assert!(
+        restored
+            .advance(game::production::SceneFrame::FrontEnd(frame).into())
+            .is_err()
+    );
+    assert_eq!(restored.save().unwrap(), saved);
 }
 
 fn check_transfers(opening: &Production, handoff: &flow::modes::HandOn<()>, flight: &Production) {

@@ -84,6 +84,7 @@ fn the_setup_reports_music_requests_in_order() {
         journey
             .step((&mut frame, &mut opening), end, (&scene, &bank))
             .unwrap()
+            .scene
     };
     assert_eq!(step(cut(FrameEnd::NoneFinished)), None);
     let report = step(finished()).unwrap();
@@ -118,7 +119,7 @@ fn a_lagged_frame_opens_the_pass_without_advancing_the_flight() {
         cut(FrameEnd::NoneFinished),
         (&authored_flight(), &bank),
     );
-    assert_eq!(report, Ok(None));
+    assert_eq!(report.unwrap().scene, None);
     assert_eq!(journey.stage, Stage::Flight(State::begins()));
     assert_eq!(opening.pass(), flow::modes::OpeningMusicPass::Open);
 }
@@ -134,7 +135,7 @@ fn the_flight_plays_to_its_end_and_then_hands_on() {
         |journey: &mut Journey, end| journey.step((&mut frame, &mut opening), end, (&scene, &bank));
     let mut frames = 0;
     let brightness = loop {
-        let report = step(&mut journey, finished()).unwrap().unwrap();
+        let report = step(&mut journey, finished()).unwrap().scene.unwrap();
         frames += 1;
         assert!(frames < 1000, "the flight ends");
         if report.arrived() {
@@ -142,7 +143,12 @@ fn the_flight_plays_to_its_end_and_then_hands_on() {
         }
     };
     assert_eq!(brightness, ScreenLight::BLACK);
-    assert_eq!(step(&mut journey, cut(FrameEnd::NoneFinished)), Ok(None));
+    assert_eq!(
+        step(&mut journey, cut(FrameEnd::NoneFinished))
+            .unwrap()
+            .scene,
+        None
+    );
     assert_eq!(
         journey.stage,
         Stage::Arrival(ScreenLight::BLACK),
@@ -198,7 +204,7 @@ fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
     };
     let mut live = admit(art.clone(), rules);
     for _ in 0..1000 {
-        let report = live.advance_flight(finished()).unwrap().unwrap();
+        let report = live.advance_flight(finished()).unwrap().scene.unwrap();
         if report.arrived() {
             break;
         }
@@ -243,10 +249,11 @@ fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
     };
     let mut restored = Production::restore(&saved, content, rules).unwrap();
     let input = SceneFrame::CeresFlight(cut(FrameEnd::NoneFinished));
-    assert_eq!(
+    assert!(matches!(
         restored.advance(input.into()).unwrap().scene,
-        Some(SceneOutputs::CeresFlight(None))
-    );
+        Some(SceneOutputs::CeresFlight(report)) if report.scene.is_none()
+            && matches!(&report.music.events[..], [flow::modes::OpeningEvent::Admitted(_)])
+    ));
     let Some(crate::ModeState::CeresFlight(state)) = &restored.state().mode else {
         panic!("restored flight owner");
     };

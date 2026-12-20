@@ -1,3 +1,4 @@
+mod cadence;
 use super::{data_failure, result::Outcome};
 use data::assets::music::{set_at, set_number, track_at, track_number};
 use sound::{
@@ -84,35 +85,60 @@ pub(crate) fn room_words(request: &MusicRequest) -> Result<[u16; 2], Outcome> {
     words(request)
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum Window {
+    FrontEnd,
+    ExtraTitle,
+    Flight { reading: bool },
+    Arrival,
+}
+
 pub(crate) fn compare_opening(
-    previous: &[u8],
-    record: &oracle_record::FrameRecord,
-    cut: u64,
+    records: super::departure::ReceivingCut<'_>,
+    window: Window,
     report: &flow::modes::OpeningCutReport,
 ) -> Result<(), Outcome> {
-    use flow::modes::OpeningEvent;
-    let current = &record.wram;
+    use flow::modes::{Mode, OpeningEvent};
+    cadence::compare(records, window, &report.events)?;
+    let previous = &records.previous.wram;
+    let current = &records.current.wram;
+    let cut = records.cut;
     let written = queued_since(previous, current)?;
     let mut offers = written.iter();
-    let mut samples = 0_usize;
+    let expected = match window {
+        Window::Flight { .. } => Mode::FlightToCeres,
+        Window::FrontEnd | Window::ExtraTitle | Window::Arrival => Mode::Intro,
+    };
+    let mut sampled = false;
     for event in &report.events {
-        if let OpeningEvent::Offer {
-            request,
-            result: sound::MusicOfferResult::Joined,
-        } = event
-            && offers.next() != Some(&words(request)?)
+        if let OpeningEvent::Offer { request, result } = event
+            && (*result != sound::MusicOfferResult::Joined
+                || offers.next() != Some(&words(request)?))
         {
             return Err(difference(cut, "music.offer"));
         }
-        if let OpeningEvent::Sample(flow::modes::Mode::Intro, sample) = event {
-            samples = samples.saturating_add(1);
-            compare_sample(previous, current, written.len(), (cut, sample))?;
+        let OpeningEvent::Sample(owner, sample) = event else {
+            continue;
+        };
+        if *owner != expected || sampled || offers.len() != written.len() {
+            return Err(difference(cut, "music.sample"));
         }
+        sampled = true;
+        compare_sample(previous, current, written.len(), (cut, sample))?;
     }
     if offers.next().is_some() {
         return Err(difference(cut, "music.offer"));
     }
-    if samples > 1 || matches!(cut, 569 | 673) && samples != 1 || cut == 622 && samples != 0 {
+    let reading = match window {
+        Window::Flight { reading } => reading,
+        Window::FrontEnd => match cut {
+            569 | 673 => true,
+            622 => false,
+            _ => return Ok(()),
+        },
+        Window::ExtraTitle | Window::Arrival => false,
+    };
+    if sampled != reading {
         return Err(difference(cut, "music.sample"));
     }
     Ok(())
@@ -218,16 +244,7 @@ pub(crate) fn seed(
 }
 
 pub(crate) fn recorded(record: &oracle_record::FrameRecord) -> Result<MusicRequestState, Outcome> {
-    use oracle_record::{Cut, NmiKind};
-    let loading = match record.cut {
-        Cut::NmiReturn(nmi) if nmi.kind == NmiKind::Requested => false,
-        Cut::NmiReturn(oracle_record::Nmi { interrupted_pc, .. })
-        | Cut::NmiStillRunning { interrupted_pc } => {
-            (0x0080_8024..0x0080_8110).contains(&interrupted_pc)
-        }
-        Cut::VblankWithoutNmi => record.cpu.k == 0x80 && (0x8024..0x8110).contains(&record.cpu.pc),
-    };
-    let upload = if loading {
+    let upload = if cadence::uploading(record) {
         SetUpload::InProgress
     } else {
         SetUpload::Idle

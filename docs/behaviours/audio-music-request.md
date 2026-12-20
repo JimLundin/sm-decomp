@@ -32,12 +32,9 @@ differences list names the separate start and passage boundaries.
 This round replaces the broad closure on `sound::MusicRequestState::pass` and the public
 waiting lists in `crates/clean/sound/src/music_request.rs`. It replaces the repeated request
 constructors and the differing report labels for the senders below in `scenes`, `actors` and
-`rooms`. It replaces the platform-supplied music reply in game's front end and flight
-continuations (`production/played/front_end`, `production/played/intro.rs`,
-`production/played/flight.rs` and the matching files under `frame`) and the replay's reply
-loan in `played/screens.rs` and `played/flight.rs`. The bank encoding belongs to the shared
-music catalogue and replay adapter. Its scope includes the per-sender station selection
-projection and delay encoding.
+`rooms`. The front end, Intro and Flight carry the music state between cuts. Verify
+compares the resulting replies with the recording. The shared music catalogue and replay
+adapter encode the selected station music and the delay of each request.
 
 **Leaves to others.** The senders own what they ask for and when they read the reply.
 [Modes](modes.md) owns scene admission and handoffs. The room's ordering belongs to

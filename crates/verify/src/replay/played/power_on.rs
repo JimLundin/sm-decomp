@@ -619,7 +619,17 @@ impl Run {
             screens.opening.music(),
             &report.music.reply,
         )?;
-        music_request::compare_opening(&observed.previous.wram, observed.record, cut, &report.music)
+        let window = if self.extra_finished.binary_search(&cut).is_ok() {
+            music_request::Window::ExtraTitle
+        } else {
+            music_request::Window::FrontEnd
+        };
+        let records = crate::replay::departure::ReceivingCut {
+            previous: observed.previous,
+            current: observed.record,
+            cut,
+        };
+        music_request::compare_opening(records, window, &report.music)
             .map_err(|error| super::at(cut, error))
     }
 

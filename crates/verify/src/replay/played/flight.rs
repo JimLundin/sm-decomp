@@ -545,7 +545,7 @@ impl Run {
             return Err(Outcome::CheckpointFailure { cut });
         }
         let music = self.owners()?.opening.music();
-        music_request::compare(current, cut, music, &music.reply())?;
+        music_request::compare(current, cut, music, &report.music.reply)?;
         let previous_function = word(&previous.wram, source::CINEMATIC_ACTIVE).map_err(at)?;
         let waiting = STAGES.contains(&(previous_function, Stage::WaitingForMusic));
         let sampled = if waiting && super::finished(current) {
@@ -553,6 +553,14 @@ impl Run {
         } else {
             None
         };
+        let window = match self.owners()?.journey.stage {
+            flight::Stage::Flight(_) => music_request::Window::Flight {
+                reading: sampled.is_some(),
+            },
+            flight::Stage::Arrival(_) => music_request::Window::Arrival,
+        };
+        music_request::compare_opening(observed, window, &report.music).map_err(at)?;
+        let report = report.scene;
         if report
             .as_ref()
             .and_then(|frame| frame.music_sample.as_ref())

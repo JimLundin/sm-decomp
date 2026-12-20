@@ -102,6 +102,28 @@ fn player(initial: State) -> Production {
     .unwrap()
 }
 
+#[test]
+fn a_pending_intro_end_cannot_resume_on_the_first_page() {
+    use flow::modes::{Mode, ModeEnd, OpeningMusicCheckpoint, OpeningMusicPass, OpeningMusicState};
+    let bank = data::assets::music::bank().unwrap();
+    let checkpoint = OpeningMusicCheckpoint {
+        pass: OpeningMusicPass::AwaitingFrameEnd,
+        pending_end: Some(ModeEnd::IntroFinished),
+        dispatched_file: None,
+        music: sound::MusicRequestState::POWER_ON,
+    };
+    let opening = OpeningMusicState::admit(checkpoint, Mode::Intro, &bank).unwrap();
+    let mut state = begins(Language::English).unwrap();
+    state.intro.stage = IntroStage::PageOneWaits;
+    let playback = Playback::new(state, opening);
+    let result = Production::admit_scene(
+        ModeState::Intro(GameIntro::Script(Box::new(playback))),
+        SceneContent::Intro(Box::new(content(&scene())), bank.into()),
+        crate::production::Rules::default(),
+    );
+    assert!(result.is_err());
+}
+
 fn held(game: &Production) -> &State {
     let Some(ModeState::Intro(GameIntro::Script(playback))) = &game.state().mode else {
         panic!()

@@ -182,6 +182,10 @@ fn after_screen(before: &State, after: &State) -> Option<FrameOfWork> {
     let (State::Screens(before), State::Screens(after)) = (before, after) else {
         return None;
     };
+    if before.retiring_options() {
+        return crate::production::scene_mode::options_settings(&after.screen)
+            .map(FrameOfWork::Options);
+    }
     match (&before.screen, &after.screen) {
         (Screen::FileSelect(file), next) => {
             let FileSelectStage::Menu(_) = file.menu.stage else {

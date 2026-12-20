@@ -100,6 +100,7 @@ impl PlayingIntro {
             scenes::intro::state::IntroRoom::Discovery,
         ));
         let report = IntroOpeningReport::from_events(&events, work.timing.publication());
+        output.draws = u16::from(events.contains(&IntroCutEvent::DrawAsked));
         let mut published = None;
         for event in events {
             self.receive_event(
@@ -114,7 +115,6 @@ impl PlayingIntro {
         if !matches!(work.timing.work, IntroWork::AtRest) {
             self.pending = Some(work);
         }
-        output.draws = u16::from(starting);
         output.intro_picture = published.as_ref().map(|_| IntroPicturePublication);
         output.discovery = self
             .discovery_picture(published_stage, published.as_mut(), context)
