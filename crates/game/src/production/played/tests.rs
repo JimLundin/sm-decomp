@@ -321,7 +321,7 @@ fn loader(rooms: &Rooms) -> rooms::loader::LoaderContent {
 mod door_fixture;
 #[path = "../../../../clean/actors/tests/pad_fixture/mod.rs"]
 mod pad_fixture;
-#[path = "../../../../clean/actors/tests/ridley_fixture/content.rs"]
+#[path = "../../../../clean/actors/tests/ridley_content/mod.rs"]
 mod ridley_content;
 #[path = "../../../../clean/actors/tests/ridley_fixture/mod.rs"]
 mod ridley_fixture;

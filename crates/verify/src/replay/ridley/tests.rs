@@ -12,7 +12,7 @@ use core::num::Wrapping;
 use types::Pair;
 use types::program::{Frames, Step};
 
-#[path = "../../../../clean/actors/tests/ridley_fixture/content.rs"]
+#[path = "../../../../clean/actors/tests/ridley_content/mod.rs"]
 mod ridley_content;
 #[path = "../../../../clean/actors/tests/ridley_fixture/mod.rs"]
 mod ridley_fixture;

@@ -1,7 +1,6 @@
 #![cfg(test)]
 
 mod door_fixture;
-#[path = "ridley_fixture/content.rs"]
 mod ridley_content;
 mod ridley_fixture;
 mod vent_fixture;
