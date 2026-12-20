@@ -5,20 +5,27 @@ use std::collections::BTreeMap;
 
 use render::{Colour, RowColours};
 use scenes::flashback::{
-    Art, Brain, BrainPhase, BurstPlace, BurstSize, ContactLine, DrawRank, Effects, EncounterState,
-    EncounterTurn, FightCue, FightDrawing, FlashBeats, FlashContents, FlashRow, FlashbackBurst,
-    HitThreshold, PairSchedule, PendingStart, PriorHits, ReturnDissolve, Ring, RingKnockback,
-    RingPair, RingPath, RoomBackgroundY, RoomPlay, Rules, ShakeBeats, ShakeHold, ShakeTravel,
-    ShotCandidate, ShotId, ShotKind, admit_start, beat, pictures,
+    Art, Brain, BrainPhase, BurstPlace, BurstSize, ContactLine, DrawRank, Effects,
+    EncounterContent, EncounterState, EncounterTurn, FightCue, FightDrawing, FlashBeats,
+    FlashContents, FlashRow, FlashbackBurst, HitThreshold, PairSchedule, PendingStart, PriorHits,
+    ReturnDissolve, Ring, RingKnockback, RingPair, RingPath, RoomBackgroundY, RoomPlay, Rules,
+    ShakeBeats, ShakeHold, ShakeTravel, ShotCandidate, ShotId, ShotKind, admit_start, beat,
+    pictures,
 };
 use serde::Deserialize;
 use types::program::{At, Cursor, Frames, StepIndex};
 use types::{Pair, Parity, Side};
 
+mod flashback_programs;
+
+use flashback_programs::{PicturePrograms, ProgramTrace, reference_content};
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VectorFile {
     vector: Vec<Vector>,
+    picture_programs: PicturePrograms,
+    picture_program: Vec<ProgramTrace>,
 }
 
 #[derive(Deserialize)]
@@ -280,8 +287,22 @@ fn step_of(cursor: Cursor) -> usize {
     }
 }
 
-fn burst_step_of(step: i8) -> usize {
-    usize::try_from(step.wrapping_add(1)).expect("a burst step from -1")
+fn burst_cursor(step: i8, beats: u16) -> Cursor {
+    if step == -1 {
+        return Cursor {
+            at: At::Before(StepIndex(0)),
+            hold: hold(beats),
+            counter: None,
+        };
+    }
+    cursor(usize::try_from(step).expect("a burst step from -1"), beats)
+}
+
+fn burst_step_of(cursor: Cursor) -> i8 {
+    match cursor.at {
+        At::Before(StepIndex(0)) => -1,
+        At::Before(_) | At::On(_) => i8::try_from(step_of(cursor)).expect("a small step"),
+    }
 }
 
 fn state_of(doc: &StateDoc) -> EncounterState {
@@ -311,7 +332,7 @@ fn state_of(doc: &StateDoc) -> EncounterState {
                 x: num::Wrapping(burst.x),
                 y: num::Wrapping(burst.y),
             },
-            clip: cursor(burst_step_of(burst.step), burst.hold),
+            clip: burst_cursor(burst.step, burst.hold),
             rank: DrawRank(burst.rank),
         });
     }
@@ -363,9 +384,7 @@ fn doc_of(state: &EncounterState) -> StateDoc {
         .iter()
         .filter_map(|(place, burst)| {
             burst.map(|burst| {
-                let step = i8::try_from(step_of(burst.clip))
-                    .expect("a small step")
-                    .wrapping_sub(1);
+                let step = burst_step_of(burst.clip);
                 let doc = BurstDoc {
                     x: burst.at.x.0,
                     y: burst.at.y.0,
@@ -457,7 +476,11 @@ fn burst_art_doc(drawing: FightDrawing) -> Option<BurstArtDoc> {
     ))
 }
 
-fn output_doc(effects: Option<Effects>, state: &EncounterState) -> OutputDoc {
+fn output_doc(
+    effects: Option<Effects>,
+    state: &EncounterState,
+    content: &EncounterContent,
+) -> OutputDoc {
     let write = effects.and_then(|effects| effects.palette);
     let palette = match write.map(|write| write.colours) {
         None => "none",
@@ -465,7 +488,7 @@ fn output_doc(effects: Option<Effects>, state: &EncounterState) -> OutputDoc {
         Some(FlashContents::Normal(_)) => "base",
     };
     let intro = effects.and_then(|effects| effects.intro);
-    let drawings = pictures(state);
+    let drawings = pictures(state, content);
     OutputDoc {
         burst_art: Some(drawings.iter().copied().filter_map(burst_art_doc).collect()),
         draw: Some(drawings.into_iter().map(draw_doc).collect()),
@@ -496,7 +519,12 @@ fn shot_of(doc: &ShotDoc) -> ShotCandidate {
     }
 }
 
-fn run_step(state: &mut EncounterState, rules: Rules, inputs: &InputsDoc) -> Option<Effects> {
+fn run_step(
+    state: &mut EncounterState,
+    rules: Rules,
+    inputs: &InputsDoc,
+    content: &EncounterContent,
+) -> Option<Effects> {
     if inputs.start == Some(true) {
         admit_start(state, RoomBackgroundY(inputs.start_offset.unwrap_or(8)));
     }
@@ -525,7 +553,7 @@ fn run_step(state: &mut EncounterState, rules: Rules, inputs: &InputsDoc) -> Opt
             dissolve,
             play: &play,
         },
-        normal_palette(),
+        content,
     ))
 }
 
@@ -572,7 +600,7 @@ fn expected_brain(expected: &StateDoc) -> Option<Maybe<BrainDoc>> {
     brain
 }
 
-fn check(vector: &Vector, failures: &mut Vec<String>) {
+fn check(vector: &Vector, content: &EncounterContent, failures: &mut Vec<String>) {
     assert!(
         ["recorded", "constructed"].contains(&vector.source.as_str()),
         "{}: unknown source",
@@ -584,7 +612,7 @@ fn check(vector: &Vector, failures: &mut Vec<String>) {
     let single = [vector.inputs.clone().unwrap_or_default()];
     let mut effects = None;
     for inputs in vector.steps.as_deref().unwrap_or(&single) {
-        effects = run_step(&mut state, rules, inputs);
+        effects = run_step(&mut state, rules, inputs, content);
     }
     let mut mismatches = Mismatches {
         id: &vector.id,
@@ -600,23 +628,23 @@ fn check(vector: &Vector, failures: &mut Vec<String>) {
         fields!(mismatches, expected, actual; pending_start, offset, pair, rings, bursts);
     }
     if let Some(expected) = &vector.expect.output {
-        let actual = output_doc(effects, &state);
+        let actual = output_doc(effects, &state, content);
         fields!(mismatches, expected, actual; draw, impact, palette, flash_row, burst_art, cue, hide, ring_hit);
     }
 }
 
-fn vectors() -> Vec<Vector> {
-    toml::from_str::<VectorFile>(&vector_file::read("screens-flashback").unwrap())
+fn vectors() -> VectorFile {
+    toml::from_str(&vector_file::read("screens-flashback").unwrap())
         .expect("the vector file parses")
-        .vector
 }
 
 #[test]
 fn every_vector_passes() {
-    let vectors = vectors();
+    let vectors = vectors().vector;
+    let content = reference_content();
     let mut failures = Vec::new();
     for vector in &vectors {
-        check(vector, &mut failures);
+        check(vector, &content, &mut failures);
     }
     assert!(
         failures.is_empty(),

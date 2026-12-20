@@ -1,9 +1,9 @@
 use types::{Pair, Parts, Px};
 
-use crate::flashback::brain::{BRAIN_ORIGIN, breath};
-use crate::flashback::bursts::{BurstSize, burst_clip};
+use crate::flashback::brain::BRAIN_ORIGIN;
+use crate::flashback::bursts;
+use crate::flashback::content::{BurstSize, EncounterContent};
 use crate::flashback::palette::{BOSS_PALETTE, ImagePalette};
-use crate::flashback::rings::ring_clip;
 use crate::flashback::state::{BurstPlace, ClipImage, DrawRank, EncounterState, RingPath};
 
 const BURST_PALETTE: ImagePalette = ImagePalette(5);
@@ -24,8 +24,7 @@ pub struct FightDrawing {
 }
 
 #[must_use]
-pub fn pictures(state: &EncounterState) -> Vec<FightDrawing> {
-    let ring_clip = ring_clip();
+pub fn pictures(state: &EncounterState, content: &EncounterContent) -> Vec<FightDrawing> {
     let rings = state.rings.iter().filter_map(|(path, ring)| {
         let ring = (*ring)?;
         let drawing = FightDrawing {
@@ -34,20 +33,18 @@ pub fn pictures(state: &EncounterState) -> Vec<FightDrawing> {
                 x: ring.position.x.pixel(),
                 y: ring.position.y.pixel(),
             },
-            image: ring_clip.showing(ring.clip)?.image,
+            image: content.ring.showing(ring.clip)?.image,
             palette: BOSS_PALETTE,
         };
         Some((ring.rank, drawing))
     });
     let bursts = state.bursts.iter().filter_map(|(place, burst)| {
         let burst = (*burst)?;
+        let size = bursts::size(place);
         let drawing = FightDrawing {
-            art: Art::FlashbackBurst {
-                place,
-                size: BurstSize::at(place),
-            },
+            art: Art::FlashbackBurst { place, size },
             at: burst.at,
-            image: (*burst_clip(place).showing(burst.clip)?)?,
+            image: (*content.burst(size).showing(burst.clip)?)?,
             palette: BURST_PALETTE,
         };
         Some((burst.rank, drawing))
@@ -58,7 +55,7 @@ pub fn pictures(state: &EncounterState) -> Vec<FightDrawing> {
         Some(FightDrawing {
             art: Art::MotherBrain,
             at: BRAIN_ORIGIN,
-            image: *breath().showing(brain.breath)?,
+            image: *content.brain.showing(brain.breath)?,
             palette: BOSS_PALETTE,
         })
     });
