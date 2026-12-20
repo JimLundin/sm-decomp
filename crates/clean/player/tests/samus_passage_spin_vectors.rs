@@ -119,7 +119,11 @@ struct ClipContent {
 
 impl AppearanceContent for ClipContent {
     fn clip(&self, figure: &Figure) -> Option<&Clip> {
-        (self.figure == *figure).then_some(&self.clip)
+        if self.figure == *figure {
+            Some(&self.clip)
+        } else {
+            None
+        }
     }
 
     fn paces(&self) -> &Paces {

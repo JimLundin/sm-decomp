@@ -613,12 +613,7 @@ fn written_request(name: &str) -> Option<Request> {
 
 fn check_services(row: &Vector, bank: &EffectBank) {
     let saved = service_state(&row.sender);
-    assert_eq!(
-        saved.check(bank),
-        row.restore_refusal.map_or(Ok(()), Err),
-        "{}",
-        row.id
-    );
+    assert_eq!(saved.check(bank).err(), row.restore_refusal, "{}", row.id);
     let admitted = EffectSender::restore(bank, saved);
     if let Some(refusal) = row.restore_refusal {
         assert_eq!(admitted.unwrap_err(), refusal, "{}", row.id);

@@ -481,14 +481,10 @@ impl EffectSender {
         let mut batch = self.clone().batch();
         for &step in work {
             match step {
-                SenderWork::Effect(effect) => batch.effect(effect)?,
-                SenderWork::Service { group, reply } => {
-                    batch.service_group(group, reply)?;
-                }
-                SenderWork::HeldService => {
-                    batch.service(EffectService::Held)?;
-                }
-            }
+                SenderWork::Effect(effect) => batch.effect(effect),
+                SenderWork::Service { group, reply } => batch.service_group(group, reply).map(drop),
+                SenderWork::HeldService => batch.service(EffectService::Held).map(drop),
+            }?;
         }
         let (sender, reports) = batch.finish();
         *self = sender;

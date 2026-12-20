@@ -112,12 +112,8 @@ fn opening(row: &RoomOrderVector) -> SenderCheckpoint {
     for group in SoundGroup::IN_TURN_ORDER {
         checkpoint.senders[group].queue =
             CueQueue::try_from(queued(row.before.get(&group))).unwrap();
-        let line = row
-            .before_lines
-            .get(&group)
-            .copied()
-            .map_or(Request::Absent, Request::Cue);
-        checkpoint.request_lines[group] = line;
+        let line = row.before_lines.get(&group).copied().map(Request::Cue);
+        checkpoint.request_lines[group] = line.unwrap_or(Request::Absent);
         checkpoint.senders[group].progress = match row.before_progress.get(&group) {
             None | Some(Progress::Ready) => SenderProgress::Ready,
             Some(Progress::AwaitClear) => SenderProgress::AwaitClear,
@@ -240,7 +236,7 @@ impl Clips {
         let hold = |n| Hold::new(n).unwrap();
         let shown = || AppearanceProgram::show(hold(1), None);
         let mut marks = ClipMarks::default();
-        if boost.is_some_and(|boost| boost.marked_stride.is_set()) {
+        if matches!(boost, Some(boost) if boost.marked_stride.is_set()) {
             marks.contacts.insert(Step(1));
         }
         let clip = Clip::new(
@@ -251,7 +247,10 @@ impl Clips {
             ]),
             marks,
         );
-        let boosted = boost.map_or([3; 5], |boost| boost.first_holds);
+        let boosted = match boost {
+            Some(super::Boost { first_holds, .. }) => *first_holds,
+            None => [3; 5],
+        };
         let colour = RowColours([Colour::BLACK; 16]);
         Self {
             clip,
@@ -397,8 +396,11 @@ fn hud_events(select: SelectButton, energy: WholeEnergy) -> Vec<hud::HudEvent> {
                 capacity: counts[ammo],
             }),
         },
-        collected: (select == SelectButton::Pressed)
-            .then_some(hud::Selectable::Ammo(Ammo::Missiles)),
+        collected: if select == SelectButton::Pressed {
+            Some(hud::Selectable::Ammo(Ammo::Missiles))
+        } else {
+            None
+        },
         click_context: ClickContext::Unrestricted,
         dropped_before_status_bar: Dropped::Nothing,
         dropped_after_status_bar: Dropped::Nothing,
@@ -421,6 +423,14 @@ fn hud_events(select: SelectButton, energy: WholeEnergy) -> Vec<hud::HudEvent> {
     )
     .unwrap()
     .events
+}
+
+fn actor_drawing(row: &RoomOrderVector) -> Option<()> {
+    if row.discard_picture.is_set() {
+        None
+    } else {
+        Some(())
+    }
 }
 
 fn ordinary(
@@ -451,10 +461,11 @@ fn ordinary(
         ..PopulationSoundOffers::default()
     };
     let mut sound = RoomSound::new(sender.clone());
+    let drawing = actor_drawing(row);
     let cut = RunningCut {
         population: ScheduledTurn::Admitted(ActorOffers {
             sounds: actors,
-            drawing: (!row.discard_picture.is_set()).then_some(()),
+            drawing,
         }),
         player: if ready {
             ScheduledTurn::Admitted(player)
@@ -464,8 +475,11 @@ fn ordinary(
         start: state.movement.position,
         contact_geometry: ContactGeometry::Available,
     }
-    .run((), Some(&mut sound))
-    .unwrap_or_else(|error| panic!("{}: {error:?}", row.id));
+    .run((), Some(&mut sound));
+    let cut = match cut {
+        Ok(cut) => cut,
+        Err(error) => panic!("{}: {error:?}", row.id),
+    };
     let report = cut.player.map(Running::into_candidate);
     if let Some(expected) = row.touchdown {
         assert_eq!(
@@ -501,7 +515,7 @@ fn ordinary(
         .warning_sound;
     assert_eq!(
         cut.population.unwrap().deferred,
-        (!row.discard_picture.is_set()).then_some(()),
+        drawing,
         "{}: deferred picture publication",
         row.id,
     );
@@ -611,6 +625,26 @@ fn assert_after(row: &RoomOrderVector, state: &SenderCheckpoint) {
     }
 }
 
+fn carried_checkpoint(
+    row: &RoomOrderVector,
+    previous: &BTreeMap<String, SenderCheckpoint>,
+) -> SenderCheckpoint {
+    let Some(name) = &row.continued_from else {
+        return opening(row);
+    };
+    previous[name].clone()
+}
+
+fn room_report(
+    row: &RoomOrderVector,
+    sender: &EffectSender,
+) -> Result<RoomSoundReport, EffectRefusal> {
+    let Some(cut) = row.room else {
+        return ordinary(row, sender);
+    };
+    Ok(crossing(row, cut, sender))
+}
+
 #[test]
 fn supplied_room_sound_controls_visit_the_live_sender_in_play_order() {
     let file = vectors();
@@ -622,15 +656,9 @@ fn supplied_room_sound_controls_visit_the_live_sender_in_play_order() {
         .filter(|row| row.source == Source::Constructed)
     {
         let id = &row.id;
-        let before = row
-            .continued_from
-            .as_ref()
-            .map_or_else(|| opening(row), |name| previous[name].clone());
+        let before = carried_checkpoint(row, &previous);
         let carried = EffectSender::restore(&bank, before.clone()).unwrap();
-        let report = row.room.map_or_else(
-            || ordinary(row, &carried),
-            |cut| Ok(crossing(row, cut, &carried)),
-        );
+        let report = room_report(row, &carried);
         assert_eq!(
             carried.state(),
             &before,
@@ -643,7 +671,10 @@ fn supplied_room_sound_controls_visit_the_live_sender_in_play_order() {
             }
             Some(refusal) => panic!("{id}: unrecognized refusal {refusal}"),
             None => {
-                let report = report.unwrap_or_else(|error| panic!("{id}: {error:?}"));
+                let report = match report {
+                    Ok(report) => report,
+                    Err(error) => panic!("{id}: {error:?}"),
+                };
                 assert_eq!(receipt_rows(&report), row.offers, "{id}: ordered offers");
                 let writes: Vec<_> = SoundGroup::IN_TURN_ORDER
                     .iter()
@@ -666,6 +697,19 @@ fn supplied_room_sound_controls_visit_the_live_sender_in_play_order() {
         };
         assert_after(row, &after);
         previous.insert(id.clone(), after);
+    }
+}
+
+fn actor_sound_moments(row: &mut RoomOrderVector) {
+    for &(_, cue, moment) in &row.actor_offers {
+        match moment {
+            ActorMoment::ActorTurn => row.actor_turn.push((cue, EffectOccasion::Usual)),
+            ActorMoment::ActorPicture => {
+                assert_eq!(cue, CueId::CeresBabyCry);
+                row.cry_at_picture = Some(moment);
+            }
+            ActorMoment::LateRoom => row.late_room.push((cue, EffectOccasion::Usual)),
+        }
     }
 }
 
@@ -695,16 +739,7 @@ fn recorded_receipts_run_with_their_stated_owner_opportunities() {
                 crossing(&row, PassageCut::FirstQuieting, &sender)
             }
             "R-actor-sound-moments" => {
-                for &(_, cue, moment) in &row.actor_offers {
-                    match moment {
-                        ActorMoment::ActorTurn => row.actor_turn.push((cue, EffectOccasion::Usual)),
-                        ActorMoment::ActorPicture => {
-                            assert_eq!(cue, CueId::CeresBabyCry);
-                            row.cry_at_picture = Some(moment);
-                        }
-                        ActorMoment::LateRoom => row.late_room.push((cue, EffectOccasion::Usual)),
-                    }
-                }
+                actor_sound_moments(&mut row);
                 let report = ordinary(&row, &sender).unwrap();
                 let cues: Vec<_> = report.offers.iter().map(|offer| offer.cue).collect();
                 assert_eq!(

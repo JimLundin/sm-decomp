@@ -74,11 +74,11 @@ impl<A: PopulationTurn, P: EncounteredPlayerTurn> RunningCut<A, P> {
                 let receipt = population
                     .turn(offer, &mut inputs)
                     .map_err(RunningRefusal::Population)?;
-                if let Some(sound) = &mut sound {
-                    sound
-                        .population(receipt.sounds)
-                        .map_err(RunningRefusal::Sound)?;
-                }
+                sound
+                    .as_mut()
+                    .map(|sound| sound.population(receipt.sounds))
+                    .transpose()
+                    .map_err(RunningRefusal::Sound)?;
                 (Some(receipt.owner), receipt.encounter)
             }
             ScheduledTurn::Held => (None, PopulationEncounter::QUIET),

@@ -101,10 +101,10 @@ where
             ),
             (None, _) | (_, ActorsAfterDoor::Held) => None,
         };
-        let (population, sounds) = early.or(late).map_or_else(
-            || (None, PopulationSoundOffers::default()),
-            |receipt| (Some(receipt.owner), receipt.sounds),
-        );
+        let (population, sounds) = early
+            .or(late)
+            .map(|receipt| (Some(receipt.owner), receipt.sounds))
+            .unwrap_or_default();
         Ok(PassageCandidates {
             inputs,
             population,
