@@ -44,7 +44,6 @@ pub const fn next_stage(stage: BoostStage) -> BoostStage {
     }
 }
 
-/// The retained first-lap pace for five or more waiting cues.
 const BOOSTING_LAP_STAGE_MANY_WAITING: BoostStage = BoostStage::Stage3;
 
 #[must_use]

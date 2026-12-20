@@ -95,7 +95,6 @@ pub struct SampleSource {
 
 pub type CueAliases = BTreeMap<String, CueAlias>;
 
-/// Name used by the native clip alias registry, including its legacy spin keys.
 #[must_use]
 pub const fn cue_name(cue: CueId) -> &'static str {
     match cue {

@@ -57,7 +57,6 @@ pub struct RunningCut<A, P> {
 }
 
 impl<A: PopulationTurn, P: EncounteredPlayerTurn> RunningCut<A, P> {
-    /// The caller discards its staged sound if this turn refuses.
     pub fn run(
         self,
         mut inputs: A::Inputs,

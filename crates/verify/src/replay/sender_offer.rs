@@ -718,8 +718,6 @@ pub(crate) fn observations(queue: &VecDeque<CueId>, progress: &SenderProgress) -
     ])
 }
 
-// The recorded queue stores the native cue number. Resolve the offered group
-// and limit from the same admitted sound rows as the live sender.
 pub(crate) fn opening(bank: &EffectBank, offer: EffectOffer) -> Result<(u8, u8, u16), Outcome> {
     const NUMBERS: &[(CueId, u8)] = &[
         (CueId::ContactSilence, 0x01),

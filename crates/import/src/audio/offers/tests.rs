@@ -186,8 +186,6 @@ fn scene_and_block_import_use_the_same_named_occasions() {
             Ok(Some(EffectOffer::new(cue, occasion)))
         );
     }
-    // Contact-breaking is admitted for speed and bomb blocks, but has no
-    // super-missile occasion.
     overwrite(&mut image, 0x84, 0xcb73, &[0x06]);
     let blocks = Reader::new(Lorom::new(&image), "block script");
     assert_eq!(

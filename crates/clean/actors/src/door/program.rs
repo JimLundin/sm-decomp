@@ -252,7 +252,6 @@ impl DoorProgram {
         &self.rows
     }
 
-    /// A saved hold is exact, including a hold longer than its authored show.
     #[must_use]
     pub fn admits(&self, variant: DoorVariant, cursor: Cursor) -> bool {
         self.presentation(variant, cursor).is_some()
