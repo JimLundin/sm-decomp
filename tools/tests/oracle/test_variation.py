@@ -7,6 +7,7 @@ from std.collections import FrozenList, FrozenOrderedDict
 from tomli_w import dumps
 lazy from std.collections import ReadableSequence
 
+from sm_tools.oracle.shell.saved_replay import report, verified
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.process import output
 
@@ -94,3 +95,69 @@ counts = {{ cuts = 1, fields = 1 }}
     )
     assert status == 0, stdout
     assert stdout.strip() == b"match"
+
+
+def write_receipt(folder: Path, change: str) -> Path:
+    path = folder / "receipt.toml"
+    key, _, _ = change.partition(" ")
+    rows = FrozenList((
+        'id = "one"',
+        "end_cut = 1",
+        'observation_sha256 = "observed"',
+        'outcome = { status = "pass" }',
+        "counts = { cuts = 1, fields = 1 }",
+    ))
+    _ = path.write_text(
+        "[[cases]]\n"
+        + "\n".join(change if row.startswith(key) else row for row in rows),
+        encoding="utf-8",
+    )
+    return path
+
+
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    FrozenList((
+        ('id = "unexpected"', "case IDs"),
+        ("end_cut = 2", "unexpected replay cut"),
+        ('outcome = { status = "unsupported" }', "exit status"),
+    )),
+)
+def test_receipt_must_describe_the_requested_run(
+    tmp_path: Path, change: str, reason: str
+) -> None:
+    replay_case(tmp_path, ("one",))
+    path = write_receipt(tmp_path, change)
+    with pytest.raises(ValueError, match=reason):
+        _ = report(path, expected=verified(tmp_path), status=0)
+
+
+@pytest.mark.parametrize(
+    ("change", "exit_code", "expected"),
+    FrozenList((
+        ("counts = { cuts = 1, fields = 0 }", 0, 2),
+        ('observation_sha256 = "different"', 0, 2),
+        ('outcome = { status = "unsupported" }', 2, 2),
+        ('outcome = { status = "checkpoint-failure" }', 1, 2),
+        (
+            'outcome = { status = "difference", cut = 1, field = "view.left" }',
+            1,
+            1,
+        ),
+    )),
+)
+def test_only_a_named_difference_is_a_counterexample(
+    tmp_path: Path, change: str, exit_code: int, expected: int
+) -> None:
+    replay_case(tmp_path, ("one",))
+    path = write_receipt(tmp_path, change)
+    assert (
+        report(path, expected=verified(tmp_path), status=exit_code) == expected
+    )
+
+
+def test_recording_must_still_match_the_manifest(tmp_path: Path) -> None:
+    replay_case(tmp_path, ("one",))
+    _ = (tmp_path / "camera-reference.toml").write_bytes(b"changed")
+    with pytest.raises(ValueError, match="recording pin differs"):
+        _ = verified(tmp_path)

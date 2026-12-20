@@ -13,3 +13,8 @@ __pycache__/
 /movies/*.inputs
 # Logs.
 *.log
+# Local experiments and discarded sketches.
+/prototype/
+/scratch/
+/crates/evidence/examples/offline_representation_prototype.rs
+/crates/evidence/examples/offline_representation_prototype/

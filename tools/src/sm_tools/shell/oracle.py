@@ -2,11 +2,10 @@ from argparse import ArgumentParser
 from os import environ
 from pathlib import Path
 from sys import argv, executable, stderr, stdin, stdout
-from typing import Final, TypedDict, final
+from typing import Final, final
 
 from std.collections import FrozenList, ReadableSequence
 from std.result import Err, catching
-from std.schema import TomlValue
 
 lazy from sm_tools.oracle.shell import (
     movie_inputs,
@@ -14,69 +13,68 @@ lazy from sm_tools.oracle.shell import (
     record_case,
     record_movie,
     relock,
+    saved_replay,
 )
-lazy from sm_tools.shell.checkout import ROOT
+lazy from sm_tools.shell.io import is_file
 lazy from sm_tools.shell.process import measured, streamed
-lazy from sm_tools.shell.repository_data import read, unique_ids
 
 USAGE: Final = "usage: oracle {relock,record-caches,record-case,record-movie,movie-inputs,vary} [ARG ...]"
 
 VARIATION_USAGE: Final = "usage: oracle vary {list,run,reduce} [ARG ...]"
-VARIATION: Final = "prototype/trick-recording/variation"
-
-
-class SavedCases(TypedDict, extra_items=TomlValue):
-    cases: FrozenList[str]
 
 
 @final
 class Reduction:
-    replay_case: Path | None = None
+    replay_case: Path = Path()
     replay_bin: Path | None = None
     tools: Path | None = None
 
 
-def reduction_args(arguments: ReadableSequence[str]) -> ReadableSequence[str]:
-    parser = ArgumentParser(prog="oracle vary reduce", add_help=False)
-    _ = parser.add_argument("--replay-case", type=Path)
+def reduce_saved(arguments: ReadableSequence[str]) -> int:
+    parser = ArgumentParser(prog="oracle vary reduce", allow_abbrev=False)
+    _ = parser.add_argument("--replay-case", type=Path, required=True)
     _ = parser.add_argument("--replay-bin", type=Path)
     _ = parser.add_argument("--tools", type=Path)
-    options, _ = parser.parse_known_args(arguments, namespace=Reduction())
-    if (
-        options.replay_case is None
-        or "-h" in arguments
-        or "--help" in arguments
-    ):
-        return arguments
-    path = options.replay_case / "case.toml"
-    ids = read(path, schema=SavedCases).get("cases")
-    if not ids:
-        message = f"{path}: no replay cases"
-        raise ValueError(message)
-    unique_ids(path, ids=ids)
-    if options.replay_bin is None or options.tools is not None:
-        return arguments
-    return (*arguments, "--tools", str(options.replay_bin.parent))
+    options = parser.parse_args(arguments, namespace=Reduction())
+    result = catching(OSError, ValueError)(saved_replay.check)(
+        options.replay_case, binary=options.replay_bin, tools=options.tools
+    )
+    if isinstance(result, Err):
+        _ = stderr.write(f"oracle vary reduce: {result.error}\n")
+        return 1
+    return result.value
+
+
+def local_variation(script: str, arguments: ReadableSequence[str]) -> int:
+    data = Path(environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
+    driver = data / "sm-decomp/variation" / script
+    if not data.is_absolute() or not is_file(driver):
+        _ = stderr.write(
+            f"oracle vary: local recorder missing at {driver}\nReplay a saved case with oracle vary reduce --replay-case DIR.\n"
+        )
+        return 2
+    return streamed(executable, str(driver), *arguments)
 
 
 def variation(arguments: ReadableSequence[str]) -> int:
     match FrozenList(arguments):
         case ["reduce", *args]:
-            prepared = catching(OSError, ValueError)(reduction_args)(args)
-            if isinstance(prepared, Err):
-                _ = stderr.write(f"oracle vary reduce: {prepared.error}\n")
-                return 1
-            return streamed(
-                executable,
-                str(ROOT / VARIATION / "reduce_case.py"),
-                *prepared.value,
-            )
+            if not args or any(
+                arg in {"--replay-case", "-h", "--help"}
+                or arg.startswith("--replay-case=")
+                for arg in args
+            ):
+                return reduce_saved(args)
+            return local_variation("reduce_case.py", args)
         case ["list" | "run", *_]:
-            return streamed(
-                executable, str(ROOT / VARIATION / "sweep.py"), *arguments
-            )
+            return local_variation("sweep.py", arguments)
         case ["--help"] | ["-h"]:
-            _ = stdout.write(f"{VARIATION_USAGE}\n")
+            _ = stdout.write(
+                f"""{VARIATION_USAGE}
+  reduce --replay-case DIR [--replay-bin FILE] [--tools DIR]
+  Input sweeps and live reduction require the local recorder.
+"""
+            )
             return 0
         case _:
             _ = stderr.write(f"{VARIATION_USAGE}\n")
