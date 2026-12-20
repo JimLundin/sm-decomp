@@ -57,7 +57,7 @@ impl Run {
     ) -> Result<Output, Fault> {
         let end = match cut {
             explosion::Cut::Finished { .. } => CutEnd::Finished,
-            explosion::Cut::Unfinished { .. } => CutEnd::Unfinished,
+            explosion::Cut::Unfinished => CutEnd::Unfinished,
         };
         let observation = match &self.scene {
             Scene::Station(station) => SceneObservation::Station(

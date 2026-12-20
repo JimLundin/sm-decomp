@@ -122,17 +122,10 @@ pub(crate) fn finished(record: &FrameRecord) -> bool {
 }
 
 pub(crate) fn timing(previous: &FrameRecord, record: &FrameRecord) -> Result<Cut, Outcome> {
-    let mut busy = false;
-    for timer in (0x0629..0x0639).step_by(2) {
-        busy |= word(record, timer)? != 0;
-    }
-    let music = sound::MusicReply {
-        waiting: sound::MusicWaiting::from(busy),
-        ..super::music_request::reply(&record.wram)?
-    };
     if !finished(record) {
-        return Ok(Cut::Unfinished { music });
+        return Ok(Cut::Unfinished);
     }
+    let music = super::music_request::reply(&record.wram)?;
     let frames = u8::try_from(word(record, FINISHED)?.wrapping_sub(word(previous, FINISHED)?))
         .map_err(|_| data_failure(Some(record.index), "station finished frames"))?;
     Ok(Cut::Finished { music, frames })

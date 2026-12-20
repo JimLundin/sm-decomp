@@ -1,5 +1,5 @@
 format = 1
-index_sha256 = "d7b0064f75d9df01aff3bcc53d49c00340bec35a0392f8a393f452e6a195eb1c"
+index_sha256 = "2c3540a7370d16723730a5e5ed97692d80e6b0f18dd8b1a40d88f13680419e3d"
 
 [[case]]
 id = "movement/D-inherited-cut"
@@ -1319,7 +1319,7 @@ pending_restorations = 1
 id = "doors/placement-music"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "597e7e3cb0c5a19862d7eb6a4ff0930c2e4068edcc35403846fb5f943e5a1593"
+observation_sha256 = "c3aa2c9a8ce86c34852de5e22ccbf27dc237d5904897b258f0402146d01d3c59"
 
 [case.counts]
 cuts = 101

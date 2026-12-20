@@ -202,7 +202,6 @@ pub trait Platform {
     fn sounds_waiting(&self) -> player::appearance::SoundsWaiting;
     fn hurt(&self) -> Option<player::appearance::PulseObservations>;
     fn settled_random(&self) -> RandomSequence;
-    fn music(&self) -> Option<sound::MusicReply>;
 }
 
 struct LiveAnswers<'a, P: ?Sized> {
@@ -236,10 +235,6 @@ impl<P: Platform + ?Sized> Answers for LiveAnswers<'_, P> {
     }
     fn settled_random(&self) -> RandomSequence {
         self.platform.settled_random()
-    }
-
-    fn music(&self) -> Option<sound::MusicReply> {
-        self.platform.music()
     }
 
     fn file(&self) -> Option<FileStart> {
@@ -300,7 +295,7 @@ impl State {
                 ..frame.end
             };
             let mut ahead_clock = *clock;
-            ahead.step((&mut ahead_clock, ending), &session, &answers)?;
+            ahead.step_report((&mut ahead_clock, ending), &session, &answers)?;
             after_screen(self, &ahead)
         } else {
             None

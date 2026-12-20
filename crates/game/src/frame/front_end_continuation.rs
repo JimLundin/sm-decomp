@@ -48,6 +48,10 @@ impl Continuation {
         let State::Screens(screens) = &self.state else {
             return Ok(());
         };
+        screens
+            .opening
+            .validate(screens.recipient().mode(), &content.scenes.music)
+            .map_err(Fault::Opening)?;
         let intro = match &screens.screen {
             Screen::Intro(intro) => intro,
             Screen::SavedArrival(entry) if !entry.can_begin() => {

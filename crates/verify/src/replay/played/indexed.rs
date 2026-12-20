@@ -158,7 +158,7 @@ const ROOM_OUTPUTS: &[OutputReader] = &[
     OutputReader {
         field: "passage.music",
         recorded: |field, turn| {
-            music_request::queued_room_changes(&turn.previous.wram, &turn.current.wram)
+            music_request::queued_since(&turn.previous.wram, &turn.current.wram)
                 .and_then(|requests| Observation::encoded(field, &requests))
         },
         actual: |field, _, outputs| {
@@ -168,11 +168,11 @@ const ROOM_OUTPUTS: &[OutputReader] = &[
                     .doors
                     .music
                     .iter()
-                    .map(|request| &request.change)
-                    .collect::<Vec<_>>(),
+                    .map(music_request::room_words)
+                    .collect::<Result<Vec<_>, _>>()?,
             )
         },
-        quiet: |field, _| Observation::encoded(field, &Vec::<sound::MusicChange>::new()),
+        quiet: |field, _| Observation::encoded(field, &Vec::<[u16; 2]>::new()),
     },
     OutputReader {
         field: "room-video.shaft-bg2-scroll-mirrors",

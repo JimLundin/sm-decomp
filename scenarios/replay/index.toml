@@ -70,6 +70,8 @@ cue = [[3, 6], [9, 12], [16, 19], [22, 25], [28, 31], [34, 37], [39, 42]]
 [played_witnesses.front_end]
 opening_hud = { row = "any-ceres-arrival", first = 184, last = 222 }
 extra_finished = { any-power-on = [308] }
+music_load_returns = { any-power-on = [354, 673, 1004, 1342], any-fly-to-ceres = [69], any-intro-0568 = [105, 436, 774] }
+early_work_end = { any-power-on = [471] }
 
 [played_witnesses.front_end.intro_permissions]
 row = "any-power-on"
@@ -444,13 +446,6 @@ provider = "movie pad and polling NMI"
 fields = ["origin held and fresh latch", "movie buttons", "controller polled"]
 phase = "at the origin and each poll before the next work frame"
 
-[borrowed.intro-track-wait]
-readers = ["scoped-intro-inputs"]
-dependency = "audio"
-provider = "pinned preceding music queue"
-fields = ["track waits"]
-phase = "beginning of work"
-
 [borrowed.intro-zebes-return]
 readers = ["scoped-intro-inputs"]
 dependency = "Zebes encounter"
@@ -592,20 +587,6 @@ dependency = "platform.work"
 provider = "current NMI return"
 fields = ["interrupted start", "resumed room turn", "work finished"]
 phase = "at the setup cut, its successor and each later frame cut"
-
-[borrowed.intro-discovery-start-track]
-readers = ["scoped-intro-delivery-inputs"]
-dependency = "audio"
-provider = "scoped discovery start"
-fields = ["no track waits"]
-phase = "at interrupted discovery setup"
-
-[borrowed.intro-delivery-track-wait]
-readers = ["scoped-intro-delivery-inputs"]
-dependency = "audio"
-provider = "music queue at the last finished cut"
-fields = ["track waits"]
-phase = "at the start of subsequent completed work frames"
 
 [borrowed.intro-egg-reply]
 readers = ["scoped-intro-delivery-inputs"]
@@ -1680,10 +1661,6 @@ operation = "intro-polled-buttons"
 claim = "The intro takes fresh presses from the retained movie controller."
 
 [[case.borrowed]]
-operation = "intro-track-wait"
-claim = "audio service is outside this scope"
-
-[[case.borrowed]]
 operation = "intro-zebes-return"
 claim = "the intro consumes the independently observed encounter cue"
 
@@ -2045,14 +2022,6 @@ claim = "The opening must interrupt setup and the next NMI must complete its pen
 [[case.borrowed]]
 operation = "intro-polled-buttons"
 claim = "The intro takes fresh presses from the retained movie controller."
-
-[[case.borrowed]]
-operation = "intro-discovery-start-track"
-claim = "The opening stage receives the fixed no-wait reply."
-
-[[case.borrowed]]
-operation = "intro-delivery-track-wait"
-claim = "The later intro turns sample the preceding queue."
 
 [[case.borrowed]]
 operation = "intro-egg-reply"
@@ -2456,7 +2425,7 @@ content = "player-rom-import"
 inputs = "played-room-outputs"
 expectations = { provider = "pinned-record-cache", fields = [], outputs = ["passage.music"] }
 checkpoints = true
-limits = ["Admit the room once. Compare ordered music changes from the music-set offer through the room-track offer. Canonical restores the incoming room on every compared cut. The separate held passage continuation starts after the first compared cut. Request delays and playback are outside this comparison.", "Recorded interruption sites supply contents opportunities. The audio reply is borrowed."]
+limits = ["Admit the room once. Compare ordered music commands and delays from the music-set offer through the room-track offer, including the explicit silence command. Canonical restores the incoming room on every compared cut. The separate held passage continuation starts after the first compared cut. Playback is outside this comparison.", "Recorded interruption sites supply contents opportunities. The audio reply is borrowed."]
 
 [[case.borrowed]]
 operation = "room-contents-timing"

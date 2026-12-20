@@ -271,17 +271,8 @@ fn outputs(
         events.extend([1, 2]);
         events.extend(super::colour_requests(prior, now)?);
     }
-    let mut from = word(prior, 0x0639)?;
-    let end = word(now, 0x0639)?;
-    if from > 14 || end > 14 || !from.is_multiple_of(2) || !end.is_multiple_of(2) {
-        return Err(data_failure(Some(now.index), "station music queue cursors"));
-    }
-    while from != end {
-        let delta = usize::from(from);
-        let song = station_song(word(now, 0x0619usize.saturating_add(delta))?)
-            .ok_or_else(|| data_failure(Some(now.index), "native station music request"))?;
-        events.extend([3, song, word(now, 0x0629usize.saturating_add(delta))?]);
-        from = from.wrapping_add(2) % 16;
+    for [song, delay] in super::super::music_request::queued_since(&prior.wram, &now.wram)? {
+        events.extend([3, song, delay]);
     }
     if flash {
         events.extend([4, word(now, 0x0ce2)?, word(now, 0x0ce4)?, 5, 6]);
@@ -338,13 +329,4 @@ fn map(
             .map(|w| w.to_le_bytes()[0])
             .collect(),
     ))
-}
-
-pub(crate) const fn station_song(entry: u16) -> Option<u16> {
-    match entry {
-        0 => Some(0),
-        0xff2d => Some(1),
-        7 => Some(2),
-        _ => None,
-    }
 }

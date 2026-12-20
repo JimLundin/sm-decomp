@@ -555,6 +555,7 @@ area = "world"
 wave = 3
 rounds = 3
 model = "world-palette-effects"
+status = "in-progress"
 
 [[domain]]
 id = "P2"
@@ -567,7 +568,7 @@ status = "in-progress"
 
 [[domain]]
 id = "U1"
-model = "audio-transport"
+model = ["audio-transport", "audio-music-request"]
 status = "in-progress"
 name = "Audio, the CPU side"
 area = "audio"

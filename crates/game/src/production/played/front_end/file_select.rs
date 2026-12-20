@@ -1,57 +1,40 @@
-use super::{Fault, FileSelect, Screen, Sound, Stepped};
-use crate::production::scene_mode;
-use scenes::file_select::FileSelectState;
-use scenes::file_select::{
-    Beginning, FileSelectReport, FrameOfWork, Rules, SaveMemory, UnsupportedWayOut,
-};
-use scenes::title::TitleState;
+use super::{Answers, Fault, FileSelect, Screen, ScreenOutput, Sound};
+use flow::modes::OpeningWorkReport;
+use scenes::file_select::{FileSelectState, FrameOfWork, Rules, UnsupportedWayOut};
 
-pub(super) fn begin_after_title(
-    title: TitleState,
-    work: scenes::menu::FrameEnd,
-    rules: Rules,
-    save: &impl SaveMemory,
-) -> Option<Stepped> {
-    match scenes::file_select::begin_after_title(&title, work, save, &rules) {
-        Beginning::TitleStillOn => None,
-        Beginning::Begun { state, reports } => Some(stepped(state, &reports, FrameOfWork::Ends)),
-    }
-}
-
-pub(super) fn step(
-    file_select: FileSelect,
-    work: scenes::menu::FrameEnd,
-    rules: Rules,
-    save: &impl SaveMemory,
-) -> Result<Stepped, Fault> {
-    let mut menu = file_select.menu;
-    let reports = scenes::file_select::frame_end(&mut menu, work, save, &rules)
-        .map_err(|UnsupportedWayOut(way)| Fault::FileSelectLeft(way))?;
-    Ok(stepped(menu, &reports, file_select.frame))
-}
-
-fn stepped(menu: FileSelectState, reports: &[FileSelectReport], before: FrameOfWork) -> Stepped {
-    let mut frame = before;
-    let mut finished: u16 = 0;
-    let mut drawn: u16 = 0;
-    for report in reports {
-        finished = finished.wrapping_add(1);
+impl Screen {
+    pub(super) fn select(
+        &mut self,
+        work: scenes::menu::FrameEnd,
+        (rules, save): (Rules, &impl Answers),
+        output: &mut ScreenOutput,
+    ) -> Result<OpeningWorkReport, Fault> {
+        let (mut menu, frame) = match self {
+            Self::Title(title) => (
+                FileSelectState::after_title(*title).ok_or(Fault::ModeEnd)?,
+                FrameOfWork::Ends,
+            ),
+            Self::FileSelect(file) => (file.menu, file.frame),
+            Self::Options(_) | Self::Intro(_) | Self::SavedArrival(_) => {
+                return Err(Fault::ModeEnd);
+            }
+        };
+        let mut reports = scenes::file_select::frame_end(&mut menu, work, save, &rules)
+            .map_err(|UnsupportedWayOut(way)| Fault::FileSelectLeft(way))?;
+        let report = reports.pop().ok_or(Fault::ModeEnd)?;
         if frame == FrameOfWork::Ends {
-            drawn = drawn.wrapping_add(1);
+            output.draws = output.draws.wrapping_add(1);
         }
-        frame = report.frame;
-    }
-    Stepped {
-        intro_picture: None,
-        discovery: None,
-        screen: Screen::FileSelect(FileSelect { menu, frame }),
-        finished,
-        drawn,
-        end: scene_mode::file_select_end(menu.stage),
-        sounds: reports
-            .iter()
-            .flat_map(|report| report.sounds.iter().copied())
-            .map(Sound::Menu)
-            .collect(),
+        output
+            .sounds
+            .extend(report.sounds.iter().copied().map(Sound::Menu));
+        *self = Self::FileSelect(FileSelect {
+            menu,
+            frame: report.frame,
+        });
+        Ok(OpeningWorkReport::FileSelect {
+            report,
+            way_out: menu.stage.way_out(),
+        })
     }
 }

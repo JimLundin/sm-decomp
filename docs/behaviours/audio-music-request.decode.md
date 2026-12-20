@@ -56,11 +56,13 @@ Sources [Bank 80](https://patrickjohnston.org/bank/80),
 | demo | Active when game mode `$0998` reaches `28h` or greater |
 
 Live restore needs the complete checked semantic state and any pending work sample.
-Decode a scoped case once, with its admitted timing context. Refuse malformed cursor, width, range or phase combinations
+Decode a scoped case once, with its admitted timing context. Refuse malformed cursor, width,
+range or phase combinations
 as a data error. A continuing or restored production run carries its state. An observation
 must never replace the next production reply. Observed `$063D` after the head retires
 and the stale `$064C` mirror belong to the service's original working memory and are
-excluded from semantic comparisons. Compare ring positions through playable order and the count left behind. The recorded rows in this round never need the overwritten-head seed.
+excluded from semantic comparisons. Compare ring positions through playable order and the count
+left behind. The recorded rows in this round never need the overwritten-head seed.
 
 ### Bank audit
 
@@ -90,7 +92,8 @@ needs to be representable in the native format when an indexed adapter encodes i
 An unmapped name or an unencodable choice is a data failure. For track selection
 through the gameplay service, the original's local encodings occupy 05h to 7Fh.
 This is an adapter range. Direct writes during room setup belong to the start's
-own codec and opportunity. The previous adapter's unknown-number unit test used invented values. The cache audit found one explicit room
+own codec and opportunity. The previous adapter's unknown-number unit test used invented values.
+The cache audit found one explicit room
 silence offer at `chain-any-0005-E06B` cut 279. Preserve that byte distinction through the
 original-format comparison where the indexed scope checks it. Silence remains the
 semantic outcome.
@@ -102,12 +105,12 @@ use each row's local cut numbers.
 
 | Row | Local cuts | Points that distinguish the rule |
 | --- | --- | --- |
-| `any-power-on` | 4–567 | Cleared state by 4. Normal service begins with the main-loop pass ending at 271. Cut 272 admits the title setup pass's service. Its scene work suspends. Cut 308 resumes that work and admits its offers and effect step, then admits the next pass's service, work and effect step. The first delay therefore begins inside cut 308. Cut 314 offers the second title track. Set selection at 316, still loading through 353, retirement and effect step at 354. Track selections at 363 and 371. |
-| `any-intro-0568` | 0–1650 | The title set and track carry through at 0. Work begins at 1 and makes the offers at 54. The opening set publishes at 71 and retires at 105, allowing work to see ready then. The other set start and finish pairs are 412/436 and 739/774. Track selections at 204, 451 and 789. |
-| `any-intro-2219` | 0–2103 | Suspended opening work retains the same ready reply, Intro Pages set and track. |
-| `any-intro-4323` | 0–1688 | The same reply carries over this capture join and through the row. |
-| `any-intro-6012` | 0–1499 | The page-6 stop is offered at 1186 and takes effect at 1195. The intro keeps its set and carries silence into flight. |
-| `any-fly-to-ceres` | 0–802 | Cut 0 has the intro's set and silence. Setup work has begun at 1 and its offers appear at 32. Service starts counting at 33. The Ceres set publishes at 41 and loads through 68 while both requests wait. Cut 69 admits the in-progress service's completion, then the held work and the effect step. The set retires and the effect step spends the first of eight held steps. The next service at 70 starts the track's delay. At 84 the last request retires, the work reads ready and the flight picture appears. |
+| `any-power-on` | 4 to 567 | Cleared state by 4. Normal service begins with the main-loop pass ending at 271. Cut 272 admits the title setup pass's service. Its scene work suspends. Cut 308 resumes that work and admits its offers and effect step, then admits the next pass's service, work and effect step. The first delay therefore begins inside cut 308. Cut 314 offers the second title track. Set selection at 316, still loading through 353, retirement and effect step at 354. Track selections at 363 and 371. |
+| `any-intro-0568` | 0 to 1650 | The title set and track carry through at 0. Work begins at 1 and makes the offers at 54. The opening set publishes at 71 and retires at 105, allowing work to see ready then. The other set start and finish pairs are 412/436 and 739/774. Track selections at 204, 451 and 789. |
+| `any-intro-2219` | 0 to 2103 | Suspended opening work retains the same ready reply, Intro Pages set and track. |
+| `any-intro-4323` | 0 to 1688 | The same reply carries over this capture join and through the row. |
+| `any-intro-6012` | 0 to 1499 | The page-6 stop is offered at 1186 and takes effect at 1195. The intro keeps its set and carries silence into flight. |
+| `any-fly-to-ceres` | 0 to 802 | Cut 0 has the intro's set and silence. Setup work has begun at 1 and its offers appear at 32. Service starts counting at 33. The Ceres set publishes at 41 and loads through 68 while both requests wait. Cut 69 admits the in-progress service's completion, then the held work and the effect step. The set retires and the effect step spends the first of eight held steps. The next service at 70 starts the track's delay. At 84 the last request retires, the work reads ready and the flight picture appears. |
 
 Bank 82 `$82:8948..897D` calls `$88:84B9` before the random draw and gameplay work, then the
 effect sender at `$82:896E` before picture finalisation and the wait. Bank 88 `$88:84BD`
@@ -134,7 +137,7 @@ the title's two work completions through that owner.
 At `any-ceres-arrival` cut 0 the flight's set and track carry into arrival. By cut 3
 the start has reset those fields through Bank 80 `$80:A088/$80:A08B`. It services
 the room setup in music-only windows and writes the room track directly by cut 154
-through `$82:E09B`. The final music-only pause spans cuts 164–183. At cut 192
+through `$82:E09B`. The final music-only pause spans cuts 164 to 183. At cut 192
 `$82:E118` offers silence with the inherited delay 32 through `$80:8FF7`,
 then the room track with the 8-service delay through `$80:8FC1`. These are the
 startup and arrival boundaries named in [Arrival](screens-arrival.decode.md).
@@ -158,7 +161,7 @@ station's music loan moves with this round.
    ordered scene offers checks and compare the cut's live `MusicReply` pending, set and track
    against the record. Include ready cuts that carry a set or track, and cuts inside set
    uploads. Exclude the power-on fill before the initial RAM clear, named in
-   [Power-on](screens-boot.decode.md). In the current recording it covers cuts 0–3.
+   [Power-on](screens-boot.decode.md). In the current recording it covers cuts 0 to 3.
 2. Check the effect hold on its own admitted steps. Keep the U1 transport reply, effect
    acknowledgements and CPU upload length under their existing owners. The transition at
    `any-fly-to-ceres` cut 69 distinguishes the set finishing from prematurely spending hold
@@ -186,6 +189,7 @@ takes eight scene offer opportunities from their source-backed sender rows and n
 infers an offer from the current queue. Two independent queue representations also
 agreed during 800,000 constructed operations. The constructed stranding vector
 also reproduces the seven-waiting, one-left-behind state before service, then
-compares both admission choices in the original queue and the reference. The reference detected the flight
+compares both admission choices in the original queue and the reference. The reference detected
+the flight
 handoff reset at the same cut and field required above. These checks are independent
 of the production witness still to be run.

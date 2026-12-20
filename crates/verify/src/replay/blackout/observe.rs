@@ -288,7 +288,7 @@ pub(crate) fn actual(
                 .ok_or_else(|| data_failure(None, "blackout cartridge"))?
                 .into(),
         ),
-        field("requests", requests(out, capacity)),
+        field("requests", requests(out, capacity)?),
     ]);
     if entry == super::Entry::Suspended {
         let mut bytes = memory(
@@ -313,7 +313,14 @@ pub(crate) fn actual(
     Ok(fields)
 }
 
-fn requests(out: &Output, capacity: u16) -> Vec<u8> {
+fn stop_delay(request: &sound::MusicRequest) -> Result<u8, Outcome> {
+    let [0, delay] = super::super::music_request::words(request)? else {
+        return Err(data_failure(None, "blackout music stop"));
+    };
+    u8::try_from(delay).map_err(|_| data_failure(None, "blackout music delay"))
+}
+
+fn requests(out: &Output, capacity: u16) -> Result<Vec<u8>, Outcome> {
     let mut req = Vec::new();
     for r in &out.requests {
         match r {
@@ -325,10 +332,7 @@ fn requests(out: &Output, capacity: u16) -> Vec<u8> {
             Request::DisableShaftInterrupts => req.push(3),
             Request::PrepareSpriteOnly => req.push(4),
             Request::CaptureEscapeSave(_) => req.push(5),
-            Request::Music(request) => req.extend([
-                6,
-                u8::try_from(request.delay.passes().get()).unwrap_or(u8::MAX),
-            ]),
+            Request::Music(request) => req.extend([6, stop_delay(request)?]),
             Request::Silence(channel) => req.push(match channel {
                 SoundChannel::One => 7,
                 SoundChannel::Two => 8,
@@ -348,7 +352,7 @@ fn requests(out: &Output, capacity: u16) -> Vec<u8> {
             u16::from(run.subtitles == scenes::zebes::content::SubtitleChoice::WithJapanese),
         ]));
     }
-    req
+    Ok(req)
 }
 
 pub(crate) fn expected(
@@ -458,14 +462,14 @@ pub(crate) fn expected(
 }
 
 fn audio(last: &[u8], now: &[u8], cut: u64) -> Result<Vec<u8>, Outcome> {
-    let music = usize::from(word(last, 0x639)?);
-    let mut r = Vec::from([6]);
-    if super::byte(now, 0x619_usize.saturating_add(music))? != 0
-        || word(now, 0x639)? != (word(last, 0x639)?.wrapping_add(2) & 0x0e)
-    {
+    let requests = super::super::music_request::queued_since(last, now)?;
+    let [[0, delay]] = requests.as_slice() else {
         return Err(data_failure(Some(cut), "station music queue"));
-    }
-    r.push(super::byte(now, 0x629_usize.saturating_add(music))?);
+    };
+    let mut r = Vec::from([
+        6,
+        u8::try_from(*delay).map_err(|_| data_failure(Some(cut), "station music delay"))?,
+    ]);
     for (cursor, base, cue, intent) in [
         (0x646, 0x656_usize, 2, 7),
         (0x647, 0x666, 113, 8),

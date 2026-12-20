@@ -12,7 +12,7 @@ report select the next owner. The report's timing comes from its producer.
 
 Area crate: `flow`, module `modes`.
 
-Mechanism spec: [Music request](audio-music-request.md) defines the music state, requests and replies.
+[Music request](audio-music-request.md) defines the music state, requests and replies.
 
 Mechanisms: none
 
@@ -274,7 +274,8 @@ cuts before the next owner takes its first work.
 - kind: timing
 - switch: none
 - Intro is the active recipient and its first work is eligible, ordinary one-frame completion
-  → admit new work, scene work end, room actor advance and prepared-frame publication. An ordinary hold
+  → admit new work, scene work end, room actor advance and prepared-frame publication. An
+  ordinary hold
   admits no work. Preserve the completion supplied on either cut [C-admit-ordinary,
   C-admit-ordinary-hold].
 - Eligible Intro, exceptional timing with one unambiguous declaration → admit new work,
@@ -283,7 +284,8 @@ cuts before the next owner takes its first work.
   [C-admit-split, C-admit-empty].
 - Eligible Intro with admitted cut timing → offer its scene work end at an admitted
   requested frame end, or at an early work end admitted by `OpeningWorkTiming`. Intro
-  resolves that opportunity against its pending scene-only work. The publication permission has its own
+  resolves that opportunity against its pending scene-only work. The publication permission has
+  its own
   admission [C-music-opening-launch, C-admit-ordinary, C-admit-ordinary-hold,
   C-admit-resume-at-end].
 - Exceptional timing identified as requiring a declaration, with the permissions missing
@@ -432,7 +434,8 @@ world. The next scene uses the existing owner and first-work opportunity.
   pending service. Expose its live reply at each cut. Work that needs the service
   and the pass's effect step both wait [C-music-flight-load].
 - A continuation is admitted or restored with a pending set load and a pass awaiting
-  its start, effects or retirement → `OpeningCutRefusal::InvalidContinuation` before admission, service,
+  its start, effects or retirement → `OpeningCutRefusal::InvalidContinuation` before admission,
+  service,
   load return or work. Keep the pass and music state at cut entry
   [C-music-restore-load-without-pass].
 - A requested frame end is supplied while a set load still waits and `NoReturn` applies →

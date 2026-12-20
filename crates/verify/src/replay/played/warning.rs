@@ -249,7 +249,7 @@ fn optional_music(warning: Option<&played::warning::Output>) -> i64 {
     let Some(request) = warning.and_then(|warning| warning.music.as_ref()) else {
         return -1;
     };
-    i64::from(request.delay.passes().get())
+    i64::from(request.delay.get())
 }
 
 fn warning_activity(

@@ -769,7 +769,7 @@ frame count (`VisibleFightTurn`). The existing Intro stage and scene owners keep
 
 ### IntroOpeningSetupCompletes
 
-- summary: The Intro lends its opening equipment while the screen is dark and asks for music when setup finishes.
+- summary: The Intro lends equipment in darkness and requests music when setup finishes.
 - kind: timing and output
 - switch: none
 - New `Begins` work → lend the equipment at `IntroWorkBegins` and prepare the two
@@ -801,7 +801,8 @@ frame count (`VisibleFightTurn`). The existing Intro stage and scene owners keep
   turn. Later ordinary actor participation ends at the hide or finish. Any remaining encounter
   work follows its own rules. A retained room alone does not require a turn. The sampled Intro
   press remains the work frame's press, and the demo supplies the room's controls.
-  Report `WorkCompleted` and keep the resulting prepared frame if publication must wait [R-fight-first-turn,
+  Report `WorkCompleted` and keep the resulting prepared frame if publication must wait
+  [R-fight-first-turn,
   R-discovery-first-turn, R-advanced-held,
   R-text-resume, R-return-resume].
 - The pending frame needs room work but room advance waits → retain the pending frame and any
@@ -815,7 +816,8 @@ frame count (`VisibleFightTurn`). The existing Intro stage and scene owners keep
 - summary: The previous displayed picture holds until the prepared frame can be shown.
 - kind: timing and output
 - switch: none
-- Work is completed, the frame is prepared and publication is admitted → publish once and clear its pending
+- Work is completed, the frame is prepared and publication is admitted → publish once and clear
+  its pending
   publication. Completing an interrupted publication issues no second random draw, room turn
   or already delivered effect [R-opening-publishes, R-display-resumes, C-uninterrupted,
   C-opening-setup-split].
@@ -852,6 +854,7 @@ encounter sound offers, and text clicks retain that order when those owners make
 ordinary turn and encounter reply precede a final hide. The Intro's existing script order
 applies before preparation is complete. Opening setup completion follows new work and precedes
 publication when they share a cut. When the needed opportunities occur on one cut, the
-whole-frame effects retain their order [C-uninterrupted, C-opening-setup-whole]. An interruption can leave installed
+whole-frame effects retain their order [C-uninterrupted, C-opening-setup-whole]. An interruption
+can leave installed
 actors or prepared changes observable while previously published video holds. Keep published
 picture, stage work and prepared effects separately observable at their existing seams.

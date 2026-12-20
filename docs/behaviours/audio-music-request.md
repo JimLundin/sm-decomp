@@ -66,7 +66,8 @@ it takes a place even if filling that place leaves it behind.
 | a waiting or left-behind count | `MusicQueueSize`, 0 to 8 requests inclusive | `RequestsWaitInOrder`, `TheEighthPlace`, `TheReply` |
 
 The counts use the [shared checked range](cleanroom/MECHANISMS.md#checked-ranges).
-A sender that names fewer than 8 services uses the minimum of 8, `MusicPasses::MINIMUM`. With a longer delay than
+A sender that names fewer than 8 services uses the minimum of 8, `MusicPasses::MINIMUM`. With a
+longer delay than
 32,768 the original never advances the countdown. The checked range also bounds the
 countdown used here. A set's pieces start at place 1. The range lets a content pack supply
 up to 65,535 ordered pieces. An individual set supplies its own available places.
@@ -169,7 +170,8 @@ already served its purpose.
 - Apply each admitted opportunity in caller order. During the opening,
   [OpeningMusicPass](modes.md#openingmusicpass) owns that order [C-two-work-cut].
 - checked: oracle (power-on through flight cuts), constructed
-  (C-power-on, C-refuse-nine, C-refuse-combined-nine, C-refuse-left-behind-nine, C-refuse-empty-countdown,
+  (C-power-on, C-refuse-nine, C-refuse-combined-nine, C-refuse-left-behind-nine,
+  C-refuse-empty-countdown,
   C-refuse-eight-before-service, C-refuse-load-without-set, C-load-spans-cuts,
   C-service-work-effects, C-carry-across-scenes, C-two-work-cut).
 
@@ -211,7 +213,8 @@ Construction and deserialisation both enforce that capacity.
   reduce the count left behind by one and return `Joined` for the new offer, now
   last among those waiting. With seven already waiting and an active countdown, keep
   that countdown running. With seven already waiting and no active countdown, the
-  new offer leaves all eight behind [C-left-behind-replaced, C-seven-left-behind-named, C-seven-left-behind-before-service,
+  new offer leaves all eight behind [C-left-behind-replaced, C-seven-left-behind-named,
+  C-seven-left-behind-before-service,
   C-loss-then-join].
 - Eight wait with the oldest counting and another offer arrives outside demo → `Lost`.
   The oldest stays waiting and continues to count. The other seven are left behind
@@ -266,7 +269,8 @@ Construction and deserialisation both enforce that capacity.
   The frame owner withholds new music service and the blocked pass's work and effects,
   including offers from that work. The owner admits steps in order. When the
   cut includes completion, the preceding blocked steps stay withheld and work and
-  effects can resume after the completion. The live reply can be read at every cut [C-load-spans-cuts, C-restore-full-load].
+  effects can resume after the completion. The live reply can be read at every cut
+  [C-load-spans-cuts, C-restore-full-load].
 - The load completes → retire the set change, begin the effect hold, and leave the next
   countdown to the next music service. Work in the original pass reads the resulting reply
   [C-set-effect, C-set-then-start, C-explosion-run, C-flight-run, C-load-spans-cuts,
@@ -298,7 +302,8 @@ Construction and deserialisation both enforce that capacity.
   [C-load-spans-cuts, C-carry-across-scenes].
 - checked: oracle (recorded opening journey cuts), constructed (C-join-order,
   C-track-effect, C-explosion-run, C-flight-run, C-title-run, C-left-behind-replaced,
-  C-service-work-effects, C-load-spans-cuts, C-last-set-ready, C-carry-across-scenes, C-two-work-cut).
+  C-service-work-effects, C-load-spans-cuts, C-last-set-ready, C-carry-across-scenes,
+  C-two-work-cut).
 
 ### ChangesHoldTheEffects
 - summary: retiring a music change holds eight effect steps, beginning with the same pass's

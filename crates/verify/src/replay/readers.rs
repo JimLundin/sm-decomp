@@ -8,7 +8,7 @@ use game::production::{Production, ProductionOutputs};
 
 pub(crate) enum InputReader {
     Blackout(CutTape<game::production::blackout::Cut>),
-    Intro(super::played::intro::indexed::Inputs),
+    Intro(CutTape<game::production::played::intro::ScriptTurn>),
     IntroRooms(CutTape<game::production::played::intro_rooms::Opportunity>),
     Flashback(super::flashback::Inputs),
     Playback(CutTape<game::production::playback::Cut>),
@@ -27,7 +27,6 @@ pub(crate) enum InputReader {
 }
 
 pub(crate) enum ExpectedReader {
-    Intro(super::played::intro::indexed::Expected),
     RecordedCuts(CutTape<ExpectedCut>),
     SenderOffer(Vec<Observation>),
     MovementTouchdown(super::movement_touchdown::Expected),
@@ -157,7 +156,12 @@ impl InputReader {
             Self::Playback(inputs) => scene(SceneFrame::Playback(*inputs.at(cut)?)),
             Self::Discovery(inputs) => scene(SceneFrame::Discovery(*inputs.at(cut)?)),
             Self::LandingSite(inputs) => scene(SceneFrame::LandingSite(*inputs.at(cut)?)),
-            Self::Intro(inputs) => inputs.advance(production, cut),
+            Self::Intro(inputs) => scene(SceneFrame::Intro(
+                game::production::played::intro::ScriptCut {
+                    turn: *inputs.at(cut)?,
+                    load: flow::modes::MusicLoadTiming::NoReturn,
+                },
+            )),
             Self::Flashback(inputs) => inputs.advance(production, cut),
             Self::IntroMissiles(inputs) => inputs.advance(production, cut),
             Self::MovementTouchdown(inputs) => inputs.advance(production, cut),
@@ -395,7 +399,6 @@ fn movement_null(production: &Production) -> Result<Vec<Observation>, Outcome> {
 impl ExpectedReader {
     pub fn read(&mut self, cut: u64) -> Result<ExpectedCut, Outcome> {
         match self {
-            Self::Intro(expected) => expected.read(cut),
             Self::RecordedCuts(expected) => expected.at(cut).cloned(),
             Self::MovementTouchdown(expected) => expected.read(cut),
             Self::SenderOffer(fields) => Ok(ExpectedCut {

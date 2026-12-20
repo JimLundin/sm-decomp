@@ -1,70 +1,48 @@
-use super::{Answers, Fault, FileSelect, Options, Screen, Sound, Stepped, finished};
+use super::{Answers, Fault, Options, Screen, ScreenOutput, Sound};
 use crate::production::scene_mode;
-use scenes::options::{FileStart, MenuBegins, NextPiece};
+use flow::modes::OpeningWorkReport;
+use scenes::options::{MenuBegins, NextPiece};
 
-pub(super) fn begin(
-    file_select: &FileSelect,
-    work: scenes::menu::FrameEnd,
-    answers: &impl Answers,
-) -> Result<Option<Stepped>, Fault> {
-    let file = answers.file();
-    let start = file.as_ref().map(|file| file.entry.file);
-    match scenes::options::begin(
-        file_select.menu.stage,
-        start.unwrap_or(FileStart::NoWay),
-        work,
-    ) {
-        MenuBegins::NotYet => Ok(None),
-        MenuBegins::NoWayToStart => Err(Fault::FileUnstarted),
-        MenuBegins::Begun(menu) => {
-            let selected = file.ok_or(Fault::FileUnstarted)?;
-            let finished = finished(work);
-            Ok(Some(Stepped {
-                intro_picture: None,
-                discovery: None,
-                screen: Screen::Options(Options { menu, selected }),
-                finished,
-                drawn: finished,
-                end: None,
-                sounds: Vec::new(),
-            }))
-        }
+impl Screen {
+    pub(super) fn admit_options(&mut self, answers: &impl Answers) -> Result<(), Fault> {
+        let Self::FileSelect(file) = self else {
+            return Ok(());
+        };
+        let selected = answers.file().ok_or(Fault::FileUnstarted)?;
+        let MenuBegins::Begun(menu) = scenes::options::begin(
+            file.menu.stage,
+            selected.entry.file,
+            scenes::menu::FrameEnd::NoneFinished,
+        ) else {
+            return Err(Fault::FileUnstarted);
+        };
+        *self = Self::Options(Options { menu, selected });
+        Ok(())
     }
-}
 
-pub(super) fn step(options: Options, work: scenes::menu::FrameEnd) -> Result<Stepped, Fault> {
-    let begins = options.selected.begins;
-    let mut menu = options.menu;
-    let finished = finished(work);
-    let sounds = match scenes::options::step(&mut menu, work, begins) {
-        Ok(sounds) => sounds,
-        Err(NextPiece(_)) if matches!(work, scenes::menu::FrameEnd::TwoFinished(_)) => {
-            return Err(Fault::TwoFinished);
-        }
-        Err(NextPiece(way)) => {
-            let selected = ::save_files::SavedStart {
-                settings: menu.settings,
-                run: options.selected.entry.run,
-            };
-            let (screen, end) = scene_mode::options_file(way, begins, selected, menu.screen)?;
-            return Ok(Stepped {
-                intro_picture: None,
-                discovery: None,
-                screen,
-                finished,
-                drawn: finished,
-                end,
-                sounds: Vec::new(),
-            });
-        }
-    };
-    Ok(Stepped {
-        intro_picture: None,
-        discovery: None,
-        screen: Screen::Options(Options { menu, ..options }),
-        finished,
-        drawn: finished,
-        end: None,
-        sounds: sounds.into_iter().map(Sound::Menu).collect(),
-    })
+    pub(super) fn options(
+        &mut self,
+        work: scenes::menu::FrameEnd,
+        output: &mut ScreenOutput,
+    ) -> Result<OpeningWorkReport, Fault> {
+        let Self::Options(options) = self else {
+            return Err(Fault::ModeEnd);
+        };
+        let begins = options.selected.begins;
+        let result = match scenes::options::step(&mut options.menu, work, begins) {
+            Ok(sounds) => {
+                output.sounds.extend(sounds.into_iter().map(Sound::Menu));
+                Ok(options.menu.stage.way_out())
+            }
+            Err(NextPiece(way)) => {
+                let selected = ::save_files::SavedStart {
+                    settings: options.menu.settings,
+                    run: options.selected.entry.run.clone(),
+                };
+                *self = scene_mode::options_file(way, begins, selected, options.menu.screen)?;
+                Err(NextPiece(way))
+            }
+        };
+        Ok(OpeningWorkReport::Options(result))
+    }
 }

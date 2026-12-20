@@ -11,12 +11,6 @@ use types::file_select::Slot;
 use types::options::{FileBegins, Settings, SpecialSetting};
 use types::{ControllerButton, Set};
 
-const NONE_WAITS: sound::MusicReply = sound::MusicReply {
-    waiting: sound::MusicWaiting::Ready,
-    set: None,
-    track: sound::MusicHeard::Silence,
-};
-
 struct NewGame;
 
 struct Begins(Option<FileBegins>);
@@ -46,10 +40,6 @@ impl Answers for Begins {
     }
     fn settled_random(&self) -> RandomSequence {
         NewGame.settled_random()
-    }
-
-    fn music(&self) -> Option<sound::MusicReply> {
-        Some(NONE_WAITS)
     }
 
     fn file(&self) -> Option<FileStart> {
@@ -125,10 +115,6 @@ impl Answers for NewGame {
         }
     }
 
-    fn music(&self) -> Option<sound::MusicReply> {
-        Some(NONE_WAITS)
-    }
-
     fn file(&self) -> Option<FileStart> {
         Some(file_start(FileBegins::Intro, selected_run()))
     }
@@ -136,6 +122,8 @@ impl Answers for NewGame {
 
 const fn end(work: scenes::menu::FrameEnd) -> FrameInput {
     FrameInput {
+        load: flow::modes::MusicLoadTiming::MayReturn,
+        work_end: flow::modes::OpeningWorkTiming::AtFrameEnd,
         work,
         upload: DriverUpload::Continuing,
     }
@@ -147,6 +135,7 @@ fn finished() -> FrameInput {
 
 fn content() -> Content {
     Content {
+        music: data::assets::music::bank().unwrap().into(),
         actors: None,
         intro: IntroContent {
             pages: enum_map::enum_map! { _ => types::program::Program(Vec::new()) },
@@ -223,6 +212,8 @@ fn the_boot_runs_from_power_on_until_the_title_begins() {
     )
     .unwrap();
     let ended = FrameInput {
+        load: flow::modes::MusicLoadTiming::MayReturn,
+        work_end: flow::modes::OpeningWorkTiming::AtFrameEnd,
         work: scenes::menu::FrameEnd::NoneFinished,
         upload: DriverUpload::Ended,
     };
@@ -389,7 +380,7 @@ fn options_begin() -> State {
         screen: ScreenLight::Blank(Level::new(0).unwrap()),
     };
     State::Screens(Screens {
-        next_owner: Some(flow::modes::Mode::Options),
+        opening: flow::modes::OpeningMusicState::POWER_ON,
         screen: Screen::FileSelect(super::FileSelect {
             menu,
             frame: scenes::file_select::FrameOfWork::Ends,
@@ -440,15 +431,46 @@ fn the_options_begin_on_the_frame_end_file_select_hands_on_at() {
 }
 
 #[test]
+fn an_unfinished_cut_preserves_the_handoff_to_options() {
+    let save = Begins(Some(FileBegins::Intro));
+    let mut clock = Some(fixture_clock());
+    let mut state = options_begin();
+    step_with(
+        &mut state,
+        &mut clock,
+        end(scenes::menu::FrameEnd::NoneFinished),
+        &save,
+    )
+    .unwrap();
+    assert_eq!(
+        options_stage(&state),
+        Some(scenes::options::OptionsStage::Loading(
+            scenes::options::LoadStep::First
+        ))
+    );
+    step_with(&mut state, &mut clock, finished(), &Begins(None)).unwrap();
+    assert_eq!(
+        options_stage(&state),
+        Some(scenes::options::OptionsStage::Loading(
+            scenes::options::LoadStep::Second
+        ))
+    );
+    assert_eq!(clock.unwrap().finished_frames, 6);
+}
+
+#[test]
 fn a_file_save_memory_cannot_start_refuses_the_options_begin() {
     let mut clock = Some(fixture_clock());
     let mut state = options_begin();
     let before = state.clone();
-    assert_eq!(
-        step_with(&mut state, &mut clock, finished(), &Begins(None)),
-        Err(Fault::FileUnstarted)
-    );
-    assert_eq!(state, before, "a refused frame changes nothing");
+    for frame in [end(scenes::menu::FrameEnd::NoneFinished), finished()] {
+        assert_eq!(
+            step_with(&mut state, &mut clock, frame, &Begins(None)),
+            Err(Fault::FileUnstarted)
+        );
+        assert_eq!(state, before, "a refused frame changes nothing");
+        assert_eq!(clock, Some(fixture_clock()));
+    }
 }
 
 #[test]
@@ -494,7 +516,7 @@ fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
     };
     let mut clock = Some(fixture_clock());
     let mut state = State::Screens(Screens {
-        next_owner: Some(flow::modes::Mode::FileSelect),
+        opening: flow::modes::OpeningMusicState::POWER_ON,
         screen: Screen::Title(title),
         enemy_staging: crate::production::played::room_video::EnemyStaging::Cleared,
     });
@@ -541,7 +563,7 @@ fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
     };
     let mut clock = Some(fixture_clock());
     let mut state = State::Screens(Screens {
-        next_owner: None,
+        opening: flow::modes::OpeningMusicState::POWER_ON,
         screen: Screen::FileSelect(super::FileSelect {
             menu: FileSelectState {
                 stage: choosing(MenuItem::File(Slot::First)),
@@ -608,7 +630,7 @@ fn two_frames_finished_as_the_options_begin_play_the_whole_load() {
 
 fn options_with_selection(menu: scenes::options::OptionsState, selected: FileStart) -> State {
     State::Screens(Screens {
-        next_owner: None,
+        opening: flow::modes::OpeningMusicState::POWER_ON,
         screen: Screen::Options(Options { menu, selected }),
         enemy_staging: crate::production::played::room_video::EnemyStaging::Cleared,
     })
@@ -731,9 +753,6 @@ impl super::Platform for NewGame {
     fn settled_random(&self) -> RandomSequence {
         Answers::settled_random(self)
     }
-    fn music(&self) -> Option<sound::MusicReply> {
-        Answers::music(self)
-    }
 }
 
 #[test]
@@ -769,7 +788,7 @@ fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
                 },
             )
             .unwrap();
-        if report.mode == super::Mode::Arrival {
+        if report.music.active == super::Mode::Arrival {
             assert_eq!(
                 report.cartridge_work,
                 Some((
@@ -980,7 +999,7 @@ fn a_pending_checkpoint_requires_the_ceres_route_and_blank_level_zero() {
         let state = Continuation {
             state: State::Screens(Screens {
                 screen: Screen::SavedArrival(Box::new(entry)),
-                next_owner: None,
+                opening: flow::modes::OpeningMusicState::POWER_ON,
                 enemy_staging: crate::production::played::room_video::EnemyStaging::Cleared,
             }),
         };

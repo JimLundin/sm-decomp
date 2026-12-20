@@ -1,49 +1,12 @@
-use super::intro_actor::{ActorBeat, SceneTurn};
-use super::intro_discovery;
-use super::{Actors, ActorsContent, Answers, Content, Fault, Session, Sound};
-use crate::production::played::intro::{
-    self, EncounterReplies, PendingRoomCheckpoint, Script, State,
-};
-use scenes::intro::{
-    DiscoveryRequest, FlashbackRequest, FrameAwaitingReply, IntroEvent, IntroReport,
-};
-use sound::MusicReply;
-use types::{ControllerButton, Set};
+use super::{Actors, ActorsContent, Content};
+use crate::production::played::intro::{self, State};
+use crate::production::systems::intro_timing::TimedWork;
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PlayingIntro {
     pub scene: State,
     pub actors: Actors,
-    pub(in crate::production) pending: Option<Pending>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub(in crate::production) enum Pending {
-    Opening(Box<(State, IntroReport)>),
-    Fight {
-        pressed: Set<ControllerButton>,
-        music: MusicReply,
-    },
-    Discovery(Box<PendingRoomCheckpoint>),
-    SpriteCommit,
-    BeforeRoom {
-        pressed: Set<ControllerButton>,
-        music: MusicReply,
-    },
-    Timed(Box<TimedWork>),
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum FightStart {
-    AtThisCut,
-    AtPreviousCut,
-}
-
-pub(in crate::production) const fn intro_script<'a>(context: &Session<'a>) -> Script<'a> {
-    Script {
-        content: &context.content.intro,
-        rules: context.rules.intro,
-    }
+    pub(in crate::production) pending: Option<Box<TimedWork>>,
 }
 
 impl PlayingIntro {
@@ -59,159 +22,10 @@ impl PlayingIntro {
             pending: None,
         }
     }
-
-    fn equipment(&mut self, report: &IntroReport) -> Result<(), intro::Fault> {
-        for equipment in report.equipment_changes() {
-            self.actors.equip(equipment)?;
-        }
-        Ok(())
-    }
-
-    pub(in crate::production) fn finish(
-        &mut self,
-        (pressed, music): (Set<ControllerButton>, MusicReply),
-        beat: super::intro_actor::ActorBeat,
-        context: &Session<'_>,
-    ) -> Result<(IntroReport, Vec<Sound>), intro::Fault> {
-        let script = intro_script(context);
-        let assets = context.content;
-        let (pressed, music, fight_start) = match self.pending.take() {
-            Some(Pending::Opening(completed)) => {
-                let (scene, report) = *completed;
-                self.scene = scene;
-                return Ok((report, Vec::new()));
-            }
-            Some(Pending::Discovery(saved)) => {
-                let pending = intro::PendingRoom::restore(*saved);
-                let discovery = self.actors.discovery_turn(
-                    super::intro_discovery::Frame {
-                        dissolve: pending.state().intro.dissolve,
-                        finish: None,
-                        parity: beat.parity,
-                    },
-                    beat,
-                    actors_content(assets)?,
-                )?;
-                let (scene, report) = pending.resume(
-                    script.content,
-                    script.rules,
-                    EncounterReplies {
-                        discovery: discovery.reply,
-                        ..EncounterReplies::QUIET
-                    },
-                );
-                self.scene = scene;
-                return Ok((report, discovery.sounds));
-            }
-            Some(Pending::Fight { pressed, music }) => (pressed, music, FightStart::AtPreviousCut),
-            Some(Pending::BeforeRoom { pressed, music }) => (pressed, music, FightStart::AtThisCut),
-            Some(Pending::SpriteCommit | Pending::Timed(_)) => {
-                return Err(intro::Fault::IntroTiming);
-            }
-            None => (pressed, music, FightStart::AtThisCut),
-        };
-        let actors = &mut self.actors;
-        let mut sounds = Vec::new();
-        let report = script.play(
-            &mut self.scene,
-            (pressed.values().any(|&down| down).into(), &music),
-            |frame| {
-                let (replies, next_flash, next_sounds) =
-                    actors.scene_turn(frame, (pressed, beat), (assets, fight_start))?;
-                sounds = next_sounds;
-                Ok((replies, next_flash))
-            },
-        )?;
-        self.equipment(&report)?;
-        Ok((report, sounds))
-    }
-}
-
-impl Actors {
-    fn scene_turn(
-        &mut self,
-        frame: &FrameAwaitingReply<'_>,
-        input: (Set<ControllerButton>, ActorBeat),
-        (content, fight_start): (&Content, FightStart),
-    ) -> Result<SceneTurn, intro::Fault> {
-        if fight_start == FightStart::AtThisCut
-            && frame
-                .requests()
-                .any(|request| request == FlashbackRequest::StartZebesFight)
-        {
-            self.start(frame.state().height, actors_content(content)?)?;
-        }
-        if frame
-            .discovery_requests()
-            .any(|request| request == DiscoveryRequest::StartDiscovery)
-        {
-            self.start_discovery(actors_content(content)?)?;
-        }
-        if self.discovery.is_some() {
-            let turn = self.discovery_turn(
-                intro_discovery::Frame {
-                    dissolve: frame.state().dissolve,
-                    finish: frame
-                        .discovery_requests()
-                        .find(|request| *request == DiscoveryRequest::FinishDiscovery),
-                    parity: input.1.parity,
-                },
-                input.1,
-                actors_content(content)?,
-            )?;
-            return Ok((
-                EncounterReplies {
-                    discovery: turn.reply,
-                    ..EncounterReplies::QUIET
-                },
-                None,
-                turn.sounds,
-            ));
-        }
-        if self.battle.is_none() {
-            return Ok((EncounterReplies::QUIET, None, Vec::new()));
-        }
-        let turn = self.turn(frame, input, actors_content(content)?)?;
-        Ok((
-            EncounterReplies {
-                fight: turn.reply,
-                ..EncounterReplies::QUIET
-            },
-            turn.flash,
-            turn.sounds,
-        ))
-    }
-}
-
-pub(in crate::production) fn heard(answers: &impl Answers) -> Result<MusicReply, Fault> {
-    answers
-        .music()
-        .ok_or(Fault::Intro(intro::Fault::UnobservedMusic))
 }
 
 pub(in crate::production) fn actors_content(
     content: &Content,
 ) -> Result<&ActorsContent, intro::Fault> {
     content.actors.as_ref().ok_or(intro::Fault::ZebesFightRoom)
-}
-
-use crate::production::systems::intro_timing::TimedWork;
-
-pub(in crate::production) fn sounds(report: Option<(IntroReport, Vec<Sound>)>) -> Vec<Sound> {
-    report
-        .into_iter()
-        .flat_map(|(report, room_sounds)| {
-            let clicks = report
-                .events
-                .into_iter()
-                .filter(|event| *event == IntroEvent::Click)
-                .map(|_| Sound::IntroClick);
-            report
-                .music
-                .into_iter()
-                .map(Sound::Music)
-                .chain(room_sounds)
-                .chain(clicks)
-        })
-        .collect()
 }

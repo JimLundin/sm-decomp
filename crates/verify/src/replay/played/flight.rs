@@ -2,6 +2,7 @@ use crate::replay::played::rows::Playback;
 
 use super::{Report, Stop, arrival, frame, lag_schedule::ModelWork, rows::Rows, word};
 use crate::replay::compare::{CompareFault, Observation, compare};
+use crate::replay::music_request;
 use crate::replay::{data_failure, result::Outcome};
 use crate::source::{self, WramWord};
 use core::num::Wrapping;
@@ -9,7 +10,7 @@ use enum_map::EnumMap;
 use game::exact::save_files::Format;
 use game::production::Production;
 use game::production::flight_admission::{self, AdvanceFault};
-use game::production::played::flight::{self, FrameEnd};
+use game::production::played::flight;
 use game::state::video::Video;
 use import::rom::Rom;
 use oracle_record::FrameRecord;
@@ -35,7 +36,7 @@ pub const MASKED: &[&str] = &[
 ];
 
 const SEED_HELD: &[&str] = &[
-    "the frame counts and random number at the flight's start",
+    "the frame counts, random number and music queue at the flight's start",
     "health, item controls, room quake, sound queue occupancy and shot charge from the flight's seed",
     super::start::ARRIVAL_SCREENS,
 ];
@@ -48,7 +49,8 @@ pub(crate) const BORROWED: &[&str] = &[
     "lag: whether a frame of work begins, the last one's done",
     "the beginning of the prepared room's final music service (R2 and C1's loading, T1's lag)",
     "the start ready: the frame a new game's start is made ready (R2 and C1's loading, T1's lag)",
-    "audio: whether a track waits in the queue of tracks as the frame of work begins",
+    "lag: the opportunity for the flight music set load to return",
+    "arrival and rooms: whether a track waits in the queue as work begins",
     "audio: whether every sound request has been sent as the frame of work begins",
     "lag: the contents' fetch done on its first frame, within the slide",
     "the random number as a passage's frame begins: no owner here draws it through a passage",
@@ -204,6 +206,7 @@ pub(crate) fn play(
     let next = Continuation {
         owners: flight_admission::Continuation {
             journey,
+            opening: music_request::seed(seed, flow::modes::Mode::FlightToCeres)?,
             arrival: super::start::arrival(&seed.wram)?,
         },
         frame,
@@ -279,7 +282,10 @@ pub(super) fn fly(
     #[cfg(test)]
     let mut pending_arrival = None;
     let mut held: u64 = 0;
-    let mut began = previous.clone();
+    let witnesses = rows.witnesses()?;
+    let timing = witnesses.front_end()?;
+    let music = run.owners()?.opening.music();
+    music_request::compare(&previous, entry_cut, music, &music.reply())?;
     let end = *cuts.end();
     for cut in cuts {
         let current = rows.record(cut)?;
@@ -291,7 +297,17 @@ pub(super) fn fly(
             current: &current,
             cut,
         };
-        let (work, save_work) = match run.step(&began, observed, rows.checkpoint_before(cut)) {
+        let (row, local) = rows.place(cut)?;
+        let input = flight_admission::Cut {
+            work: if super::finished(&previous) {
+                Some(flight::WorkStart)
+            } else {
+                None
+            },
+            end: super::screens::frame_end(&current, controller),
+            load: timing.load(&row, local),
+        };
+        let (work, save_work) = match run.step(input, observed, rows.checkpoint_before(cut)) {
             Ok(result) => result,
             Err(outcome) => return Ok((held, Stop::At(super::at(cut, outcome)))),
         };
@@ -309,7 +325,7 @@ pub(super) fn fly(
             run.restore(cut)?;
         }
         #[cfg(test)]
-        if run.owners()?.journey.arrival_waiting() {
+        if run.owners()?.journey.pending_arrival().is_some() {
             pending_arrival = Some(cut);
         }
         controller = controller.read(&current);
@@ -320,9 +336,6 @@ pub(super) fn fly(
             return Ok((held.saturating_add(more), stop));
         }
         held = held.saturating_add(1);
-        if super::finished(&current) {
-            began = current.clone();
-        }
         previous = current;
     }
     #[cfg(test)]
@@ -432,6 +445,7 @@ impl Assets {
                 scene: RULES,
                 sprites: render::budget::Rules::REFERENCE,
             },
+            music_request::bank()?,
         ));
         Ok(Self { image, content })
     }
@@ -507,7 +521,7 @@ impl Run {
 
     fn step(
         &mut self,
-        began: &FrameRecord,
+        input: flight_admission::Cut,
         observed: crate::replay::departure::ReceivingCut<'_>,
         checkpoint: Option<u64>,
     ) -> Result<(ModelWork, save_files::FrameOfWork), Outcome> {
@@ -517,24 +531,10 @@ impl Run {
             cut,
         } = observed;
         let at = |outcome| super::at(cut, outcome);
-        let end = if super::finished(current) {
-            FrameEnd::Finished(super::music_reply(&began.wram).map_err(at)?)
-        } else {
-            FrameEnd::Lagged
-        };
         let prior_stage = self.owners()?.journey.stage;
         let mut decoded = checkpoint
             .map(|prior| super::restored_production(&self.production, prior))
             .transpose()?;
-        let start = if super::finished(previous) {
-            Some(flight::WorkStart)
-        } else {
-            None
-        };
-        let input = flight_admission::Cut {
-            work: start,
-            end: &end,
-        };
         let report = self
             .production
             .advance_flight(input)
@@ -543,6 +543,25 @@ impl Run {
             && restored.advance_flight(input).as_ref() != Ok(&report)
         {
             return Err(Outcome::CheckpointFailure { cut });
+        }
+        let music = self.owners()?.opening.music();
+        music_request::compare(current, cut, music, &music.reply())?;
+        let previous_function = word(&previous.wram, source::CINEMATIC_ACTIVE).map_err(at)?;
+        let waiting = STAGES.contains(&(previous_function, Stage::WaitingForMusic));
+        let sampled = if waiting && super::finished(current) {
+            Some(music_request::reply(&current.wram).map_err(at)?)
+        } else {
+            None
+        };
+        if report
+            .as_ref()
+            .and_then(|frame| frame.music_sample.as_ref())
+            != sampled.as_ref()
+        {
+            return Err(Outcome::Difference {
+                cut,
+                field: "flight.music.sample".into(),
+            });
         }
         let work = work_counts(report.as_ref());
         let oam_settled = match self.owners()?.journey.stage {
@@ -556,7 +575,6 @@ impl Run {
         } else if report.is_some() && super::finished(current) {
             self.drawn_lanes_compared(current, cut)?;
         }
-        let previous_function = word(&previous.wram, source::CINEMATIC_ACTIVE).map_err(at)?;
         let recorded_flight = word(&current.wram, source::GAME_STATE).map_err(at)? == FLIGHT
             && STAGES
                 .iter()
@@ -671,7 +689,7 @@ impl Run {
             previous, current, ..
         } = observed;
         let (typed, music) = if let Some(report) = report {
-            let observations = (report.typed, played_music(&report.music));
+            let observations = (report.typed, played_music(&report.music)?);
             self.report = Some(report);
             observations
         } else {
@@ -712,7 +730,8 @@ impl Run {
                     0
                 },
         ));
-        let effects = super::screens::Queues::read(previous)?.effects_added(current)?;
+        let effects = super::screens::Queues::read(previous)?
+            .added(current, super::screens::SoundQueues::Common)?;
         expected.push(Observation {
             field: "flight.sound-effects".into(),
             bytes: effects.concat(),
@@ -742,10 +761,10 @@ const fn work_counts(report: Option<&FlightReport>) -> ModelWork {
     }
 }
 
-fn played_music(requests: &[sound::MusicRequest]) -> Vec<[u16; 2]> {
+fn played_music(requests: &[sound::MusicRequest]) -> Result<Vec<[u16; 2]>, Outcome> {
     requests
         .iter()
-        .filter_map(crate::replay::music_request::words)
+        .map(crate::replay::music_request::words)
         .collect()
 }
 

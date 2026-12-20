@@ -141,7 +141,7 @@ pub enum SceneContent {
     Playback(super::playback::Content),
     Flashback(Box<data::assets::flashback::Scene>),
     Discovery(Box<discovery::Discovery>),
-    Intro(Box<scenes::intro::IntroContent>),
+    Intro(Box<scenes::intro::IntroContent>, Arc<sound::MusicBank>),
     Escape(Box<escape_departure::Content>),
     Departure(Box<departure::Content>),
     Zebes(Box<data::assets::zebes::Zebes>),
@@ -158,8 +158,7 @@ pub enum SceneFrame<'a> {
     Playback(super::playback::Cut),
     Flashback(flashback::Cut<'a>),
     Discovery(discovery::Frame),
-    Intro(&'a intro::FrameEnd),
-    IntroDelivery(intro::DeliveryCut<'a>),
+    Intro(intro::ScriptCut),
     Departure(&'a departure::Input),
     Zebes(flight::Cut),
     LandingSite(landing_site::Work),
@@ -167,7 +166,7 @@ pub enum SceneFrame<'a> {
     RidleyFlyby(&'a played::passage::Passing),
     FrontEnd(front_end::Cut<'a>),
     Blackout(blackout::Cut),
-    CeresFlight(flight_admission::Cut<'a>),
+    CeresFlight(flight_admission::Cut),
     SavedArrival(super::saved_arrival::FirstCut<'a>),
 }
 
@@ -434,11 +433,15 @@ fn validate_scene(
             }
         }
         (Some(ModeState::Intro(IntroState::Flashback(_))), Some(SceneContent::Flashback(_)))
-        | (Some(ModeState::Intro(IntroState::Discovery(_))), Some(SceneContent::Discovery(_)))
-        | (
-            Some(ModeState::Intro(IntroState::Script(_) | IntroState::Delivery(_))),
-            Some(SceneContent::Intro(_)),
-        ) => Ok(()),
+        | (Some(ModeState::Intro(IntroState::Discovery(_))), Some(SceneContent::Discovery(_))) => {
+            Ok(())
+        }
+        (
+            Some(ModeState::Intro(IntroState::Script(script))),
+            Some(SceneContent::Intro(_, bank)),
+        ) => script
+            .validate(bank)
+            .map_err(|_| AdmissionFault::WrongScope),
         (Some(ModeState::Escape(state)), Some(content)) => validate_escape(
             state,
             (
@@ -980,17 +983,10 @@ impl<'a> FrameWork<'a> {
             ) => Ok(SceneOutputs::Discovery(Box::new(art.scoped(state, cut)))),
             (
                 Some(ModeState::Intro(IntroState::Script(state))),
-                Some((SceneContent::Intro(content), rules)),
-                SceneFrame::Intro(frame),
-            ) => intro::played(state, frame.clone(), content, rules.intro)
-                .map(|report| SceneOutputs::Intro(report.map(Box::new)))
-                .map_err(|fault| ProductionFault::Unsupported(Unsupported::Intro(fault))),
-            (
-                Some(ModeState::Intro(IntroState::Delivery(state))),
-                Some((SceneContent::Intro(content), rules)),
-                SceneFrame::IntroDelivery(cut),
+                Some((SceneContent::Intro(content, bank), rules)),
+                SceneFrame::Intro(cut),
             ) => state
-                .advance(content, rules.intro, cut)
+                .advance((content, rules.intro), bank, cut)
                 .map(|report| SceneOutputs::Intro(report.map(Box::new)))
                 .map_err(|fault| ProductionFault::Unsupported(Unsupported::Intro(fault))),
             (state, content, input) => advance_video_mode(

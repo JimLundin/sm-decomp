@@ -1,7 +1,11 @@
 use super::{
-    AdvancePress, EncounterReplies, Fault, FightInput, FrameEnd, Script, State, admit, begins,
-    content, played,
+    AdvancePress, EncounterReplies, Fault, FightInput, Playback, ScriptCut, ScriptTurn, State,
+    admit, begins, content,
 };
+use crate::production::{
+    Production, ProductionFault, SceneContent, SceneFrame, SceneOutputs, Unsupported,
+};
+use crate::{IntroState as GameIntro, ModeState};
 use data::assets::intro::{Colour, DissolveSets, Palette, Scene};
 use scenes::intro::state::{
     ClickTurn, FadingColours, FightVisibility, Glows, IntroStage, IntroState, Shows, Signal,
@@ -9,7 +13,9 @@ use scenes::intro::state::{
 };
 use scenes::intro::{
     FlashbackRequest, IntroEvent, LENT_EQUIPMENT, Language, RETURNED_EQUIPMENT, Rules,
+    ScriptContext, begin_frame,
 };
+use scenes::menu::FrameEnd;
 use sound::{MusicHeard, MusicReply};
 
 use render::light::{FadeCount, Level, ScreenLight};
@@ -80,23 +86,55 @@ const NONE_WAITS: MusicReply = MusicReply {
     track: MusicHeard::Silence,
 };
 
-const FINISHED: FrameEnd = FrameEnd::Finished {
-    pressed: false,
-    music: NONE_WAITS,
-    fight: FightInput::Integrated,
-};
+fn player(initial: State) -> Production {
+    let playback = Playback::new(initial, flow::modes::OpeningMusicState::POWER_ON);
+    Production::admit_scene(
+        ModeState::Intro(GameIntro::Script(Box::new(playback))),
+        SceneContent::Intro(
+            Box::new(content(&scene())),
+            data::assets::music::bank().unwrap().into(),
+        ),
+        crate::production::Rules {
+            intro: Rules::REFERENCE,
+            ..Default::default()
+        },
+    )
+    .unwrap()
+}
+
+fn held(game: &Production) -> &State {
+    let Some(ModeState::Intro(GameIntro::Script(playback))) = &game.state().mode else {
+        panic!()
+    };
+    &playback.scene
+}
+
+fn play(
+    game: &mut Production,
+    frame: FrameEnd,
+) -> Result<Option<Box<scenes::intro::IntroReport>>, ProductionFault> {
+    let cut = ScriptCut {
+        turn: ScriptTurn::Frame(frame, FightInput::Integrated),
+        load: flow::modes::MusicLoadTiming::NoReturn,
+    };
+    let Some(SceneOutputs::Intro(report)) = game.advance(SceneFrame::Intro(cut).into())?.scene
+    else {
+        panic!()
+    };
+    Ok(report)
+}
+
+fn finished() -> FrameEnd {
+    FrameEnd::OneFinished(types::Set::default())
+}
 
 #[test]
 fn the_intro_begins_dark_and_lends_the_equipment_on_its_first_frame() {
-    let mut state = begins(Language::English).unwrap();
-    assert_eq!(state.intro.stage, IntroStage::Begins);
-    assert!(begins(Language::Japanese).is_err());
-    let content = content(&scene());
-    let report = played(&mut state, FINISHED, &content, Rules::REFERENCE)
-        .unwrap()
-        .unwrap();
-    assert_eq!(state.intro.stage, IntroStage::OpeningLoads);
-    assert_eq!(state.intro.brightness, ScreenLight::BLACK);
+    let mut game = player(begins(Language::English).unwrap());
+    assert_eq!(held(&game).intro.stage, IntroStage::Begins);
+    let report = play(&mut game, finished()).unwrap().unwrap();
+    assert_eq!(held(&game).intro.stage, IntroStage::OpeningLoads);
+    assert_eq!(held(&game).intro.brightness, ScreenLight::BLACK);
     assert!(
         report
             .events
@@ -108,23 +146,18 @@ fn the_intro_begins_dark_and_lends_the_equipment_on_its_first_frame() {
 fn the_fight_start_requires_its_room_to_run() {
     let mut state = fading();
     state.intro.stage = IntroStage::PageOneWaits;
-    let waiting = state.clone();
-    let content = content(&scene());
-    let pressed = FrameEnd::Finished {
-        pressed: true,
-        music: NONE_WAITS,
-        fight: FightInput::Integrated,
-    };
+    let mut game = player(state);
+    let before = game.clone();
+    let mut pressed = types::Set::default();
+    pressed[types::ControllerButton::A] = true;
     assert_eq!(
-        played(&mut state, pressed, &content, Rules::REFERENCE),
-        Err(Fault::ZebesFightRoom)
+        play(&mut game, FrameEnd::OneFinished(pressed)),
+        Err(ProductionFault::Unsupported(Unsupported::Intro(
+            Fault::ZebesFightRoom
+        )))
     );
-    assert_eq!(state, waiting, "a refused frame changes nothing");
-    assert!(
-        played(&mut state, FINISHED, &content, Rules::REFERENCE)
-            .unwrap()
-            .is_some()
-    );
+    assert_eq!(game, before, "a refused frame changes nothing");
+    assert!(play(&mut game, finished()).unwrap().is_some());
 }
 
 #[test]
@@ -132,31 +165,25 @@ fn room_play_sees_the_start_and_the_last_visible_frame() {
     let mut state = fading();
     state.intro.stage = IntroStage::PageOneWaits;
     let content = content(&scene());
-    let script = Script {
+    let script = ScriptContext {
         content: &content,
         rules: Rules::REFERENCE,
     };
-    script
-        .play(&mut state, (AdvancePress::Any, &NONE_WAITS), |room| {
-            assert_eq!(room.state().stage, IntroStage::IntoFight);
-            assert!(room.requests().eq([FlashbackRequest::StartZebesFight]));
-            Ok((EncounterReplies::QUIET, None))
-        })
-        .unwrap();
+    let room = begin_frame(&mut state.intro, AdvancePress::Any, &NONE_WAITS, script);
+    assert_eq!(room.state().stage, IntroStage::IntoFight);
+    assert!(room.requests().eq([FlashbackRequest::StartZebesFight]));
+    let _ = room.finish(EncounterReplies::QUIET);
 
     state.intro.stage = IntroStage::OutOfFight;
     state.intro.dissolve = 1;
-    let report = script
-        .play(&mut state, (AdvancePress::None, &NONE_WAITS), |room| {
-            assert_eq!(room.state().dissolve, 0);
-            assert_eq!(room.state().fight, FightVisibility::InFront);
-            assert!(
-                room.requests()
-                    .eq([FlashbackRequest::HideFightSamusAndShots])
-            );
-            Ok((EncounterReplies::QUIET, None))
-        })
-        .unwrap();
+    let room = begin_frame(&mut state.intro, AdvancePress::None, &NONE_WAITS, script);
+    assert_eq!(room.state().dissolve, 0);
+    assert_eq!(room.state().fight, FightVisibility::InFront);
+    assert!(
+        room.requests()
+            .eq([FlashbackRequest::HideFightSamusAndShots])
+    );
+    let report = room.finish(EncounterReplies::QUIET);
     assert_eq!(state.intro.fight, FightVisibility::Hidden);
     assert!(report.events.contains(&IntroEvent::Flashback(
         FlashbackRequest::HideFightSamusAndShots
@@ -170,33 +197,34 @@ fn a_japanese_setting_is_not_played() {
 }
 
 #[test]
-fn a_lagged_frame_changes_nothing() {
-    let mut state = fading();
-    let content = content(&scene());
-    assert_eq!(
-        played(&mut state, FrameEnd::Lagged, &content, Rules::REFERENCE),
-        Ok(None)
-    );
-    assert_eq!(state, fading());
+fn a_lagged_frame_preserves_the_scene_until_work_finishes() {
+    let mut game = player(fading());
+    assert_eq!(play(&mut game, FrameEnd::NoneFinished), Ok(None));
+    assert_eq!(held(&game), &fading());
+    let saved = game.save().unwrap();
+    let mut restored = game.restore_from(&saved).unwrap();
+    let report = play(&mut game, finished()).unwrap();
+    assert!(report.is_some());
+    assert_eq!(play(&mut restored, finished()), Ok(report));
+    assert_eq!(game, restored);
 }
 
 #[test]
 fn the_intro_ends_returning_the_equipment_and_then_hands_on() {
-    let mut state = fading();
-    let content = content(&scene());
-    let report = played(&mut state, FINISHED, &content, Rules::REFERENCE)
-        .unwrap()
-        .unwrap();
-    assert_eq!(state.intro.stage, IntroStage::Done);
+    let mut game = player(fading());
+    let report = play(&mut game, finished()).unwrap().unwrap();
+    assert_eq!(held(&game).intro.stage, IntroStage::Done);
     assert!(
         report
             .events
             .contains(&IntroEvent::EquipmentSet(RETURNED_EQUIPMENT))
     );
-    let done = state.clone();
+    let done = game.clone();
     assert_eq!(
-        played(&mut state, FINISHED, &content, Rules::REFERENCE),
-        Err(Fault::FlightBegins)
+        play(&mut game, finished()),
+        Err(ProductionFault::Unsupported(Unsupported::Intro(
+            Fault::FlightBegins
+        )))
     );
-    assert_eq!(state, done, "a refused frame changes nothing");
+    assert_eq!(game, done, "a refused frame changes nothing");
 }

@@ -26,6 +26,7 @@ pub struct ArrivalCarry {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Continuation {
     pub journey: flight::Journey,
+    pub opening: flow::modes::OpeningMusicState,
     pub arrival: ArrivalCarry,
 }
 
@@ -43,6 +44,7 @@ impl Continuation {
         let front_end::State::Screens(front_end::Screens {
             screen: front_end::Screen::Intro(intro),
             enemy_staging,
+            opening,
             ..
         }) = front
         else {
@@ -57,7 +59,14 @@ impl Continuation {
             enemy_staging: Some(*enemy_staging),
             quake: super::played::quake::AT_ARRIVAL,
         };
-        Some((Self { journey, arrival }, *intro.actors.buttons()))
+        Some((
+            Self {
+                journey,
+                arrival,
+                opening: opening.clone(),
+            },
+            *intro.actors.buttons(),
+        ))
     }
 }
 
@@ -76,26 +85,33 @@ pub enum AdvanceFault {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct Cut<'a> {
+pub struct Cut {
     pub work: Option<flight::WorkStart>,
-    pub end: &'a flight::FrameEnd,
+    pub end: scenes::menu::FrameEnd,
+    pub load: flow::modes::MusicLoadTiming,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CheckpointContent {
     flight: Flight,
     format: Format,
+    bank: Arc<sound::MusicBank>,
 }
 
 impl Serialize for CheckpointContent {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        (&self.flight.scene, &self.format).serialize(serializer)
+        (&self.flight.scene, &self.format, &self.bank).serialize(serializer)
     }
 }
 
 impl CheckpointContent {
     #[must_use]
-    pub const fn new(scene: Scene, format: Format, rules: Rules) -> Self {
+    pub const fn new(
+        scene: Scene,
+        format: Format,
+        rules: Rules,
+        bank: Arc<sound::MusicBank>,
+    ) -> Self {
         Self {
             flight: Flight {
                 scene,
@@ -103,6 +119,7 @@ impl CheckpointContent {
                 sprite_budget: rules.sprites,
             },
             format,
+            bank,
         }
     }
 
@@ -132,24 +149,25 @@ impl CheckpointContent {
             Option<&mut front_end::Cartridge>,
             &mut super::played::frame::State,
         ),
-        cut: Cut<'_>,
+        cut: Cut,
     ) -> Result<Option<FlightReport>, AdvanceFault> {
         let mut journey = state.journey;
+        let mut opening = state.opening.clone();
         let mut next_clock = *clock;
         let report = journey
-            .step(&mut next_clock, (cut.work, cut.end), &self.flight)
+            .step(
+                (&mut next_clock, &mut opening),
+                cut,
+                (&self.flight, &self.bank),
+            )
             .map_err(AdvanceFault::Journey)?;
         let mut candidate = cartridge.as_deref().cloned();
         if let Some(cartridge) = &mut candidate {
-            let end = match cut.end {
-                flight::FrameEnd::Finished(_) => scenes::cut::CutEnd::Finished,
-                flight::FrameEnd::Lagged => scenes::cut::CutEnd::Unfinished,
-            };
             cartridge
                 .frame_end(
                     &self.format,
                     save_work(state.journey.stage, journey.stage),
-                    end,
+                    cut.end.cut(),
                 )
                 .map_err(AdvanceFault::Cartridge)?;
         }
@@ -157,6 +175,7 @@ impl CheckpointContent {
             flight::publish(video, report).map_err(AdvanceFault::Sprites)?;
         }
         state.journey = journey;
+        state.opening = opening;
         *clock = next_clock;
         if let Some((cartridge, candidate)) = cartridge.zip(candidate) {
             *cartridge = candidate;
@@ -171,9 +190,16 @@ impl CheckpointContent {
     ) -> Result<(), AdmissionFault> {
         use canonical::DecodeError::Refused;
 
+        let active = match state.journey.stage {
+            flight::Stage::Flight(_) => flow::modes::Mode::FlightToCeres,
+            flight::Stage::Arrival(_) => flow::modes::Mode::Arrival,
+        };
+        state
+            .opening
+            .validate(active, &self.bank)
+            .map_err(|_| AdmissionFault::Checkpoint(Refused))?;
         if !Video::has_valid_image(video)
-            || matches!(state.journey.stage, flight::Stage::Arrival(_))
-                && state.journey.arrival_waiting()
+            || state.journey.pending_arrival().is_some() != state.opening.pending_end().is_some()
         {
             return Err(AdmissionFault::Checkpoint(Refused));
         }
@@ -213,7 +239,7 @@ impl Production {
             return Err(AdmissionFault::WrongScope);
         };
         systems::check_scope(self.selection, systems::scene_selection())?;
-        if opening.format != flight.format {
+        if opening.format != flight.format || opening.scenes.music != flight.bank {
             return Err(AdmissionFault::WrongScope);
         }
         let (owners, buttons) = Continuation::after_intro(
@@ -270,7 +296,7 @@ impl Production {
         Some(state)
     }
 
-    pub fn advance_flight(&mut self, cut: Cut<'_>) -> Result<Option<FlightReport>, AdvanceFault> {
+    pub fn advance_flight(&mut self, cut: Cut) -> Result<Option<FlightReport>, AdvanceFault> {
         let output = match self.advance(SceneFrame::CeresFlight(cut).into()) {
             Ok(output) => output,
             Err(ProductionFault::Unsupported(Unsupported::CeresFlight(fault))) => {

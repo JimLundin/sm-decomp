@@ -1,16 +1,12 @@
-use crate::production::played::front_end::intro::{
-    Pending, actors_content, heard, intro_script, sounds,
-};
+use crate::production::played::front_end::intro::actors_content;
 use crate::production::played::front_end::{
-    Actors, Answers, Content, DiscoveryRoom, Fault, IntroPicturePublication, PlayingIntro, Screen,
-    Session, Sound, Stepped, finished,
+    Actors, Answers, Content, DiscoveryRoom, Fault, IntroPicturePublication, PlayingIntro,
+    ScreenOutput, Session, Sound,
     intro_actor::{ActorBeat, FightWork},
     intro_discovery,
 };
 use crate::production::played::intro::{self, EncounterReplies};
-use crate::production::scene_mode;
-use flow::modes::{FirstIntroWork, IntroAdmission, Mode, admit_intro_cut};
-use scenes::cut::CutEnd;
+use flow::modes::IntroOpeningReport;
 use scenes::intro::{
     CutPermissions, IntroCut, IntroCutEvent, IntroTiming, IntroWork, ScriptContext,
 };
@@ -23,7 +19,6 @@ use types::{ControllerButton, Set};
 pub(in crate::production) struct TimedWork {
     timing: IntroTiming<Picture>,
     pressed: Set<ControllerButton>,
-    music: MusicReply,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -34,91 +29,97 @@ struct Picture {
     weapons: crate::production::played::intro_missiles::WeaponDraws,
 }
 
-fn admit(work: FrameEnd, answers: &impl Answers) -> Result<CutPermissions, Fault> {
-    let completion = match work {
-        FrameEnd::NoneFinished => CutEnd::Unfinished,
-        FrameEnd::OneFinished(_) => CutEnd::Finished,
-        FrameEnd::TwoFinished(_) => return Err(Fault::TwoFinished),
-    };
-    let admitted = admit_intro_cut(
-        Mode::Intro,
-        FirstIntroWork::Eligible,
-        answers.intro_timing(),
-        completion,
-    )
-    .map_err(Fault::IntroCoverage)?;
-    match admitted.admission {
-        IntroAdmission::Admitted(permissions) => Ok(permissions),
-        IntroAdmission::Withheld => Ok(CutPermissions::NONE),
-    }
-}
-
-pub(in crate::production) fn step(
-    state: Box<PlayingIntro>,
-    input: (FrameEnd, u16),
-    context: &Session<'_>,
-    answers: &impl Answers,
-) -> Result<Stepped, Fault> {
-    state.advance_timing(input, context, answers)
-}
-
 impl PlayingIntro {
-    fn advance_timing(
-        mut self: Box<Self>,
-        (work, count): (FrameEnd, u16),
-        context: &Session<'_>,
-        answers: &impl Answers,
-    ) -> Result<Stepped, Fault> {
-        let permissions = admit(work, answers)?;
-        let published_stage = self.scene.intro.stage;
-        let beat = ActorBeat::new(count, answers);
-        let (report, drawn, directly_offered) = match self.pending.take() {
-            Some(Pending::Timed(timed)) => {
-                self.timed(*timed, (work, beat, permissions), (context, answers))?
-            }
-            Some(legacy) => {
-                self.pending = Some(legacy);
-                self.legacy((work, beat), permissions, (context, answers))?
-            }
-            None if permissions.new_work.offered() => {
-                let timed = TimedWork {
-                    timing: IntroTiming {
-                        scene: self.scene.intro.clone(),
-                        room: self.installed_room(),
-                        work: IntroWork::AtRest,
-                    },
-                    pressed: Set::default(),
-                    music: heard(answers)?,
-                };
-                self.timed(timed, (work, beat, permissions), (context, answers))?
-            }
-            None => (None, 0, Vec::new()),
+    pub(in crate::production) fn publication(&self) -> scenes::intro::Publication {
+        let Some(work) = &self.pending else {
+            return scenes::intro::Publication::None;
         };
-        let intro_picture = report.is_some();
-        let end = scene_mode::intro_end(published_stage, report.as_ref().map(|(report, _)| report));
-        let mut report = report;
-        let discovery = self
-            .discovery_picture(
-                published_stage,
-                report.as_mut().map(|(intro, _)| intro),
-                context,
-            )
-            .map_err(Fault::Intro)?;
-        let mut offered = directly_offered;
-        offered.extend(sounds(report));
-        Ok(Stepped {
-            intro_picture: if intro_picture {
-                Some(IntroPicturePublication)
-            } else {
-                None
+        work.timing.publication()
+    }
+
+    pub(in crate::production) fn advance_timing(
+        &mut self,
+        (completed, permissions, music): (FrameEnd, CutPermissions, &MusicReply),
+        (context, answers): (&Session<'_>, &impl Answers),
+        output: &mut ScreenOutput,
+    ) -> Result<IntroOpeningReport, Fault> {
+        let published_stage = self.scene.intro.stage;
+        let count = output
+            .clock
+            .ok_or(Fault::CheckpointContent)?
+            .finished_frames;
+        let mut work = match self.pending.take() {
+            Some(pending) => pending,
+            None => Box::new(TimedWork {
+                timing: IntroTiming {
+                    scene: self.scene.intro.clone(),
+                    room: self.installed_room(),
+                    work: IntroWork::AtRest,
+                },
+                pressed: Set::default(),
+            }),
+        };
+        let beat = ActorBeat::new(count, answers);
+        let starting =
+            matches!(work.timing.work, IntroWork::AtRest) && permissions.new_work.offered();
+        if starting {
+            work.pressed = match completed {
+                FrameEnd::OneFinished(pressed) => pressed,
+                FrameEnd::NoneFinished | FrameEnd::TwoFinished(_) => answers.pending_buttons(),
+            };
+        }
+        let cut = IntroCut {
+            permissions,
+            pressed: work.pressed.values().any(|&down| down).into(),
+            music: music.clone(),
+            frame_count: beat.parity,
+        };
+        let mut recipient = Receiver {
+            actors: &mut self.actors,
+            assets: context.content,
+            beat,
+            pressed: work.pressed,
+            fault: None,
+            sounds: Vec::new(),
+            colours: &self.scene.colours,
+        };
+        let events = scenes::intro::take_cut(
+            &mut work.timing,
+            &cut,
+            ScriptContext {
+                content: &context.content.intro,
+                rules: context.rules.intro,
             },
-            screen: Screen::Intro(self),
-            discovery,
-            finished: finished(work),
-            drawn,
-            sounds: offered,
-            end,
-        })
+            &mut recipient,
+        );
+        if let Some(fault) = recipient.fault {
+            return Err(Fault::Intro(fault));
+        }
+        let mut room_sounds = std::mem::take(&mut recipient.sounds);
+        let discovery_installed = events.contains(&IntroCutEvent::Installed(
+            scenes::intro::state::IntroRoom::Discovery,
+        ));
+        let report = IntroOpeningReport::from_events(&events, work.timing.publication());
+        let mut published = None;
+        for event in events {
+            self.receive_event(
+                event,
+                (&mut room_sounds, &mut output.sounds),
+                &mut published,
+            )?;
+        }
+        if discovery_installed && matches!(work.timing.work, IntroWork::AwaitingRoom { .. }) {
+            self.scene.intro = work.timing.scene.clone();
+        }
+        if !matches!(work.timing.work, IntroWork::AtRest) {
+            self.pending = Some(work);
+        }
+        output.draws = u16::from(starting);
+        output.intro_picture = published.as_ref().map(|_| IntroPicturePublication);
+        output.discovery = self
+            .discovery_picture(published_stage, published.as_mut(), context)
+            .map_err(Fault::Intro)?;
+        Ok(report)
     }
 
     fn discovery_picture(
@@ -160,98 +161,6 @@ impl PlayingIntro {
         Ok(Some(publication))
     }
 
-    fn legacy(
-        &mut self,
-        (work, beat): (FrameEnd, ActorBeat),
-        permissions: CutPermissions,
-        (context, answers): (&Session<'_>, &impl Answers),
-    ) -> Result<PreparedOutput, Fault> {
-        if !permissions.publication.offered() {
-            return Ok((None, 0, Vec::new()));
-        }
-        if self.pending == Some(Pending::SpriteCommit) {
-            self.pending = None;
-            return Ok((None, 0, Vec::new()));
-        }
-        let pressed = match work {
-            FrameEnd::OneFinished(pressed) => pressed,
-            FrameEnd::NoneFinished | FrameEnd::TwoFinished(_) => answers.pending_buttons(),
-        };
-        let report = self
-            .finish((pressed, heard(answers)?), beat, context)
-            .map_err(Fault::Intro)?;
-        Ok((Some(report), 0, Vec::new()))
-    }
-
-    fn timed(
-        &mut self,
-        mut work: TimedWork,
-        (completed, beat, permissions): (FrameEnd, ActorBeat, CutPermissions),
-        (context, answers): (&Session<'_>, &impl Answers),
-    ) -> Result<PreparedOutput, Fault> {
-        let starting =
-            matches!(work.timing.work, IntroWork::AtRest) && permissions.new_work.offered();
-        if starting {
-            work.pressed = match completed {
-                FrameEnd::OneFinished(pressed) => pressed,
-                FrameEnd::NoneFinished | FrameEnd::TwoFinished(_) => answers.pending_buttons(),
-            };
-        }
-        let cut = IntroCut {
-            permissions,
-            pressed: work.pressed.values().any(|&down| down).into(),
-            music: work.music.clone(),
-            frame_count: beat.parity,
-        };
-        let script = intro_script(context);
-        let mut recipient = Receiver {
-            actors: &mut self.actors,
-            assets: context.content,
-            beat,
-            pressed: work.pressed,
-            fault: None,
-            sounds: Vec::new(),
-            colours: &self.scene.colours,
-        };
-        let events = scenes::intro::take_cut(
-            &mut work.timing,
-            &cut,
-            ScriptContext {
-                content: script.content,
-                rules: script.rules,
-            },
-            &mut recipient,
-        );
-        if let Some(fault) = recipient.fault {
-            return Err(Fault::Intro(fault));
-        }
-        let room_sounds = std::mem::take(&mut recipient.sounds);
-        let discovery_installed = events.contains(&IntroCutEvent::Installed(
-            scenes::intro::state::IntroRoom::Discovery,
-        ));
-        let mut output = self.receive(events, room_sounds)?;
-        if discovery_installed && matches!(work.timing.work, IntroWork::AwaitingRoom { .. }) {
-            self.scene.intro = work.timing.scene.clone();
-        }
-        if !matches!(work.timing.work, IntroWork::AtRest) {
-            self.pending = Some(Pending::Timed(Box::new(work)));
-        }
-        output.1 = u16::from(starting);
-        Ok(output)
-    }
-
-    fn receive(
-        &mut self,
-        events: Vec<IntroCutEvent<Picture>>,
-        mut room_sounds: Vec<Sound>,
-    ) -> Result<PreparedOutput, Fault> {
-        let mut output = (None, 0, Vec::new());
-        for event in events {
-            self.receive_event(event, &mut room_sounds, &mut output)?;
-        }
-        Ok(output)
-    }
-
     fn installed_room(&self) -> Option<scenes::intro::state::IntroRoom> {
         use scenes::intro::state::IntroRoom;
         if self.actors.battle.is_some() {
@@ -263,31 +172,27 @@ impl PlayingIntro {
     fn receive_event(
         &mut self,
         event: IntroCutEvent<Picture>,
-        room_sounds: &mut Vec<Sound>,
-        output: &mut PreparedOutput,
+        (room_sounds, sounds): (&mut Vec<Sound>, &mut Vec<Sound>),
+        published: &mut Option<IntroReport>,
     ) -> Result<(), Fault> {
         match event {
-            IntroCutEvent::Music(music) => output.2.push(Sound::Music(music)),
+            IntroCutEvent::Music(music) => sounds.push(Sound::Music(music)),
             IntroCutEvent::Scene(IntroEvent::EquipmentSet(equipment)) => {
                 self.actors.equip(equipment).map_err(Fault::Intro)?;
             }
-            IntroCutEvent::Scene(IntroEvent::Click) => output.2.push(Sound::IntroClick),
-            IntroCutEvent::RoomTurned(_) => output.2.append(room_sounds),
+            IntroCutEvent::Scene(IntroEvent::Click) => sounds.push(Sound::IntroClick),
+            IntroCutEvent::RoomTurned(_) => sounds.append(room_sounds),
             IntroCutEvent::Published(frame) => {
                 self.scene.intro = frame.scene;
                 frame.report.publish_colours(&mut self.scene.colours, None);
                 self.publish_room(frame.room);
-                let mut publication = frame.report;
-                publication
-                    .events
-                    .retain(|event| *event != IntroEvent::Click);
-                publication.music.clear();
-                output.0 = Some((publication, Vec::new()));
+                *published = Some(frame.report);
             }
             IntroCutEvent::InstallationRefused(_) | IntroCutEvent::RoomRefused(_) => {
                 return Err(Fault::Intro(intro::Fault::IntroRoomTurn));
             }
-            IntroCutEvent::Sampled { .. }
+            IntroCutEvent::WorkCompleted
+            | IntroCutEvent::Sampled { .. }
             | IntroCutEvent::DrawAsked
             | IntroCutEvent::Installed(_)
             | IntroCutEvent::Scene(_)
@@ -315,8 +220,6 @@ impl PlayingIntro {
         }
     }
 }
-
-type PreparedOutput = (Option<(IntroReport, Vec<Sound>)>, u16, Vec<Sound>);
 
 struct Receiver<'a> {
     actors: &'a mut Actors,
