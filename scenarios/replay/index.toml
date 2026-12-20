@@ -1643,14 +1643,14 @@ kind = "scoped"
 row = "any-intro-0568"
 start = { source = "cache-cut", frame = 1650 }
 end = { cut_inclusive = 2948 }
-rules = ["screens-intro/BattleBegins", "screens-intro/BattleDissolves", "screens-intro/PageTwoBegins", "screens-intro/PageTwoEnds"]
+rules = ["modes/OpeningMusicPass", "screens-intro/BattleBegins", "screens-intro/BattleDissolves", "screens-intro/PageTwoBegins", "screens-intro/PageTwoEnds"]
 profile = "reference"
 responsibilities = ["intro"]
 content = "player-rom-import"
 inputs = "scoped-intro-inputs"
-expectations = { provider = "pinned-record-cache", fields = ["intro.state"], outputs = ["intro.publications"] }
+expectations = { provider = "pinned-record-cache", fields = ["intro.state", "music.state"], outputs = ["intro.publications"] }
 checkpoints = true
-limits = ["The last finished cut of page 1 supplies the sole seed and latched press. Production carries State through interrupted cut 1651 in the next record row.", "Compares the intro through the last finished cut of page 2. The fight room, demo, Samus, weapons, encounter and rendering need their own cases.", "The boss owns sprite palette 7 during its hurt flash. Intro palette comparison covers the other entries on those cuts."]
+limits = ["The last finished cut of page 1 seeds the script, latched press and music queue. No set load returns here. Compare the carried requests, effect hold and reply at every cut. Production carries State through interrupted cut 1651 in the next record row.", "Compares the intro through the last finished cut of page 2. The fight room, demo, Samus, weapons, encounter and rendering need their own cases.", "The boss owns sprite palette 7 during its hurt flash. Intro palette comparison covers the other entries on those cuts."]
 
 [[case.borrowed]]
 operation = "intro-work-completion"
@@ -2006,14 +2006,14 @@ kind = "scoped"
 row = "any-intro-2219"
 start = { source = "cache-cut", frame = 1297 }
 end = { cut_inclusive = 3794 }
-rules = ["screens-intro/DiscoveryBegins", "screens-intro/DiscoveryReturns", "screens-intro/DeliveryBegins", "screens-intro/BabyCrossesThePicture", "screens-intro/PageFourBegins", "screens-intro/DiscoveryAndDeliveryPagesEnd", "screens-intro/ExaminationBegins", "screens-intro/ScriptSteps"]
+rules = ["modes/OpeningMusicPass", "screens-intro/DiscoveryBegins", "screens-intro/DiscoveryReturns", "screens-intro/DeliveryBegins", "screens-intro/BabyCrossesThePicture", "screens-intro/PageFourBegins", "screens-intro/DiscoveryAndDeliveryPagesEnd", "screens-intro/ExaminationBegins", "screens-intro/ScriptSteps"]
 profile = "reference"
 responsibilities = ["intro"]
 content = "player-rom-import"
 inputs = "scoped-intro-delivery-inputs"
-expectations = { provider = "pinned-record-cache", fields = ["intro.state"], outputs = ["intro.publications"] }
+expectations = { provider = "pinned-record-cache", fields = ["intro.state", "music.state"], outputs = ["intro.publications"] }
 checkpoints = true
-limits = ["The sole seed is the last finished cut of page 2. The start publishes on movie cut 3517. Canonical restores the incoming script on every compared cut, including the staged state and pending room token before cut 3518.", "The other interrupted cuts compare only brightness. The encounter, room, movement, graphics and audio service have separate owners."]
+limits = ["The last finished cut of page 2 seeds the script, latched press and music queue. No set load returns here. Compare the carried requests, effect hold and reply at every cut. The start publishes on movie cut 3517. Canonical restores the incoming script on every compared cut, including the staged state and pending room token before cut 3518.", "Other interrupted cuts compare brightness and music state. Encounter, room, movement, graphics and driver playback have separate owners."]
 
 [[case.borrowed]]
 operation = "intro-delivery-work"

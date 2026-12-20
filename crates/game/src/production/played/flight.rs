@@ -14,6 +14,12 @@ use sound::{DemoPlayback, MusicBank};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WorkStart;
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Report {
+    pub scene: Option<FlightReport>,
+    pub music: flow::modes::OpeningCutReport,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum SetupDraw {
     Pending,
@@ -77,7 +83,7 @@ impl Journey {
         (clock, opening): (&mut frame::State, &mut OpeningMusicState),
         cut: Cut,
         (scene, bank): (&Flight, &MusicBank),
-    ) -> Result<Option<FlightReport>, Fault> {
+    ) -> Result<Report, Fault> {
         let Stage::Flight(mut state) = self.stage else {
             return Err(Fault::RoomBegun);
         };
@@ -116,7 +122,10 @@ impl Journey {
         };
         let finishing = rooms::doors::PassageWork::from(!cut.end.cut().is_unfinished()).finishing();
         *clock = clock.after(finishing, random);
-        Ok(report)
+        Ok(Report {
+            scene: report,
+            music: flow,
+        })
     }
 
     fn takes_flight_draw(&mut self, report: Option<&FlightReport>) -> bool {

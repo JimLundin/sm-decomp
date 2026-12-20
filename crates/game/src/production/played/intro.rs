@@ -10,9 +10,8 @@ use scenes::intro::state::{
     StageWait,
 };
 use scenes::intro::{
-    DiscoveryRequest, Dissolve, DissolveSets, FightReply, FlashbackRequest, FrameAwaitingReply,
-    IndexedColour, IntroContent, IntroReport, Language, Rules, ScriptContext, UnsupportedLanguage,
-    begin_frame, plays,
+    Dissolve, DissolveSets, FightReply, IndexedColour, IntroContent, Language, UnsupportedLanguage,
+    plays,
 };
 use serde::{Deserialize, Serialize};
 use types::Pair;
@@ -81,38 +80,6 @@ pub fn admit(
 }
 
 pub use scenes::intro::{AdvancePress, EncounterReplies};
-
-fn without_room(
-    stage: IntroStage,
-    room: &FrameAwaitingReply<'_>,
-) -> Result<EncounterReplies, Fault> {
-    if matches!(
-        stage,
-        IntroStage::IntoFight
-            | IntroStage::Fight
-            | IntroStage::PageTwoPending
-            | IntroStage::OutOfFight
-    ) || room.state().fight == FightVisibility::InFront
-        || room
-            .requests()
-            .any(|request| request == FlashbackRequest::StartZebesFight)
-    {
-        return Err(Fault::ZebesFightRoom);
-    }
-    if matches!(
-        stage,
-        IntroStage::IntoDiscovery
-            | IntroStage::Discovery
-            | IntroStage::PageThreePending
-            | IntroStage::OutOfDiscovery
-    ) || room
-        .discovery_requests()
-        .any(|request| request == DiscoveryRequest::StartDiscovery)
-    {
-        return Err(Fault::DiscoveryRoom);
-    }
-    Ok(EncounterReplies::QUIET)
-}
 
 #[must_use]
 pub fn content(scene: &Scene) -> IntroContent {

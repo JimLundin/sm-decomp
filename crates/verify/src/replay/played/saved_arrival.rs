@@ -111,7 +111,7 @@ fn options_button(stage: OptionsStage, language: &mut LanguageChoice) -> Option<
     }
 }
 
-fn opening(production: &mut Production, mut language: LanguageChoice) {
+fn opening(production: &mut Production, mut language: LanguageChoice, room: FirstCut<'_>) {
     for cut in 1..=5_000 {
         let (button, upload) = match front(production) {
             front_end::State::PowerOn(boot) if boot.model.stage == PowerOnStage::SoundLoading => {
@@ -124,19 +124,14 @@ fn opening(production: &mut Production, mut language: LanguageChoice) {
             ),
         };
         let pressed = buttons(button);
-        let out = production.advance(
-            SceneFrame::FrontEnd(front_end::Cut {
-                end: front_end::FrameInput {
-                    load: flow::modes::MusicLoadTiming::MayReturn,
-                    work_end: flow::modes::OpeningWorkTiming::AtFrameEnd,
-                    work: scenes::menu::FrameEnd::OneFinished(pressed),
-                    upload,
-                },
-                in_flight: pressed,
-                platform: &Platform,
-            })
-            .into(),
-        );
+        let frame = opening_cut(scenes::menu::FrameEnd::OneFinished(pressed), upload);
+        if let front_end::State::Screens(screens) = front(production)
+            && let front_end::Screen::Options(options) = &screens.screen
+            && matches!(options.menu.stage, OptionsStage::HandedOn(_))
+        {
+            split_dispatch(production, room, frame);
+        }
+        let out = production.advance(frame.into());
         let out = match out {
             Ok(out) => out,
             Err(fault) => panic!("opening cut {cut}: {fault:?}"),
@@ -161,6 +156,59 @@ fn opening(production: &mut Production, mut language: LanguageChoice) {
         }
     }
     panic!("opening never releases saved Arrival");
+}
+
+fn opening_cut(work: scenes::menu::FrameEnd, upload: DriverUpload) -> SceneFrame<'static> {
+    SceneFrame::FrontEnd(front_end::Cut {
+        end: front_end::FrameInput {
+            load: flow::modes::MusicLoadTiming::MayReturn,
+            work_end: flow::modes::OpeningWorkTiming::AtFrameEnd,
+            work,
+            upload,
+        },
+        in_flight: match work {
+            scenes::menu::FrameEnd::OneFinished(pressed) => pressed,
+            scenes::menu::FrameEnd::NoneFinished | scenes::menu::FrameEnd::TwoFinished(_) => {
+                Set::default()
+            }
+        },
+        platform: &Platform,
+    })
+}
+
+fn split_dispatch(production: &Production, first: FirstCut<'_>, end: SceneFrame<'_>) {
+    let mut whole = production.clone();
+    let Some(SceneOutputs::FrontEnd(direct)) = whole.advance(end.into()).unwrap().scene else {
+        panic!("missing whole dispatch")
+    };
+    let mut split = production.clone();
+    let early = opening_cut(
+        scenes::menu::FrameEnd::NoneFinished,
+        DriverUpload::Continuing,
+    );
+    let Some(SceneOutputs::FrontEnd(held)) = split.advance(early.into()).unwrap().scene else {
+        panic!("missing early dispatch")
+    };
+    assert_eq!(held.cartridge_work, None);
+    assert_eq!(held.music.active, front_end::Mode::Arrival);
+    let saved = split.save().unwrap();
+    split = split.restore_from(&saved).unwrap();
+    assert!(
+        split
+            .advance(SceneFrame::SavedArrival(first).into())
+            .is_err()
+    );
+    assert_eq!(split.save().unwrap(), saved);
+    let Some(SceneOutputs::FrontEnd(retired)) = split.advance(end.into()).unwrap().scene else {
+        panic!("missing retirement")
+    };
+    assert_eq!(retired.cartridge_work, direct.cartridge_work);
+    assert!(whole == split, "split dispatch must commit the same world");
+    assert!(split.advance(end.into()).is_err());
+    assert!(
+        whole == split,
+        "the outgoing screen cannot run after dispatch"
+    );
 }
 
 fn passing(start: Readiness, work_done: rooms::doors::PassageWork) -> passage::Passing {
@@ -258,12 +306,26 @@ fn exercise(
     opening_scenes: &scenes::intro::IntroContent,
     (battery, language): (&::save_files::BatteryImage, LanguageChoice),
 ) -> (types::file_select::Slot, ::save_files::RunSnapshot) {
-    let mut production = boot(content, opening_scenes, (battery, language));
-    let saved = selected(&production, content, (battery, language));
+    let mut production = boot(content, opening_scenes, battery);
     let input = borrowed.room.inputs.at_seed(&native.wram).unwrap();
     let hud = super::hud::frame(&borrowed.room.hud, super::seed_controller(native).unwrap());
     let owners = (&input, &hud);
-    let restored = first_room(&mut production, (content, rules), owners, &saved);
+    let first = passing(
+        Readiness::StandardBackground { accepted: 1 },
+        rooms::doors::PassageWork::Pending,
+    );
+    let first_cut = FirstCut {
+        content,
+        rules,
+        frame: played::Frame {
+            inputs: &input,
+            passing: &first,
+            hud: &hud,
+        },
+    };
+    opening(&mut production, language, first_cut);
+    let saved = selected(&production, content, (battery, language));
+    let restored = first_room(&mut production, first_cut, &saved);
     continue_in_rooms((&mut production, restored), owners, content, &saved);
     (saved.slot, saved.original)
 }
@@ -280,7 +342,7 @@ struct Selected {
 fn boot(
     content: &played::Content,
     opening_scenes: &scenes::intro::IntroContent,
-    (battery, language): (&::save_files::BatteryImage, LanguageChoice),
+    battery: &::save_files::BatteryImage,
 ) -> Production {
     let mut video = Video::default();
     video.memory.vram[0x7fff] = 0xbeef;
@@ -297,7 +359,7 @@ fn boot(
         ))),
         ..State::default()
     };
-    let mut production = Production::admit(
+    Production::admit(
         (
             Box::new(world),
             Selection::from_fn(|system| system == System::Scene),
@@ -320,9 +382,7 @@ fn boot(
             ..ProductionRules::default()
         },
     )
-    .unwrap();
-    opening(&mut production, language);
-    production
+    .unwrap()
 }
 
 fn selected(
@@ -398,10 +458,10 @@ fn selected(
 
 fn first_room(
     production: &mut Production,
-    (content, rules): (&Arc<played::Content>, &Arc<played::Rules>),
-    (input, hud): (&played::Inputs, &played::HudFrame),
+    first_cut: FirstCut<'_>,
     saved: &Selected,
 ) -> Production {
+    let content = first_cut.content;
     let mut restored = production
         .restore_from(&production.save().unwrap())
         .unwrap();
@@ -412,19 +472,6 @@ fn first_room(
     );
     let before_clock = production.state().frame_clock.unwrap();
 
-    let first = passing(
-        Readiness::StandardBackground { accepted: 1 },
-        rooms::doors::PassageWork::Pending,
-    );
-    let first_cut = FirstCut {
-        content,
-        rules,
-        frame: played::Frame {
-            inputs: input,
-            passing: &first,
-            hud,
-        },
-    };
     let cut = SceneFrame::SavedArrival(first_cut);
     let mut wrong = Arc::unwrap_or_clone(Arc::clone(content));
     std::mem::swap(

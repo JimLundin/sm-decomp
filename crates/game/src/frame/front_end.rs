@@ -10,6 +10,24 @@ use scenes::boot::{Outcome, PowerOnFrame};
 use scenes::menu::FrameEnd;
 
 impl Screens {
+    pub(super) fn retiring_options(&self) -> bool {
+        self.opening.pass() == flow::modes::OpeningMusicPass::AwaitingDispatchEnd
+    }
+
+    fn still_open(&self) -> bool {
+        match &self.screen {
+            Screen::SavedArrival(_) => self.retiring_options(),
+            Screen::Intro(intro)
+                if intro.scene.intro.stage == scenes::intro::state::IntroStage::Done =>
+            {
+                self.opening.pending_end() == Some(ModeEnd::IntroFinished)
+            }
+            Screen::Title(_) | Screen::FileSelect(_) | Screen::Options(_) | Screen::Intro(_) => {
+                true
+            }
+        }
+    }
+
     pub(super) fn recipient(&self) -> OpeningRecipient {
         match &self.screen {
             Screen::Title(title) => OpeningRecipient::from_title(*title),
@@ -32,8 +50,10 @@ impl State {
             clock: *clock,
             ..ScreenOutput::default()
         };
+        let retiring_options = matches!(self, Self::Screens(screens) if screens.retiring_options());
         let (recipient, mut opening) = match self {
             Self::PowerOn(_) => (OpeningRecipient::PowerOn, OpeningMusicState::POWER_ON),
+            Self::Screens(screens) if !screens.still_open() => return Err(Fault::ModeEnd),
             Self::Screens(screens) => (
                 screens.recipient(),
                 std::mem::replace(&mut screens.opening, OpeningMusicState::POWER_ON),
@@ -63,9 +83,12 @@ impl State {
         })
         .map_err(|reason| opening_fault(reason, recipient, end.work, refused))?;
         let ceres_flight = music.events.iter().find_map(flight_handoff);
+        if retiring_options || matches!(recipient, OpeningRecipient::Options(_)) {
+            output.draws = finished(end.work);
+        }
         if let Self::Screens(screens) = self {
             screens.opening = opening;
-            *clock = Some(output.next_clock(recipient, end.work)?);
+            *clock = Some(output.next_clock(end.work)?);
         }
         Ok(FrameReport {
             intro_picture: output.intro_picture,
@@ -165,14 +188,9 @@ impl State {
 }
 
 impl ScreenOutput {
-    fn next_clock(&self, recipient: OpeningRecipient, work: FrameEnd) -> Result<FrameClock, Fault> {
+    fn next_clock(&self, work: FrameEnd) -> Result<FrameClock, Fault> {
         let current = self.clock.ok_or(Fault::CheckpointContent)?;
-        let draws = if matches!(recipient, OpeningRecipient::Options(_)) {
-            finished(work)
-        } else {
-            self.draws
-        };
-        Ok(current.after_opening(finished(work), draws))
+        Ok(current.after_opening(finished(work), self.draws))
     }
 }
 

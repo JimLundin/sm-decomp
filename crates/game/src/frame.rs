@@ -194,7 +194,7 @@ pub enum SceneOutputs {
     FrontEnd(Box<front_end::FrameReport>),
     SavedArrival(Box<super::saved_arrival::Started>),
     Blackout(Box<blackout::Output>),
-    CeresFlight(Option<Box<scenes::flight::FlightReport>>),
+    CeresFlight(Box<played::flight::Report>),
 }
 
 impl super::ProductionOutputs {
@@ -546,7 +546,7 @@ fn advance_video_mode(
                 ),
                 cut,
             )
-            .map(|report| SceneOutputs::CeresFlight(report.map(Box::new)))
+            .map(|report| SceneOutputs::CeresFlight(Box::new(report)))
             .map_err(|fault| ProductionFault::Unsupported(Unsupported::CeresFlight(fault))),
         (Some(ModeState::Escape(state)), Some((content, rules)), frame) => advance_escape(
             state,

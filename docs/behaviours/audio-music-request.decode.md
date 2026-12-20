@@ -135,7 +135,7 @@ the title's two work completions through that owner.
 ### Start boundary after flight
 
 At `any-ceres-arrival` cut 0 the flight's set and track carry into arrival. By cut 3
-the start has reset those fields through Bank 80 `$80:A088/$80:A08B`. It services
+the start has reset those fields through Bank 80 `$80:A088` and `$80:A08B`. It services
 the room setup in music-only windows and writes the room track directly by cut 154
 through `$82:E09B`. The final music-only pause spans cuts 164 to 183. At cut 192
 `$82:E118` offers silence with the inherited delay 32 through `$80:8FF7`,

@@ -1,23 +1,24 @@
-use super::{
-    AdvancePress, EncounterReplies, Fault, FightInput, IntroContent, IntroReport, Rules,
-    ScriptContext, State, begin_frame, without_room,
-};
+use super::{AdvancePress, EncounterReplies, Fault, FightInput, IntroContent, State};
 use flow::modes::{
-    IntroCompletion, IntroCutTiming, IntroOpeningReport, ModeEnd, MusicLoadTiming, OpeningCut,
-    OpeningCutRefusal, OpeningMusicContext, OpeningMusicState, OpeningRecipient, OpeningSceneWork,
+    IntroCutTiming, IntroOpeningReport, Mode, MusicLoadTiming, OpeningCut, OpeningCutRefusal,
+    OpeningMusicContext, OpeningMusicPass, OpeningMusicState, OpeningRecipient, OpeningSceneWork,
     OpeningWorkReport, OpeningWorkTiming, take_opening_cut,
 };
-use scenes::intro::state::{IntroStage, RoomTurnCheckpoint};
-use scenes::intro::{CutPermissions, Offer, Publication, RoomTurnAwaited};
-use scenes::menu;
+use scenes::intro::state::{IntroRoom, IntroStage};
+use scenes::intro::{
+    CutPermissions, Installation, IntroCut, IntroCutEvent, IntroInstallation, IntroReport,
+    IntroRoomContext, IntroRoomPlay, IntroRoomTurn, IntroRoomTurned, IntroTiming, IntroWork, Offer,
+    Publication, RoomContributions, Rules, ScriptContext, take_cut,
+};
+use scenes::menu::FrameEnd;
 use serde::{Deserialize, Serialize};
-use sound::{DemoPlayback, MusicBank, MusicReply};
+use sound::{DemoPlayback, MusicBank};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Playback {
     pub scene: State,
     pub opening: OpeningMusicState,
-    pending: Option<RoomTurnCheckpoint>,
+    work: IntroWork<()>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -30,7 +31,7 @@ pub struct ScriptCut {
 pub enum ScriptTurn {
     Interrupted(AdvancePress),
     Resume(EncounterReplies),
-    Frame(menu::FrameEnd, FightInput),
+    Frame(FrameEnd, FightInput),
 }
 
 impl Playback {
@@ -39,26 +40,38 @@ impl Playback {
         Self {
             scene,
             opening,
-            pending: None,
+            work: IntroWork::AtRest,
         }
     }
 
     #[must_use]
     pub const fn interrupted(&self) -> bool {
-        self.pending.is_some()
+        matches!(self.work, IntroWork::AwaitingRoom { .. })
     }
 
     pub(in crate::production) fn validate(
         &self,
         bank: &MusicBank,
     ) -> Result<(), OpeningCutRefusal> {
-        if self.interrupted()
-            && (self.opening.pass() != flow::modes::OpeningMusicPass::Open
-                || self.opening.music().set_loading().is_some())
-        {
-            return Err(OpeningCutRefusal::InvalidContinuation);
+        self.opening.validate(Mode::Intro, bank)?;
+        match (&self.work, self.opening.pass()) {
+            (IntroWork::AtRest, OpeningMusicPass::AwaitingPass | OpeningMusicPass::Open) => Ok(()),
+            (
+                IntroWork::AwaitingRoom {
+                    room,
+                    frame,
+                    sample,
+                },
+                OpeningMusicPass::Open,
+            ) if Some(*room) == self.scene.intro.stage.room()
+                && self.opening.music().set_loading().is_none()
+                && sample.music == self.opening.music().reply()
+                && frame.stage_step == IntroReport::empty() =>
+            {
+                Ok(())
+            }
+            _ => Err(OpeningCutRefusal::InvalidContinuation),
         }
-        self.opening.validate(flow::modes::Mode::Intro, bank)
     }
 
     pub(in crate::production) fn advance(
@@ -67,124 +80,155 @@ impl Playback {
         bank: &MusicBank,
         cut: ScriptCut,
     ) -> Result<Option<IntroReport>, Fault> {
-        const START: &[CutPermissions] = &[CutPermissions {
-            new_work: Offer::Offered,
-            ..CutPermissions::NONE
-        }];
-        let (frames, intro) = match (cut.turn, self.interrupted()) {
-            (ScriptTurn::Frame(end, _), false) => (end, IntroCutTiming::Ordinary),
-            (ScriptTurn::Interrupted(_), false) => (
-                menu::FrameEnd::NoneFinished,
-                IntroCutTiming::Exceptional(START),
-            ),
-            (ScriptTurn::Resume(_), true) => (
-                menu::FrameEnd::OneFinished(types::Set::default()),
-                IntroCutTiming::Ordinary,
-            ),
-            _ => return Err(Fault::IntroRoomTurn),
-        };
-        let timing = OpeningCut {
-            recipient: OpeningRecipient::Intro(Publication::None),
-            frames,
-            intro,
-            work: OpeningWorkTiming::AtFrameEnd,
-            load: cut.load,
-        };
-        let bank = OpeningMusicContext {
+        if self.scene.intro.stage == IntroStage::Done {
+            return Err(Fault::FlightBegins);
+        }
+        let opening = cut.timing(&self.work)?;
+        let music_context = OpeningMusicContext {
             bank,
             demo: DemoPlayback::Inactive,
         };
-        let mut output = None;
-        let mut failure = None;
-        let script = ScriptContext { content, rules };
-        take_opening_cut(&mut self.opening, timing, bank, |work| {
-            let music = intro_music(work)?;
-            let frame = cut
-                .turn
-                .perform((&mut self.scene, &mut self.pending), script, music);
-            failure = frame.as_ref().err().copied();
-            let frame = frame.map_err(|_| OpeningCutRefusal::SceneCoverage)?;
-            let report = cut.turn.report(self.scene.intro.stage, (music, &frame));
-            output = Some(frame);
-            Ok(OpeningWorkReport::Intro(report))
-        })
-        .map_err(|reason| failure.unwrap_or(Fault::Opening(reason)))?;
+        let mut output = Ok(None);
+        let mut timing_state = IntroTiming {
+            scene: self.scene.intro.clone(),
+            room: self.scene.intro.stage.room(),
+            work: std::mem::replace(&mut self.work, IntroWork::AtRest),
+        };
+        let result = take_opening_cut(&mut self.opening, opening, music_context, |work| {
+            let input = cut.turn.input(work)?;
+            let events = take_cut(
+                &mut timing_state,
+                &input,
+                ScriptContext { content, rules },
+                &mut cut.turn.receiver(),
+            );
+            let report = IntroOpeningReport::from_events(&events, timing_state.publication());
+            output = receipt(events, &mut timing_state.work).map(Some);
+            output
+                .as_ref()
+                .map(|_| OpeningWorkReport::Intro(report))
+                .map_err(|_| OpeningCutRefusal::SceneCoverage)
+        });
+        let output = output?;
+        result.map_err(Fault::Opening)?;
+        self.scene.intro = timing_state.scene;
+        self.work = timing_state.work;
+        if let Some(report) = &output {
+            report.publish_colours(&mut self.scene.colours, None);
+        }
         Ok(output)
     }
 }
 
-const fn intro_music(work: &OpeningSceneWork) -> Result<&MusicReply, OpeningCutRefusal> {
-    let OpeningSceneWork::Intro { music, .. } = work else {
-        return Err(OpeningCutRefusal::WrongReport);
-    };
-    Ok(music)
+impl ScriptCut {
+    fn timing(self, work: &IntroWork<()>) -> Result<OpeningCut<'static>, Fault> {
+        const START: &[CutPermissions] = &[CutPermissions {
+            new_work: Offer::Offered,
+            ..CutPermissions::NONE
+        }];
+        let (frames, intro) = match (self.turn, work) {
+            (ScriptTurn::Frame(end, _), IntroWork::AtRest) => (end, IntroCutTiming::Ordinary),
+            (ScriptTurn::Interrupted(_), IntroWork::AtRest) => {
+                (FrameEnd::NoneFinished, IntroCutTiming::Exceptional(START))
+            }
+            (ScriptTurn::Resume(_), IntroWork::AwaitingRoom { .. }) => (
+                FrameEnd::OneFinished(types::Set::default()),
+                IntroCutTiming::Ordinary,
+            ),
+            _ => return Err(Fault::IntroRoomTurn),
+        };
+        Ok(OpeningCut {
+            recipient: OpeningRecipient::Intro(Publication::None),
+            frames,
+            intro,
+            work: OpeningWorkTiming::AtFrameEnd,
+            load: self.load,
+        })
+    }
 }
 
 impl ScriptTurn {
-    fn report(
-        self,
-        stage: IntroStage,
-        (music, frame): (&MusicReply, &IntroReport),
-    ) -> IntroOpeningReport {
-        let (completed, publication) = if matches!(self, Self::Interrupted(_)) {
-            (IntroCompletion::Pending, Publication::None)
-        } else {
-            (IntroCompletion::Completed, Publication::Published)
+    fn input(self, work: &OpeningSceneWork) -> Result<IntroCut, OpeningCutRefusal> {
+        let OpeningSceneWork::Intro { permissions, music } = work else {
+            return Err(OpeningCutRefusal::WrongReport);
         };
-        IntroOpeningReport {
-            completed,
-            publication,
-            end: if stage == IntroStage::Done {
-                Some(ModeEnd::IntroFinished)
-            } else {
-                None
-            },
-            sample: if matches!(self, Self::Resume(_)) {
-                None
-            } else {
-                Some(music.clone())
-            },
-            offers: frame.music.clone(),
+        Ok(IntroCut {
+            permissions: *permissions,
+            pressed: self.pressed(),
+            music: music.clone(),
+            frame_count: types::Parity::Even,
+        })
+    }
+
+    fn pressed(self) -> AdvancePress {
+        match self {
+            Self::Interrupted(pressed) => pressed,
+            Self::Frame(FrameEnd::OneFinished(pressed), _) => {
+                pressed.values().any(|&pressed| pressed).into()
+            }
+            Self::Frame(_, _) | Self::Resume(_) => AdvancePress::None,
         }
     }
 
-    fn perform(
-        self,
-        (state, pending): (&mut State, &mut Option<RoomTurnCheckpoint>),
-        script: ScriptContext<'_>,
-        music: &MusicReply,
-    ) -> Result<IntroReport, Fault> {
-        let before = state.intro.stage;
-        if before == IntroStage::Done {
-            return Err(Fault::FlightBegins);
+    const fn receiver(self) -> FightInput {
+        match self {
+            Self::Frame(_, input) => input,
+            Self::Resume(replies) => FightInput::ScopedScene(replies),
+            Self::Interrupted(_) => FightInput::Integrated,
         }
-        let report = match self {
-            Self::Interrupted(pressed) => {
-                let (report, turn) =
-                    begin_frame(&mut state.intro, pressed, music, script).interrupt();
-                *pending = Some(turn.checkpoint());
-                report
-            }
-            Self::Resume(replies) => {
-                let turn = RoomTurnAwaited::restore(pending.take().ok_or(Fault::IntroRoomTurn)?);
-                turn.resume(&mut state.intro, script, replies)
-            }
-            Self::Frame(menu::FrameEnd::OneFinished(pressed), fight) => {
-                let press = pressed.values().any(|&button| button).into();
-                let room = begin_frame(&mut state.intro, press, music, script);
-                let replies = match fight {
-                    FightInput::Integrated => without_room(before, &room)?,
-                    FightInput::Scoped(fight) => EncounterReplies {
-                        fight,
-                        ..EncounterReplies::QUIET
-                    },
-                    FightInput::ScopedScene(replies) => replies,
-                };
-                room.finish(replies)
-            }
-            Self::Frame(_, _) => return Err(Fault::IntroRoomTurn),
-        };
-        report.publish_colours(&mut state.colours, None);
-        Ok(report)
     }
+}
+
+impl IntroRoomPlay for FightInput {
+    type Picture = ();
+    type Refusal = ();
+
+    fn install(&mut self, _: IntroInstallation) -> Installation {
+        Installation::Accepted
+    }
+
+    fn turn(
+        &mut self,
+        turn: IntroRoomTurn,
+        _: IntroRoomContext<'_>,
+    ) -> Result<IntroRoomTurned<()>, ()> {
+        let replies = match (*self, turn) {
+            (Self::Scoped(fight), IntroRoomTurn::Fight { .. }) => EncounterReplies {
+                fight,
+                ..EncounterReplies::QUIET
+            },
+            (Self::ScopedScene(replies), _) => replies,
+            _ => return Err(()),
+        };
+        Ok(IntroRoomTurned {
+            replies,
+            sounds: Vec::new(),
+            picture: RoomContributions {
+                encounter: (),
+                samus: (),
+                shots: (),
+            },
+        })
+    }
+}
+
+fn receipt(events: Vec<IntroCutEvent<()>>, work: &mut IntroWork<()>) -> Result<IntroReport, Fault> {
+    for event in events {
+        if let IntroCutEvent::Published(frame) = event {
+            return Ok(frame.report);
+        }
+        if let IntroCutEvent::RoomRefused(room) = event {
+            return Err(match room {
+                IntroRoom::Fight => Fault::ZebesFightRoom,
+                IntroRoom::Discovery => Fault::DiscoveryRoom,
+            });
+        }
+    }
+    if let IntroWork::AwaitingRoom { frame, .. } = work {
+        return Ok(std::mem::replace(
+            &mut frame.stage_step,
+            IntroReport::empty(),
+        ));
+    }
+    Err(Fault::IntroRoomTurn)
 }

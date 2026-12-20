@@ -1,4 +1,4 @@
-use super::{Controller, Part, Scenes, finished, frame_input};
+use super::{Controller, Part, Scenes, finished, frame_input, music_request};
 use crate::replay::compare::Observation;
 use crate::replay::index::{Case, Start};
 use crate::replay::played::{at, open_rows, read_lock};
@@ -9,6 +9,21 @@ use game::production::{Production, Rules, SceneContent};
 use game::{IntroState, ModeState};
 use scenes::intro::IntroReport;
 
+pub(super) fn music(state: &sound::MusicRequestState) -> Result<Observation, Outcome> {
+    Observation::encoded("music.state", state)
+}
+
+pub(super) fn expect_music(
+    expected: &mut crate::replay::readers::ExpectedCut,
+    current: &oracle_record::FrameRecord,
+) -> Result<(), Outcome> {
+    let field = music(&music_request::recorded(current)?)?;
+    expected.fields.push(field.clone());
+    expected.semantics.push(field);
+    expected.semantic_count = expected.semantics.len();
+    Ok(())
+}
+
 pub(crate) fn actual(
     production: &Production,
     report: Option<&IntroReport>,
@@ -18,6 +33,7 @@ pub(crate) fn actual(
     };
     let (mut fields, outputs) = super::actual(Part::Flashback, &state.scene, report)?;
     fields.extend(outputs);
+    fields.push(music(state.opening.music())?);
     Ok(fields)
 }
 
@@ -31,6 +47,7 @@ pub(crate) fn initial(production: &Production) -> Result<Vec<Observation>, Outco
         colours: &state.scene.colours,
     });
     fields.extend(super::actual(Part::Flashback, &state.scene, None)?.1);
+    fields.push(music(state.opening.music())?);
     Ok(fields)
 }
 
@@ -73,11 +90,11 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
             )
             .map_err(|outcome| at(cut, outcome))?,
         );
-        expected.push(
-            reading
-                .expected(&began, &current, &content)
-                .map_err(|outcome| at(cut, outcome))?,
-        );
+        let mut observed = reading
+            .expected(&began, &current, &content)
+            .map_err(|outcome| at(cut, outcome))?;
+        expect_music(&mut observed, &current).map_err(|outcome| at(cut, outcome))?;
+        expected.push(observed);
         controller = controller.read(&current);
         if finished(&current) {
             began = current.clone();

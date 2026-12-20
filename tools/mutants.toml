@@ -1090,10 +1090,10 @@ name = "intro-drops-zebes-start"
 rule = "screens-intro/BattleBegins"
 responsibility = "intro"
 file = "crates/game/src/frame/intro_script.rs"
-before = "report.publish_colours(&mut state.colours, None);"
-after = '''let mut report = report;
-        report.events.retain(|event| *event != scenes::intro::IntroEvent::Flashback(scenes::intro::FlashbackRequest::StartZebesFight));
-        report.publish_colours(&mut state.colours, None);'''
+before = "if let Some(report) = &output {"
+after = '''let mut output = output;
+        if let Some(report) = &mut output {
+            report.events.retain(|event| *event != scenes::intro::IntroEvent::Flashback(scenes::intro::FlashbackRequest::StartZebesFight));'''
 case = "intro/flashback-from-page-one"
 
 [[fault]]
@@ -1101,8 +1101,10 @@ name = "intro-finishes-without-encounter-reply"
 rule = "screens-intro/PageTwoBegins"
 responsibility = "intro"
 file = "crates/game/src/frame/intro_script.rs"
-before = "room.finish(replies)"
-after = "room.finish(EncounterReplies { fight: scenes::intro::FightReply::Fighting, ..replies })"
+before = '''(Self::Scoped(fight), IntroRoomTurn::Fight { .. }) => EncounterReplies {
+                fight,'''
+after = '''(Self::Scoped(_), IntroRoomTurn::Fight { .. }) => EncounterReplies {
+                fight: scenes::intro::FightReply::Fighting,'''
 case = "intro/flashback-from-page-one"
 
 [[fault]]
@@ -1382,11 +1384,11 @@ name = "intro-delivery-starts-one-pixel-left"
 rule = "screens-intro/DeliveryBegins"
 responsibility = "intro"
 file = "crates/game/src/frame/intro_script.rs"
-before = "report.publish_colours(&mut state.colours, None);"
+before = "report.publish_colours(&mut self.scene.colours, None);"
 after = '''if report.events.contains(&scenes::intro::IntroEvent::PictureSelected(scenes::intro::ScenePicture::Delivery)) {
-            state.intro.pan = scenes::intro::state::Pan::new(31).unwrap();
-        }
-        report.publish_colours(&mut state.colours, None);'''
+                self.scene.intro.pan = scenes::intro::state::Pan::new(31).unwrap();
+            }
+            report.publish_colours(&mut self.scene.colours, None);'''
 case = "intro/discovery-through-examination"
 
 [[fault]]
@@ -1394,12 +1396,12 @@ name = "intro-discovery-start-missing-at-interrupt"
 rule = "screens-intro/DiscoveryBegins"
 responsibility = "intro"
 file = "crates/game/src/frame/intro_script.rs"
-before = '''*pending = Some(turn.checkpoint());
-                report'''
-after = '''*pending = Some(turn.checkpoint());
-                let mut report = report;
+before = "if let Some(report) = &output {"
+after = '''let mut output = output;
+        if let Some(report) = &mut output {
+            if matches!(cut.turn, ScriptTurn::Interrupted(_)) {
                 report.events.retain(|event| *event != scenes::intro::IntroEvent::Discovery(scenes::intro::DiscoveryRequest::StartDiscovery));
-                report'''
+            }'''
 case = "intro/discovery-through-examination"
 
 [[fault]]
@@ -1407,10 +1409,12 @@ name = "intro-resume-republishes-discovery-start"
 rule = "screens-intro/DiscoveryBegins"
 responsibility = "intro"
 file = "crates/game/src/frame/intro_script.rs"
-before = "turn.resume(&mut state.intro, script, replies)"
-after = '''let mut report = turn.resume(&mut state.intro, script, replies);
+before = "if let Some(report) = &output {"
+after = '''let mut output = output;
+        if let Some(report) = &mut output {
+            if matches!(cut.turn, ScriptTurn::Resume(_)) {
                 report.events.push(scenes::intro::IntroEvent::Discovery(scenes::intro::DiscoveryRequest::StartDiscovery));
-                report'''
+            }'''
 case = "intro/discovery-through-examination"
 
 [[fault]]
@@ -2884,3 +2888,32 @@ after = '''let (doors, _, mut report) = exports.into_parts();
             }
         }'''
 case = "doors/placement-music"
+[[fault]]
+name = "intro-forgets-carried-music"
+rule = "modes/OpeningMusicPass"
+responsibility = "intro"
+file = "crates/game/src/frame/intro_script.rs"
+before = "        Ok(output)"
+after = '''        self.opening = OpeningMusicState::POWER_ON;
+        Ok(output)'''
+case = "intro/flashback-from-page-one"
+[[fault]]
+name = "played-opening-skips-effects"
+rule = "modes/OpeningMusicPass"
+responsibility = "played"
+file = "crates/game/src/frame/front_end.rs"
+before = "let ceres_flight = music.events.iter().find_map(flight_handoff);"
+after = '''let mut music = music;
+        music.events.retain(|event| !matches!(event, OpeningEvent::Effects(_)));
+        let ceres_flight = music.events.iter().find_map(flight_handoff);'''
+case = "any-power-on/0-567"
+[[fault]]
+name = "played-flight-skips-service"
+rule = "modes/OpeningMusicPass"
+responsibility = "played"
+file = "crates/game/src/production/played/flight.rs"
+before = "let draws = if flow.active == Mode::Arrival {"
+after = '''let mut flow = flow;
+        flow.events.retain(|event| !matches!(event, flow::modes::OpeningEvent::Service(_)));
+        let draws = if flow.active == Mode::Arrival {'''
+case = "any-fly-to-ceres/0-802"

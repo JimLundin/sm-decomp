@@ -1,5 +1,5 @@
 format = 1
-index_sha256 = "2c3540a7370d16723730a5e5ed97692d80e6b0f18dd8b1a40d88f13680419e3d"
+index_sha256 = "22fd8d4869afd60c234797b1756cb52018ee5778289c4188095243e3050789ad"
 
 [[case]]
 id = "movement/D-inherited-cut"
@@ -779,16 +779,16 @@ pending_restorations = 0
 id = "intro/flashback-from-page-one"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "ac270e91a90d02123961b216c44acce4a0b2dccbf81f191ff6bc12c3a0f5b7d5"
+observation_sha256 = "6d67ffa3add675978099b75d00bd84d7d8f01ddfac850bafda9f499b167a0e58"
 
 [case.counts]
 cuts = 1298
-fields = 37507
+fields = 38805
 outputs = 9186
 publications = 0
 replies = 0
 null_cuts = 5
-null_fields = 32403
+null_fields = 33701
 restorations = 1298
 pending_boundaries = 0
 pending_restorations = 0
@@ -1013,16 +1013,16 @@ pending_restorations = 0
 id = "intro/discovery-through-examination"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "6d00f2e043b09852dd87fd4497d679a02599bbc11f9fded218fc55f90a8a99cf"
+observation_sha256 = "733f1425c56f00b8a8f6c8badc6a9ce3d392a23b48008e8edb2cd70454c82b49"
 
 [case.counts]
 cuts = 2497
-fields = 77233
+fields = 79730
 outputs = 6532
 publications = 0
 replies = 0
 null_cuts = 6
-null_fields = 67218
+null_fields = 69715
 restorations = 2497
 pending_boundaries = 1
 pending_restorations = 1

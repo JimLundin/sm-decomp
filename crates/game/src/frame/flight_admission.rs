@@ -6,7 +6,7 @@ use super::{
 use crate::exact::save_files::Format;
 use crate::state::video::Video;
 use scenes::flight::{
-    Flight, FlightReport,
+    Flight,
     state::{FlightStage, Scene},
 };
 use serde::{Deserialize, Serialize};
@@ -50,6 +50,9 @@ impl Continuation {
         else {
             return None;
         };
+        if opening.pass() != flow::modes::OpeningMusicPass::AwaitingPass {
+            return None;
+        }
         let journey = flight::Journey::after_intro(&intro.scene)?;
         let arrival = ArrivalCarry {
             screens,
@@ -150,7 +153,7 @@ impl CheckpointContent {
             &mut super::played::frame::State,
         ),
         cut: Cut,
-    ) -> Result<Option<FlightReport>, AdvanceFault> {
+    ) -> Result<flight::Report, AdvanceFault> {
         let mut journey = state.journey;
         let mut opening = state.opening.clone();
         let mut next_clock = *clock;
@@ -171,7 +174,7 @@ impl CheckpointContent {
                 )
                 .map_err(AdvanceFault::Cartridge)?;
         }
-        if let Some(report) = &report {
+        if let Some(report) = &report.scene {
             flight::publish(video, report).map_err(AdvanceFault::Sprites)?;
         }
         state.journey = journey;
@@ -296,7 +299,7 @@ impl Production {
         Some(state)
     }
 
-    pub fn advance_flight(&mut self, cut: Cut) -> Result<Option<FlightReport>, AdvanceFault> {
+    pub fn advance_flight(&mut self, cut: Cut) -> Result<flight::Report, AdvanceFault> {
         let output = match self.advance(SceneFrame::CeresFlight(cut).into()) {
             Ok(output) => output,
             Err(ProductionFault::Unsupported(Unsupported::CeresFlight(fault))) => {
@@ -307,6 +310,6 @@ impl Production {
         let Some(SceneOutputs::CeresFlight(report)) = output.scene else {
             return Err(AdvanceFault::Checkpoint);
         };
-        Ok(report.map(|report| *report))
+        Ok(*report)
     }
 }

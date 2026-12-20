@@ -61,6 +61,9 @@ impl Production {
         let front_end::State::Screens(screens) = front.state else {
             return Err(wrong);
         };
+        if screens.opening.pass() != flow::modes::OpeningMusicPass::AwaitingPass {
+            return Err(wrong);
+        }
         let front_end::Screen::SavedArrival(pending) = screens.screen else {
             return Err(wrong);
         };
