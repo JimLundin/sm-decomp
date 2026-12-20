@@ -39,7 +39,7 @@ pub(crate) enum ExpectedReader {
 #[derive(Clone, PartialEq, Eq)]
 pub(crate) enum ActualReader {
     Blackout(super::blackout::Entry),
-    StandingBody(std::rc::Rc<import::samus::StandingStripSources>),
+    StandingBody(std::rc::Rc<data::dma::StandingStripSources>),
     Intro,
     IntroRooms { missiles: u16 },
     Flashback,

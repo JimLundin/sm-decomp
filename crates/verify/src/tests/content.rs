@@ -25,7 +25,8 @@ fn the_pinned_cartridge_supplies_the_required_content() {
 fn standard_background_round_trips_the_rom_sheet() {
     let rom = player_rom();
     let image = rom.lorom();
-    let graphics = import::landing_site::import(image).unwrap();
+    let (assets, _) = import::content(&rom).unwrap();
+    let graphics = &assets.ceres.graphics.standard;
     let encoded = game::exact::art::planar_2bpp(&graphics.background.0).unwrap();
     let expected = image.read(RomAddress::new(0x9a, 0xb200), 0x2000).unwrap();
     assert!(
@@ -44,10 +45,11 @@ fn standard_objects_round_trip_the_rom_sheet() {
 
     let rom = player_rom();
     let image = rom.lorom();
-    let graphics = import::landing_site::import(image).unwrap();
+    let (assets, _) = import::content(&rom).unwrap();
+    let graphics = &assets.ceres.graphics.standard;
     let expected = image.read(RomAddress::new(0x9a, 0xd200), 0x2e00).unwrap();
     let mut video = RoomVideo::default();
-    video.standard_graphics(&graphics, 0).unwrap();
+    video.standard_graphics(graphics, 0).unwrap();
     video
         .finish_standard_objects(&graphics.sprites, &[])
         .unwrap();
@@ -71,12 +73,10 @@ fn standard_objects_round_trip_the_rom_sheet() {
 fn samus_strips_encode_the_independent_cartridge_spans() {
     use data::assets::samus::TileStrip;
     use game::exact::art::planar_4bpp;
-    use import::samus::rom_tables::records::tiles::TileDefinitionId;
 
     let image = player_rom();
     let rom = image.lorom();
     let (assets, places) = import::content(&image).unwrap();
-    let tables = import::samus::read_tables(rom).unwrap();
     let compare = |strip: &TileStrip, source, count, family, id| {
         let expected = rom.read(source, count).unwrap();
         assert!(
@@ -85,10 +85,10 @@ fn samus_strips_encode_the_independent_cartridge_spans() {
         );
     };
     let uploads = &assets.samus_body.uploads;
-    assert_eq!(uploads.len(), tables.tiles.definition_count());
+    assert_eq!(uploads.len(), places.samus_tile_pointers.len());
+    assert_eq!(uploads.len(), places.samus_sources.len());
     for (index, upload) in uploads.iter().enumerate() {
-        let id = TileDefinitionId(u16::try_from(index).unwrap());
-        let pointer = tables.tiles.pointer(id).unwrap();
+        let pointer = places.samus_tile_pointers[index];
         let &[lo, hi, bank, first_lo, first_hi, second_lo, second_hi] = rom
             .read(RomAddress::new(0x92, pointer), 7)
             .unwrap()
@@ -104,11 +104,11 @@ fn samus_strips_encode_the_independent_cartridge_spans() {
         };
         let source = RomAddress::new(bank, offset);
         assert_eq!(places.samus_sources[index], source.into());
-        compare(&upload.first, source, first_count, "ordinary first", id.0);
+        compare(&upload.first, source, first_count, "ordinary first", index);
         assert_eq!(upload.second.is_some(), second != 0);
         if let Some(strip) = &upload.second {
             let source = RomAddress::new(bank, offset.wrapping_add(first));
-            compare(strip, source, usize::from(second), "ordinary second", id.0);
+            compare(strip, source, usize::from(second), "ordinary second", index);
         }
     }
     let uploads = &assets.standing_samus.uploads;
@@ -120,7 +120,7 @@ fn samus_strips_encode_the_independent_cartridge_spans() {
             RomAddress::new(source.from.bank, source.from.offset),
             usize::from(source.words).wrapping_mul(2),
             "standing",
-            id.0,
+            usize::from(id.0),
         );
     }
 }

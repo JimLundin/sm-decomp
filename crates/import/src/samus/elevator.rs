@@ -3,15 +3,15 @@ use std::collections::BTreeMap;
 use super::body::body_piece;
 use data::assets::samus::body::{Standing, StandingStripId};
 use data::assets::samus::{Frame, SamusAssets, SpriteId, TileStrip, TilesId, map};
-use data::dma::RomWords;
+use data::dma::{RomWords, StandingStripSources};
 use player::appearance::{
     ArtDisplacement, BodyHalf, ElevatorArt, StandingLook, StandingPoseArt, StandingStepArt, Step,
 };
 use types::Side;
 
+use super::Tables;
 use super::rom_tables::records::animation::DelayItem;
 use super::rom_tables::records::tiles::TileDefinitionId;
-use super::{StandingStripSources, Tables};
 use crate::reader::{Refused, Why};
 
 #[derive(Default)]

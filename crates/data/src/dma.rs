@@ -31,6 +31,9 @@ pub struct DirectHdmaProgram {
     pub terminal_cursor: u16,
 }
 
+pub type StandingStripSources =
+    std::collections::BTreeMap<crate::assets::samus::body::StandingStripId, RomWords>;
+
 pub const STANDARD_OBJECT_SOURCE: BusAddress = BusAddress {
     bank: 0x9a,
     offset: 0xd200,

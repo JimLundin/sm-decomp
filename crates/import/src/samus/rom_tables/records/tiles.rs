@@ -84,6 +84,10 @@ impl SamusTiles {
         self.pointers.get(usize::from(id.0)).copied()
     }
 
+    pub(crate) fn into_pointers(self) -> Vec<u16> {
+        self.pointers
+    }
+
     pub(crate) fn definitions(&self) -> &[TileDefinition] {
         &self.definitions
     }
