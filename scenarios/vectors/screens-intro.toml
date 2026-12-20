@@ -45,9 +45,8 @@
 #   letters typed as [{ letter, column, row }]; clicks, the number of clicks asked; cleared, the
 #   text cleared; caret_shown, whether the caret shows;
 #   equipment_returned, the equipment returned; equipment_lent, the equipment lent; music, the
-#   music's requests in order, each a sound::MusicRequest in the music bank's names:
-#   "silence", "set:opening_first", "set:opening_second", "set:intro_pages" (each asked with
-#   the usual delay of 8), or "track:T N" (the track T, asked with a delay of N); encounter, "start" for StartZebesFight or "end" for HideFightSamusAndShots;
+#   ordered offers with change, delay in services and admission.
+#   encounter, "start" for StartZebesFight or "end" for HideFightSamusAndShots;
 #   picture, "blend", "fight" or "text"; fight_lights and text_updates, boolean events.
 #   gone (optional): the parts no longer there.
 # - Discovery and delivery stages include "IntoDiscovery", "Discovery", "PageThreePending",
@@ -351,7 +350,7 @@ entries = ["PressTurnsThePage", "ScriptSteps"]
 before = { stage = "WaitingForPress", dissolve = 65535, eyes = { script = "eyes", step = 0, hold = 34 }, caret = { x = 8, y = 120, script = "caret_blink", step = -1, hold = 1 }, glows = [[21, 14, 2, 5], [20, 14, 3, 5]] }
 inputs = { press = true, scene = { caret_home = [8, 24], scripts = { eyes = [{ picture = "o", hold = 128 }], eyes_six = [{ picture = "s", hold = 64 }, { picture = "h", hold = 8 }, { picture = "t", hold = 16 }, { back = 2 }], page6 = [{ hold = 1 }, { letter = "C", column = 1, row = 4, hold = 5 }], caret_steady = [{ picture = "caret", hold = 5 }, { back = 0 }] } } }
 after = { stage = "Text", page = { script = "page6", step = 0, hold = 1 }, eyes = { script = "eyes_six", step = 0, hold = 64 }, caret = { x = 8, y = 24, script = "caret_steady", step = 0, hold = 5 }, click = false, glows = [[21, 14, 2, 4], [20, 14, 3, 4]] }
-output = { cleared = true, music = ["silence"] }
+output = { cleared = true, music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }] }
 
 [[vector]]
 id = "R-page6-caret"
@@ -439,7 +438,7 @@ source = "recorded"
 entries = ["IntroBegins"]
 before = { stage = "Begins", level = 0, screen = "Blanked", count = 0 }
 after = { stage = "OpeningLoads", dissolve = 0, height = 0, level = 0, screen = "Blanked", count = 3, click = false }
-output = { music = ["silence", "set:opening_first"], equipment_lent = true }
+output = { music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Set = "opening_first" }, delay = 8, admission = "DropAtSeven" }], equipment_lent = true }
 gone = ["page", "eyes", "caret", "baby"]
 
 [[vector]]
@@ -511,7 +510,7 @@ source = "recorded"
 entries = ["OpeningUnfolds"]
 before = { stage = "OpeningPause", level = 15, screen = "Shown", wait = 1 }
 after = { stage = "FirstTune", level = 15, screen = "Shown", wait = 200 }
-output = { music = ["track:captivity 8"] }
+output = { music = [{ change = { Track = "captivity" }, delay = 8, admission = "DropAtSeven" }] }
 
 [[vector]]
 id = "C-wait-zero"
@@ -519,7 +518,7 @@ source = "constructed"
 entries = ["OpeningUnfolds"]
 before = { stage = "OpeningPause", wait = 0 }
 after = { stage = "FirstTune", wait = 200 }
-output = { music = ["track:captivity 8"] }
+output = { music = [{ change = { Track = "captivity" }, delay = 8, admission = "DropAtSeven" }] }
 
 [[vector]]
 id = "R-second-tune"
@@ -527,7 +526,7 @@ source = "recorded"
 entries = ["OpeningUnfolds"]
 before = { stage = "FirstTune", level = 15, screen = "Shown", wait = 1 }
 after = { stage = "SecondTuneLoads", level = 15, screen = "Shown" }
-output = { music = ["silence", "set:opening_second", "track:galaxy_at_peace 14"] }
+output = { music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Set = "opening_second" }, delay = 8, admission = "DropAtSeven" }, { change = { Track = "galaxy_at_peace" }, delay = 14, admission = "KeepAtSeven" }] }
 
 [[vector]]
 id = "C-first-tune-zero"
@@ -535,7 +534,7 @@ source = "constructed"
 entries = ["OpeningUnfolds"]
 before = { stage = "FirstTune", wait = 0 }
 after = { stage = "SecondTuneLoads", wait = 65535 }
-output = { music = ["silence", "set:opening_second", "track:galaxy_at_peace 14"] }
+output = { music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Set = "opening_second" }, delay = 8, admission = "DropAtSeven" }, { change = { Track = "galaxy_at_peace" }, delay = 14, admission = "KeepAtSeven" }] }
 
 [[vector]]
 id = "R-second-loaded"
@@ -604,7 +603,7 @@ entries = ["PageOneIsMadeReady", "ScriptSteps"]
 before = { stage = "PageOneMadeReady", level = 0, screen = "Blanked" }
 inputs = { scene = { caret_home = [8, 24], scripts = { eyes = [{ picture = "o", hold = 128 }, { picture = "h", hold = 10 }], caret_steady = [{ picture = "caret", hold = 5 }, { back = 0 }] } } }
 after = { stage = "PageOneLoads", dissolve = 127, height = 8, level = 0, screen = "Blanked", eyes = { script = "eyes", step = 0, hold = 128 }, caret = { x = 8, y = 24, script = "caret_steady", step = 0, hold = 5 } }
-output = { cleared = true, music = ["silence", "set:intro_pages", "track:pages_theme 14"], caret_shown = true }
+output = { cleared = true, music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Set = "intro_pages" }, delay = 8, admission = "DropAtSeven" }, { change = { Track = "pages_theme" }, delay = 14, admission = "KeepAtSeven" }], caret_shown = true }
 gone = ["page"]
 
 [[vector]]
@@ -1126,9 +1125,14 @@ after = { stage = "Text", dissolve = 65535, colours = { 70 = [[256, 0, 0], [8, 0
 output = { picture = "text", shown = { 70 = "0001", 71 = "1234" } }
 
 # Timing projection for screens-intro.md §14. Each vector contains one or
-# more sequential cuts. State is fresh per vector. Each cut names three offered
-# opportunities in order (begin, room, publish) and optionally reloads the
-# preceding checkpoint. "next" supplies invented work and a sampled pad only
+# more sequential cuts. State is fresh per vector. Each cut names the offered
+# begin, room and publication opportunities in `offer`. The separate
+# `scene_work_end` permission defaults to false. A cut can reload the
+# preceding checkpoint. `expect.music` gives the ordered typed offers delivered
+# on the cut. `expect.work_completed` checks the typed work-completion event.
+# `expect.publication` observes the retained picture or its actual publication.
+# The final-fade fixture supplies its starting brightness and fade count.
+# "next" supplies invented work and a sampled pad only
 # for the next begin. The cut's pad and music can change during a continuation.
 # Picture records carry invented colour and sprite values. A continuation's
 # next_picture is the fixture's result if preparation is asked for again.
@@ -1171,7 +1175,7 @@ entries = ["IntroWorkBegins", "IntroRoomAdvances"]
 initial = { next = "text" }
 cuts = [
   { offer = [false, true, true], expect = { draw = 0, turn = 0, publish = 0 } },
-  { offer = [true, false, true], expect = { draw = 1, turn = 0, publish = 1 } },
+  { offer = [true, false, true], scene_work_end = true, expect = { draw = 1, turn = 0, work_completed = true, publish = 1 } },
 ]
 
 [[timing_vector]]
@@ -1215,13 +1219,24 @@ cuts = [
 ]
 
 [[timing_vector]]
+id = "C-final-picture-held"
+source = "constructed"
+entries = ["IntroEnds", "IntroPicturePublishes"]
+initial = { next = "text", stage = "FadingOut", level = 1, fade = 0, prior_picture = { stage = "FadingOut" } }
+cuts = [
+  { offer = [true, false, false], scene_work_end = true, expect = { draw = 1, work_completed = true, publication = "Pending", music = [], publish = 0, shown = { stage = "FadingOut" } } },
+  { offer = [false, false, true], restore = true, expect = { draw = 0, work_completed = false, publication = "Published", music = [], publish = 1, shown = { stage = "Done" } } },
+  { offer = [false, false, true], expect = { draw = 0, work_completed = false, publication = "None", music = [], publish = 0, shown = { stage = "Done" } } },
+]
+
+[[timing_vector]]
 id = "C-held-press-clears-text"
 source = "constructed"
 entries = ["IntroWorkBegins", "IntroPicturePublishes"]
 initial = { next = "text", stage = "WaitingForPress", pad = "Press", prior_picture = { page = 5 } }
 cuts = [
-  { offer = [true, false, false], expect = { draw = 1, publish = 0, shown = { page = 5 } } },
-  { offer = [false, false, true], restore = true, pad = "Release", expect = { draw = 0, publish = 1, shown = { page = 6, text_cleared = true, stage = "Text" } } },
+  { offer = [true, false, false], expect = { draw = 1, work_completed = false, publish = 0, shown = { page = 5 } } },
+  { offer = [false, false, true], scene_work_end = true, restore = true, pad = "Release", expect = { draw = 0, work_completed = true, publish = 1, shown = { page = 6, text_cleared = true, stage = "Text" } } },
 ]
 
 [[timing_vector]]
@@ -1231,8 +1246,8 @@ entries = ["IntroWorkBegins", "IntroPicturePublishes"]
 initial = { next = "text", stage = "OpeningLoads", track_waits = true, prior_picture = { stage = "OpeningLoads" } }
 cuts = [
   { offer = [true, false, false], expect = { draw = 1, publish = 0 } },
-  { offer = [false, false, true], restore = true, track_waits = false, expect = { draw = 0, publish = 1, shown = { stage = "OpeningLoads" } } },
-  { offer = [true, false, true], track_waits = false, expect = { draw = 1, publish = 1, shown = { stage = "OpeningBrightens", fade = 2 } } },
+  { offer = [false, false, true], scene_work_end = true, restore = true, track_waits = false, expect = { draw = 0, publish = 1, shown = { stage = "OpeningLoads" } } },
+  { offer = [true, false, true], scene_work_end = true, track_waits = false, expect = { draw = 1, publish = 1, shown = { stage = "OpeningBrightens", fade = 2 } } },
 ]
 
 [[timing_vector]]
@@ -1256,16 +1271,48 @@ cuts = [
 [[timing_vector]]
 id = "R-opening-loan"
 source = "recorded"
-entries = ["IntroWorkBegins"]
+entries = ["IntroWorkBegins", "IntroOpeningSetupCompletes"]
 initial = { next = "opening" }
-cuts = [{ offer = [true, false, false], expect = { loan = true, draw = 1, publish = 0 } }]
+cuts = [{ offer = [true, false, false], expect = { loan = true, draw = 1, publish = 0, work_completed = false, music = [] } }]
 
 [[timing_vector]]
 id = "R-opening-publishes"
 source = "recorded"
-entries = ["IntroPicturePublishes"]
-initial = { pending = "picture", next = "opening" }
-cuts = [{ offer = [false, false, true], expect = { draw = 0, loan = false, publish = 1 } }]
+entries = ["IntroOpeningSetupCompletes", "IntroPicturePublishes"]
+initial = { pending = "opening_setup", next = "opening" }
+cuts = [
+  { offer = [false, false, true], scene_work_end = true, expect = { draw = 0, loan = false, publish = 1, work_completed = true, music = [
+    { change = "Silence", delay = 8, admission = "DropAtSeven" },
+    { change = { Set = "opening_first" }, delay = 8, admission = "DropAtSeven" },
+  ] } },
+]
+
+[[timing_vector]]
+id = "C-opening-setup-split"
+source = "constructed"
+entries = ["IntroWorkBegins", "IntroOpeningSetupCompletes", "IntroPicturePublishes"]
+initial = { next = "opening", prior_picture = { colour = 21 }, next_picture = { colour = 42 } }
+cuts = [
+  { offer = [true, false, false], expect = { loan = true, draw = 1, publish = 0, work_completed = false, music = [], pending = "opening_setup", shown = { colour = 21 } } },
+  { offer = [false, false, true], expect = { loan = false, draw = 0, publish = 0, work_completed = false, music = [], pending = "opening_setup", shown = { colour = 21 } } },
+  { offer = [false, false, false], scene_work_end = true, restore = true, expect = { loan = false, draw = 0, publish = 0, work_completed = true, pending = "picture", shown = { colour = 21 }, music = [
+    { change = "Silence", delay = 8, admission = "DropAtSeven" },
+    { change = { Set = "opening_first" }, delay = 8, admission = "DropAtSeven" },
+  ] } },
+  { offer = [false, false, true], scene_work_end = true, restore = true, expect = { loan = false, draw = 0, publish = 1, work_completed = false, music = [], pending = "", shown = { colour = 42 } } },
+]
+
+[[timing_vector]]
+id = "C-opening-setup-whole"
+source = "constructed"
+entries = ["IntroBegins", "IntroOpeningSetupCompletes", "IntroPicturePublishes"]
+initial = { next = "opening" }
+cuts = [
+  { offer = [true, true, true], scene_work_end = true, expect = { loan = true, draw = 1, publish = 1, work_completed = true, pending = "", music = [
+    { change = "Silence", delay = 8, admission = "DropAtSeven" },
+    { change = { Set = "opening_first" }, delay = 8, admission = "DropAtSeven" },
+  ] } },
+]
 
 [[timing_vector]]
 id = "R-fight-install"
@@ -1279,21 +1326,21 @@ id = "R-fight-first-turn"
 source = "recorded"
 entries = ["IntroRoomAdvances"]
 initial = { next = "fight", installed = "fight", pending = "room", prior_parity = 0, fight_visible = true }
-cuts = [{ offer = [false, true, true], expect = { draw = 0, turn = 1, publish = 1, parity = 1 } }]
+cuts = [{ offer = [false, true, true], expect = { draw = 0, turn = 1, work_completed = true, publish = 1, parity = 1 } }]
 
 [[timing_vector]]
 id = "R-advanced-held"
 source = "recorded"
 entries = ["IntroRoomAdvances", "IntroPicturePublishes"]
 initial = { next = "fight", installed = "fight", prior_parity = 0, fight_visible = true }
-cuts = [{ offer = [true, true, false], expect = { draw = 1, turn = 1, publish = 0, parity = 1 } }]
+cuts = [{ offer = [true, true, false], expect = { draw = 1, turn = 1, work_completed = true, publish = 0, parity = 1 } }]
 
 [[timing_vector]]
 id = "R-display-resumes"
 source = "recorded"
 entries = ["IntroPicturePublishes"]
 initial = { next = "fight", installed = "fight", pending = "picture" }
-cuts = [{ offer = [false, false, true], expect = { draw = 0, turn = 0, publish = 1 } }]
+cuts = [{ offer = [false, false, true], expect = { draw = 0, turn = 0, work_completed = false, publish = 1 } }]
 
 [[timing_vector]]
 id = "R-text-held"

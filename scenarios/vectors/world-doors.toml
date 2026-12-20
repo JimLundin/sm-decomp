@@ -43,6 +43,8 @@
 #   and FinishedFrames); sounds_sent (default true); music, the music's reply (spec §1.3):
 #   { waiting (default false), a request still waits; set (default "Station"), the current
 #   set, or "None"; track (default "Theme"), the current track, or "Silence" };
+#   Fight is local place 1 and Theme is local place 2 in rooms and replies.
+#   Population offers retain their authored names.
 #   room_music, the next room's music: { set (default "None"), its set or "None"; track
 #   (default "None"), its track, "Silence" or "None" }; timer (default false); doorway (for "Squaring" before the arrival is
 #   taken: the arrival the held door's doorway gives, as arrival above).
@@ -54,8 +56,7 @@
 #   next room this frame, spec §1.5), N, the doorway it loads through; lines_end (true when the
 #   old room's line effects end this frame); sounds, the room's sound requests ("held", sounds
 #   held off; "let through"; "silence"); music (absent unless the passage asks this frame),
-#   the next room's music requests in order, each "<change> <delay>": the change "Silence",
-#   "Set(name)" or "Track(name)", the delay "Usual" or "After(8)";
+#   the next room’s offers in order with change, delay in services and admission.
 #   her_sounds, the requests to her sounds ("at the door"; "spin again"); finished (the frame is
 #   a finished frame); restart (the HUD's frame count restarts this frame); screen (only on the
 #   frames that restart it: "FrontAndSprites" or "Sprites", what is shown below the HUD);
@@ -111,7 +112,7 @@ before = { phase = "Arriving", placed = true, n = 1, arrival = { way = "Right", 
 her = ["FFF8.6400", "0094.FFFF"]
 seen = ["FFF8", "0094"]
 camera = ["FF2C.8000", "0000.2400"]
-inputs = { done = false, room_music = { set = "Lair", track = "Fight" } }
+inputs = { done = false, room_music = { set = "Lair", track = { Place = 1 } } }
 after = { phase = "Arriving", placed = true, n = 1, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 11, her = ["FFF9.2C00", "0094.FFFF"], seen = ["FFF9", "0094"], camera = ["FF30.8000", "0000.2400"], runs = [], sounds = [], her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
 
 [[vector]]
@@ -433,7 +434,7 @@ after = { phase = "BeforeTheSlide", n = 1, arrival = { way = "Up", view = ["0100
 id = "prepare"
 source = "constructed"
 entries = ["Building"]
-complete_load = ["Silence Usual"]
+complete_load = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }]
 before = { phase = "BeforeTheSlide", n = 0, arrival = { way = "Right", view = ["0100", "0000"] } }
 her = ["0080.4000", "0094.FFFF"]
 seen = ["0080", "0094"]
@@ -456,12 +457,12 @@ after = { phase = "BeforeTheSlide", n = 2, arrival = { way = "Right", view = ["0
 id = "building-placement-music"
 source = "constructed"
 entries = ["Building", "ArrivingMusic"]
-complete_load = ["Silence Usual", "Track(Fight) After(8)"]
-before = { contents = "population", pending_music = ["Set(Lair) Usual"], phase = "BeforeTheSlide", n = 1, arrival = { way = "Right", view = ["0100", "0000"] }, door = { doorway = 5, items_dark = false } }
+complete_load = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Track = "Fight" }, delay = 8, admission = "KeepAtSeven" }]
+before = { contents = "population", pending_music = [{ change = { Set = "Lair" }, delay = 8, admission = "DropAtSeven" }], phase = "BeforeTheSlide", n = 1, arrival = { way = "Right", view = ["0100", "0000"] }, door = { doorway = 5, items_dark = false } }
 her = ["00EC.0000", "0194.FFFF"]
 seen = ["00EC", "0194"]
 camera = ["0000.D900", "0100.A400"]
-after = { completed_load = true, contents = "before-set", pending_music = ["Silence Usual", "Track(Fight) After(8)"], phase = "BeforeTheSlide", n = 2, arrival = { way = "Right", view = ["0100", "0000"] }, door = { doorway = 5, items_dark = false }, her = ["00EC.0000", "0194.FFFF"], seen = ["00EC", "0194"], camera = ["0000.D900", "0100.A400"], runs = [], load = 5, sounds = [], her_sounds = [], finished = true, restart = false }
+after = { completed_load = true, contents = "before-set", pending_music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Track = "Fight" }, delay = 8, admission = "KeepAtSeven" }], phase = "BeforeTheSlide", n = 2, arrival = { way = "Right", view = ["0100", "0000"] }, door = { doorway = 5, items_dark = false }, her = ["00EC.0000", "0194.FFFF"], seen = ["00EC", "0194"], camera = ["0000.D900", "0100.A400"], runs = [], load = 5, sounds = [], her_sounds = [], finished = true, restart = false }
 
 [[vector]]
 # right: one screen back, the first step made
@@ -469,11 +470,11 @@ id = "set-off-carries-placement-music"
 continues = "building-placement-music"
 source = "constructed"
 entries = ["SettingOff", "Sliding", "Carrying"]
-before = { contents = "before-set", pending_music = ["Silence Usual", "Track(Fight) After(8)"], door = { doorway = 5, items_dark = false }, phase = "BeforeTheSlide", n = 2, arrival = { way = "Right", view = ["0100", "0000"] } }
+before = { contents = "before-set", pending_music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Track = "Fight" }, delay = 8, admission = "KeepAtSeven" }], door = { doorway = 5, items_dark = false }, phase = "BeforeTheSlide", n = 2, arrival = { way = "Right", view = ["0100", "0000"] } }
 her = ["00EC.0000", "0194.FFFF"]
 seen = ["00EC", "0194"]
 camera = ["0000.D900", "0100.A400"]
-after = { contents = "before-set", pending_music = ["Silence Usual", "Track(Fight) After(8)"], door = { doorway = 5, items_dark = false }, phase = "Arriving", placed = false, n = 0, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 1, her = ["00EC.C800", "0194.FFFF"], seen = ["00EC", "0194"], camera = ["0004.D900", "0000.A400"], runs = [], sounds = [], her_sounds = [], finished = true, restart = false }
+after = { contents = "before-set", pending_music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Track = "Fight" }, delay = 8, admission = "KeepAtSeven" }], door = { doorway = 5, items_dark = false }, phase = "Arriving", placed = false, n = 0, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 1, her = ["00EC.C800", "0194.FFFF"], seen = ["00EC", "0194"], camera = ["0004.D900", "0000.A400"], runs = [], sounds = [], her_sounds = [], finished = true, restart = false }
 
 [[vector]]
 # placed: the view's pixel plus her old pixel mod 256; the tiles fetched
@@ -481,24 +482,24 @@ id = "place-right-carries-placement-music"
 continues = "set-off-carries-placement-music"
 source = "constructed"
 entries = ["WhereSheLands", "Arriving", "ArrivingMusic"]
-before = { contents = "before-set", pending_music = ["Silence Usual", "Track(Fight) After(8)"], door = { doorway = 5, items_dark = false }, phase = "Arriving", placed = false, n = 0, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 1 }
+before = { contents = "before-set", pending_music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Track = "Fight" }, delay = 8, admission = "KeepAtSeven" }], door = { doorway = 5, items_dark = false }, phase = "Arriving", placed = false, n = 0, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 1 }
 her = ["00EC.C800", "0194.FFFF"]
 seen = ["00EC", "0194"]
 camera = ["0004.D900", "0000.A400"]
-inputs = { room_music = { set = "Lair", track = "Fight" } }
-after = { contents = "before-set", pending_music = ["Silence Usual", "Track(Fight) After(8)"], door = { doorway = 5, items_dark = false }, phase = "Arriving", placed = true, n = 1, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 1, her = ["00F0.C800", "0094.FFFF"], seen = ["00F0", "0094"], camera = ["0004.D900", "0000.A400"], runs = [], sounds = [], her_sounds = [], finished = true, restart = false }
+inputs = { room_music = { set = "Lair", track = { Place = 1 } } }
+after = { contents = "before-set", pending_music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Track = "Fight" }, delay = 8, admission = "KeepAtSeven" }], door = { doorway = 5, items_dark = false }, phase = "Arriving", placed = true, n = 1, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 1, her = ["00F0.C800", "0094.FFFF"], seen = ["00F0", "0094"], camera = ["0004.D900", "0000.A400"], runs = [], sounds = [], her_sounds = [], finished = true, restart = false }
 
 [[vector]]
 id = "placed-music-from-load"
 continues = "place-right-carries-placement-music"
 source = "constructed"
 entries = ["Arriving", "PassageTime", "ArrivingMusic"]
-before = { contents = "before-set", pending_music = ["Silence Usual", "Track(Fight) After(8)"], door = { doorway = 5, items_dark = false }, phase = "Arriving", placed = true, n = 1, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 1 }
+before = { contents = "before-set", pending_music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Track = "Fight" }, delay = 8, admission = "KeepAtSeven" }], door = { doorway = 5, items_dark = false }, phase = "Arriving", placed = true, n = 1, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 1 }
 her = ["00F0.C800", "0094.FFFF"]
 seen = ["00F0", "0094"]
 camera = ["0004.D900", "0000.A400"]
-inputs = { contents = "population", timer = true, room_music = { set = "Lair", track = "Fight" } }
-after = { contents = "population", pending_music = [], door = { doorway = 5, items_dark = false }, phase = "Arriving", placed = true, n = 2, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 2, her = ["00F1.9000", "0094.FFFF"], seen = ["00F1", "0094"], camera = ["0008.D900", "0000.A400"], runs = [], sounds = [], music = ["Silence Usual", "Set(Lair) Usual", "Silence Usual", "Track(Fight) After(8)"], her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
+inputs = { contents = "population", timer = true, room_music = { set = "Lair", track = { Place = 1 } } }
+after = { contents = "population", pending_music = [], door = { doorway = 5, items_dark = false }, phase = "Arriving", placed = true, n = 2, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 2, her = ["00F1.9000", "0094.FFFF"], seen = ["00F1", "0094"], camera = ["0008.D900", "0000.A400"], runs = [], sounds = [], music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Set = "Lair" }, delay = 8, admission = "DropAtSeven" }, { change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Track = "Fight" }, delay = 8, admission = "KeepAtSeven" }], her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
 
 [[vector]]
 # right: one screen back, the first step made
@@ -553,7 +554,7 @@ before = { phase = "Arriving", placed = false, n = 0, arrival = { way = "Right",
 her = ["00EC.C800", "0194.FFFF"]
 seen = ["00EC", "0194"]
 camera = ["0004.D900", "0000.A400"]
-inputs = { room_music = { set = "Lair", track = "Fight" } }
+inputs = { room_music = { set = "Lair", track = { Place = 1 } } }
 after = { phase = "Arriving", placed = true, n = 1, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 1, her = ["00F0.C800", "0094.FFFF"], seen = ["00F0", "0094"], camera = ["0004.D900", "0000.A400"], runs = [], sounds = [], her_sounds = [], finished = true, restart = false }
 
 [[vector]]
@@ -784,64 +785,64 @@ before = { phase = "Arriving", placed = true, n = 1, arrival = { way = "Right", 
 her = ["0000.6800", "0094.FFFF"]
 seen = ["0000", "0094"]
 camera = ["FF54.D900", "0000.A400"]
-inputs = { timer = true, room_music = { set = "Lair", track = "Fight" } }
-after = { phase = "Arriving", placed = true, n = 2, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 22, her = ["0001.3000", "0094.FFFF"], seen = ["0001", "0094"], camera = ["FF58.D900", "0000.A400"], runs = [], sounds = [], music = ["Silence Usual", "Set(Lair) Usual"], her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
+inputs = { timer = true, room_music = { set = "Lair", track = { Place = 1 } } }
+after = { phase = "Arriving", placed = true, n = 2, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 22, her = ["0001.3000", "0094.FFFF"], seen = ["0001", "0094"], camera = ["FF58.D900", "0000.A400"], runs = [], sounds = [], music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Set = "Lair" }, delay = 8, admission = "DropAtSeven" }], her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
 
 [[vector]]
 id = "placement-music-before-ready"
 source = "constructed"
 entries = ["Arriving", "PassageTime", "ArrivingMusic"]
-before = { contents = "before-set", pending_music = ["Silence Usual", "Track(Fight) After(8)"], phase = "Arriving", placed = true, n = 1, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 21 }
+before = { contents = "before-set", pending_music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Track = "Fight" }, delay = 8, admission = "KeepAtSeven" }], phase = "Arriving", placed = true, n = 1, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 21 }
 her = ["0000.6800", "0094.FFFF"]
 seen = ["0000", "0094"]
 camera = ["FF54.D900", "0000.A400"]
-inputs = { done = false, contents = "room-set", timer = true, room_music = { set = "Lair", track = "Fight" } }
-after = { contents = "room-set", pending_music = ["Silence Usual", "Track(Fight) After(8)"], phase = "Arriving", placed = true, n = 1, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 22, her = ["0001.3000", "0094.FFFF"], seen = ["0001", "0094"], camera = ["FF58.D900", "0000.A400"], runs = [], sounds = [], music = ["Silence Usual", "Set(Lair) Usual"], her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
+inputs = { done = false, contents = "room-set", timer = true, room_music = { set = "Lair", track = { Place = 1 } } }
+after = { contents = "room-set", pending_music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Track = "Fight" }, delay = 8, admission = "KeepAtSeven" }], phase = "Arriving", placed = true, n = 1, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 22, her = ["0001.3000", "0094.FFFF"], seen = ["0001", "0094"], camera = ["FF58.D900", "0000.A400"], runs = [], sounds = [], music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Set = "Lair" }, delay = 8, admission = "DropAtSeven" }], her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
 
 [[vector]]
 id = "placement-music-resumes"
 source = "constructed"
 continues = "placement-music-before-ready"
 entries = ["Arriving", "PassageTime", "ArrivingMusic"]
-before = { contents = "room-set", pending_music = ["Silence Usual", "Track(Fight) After(8)"], phase = "Arriving", placed = true, n = 1, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 22 }
+before = { contents = "room-set", pending_music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Track = "Fight" }, delay = 8, admission = "KeepAtSeven" }], phase = "Arriving", placed = true, n = 1, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 22 }
 her = ["0001.3000", "0094.FFFF"]
 seen = ["0001", "0094"]
 camera = ["FF58.D900", "0000.A400"]
-inputs = { done = false, contents = "population", timer = true, room_music = { set = "Lair", track = "Fight" } }
-after = { contents = "population", pending_music = [], phase = "Arriving", placed = true, n = 1, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 23, her = ["0001.F800", "0094.FFFF"], seen = ["0001", "0094"], camera = ["FF5C.D900", "0000.A400"], runs = [], sounds = [], music = ["Silence Usual", "Track(Fight) After(8)"], her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
+inputs = { done = false, contents = "population", timer = true, room_music = { set = "Lair", track = { Place = 1 } } }
+after = { contents = "population", pending_music = [], phase = "Arriving", placed = true, n = 1, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 23, her = ["0001.F800", "0094.FFFF"], seen = ["0001", "0094"], camera = ["FF5C.D900", "0000.A400"], runs = [], sounds = [], music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Track = "Fight" }, delay = 8, admission = "KeepAtSeven" }], her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
 
 [[vector]]
 id = "placement-music-together"
 source = "constructed"
 entries = ["Arriving", "PassageTime", "ArrivingMusic"]
-before = { contents = "before-set", pending_music = ["Silence Usual", "Track(Fight) After(8)"], phase = "Arriving", placed = true, n = 1, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 21 }
+before = { contents = "before-set", pending_music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Track = "Fight" }, delay = 8, admission = "KeepAtSeven" }], phase = "Arriving", placed = true, n = 1, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 21 }
 her = ["0000.6800", "0094.FFFF"]
 seen = ["0000", "0094"]
 camera = ["FF54.D900", "0000.A400"]
-inputs = { contents = "population", timer = true, room_music = { set = "Lair", track = "Fight" } }
-after = { contents = "population", pending_music = [], phase = "Arriving", placed = true, n = 2, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 22, her = ["0001.3000", "0094.FFFF"], seen = ["0001", "0094"], camera = ["FF58.D900", "0000.A400"], runs = [], sounds = [], music = ["Silence Usual", "Set(Lair) Usual", "Silence Usual", "Track(Fight) After(8)"], her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
+inputs = { contents = "population", timer = true, room_music = { set = "Lair", track = { Place = 1 } } }
+after = { contents = "population", pending_music = [], phase = "Arriving", placed = true, n = 2, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 22, her = ["0001.3000", "0094.FFFF"], seen = ["0001", "0094"], camera = ["FF58.D900", "0000.A400"], runs = [], sounds = [], music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Set = "Lair" }, delay = 8, admission = "DropAtSeven" }, { change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Track = "Fight" }, delay = 8, admission = "KeepAtSeven" }], her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
 
 [[vector]]
 id = "placement-music-no-set"
 source = "constructed"
 entries = ["Arriving", "PassageTime", "ArrivingMusic"]
-before = { contents = "before-set", pending_music = ["Silence Usual", "Track(Fight) After(8)"], phase = "Arriving", placed = true, n = 1, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 21 }
+before = { contents = "before-set", pending_music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Track = "Fight" }, delay = 8, admission = "KeepAtSeven" }], phase = "Arriving", placed = true, n = 1, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 21 }
 her = ["0000.6800", "0094.FFFF"]
 seen = ["0000", "0094"]
 camera = ["FF54.D900", "0000.A400"]
-inputs = { done = false, contents = "population", timer = true, room_music = { track = "Fight" } }
-after = { contents = "population", pending_music = [], phase = "Arriving", placed = true, n = 1, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 22, her = ["0001.3000", "0094.FFFF"], seen = ["0001", "0094"], camera = ["FF58.D900", "0000.A400"], runs = [], sounds = [], music = ["Silence Usual", "Track(Fight) After(8)"], her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
+inputs = { done = false, contents = "population", timer = true, room_music = { track = { Place = 1 } } }
+after = { contents = "population", pending_music = [], phase = "Arriving", placed = true, n = 1, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 22, her = ["0001.3000", "0094.FFFF"], seen = ["0001", "0094"], camera = ["FF58.D900", "0000.A400"], runs = [], sounds = [], music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Track = "Fight" }, delay = 8, admission = "KeepAtSeven" }], her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
 
 [[vector]]
 id = "placement-music-holds"
 source = "constructed"
 entries = ["Arriving", "PassageTime", "ArrivingMusic"]
-before = { contents = "before-set", pending_music = ["Silence Usual"], phase = "Arriving", placed = true, n = 1, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 21 }
+before = { contents = "before-set", pending_music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }], phase = "Arriving", placed = true, n = 1, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 21 }
 her = ["0000.6800", "0094.FFFF"]
 seen = ["0000", "0094"]
 camera = ["FF54.D900", "0000.A400"]
-inputs = { done = false, contents = "before-set", timer = true, room_music = { set = "Lair", track = "Fight" } }
-after = { contents = "before-set", pending_music = ["Silence Usual"], phase = "Arriving", placed = true, n = 1, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 22, her = ["0001.3000", "0094.FFFF"], seen = ["0001", "0094"], camera = ["FF58.D900", "0000.A400"], runs = [], sounds = [], music = [], her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
+inputs = { done = false, contents = "before-set", timer = true, room_music = { set = "Lair", track = { Place = 1 } } }
+after = { contents = "before-set", pending_music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }], phase = "Arriving", placed = true, n = 1, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 22, her = ["0001.3000", "0094.FFFF"], seen = ["0001", "0094"], camera = ["FF58.D900", "0000.A400"], runs = [], sounds = [], music = [], her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
 
 [[vector]]
 id = "placement-music-repeated"
@@ -852,7 +853,7 @@ before = { contents = "population", pending_music = [], phase = "Arriving", plac
 her = ["0001.F800", "0094.FFFF"]
 seen = ["0001", "0094"]
 camera = ["FF5C.D900", "0000.A400"]
-inputs = { contents = "population", timer = true, room_music = { set = "Lair", track = "Fight" } }
+inputs = { contents = "population", timer = true, room_music = { set = "Lair", track = { Place = 1 } } }
 after = { contents = "population", pending_music = [], phase = "Arriving", placed = true, n = 2, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 24, her = ["0002.C000", "0094.FFFF"], seen = ["0002", "0094"], camera = ["FF60.D900", "0000.A400"], runs = [], sounds = [], music = [], her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
 
 [[vector]]
@@ -922,7 +923,7 @@ before = { phase = "Music", started = false, arrival = { way = "Right", view = [
 her = ["0080.4000", "0094.FFFF"]
 seen = ["0080", "0094"]
 camera = ["0000.8000", "0000.2400"]
-inputs = { music = { waiting = true }, room_music = { set = "Lair", track = "Fight" } }
+inputs = { music = { waiting = true }, room_music = { set = "Lair", track = { Place = 1 } } }
 after = { phase = "Music", started = false, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 64, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], runs = [], sounds = [], her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
 
 [[vector]]
@@ -934,8 +935,8 @@ before = { phase = "Music", started = false, arrival = { way = "Right", view = [
 her = ["0080.4000", "0094.FFFF"]
 seen = ["0080", "0094"]
 camera = ["0000.8000", "0000.2400"]
-inputs = { music = { set = "Lair", track = "Silence" }, room_music = { set = "Lair", track = "Fight" } }
-after = { phase = "Music", started = true, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 64, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], runs = [], sounds = [], music = ["Track(Fight) After(8)"], her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
+inputs = { music = { set = "Lair", track = "Silence" }, room_music = { set = "Lair", track = { Place = 1 } } }
+after = { phase = "Music", started = true, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 64, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], runs = [], sounds = [], music = [{ change = { SelectedTrack = { Place = 1 } }, delay = 8, admission = "KeepAtSeven" }], her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
 
 [[vector]]
 # waiting for the music, the work not done: still a finished frame, the count restarted
@@ -946,7 +947,7 @@ before = { phase = "Music", started = false, arrival = { way = "Right", view = [
 her = ["0080.4000", "0094.FFFF"]
 seen = ["0080", "0094"]
 camera = ["0000.8000", "0000.2400"]
-inputs = { done = false, music = { waiting = true }, room_music = { set = "Lair", track = "Fight" } }
+inputs = { done = false, music = { waiting = true }, room_music = { set = "Lair", track = { Place = 1 } } }
 after = { phase = "Music", started = false, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 64, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], runs = [], sounds = [], her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
 
 [[vector]]
@@ -958,7 +959,7 @@ before = { phase = "Arriving", placed = true, n = 1, arrival = { way = "Right", 
 her = ["0000.6800", "0094.FFFF"]
 seen = ["0000", "0094"]
 camera = ["FF54.D900", "0000.A400"]
-inputs = { timer = true, music = { set = "Lair", track = "Theme" }, room_music = { set = "Lair", track = "Fight" } }
+inputs = { timer = true, music = { set = "Lair", track = { Place = 2 } }, room_music = { set = "Lair", track = { Place = 1 } } }
 after = { phase = "Arriving", placed = true, n = 2, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 22, her = ["0001.3000", "0094.FFFF"], seen = ["0001", "0094"], camera = ["FF58.D900", "0000.A400"], runs = [], sounds = [], her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
 
 [[vector]]
@@ -970,7 +971,7 @@ before = { phase = "Arriving", placed = true, n = 1, arrival = { way = "Right", 
 her = ["0000.6800", "0094.FFFF"]
 seen = ["0000", "0094"]
 camera = ["FF54.D900", "0000.A400"]
-inputs = { timer = true, room_music = { track = "Fight" } }
+inputs = { timer = true, room_music = { track = { Place = 1 } } }
 after = { phase = "Arriving", placed = true, n = 2, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 22, her = ["0001.3000", "0094.FFFF"], seen = ["0001", "0094"], camera = ["FF58.D900", "0000.A400"], runs = [], sounds = [], her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
 
 [[vector]]
@@ -982,7 +983,7 @@ before = { phase = "Music", started = false, arrival = { way = "Right", view = [
 her = ["0080.4000", "0094.FFFF"]
 seen = ["0080", "0094"]
 camera = ["0000.8000", "0000.2400"]
-inputs = { music = { set = "Lair", track = "Fight" }, room_music = { set = "Lair", track = "Fight" } }
+inputs = { music = { set = "Lair", track = { Place = 1 } }, room_music = { set = "Lair", track = { Place = 1 } } }
 after = { phase = "Music", started = true, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 64, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], runs = [], sounds = [], her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
 
 [[vector]]
@@ -994,8 +995,8 @@ before = { phase = "Music", started = false, arrival = { way = "Right", view = [
 her = ["0080.4000", "0094.FFFF"]
 seen = ["0080", "0094"]
 camera = ["0000.8000", "0000.2400"]
-inputs = { music = { set = "Station", track = "Theme" }, room_music = { track = "Theme" } }
-after = { phase = "Music", started = true, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 64, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], runs = [], sounds = [], music = ["Track(Theme) After(8)"], her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
+inputs = { music = { set = "Station", track = { Place = 2 } }, room_music = { track = { Place = 2 } } }
+after = { phase = "Music", started = true, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 64, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], runs = [], sounds = [], music = [{ change = { SelectedTrack = { Place = 2 } }, delay = 8, admission = "KeepAtSeven" }], her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
 
 [[vector]]
 # no set current and the room names none: its track, the one playing, is not asked
@@ -1006,7 +1007,7 @@ before = { phase = "Music", started = false, arrival = { way = "Right", view = [
 her = ["0080.4000", "0094.FFFF"]
 seen = ["0080", "0094"]
 camera = ["0000.8000", "0000.2400"]
-inputs = { music = { set = "None", track = "Theme" }, room_music = { track = "Theme" } }
+inputs = { music = { set = "None", track = { Place = 2 } }, room_music = { track = { Place = 2 } } }
 after = { phase = "Music", started = true, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 64, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], runs = [], sounds = [], her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
 
 [[vector]]
@@ -1019,7 +1020,7 @@ her = ["0080.4000", "0094.FFFF"]
 seen = ["0080", "0094"]
 camera = ["0000.8000", "0000.2400"]
 inputs = { music = { set = "Lair", track = "Silence" }, room_music = { set = "Lair", track = "Silence" } }
-after = { phase = "Music", started = true, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 64, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], runs = [], sounds = [], music = ["Silence After(8)"], her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
+after = { phase = "Music", started = true, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 64, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], runs = [], sounds = [], music = [{ change = "Silence", delay = 8, admission = "KeepAtSeven" }], her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
 
 [[vector]]
 # the room names no track: nothing is asked, and she steps on

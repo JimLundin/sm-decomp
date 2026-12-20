@@ -530,8 +530,8 @@ after = { version = "Escape", actors = { old = "Gone", placed = ["Vent", "Vent",
 id = "RL-placement-requests-ordered"
 source = "constructed"
 entries = ["RoomLoadPlacesActors"]
-before = { kind = "Passage", doorway = "IntoShaft", defeated = ["CeresRidley"], family_placement_requests = ["Silence Usual", "Track(Fight) After(8)"] }
-after = { placement_requests = ["Silence Usual", "Track(Fight) After(8)"] }
+before = { kind = "Passage", doorway = "IntoShaft", defeated = ["CeresRidley"], family_placement_requests = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Track = "Fight" }, delay = 8, admission = "KeepAtSeven" }] }
+after = { placement_requests = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Track = "Fight" }, delay = 8, admission = "KeepAtSeven" }] }
 
 
 # The "Hazy" room in these cases has one destination version and otherwise

@@ -488,7 +488,7 @@ runner. It compares the model's result independently of the timing admission.
 | Vector | Source cut | Diff from prior record |
 | --- | --- | --- |
 | R-opening-loan | `any-intro-0568` 1 (movie 569) | Missile stock and random change. No finished work, physical OAM or music-queue change. |
-| R-opening-publishes | `any-intro-0568` 54 (622) | One finished frame; the first music request reaches its queue and CGRAM changes, with random held. |
+| R-opening-publishes | `any-intro-0568` 54 (622) | Setup ends and the two ordered music requests first reach their queue. The same cut finishes the requested frame and changes CGRAM, with random held. |
 | R-fight-install | `any-intro-2219` 0 (2219), prior row's last cut for the predecessor | Fight actor is present and random changes. The encounter beat, finished counter and physical OAM hold. |
 | R-fight-first-turn | `any-intro-2219` 1 (2220) | The encounter beat, finished counter, physical OAM and CGRAM advance. Random holds. |
 | R-advanced-held | `any-intro-2219` 101 and 106 (2320 and 2325) | Encounter beat, random and prepared palette change. Physical OAM, CGRAM and finished counter hold. |
@@ -507,11 +507,31 @@ protection `$18AC`, Intro device `$1F51`, fade/return count `$1A4B`, prepared pa
 `$0648`. Read physical OAM, CGRAM and the screen registers from the native record.
 The chained predecessor of `any-intro-2219` cut 0 is `any-intro-0568` cut 1650.
 
+The pre-setup state and equipment loan are already observable at movie 569. Bank 8B
+`$A395..A5A7` puts the offer calls after the prolonged setup and before the outer
+effect step and final wait. The setup routine does not call readiness. A clean new-work
+`Sampled` event at 569 records the passed interface reply. The later wait's readiness
+read at `$A5A7` is independently compared at local cut 105.
+
+The cut-54 capture observes setup completion, offers and publication together.
+It cannot distinguish publication-gated delivery. The constructed timing vector first
+offers publication while setup waits. It then holds publication across the admitted
+setup completion and expects both typed music events in order. A later restored cut
+publishes without a duplicate offer. The ordinary combined case keeps whole-frame
+behaviour. The live timing harness must inspect `IntroCutEvent::Music` and
+`WorkCompleted` as well as `Published`, so the prepared picture alone cannot satisfy
+the expected delivery. The existing requested frame end supplies the opening setup
+opportunity at 622. The constructed split can use the separately admitted early
+work opportunity. No extra native declaration is required.
+
 Ordinary missile release at `any-intro-2219` cut 91 (2310) distinguishes one work
 frame, one room turn and new visible output, along with missile stock, protection and
 shot count. Keep the separate paired draw witness. Later interruptions at movie 3646,
 4323, 4941, 5070, 5344 and 6012 hold physical OAM while the engine prepares the next
-picture. They keep their existing masks and comparisons.
+picture. On scene-only begin cuts 4941, 5070, 5344, 6012, 6141 and 6415, the native
+pass still has its effects ahead. The requested end admits the scene-work end on the
+following cut in each pair. A model's prepared frame on the begin cut cannot serve
+as an early work-end report. These cuts keep the existing picture masks.
 
 ### Current adapter and replacement
 
@@ -519,8 +539,9 @@ At Progress `3ed9b8b130`, `crates/verify/src/replay/played/power_on.rs` infers f
 from the interrupted instruction and stack. `crates/verify/src/replay/played/screens.rs` calls it even
 under the declared lag schedule. The same decoder gates the extra random comparison.
 The names explain how to audit the old timing and belong on this side of the barrier.
-For the new played path use a declared run schedule for the three opportunities, with
-no read of native instruction or stack to supply timing or select an observation.
+For the new played path use the declared run schedule and the existing requested frame end
+to admit the opening's setup completion. Use supplied timing for admission and for selecting
+observation boundaries. Instruction and stack reads stay with the observer's evidence.
 Select random-observation boundaries from the declared comparison cuts and compare the
 actual random value independently. The timing declaration supplies no output values.
 
