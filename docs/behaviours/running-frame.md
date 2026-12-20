@@ -58,6 +58,9 @@ returns. Appearance advances within that turn. The early position survives
 subsequent player displacement and can be supplied at the HUD's existing
 opportunity. Camera reads the completed position in the same admitted
 frame. The two consumers have no dependency on each other's result.
+[RoomSoundWork](shot-audio-order.md#roomsoundwork) supplies the earlier offers
+that can change her first boosting pace and the opportunity for each later
+sound. The player still advances the live clip once.
 
 The refusal rule applies at candidate generation. If a later room operation
 or picture publication fails, the owner of that operation keeps its existing

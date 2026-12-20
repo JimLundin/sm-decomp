@@ -1,0 +1,686 @@
+# Constructed effect offer examples. Names identify cues and occasions. All bank rows,
+# seeds and events here are invented test inputs. No audio material is used.
+#
+# bank rows are [cue, queue, occasion, allowance]. A cue may have several occasions in
+# one queue. Queues absent from before/after are empty. "Cue*5" means five copies of Cue.
+# The optional rules table replaces an existing row. Steps are in offer order.
+# An offer is { cue, occasion = "Usual" }. A step may supply a permission snapshot.
+# hold and release change carried sound permission. Both preserve demo and explosion.
+# A service names one queue and an optional reply (default Absent).
+# Initial sender progress is Ready unless before_progress names an AwaitCue cue.
+# before_lines and after_lines carry the last presented cues. An omitted line is absent.
+# driver_staged names a cue already sampled by the audio driver for the composed boost case.
+# restore reopens the same queues, progress and request lines with this bank and no clips.
+# restart_figure runs Appearance's passage restart with the supplied held figure.
+# In a producer step, offers supplies the ordered cue and occasion inputs for
+# sender-only checks. A composed check compares them with the producer's offers.
+# boost_at_lap_end runs a dry, ordinary Appearance turn. The running pose is kept,
+# dash is on, run is held and the booster is switched on. The last shown step's hold
+# leads to a lap end. If the clip marks that step as a contact, Appearance offers
+# a stride before its boost. Observe both offers and the chosen first hold and laps.
+# An explicit clip gives held-frame counts and the final loop. contacts lists its
+# marked contact positions. The supplied hold is the time left on the current step.
+# Each report is [cue, occasion, queue, allowance, waiting, permission, result] in offer order.
+# Result is Joined, AtLimit, Disabled, Demo or Explosion. Delivery observations use
+# [queue, cue] and refer to audio-transport's existing sender service.
+# A refused work leaves the before queues, progress, lines and permission intact.
+# It publishes no partial results.
+
+[[bank]]
+name = "opening"
+rows = [
+  ["PlainSpin", "Action", "Usual", 6],
+  ["PlainSpin", "Action", "PassageSpinRestart", 9],
+  ["PlainSpin", "Action", "HurtSpinRestart", 6],
+  ["SpinEnded", "Action", "Usual", 15],
+  ["SpinEnded", "Action", "Touchdown", 6],
+  ["ScrewAttackEnded", "Action", "Usual", 6],
+  ["ScrewAttack", "Action", "PassageSpinRestart", 9],
+  ["SamusSilence", "Action", "Usual", 15],
+  ["BackgroundSilence", "Ambient", "Usual", 15],
+  ["ContactSilence", "Contact", "Usual", 6],
+  ["ContactSilence", "Contact", "Blackout", 15],
+  ["Beam", "Action", "Usual", 15],
+  ["ShaftExplosion", "Ambient", "Usual", 6],
+  ["BlockCrumbles", "Ambient", "Usual", 1],
+  ["BlockCrumbles", "Ambient", "BombBlock", 3],
+  ["Footstep", "Contact", "Usual", 6],
+  ["Boosting", "Contact", "Usual", 6],
+  ["Land", "Contact", "Usual", 6],
+  ["ItemSwitchClick", "Action", "Usual", 6],
+  ["Door", "Contact", "Usual", 6],
+  ["Door", "Contact", "ShutterOpening", 1],
+]
+
+[[vector]]
+id = "C-resolve"
+source = "constructed"
+entries = ["EffectRows"]
+bank = "opening"
+steps = [{ cue = "Beam" }, { cue = "Door" }]
+reports = [
+  ["Beam", "Usual", "Action", 15, 0, "Enabled", "Joined"],
+  ["Door", "Usual", "Contact", 6, 0, "Enabled", "Joined"],
+]
+after = { Action = ["Beam"], Contact = ["Door"] }
+
+[[vector]]
+id = "C-altered-allowance"
+source = "constructed"
+entries = ["EffectRows"]
+bank = "opening"
+before = { Contact = ["Footstep*3"] }
+steps = [{ cue = "Door" }]
+reports = [["Door", "Usual", "Contact", 3, 3, "Enabled", "AtLimit"]]
+after = { Contact = ["Footstep*3"] }
+[vector.rules]
+rows = [["Door", "Contact", "Usual", 3]]
+
+[[vector]]
+id = "C-altered-queue"
+source = "constructed"
+entries = ["EffectRows"]
+bank = "opening"
+before = { Ambient = ["ShaftExplosion"] }
+steps = [{ cue = "Footstep" }]
+reports = [["Footstep", "Usual", "Ambient", 6, 1, "Enabled", "Joined"]]
+after = { Ambient = ["ShaftExplosion", "Footstep"] }
+[vector.rules]
+rows = [["Footstep", "Ambient", "Usual", 6]]
+
+[[vector]]
+id = "C-unknown-cue"
+source = "constructed"
+entries = ["EffectRows"]
+bank = "opening"
+before = { Action = ["PlainSpin"] }
+steps = [{ cue = "Beam" }, { cue = "Hurt" }]
+refusal = "UnknownCue"
+after = { Action = ["PlainSpin"] }
+
+[[vector]]
+id = "C-unknown-occasion"
+source = "constructed"
+entries = ["EffectRows"]
+bank = "opening"
+steps = [{ cue = "Door", occasion = "Touchdown", permission = "Disabled" }]
+refusal = "UnknownOccasion"
+
+[[vector]]
+id = "C-malformed-bank"
+source = "constructed"
+entries = ["EffectRows"]
+bank = "opening"
+bad_contents = [
+  { duplicate = ["Door", "Contact", "Usual", 6], refusal = "DuplicateOccasion" },
+  { duplicate = ["Door", "Action", "PassageSpinRestart", 1], refusal = "ConflictingQueue" },
+  { duplicate = ["Hurt", "", "Usual", 6], refusal = "UnknownQueue" },
+  { duplicate = ["Hurt", "Action", "Usual", 2], refusal = "InvalidAllowance" },
+]
+
+[[vector]]
+id = "C-transaction-refused"
+source = "constructed"
+entries = ["EffectRows"]
+bank = "opening"
+before = { Contact = ["Land"], Ambient = ["ShaftExplosion"] }
+before_lines = { Action = "PlainSpin" }
+before_progress = { Action = "PlainSpin" }
+steps = [
+  { hold = true },
+  { release = true },
+  { cue = "Door" },
+  { service = "Contact" },
+  { hold = true },
+  { cue = "Door", occasion = "Touchdown" },
+]
+refusal = "UnknownOccasion"
+after = { Contact = ["Land"], Ambient = ["ShaftExplosion"] }
+after_lines = { Action = "PlainSpin" }
+after_progress = { Action = "PlainSpin" }
+after_permission = "Enabled"
+
+[[vector]]
+id = "C-restore-sender"
+source = "constructed"
+entries = ["SenderResumes"]
+bank = "opening"
+before = { Ambient = ["ShaftExplosion", "BackgroundSilence"] }
+before_lines = { Ambient = "ShaftExplosion" }
+before_progress = { Ambient = "ShaftExplosion" }
+steps = [{ restore = true }, { cue = "BackgroundSilence" }]
+reports = [["BackgroundSilence", "Usual", "Ambient", 15, 2, "Enabled", "Joined"]]
+after = { Ambient = ["ShaftExplosion", "BackgroundSilence*2"] }
+after_lines = { Ambient = "ShaftExplosion" }
+after_progress = { Ambient = "ShaftExplosion" }
+
+[[vector]]
+id = "C-restore-refused"
+source = "constructed"
+entries = ["SenderResumes"]
+bank = "opening"
+bad_saves = [
+  { queue = { Action = ["Hurt"] }, refusal = "UnknownCue" },
+  { queue = { Action = ["Door"] }, refusal = "WrongQueue" },
+  { progress = { Ambient = "Door" }, refusal = "WrongQueue" },
+  { lines = { Contact = "Hurt" }, refusal = "UnknownCue" },
+  { lines = { Contact = "Beam" }, refusal = "WrongQueue" },
+]
+
+[[vector]]
+id = "C-ordered"
+source = "constructed"
+entries = ["EffectJoins", "OffersBeforeService"]
+bank = "opening"
+before = { Contact = ["Footstep", "Land", "Footstep"] }
+steps = [{ cue = "Land" }, { cue = "Door" }, { cue = "Door" }, { cue = "Land" }]
+reports = [
+  ["Land", "Usual", "Contact", 6, 3, "Enabled", "Joined"],
+  ["Door", "Usual", "Contact", 6, 4, "Enabled", "Joined"],
+  ["Door", "Usual", "Contact", 6, 5, "Enabled", "Joined"],
+  ["Land", "Usual", "Contact", 6, 6, "Enabled", "AtLimit"],
+]
+after = { Contact = ["Footstep", "Land", "Footstep", "Land", "Door", "Door"] }
+
+[[vector]]
+id = "C-spin-five"
+source = "constructed"
+entries = ["EffectJoins", "OffersBeforeService"]
+bank = "opening"
+before = { Action = ["PlainSpin*5"] }
+steps = [{ cue = "SpinEnded", occasion = "Touchdown" }, { cue = "Land" }, { cue = "SpinEnded" }]
+reports = [
+  ["SpinEnded", "Touchdown", "Action", 6, 5, "Enabled", "Joined"],
+  ["Land", "Usual", "Contact", 6, 0, "Enabled", "Joined"],
+  ["SpinEnded", "Usual", "Action", 15, 6, "Enabled", "Joined"],
+]
+after = { Action = ["PlainSpin*5", "SpinEnded", "SpinEnded"], Contact = ["Land"] }
+
+[[vector]]
+id = "C-spin-six"
+source = "constructed"
+entries = ["EffectJoins"]
+bank = "opening"
+before = { Action = ["PlainSpin*6"] }
+steps = [{ cue = "SpinEnded", occasion = "Touchdown" }, { cue = "SpinEnded" }]
+reports = [
+  ["SpinEnded", "Touchdown", "Action", 6, 6, "Enabled", "AtLimit"],
+  ["SpinEnded", "Usual", "Action", 15, 6, "Enabled", "Joined"],
+]
+after = { Action = ["PlainSpin*6", "SpinEnded"] }
+
+[[vector]]
+id = "C-spin-fourteen"
+source = "constructed"
+entries = ["EffectJoins"]
+bank = "opening"
+before = { Action = ["PlainSpin*14"] }
+steps = [{ cue = "SpinEnded", occasion = "Touchdown" }, { cue = "SpinEnded" }]
+reports = [
+  ["SpinEnded", "Touchdown", "Action", 6, 14, "Enabled", "AtLimit"],
+  ["SpinEnded", "Usual", "Action", 15, 14, "Enabled", "Joined"],
+]
+after = { Action = ["PlainSpin*14", "SpinEnded"] }
+
+[[vector]]
+id = "C-spin-fifteen"
+source = "constructed"
+entries = ["EffectJoins"]
+bank = "opening"
+before = { Action = ["PlainSpin*15"] }
+steps = [{ cue = "SpinEnded", occasion = "Touchdown" }, { cue = "SpinEnded" }]
+reports = [
+  ["SpinEnded", "Touchdown", "Action", 6, 15, "Enabled", "AtLimit"],
+  ["SpinEnded", "Usual", "Action", 15, 15, "Enabled", "AtLimit"],
+]
+after = { Action = ["PlainSpin*15"] }
+
+[[vector]]
+id = "C-airborne"
+source = "constructed"
+entries = ["EffectJoins"]
+bank = "opening"
+before = { Action = ["PlainSpin*6"] }
+steps = [{ cue = "SpinEnded" }]
+reports = [["SpinEnded", "Usual", "Action", 15, 6, "Enabled", "Joined"]]
+after = { Action = ["PlainSpin*6", "SpinEnded"] }
+
+[[vector]]
+id = "C-screw-touchdown"
+source = "constructed"
+entries = ["EffectJoins", "OffersBeforeService"]
+bank = "opening"
+before = { Action = ["PlainSpin*5"] }
+steps = [{ cue = "ScrewAttackEnded" }, { cue = "Land" }, { cue = "SpinEnded" }]
+reports = [
+  ["ScrewAttackEnded", "Usual", "Action", 6, 5, "Enabled", "Joined"],
+  ["Land", "Usual", "Contact", 6, 0, "Enabled", "Joined"],
+  ["SpinEnded", "Usual", "Action", 15, 6, "Enabled", "Joined"],
+]
+after = { Action = ["PlainSpin*5", "ScrewAttackEnded", "SpinEnded"], Contact = ["Land"] }
+
+[[vector]]
+id = "C-restarted"
+source = "constructed"
+entries = ["EffectJoins"]
+bank = "opening"
+before = { Action = ["PlainSpin*6"] }
+steps = [
+  { cue = "PlainSpin", occasion = "HurtSpinRestart" },
+  { cue = "PlainSpin", occasion = "PassageSpinRestart" },
+  { cue = "PlainSpin", occasion = "PassageSpinRestart" },
+  { cue = "PlainSpin", occasion = "PassageSpinRestart" },
+  { cue = "PlainSpin", occasion = "PassageSpinRestart" },
+]
+reports = [
+  ["PlainSpin", "HurtSpinRestart", "Action", 6, 6, "Enabled", "AtLimit"],
+  ["PlainSpin", "PassageSpinRestart", "Action", 9, 6, "Enabled", "Joined"],
+  ["PlainSpin", "PassageSpinRestart", "Action", 9, 7, "Enabled", "Joined"],
+  ["PlainSpin", "PassageSpinRestart", "Action", 9, 8, "Enabled", "Joined"],
+  ["PlainSpin", "PassageSpinRestart", "Action", 9, 9, "Enabled", "AtLimit"],
+]
+after = { Action = ["PlainSpin*9"] }
+
+[[vector]]
+id = "C-small-limits"
+source = "constructed"
+entries = ["EffectJoins"]
+bank = "opening"
+before = { Contact = ["Land"] }
+steps = [
+  { cue = "Door", occasion = "ShutterOpening" },
+  { cue = "Door" },
+  { cue = "BlockCrumbles" },
+  { cue = "BlockCrumbles" },
+  { cue = "BlockCrumbles", occasion = "BombBlock" },
+  { cue = "BlockCrumbles", occasion = "BombBlock" },
+  { cue = "BlockCrumbles", occasion = "BombBlock" },
+]
+reports = [
+  ["Door", "ShutterOpening", "Contact", 1, 1, "Enabled", "AtLimit"],
+  ["Door", "Usual", "Contact", 6, 1, "Enabled", "Joined"],
+  ["BlockCrumbles", "Usual", "Ambient", 1, 0, "Enabled", "Joined"],
+  ["BlockCrumbles", "Usual", "Ambient", 1, 1, "Enabled", "AtLimit"],
+  ["BlockCrumbles", "BombBlock", "Ambient", 3, 1, "Enabled", "Joined"],
+  ["BlockCrumbles", "BombBlock", "Ambient", 3, 2, "Enabled", "Joined"],
+  ["BlockCrumbles", "BombBlock", "Ambient", 3, 3, "Enabled", "AtLimit"],
+]
+after = { Contact = ["Land", "Door"], Ambient = ["BlockCrumbles*3"] }
+
+[[vector]]
+id = "C-silent-effects"
+source = "constructed"
+entries = ["EffectJoins"]
+bank = "opening"
+before = { Contact = ["Footstep*6"], Action = ["PlainSpin"] }
+steps = [
+  {},
+  { cue = "ContactSilence" },
+  { cue = "SamusSilence" },
+  { cue = "BackgroundSilence" },
+  { cue = "ContactSilence", occasion = "Blackout" },
+]
+reports = [
+  ["ContactSilence", "Usual", "Contact", 6, 6, "Enabled", "AtLimit"],
+  ["SamusSilence", "Usual", "Action", 15, 1, "Enabled", "Joined"],
+  ["BackgroundSilence", "Usual", "Ambient", 15, 0, "Enabled", "Joined"],
+  ["ContactSilence", "Blackout", "Contact", 15, 6, "Enabled", "Joined"],
+]
+after = { Action = ["PlainSpin", "SamusSilence"], Ambient = ["BackgroundSilence"], Contact = ["Footstep*6", "ContactSilence"] }
+
+[[vector]]
+id = "C-permissions"
+source = "constructed"
+entries = ["EffectJoins"]
+bank = "opening"
+before = { Action = ["PlainSpin*6"], Contact = ["Footstep"] }
+steps = [
+  { cue = "Door", permission = "Disabled" },
+  { cue = "Door", permission = "Demo" },
+  { cue = "Door", permission = "Explosion" },
+  { cue = "PlainSpin", permission = "Disabled" },
+]
+reports = [
+  ["Door", "Usual", "Contact", 6, 1, "Disabled", "Disabled"],
+  ["Door", "Usual", "Contact", 6, 1, "Demo", "Demo"],
+  ["Door", "Usual", "Contact", 6, 1, "Explosion", "Explosion"],
+  ["PlainSpin", "Usual", "Action", 6, 6, "Disabled", "AtLimit"],
+]
+after = { Action = ["PlainSpin*6"], Contact = ["Footstep"] }
+
+[[vector]]
+id = "C-permission-overlap"
+source = "constructed"
+entries = ["EffectJoins", "PassagePermission"]
+bank = "opening"
+before_permission = "Disabled"
+steps = [
+  { demo = true, explosion = true },
+  { cue = "Door" },
+  { release = true },
+  { cue = "Door" },
+  { demo = false },
+  { cue = "Door" },
+  { explosion = false },
+  { cue = "Door" },
+]
+reports = [
+  ["Door", "Usual", "Contact", 6, 0, "Disabled", "Disabled"],
+  ["Door", "Usual", "Contact", 6, 0, "Demo", "Demo"],
+  ["Door", "Usual", "Contact", 6, 0, "Explosion", "Explosion"],
+  ["Door", "Usual", "Contact", 6, 0, "Enabled", "Joined"],
+]
+after = { Contact = ["Door"] }
+after_permission = "Enabled"
+
+[[vector]]
+id = "C-item-switch-limit"
+source = "constructed"
+entries = ["EffectJoins"]
+bank = "opening"
+before = { Action = ["PlainSpin*5"], Contact = ["Footstep*8"] }
+steps = [{ cue = "ItemSwitchClick" }, { cue = "ItemSwitchClick" }]
+reports = [
+  ["ItemSwitchClick", "Usual", "Action", 6, 5, "Enabled", "Joined"],
+  ["ItemSwitchClick", "Usual", "Action", 6, 6, "Enabled", "AtLimit"],
+]
+after = { Action = ["PlainSpin*5", "ItemSwitchClick"], Contact = ["Footstep*8"] }
+
+[[vector]]
+id = "C-waiting-count"
+source = "constructed"
+entries = ["EffectJoins"]
+bank = "opening"
+before = { Contact = ["Land"] }
+before_progress = { Contact = "Door" }
+steps = [{ cue = "Footstep" }, { cue = "Boosting", permission = "Disabled" }]
+reports = [
+  ["Footstep", "Usual", "Contact", 6, 1, "Enabled", "Joined"],
+  ["Boosting", "Usual", "Contact", 6, 2, "Disabled", "Disabled"],
+]
+after = { Contact = ["Land", "Footstep"] }
+after_progress = { Contact = "Door" }
+
+[[vector]]
+id = "C-boost-live-count"
+source = "constructed"
+entries = ["EffectRows", "EffectJoins"]
+bank = "opening"
+before = { Ambient = ["ShaftExplosion"], Contact = ["Land*4"] }
+before_lines = { Ambient = "BackgroundSilence" }
+before_progress = { Ambient = "BackgroundSilence" }
+driver_staged = { Ambient = "BackgroundSilence" }
+steps = [
+  { boost_at_lap_end = { stage = 3, laps_left = 1, step = 4, hold = 1, contact_step = 4, first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }, offers = [{ cue = "Footstep", occasion = "Usual" }, { cue = "Boosting", occasion = "Usual" }] },
+]
+reports = [
+  ["Footstep", "Usual", "Ambient", 6, 1, "Enabled", "Joined"],
+  ["Boosting", "Usual", "Ambient", 6, 2, "Enabled", "Joined"],
+]
+boost = { stage = 4, first_hold = 5, laps_left = 4 }
+after = { Ambient = ["ShaftExplosion", "Footstep", "Boosting"], Contact = ["Land*4"] }
+after_lines = { Ambient = "BackgroundSilence" }
+after_progress = { Ambient = "BackgroundSilence" }
+[vector.rules]
+rows = [
+  ["Footstep", "Ambient", "Usual", 6],
+  ["Boosting", "Ambient", "Usual", 6],
+]
+
+[[vector]]
+id = "C-boost-five"
+source = "constructed"
+entries = ["EffectJoins"]
+bank = "opening"
+before = { Contact = ["Footstep*5"] }
+steps = [
+  { boost_at_lap_end = { stage = 3, laps_left = 1, step = 4, hold = 1, clip = [4, 4, 3, 2, 4, "again 0"], contacts = [], first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }, offers = [{ cue = "Boosting", occasion = "Usual" }] },
+]
+reports = [["Boosting", "Usual", "Contact", 6, 5, "Enabled", "Joined"]]
+boost = { stage = 4, first_hold = 3, laps_left = 3 }
+after = { Contact = ["Footstep*5", "Boosting"] }
+
+[[vector]]
+id = "C-passage-hold"
+source = "constructed"
+entries = ["PassagePermission"]
+bank = "opening"
+steps = [
+  { cue = "SamusSilence" },
+  { cue = "BackgroundSilence" },
+  { hold = true },
+  { cue = "ShaftExplosion" },
+]
+reports = [
+  ["SamusSilence", "Usual", "Action", 15, 0, "Enabled", "Joined"],
+  ["BackgroundSilence", "Usual", "Ambient", 15, 0, "Enabled", "Joined"],
+  ["ShaftExplosion", "Usual", "Ambient", 6, 1, "Disabled", "Disabled"],
+]
+after = { Action = ["SamusSilence"], Ambient = ["BackgroundSilence"] }
+after_permission = "Disabled"
+
+[[vector]]
+id = "C-passage-release"
+source = "constructed"
+entries = ["PassagePermission"]
+bank = "opening"
+before_permission = "Disabled"
+before = { Action = ["PlainSpin*8"] }
+steps = [
+  { cue = "ShaftExplosion" },
+  { release = true },
+  { restart_figure = { action = "WallJumping", sprite = "Plain", step = 11, equipped = "SpaceJump", sections = [3, 6, 11] }, offers = [{ cue = "ScrewAttack", occasion = "PassageSpinRestart" }] },
+  { cue = "ShaftExplosion" },
+]
+reports = [
+  ["ShaftExplosion", "Usual", "Ambient", 6, 0, "Disabled", "Disabled"],
+  ["ScrewAttack", "PassageSpinRestart", "Action", 9, 8, "Enabled", "Joined"],
+  ["ShaftExplosion", "Usual", "Ambient", 6, 0, "Enabled", "Joined"],
+]
+after = { Action = ["PlainSpin*8", "ScrewAttack"], Ambient = ["ShaftExplosion"] }
+after_permission = "Enabled"
+
+[[vector]]
+id = "C-passage-service"
+source = "constructed"
+entries = ["PassagePermission", "OffersBeforeService"]
+bank = "opening"
+before = { Ambient = ["BackgroundSilence", "ShaftExplosion"] }
+steps = [{ hold = true }, {}, { service = "Ambient" }]
+reports = []
+delivered = [["Ambient", "BackgroundSilence"]]
+after = { Ambient = ["ShaftExplosion"] }
+after_progress = { Ambient = "BackgroundSilence" }
+after_lines = { Ambient = "BackgroundSilence" }
+after_permission = "Disabled"
+
+[[vector]]
+id = "C-service"
+source = "constructed"
+entries = ["OffersBeforeService"]
+bank = "opening"
+steps = [
+  { cue = "Door", occasion = "ShutterOpening" },
+  { cue = "Door", occasion = "ShutterOpening" },
+  { service = "Contact" },
+  { cue = "Door", occasion = "ShutterOpening" },
+]
+reports = [
+  ["Door", "ShutterOpening", "Contact", 1, 0, "Enabled", "Joined"],
+  ["Door", "ShutterOpening", "Contact", 1, 1, "Enabled", "AtLimit"],
+  ["Door", "ShutterOpening", "Contact", 1, 0, "Enabled", "Joined"],
+]
+delivered = [["Contact", "Door"]]
+after = { Contact = ["Door"] }
+after_progress = { Contact = "Door" }
+after_lines = { Contact = "Door" }
+
+[[vector]]
+id = "C-service-contact-silence"
+source = "constructed"
+entries = ["SenderResumes", "EffectJoins", "OffersBeforeService"]
+bank = "opening"
+steps = [{ cue = "ContactSilence", occasion = "Blackout" }, { restore = true }, { service = "Contact" }]
+reports = [["ContactSilence", "Blackout", "Contact", 15, 0, "Enabled", "Joined"]]
+delivered = [["Contact", "ContactSilence"]]
+after = {}
+after_progress = { Contact = "ContactSilence" }
+after_lines = { Contact = "ContactSilence" }
+
+[[vector]]
+id = "C-no-service"
+source = "constructed"
+entries = ["OffersBeforeService"]
+bank = "opening"
+before_lines = { Ambient = "BackgroundSilence" }
+before_progress = { Ambient = "BackgroundSilence" }
+steps = [{ cue = "ShaftExplosion" }]
+reports = [["ShaftExplosion", "Usual", "Ambient", 6, 0, "Enabled", "Joined"]]
+after = { Ambient = ["ShaftExplosion"] }
+after_lines = { Ambient = "BackgroundSilence" }
+after_progress = { Ambient = "BackgroundSilence" }
+
+
+# Sender-only inputs select a bank and set sender state by group. An omitted
+# queue is empty, an omitted line is absent, and an omitted phase is Ready.
+# AwaitCue names its cue. ClearDelay and ResetDelay carry remaining services.
+# Each service gives an opportunity and optional borrowed replies by group.
+# An omitted reply is absent. If restore is true, resume from the preceding cut
+# before stepping. after gives the retained group states. writes is a list in
+# Action, Ambient, Contact order, with an explicit entry for every group.
+# "NoWrite" leaves the line alone. "Absent" and any named cue write the line.
+# restore_refusal checks admission of the supplied sender without a service.
+# No playable clips or driver turns are needed to compare these operations.
+
+[[vector]]
+id = "C-held-delivery"
+source = "constructed"
+entries = ["InterruptedDelivery"]
+bank = "opening"
+sender = { Contact = { phase = "AwaitCue", cue = "Footstep", queue = ["Door", "Land"], line = "Footstep" } }
+
+[[vector.service]]
+opportunity = "Held"
+replies = { Contact = "Footstep" }
+after = { Contact = { phase = "AwaitInterruptedClear", queue = ["Door", "Land"] } }
+writes = ["Absent", "Absent", "Absent"]
+
+[[vector.service]]
+opportunity = "Ordinary"
+replies = { Contact = "Footstep" }
+after = { Contact = { phase = "AwaitInterruptedClear", queue = ["Door", "Land"] } }
+writes = ["NoWrite", "NoWrite", "Absent"]
+
+[[vector.service]]
+opportunity = "Ordinary"
+replies = { Contact = "Land" }
+after = { Contact = { phase = "AwaitInterruptedClear", queue = ["Door", "Land"] } }
+writes = ["NoWrite", "NoWrite", "Absent"]
+
+[[vector.service]]
+opportunity = "Ordinary"
+after = { Contact = { phase = "ClearDelay", left = 2, queue = ["Door", "Land"] } }
+writes = ["NoWrite", "NoWrite", "NoWrite"]
+
+[[vector.service]]
+opportunity = "Ordinary"
+replies = { Contact = "Land" }
+after = { Contact = { phase = "ClearDelay", left = 1, queue = ["Door", "Land"] } }
+writes = ["NoWrite", "NoWrite", "NoWrite"]
+
+[[vector.service]]
+opportunity = "Ordinary"
+after = { Contact = { phase = "AwaitClear", queue = ["Door", "Land"] } }
+writes = ["NoWrite", "NoWrite", "Absent"]
+
+[[vector.service]]
+opportunity = "Ordinary"
+replies = { Contact = "Door" }
+after = { Contact = { phase = "AwaitClear", queue = ["Door", "Land"] } }
+writes = ["NoWrite", "NoWrite", "Absent"]
+
+[[vector.service]]
+opportunity = "Ordinary"
+after = { Contact = { phase = "AwaitCue", cue = "Door", queue = ["Land"], line = "Door" } }
+writes = ["NoWrite", "NoWrite", "Door"]
+
+[[vector.service]]
+opportunity = "Ordinary"
+replies = { Contact = "Door" }
+after = { Contact = { phase = "ClearDelay", left = 2, queue = ["Land"], line = "Door" } }
+writes = ["NoWrite", "NoWrite", "NoWrite"]
+
+[[vector]]
+id = "C-held-empty-sender"
+source = "constructed"
+entries = ["InterruptedDelivery", "SenderResumes"]
+bank = "opening"
+sender = { Action = { phase = "AwaitCue", cue = "PlainSpin", line = "PlainSpin" } }
+
+[[vector.service]]
+opportunity = "Held"
+after = { Action = { phase = "AwaitInterruptedClear" } }
+writes = ["Absent", "Absent", "Absent"]
+
+[[vector.service]]
+opportunity = "Held"
+after = { Action = { phase = "AwaitInterruptedClear" } }
+writes = ["Absent", "Absent", "Absent"]
+
+[[vector.service]]
+opportunity = "Withheld"
+after = { Action = { phase = "AwaitInterruptedClear" } }
+writes = ["NoWrite", "NoWrite", "NoWrite"]
+
+[[vector.service]]
+opportunity = "Ordinary"
+restore = true
+after = { Action = { phase = "ClearDelay", left = 2 } }
+writes = ["NoWrite", "NoWrite", "NoWrite"]
+
+[[vector.service]]
+opportunity = "Ordinary"
+after = { Action = { phase = "ClearDelay", left = 1 } }
+writes = ["NoWrite", "NoWrite", "NoWrite"]
+
+[[vector.service]]
+opportunity = "Ordinary"
+after = { Action = { phase = "AwaitClear" } }
+writes = ["Absent", "NoWrite", "NoWrite"]
+
+[[vector.service]]
+opportunity = "Ordinary"
+after = {}
+writes = ["NoWrite", "NoWrite", "NoWrite"]
+
+[[vector]]
+id = "C-hold-keeps-delay"
+source = "constructed"
+entries = ["InterruptedDelivery"]
+bank = "opening"
+sender = { Action = { queue = ["Beam"] }, Ambient = { phase = "ClearDelay", left = 1, line = "ShaftExplosion" }, Contact = { phase = "ResetDelay", left = 2, queue = ["Land"] } }
+
+[[vector.service]]
+opportunity = "Held"
+replies = { Ambient = "ShaftExplosion" }
+after = { Action = { queue = ["Beam"] }, Ambient = { phase = "ClearDelay", left = 1 }, Contact = { phase = "ResetDelay", left = 2, queue = ["Land"] } }
+writes = ["Absent", "Absent", "Absent"]
+
+[[vector.service]]
+opportunity = "Ordinary"
+after = { Action = { phase = "AwaitCue", cue = "Beam", line = "Beam" }, Ambient = { phase = "AwaitClear" }, Contact = { phase = "ResetDelay", left = 1, queue = ["Land"] } }
+writes = ["Beam", "Absent", "NoWrite"]
+
+[[vector.service]]
+opportunity = "Held"
+replies = { Action = "Beam" }
+after = { Action = { phase = "AwaitInterruptedClear" }, Ambient = { phase = "AwaitClear" }, Contact = { phase = "ResetDelay", left = 1, queue = ["Land"] } }
+writes = ["Absent", "Absent", "Absent"]
+
+[[vector]]
+id = "C-interrupted-restore-refused"
+source = "constructed"
+entries = ["SenderResumes"]
+bank = "opening"
+sender = { Contact = { phase = "AwaitInterruptedClear", queue = ["Door"], line = "Footstep" } }
+restore_refusal = "InterruptedLine"

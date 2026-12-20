@@ -1,0 +1,159 @@
+# Constructed passage spin examples. The action, selected figure and zero-based
+# clip position describe the already held Appearance state. A zero hold preserves
+# the supplied position. Equipment is independent of the selected figure.
+# "offer" gives [cue, occasion]. Omission expects no offer. Every case preserves
+# the starting appearance State.
+#
+# The clip lists the three branch destinations and its admitted length in steps.
+# The rules table supplies a changed branch for the same authored clip.
+# All figures, positions, holdings and incompatible equipment choices are invented.
+
+[clip]
+steps = 19
+branch = { plain = 3, space_jump = 6, screw_attack = 11 }
+
+[[vector]]
+id = "C-held-opportunity"
+source = "constructed"
+entries = ["PassageSpinRestart"]
+restart = false
+action = "WallJumping"
+sprite = "SpaceJump"
+step = 23
+hold = 5
+equipped = "SpaceJump"
+
+[[vector]]
+id = "C-standing"
+source = "constructed"
+entries = ["PassageSpinRestart"]
+restart = true
+action = "Still"
+sprite = "Plain"
+step = 23
+hold = 2
+equipped = "ScrewAttack"
+
+[[vector]]
+id = "C-plain-figure"
+source = "constructed"
+entries = ["PassageSpinRestart"]
+restart = true
+action = "Spinning"
+sprite = "Plain"
+step = 25
+hold = 3
+equipped = "ScrewAttack"
+offer = ["PlainSpin", "PassageSpinRestart"]
+
+[[vector]]
+id = "C-space-figure"
+source = "constructed"
+entries = ["PassageSpinRestart"]
+restart = true
+action = "Spinning"
+sprite = "SpaceJump"
+step = 23
+hold = 1
+equipped = "Plain"
+offer = ["SpaceJump", "PassageSpinRestart"]
+
+[[vector]]
+id = "C-screw-figure"
+source = "constructed"
+entries = ["PassageSpinRestart"]
+restart = true
+action = "Spinning"
+sprite = "ScrewAttack"
+step = 12
+hold = 4
+equipped = "SpaceJump"
+offer = ["ScrewAttack", "PassageSpinRestart"]
+
+[[vector]]
+id = "C-wall-low"
+source = "constructed"
+entries = ["PassageSpinRestart"]
+restart = true
+action = "WallJumping"
+sprite = "ScrewAttack"
+step = 5
+hold = 1
+equipped = "ScrewAttack"
+offer = ["PlainSpin", "PassageSpinRestart"]
+
+[[vector]]
+id = "C-wall-space-first"
+source = "constructed"
+entries = ["PassageSpinRestart"]
+restart = true
+action = "WallJumping"
+sprite = "Plain"
+step = 6
+hold = 0
+equipped = "ScrewAttack"
+offer = ["SpaceJump", "PassageSpinRestart"]
+
+[[vector]]
+id = "C-wall-space-last"
+source = "constructed"
+entries = ["PassageSpinRestart"]
+restart = true
+action = "WallJumping"
+sprite = "ScrewAttack"
+step = 10
+hold = 5
+equipped = "Plain"
+offer = ["SpaceJump", "PassageSpinRestart"]
+
+[[vector]]
+id = "C-wall-screw-first"
+source = "constructed"
+entries = ["PassageSpinRestart"]
+restart = true
+action = "WallJumping"
+sprite = "SpaceJump"
+step = 11
+hold = 0
+equipped = "SpaceJump"
+offer = ["ScrewAttack", "PassageSpinRestart"]
+
+[[vector]]
+id = "C-wall-screw-held"
+source = "constructed"
+entries = ["PassageSpinRestart"]
+restart = true
+action = "WallJumping"
+sprite = "Plain"
+step = 15
+hold = 2
+equipped = "Plain"
+offer = ["ScrewAttack", "PassageSpinRestart"]
+
+[[vector]]
+id = "C-wall-authored-section"
+source = "constructed"
+entries = ["PassageSpinRestart"]
+restart = true
+action = "WallJumping"
+sprite = "Plain"
+step = 11
+hold = 4
+equipped = "ScrewAttack"
+offer = ["SpaceJump", "PassageSpinRestart"]
+[vector.rules]
+branch = { plain = 3, space_jump = 6, screw_attack = 14 }
+
+[[vector]]
+id = "C-wall-refused-sections"
+source = "constructed"
+entries = ["PassageSpinRestart"]
+restart = true
+action = "WallJumping"
+sprite = "ScrewAttack"
+step = 8
+hold = 2
+equipped = "ScrewAttack"
+refusal = "UnavailableWallJumpSections"
+[vector.rules]
+branch = { plain = 3, space_jump = 11, screw_attack = 6 }

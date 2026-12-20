@@ -13,8 +13,7 @@ effect content, and each frame's audio cadence (`FrameCadence`). Sequencer note 
 and mixing belong to their own domains. The selected arrangement is already resident; music
 selection producers are outside this round, and no new selection request occurs while
 sound-group requests change. The resident arrangement supplies an independently initialized
-`ResidentMusicReply` identity, whose original reply byte is preserved at the boundary. The
-current engine has no sound queue or modeled reply transport to replace.
+`ResidentMusicReply` identity, whose original reply byte is preserved at the boundary. The sender can also run independently of effect playback.
 
 The shaft door's rumble supplies an Ambient explosion cue with a six-cue allowance.
 The passage supplies the sound permission at each offer. The actor can run on the
@@ -24,8 +23,8 @@ particle choice and visibility. The shaft cue's CPU
 sender can be observed at service boundaries while the resident song and effect cadence
 remain outside the observation window.
 
-The caller can submit an offer to the selected group's carried FIFO and run a service on the
-carried sender and request line. An offer supplies the cue, allowance and permission. A service
+The caller offers a cue and its occasion. [Sound](audio-sender.md#effectrows) looks up the
+queue and allowance in the imported bank and samples permission at the offer. A service
 supplies the typed reply at that service. It updates the FIFO, sender progress and request line
 according to `RequestDelivery` and `RequestRelease`. When the caller has no service, the
 offer still goes through `OfferAcceptance`. This interface uses the existing rules and can
@@ -52,7 +51,7 @@ stated invariant; restoration never repeats an input or publishes a reply.
 | Quantity | Domain type and units | Read by |
 | --- | --- | --- |
 | sender queue | bounded sequence of `CueId`, oldest first | `RequestDelivery` |
-| sender progress | `Ready`, `AwaitCue(CueId)`, `ClearDelay(Turns)`, `AwaitClear`, `ResetDelay(Turns)` | `RequestDelivery`, `RequestRelease` |
+| sender progress | `Ready`, `AwaitCue(CueId)`, `ClearDelay(Turns)`, `AwaitClear`, `ResetDelay(Turns)`, `AwaitInterruptedClear` | `RequestDelivery`, `RequestRelease`, [interrupted delivery](audio-sender.md#interrupteddelivery) |
 | request line | `Request` per `SoundGroup`: `Absent` or `Cue(CueId)`, the value the sender last presented | `StagedRequests` |
 | staged request | `Request` per `SoundGroup`, taken from the request line at the group's last effect turn | `StagedRequests` |
 | handled request | `Request` per `SoundGroup`, the staged request the group last handled | `StagedRequests`, `PublishedReplies` |
@@ -109,7 +108,10 @@ encountered in a captured row.
 
 **Rule.**
 
-The caller supplies a typed queue allowance: one, three, six, nine or fifteen cues. The saved queue holds at most fifteen cues; an offer with a smaller allowance than its current length never removes already accepted cues. Existing requests retain their order.
+[EffectRows](audio-sender.md#effectrows) selects the queue and an allowance of one,
+three, six, nine or fifteen cues. [EffectJoins](audio-sender.md#effectjoins) decides
+admission. The saved queue holds at most fifteen cues. A lower allowance preserves
+the cues already waiting and their order.
 
 - Sound enabled, outside demo playback and explosion suppression, with queue length below the offered allowance → append the cue to the queue [Q-accept, F-offer, Q-shaft-accept].
 
@@ -458,8 +460,14 @@ internal work that cannot be observed is not prescribed.
   - `MusicalProgress` (module, `consume`, `progress`, `start_note`, `take`)
   - `SongControls` (module, `apply`)
   - `WholeArrangement` (module, `complete_phrase`, `restart`, `turn`)
+- [src/effect_bank.rs](../../crates/clean/sound/src/effect_bank.rs)
+  - `FrameCadence` (`SoundGroup::IN_TURN_ORDER`)
+  - `OfferAcceptance` (`EffectBank::resolve`, `CueAllowance`, `EffectOffer`)
+  - `StagedRequests` (`CueId`, `SoundGroup`)
 - [src/sender.rs](../../crates/clean/sound/src/sender.rs)
-  - `OfferAcceptance` (module, `Offer`, `offer`)
+  - `OfferAcceptance` (`CueQueue`, `OfferPermission`, `QueueOverfull`, `offer`)
+  - `RequestDelivery` (`SenderProgress`, `SenderState`)
+  - `StagedRequests` (`Request`)
   - `RequestDelivery` (`CLEAR_DELAY_TURNS`, module, `deliver`, `serve`)
   - `RequestRelease` (module, `serve`)
 - [tests/support/frames.rs](../../crates/clean/sound/tests/support/frames.rs)
@@ -478,16 +486,12 @@ internal work that cannot be observed is not prescribed.
     `EffectSpan::timbre`, `EffectTurns`, `EffectVoiceId`, `GroupState::history`, `LivePart`,
     `PartState`, `Playback::owned_voices`, `ReleaseHistory`, `ReleaseMemory`)
   - `FinitePhrases` (`TrackContent`, `TrackPosition`)
-  - `FrameCadence` (`SoundGroup::IN_TURN_ORDER`)
   - `LoudnessProgress` (`Loudness`, `LoudnessRamp`)
   - `MusicalProgress` (`MusicEvent`, `MusicTurns`, `TrackState`)
-  - `OfferAcceptance` (`CueAllowance`, `CueId::group`, `CueQueue`, `OfferPermission`,
-    `QUEUE_CAPACITY`, `QueueOverfull`)
   - `PublishedReplies` (`GroupState::reply`, `ResidentMusicReply`, `State::music_reply`)
-  - `RequestDelivery` (`SenderProgress`, `SenderState`, `State::request_lines`)
-  - `RequestRelease` (`SenderProgress`)
+  - `RequestDelivery` (`State::request_lines`)
   - `SongControls` (`Articulation`, `MusicEvent`, `PitchOffset`, `SongMix`, `TimbreId`, `VoiceId`)
-  - `StagedRequests` (`CueId`, `GroupState`, `Playback`, `Request`, `SoundGroup`)
+  - `StagedRequests` (`GroupState`, `Playback`)
   - `WholeArrangement` (`Content`, `SongState`)
 - [clean/sound/src/pitch.rs](../../crates/clean/sound/src/pitch.rs)
   - `ConnectedPitchMotion` (`EffectPitch::carry`, module)

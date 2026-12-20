@@ -24,6 +24,10 @@ name = "actor-slots"
 crate = "actors"
 
 [[model]]
+name = "audio-sender"
+crate = "sound"
+
+[[model]]
 name = "audio-transport"
 crate = "sound"
 
@@ -65,6 +69,10 @@ crate = "tilemap"
 
 [[model]]
 name = "samus-appearance"
+crate = "player"
+
+[[model]]
+name = "samus-passage-spin"
 crate = "player"
 
 [[model]]
@@ -152,6 +160,10 @@ crate = "scenes"
 
 [[model]]
 name = "screens-discovery"
+crate = "scenes"
+
+[[model]]
+name = "screens-discovery-sound"
 crate = "scenes"
 
 [[model]]
@@ -317,7 +329,7 @@ name = "How Samus looks"
 area = "samus"
 wave = 1
 rounds = 3
-model = "samus-appearance"
+model = ["samus-appearance", "samus-passage-spin"]
 status = "in-progress"
 
 [[domain]]
@@ -512,7 +524,7 @@ name = "Title, intro, file select, options"
 area = "screens"
 wave = 3
 rounds = 8
-model = ["screens-boot", "screens-timeline", "screens-title", "screens-file-select", "screens-options", "screens-intro", "screens-flashback", "screens-playback", "screens-discovery"]
+model = ["screens-boot", "screens-timeline", "screens-title", "screens-file-select", "screens-options", "screens-intro", "screens-flashback", "screens-playback", "screens-discovery", "screens-discovery-sound"]
 status = "in-progress"
 
 [[domain]]
@@ -572,7 +584,7 @@ status = "in-progress"
 
 [[domain]]
 id = "U1"
-model = ["audio-transport", "audio-music-request"]
+model = ["audio-transport", "audio-music-request", "audio-sender"]
 status = "in-progress"
 name = "Audio, the CPU side"
 area = "audio"

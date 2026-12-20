@@ -79,7 +79,8 @@ the caller receives the candidates and the local inputs. A later
 installation or publication fault keeps its current owner and behavior.
 
 Camera and early mini-map consume the player's receipt at their current
-opportunities. The owner delivers deferred outputs at their current
-opportunities, including effects delivered after movement. Turning the
-shaft picture writer off still leaves the admitted logical actor draw
-opportunity in place.
+opportunities. Deferred output reaches its owner at the opportunity that
+reads it. [RoomSoundWork](shot-audio-order.md#roomsoundwork) places early actor
+offers before the player's motion results and preserves the sound of a late
+actor picture at that picture. Turning the shaft picture writer off still
+leaves the admitted logical actor draw opportunity in place.
