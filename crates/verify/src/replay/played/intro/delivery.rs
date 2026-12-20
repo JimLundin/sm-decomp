@@ -114,15 +114,15 @@ pub(crate) fn baby(
 }
 
 use super::{
-    FrameEnd, Part, Scenes, View, brightness, brightness_of, event_observation, finished,
-    frame_input, intro, observations, published_palette, shown,
+    Part, Scenes, View, brightness, brightness_of, event_observation, finished, intro,
+    observations, published_palette, shown,
 };
 use crate::replay::compare::Observation;
 use crate::replay::index::{Case, Start};
 use crate::replay::played::{open_rows, read_lock};
 use crate::replay::readers::ExpectedCut;
 use crate::replay::{Sources, compared, runner};
-use game::production::played::intro::{Delivery, DeliveryCut, EncounterReplies, FightInput};
+use game::production::played::intro::{EncounterReplies, ScriptCut, ScriptTurn};
 use game::production::{
     Production, ProductionFault, Rules, SceneContent, SceneFrame, SceneOutputs, Unsupported,
 };
@@ -136,7 +136,10 @@ use scenes::intro::{
 const EGG_SCRIPT: super::WramWord = wram("DISCOVERY_EGG_INSTRUCTION", 0x1b39);
 const EGG_HOLD: super::WramWord = wram("DISCOVERY_EGG_HOLD", 0x1b79);
 
-fn reply(began: &FrameRecord, current: &FrameRecord) -> Result<EncounterReplies, Outcome> {
+pub(super) fn reply(
+    began: &FrameRecord,
+    current: &FrameRecord,
+) -> Result<EncounterReplies, Outcome> {
     let mut replies = EncounterReplies::QUIET;
     if word(&began.wram, EGG_SCRIPT)? == 0xcb91
         && word(&began.wram, EGG_HOLD)? == 1
@@ -282,8 +285,10 @@ pub(crate) fn run(
         .page_seed(&previous, IntroStage::PageTwoWaits)
         .map_err(|outcome| crate::replay::played::at(start, outcome))?;
     let production = Production::admit_scene(
-        ModeState::Intro(IntroState::Delivery(Box::new(Delivery::Opening(state)))),
-        SceneContent::Intro(Box::new(content)),
+        ModeState::Intro(IntroState::Script(Box::new(super::playback(
+            state, &previous,
+        )?))),
+        SceneContent::Intro(Box::new(content), super::music_request::bank()?),
         Rules {
             intro: super::RULES,
             ..Rules::default()
@@ -305,10 +310,12 @@ pub(crate) fn run(
             let previous = turn.previous;
             let controller = turn.controller;
             let state = delivery(&live, cut)?;
-            let admission = match state {
-                Delivery::Opening(_) => Admission::Opening,
-                Delivery::Pending(_) => Admission::Restoring,
-                Delivery::Ready(_) => Admission::Running,
+            let admission = if state.interrupted() {
+                Admission::Restoring
+            } else if cut == start.saturating_add(1) {
+                Admission::Opening
+            } else {
+                Admission::Running
             };
             let input = super::InputCut {
                 controller,
@@ -318,14 +325,14 @@ pub(crate) fn run(
             };
             let mut null = observations(&View {
                 part: Part::Delivery,
-                state: &state.state().intro,
-                colours: &state.state().colours,
+                state: &state.scene.intro,
+                colours: &state.scene.colours,
             });
             null.extend(publications(&[], None));
             let output = advance_and_restore(&mut live, admission, input, cut)
                 .map_err(|outcome| crate::replay::played::at(cut, outcome))?;
             let produced = Projection {
-                state: delivery(&live, cut)?.state(),
+                state: &delivery(&live, cut)?.scene,
                 report: output.as_deref(),
                 admission,
             };
@@ -356,9 +363,8 @@ enum Admission {
     Restoring,
 }
 
-fn delivery(production: &Production, cut: u64) -> Result<&Delivery, Outcome> {
-    let Some(ModeState::Intro(IntroState::Delivery(state))) = production.world().mode.as_ref()
-    else {
+fn delivery(production: &Production, cut: u64) -> Result<&intro::Playback, Outcome> {
+    let Some(ModeState::Intro(IntroState::Script(state))) = production.world().mode.as_ref() else {
         return Err(data_failure(Some(cut), "delivery scene state"));
     };
     Ok(state)
@@ -373,28 +379,23 @@ fn advance_and_restore(
     let failure = || Outcome::CheckpointFailure { cut };
     let saved = live.save().map_err(|_| failure())?;
     let mut restored = live.restore_from(&saved).map_err(|_| failure())?;
-    let prepared;
-    let music;
-    let work = match admission {
+    let turn = match admission {
         Admission::Opening if !finished(input.current) => {
-            music = super::super::music_reply(&input.began.wram)?;
-            DeliveryCut::Interrupt {
-                pressed: (input.controller.pressed != 0).into(),
-                music: &music,
-            }
+            ScriptTurn::Interrupted((input.controller.pressed != 0).into())
         }
         Admission::Restoring if finished(input.current) => {
-            DeliveryCut::Resume(reply(input.began, input.current)?)
+            ScriptTurn::Resume(reply(input.began, input.current)?)
         }
-        Admission::Running => {
-            prepared = ready_frame(input)?;
-            DeliveryCut::Turn(&prepared)
-        }
+        Admission::Running => super::frame_input(Part::Delivery, input)?,
         Admission::Opening | Admission::Restoring => {
             return Err(data_failure(Some(cut), "discovery room work timing"));
         }
     };
-    let input = SceneFrame::IntroDelivery(work);
+    let current = input.current;
+    let input = SceneFrame::Intro(ScriptCut {
+        turn,
+        load: flow::modes::MusicLoadTiming::NoReturn,
+    });
     let output = live.advance(input.into()).map_err(|fault| {
         if let ProductionFault::Unsupported(Unsupported::Intro(fault)) = fault {
             frame_fault(fault)
@@ -405,23 +406,12 @@ fn advance_and_restore(
     if restored.advance(input.into()).as_ref() != Ok(&output) || restored != *live {
         return Err(failure());
     }
+    let music = delivery(live, cut)?.opening.music();
+    super::music_request::compare(current, cut, music, &music.reply())?;
     let Some(SceneOutputs::Intro(report)) = output.scene else {
         return Err(data_failure(Some(cut), "delivery scene receipt"));
     };
     Ok(report)
-}
-
-fn ready_frame(input: super::InputCut<'_>) -> Result<FrameEnd, Outcome> {
-    let frame = frame_input(Part::Delivery, input)?;
-    if let FrameEnd::Finished { pressed, music, .. } = frame {
-        Ok(FrameEnd::Finished {
-            pressed,
-            music,
-            fight: FightInput::ScopedScene(reply(input.began, input.current)?),
-        })
-    } else {
-        Ok(frame)
-    }
 }
 
 fn frame_fault(fault: intro::Fault) -> Outcome {

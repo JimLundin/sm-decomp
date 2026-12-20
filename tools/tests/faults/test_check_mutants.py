@@ -793,6 +793,7 @@ def test_only_production_adapters_are_allowed() -> None:
     for name in (
         "crates/game/src/production.rs",
         "crates/game/src/production/movement.rs",
+        "crates/game/src/frame/intro_script.rs",
         PLAYED_RUNNER,
         "crates/verify/src/replay/played/platform.rs",
     ):
@@ -802,6 +803,7 @@ def test_only_production_adapters_are_allowed() -> None:
         "crates/game/src/tick.rs",
         "crates/verify/src/replay/hud.rs",
         "crates/game/src/production_other/audio.rs",
+        "crates/game/src/frame_other/intro_script.rs",
         "crates/game/src/production/../production.rs",
     ):
         assert isinstance(source_path(refused), Err)

@@ -40,10 +40,11 @@ pub(crate) const BORROWED: &[&str] = &[
     "the boot's driver upload ended in the frame (CPU and audio timing until T1), from the interval's APU port writes: looked for at every cut, and an end outside the sound's load is bad data",
     "lag from the title on: how many frames of work finished in the interval, from the cut kind and the indexed extra requested NMI inside an interval; the total interrupt count must cover the work",
     "the random number as the game settles (shared-random's seeding of the boot), read from the record as the title begins",
-    "audio from the intro on: whether a track waits and the sound count read by Samus at the start of her playable turn",
+    "audio from the intro on: the sound count read by Samus at the start of her playable turn",
+    "opening timing: the indexed opportunities for music set loads to return and menu work to end early",
     "Intro work, room advance and picture publication opportunities from the indexed cut declarations",
     "the initial platform battery; its startup scan finishes when the boot hands over to the title",
-    "flight and Ceres: NMI work boundaries, audio queue replies, room setup readiness and passage fetch timing",
+    "flight and Ceres: NMI work boundaries, room setup readiness and passage fetch timing",
     "Intro exit: retained camera screens for the first room",
     "sound queue occupancy at Intro exit, held for Ceres room turns",
     super::start::ARRIVAL_PALETTES,
@@ -52,7 +53,7 @@ pub(crate) const BORROWED: &[&str] = &[
     "lag: completed shaft background work during the interrupted contents fetch",
     "room passages: the random number at frame start",
     "shaft departure: vblank end, staged save and publication timing",
-    "station and flight: T1 work completion and post-service music queue reply",
+    "Ceres arrival and rooms: audio queue replies; station and departure flight: T1 work completion and post-service music queue reply",
     "Landing Site: accepted and selected bytes during direct DMA",
 ];
 
@@ -133,8 +134,12 @@ pub(crate) fn play(
             continue;
         };
         let (flight, playback) = run.into_flight(rom, &journey, observed)?;
-        if let Err(outcome) =
-            super::health::compare(&current.wram, &flight.owners()?.arrival.health, cut)
+        let owners = flight.owners()?;
+        let music = owners.opening.music();
+        if let Err(outcome) = super::health::compare(&current.wram, &owners.arrival.health, cut)
+            .and_then(|()| {
+                crate::replay::music_request::compare(&current, cut, music, &music.reply())
+            })
         {
             return Ok(report(held.saturating_sub(1), Stop::At(outcome)));
         }
@@ -189,7 +194,7 @@ struct IntroFrame<'a> {
 struct Run {
     production: Production,
     extra_finished: Vec<u64>,
-    intro_permissions: super::witnesses::IntroPermissions,
+    timing: super::witnesses::FrontEnd,
     row: String,
     admitted: Arc<CheckpointContent>,
     scenes: Scenes,
@@ -312,7 +317,7 @@ impl Run {
         Ok(Self {
             production: super::restored_production(&self.production, cut)?,
             extra_finished: self.extra_finished.clone(),
-            intro_permissions: self.intro_permissions.clone(),
+            timing: self.timing.clone(),
             row: self.row.clone(),
             admitted: self.admitted.clone(),
             scenes: self.scenes.clone(),
@@ -341,6 +346,7 @@ impl Run {
         let admitted = Arc::new(CheckpointContent {
             format,
             scenes: Content {
+                music: crate::replay::music_request::bank()?,
                 intro: scenes.content.clone(),
                 actors: Some(front_end::ActorsContent {
                     room: crate::replay::intro_rooms::room_content(path, &rom)?.0,
@@ -372,7 +378,7 @@ impl Run {
         Ok(Self {
             production,
             extra_finished: rows.extra_finished(row)?,
-            intro_permissions: rows.witnesses()?.front_end()?.intro_permissions().clone(),
+            timing: rows.witnesses()?.front_end()?.clone(),
             row: row.to_owned(),
             admitted,
             scenes,
@@ -422,6 +428,8 @@ impl Run {
             .map_err(|outcome| super::at(cut, outcome))?,
         };
         let frame = FrameInput {
+            load: self.timing.load(&self.row, cut),
+            work_end: self.timing.work_end(&self.row, cut),
             work: match work {
                 0 => scenes::menu::FrameEnd::NoneFinished,
                 1 => scenes::menu::FrameEnd::OneFinished(pressed),
@@ -433,8 +441,8 @@ impl Run {
                 DriverUpload::Continuing
             },
         };
-        let declarations = self.intro_permissions.declarations(cut);
-        let timing = if self.intro_permissions.covers(&self.row, cut)
+        let declarations = self.timing.intro_permissions().declarations(cut);
+        let timing = if self.timing.intro_permissions().covers(&self.row, cut)
             && (!finished || !declarations.is_empty())
         {
             Some(
@@ -458,6 +466,7 @@ impl Run {
             observed,
             checkpoint,
         )?;
+        self.compare_music(&report, observed)?;
         self.compare_intro_publication(&report, observed)?;
         let work = ModelWork::FrontEnd {
             turns_finished: work,
@@ -477,14 +486,14 @@ impl Run {
             (_, front_end::State::Screens(after)) => {
                 self.admit_queues(observed)?;
                 self.sounds
-                    .extend(report.sounds.into_iter().filter_map(screens::sound_code));
+                    .extend(report.sounds.iter().filter_map(screens::sound_code));
                 self.compare_screens(&after, observed)
             }
             (front_end::State::Screens(_), front_end::State::PowerOn(_)) => {
                 Err(data_failure(Some(cut), "played front end back at power-on"))
             }
         }?;
-        Ok((report.mode, report.ceres_flight, work))
+        Ok((report.music.active, report.ceres_flight, work))
     }
 
     fn advance(
@@ -594,12 +603,36 @@ impl Run {
         differs(&expected, &actual, cut)
     }
 
+    fn compare_music(
+        &self,
+        report: &front_end::FrameReport,
+        observed: ObservedCut<'_>,
+    ) -> Result<(), Outcome> {
+        use crate::replay::music_request;
+        let front_end::State::Screens(screens) = self.state()? else {
+            return Ok(());
+        };
+        let cut = observed.cut;
+        music_request::compare(
+            observed.record,
+            cut,
+            screens.opening.music(),
+            &report.music.reply,
+        )?;
+        music_request::compare_opening(&observed.previous.wram, observed.record, cut, &report.music)
+            .map_err(|error| super::at(cut, error))
+    }
+
     fn compare_intro_publication(
         &self,
         report: &front_end::FrameReport,
         observed: ObservedCut<'_>,
     ) -> Result<(), Outcome> {
-        if !self.intro_permissions.covers(&self.row, observed.cut) {
+        if !self
+            .timing
+            .intro_permissions()
+            .covers(&self.row, observed.cut)
+        {
             return Ok(());
         }
         let Some(expected) = intro_picture_boundary(observed.cut) else {
@@ -678,7 +711,10 @@ impl Run {
         counts: FrameClock,
         pairs: &mut screens::Pairs,
     ) -> Result<(), Outcome> {
-        if self.intro_permissions.covers(&self.row, observed.cut)
+        if self
+            .timing
+            .intro_permissions()
+            .covers(&self.row, observed.cut)
             && intro_draw_boundary(observed.cut)
         {
             pairs.expected.push(Observation::quantity(

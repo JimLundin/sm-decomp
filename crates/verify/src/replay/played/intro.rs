@@ -4,11 +4,12 @@ pub(crate) mod indexed;
 use super::platform::{Controller, finished, polled};
 use super::{Report, Stop, rows::Rows, word};
 use crate::replay::compare::Observation;
+use crate::replay::music_request;
 use crate::replay::readers::ExpectedCut;
 use crate::replay::{data_failure, result::Outcome};
 use crate::source::{self, WramByte, WramWord};
 use core::num::Wrapping;
-use game::production::played::intro::{self, FightInput, FrameEnd};
+use game::production::played::intro::{self, FightInput, ScriptCut, ScriptTurn};
 use game::production::{
     Production, Rules as ProductionRules, SceneContent, SceneFrame, SceneOutputs,
 };
@@ -50,25 +51,24 @@ pub const MASKED: &[&str] = &[
 
 const SEED_HELD: &[&str] = &[
     "from inside the last pages, the intro's State as the seed's work RAM holds it: the stage, the dissolve's count, the colours' levels and steps and the colours shown, the picture's height, the baby, the page, the eyes, the caret, the glows, the click turn and the brightness; as the intro begins, only that it begins",
-    "the language, from the options' setting",
+    "the music request queue at the seed and the language from the options",
     "the pad as the game last latched it, which the movie's presses follow",
 ];
 
 const LAST_PAGES_HELD: &[&str] = &[
     "the last pages' stage, scripts, colours, brightness, and options language",
-    "the pad latch, both frame counts and the random sequence",
+    "the pad latch, music request queue, both frame counts and the random sequence",
     "Samus's health, the player's saved item bindings, shot charge, sound occupancy and room quake",
     super::start::ARRIVAL_SCREENS,
 ];
 
 const BORROWED: &[&str] = &[
     "lag: whether each cut's frame of work finished",
-    "audio: whether a track waits in the queue of tracks as the frame of work begins",
+    "lag: when a music set upload can return",
 ];
 
 const FLASHBACK_BORROWED: &[&str] = &[
     "lag: whether each cut's frame of work finished",
-    "audio: whether a track waits in the queue of tracks as the frame of work begins",
     "Zebes encounter: the independently located expiry of its explosion hold",
 ];
 
@@ -189,8 +189,6 @@ const CLICK_QUEUE: WramByte = WramByte {
     offset: 0x0648,
 };
 const QUEUE_ENTRIES: u8 = 0x0f;
-const MUSIC_QUEUE_NEXT: WramWord = wram("MUSIC_QUEUE_NEXT", 0x0639);
-const MUSIC_ENTRIES: u16 = 7;
 const BINDINGS: WramWord = wram("BUTTON_BINDINGS", 0x09b2);
 const SAVED_BINDINGS: WramWord = wram("SAVED_BUTTON_BINDINGS", 0x0d82);
 const BINDING_COUNT: u16 = 7;
@@ -372,7 +370,8 @@ pub(crate) fn play(
         Ok(controller) => controller,
         Err(outcome) => return Ok(report(0, Stop::At(super::at(start, outcome)))),
     };
-    let run = match Run::admit(state, content, reading, start) {
+    let script = playback(state, &seed)?;
+    let run = match Run::admit(script, content, reading, start) {
         Ok(run) => run,
         Err(outcome) => return Ok(report(0, Stop::At(outcome))),
     };
@@ -405,6 +404,8 @@ fn through(
         mut controller,
     }: Playback,
 ) -> Result<(u64, Stop), Outcome> {
+    let witnesses = rows.witnesses()?;
+    let timing = witnesses.front_end()?;
     let part = run.reading.part;
     let mut held = 0;
     let mut last_pages = if part == Part::LastPages {
@@ -430,7 +431,8 @@ fn through(
             previous: &previous,
             current: &current,
         };
-        if let Err(outcome) = run.step(input, cut) {
+        let (row, local) = rows.place(cut)?;
+        if let Err(outcome) = run.step(input, cut, timing.load(&row, local)) {
             return Ok((held, Stop::At(super::at(cut, outcome))));
         }
         controller = controller.read(&current);
@@ -455,7 +457,7 @@ fn through(
         if cut < end
             && let Some((frame, arrival, input)) = last_pages
             && let Some(journey) =
-                game::production::played::flight::Journey::after_intro(run.intro(cut)?)
+                game::production::played::flight::Journey::after_intro(&run.intro(cut)?.scene)
         {
             let checkpoint = Departure {
                 intro: run.intro(cut)?.clone(),
@@ -498,7 +500,7 @@ fn advance_last_pages(
 #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Departure {
-    pub(crate) intro: intro::State,
+    pub(crate) intro: intro::Playback,
     pub(crate) frame: game::production::played::frame::State,
     pub(crate) controller: Controller,
     pub(crate) arrival: game::production::flight_admission::ArrivalCarry,
@@ -512,19 +514,27 @@ impl Departure {
         cut: u64,
     ) -> Result<super::flight::Continuation, Outcome> {
         let restored = super::flight::restored(&self, cut, "intro departure checkpoint")?;
-        let journey = game::production::played::flight::Journey::after_intro(&restored.intro)
+        let journey = game::production::played::flight::Journey::after_intro(&restored.intro.scene)
             .filter(|after| *after == journey)
             .ok_or(Outcome::CheckpointFailure { cut })?;
         Ok(super::flight::Continuation {
             owners: game::production::flight_admission::Continuation {
                 journey,
                 arrival: restored.arrival,
+                opening: restored.intro.opening,
             },
             frame: restored.frame,
             controller: restored.controller,
             input: restored.input,
         })
     }
+}
+
+fn playback(scene: intro::State, seed: &FrameRecord) -> Result<intro::Playback, Outcome> {
+    Ok(intro::Playback::new(
+        scene,
+        music_request::seed(seed, flow::modes::Mode::Intro)?,
+    ))
 }
 
 struct Run {
@@ -535,13 +545,13 @@ struct Run {
 
 impl Run {
     fn admit(
-        state: intro::State,
+        state: intro::Playback,
         content: IntroContent,
         reading: Reading,
         cut: u64,
     ) -> Result<Self, Outcome> {
         let model = ModeState::Intro(GameIntro::Script(Box::new(state)));
-        let scene = SceneContent::Intro(Box::new(content));
+        let scene = SceneContent::Intro(Box::new(content), music_request::bank()?);
         let rules = ProductionRules {
             intro: RULES,
             ..ProductionRules::default()
@@ -557,17 +567,22 @@ impl Run {
         })
     }
 
-    fn intro(&self, cut: u64) -> Result<&intro::State, Outcome> {
+    fn intro(&self, cut: u64) -> Result<&intro::Playback, Outcome> {
         let Some(ModeState::Intro(GameIntro::Script(state))) = &self.selected.world().mode else {
             return Err(Outcome::CheckpointFailure { cut });
         };
         Ok(state)
     }
 
-    fn step(&mut self, input: InputCut<'_>, cut: u64) -> Result<(), Outcome> {
+    fn step(
+        &mut self,
+        input: InputCut<'_>,
+        cut: u64,
+        load: flow::modes::MusicLoadTiming,
+    ) -> Result<(), Outcome> {
         let part = self.reading.part;
-        let frame = frame_input(part, input)?;
-        let selected = SceneFrame::Intro(&frame).into();
+        let turn = frame_input(part, input)?;
+        let selected = SceneFrame::Intro(ScriptCut { turn, load }).into();
         let fail = || Outcome::CheckpointFailure { cut };
         let checkpoint = self.selected.save().map_err(|_| fail())?;
         let mut restored = self
@@ -588,11 +603,14 @@ impl Run {
         let Some(SceneOutputs::Intro(report)) = report.scene else {
             return Err(fail());
         };
-        let Some(SceneContent::Intro(content)) = &self.selected.content().scene else {
+        let Some(SceneContent::Intro(content, _)) = &self.selected.content().scene else {
             return Err(fail());
         };
         let expected = self.reading.expected(input.began, input.current, content)?;
-        let (mut actual, outputs) = actual(part, self.intro(cut)?, report.as_deref());
+        let playback = self.intro(cut)?;
+        let music = playback.opening.music();
+        music_request::compare(input.current, cut, music, &music.reply())?;
+        let (mut actual, outputs) = actual(part, &playback.scene, report.as_deref())?;
         actual.extend(outputs);
         crate::replay::compared(cut, &expected.fields, &actual)
     }
@@ -614,29 +632,26 @@ fn frame_input(
         previous,
         current,
     }: InputCut<'_>,
-) -> Result<FrameEnd, Outcome> {
+) -> Result<ScriptTurn, Outcome> {
     if polled(previous) && word(&previous.wram, source::JOYPAD1_LASTKEYS)? != controller.held {
         return Err(data_failure(None, "played pad alignment"));
     }
-    if !finished(current) {
-        return Ok(FrameEnd::Lagged);
-    }
-    Ok(FrameEnd::Finished {
-        pressed: controller.pressed != 0,
-        fight: if part == Part::Flashback {
-            FightInput::Scoped(fight_reply(began, current)?)
-        } else {
-            FightInput::Integrated
-        },
-        music: super::music_reply(&began.wram)?,
-    })
+    let fight = match (part, finished(current)) {
+        (Part::Flashback, true) => FightInput::Scoped(fight_reply(began, current)?),
+        (Part::Delivery, true) => FightInput::ScopedScene(delivery::reply(began, current)?),
+        _ => FightInput::Integrated,
+    };
+    Ok(ScriptTurn::Frame(
+        super::screens::frame_end(current, controller),
+        fight,
+    ))
 }
 
 fn actual(
     part: Part,
     state: &intro::State,
     report: Option<&Frame>,
-) -> (Vec<Observation>, Vec<Observation>) {
+) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
     let Some(report) = report else {
         let semantics = brightness(state.intro.brightness);
         let outputs = if part == Part::Flashback {
@@ -644,7 +659,7 @@ fn actual(
         } else {
             Vec::new()
         };
-        return (semantics, outputs);
+        return Ok((semantics, outputs));
     };
     let semantics = observations(&View {
         part,
@@ -654,7 +669,12 @@ fn actual(
     let outputs = Reported {
         caret: CaretVisibility::from(report.caret.is_some()),
         clicks: count(report, IntroEvent::Click),
-        music: report.music.iter().filter_map(music_code).collect(),
+        music: report
+            .music
+            .iter()
+            .map(crate::replay::music_request::words)
+            .map(|offer| offer.map(|pair| pair[0]))
+            .collect::<Result<_, _>>()?,
         equipment: ReturnedEquipment::from(
             count(report, IntroEvent::EquipmentSet(RETURNED_EQUIPMENT)) > 0,
         ),
@@ -676,7 +696,7 @@ fn actual(
             ]);
         }
     }
-    (semantics, outputs)
+    Ok((semantics, outputs))
 }
 
 fn event_observation(events: &[IntroEvent]) -> Observation {
@@ -1166,17 +1186,12 @@ fn clicks(began: &FrameRecord, current: &FrameRecord) -> Result<u8, Outcome> {
 }
 
 fn music_requests(began: &FrameRecord, current: &FrameRecord) -> Result<Vec<u16>, Outcome> {
-    const QUEUE: WramWord = wram("MUSIC_QUEUE", 0x0619);
-    let first = word(&began.wram, MUSIC_QUEUE_NEXT)? / 2;
-    let last = word(&current.wram, MUSIC_QUEUE_NEXT)? / 2;
-    let length = last.wrapping_sub(first) & MUSIC_ENTRIES;
-    (0..length)
-        .map(|at| table(&current.wram, QUEUE, first.wrapping_add(at) & MUSIC_ENTRIES))
-        .collect()
-}
-
-fn music_code(request: &sound::MusicRequest) -> Option<u16> {
-    crate::replay::music_request::entry(&request.change)
+    Ok(
+        crate::replay::music_request::queued_since(&began.wram, &current.wram)?
+            .into_iter()
+            .map(|[entry, _]| entry)
+            .collect(),
+    )
 }
 
 fn returned(began: &FrameRecord, current: &FrameRecord) -> Result<bool, Outcome> {

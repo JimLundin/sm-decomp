@@ -111,6 +111,8 @@ fn flashback_hide_finishes_room_turn_and_suppresses_live_shot() {
     let pressed = super::screens::pressed(run.controller);
     let input = super::front_end::Cut {
         end: super::FrameInput {
+            load: flow::modes::MusicLoadTiming::MayReturn,
+            work_end: flow::modes::OpeningWorkTiming::AtFrameEnd,
             work: scenes::menu::FrameEnd::OneFinished(pressed),
             upload: super::DriverUpload::Continuing,
         },
@@ -211,7 +213,7 @@ fn power_on_resumes_after_opening_and_battle_setup() {
     let mut began = previous.clone();
     let mut uninterrupted =
         super::Run::begin(&sources.rom, &previous, &rows, "any-power-on").unwrap();
-    let mut resumed = Vec::<super::Run>::new();
+    let mut restored = 0;
     let checkpoints = [569, 2219, 2320, 2325, 2350, 3517, 4323];
     for cut in 1..=LAST_HELD_CUT {
         let frame = rows.record(cut).unwrap();
@@ -219,9 +221,13 @@ fn power_on_resumes_after_opening_and_battle_setup() {
             assert!(super::super::finished(&frame));
             assert_ne!(super::word(&frame.wram, DEMO_NEW_KEYS).unwrap() & SHOOT, 0);
         }
+        let prior = cut.saturating_sub(1);
+        let checkpoint = Some(prior)
+            .filter(|prior| checkpoints.contains(prior) || [2474, 2614, 2615].contains(prior));
         let (_, journey, _) = uninterrupted
-            .step(&began, ObservedCut::new(&previous, &frame, cut), None)
+            .step(&began, ObservedCut::new(&previous, &frame, cut), checkpoint)
             .unwrap();
+        restored += usize::from(checkpoint.is_some());
         if cut == LAST_HELD_CUT {
             check_flight_entry(
                 uninterrupted.fork(cut).unwrap(),
@@ -230,30 +236,18 @@ fn power_on_resumes_after_opening_and_battle_setup() {
                 ObservedCut::new(&previous, &frame, cut),
             );
         }
-        for fork in &mut resumed {
-            fork.step(&began, ObservedCut::new(&previous, &frame, cut), None)
-                .unwrap();
-            assert_eq!(
-                fork.production, uninterrupted.production,
-                "front end at {cut}"
-            );
-        }
         if cut == 2219 || cut == 2220 {
             compare_live_fight_entry(&mut uninterrupted.state().unwrap().clone(), &frame, cut);
         }
         if checkpoints.contains(&cut) {
             assert!(!super::super::finished(&frame));
-            resumed.push(uninterrupted.fork(cut).unwrap());
-        }
-        if [2474, 2614, 2615].contains(&cut) {
-            resumed.push(uninterrupted.fork(cut).unwrap());
         }
         if super::super::finished(&frame) {
             began = frame.clone();
         }
         previous = frame;
     }
-    assert_eq!(resumed.len(), checkpoints.len() + 3);
+    assert_eq!(restored, checkpoints.len() + 3);
 }
 
 fn check_flight_entry(
@@ -277,6 +271,9 @@ fn check_flight_entry(
     let (flight, _) = run.into_flight(rom, handoff, observed).unwrap();
     check_transfers(&opening, handoff, &flight.production);
     assert_eq!(flight.owners().unwrap().arrival.health, expected);
+    let carried = flight.owners().unwrap().opening.music();
+    crate::replay::music_request::compare(observed.record, observed.cut, carried, &carried.reply())
+        .unwrap();
     assert_eq!(
         flight.input.bindings,
         crate::replay::hud::Bindings::new(game::exact::pad::bit(L), game::exact::pad::bit(R),)
@@ -315,7 +312,12 @@ fn check_transfers(opening: &Production, handoff: &flow::modes::HandOn<()>, flig
     let mut format = assets.format().clone();
     format.0.completed = format.0.incomplete;
     assert_ne!(&format, assets.format());
-    let changed = CheckpointContent::new(assets.scene().clone(), format, assets.rules());
+    let changed = CheckpointContent::new(
+        assets.scene().clone(),
+        format,
+        assets.rules(),
+        data::assets::music::bank().unwrap().into(),
+    );
     assert_eq!(
         trial.enter_flight(handoff, screens, Arc::new(changed)),
         Err(AdmissionFault::WrongScope)
@@ -629,6 +631,8 @@ fn discovery_frame(
     let pressed = super::screens::pressed(controller);
     super::front_end::Cut {
         end: super::FrameInput {
+            load: flow::modes::MusicLoadTiming::MayReturn,
+            work_end: flow::modes::OpeningWorkTiming::AtFrameEnd,
             work: match ending {
                 CutEnd::Finished => scenes::menu::FrameEnd::OneFinished(pressed),
                 CutEnd::Unfinished => scenes::menu::FrameEnd::NoneFinished,
@@ -677,6 +681,8 @@ fn check_held_discovery_return(
         let answers = super::Borrowed::read(began, previous, Some(vec![permissions])).unwrap();
         let frame = super::front_end::Cut {
             end: super::FrameInput {
+                load: flow::modes::MusicLoadTiming::MayReturn,
+                work_end: flow::modes::OpeningWorkTiming::AtFrameEnd,
                 work: scenes::menu::FrameEnd::NoneFinished,
                 upload: super::DriverUpload::Continuing,
             },
@@ -933,6 +939,8 @@ fn intro_required_cut_rejects_missing_and_conflicting_offers() {
         let answers = super::Borrowed::read(&began, &previous, Some(declarations)).unwrap();
         let cut = super::front_end::Cut {
             end: super::FrameInput {
+                load: flow::modes::MusicLoadTiming::MayReturn,
+                work_end: flow::modes::OpeningWorkTiming::AtFrameEnd,
                 work: scenes::menu::FrameEnd::NoneFinished,
                 upload: scenes::boot::DriverUpload::Continuing,
             },

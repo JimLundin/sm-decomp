@@ -148,13 +148,10 @@ fn ordered_requests(source: &[SceneEvent]) -> Result<Observation, Outcome> {
         match event {
             SceneEvent::InstallArt(_) => events.push(1),
             SceneEvent::ReplaceSpacePalette(_) => events.push(2),
-            SceneEvent::RequestMusic(request) => events.extend([
-                3,
-                super::super::music_request::entry(&request.change)
-                    .and_then(super::projections::station_song)
-                    .ok_or_else(|| data_failure(None, "station music request"))?,
-                request.delay.passes().get(),
-            ]),
+            SceneEvent::Music(request) => {
+                events.push(3);
+                events.extend(super::super::music_request::words(request)?);
+            }
             SceneEvent::StartStationFlash { center, .. } => events.extend([
                 4,
                 u16::try_from(center.x.0 >> 16)

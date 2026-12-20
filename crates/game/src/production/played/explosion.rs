@@ -18,7 +18,7 @@ use crate::state::video::{NmiBatch, Oam};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Cut {
-    Unfinished { music: MusicReply },
+    Unfinished,
     Finished { music: MusicReply, frames: u8 },
 }
 
@@ -108,7 +108,7 @@ impl State {
             return Err(Fault::ZebesFlight);
         }
         let (advance, frames) = match cut {
-            Cut::Unfinished { .. } => (FrameAdvance::Unfinished, 0),
+            Cut::Unfinished => (FrameAdvance::Unfinished, 0),
             Cut::Finished { music, frames } => (
                 FrameAdvance::Finished {
                     completed: CompletedFrames::new(u16::from(*frames)).ok_or(Fault::State)?,
@@ -200,7 +200,7 @@ impl State {
                     .push(Pages::Ship(MapRegion::Lower, content.empty_map.clone()));
             }
             SceneEvent::StartStationFlash { style, .. } if style == &content.scene.flash_style => {}
-            SceneEvent::RequestMusic(_) | SceneEvent::BeginZebesFlight => {}
+            SceneEvent::Music(_) | SceneEvent::BeginZebesFlight => {}
             SceneEvent::InstallArt(_)
             | SceneEvent::ReplaceSpacePalette(_)
             | SceneEvent::InstallMapDrawing { .. }

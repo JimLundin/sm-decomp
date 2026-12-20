@@ -3,7 +3,6 @@ use super::super::{flashback, intro_missiles as missiles, intro_rooms as rooms};
 use super::intro_cannon::{Cannon, RecordedFire, VIEW};
 use super::intro_discovery;
 use super::{ActorsContent, Answers, AppearanceObservations};
-use crate::production::played::intro::EncounterReplies;
 
 pub(super) struct TurnOwners<'a> {
     pub(super) entry: &'a mut IntroEntryState,
@@ -61,7 +60,7 @@ use enum_map::EnumMap;
 use player::intro_entry::state::{EquipmentChange, IntroFile, Presence, Supplies};
 use player::intro_entry::{IntroEntryState, IntroInput};
 use render::RowColours;
-use scenes::intro::{FightReply, FrameAwaitingReply};
+use scenes::intro::FightReply;
 use types::item_controls::ItemControls;
 use types::options::Settings;
 use types::save_files::{Control, ControlBindings};
@@ -210,12 +209,6 @@ fn apply_impact(
         .map(drop)
         .ok_or(Fault::IntroRoomTurn)
 }
-
-pub(super) type SceneTurn = (
-    EncounterReplies,
-    Option<flashback::FlashRow>,
-    Vec<super::Sound>,
-);
 
 impl Actors {
     #[must_use]
@@ -372,22 +365,6 @@ impl Actors {
             frame,
             (&motion, content),
         )
-    }
-
-    pub(super) fn turn(
-        &mut self,
-        frame: &FrameAwaitingReply<'_>,
-        (movie, beat): (Set<ControllerButton>, ActorBeat),
-        content: &ActorsContent,
-    ) -> Result<FightTurn, Fault> {
-        let dissolve = scenes::intro::return_dissolve(frame.requests());
-        let turn = FightWork {
-            participation: frame.samus_turn(),
-            dissolve: frame.state().dissolve,
-            returning: dissolve,
-            parity: scenes::intro::encounter_parity(beat.parity),
-        };
-        self.fight_turn(turn, (movie, beat), content)
     }
 
     pub(in crate::production) fn fight_turn(

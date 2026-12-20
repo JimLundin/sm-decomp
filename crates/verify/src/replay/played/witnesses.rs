@@ -56,17 +56,24 @@ pub(crate) struct FrontEnd {
     opening_hud: RowWindow,
     intro_permissions: IntroPermissions,
     extra_finished: std::collections::BTreeMap<String, Vec<u64>>,
+    music_load_returns: std::collections::BTreeMap<String, Vec<u64>>,
+    early_work_end: std::collections::BTreeMap<String, Vec<u64>>,
 }
 
 impl FrontEnd {
     fn valid(&self) -> bool {
         self.opening_hud.valid()
             && self.intro_permissions.valid()
-            && self.extra_finished.iter().all(|(row, cuts)| {
-                !row.is_empty()
-                    && matches!(cuts.first(), Some(&cut) if cut > 0)
-                    && cuts.is_sorted_by(|first, second| first < second)
-            })
+            && self
+                .extra_finished
+                .iter()
+                .chain(&self.music_load_returns)
+                .chain(&self.early_work_end)
+                .all(|(row, cuts)| {
+                    !row.is_empty()
+                        && matches!(cuts.first(), Some(&cut) if cut > 0)
+                        && cuts.is_sorted_by(|first, second| first < second)
+                })
     }
 
     pub(super) const fn intro_permissions(&self) -> &IntroPermissions {
@@ -78,6 +85,23 @@ impl FrontEnd {
             return &[];
         };
         cuts
+    }
+
+    pub(super) fn load(&self, row: &str, cut: u64) -> flow::modes::MusicLoadTiming {
+        if matches!(self.music_load_returns.get(row), Some(cuts) if cuts.binary_search(&cut).is_ok())
+        {
+            flow::modes::MusicLoadTiming::MayReturn
+        } else {
+            flow::modes::MusicLoadTiming::NoReturn
+        }
+    }
+
+    pub(super) fn work_end(&self, row: &str, cut: u64) -> flow::modes::OpeningWorkTiming {
+        if matches!(self.early_work_end.get(row), Some(cuts) if cuts.binary_search(&cut).is_ok()) {
+            flow::modes::OpeningWorkTiming::MayEnd
+        } else {
+            flow::modes::OpeningWorkTiming::AtFrameEnd
+        }
     }
 
     pub(crate) fn hud_publication(&self, (row, cut): (&str, u64)) -> Option<bool> {
@@ -260,6 +284,7 @@ impl IntroPermission {
             Self::Publish => (Withheld, Withheld, Offered),
         };
         CutPermissions {
+            scene_work_end: Withheld,
             new_work,
             room_advance,
             publication,

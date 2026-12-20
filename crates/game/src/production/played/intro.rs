@@ -1,34 +1,21 @@
-#[path = "../../frame/intro_delivery.rs"]
-mod delivery;
-pub use delivery::{Delivery, DeliveryCut};
+#[path = "../../frame/intro_script.rs"]
+mod playback;
+pub use playback::{Playback, ScriptCut, ScriptTurn};
 
 use data::assets::intro::{self as asset, Scene};
 use enum_map::enum_map;
 use render::{Colour, Palette};
-use scenes::flashback::FlashRow;
-use scenes::intro::state::RoomTurnCheckpoint;
 use scenes::intro::state::{
     BabyScript, ClickTurn, FadingColours, FightVisibility, Glows, IntroStage, IntroState, Pan,
     StageWait,
 };
 use scenes::intro::{
     DiscoveryRequest, Dissolve, DissolveSets, FightReply, FlashbackRequest, FrameAwaitingReply,
-    IndexedColour, IntroContent, IntroReport, Language, RoomTurnAwaited, Rules, ScriptContext,
-    UnsupportedLanguage, begin_frame, plays,
+    IndexedColour, IntroContent, IntroReport, Language, Rules, ScriptContext, UnsupportedLanguage,
+    begin_frame, plays,
 };
 use serde::{Deserialize, Serialize};
-use sound::MusicReply;
 use types::Pair;
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum FrameEnd {
-    Finished {
-        pressed: bool,
-        music: MusicReply,
-        fight: FightInput,
-    },
-    Lagged,
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FightInput {
@@ -40,17 +27,16 @@ pub enum FightInput {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
     FlightBegins,
+    Opening(flow::modes::OpeningCutRefusal),
     ZebesFightRoom,
     DiscoveryRoom,
     IntroRoom(super::intro_rooms::Fault),
     ActorUnstarted,
     IntroControls,
     HurtNeighbours,
-    IntroTiming,
     IntroWeapon(crate::weapons_projectiles_bridge::Fault),
     IntroShotContact,
     IntroRoomTurn,
-    UnobservedMusic,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -94,148 +80,7 @@ pub fn admit(
     Ok(State { intro, colours })
 }
 
-pub fn played(
-    state: &mut State,
-    frame: FrameEnd,
-    content: &IntroContent,
-    rules: Rules,
-) -> Result<Option<IntroReport>, Fault> {
-    let FrameEnd::Finished {
-        pressed,
-        music,
-        fight,
-    } = frame
-    else {
-        return Ok(None);
-    };
-    let before = state.intro.stage;
-    Script { content, rules }
-        .play(state, (pressed.into(), &music), |room| {
-            let replies = match fight {
-                FightInput::Integrated => without_room(before, room)?,
-                FightInput::Scoped(fight) => EncounterReplies {
-                    fight,
-                    ..EncounterReplies::QUIET
-                },
-                FightInput::ScopedScene(replies) => replies,
-            };
-            Ok((replies, None))
-        })
-        .map(Some)
-}
-
 pub use scenes::intro::{AdvancePress, EncounterReplies};
-
-#[derive(Clone, Copy)]
-pub struct Script<'a> {
-    pub content: &'a IntroContent,
-    pub rules: Rules,
-}
-
-impl Script<'_> {
-    pub fn play(
-        self,
-        state: &mut State,
-        (pressed, music): (AdvancePress, &MusicReply),
-        room_play: impl FnOnce(
-            &FrameAwaitingReply<'_>,
-        ) -> Result<(EncounterReplies, Option<FlashRow>), Fault>,
-    ) -> Result<IntroReport, Fault> {
-        if state.intro.stage == IntroStage::Done {
-            return Err(Fault::FlightBegins);
-        }
-        let mut next = state.intro.clone();
-        let room = begin_frame(
-            &mut next,
-            pressed,
-            music,
-            ScriptContext {
-                content: self.content,
-                rules: self.rules,
-            },
-        );
-        let (replies, flash) = room_play(&room)?;
-        let report = room.finish(replies);
-        state.intro = next;
-        report.publish_colours(&mut state.colours, flash);
-        Ok(report)
-    }
-}
-
-#[derive(Debug, PartialEq, Eq)]
-pub struct PendingRoom {
-    state: State,
-    turn: RoomTurnAwaited,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct PendingRoomCheckpoint {
-    state: State,
-    turn: RoomTurnCheckpoint,
-}
-
-impl PendingRoom {
-    #[must_use]
-    pub const fn state(&self) -> &State {
-        &self.state
-    }
-
-    #[must_use]
-    pub fn checkpoint(&self) -> PendingRoomCheckpoint {
-        PendingRoomCheckpoint {
-            state: self.state.clone(),
-            turn: self.turn.checkpoint(),
-        }
-    }
-
-    #[must_use]
-    pub fn restore(saved: PendingRoomCheckpoint) -> Self {
-        let PendingRoomCheckpoint { state, turn } = saved;
-        Self {
-            state,
-            turn: RoomTurnAwaited::restore(turn),
-        }
-    }
-
-    #[must_use]
-    pub fn resume(
-        self,
-        content: &IntroContent,
-        rules: Rules,
-        replies: EncounterReplies,
-    ) -> (State, IntroReport) {
-        let Self { mut state, turn } = self;
-        let report = turn.resume(&mut state.intro, ScriptContext { content, rules }, replies);
-        report.publish_colours(&mut state.colours, None);
-        (state, report)
-    }
-}
-
-impl Script<'_> {
-    pub fn interrupt(
-        self,
-        mut state: State,
-        pressed: AdvancePress,
-        music: &MusicReply,
-    ) -> Result<(PendingRoom, IntroReport), Fault> {
-        if state.intro.stage == IntroStage::Done {
-            return Err(Fault::FlightBegins);
-        }
-        let (report, turn) = begin_frame(
-            &mut state.intro,
-            pressed,
-            music,
-            ScriptContext {
-                content: self.content,
-                rules: self.rules,
-            },
-        )
-        .interrupt();
-        report.publish_colours(&mut state.colours, None);
-        Ok((PendingRoom { state, turn }, report))
-    }
-}
 
 fn without_room(
     stage: IntroStage,

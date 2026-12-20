@@ -1,7 +1,11 @@
 use super::{data_failure, result::Outcome};
-use crate::source::WramWord;
-use data::assets::music::{BEFORE_THE_FIRST_PLACE, SETS, active_track_at, rows, set_at, track_at};
-use sound::{MusicChange, MusicHeard, MusicReply, MusicRequest};
+use data::assets::music::{set_at, set_number, track_at, track_number};
+use sound::{
+    ActiveMusicChange, MusicChange, MusicEffectHold, MusicHeard, MusicPasses, MusicPassesLeft,
+    MusicQueueSize, MusicReply, MusicRequest, MusicRequestCheckpoint, MusicRequestState,
+    MusicSelection, WaitingMusicChange,
+};
+use std::sync::Arc;
 
 pub(crate) const READY_IN_SILENCE: MusicReply = MusicReply {
     waiting: sound::MusicWaiting::Ready,
@@ -12,101 +16,280 @@ pub(crate) const READY_IN_SILENCE: MusicReply = MusicReply {
 const SET_ENTRY: u16 = 0xff00;
 const CURRENT_SET: usize = 0x07f3;
 const CURRENT_TRACK: usize = 0x07f5;
-const ROOM_SET: usize = 0x07cb;
-const QUEUE_BYTES: u16 = 16;
-const QUEUE_NEXT: WramWord = WramWord {
-    name: "MUSIC_QUEUE_NEXT",
-    offset: 0x0639,
-};
-const QUEUE_TRACKS: WramWord = WramWord {
-    name: "MUSIC_TRACKS",
-    offset: 0x0619,
-};
-const QUEUE_DELAYS: WramWord = WramWord {
-    name: "MUSIC_DELAYS",
-    offset: 0x0629,
-};
+const START: usize = 0x063b;
+const NEXT: usize = 0x0639;
+const ACTIVE: usize = 0x063d;
+const REMAINING: usize = 0x063f;
+const HOLD: usize = 0x0686;
+const COMMANDS: usize = 0x0619;
+const DELAYS: usize = 0x0629;
+const CAPACITY: usize = 8;
 
 pub(crate) fn entry(change: &MusicChange) -> Option<u16> {
     match change {
         MusicChange::Silence => Some(0),
-        MusicChange::Set(set) => SETS
-            .iter()
-            .find(|(named, _)| named == set)
-            .map(|&(_, number)| SET_ENTRY | u16::from(number)),
-        MusicChange::Track(track) => rows()
-            .into_iter()
-            .find(|row| &row.track == track)
-            .map(|row| BEFORE_THE_FIRST_PLACE.saturating_add(row.place.get())),
+        MusicChange::Set(set) => Some(SET_ENTRY | set_number(set)?),
+        MusicChange::Track(track) => data::assets::music::named_track_number(track),
+        MusicChange::SelectedTrack(selection) => track_number(selection),
     }
 }
 
-pub(crate) fn words(request: &MusicRequest) -> Option<[u16; 2]> {
-    Some([entry(&request.change)?, request.delay.passes().get()])
+pub(crate) fn words(request: &MusicRequest) -> Result<[u16; 2], Outcome> {
+    let command = entry(&request.change).ok_or_else(|| data_failure(None, "music offer"))?;
+    Ok([command, request.delay.get()])
+}
+
+fn selection(command: u16) -> Result<MusicSelection, Outcome> {
+    match command {
+        0xff01..=0xffff => set_at(command & 0xff).map(MusicSelection::Set),
+        0x80 => Some(MusicSelection::Silence),
+        track => track_at(track).map(|heard| match heard {
+            MusicHeard::Silence => MusicSelection::Silence,
+            MusicHeard::Track(track) => MusicSelection::Track(track),
+        }),
+    }
+    .ok_or_else(|| data_failure(None, "music queue command"))
+}
+
+fn cursor(wram: &[u8], at: usize) -> Result<usize, Outcome> {
+    let bytes = usize::from(word(wram, at)?);
+    if !bytes.is_multiple_of(2) || bytes / 2 >= CAPACITY {
+        return Err(data_failure(None, "music queue cursor"));
+    }
+    Ok(bytes / 2)
+}
+
+fn queued(wram: &[u8], slot: usize) -> Result<[u16; 2], Outcome> {
+    let at = (slot % CAPACITY).wrapping_mul(2);
+    Ok([
+        word(wram, COMMANDS.wrapping_add(at))?,
+        word(wram, DELAYS.wrapping_add(at))?,
+    ])
 }
 
 pub(crate) fn queued_since(previous: &[u8], current: &[u8]) -> Result<Vec<[u16; 2]>, Outcome> {
-    let cursor = |wram| {
-        let next = QUEUE_NEXT
-            .read(wram)
-            .map_err(|_| data_failure(None, QUEUE_NEXT.name))?;
-        if next < QUEUE_BYTES && next.is_multiple_of(2) {
-            Ok(next)
-        } else {
-            Err(data_failure(None, QUEUE_NEXT.name))
-        }
-    };
-    let first = cursor(previous)?;
-    let last = cursor(current)?;
-    let mask = QUEUE_BYTES - 1;
-    let bytes = last.wrapping_sub(first) & mask;
-    (0..bytes)
-        .step_by(2)
-        .map(|distance| {
-            let offset = first.wrapping_add(distance) & mask;
-            let read = |table: WramWord| {
-                WramWord {
-                    name: table.name,
-                    offset: table.offset.wrapping_add(offset),
-                }
-                .read(current)
-                .map_err(|_| data_failure(None, table.name))
-            };
-            Ok([read(QUEUE_TRACKS)?, read(QUEUE_DELAYS)?])
-        })
+    let first = cursor(previous, NEXT)?;
+    let last = cursor(current, NEXT)?;
+    (0..last.wrapping_sub(first) % CAPACITY)
+        .map(|distance| queued(current, first.wrapping_add(distance)))
         .collect()
 }
 
-pub(crate) fn queued_room_changes(
+pub(crate) fn room_words(request: &MusicRequest) -> Result<[u16; 2], Outcome> {
+    if request.change == MusicChange::Silence
+        && request.admission == sound::MusicAdmission::KeepAtSeven
+    {
+        return Ok([0x80, request.delay.get()]);
+    }
+    words(request)
+}
+
+pub(crate) fn compare_opening(
+    previous: &[u8],
+    record: &oracle_record::FrameRecord,
+    cut: u64,
+    report: &flow::modes::OpeningCutReport,
+) -> Result<(), Outcome> {
+    use flow::modes::OpeningEvent;
+    let current = &record.wram;
+    let written = queued_since(previous, current)?;
+    let mut offers = written.iter();
+    let mut samples = 0_usize;
+    for event in &report.events {
+        if let OpeningEvent::Offer {
+            request,
+            result: sound::MusicOfferResult::Joined,
+        } = event
+            && offers.next() != Some(&words(request)?)
+        {
+            return Err(difference(cut, "music.offer"));
+        }
+        if let OpeningEvent::Sample(flow::modes::Mode::Intro, sample) = event {
+            samples = samples.saturating_add(1);
+            compare_sample(previous, current, written.len(), (cut, sample))?;
+        }
+    }
+    if offers.next().is_some() {
+        return Err(difference(cut, "music.offer"));
+    }
+    if samples > 1 || matches!(cut, 569 | 673) && samples != 1 || cut == 622 && samples != 0 {
+        return Err(difference(cut, "music.sample"));
+    }
+    Ok(())
+}
+
+fn compare_sample(
     previous: &[u8],
     current: &[u8],
-) -> Result<Vec<MusicChange>, Outcome> {
-    let set = current
-        .get(ROOM_SET)
-        .ok_or_else(|| data_failure(None, "room music set"))?;
-    let set = set_at(u16::from(*set));
-    queued_since(previous, current)?
-        .into_iter()
-        .map(|[command, _]| match command {
-            0xff01..=0xffff => set_at(command & 0xff)
-                .map(MusicChange::Set)
-                .ok_or_else(|| data_failure(None, "queued music set")),
-            track => Ok(match track_at(set.as_ref(), track) {
-                MusicHeard::Silence => MusicChange::Silence,
-                MusicHeard::Track(track) => MusicChange::Track(track),
-            }),
-        })
-        .collect()
+    appended: usize,
+    (cut, sample): (u64, &MusicReply),
+) -> Result<(), Outcome> {
+    let mut expected = reply(current)?;
+    let start = cursor(previous, NEXT)?;
+    let mut waiting = false;
+    for offset in appended..CAPACITY {
+        waiting |= queued(current, start.wrapping_add(offset))?[1] != 0;
+    }
+    expected.waiting = waiting.into();
+    if sample != &expected {
+        return Err(difference(cut, "music.sample"));
+    }
+    Ok(())
+}
+
+fn difference(cut: u64, field: &str) -> Outcome {
+    Outcome::Difference {
+        cut,
+        field: field.into(),
+    }
 }
 
 pub(crate) fn reply(wram: &[u8]) -> Result<MusicReply, Outcome> {
-    let set = set_at(word(wram, CURRENT_SET)?);
-    let track = active_track_at(set.as_ref(), word(wram, CURRENT_TRACK)?);
+    let set = match word(wram, CURRENT_SET)? {
+        0 => None,
+        id => Some(set_at(id).ok_or_else(|| data_failure(None, "music set"))?),
+    };
+    let track =
+        track_at(word(wram, CURRENT_TRACK)?).ok_or_else(|| data_failure(None, "music track"))?;
+    let delays = wram
+        .get(DELAYS..NEXT)
+        .ok_or_else(|| data_failure(None, "music delays"))?;
     Ok(MusicReply {
-        waiting: sound::MusicWaiting::Ready,
+        waiting: delays.iter().any(|&byte| byte != 0).into(),
         set,
         track,
     })
+}
+
+pub(crate) fn compare(
+    record: &oracle_record::FrameRecord,
+    cut: u64,
+    actual: &MusicRequestState,
+    reply: &MusicReply,
+) -> Result<(), Outcome> {
+    let expected = recorded(record).map_err(|error| super::result::at(cut, error))?;
+    let heard = expected.reply();
+    let expected = expected.checkpoint();
+    let state = actual.checkpoint();
+    let field = if heard.waiting != reply.waiting {
+        "music.waiting"
+    } else if heard.set != reply.set {
+        "music.set"
+    } else if heard.track != reply.track {
+        "music.track"
+    } else if expected.active != state.active {
+        "music.active"
+    } else if expected.waiting != state.waiting || expected.left_behind != state.left_behind {
+        "music.queue"
+    } else if expected.hold != state.hold {
+        "music.effect-hold"
+    } else if state != expected {
+        "music.state"
+    } else {
+        return Ok(());
+    };
+    Err(difference(cut, field))
+}
+
+pub(crate) fn bank() -> Result<Arc<sound::MusicBank>, Outcome> {
+    data::assets::music::bank()
+        .map(Arc::new)
+        .ok_or_else(|| data_failure(None, "music bank"))
+}
+
+pub(crate) fn seed(
+    record: &oracle_record::FrameRecord,
+    mode: flow::modes::Mode,
+) -> Result<flow::modes::OpeningMusicState, Outcome> {
+    use flow::modes::{OpeningMusicCheckpoint, OpeningMusicPass, OpeningMusicState};
+    let pass = if super::played::platform::finished(record) {
+        OpeningMusicPass::AwaitingPass
+    } else {
+        OpeningMusicPass::Open
+    };
+    let checkpoint = OpeningMusicCheckpoint {
+        pass,
+        pending_end: None,
+        dispatched_file: None,
+        music: recorded(record)?,
+    };
+    OpeningMusicState::admit(checkpoint, mode, bank()?.as_ref())
+        .map_err(|_| data_failure(None, "music at seed"))
+}
+
+pub(crate) fn recorded(record: &oracle_record::FrameRecord) -> Result<MusicRequestState, Outcome> {
+    use oracle_record::{Cut, NmiKind};
+    let loading = match record.cut {
+        Cut::NmiReturn(nmi) if nmi.kind == NmiKind::Requested => false,
+        Cut::NmiReturn(oracle_record::Nmi { interrupted_pc, .. })
+        | Cut::NmiStillRunning { interrupted_pc } => {
+            (0x0080_8024..0x0080_8110).contains(&interrupted_pc)
+        }
+        Cut::VblankWithoutNmi => record.cpu.k == 0x80 && (0x8024..0x8110).contains(&record.cpu.pc),
+    };
+    let upload = if loading {
+        SetUpload::InProgress
+    } else {
+        SetUpload::Idle
+    };
+    read_state(&record.wram, upload)
+}
+
+enum SetUpload {
+    Idle,
+    InProgress,
+}
+
+fn read_state(wram: &[u8], upload: SetUpload) -> Result<MusicRequestState, Outcome> {
+    let bad = || data_failure(None, "music queue state");
+    let first = cursor(wram, START)?;
+    let next = cursor(wram, NEXT)?;
+    let heard = reply(wram)?;
+    let active = match (upload, word(wram, REMAINING)?) {
+        (SetUpload::Idle, 0) => None,
+        (SetUpload::Idle, remaining) => Some(ActiveMusicChange::Counting {
+            change: selection(word(wram, ACTIVE)?)?,
+            remaining: MusicPassesLeft::new(remaining).ok_or_else(bad)?,
+        }),
+        (SetUpload::InProgress, 0)
+            if selection(word(wram, ACTIVE)?)?
+                == MusicSelection::Set(heard.set.clone().ok_or_else(bad)?) =>
+        {
+            Some(ActiveMusicChange::LoadingSet)
+        }
+        (SetUpload::InProgress, _) => return Err(bad()),
+    };
+    let playable = if next == first && active.is_some() {
+        CAPACITY
+    } else {
+        next.wrapping_sub(first) % CAPACITY
+    };
+    let mut waiting = std::collections::VecDeque::new();
+    let mut behind = 0_u8;
+    for index in 0..CAPACITY {
+        let [command, passes] = queued(wram, first.wrapping_add(index))?;
+        if passes == 0 && index >= playable {
+            continue;
+        }
+        let delay = MusicPasses::new(passes).ok_or_else(bad)?;
+        let change = selection(command)?;
+        if index >= playable {
+            behind = behind.wrapping_add(1);
+        } else if index != 0 || active.is_none() {
+            waiting.push_back(WaitingMusicChange { change, delay });
+        }
+    }
+    let hold = u8::try_from(word(wram, HOLD)?).map_err(|_| bad())?;
+    MusicRequestCheckpoint {
+        active,
+        waiting,
+        left_behind: MusicQueueSize::new(behind).ok_or_else(bad)?,
+        set: heard.set,
+        track: heard.track,
+        hold: MusicEffectHold::new(hold).ok_or_else(bad)?,
+    }
+    .try_into()
+    .map_err(|_| bad())
 }
 
 fn word(wram: &[u8], at: usize) -> Result<u16, Outcome> {
@@ -118,7 +301,8 @@ fn word(wram: &[u8], at: usize) -> Result<u16, Outcome> {
 
 #[cfg(test)]
 mod tests {
-    use sound::{MusicChange, MusicHeard, MusicSet, MusicTrack};
+    use super::*;
+    use sound::{MusicSet, MusicTrack, MusicTrackSelection};
 
     #[test]
     fn the_bank_reads_back_the_numbers_it_writes() {
@@ -127,7 +311,7 @@ mod tests {
         let reply = super::reply(&wram).unwrap();
         assert!(!reply.waiting.is_waiting());
         assert_eq!(reply.set, Some(MusicSet::CERES));
-        assert_eq!(reply.track, MusicHeard::Track(MusicTrack::ESCAPE));
+        assert_eq!(reply.track, track_at(7).unwrap());
         assert_eq!(
             super::entry(&MusicChange::Track(MusicTrack::ESCAPE)),
             Some(0x0007)
@@ -146,14 +330,13 @@ mod tests {
         let reply = super::reply(&wram).unwrap();
         assert_eq!(
             reply.track,
-            MusicHeard::Track(MusicTrack::new(std::borrow::Cow::Borrowed("elevator")))
+            MusicHeard::Track(MusicTrackSelection::Shared(MusicTrack::new(
+                std::borrow::Cow::Borrowed("elevator")
+            )))
         );
         wram.splice(0x07f5..0x07f7, [0x08, 0]);
         let reply = super::reply(&wram).unwrap();
-        assert_eq!(
-            reply.track,
-            MusicHeard::Track(MusicTrack::new(std::borrow::Cow::Borrowed("time_up")))
-        );
+        assert_eq!(reply.track, track_at(8).unwrap());
     }
 
     #[test]
@@ -166,46 +349,99 @@ mod tests {
         current[0x0619..0x061b].copy_from_slice(&0xff2d_u16.to_le_bytes());
         current[0x061b..0x061d].copy_from_slice(&0x0007_u16.to_le_bytes());
         current[0x061d..0x061f].copy_from_slice(&0x0080_u16.to_le_bytes());
-        current[0x07cb] = 0x2d;
-        current[0x07f3] = 0x2e;
         assert_eq!(
-            super::queued_room_changes(&previous, &current).unwrap(),
-            [
-                MusicChange::Silence,
-                MusicChange::Set(MusicSet::CERES),
-                MusicChange::Track(MusicTrack::ESCAPE),
-                MusicChange::Silence,
-            ],
+            queued_since(&previous, &current).unwrap(),
+            [[0, 0], [0xff2d, 0], [7, 0], [0x80, 0]]
         );
         assert_eq!(
-            super::queued_room_changes(&current, &current).unwrap(),
-            Vec::<MusicChange>::new(),
+            queued_since(&current, &current).unwrap(),
+            Vec::<[u16; 2]>::new()
+        );
+        let mut request = MusicRequest::stop();
+        assert_eq!(room_words(&request).unwrap(), [0, 8]);
+        request.admission = sound::MusicAdmission::KeepAtSeven;
+        assert_eq!(room_words(&request).unwrap(), [0x80, 8]);
+    }
+
+    #[test]
+    fn invented_names_and_room_silence_are_invalid_active_choices() {
+        let mut wram = vec![0; 0x800];
+        wram[CURRENT_TRACK] = 0x80;
+        assert!(reply(&wram).is_err());
+        wram[CURRENT_TRACK] = 9;
+        wram[CURRENT_SET] = 0x2e;
+        assert!(reply(&wram).is_err());
+        wram[CURRENT_SET] = 0x2d;
+        assert_eq!(reply(&wram).unwrap().track, track_at(9).unwrap());
+        assert!(
+            words(&MusicRequest::usual(MusicChange::Track(MusicTrack::new(
+                "invented".into()
+            ))))
+            .is_err()
         );
     }
 
     #[test]
-    fn the_active_track_keeps_an_unknown_number() {
-        let mut wram = Vec::from_iter(std::iter::repeat_n(0_u8, 0x0800));
-        wram[super::CURRENT_TRACK] = 0x80;
-        let reply = super::reply(&wram).unwrap();
-        assert_eq!(
-            reply.track,
-            MusicHeard::Track(MusicTrack::new(std::borrow::Cow::Borrowed("track 0x0080")))
-        );
+    fn a_saved_countdown_keeps_the_active_command_and_waiting_order() {
+        let mut wram = vec![0; 0x800];
+        wram[START] = 14;
+        wram[NEXT] = 2;
+        wram[ACTIVE] = 7;
+        wram[REMAINING] = 3;
+        wram[COMMANDS + 14] = 7;
+        wram[DELAYS + 14] = 8;
+        wram[DELAYS] = 14;
+        wram[COMMANDS] = 5;
+        wram[HOLD] = 4;
+        let mut state = read_state(&wram, SetUpload::Idle).unwrap();
+        assert!(state.reply().waiting.is_waiting());
+        assert_eq!(state.checkpoint().hold.get(), 4);
+        assert_eq!(state.checkpoint().waiting.len(), 1);
+        for _ in 0..3 {
+            state.service();
+        }
+        assert_eq!(state.reply().track, track_at(7).unwrap());
+        for _ in 0..14 {
+            state.service();
+        }
+        assert_eq!(state.reply().track, track_at(5).unwrap());
+        assert!(!state.reply().waiting.is_waiting());
+        for (offset, value) in [
+            (START, 1),
+            (NEXT, 16),
+            (DELAYS, 7),
+            (DELAYS + 14, 0),
+            (HOLD, 9),
+        ] {
+            let mut bad = wram.clone();
+            bad[offset] = value;
+            assert!(read_state(&bad, SetUpload::Idle).is_err());
+        }
+        assert!(read_state(&wram, SetUpload::InProgress).is_err());
     }
 
     #[test]
-    fn a_number_the_bank_does_not_name_keeps_its_number() {
-        let mut wram = Vec::from_iter(std::iter::repeat_n(0_u8, 0x0800));
-        wram.splice(0x07f3..0x07f7, [0x2e, 0, 0x09, 0]);
-        let reply = super::reply(&wram).unwrap();
+    fn a_pending_set_load_is_distinct_from_a_queued_set() {
+        let mut wram = vec![0; 0x800];
+        wram[NEXT] = 2;
+        wram[CURRENT_SET] = 0x2d;
+        wram[COMMANDS..COMMANDS + 2].copy_from_slice(&0xff2d_u16.to_le_bytes());
+        wram[ACTIVE..ACTIVE + 2].copy_from_slice(&0xff2d_u16.to_le_bytes());
+        wram[DELAYS] = 8;
         assert_eq!(
-            reply.set,
-            Some(MusicSet::new(std::borrow::Cow::Borrowed("set 0x002e")))
+            read_state(&wram, SetUpload::InProgress)
+                .unwrap()
+                .set_loading(),
+            Some(&MusicSet::CERES)
         );
         assert_eq!(
-            reply.track,
-            MusicHeard::Track(MusicTrack::new(std::borrow::Cow::Borrowed("track 0x0009")))
+            read_state(&wram, SetUpload::Idle).unwrap().set_loading(),
+            None
         );
+        wram[NEXT] = 0;
+        let stranded = read_state(&wram, SetUpload::Idle).unwrap();
+        assert_eq!(stranded.checkpoint().left_behind.get(), 1);
+        assert!(stranded.reply().waiting.is_waiting());
+        assert!(read_state(&wram, SetUpload::InProgress).is_err());
     }
 }

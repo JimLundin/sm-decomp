@@ -732,8 +732,8 @@ name = "played-options-up-moves-down"
 rule = "screens-options/OptionsCursor"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/options.rs"
-before = "scenes::options::step(&mut menu, work, begins)"
-after = "scenes::options::step(&mut menu, match work { scenes::menu::FrameEnd::OneFinished(mut pressed) => { pressed[types::ControllerButton::Down] = pressed[types::ControllerButton::Up]; pressed[types::ControllerButton::Up] = false; scenes::menu::FrameEnd::OneFinished(pressed) } other => other }, begins)"
+before = "scenes::options::step(&mut options.menu, work, begins)"
+after = "scenes::options::step(&mut options.menu, match work { scenes::menu::FrameEnd::OneFinished(mut pressed) => { pressed[types::ControllerButton::Down] = pressed[types::ControllerButton::Up]; pressed[types::ControllerButton::Up] = false; scenes::menu::FrameEnd::OneFinished(pressed) } other => other }, begins)"
 case = "any-power-on/0-567"
 
 [[fault]]
@@ -741,8 +741,13 @@ name = "played-options-moonwalk-left-off"
 rule = "screens-options/SpecialSettings"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/options.rs"
-before = "screen: Screen::Options(Options { menu, ..options }),"
-after = "screen: Screen::Options(Options { menu: { let mut kept = menu; kept.settings = options.menu.settings; kept }, ..options }),"
+before = "scenes::options::step(&mut options.menu, work, begins)"
+after = '''{
+            let settings = options.menu.settings;
+            let result = scenes::options::step(&mut options.menu, work, begins);
+            options.menu.settings = settings;
+            result
+        }'''
 case = "any-power-on/0-567"
 
 [[fault]]
@@ -802,14 +807,12 @@ case = "chain-any-0006-E0B5/0-538"
 name = "played-flight-lag-stepped"
 responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
-before = "let FrameEnd::Finished(music) = frame else {"
-after = '''static NONE_WAITS: sound::MusicReply = sound::MusicReply {
-        waiting: sound::MusicWaiting::Ready,
-        set: None,
-        track: sound::MusicHeard::Silence,
-    };
-    let music = if let FrameEnd::Finished(music) = frame { music } else { &NONE_WAITS };
-    if false {'''
+before = "frames: cut.end,"
+after = '''frames: match cut.end {
+                scenes::menu::FrameEnd::NoneFinished =>
+                    scenes::menu::FrameEnd::OneFinished(types::Set::default()),
+                other => other,
+            },'''
 case = "any-fly-to-ceres/0-802"
 
 [[fault]]
@@ -817,8 +820,8 @@ name = "played-flight-music-reversed"
 rule = "screens-flight/FlightIsMadeReady"
 responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
-before = "Some(scene.step(state, music))"
-after = "let mut report = scene.step(state, music); report.music.reverse(); Some(report)"
+before = "let finished = scene.step(&mut state, music);"
+after = "let mut finished = scene.step(&mut state, music); finished.music.reverse();"
 case = "any-fly-to-ceres/0-802"
 
 [[fault]]
@@ -826,8 +829,8 @@ name = "played-flight-label-intent-withheld"
 rule = "screens-flight/LabelIsTyped"
 responsibility = "played"
 file = "crates/verify/src/replay/played/flight.rs"
-before = "let observations = (report.typed, played_music(&report.music));"
-after = "let observations = (None, played_music(&report.music));"
+before = "let observations = (report.typed, played_music(&report.music)?);"
+after = "let observations = (None, played_music(&report.music)?);"
 case = "any-fly-to-ceres/0-802"
 
 [[fault]]
@@ -835,14 +838,14 @@ name = "played-flight-vortex-first-show-held"
 rule = "screens-flight/VortexAlternates"
 responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
-before = "let report = played(flight, end, scene);"
+before = "let finished = scene.step(&mut state, music);"
 after = '''let mut delayed = scene.clone();
-                if let Some(types::program::Step::Show { hold, .. }) = delayed.scene.vortex.0.first_mut() {
-                    if let Some(longer) = types::program::Frames::new(hold.get().saturating_add(1)) {
-                        *hold = longer;
-                    }
+            if let Some(types::program::Step::Show { hold, .. }) = delayed.scene.vortex.0.first_mut() {
+                if let Some(longer) = types::program::Frames::new(hold.get().saturating_add(1)) {
+                    *hold = longer;
                 }
-                let report = played(flight, end, &delayed);'''
+            }
+            let finished = delayed.step(&mut state, music);'''
 case = "any-fly-to-ceres/0-802"
 
 [[fault]]
@@ -850,8 +853,8 @@ name = "played-flight-arrival-waits-for-finished"
 rule = "screens-flight/FlightEnds"
 responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
-before = "Stage::Flight(_) if self.arrival_on_next_work.is_some() => {"
-after = "Stage::Flight(_) if self.arrival_on_next_work.is_some() && matches!(end, FrameEnd::Finished(_)) => {"
+before = "let draws = if flow.active == Mode::Arrival {"
+after = "let draws = if flow.active == Mode::Arrival && !cut.end.cut().is_unfinished() {"
 case = "any-fly-to-ceres/0-994"
 
 [[fault]]
@@ -859,8 +862,8 @@ name = "played-intro-press-dropped"
 rule = "screens-intro/PressTurnsThePage"
 responsibility = "played"
 file = "crates/verify/src/replay/played/intro.rs"
-before = "pressed: controller.pressed != 0,"
-after = "pressed: false,"
+before = "super::screens::frame_end(current, controller),"
+after = "super::screens::frame_end(current, Controller { pressed: 0, ..controller }),"
 case = "any-intro-6012/1-1499"
 
 [[fault]]
@@ -1086,20 +1089,20 @@ case = "any-ceres-arrival/0-222"
 name = "intro-drops-zebes-start"
 rule = "screens-intro/BattleBegins"
 responsibility = "intro"
-file = "crates/game/src/production/played/intro.rs"
-before = "    state.intro = next;"
-after = '''    let mut report = report;
-    report.events.retain(|event| *event != scenes::intro::IntroEvent::Flashback(FlashbackRequest::StartZebesFight));
-    state.intro = next;'''
+file = "crates/game/src/frame/intro_script.rs"
+before = "report.publish_colours(&mut state.colours, None);"
+after = '''let mut report = report;
+        report.events.retain(|event| *event != scenes::intro::IntroEvent::Flashback(scenes::intro::FlashbackRequest::StartZebesFight));
+        report.publish_colours(&mut state.colours, None);'''
 case = "intro/flashback-from-page-one"
 
 [[fault]]
 name = "intro-finishes-without-encounter-reply"
 rule = "screens-intro/PageTwoBegins"
 responsibility = "intro"
-file = "crates/game/src/production/played/intro.rs"
-before = "        let report = room.finish(replies);"
-after = "        let report = room.finish(EncounterReplies { fight: FightReply::Fighting, ..replies });"
+file = "crates/game/src/frame/intro_script.rs"
+before = "room.finish(replies)"
+after = "room.finish(EncounterReplies { fight: scenes::intro::FightReply::Fighting, ..replies })"
 case = "intro/flashback-from-page-one"
 
 [[fault]]
@@ -1378,34 +1381,36 @@ case = "intro/discovery-through-examination"
 name = "intro-delivery-starts-one-pixel-left"
 rule = "screens-intro/DeliveryBegins"
 responsibility = "intro"
-file = "crates/game/src/production/played/intro.rs"
-before = "    state.intro = next;"
-after = """    if report.events.contains(&scenes::intro::IntroEvent::PictureSelected(scenes::intro::ScenePicture::Delivery)) {
-        next.pan = scenes::intro::state::Pan::new(31).unwrap();
-    }
-    state.intro = next;"""
+file = "crates/game/src/frame/intro_script.rs"
+before = "report.publish_colours(&mut state.colours, None);"
+after = '''if report.events.contains(&scenes::intro::IntroEvent::PictureSelected(scenes::intro::ScenePicture::Delivery)) {
+            state.intro.pan = scenes::intro::state::Pan::new(31).unwrap();
+        }
+        report.publish_colours(&mut state.colours, None);'''
 case = "intro/discovery-through-examination"
 
 [[fault]]
 name = "intro-discovery-start-missing-at-interrupt"
 rule = "screens-intro/DiscoveryBegins"
 responsibility = "intro"
-file = "crates/game/src/production/played/intro.rs"
-before = "    Ok((PendingRoom { state, turn }, report))"
-after = """    let mut report = report;
-    report.events.retain(|event| *event != scenes::intro::IntroEvent::Discovery(DiscoveryRequest::StartDiscovery));
-    Ok((PendingRoom { state, turn }, report))"""
+file = "crates/game/src/frame/intro_script.rs"
+before = '''*pending = Some(turn.checkpoint());
+                report'''
+after = '''*pending = Some(turn.checkpoint());
+                let mut report = report;
+                report.events.retain(|event| *event != scenes::intro::IntroEvent::Discovery(scenes::intro::DiscoveryRequest::StartDiscovery));
+                report'''
 case = "intro/discovery-through-examination"
 
 [[fault]]
 name = "intro-resume-republishes-discovery-start"
 rule = "screens-intro/DiscoveryBegins"
 responsibility = "intro"
-file = "crates/game/src/production/played/intro.rs"
-before = "        (state, report)"
-after = """        let mut report = report;
-        report.events.push(scenes::intro::IntroEvent::Discovery(DiscoveryRequest::StartDiscovery));
-        (state, report)"""
+file = "crates/game/src/frame/intro_script.rs"
+before = "turn.resume(&mut state.intro, script, replies)"
+after = '''let mut report = turn.resume(&mut state.intro, script, replies);
+                report.events.push(scenes::intro::IntroEvent::Discovery(scenes::intro::DiscoveryRequest::StartDiscovery));
+                report'''
 case = "intro/discovery-through-examination"
 
 [[fault]]
@@ -1721,8 +1726,35 @@ case = "any-power-on/0-2474"
 name = "played-intro-late-work-repeat-room-turn"
 responsibility = "played"
 file = "crates/game/src/frame/intro_timing.rs"
-before = "self.pending = Some(Pending::Timed(Box::new(work)));"
-after = "self.pending = if work.timing.room == Some(scenes::intro::state::IntroRoom::Fight) && matches!(work.timing.work, IntroWork::AwaitingPublication(_)) { Some(Pending::BeforeRoom { pressed: work.pressed, music: work.music }) } else { Some(Pending::Timed(Box::new(work))) };"
+before = '''let events = scenes::intro::take_cut(
+            &mut work.timing,
+            &cut,
+            ScriptContext {
+                content: &context.content.intro,
+                rules: context.rules.intro,
+            },
+            &mut recipient,
+        );'''
+after = '''let mut replay = work.timing.clone();
+        let events = scenes::intro::take_cut(
+            &mut work.timing,
+            &cut,
+            ScriptContext {
+                content: &context.content.intro,
+                rules: context.rules.intro,
+            },
+            &mut recipient,
+        );
+        if work.timing.room == Some(scenes::intro::state::IntroRoom::Fight)
+            && matches!(work.timing.work, IntroWork::AwaitingPublication(_))
+        {
+            let _ = scenes::intro::take_cut(
+                &mut replay,
+                &cut,
+                ScriptContext { content: &context.content.intro, rules: context.rules.intro },
+                &mut recipient,
+            );
+        }'''
 case = "any-power-on/0-2474"
 
 [[fault]]
@@ -1741,7 +1773,7 @@ case = "any-power-on/0-2475"
 name = "played-intro-room-sounds-dropped"
 responsibility = "played"
 file = "crates/game/src/frame/intro_timing.rs"
-before = "IntroCutEvent::RoomTurned(_) => output.2.append(room_sounds),"
+before = "IntroCutEvent::RoomTurned(_) => sounds.append(room_sounds),"
 after = "IntroCutEvent::RoomTurned(_) => room_sounds.clear(),"
 case = "any-power-on/0-2614"
 
@@ -2182,16 +2214,16 @@ name = "station-stalled-cut-finishes"
 rule = "screens-explosion/SceneStartsDark"
 responsibility = "explosion"
 file = "crates/game/src/production/played/explosion.rs"
-before = "Cut::Unfinished { .. } => (FrameAdvance::Unfinished, 0),"
-after = """Cut::Unfinished { music } => (
+before = "Cut::Unfinished => (FrameAdvance::Unfinished, 0),"
+after = '''Cut::Unfinished => (
                 FrameAdvance::Finished {
                     completed: CompletedFrames::ONE,
-                    music,
+                    music: &sound::MusicRequestState::POWER_ON.reply(),
                     rules: rules.scene,
                     sprite_budget: rules.sprites,
                 },
                 1,
-            ),"""
+            ),'''
 case = "explosion/dark-light-and-draws"
 
 # Guards the departure's random draw (screens-departure CinematicRandomDraws): the game advances
@@ -2638,10 +2670,10 @@ case = "any-fly-to-ceres/0-802"
 name = "sprite-budget-flight-table-shrinks"
 responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
-before = "let report = played(flight, end, scene);"
-after = """let mut reduced = scene.clone();
-                reduced.sprite_budget.slots = render::budget::TableSize::new(64).unwrap_or(scene.sprite_budget.slots);
-                let report = played(flight, end, &reduced);"""
+before = "let finished = scene.step(&mut state, music);"
+after = '''let mut reduced = scene.clone();
+            reduced.sprite_budget.slots = render::budget::TableSize::new(64).unwrap_or(scene.sprite_budget.slots);
+            let finished = reduced.step(&mut state, music);'''
 case = "any-fly-to-ceres/0-802"
 
 [[fault]]
@@ -2658,9 +2690,11 @@ name = "game-mode-intro-delays-flight"
 rule = "modes/FlightAfterIntro"
 responsibility = "played"
 file = "crates/game/src/frame/intro_timing.rs"
-before = '''    let end = scene_mode::intro_end(published_stage, report.as_ref().map(|(report, _)| report));'''
-after = '''    let _ = scene_mode::intro_end(published_stage, report.as_ref().map(|(report, _)| report));
-    let end = (published_stage == scenes::intro::state::IntroStage::Done).then_some(flow::modes::ModeEnd::IntroFinished);'''
+before = "let report = IntroOpeningReport::from_events(&events, work.timing.publication());"
+after = '''let mut report = IntroOpeningReport::from_events(&events, work.timing.publication());
+        if published_stage != scenes::intro::state::IntroStage::Done {
+            report.end = None;
+        }'''
 case = "any-power-on/0-15196"
 
 [[fault]]
@@ -2827,3 +2861,26 @@ after = """    let _ = placement;
     Ok(())
 }"""
 case = "chain-any-0011-DF45/1004-2123"
+
+[[fault]]
+name = "played-flight-entry-resets-music"
+rule = "modes/OpeningMusicPass"
+responsibility = "played"
+file = "crates/game/src/frame/flight_admission.rs"
+before = "opening: opening.clone(),"
+after = "opening: { let _ = opening; flow::modes::OpeningMusicState::POWER_ON },"
+case = "any-power-on/0-7512"
+
+[[fault]]
+name = "passage-room-silence-becomes-stop"
+rule = "world-doors/ArrivingMusic"
+responsibility = "doors"
+file = "crates/game/src/production/played.rs"
+before = "let (doors, _, report) = exports.into_parts();"
+after = '''let (doors, _, mut report) = exports.into_parts();
+        for request in &mut report.music {
+            if request.change == sound::MusicChange::Silence {
+                request.admission = sound::MusicAdmission::DropAtSeven;
+            }
+        }'''
+case = "doors/placement-music"

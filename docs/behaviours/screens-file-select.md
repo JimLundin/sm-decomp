@@ -267,7 +267,8 @@ C-after-clear-begins]. So is a frame end whose first finished frame takes a way 
 finished frame is the first of the piece that follows (the options menu, the return to the title,
 copy or clear), and that piece states it [C-two-dark-first, C-two-b-first,
 C-two-exit-first, C-two-copy-first, C-two-clear-first]. The refusal preserves the state from
-the start of the cut and releases no report or effects from either frame. A way out on the second frame is file
+the start of the cut and releases no report or effects from either frame. A way out on the
+second frame is file
 select's [C-two-dark-second].
 
 ## Open gaps

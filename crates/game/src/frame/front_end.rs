@@ -1,106 +1,156 @@
-use super::{Answers, Cartridge, Fault, FrameClock, FrameReport, Screen, Screens, Session, State};
-use super::{file_select, options, title};
-use flow::modes::{Admission, FirstWork, HandOn, Mode, ModeEnd, hand_on};
+use super::{
+    Answers, Cartridge, Fault, FrameClock, FrameInput, FrameReport, Screen, ScreenOutput, Screens,
+    Session, Sound, State, finished,
+};
+use flow::modes::{
+    Mode, ModeEnd, OpeningCut, OpeningCutRefusal, OpeningEvent, OpeningMusicContext,
+    OpeningMusicState, OpeningRecipient, OpeningSceneWork, OpeningWorkReport, take_opening_cut,
+};
+use scenes::boot::{Outcome, PowerOnFrame};
+use scenes::menu::FrameEnd;
 
 impl Screens {
-    pub(super) fn step(
-        self,
-        (clock, work): (&mut FrameClock, scenes::menu::FrameEnd),
-        context: &Session<'_>,
-        answers: &impl Answers,
-    ) -> Result<(Self, FrameReport), Fault> {
-        let rules = context.rules;
-        let screen_mode = self.screen.kind();
-        let active = self.next_owner.unwrap_or(screen_mode);
-        let stepped = match (self.screen, active) {
-            (Screen::Title(state), Mode::Title) => title::step(state, work, rules.title)?,
-            (Screen::Title(state), Mode::FileSelect) => {
-                file_select::begin_after_title(state, work, rules.file_select, answers)
-                    .ok_or(Fault::ModeEnd)?
-            }
-            (Screen::FileSelect(state), Mode::FileSelect) => {
-                file_select::step(state, work, rules.file_select, answers)?
-            }
-            (Screen::FileSelect(state), Mode::Options) => {
-                options::begin(&state, work, answers)?.ok_or(Fault::ModeEnd)?
-            }
-            (Screen::Options(state), Mode::Options) => options::step(state, work)?,
-            (Screen::Intro(state), Mode::Intro) => crate::production::systems::intro_timing::step(
-                state,
-                (work, clock.finished_frames),
-                context,
-                answers,
-            )?,
-            _ => return Err(Fault::ModeEnd),
-        };
-        let (screen, transition) = match stepped.screen {
-            Screen::SavedArrival(pending) => {
-                let handoff =
-                    hand_on(active, ModeEnd::SavedArrivalReady, pending).ok_or(Fault::ModeEnd)?;
-                (
-                    Screen::SavedArrival(handoff.entry),
-                    Some(HandOn {
-                        owner: handoff.owner,
-                        opportunity: handoff.opportunity,
-                        entry: (),
-                    }),
-                )
-            }
-            screen @ (Screen::Title(_)
-            | Screen::FileSelect(_)
-            | Screen::Options(_)
-            | Screen::Intro(_)) => (
-                screen,
-                stepped
-                    .end
-                    .map(|end| hand_on(active, end, ()).ok_or(Fault::ModeEnd))
-                    .transpose()?,
-            ),
-        };
-        let mode = match &transition {
-            Some(handoff) if handoff.opportunity.admission == Admission::ReportCut => handoff.owner,
-            _ => active,
-        };
-        let following_cut =
-            transition.filter(|handoff| handoff.opportunity.first_work == FirstWork::FollowingCut);
-        let next_owner = following_cut.as_ref().map(|handoff| handoff.owner);
-        let ceres_flight = following_cut.filter(|handoff| handoff.owner == Mode::FlightToCeres);
-        let next_owner =
-            next_owner.filter(|owner| *owner != screen.kind() && ceres_flight.is_none());
-        let screens = Self {
-            next_owner,
-            screen,
-            enemy_staging: self.enemy_staging,
-        };
-        *clock = clock.after_opening(stepped.finished, stepped.drawn);
-        Ok((
-            screens,
-            FrameReport {
-                intro_picture: stepped.intro_picture,
-                cartridge_boot: None,
-                cartridge_work: None,
-                sounds: stepped.sounds,
-                discovery: stepped.discovery,
-                ceres_flight,
-                mode,
-            },
-        ))
-    }
-}
-
-impl Screen {
-    const fn kind(&self) -> Mode {
-        match self {
-            Self::Title(_) => Mode::Title,
-            Self::FileSelect(_) => Mode::FileSelect,
-            Self::Options(_) => Mode::Options,
-            Self::Intro(_) => Mode::Intro,
-            Self::SavedArrival(_) => Mode::Arrival,
+    pub(super) fn recipient(&self) -> OpeningRecipient {
+        match &self.screen {
+            Screen::Title(title) => OpeningRecipient::from_title(*title),
+            Screen::FileSelect(file) => OpeningRecipient::from_file_select(file.menu),
+            Screen::Options(options) => OpeningRecipient::Options(options.menu.stage),
+            Screen::Intro(intro) => OpeningRecipient::Intro(intro.publication()),
+            Screen::SavedArrival(_) => OpeningRecipient::Outside(Mode::Arrival),
         }
     }
 }
 
 impl State {
+    pub(super) fn step_report(
+        &mut self,
+        (clock, end): (&mut Option<FrameClock>, FrameInput),
+        context: &Session<'_>,
+        answers: &impl Answers,
+    ) -> Result<FrameReport, Fault> {
+        let mut output = ScreenOutput {
+            clock: *clock,
+            ..ScreenOutput::default()
+        };
+        let (recipient, mut opening) = match self {
+            Self::PowerOn(_) => (OpeningRecipient::PowerOn, OpeningMusicState::POWER_ON),
+            Self::Screens(screens) => (
+                screens.recipient(),
+                std::mem::replace(&mut screens.opening, OpeningMusicState::POWER_ON),
+            ),
+        };
+        if let Self::Screens(screens) = self
+            && matches!(recipient, OpeningRecipient::Options(_))
+        {
+            screens.screen.admit_options(answers)?;
+        }
+        let cut = OpeningCut {
+            recipient,
+            frames: end.work,
+            intro: answers.intro_timing(),
+            work: end.work_end,
+            load: end.load,
+        };
+        let bank = OpeningMusicContext {
+            bank: &context.content.music,
+            demo: sound::DemoPlayback::Inactive,
+        };
+        let mut refused = None;
+        let music = take_opening_cut(&mut opening, cut, bank, |work| {
+            let result = self.produce((work, end), (context, answers), &mut output);
+            refused = result.as_ref().err().copied();
+            result.map_err(|_| OpeningCutRefusal::SceneCoverage)
+        })
+        .map_err(|reason| opening_fault(reason, recipient, end.work, refused))?;
+        let ceres_flight = music.events.iter().find_map(flight_handoff);
+        if let Self::Screens(screens) = self {
+            screens.opening = opening;
+            *clock = Some(output.next_clock(recipient, end.work)?);
+        }
+        Ok(FrameReport {
+            intro_picture: output.intro_picture,
+            cartridge_boot: None,
+            cartridge_work: None,
+            sounds: output.sounds,
+            discovery: output.discovery,
+            ceres_flight,
+            music,
+        })
+    }
+
+    fn produce(
+        &mut self,
+        (work, end): (&OpeningSceneWork, FrameInput),
+        (context, answers): (&Session<'_>, &impl Answers),
+        output: &mut ScreenOutput,
+    ) -> Result<OpeningWorkReport, Fault> {
+        use OpeningSceneWork as Work;
+        use OpeningWorkReport as Report;
+        let rules = context.rules;
+        if let (Self::PowerOn(boot), Work::PowerOn(completion)) = (&*self, work) {
+            let frame = PowerOnFrame {
+                work: *completion,
+                upload: end.upload,
+            };
+            let outcome = scenes::boot::step(rules.power_on, boot.model, frame);
+            let event = self.apply_boot(outcome, answers, output)?;
+            return Ok(Report::PowerOn(event));
+        }
+        let Self::Screens(screens) = self else {
+            return Err(Fault::ModeEnd);
+        };
+        match (&mut screens.screen, work) {
+            (Screen::Title(state), Work::Title(frame)) => {
+                let report = scenes::title::end_frame(*state, rules.title, frame)
+                    .map_err(|_| Fault::TitleLeft)?;
+                *state = report.state;
+                output.draws = output.draws.wrapping_add(finished(*frame));
+                output
+                    .sounds
+                    .extend(report.music.iter().cloned().map(Sound::Music));
+                Ok(Report::Title(report))
+            }
+            (screen, Work::FileSelect(pressed)) => screen.select(
+                FrameEnd::OneFinished(*pressed),
+                (rules.file_select, answers),
+                output,
+            ),
+            (screen, Work::Options(frame)) => screen.options(*frame, output),
+            (Screen::Options(options), Work::OptionsLoad) => Ok(Report::OptionsLoad(
+                scenes::options::end_load_work(&mut options.menu),
+            )),
+            (Screen::Intro(intro), Work::Intro { permissions, music }) => intro
+                .advance_timing((end.work, *permissions, music), (context, answers), output)
+                .map(Report::Intro),
+            _ => Err(Fault::ModeEnd),
+        }
+    }
+
+    fn apply_boot(
+        &mut self,
+        outcome: Outcome,
+        answers: &impl Answers,
+        output: &mut ScreenOutput,
+    ) -> Result<Option<ModeEnd>, Fault> {
+        let Self::PowerOn(boot) = self else {
+            return Err(Fault::ModeEnd);
+        };
+        match outcome {
+            Outcome::PowerOn(model) => {
+                boot.model = model;
+                Ok(None)
+            }
+            Outcome::TitleBegins => {
+                output.clock = Some(FrameClock::opening(
+                    boot.model.frames.0,
+                    answers.settled_random(),
+                ));
+                *self = Self::Screens(Screens::settled(*boot));
+                Ok(Some(ModeEnd::BootSettled))
+            }
+        }
+    }
+
     pub(super) fn finish_boot(
         &self,
         next: &Self,
@@ -112,4 +162,50 @@ impl State {
             _ => Ok(None),
         }
     }
+}
+
+impl ScreenOutput {
+    fn next_clock(&self, recipient: OpeningRecipient, work: FrameEnd) -> Result<FrameClock, Fault> {
+        let current = self.clock.ok_or(Fault::CheckpointContent)?;
+        let draws = if matches!(recipient, OpeningRecipient::Options(_)) {
+            finished(work)
+        } else {
+            self.draws
+        };
+        Ok(current.after_opening(finished(work), draws))
+    }
+}
+
+fn flight_handoff(event: &OpeningEvent) -> Option<flow::modes::HandOn<()>> {
+    if let OpeningEvent::Admitted(handoff) = event
+        && handoff.owner == Mode::FlightToCeres
+    {
+        return Some(handoff.clone());
+    }
+    None
+}
+
+fn opening_fault(
+    reason: OpeningCutRefusal,
+    recipient: OpeningRecipient,
+    frame: FrameEnd,
+    refused: Option<Fault>,
+) -> Fault {
+    if let Some(fault) = refused {
+        return fault;
+    }
+    if let OpeningCutRefusal::IntroCoverage(coverage) = reason {
+        return Fault::IntroCoverage(coverage);
+    }
+    if reason == OpeningCutRefusal::SceneWayOut && matches!(recipient, OpeningRecipient::Title(_)) {
+        return Fault::TitleLeft;
+    }
+    if matches!(
+        reason,
+        OpeningCutRefusal::SceneWayOut | OpeningCutRefusal::TimingCoverage
+    ) && matches!(frame, FrameEnd::TwoFinished(_))
+    {
+        return Fault::TwoFinished;
+    }
+    Fault::Opening(reason)
 }

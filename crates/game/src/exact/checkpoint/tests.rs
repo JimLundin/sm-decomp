@@ -92,10 +92,7 @@ fn held_clean_states_round_trip() {
                 rooms::doors::ContentsProgress::Population
             },
             pending_music: if phase == rooms::doors::Phase::CONTENTS_WORK {
-                vec![sound::MusicRequest {
-                    change: sound::MusicChange::Silence,
-                    delay: sound::MusicDelay::Usual,
-                }]
+                vec![sound::MusicRequest::stop()]
             } else {
                 Vec::new()
             },

@@ -86,7 +86,7 @@ decisions = 9
 decisions = 4
 
 ["crates/game/src/production/played/front_end.rs"]
-decisions = 5
+decisions = 3
 
 ["crates/game/src/production/played/front_end/cartridge.rs"]
 decisions = 21
@@ -95,7 +95,7 @@ decisions = 21
 decisions = 5
 
 ["crates/game/src/production/played/front_end/intro.rs"]
-decisions = 16
+decisions = 0
 
 ["crates/game/src/production/played/front_end/intro_actor.rs"]
 decisions = 23
@@ -107,13 +107,7 @@ decisions = 2
 decisions = 6
 
 ["crates/game/src/production/played/front_end/options.rs"]
-decisions = 8
-
-["crates/game/src/production/played/front_end/power_on.rs"]
-decisions = 5
-
-["crates/game/src/production/played/front_end/title.rs"]
-decisions = 0
+decisions = 2
 
 ["crates/game/src/production/played/health.rs"]
 decisions = 2
@@ -122,7 +116,7 @@ decisions = 2
 decisions = 5
 
 ["crates/game/src/production/played/intro.rs"]
-decisions = 30
+decisions = 23
 
 ["crates/game/src/production/played/intro_missiles.rs"]
 decisions = 21

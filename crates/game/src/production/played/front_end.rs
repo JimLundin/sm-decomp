@@ -15,12 +15,10 @@ pub use intro::PlayingIntro;
 pub use intro_actor::{Actors, Battle};
 pub use intro_discovery::DiscoveryRoom;
 mod options;
-mod power_on;
-mod title;
 
 use super::frame::State as FrameClock;
 pub use flow::modes::Mode;
-use flow::modes::ModeEnd;
+use flow::modes::{OpeningCutRefusal, OpeningMusicState};
 use scenes::boot::{DriverUpload, PowerOnState};
 use scenes::file_select::FileSelectState;
 use scenes::file_select::WayOut as FileSelectWayOut;
@@ -47,7 +45,7 @@ pub struct Boot {
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Screens {
     pub screen: Screen,
-    next_owner: Option<Mode>,
+    pub opening: OpeningMusicState,
     pub enemy_staging: super::room_video::EnemyStaging,
 }
 
@@ -76,6 +74,8 @@ pub struct Options {
 pub struct FrameInput {
     pub work: scenes::menu::FrameEnd,
     pub upload: DriverUpload,
+    pub load: flow::modes::MusicLoadTiming,
+    pub work_end: flow::modes::OpeningWorkTiming,
 }
 
 pub(in crate::production) const fn finished(work: scenes::menu::FrameEnd) -> u16 {
@@ -105,6 +105,7 @@ impl Rules {
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Content {
+    pub music: std::sync::Arc<sound::MusicBank>,
     pub intro: IntroContent,
     pub actors: Option<ActorsContent>,
 }
@@ -131,7 +132,6 @@ pub trait Answers: SaveMemory {
     fn sounds_waiting(&self) -> player::appearance::SoundsWaiting;
     fn hurt(&self) -> Option<player::appearance::PulseObservations>;
     fn settled_random(&self) -> RandomSequence;
-    fn music(&self) -> Option<sound::MusicReply>;
     fn file(&self) -> Option<FileStart>;
 }
 
@@ -158,7 +158,7 @@ pub struct FrameReport {
     pub cartridge_boot: Option<::save_files::BootReport>,
     pub cartridge_work: Option<(::save_files::FrameOfWork, ::save_files::SaveWork)>,
     pub ceres_flight: Option<flow::modes::HandOn<()>>,
-    pub mode: Mode,
+    pub music: flow::modes::OpeningCutReport,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -177,6 +177,7 @@ pub enum Fault {
     HandedOn(WayOut),
     IntroLanguage,
     IntroCoverage(flow::modes::UnsupportedCutCoverage),
+    Opening(OpeningCutRefusal),
     Intro(super::intro::Fault),
 }
 
@@ -191,27 +192,10 @@ impl State {
         context: &Session<'_>,
         answers: &impl Answers,
     ) -> Result<Vec<Sound>, Fault> {
-        self.step_report((clock, end), context, answers)
-            .map(|report| report.sounds)
-    }
-
-    fn step_report(
-        &mut self,
-        (clock, end): (&mut Option<FrameClock>, FrameInput),
-        context: &Session<'_>,
-        answers: &impl Answers,
-    ) -> Result<FrameReport, Fault> {
-        let (next, report) = match self {
-            Self::PowerOn(power_on) => power_on::step((*power_on, clock), end, context, answers)?,
-            Self::Screens(screens) => {
-                let clock = clock.as_mut().ok_or(Fault::CheckpointContent)?;
-                let (screens, report) =
-                    screens.clone().step((clock, end.work), context, answers)?;
-                (Self::Screens(screens), report)
-            }
-        };
+        let mut next = self.clone();
+        let report = next.step_report((clock, end), context, answers)?;
         *self = next;
-        Ok(report)
+        Ok(report.sounds)
     }
 }
 
@@ -220,21 +204,20 @@ pub struct Session<'a> {
     pub content: &'a Content,
 }
 
-pub(in crate::production) struct Stepped {
+#[derive(Default)]
+pub(in crate::production) struct ScreenOutput {
+    pub(in crate::production) clock: Option<FrameClock>,
     pub(in crate::production) intro_picture: Option<IntroPicturePublication>,
-    pub(in crate::production) screen: Screen,
     pub(in crate::production) discovery: Option<super::discovery::Publication>,
-    pub(in crate::production) finished: u16,
-    pub(in crate::production) drawn: u16,
+    pub(in crate::production) draws: u16,
     pub(in crate::production) sounds: Vec<Sound>,
-    pub(in crate::production) end: Option<ModeEnd>,
 }
 
 impl Screens {
     const fn settled(boot: Boot) -> Self {
         Self {
             screen: Screen::Title(TitleState::begun(boot.model.screen)),
-            next_owner: None,
+            opening: OpeningMusicState::POWER_ON,
             enemy_staging: super::room_video::EnemyStaging::Cleared,
         }
     }

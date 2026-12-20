@@ -67,7 +67,8 @@ front, then from behind), how the picture's layers mix as each stage sets them, 
 pictures are content, drawn by the platform, and not compared here. Loading the flight's content
 (its colours included), its length and the lag frames are the platform's (T1). Its music is
 asked through the music request (`sound::MusicRequest`). The opening schedule supplies the
-live reply at the flight's read. Saving the file as the new game begins is P2's. Which pieces the screen
+live reply at the flight's read. Saving the file as the new game begins is P2's. Which pieces
+the screen
 has room for in a frame is the budget's (#1012). The flight hands it each sprite drawn, in order,
 as one capped draw with its count of pieces. Writing a piece's picture, flips, size and colour
 row into the screen's sprite table is the engine's encoding. What the random number is used for

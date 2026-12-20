@@ -1,17 +1,15 @@
 use super::frame;
-use crate::production::scene_mode;
+use crate::production::flight_admission::Cut;
 use crate::production::sprite_budget::Refusal;
 use crate::state::video::Video;
+use flow::modes::{
+    IntroCutTiming, Mode, OpeningCut, OpeningCutRefusal, OpeningMusicContext, OpeningMusicState,
+    OpeningRecipient, OpeningSceneWork, OpeningWorkReport, OpeningWorkTiming, take_opening_cut,
+};
 use render::light::ScreenLight;
 use scenes::flight::state::State;
 use scenes::flight::{Flight, FlightReport, RandomDraws};
-use sound::MusicReply;
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum FrameEnd {
-    Finished(MusicReply),
-    Lagged,
-}
+use sound::{DemoPlayback, MusicBank};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WorkStart;
@@ -26,7 +24,6 @@ enum SetupDraw {
 pub struct Journey {
     pub stage: Stage,
     setup_draw: SetupDraw,
-    arrival_on_next_work: Option<ScreenLight>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -39,6 +36,7 @@ pub enum Stage {
 pub enum Fault {
     RoomBegun,
     HandedOn,
+    Opening(OpeningCutRefusal),
 }
 
 impl Journey {
@@ -55,7 +53,6 @@ impl Journey {
         Self {
             stage: Stage::Flight(State::begins()),
             setup_draw: SetupDraw::Pending,
-            arrival_on_next_work: None,
         }
     }
 
@@ -68,59 +65,71 @@ impl Journey {
     }
 
     #[must_use]
-    pub const fn arrival_waiting(&self) -> bool {
-        self.arrival_on_next_work.is_some()
+    pub fn pending_arrival(&self) -> Option<ScreenLight> {
+        let Stage::Flight(flight) = &self.stage else {
+            return None;
+        };
+        scenes::flight::hands_on(flight)
     }
 
     pub fn step(
         &mut self,
-        clock: &mut frame::State,
-        (work, end): (Option<WorkStart>, &FrameEnd),
-        scene: &Flight,
+        (clock, opening): (&mut frame::State, &mut OpeningMusicState),
+        cut: Cut,
+        (scene, bank): (&Flight, &MusicBank),
     ) -> Result<Option<FlightReport>, Fault> {
-        let finishing =
-            rooms::doors::PassageWork::from(matches!(end, FrameEnd::Finished(_))).finishing();
-        let mut random = clock.random;
-        let report = match &mut self.stage {
-            Stage::Flight(_) if self.arrival_on_next_work.is_some() => {
-                self.stage =
-                    Stage::Arrival(self.arrival_on_next_work.take().ok_or(Fault::HandedOn)?);
-                let next = work.map(|_| frame::draw(random));
-                random = next.unwrap_or(random);
-                None
-            }
-            Stage::Flight(flight) => {
-                let report = played(flight, end, scene);
-                self.arrival_on_next_work =
-                    scene_mode::after_flight(report.as_ref()).map_err(|_| Fault::HandedOn)?;
-                random = self.after_flight_draw(report.as_ref(), random);
-                report
-            }
-            Stage::Arrival(_) => return Err(Fault::RoomBegun),
+        let Stage::Flight(mut state) = self.stage else {
+            return Err(Fault::RoomBegun);
         };
+        let timing = OpeningCut {
+            recipient: OpeningRecipient::FlightToCeres,
+            frames: cut.end,
+            intro: IntroCutTiming::Ordinary,
+            work: OpeningWorkTiming::AtFrameEnd,
+            load: cut.load,
+        };
+        let context = OpeningMusicContext {
+            bank,
+            demo: DemoPlayback::Inactive,
+        };
+        let mut report = None;
+        let flow = take_opening_cut(opening, timing, context, |work| {
+            let music = flight_music(work)?;
+            let finished = scene.step(&mut state, music);
+            let work = OpeningWorkReport::from_flight(&finished);
+            report = Some(finished);
+            Ok(work)
+        })
+        .map_err(Fault::Opening)?;
+        let draws = if flow.active == Mode::Arrival {
+            let light = self.pending_arrival().ok_or(Fault::HandedOn)?;
+            self.stage = Stage::Arrival(light);
+            cut.work.is_some()
+        } else {
+            self.stage = Stage::Flight(state);
+            self.takes_flight_draw(report.as_ref())
+        };
+        let random = if draws {
+            frame::draw(clock.random)
+        } else {
+            clock.random
+        };
+        let finishing = rooms::doors::PassageWork::from(!cut.end.cut().is_unfinished()).finishing();
         *clock = clock.after(finishing, random);
         Ok(report)
     }
 
-    fn after_flight_draw(
-        &mut self,
-        report: Option<&FlightReport>,
-        random: shared_random::RandomSequence,
-    ) -> shared_random::RandomSequence {
-        let draws = report
-            .filter(|report| report.random_draws == RandomDraws::One)
-            .map(|_| std::mem::replace(&mut self.setup_draw, SetupDraw::Pending))
-            .filter(|&setup| setup == SetupDraw::Pending);
-        let next = draws.map(|_| frame::draw(random));
-        next.unwrap_or(random)
+    fn takes_flight_draw(&mut self, report: Option<&FlightReport>) -> bool {
+        matches!(report, Some(report) if report.random_draws == RandomDraws::One)
+            && std::mem::replace(&mut self.setup_draw, SetupDraw::Pending) == SetupDraw::Pending
     }
 }
 
-fn played(state: &mut State, frame: &FrameEnd, scene: &Flight) -> Option<FlightReport> {
-    let FrameEnd::Finished(music) = frame else {
-        return None;
+const fn flight_music(work: &OpeningSceneWork) -> Result<&sound::MusicReply, OpeningCutRefusal> {
+    let OpeningSceneWork::Flight(music) = work else {
+        return Err(OpeningCutRefusal::WrongReport);
     };
-    Some(scene.step(state, music))
+    Ok(music)
 }
 
 pub fn publish(video: &mut Video, report: &FlightReport) -> Result<(), Refusal> {

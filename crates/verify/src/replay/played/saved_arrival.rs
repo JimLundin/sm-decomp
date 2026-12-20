@@ -31,9 +31,6 @@ impl front_end::Platform for Platform {
             number: shared_random::RandomNumber(0x102),
         }
     }
-    fn music(&self) -> Option<sound::MusicReply> {
-        None
-    }
 }
 
 fn front(production: &Production) -> &front_end::State {
@@ -130,6 +127,8 @@ fn opening(production: &mut Production, mut language: LanguageChoice) {
         let out = production.advance(
             SceneFrame::FrontEnd(front_end::Cut {
                 end: front_end::FrameInput {
+                    load: flow::modes::MusicLoadTiming::MayReturn,
+                    work_end: flow::modes::OpeningWorkTiming::AtFrameEnd,
                     work: scenes::menu::FrameEnd::OneFinished(pressed),
                     upload,
                 },
@@ -143,7 +142,7 @@ fn opening(production: &mut Production, mut language: LanguageChoice) {
             Err(fault) => panic!("opening cut {cut}: {fault:?}"),
         };
         if let Some(SceneOutputs::FrontEnd(report)) = out.scene
-            && report.mode == front_end::Mode::Arrival
+            && report.music.active == front_end::Mode::Arrival
         {
             assert!(
                 matches!(
@@ -307,6 +306,7 @@ fn boot(
             scene: Some(SceneContent::FrontEnd(Arc::new(
                 front_end::CheckpointContent {
                     scenes: front_end::Content {
+                        music: data::assets::music::bank().unwrap().into(),
                         intro: opening_scenes.clone(),
                         actors: None,
                     },

@@ -1,4 +1,4 @@
-use super::platform::{Controller, music_reply};
+use super::platform::Controller;
 use super::word;
 use crate::replay::compare::Observation;
 use crate::replay::{data_failure, result::Outcome};
@@ -53,8 +53,6 @@ const INTRO: u16 = 0x1E;
 const BLANK: u8 = 0x80;
 const LEVEL: u8 = 0x0F;
 
-const MUSIC_QUEUE: usize = 0x0619;
-const MUSIC_ENTRIES: usize = 8;
 const LIBRARY_ONE: Library = Library {
     tag: 1,
     end: 0x0646,
@@ -71,8 +69,6 @@ const LIBRARY_THREE: Library = Library {
     entries: 0x0676,
 };
 const RING: usize = 16;
-const MUSIC: u8 = 0;
-const SILENCE: u16 = 0;
 
 #[derive(Clone, Copy)]
 struct Library {
@@ -85,6 +81,17 @@ pub(crate) fn pressed(controller: Controller) -> Set<ControllerButton> {
     game::exact::pad::bits()
         .map(|(button, bit)| (button, controller.pressed & bit != 0))
         .collect()
+}
+
+pub(super) fn frame_end(
+    record: &oracle_record::FrameRecord,
+    controller: Controller,
+) -> scenes::menu::FrameEnd {
+    if super::finished(record) {
+        scenes::menu::FrameEnd::OneFinished(pressed(controller))
+    } else {
+        scenes::menu::FrameEnd::NoneFinished
+    }
 }
 
 pub(crate) enum Completion {
@@ -110,7 +117,6 @@ pub(crate) fn finished_frames(
 
 pub(crate) struct Borrowed {
     settled_random: RandomSequence,
-    music: Option<sound::MusicReply>,
     appearance: game::production::played::front_end::AppearanceObservations,
     declarations: Option<Vec<scenes::intro::CutPermissions>>,
 }
@@ -128,7 +134,6 @@ impl Borrowed {
                 hurt: crate::replay::appearance::hurt(&began.wram).ok(),
             },
             settled_random: super::frame::random(&previous.wram)?,
-            music: music_reply(&began.wram).ok(),
         })
     }
 }
@@ -149,15 +154,10 @@ impl Platform for Borrowed {
     fn settled_random(&self) -> RandomSequence {
         self.settled_random
     }
-
-    fn music(&self) -> Option<sound::MusicReply> {
-        self.music.clone()
-    }
 }
 
 #[derive(Clone)]
 pub(crate) struct Queues {
-    music: [u16; MUSIC_ENTRIES],
     ends: [u8; 3],
 }
 
@@ -165,28 +165,10 @@ impl Queues {
     pub(crate) fn read(record: &FrameRecord) -> Result<Self, Outcome> {
         let bad = || data_failure(None, "played sound queues");
         let wram = &record.wram;
-        let mut music = [0; MUSIC_ENTRIES];
-        for (at, entry) in music.iter_mut().enumerate() {
-            let offset = MUSIC_QUEUE.wrapping_add(at.wrapping_mul(2));
-            *entry = wram
-                .get(offset..offset.wrapping_add(2))
-                .and_then(|bytes| bytes.try_into().ok())
-                .map(u16::from_le_bytes)
-                .ok_or_else(bad)?;
-        }
         let end = |library: &Library| wram.get(library.end).copied().ok_or_else(bad);
         Ok(Self {
-            music,
             ends: [end(&LIBRARY_ONE)?, end(&LIBRARY_TWO)?, end(&LIBRARY_THREE)?],
         })
-    }
-
-    pub(crate) fn effects_added(&self, record: &FrameRecord) -> Result<Vec<[u8; 3]>, Outcome> {
-        Ok(self
-            .added(record, SoundQueues::Common)?
-            .into_iter()
-            .filter(|sound| sound[0] != MUSIC)
-            .collect())
     }
 
     pub(crate) fn added(
@@ -195,12 +177,6 @@ impl Queues {
         queues: SoundQueues,
     ) -> Result<Vec<[u8; 3]>, Outcome> {
         let now = Self::read(record)?;
-        let music = now
-            .music
-            .iter()
-            .zip(self.music)
-            .filter(|&(&entry, before)| entry != 0 && entry != before)
-            .map(|(&entry, _)| Ok(code(MUSIC, entry)));
         let effects = [LIBRARY_ONE, LIBRARY_TWO, LIBRARY_THREE]
             .into_iter()
             .zip(self.ends)
@@ -209,7 +185,7 @@ impl Queues {
                 library.tag != LIBRARY_TWO.tag || queues == SoundQueues::Discovery
             })
             .flat_map(|((library, before), after)| queue_entries(record, library, before, after));
-        let mut added = music.chain(effects).collect::<Result<Vec<_>, _>>()?;
+        let mut added = effects.collect::<Result<Vec<_>, _>>()?;
         added.sort_unstable();
         Ok(added)
     }
@@ -244,14 +220,10 @@ const fn code(queue: u8, number: u16) -> [u8; 3] {
     [queue, low, high]
 }
 
-pub(crate) fn sound_code(sound: Sound) -> Option<[u8; 3]> {
+pub(crate) const fn sound_code(sound: &Sound) -> Option<[u8; 3]> {
     use scenes::menu::MenuSound;
     Some(match sound {
-        Sound::Music(request) => {
-            return crate::replay::music_request::entry(&request.change)
-                .filter(|&entry| entry != SILENCE)
-                .map(|entry| code(MUSIC, entry));
-        }
+        Sound::Music(_) => return None,
         Sound::Menu(MenuSound::MenuOpens) => code(LIBRARY_THREE.tag, 0x01),
         Sound::Menu(MenuSound::CursorMoved) => code(LIBRARY_ONE.tag, 0x37),
         Sound::Menu(MenuSound::ChoiceMade) => code(LIBRARY_ONE.tag, 0x2A),
