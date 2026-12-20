@@ -266,6 +266,7 @@ dependencies = [
 name = "import"
 version = "0.1.0"
 dependencies = [
+ "actors",
  "canonical",
  "data",
  "enum-map",

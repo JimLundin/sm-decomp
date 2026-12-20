@@ -81,7 +81,8 @@ impl Continuation {
             .actors
             .as_ref()
             .ok_or(Fault::CheckpointContent)?;
-        if matches!(&actors.battle, Some(battle) if !art.pad.accepts_phase(battle.playback.phase()))
+        if matches!(&actors.battle, Some(battle) if !art.pad.accepts_phase(battle.playback.phase())
+                || !scenes::flashback::admits(&battle.encounter, &art.encounter.programs))
             || matches!(&actors.discovery, Some(encounter) if !encounter.accepts_playback(&art.pad))
         {
             return Err(Fault::CheckpointContent);

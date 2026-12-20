@@ -1,4 +1,5 @@
 use crate::assets::art::{Cell, Colour, TileRef, TileSheet};
+use actors::warning::text::{WarningEnglishProgram, WarningSubtitle};
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct SheetPatch {
@@ -34,7 +35,6 @@ pub struct Line {
 pub struct Letter {
     pub place: Place,
     pub glyph: Option<Cell>,
-    pub rest: u8,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
@@ -42,7 +42,7 @@ pub struct Art {
     pub sprites: [SheetPatch; 7],
     pub foreground: [ForegroundPatch; 8],
     pub heading: Line,
-    pub subtitle: [Line; 4],
-    pub english: Vec<Letter>,
+    pub subtitle: WarningSubtitle,
+    pub english: WarningEnglishProgram,
     pub glow: [[Colour; 3]; 16],
 }

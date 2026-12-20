@@ -1153,14 +1153,69 @@ after = "if !input.cut.is_unfinished() && let Some(start) = input.start {"
 case = "intro-rooms/discovery-first-turn"
 
 [[fault]]
+name = "flashback-first-breath-held-longer"
+rule = "screens-flashback/BrainBreathes"
+responsibility = "flashback"
+file = "crates/game/src/production/played/flashback.rs"
+before = '''    let effects = match cut.phase {'''
+after = '''    let mut art = art.clone();
+    if let Some(types::program::Step::Show { hold, .. }) = art.programs.brain.0.first_mut() {
+        *hold = types::program::Frames::new(hold.get().saturating_add(1)).unwrap();
+    }
+    let art = &art;
+    let effects = match cut.phase {'''
+case = "flashback/zebes-encounter"
+
+[[fault]]
+name = "flashback-low-burst-repeats-placement-delay"
+rule = "screens-flashback/BurstsPulse"
+responsibility = "flashback"
+file = "crates/game/src/production/played/flashback.rs"
+before = '''    let effects = match cut.phase {'''
+after = '''    let place = scenes::flashback::BurstPlace::Low;
+    if let Some(low) = &mut state.bursts[place]
+        && let types::program::At::On(row) = low.clip.at
+        && row.0 + 2 == art.programs.small_burst.0.len()
+        && low.clip.hold == types::program::Frames::ONE
+    {
+        low.clip = types::program::Cursor { hold: types::program::Frames::of::<9>(), ..types::program::clip::START };
+    }
+    let effects = match cut.phase {'''
+case = "flashback/zebes-encounter"
+
+[[fault]]
+name = "flashback-ring-moves-on-first-moving-show"
+rule = "screens-flashback/RingsSweep"
+responsibility = "flashback"
+file = "crates/game/src/production/played/flashback.rs"
+before = '''    let effects = match cut.phase {'''
+after = '''    use scenes::flashback::{RingMotion, RingPath};
+    use types::program::{At, Frames, Step};
+    let mut art = art.clone();
+    let rows = &mut art.programs.ring.0;
+    if let Some(ring) = state.rings[RingPath::FirstToward]
+        && ring.clip.hold == Frames::ONE
+        && let At::On(row) = ring.clip.at
+        && matches!(rows.get(row.0 + 1), Some(Step::Show { shows, .. }) if shows.motion == RingMotion::Moving)
+        && let Some(Step::Show { shows, .. }) = rows.get_mut(row.0)
+    {
+        shows.motion = RingMotion::Moving;
+    }
+    let art = &art;
+    let effects = match cut.phase {'''
+case = "flashback/zebes-encounter"
+
+[[fault]]
 name = "flashback-contact-line-shifted"
 rule = "screens-flashback/BrainEndures"
 responsibility = "flashback"
 file = "crates/game/src/production/played/flashback.rs"
-before = '''scenes::flashback::beat(state, rules, turn, normal)'''
-after = '''let mut rules = rules;
+before = '''scenes::flashback::beat(state, rules, cut, &art.programs)'''
+after = '''{
+    let mut rules = rules;
     rules.contact.limit.0 = rules.contact.limit.0.saturating_add(1);
-    scenes::flashback::beat(state, rules, turn, normal)'''
+    scenes::flashback::beat(state, rules, cut, &art.programs)
+}'''
 case = "flashback/zebes-encounter"
 
 [[fault]]
@@ -1559,7 +1614,7 @@ name = "played-intro-quiet-encounter-not-carried"
 rule = "screens-flashback/EncounterBeats"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro_actor.rs"
-before = '''        flashback::turn(
+before = '''        scenes::flashback::beat(
             &mut self.encounter,'''
 after = '''        let mut discarded_encounter = self.encounter.clone();
         let target = if self.encounter.start == scenes::flashback::PendingStart::Pending {
@@ -1567,7 +1622,7 @@ after = '''        let mut discarded_encounter = self.encounter.clone();
         } else {
             &mut discarded_encounter
         };
-        flashback::turn(
+        scenes::flashback::beat(
             target,'''
 case = "any-power-on/0-2309"
 
@@ -2816,6 +2871,89 @@ file = "crates/game/src/exact/encode/display.rs"
 before = "    registers.set_gameplay_tile_layout();"
 after = "    registers.set_gameplay_tile_layout();\n    registers.mode.0 ^= 1;"
 case = "landing-site/receiving-prefix"
+
+[[fault]]
+name = "ridley-warning-extra-heading-letter"
+rule = "boss-ceres-ridley/WarningHeading"
+responsibility = "ceres"
+file = "crates/game/src/production/played/warning.rs"
+before = '''        let heading = positioned_line(&art.heading)?;'''
+after = '''        let mut art = art;
+        art.heading.cells.push(art.heading.cells[0]);
+        let heading = positioned_line(&art.heading)?;'''
+case = "ridley/alternate-warning"
+
+[[fault]]
+name = "ridley-warning-short-sprite-sheet"
+rule = "boss-ceres-ridley/WarningArt"
+responsibility = "ceres"
+file = "crates/game/src/production/played/warning.rs"
+before = '''        let heading = positioned_line(&art.heading)?;'''
+after = '''        let mut art = art;
+        art.sprites[0].tiles.0.pop();
+        let heading = positioned_line(&art.heading)?;'''
+case = "ridley/alternate-warning"
+
+[[fault]]
+name = "ridley-warning-first-hold-lengthened"
+rule = "boss-ceres-ridley/WarningTyping"
+responsibility = "ceres"
+file = "crates/game/src/production/played/warning.rs"
+before = '''        let heading = positioned_line(&art.heading)?;'''
+after = '''        let mut art = art;
+        if let Some(types::program::Step::Show { hold, .. }) = art.english.cells.0.first_mut() {
+            *hold = types::program::Frames::of::<2>();
+        }
+        let heading = positioned_line(&art.heading)?;'''
+case = "ridley/alternate-warning"
+
+[[fault]]
+name = "ridley-warning-first-stroke-too-early"
+rule = "boss-ceres-ridley/WarningTyping"
+responsibility = "ceres"
+file = "crates/game/src/production/played/warning.rs"
+before = '''        let heading = positioned_line(&art.heading)?;'''
+after = '''        let mut art = art;
+        if let Some(types::program::Step::Show { shows: actors::warning::text::WarningEnglishCell::Letter { stroke, .. }, .. }) = art.english.cells.0.first_mut() {
+            *stroke = Some(WarningStroke);
+        }
+        let heading = positioned_line(&art.heading)?;'''
+case = "ridley/alternate-warning"
+
+[[fault]]
+name = "ridley-warning-second-line-displaced"
+rule = "boss-ceres-ridley/WarningTyping"
+responsibility = "ceres"
+file = "crates/game/src/production/played/warning.rs"
+before = '''        let heading = positioned_line(&art.heading)?;'''
+after = '''        let mut art = art;
+        if let Some(types::program::Step::Show { shows: actors::warning::text::WarningEnglishCell::Letter { glyph, .. }, .. }) = art.english.cells.0.get_mut(22) {
+            glyph.cell.x = glyph.cell.x.saturating_add(1);
+        }
+        let heading = positioned_line(&art.heading)?;'''
+case = "ridley/alternate-warning"
+
+[[fault]]
+name = "ridley-warning-blank-overwritten"
+rule = "boss-ceres-ridley/WarningTyping"
+responsibility = "ceres"
+file = "crates/game/src/production/played/warning.rs"
+before = '''        let heading = positioned_line(&art.heading)?;'''
+after = '''        let mut art = art;
+        use actors::warning::text::WarningEnglishCell::{Blank, Letter};
+        use types::program::Step::Show;
+        if let Some(Show { shows: Letter { glyph, .. }, .. }) = art.english.cells.0.first().cloned() {
+            for cell in &mut art.english.cells.0 {
+                if let Show { shows: shows @ Blank(_), .. } = cell
+                    && let Blank(position) = *shows
+                {
+                    *shows = Letter { glyph: PositionedGlyph { cell: position, ..glyph }, stroke: None };
+                    break;
+                }
+            }
+        }
+        let heading = positioned_line(&art.heading)?;'''
+case = "ridley/alternate-warning"
 
 [[fault]]
 name = "encode-warning-cell-changes-tile"

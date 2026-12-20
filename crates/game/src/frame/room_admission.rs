@@ -418,6 +418,13 @@ pub(super) fn validate(
     if !video.video.has_vram() {
         return Err(AdmissionFault::Played(Fault::VideoMemory));
     }
+    if let Some(warning) = state.station.actors.warning()
+        && !matches!(&content.warning, Some(art) if art.accepts(warning))
+    {
+        return Err(AdmissionFault::Played(Fault::Actor(
+            ActorFault::WARNING_STATE,
+        )));
+    }
     if !state.station.accepts_shaft() {
         return Err(AdmissionFault::Played(Fault::Actor(
             ActorFault::STATION_STATE,

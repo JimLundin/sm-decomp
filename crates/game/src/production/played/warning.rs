@@ -3,8 +3,8 @@ use crate::production::played::station::ActorFault;
 use actors::passage_fade::FadeSteps;
 use actors::population::inputs::GameFrames;
 use actors::warning::picture::{
-    PositionedGlyph, WarningArtUpdate, WarningColourPair, WarningContent, WarningEnglishCell,
-    WarningForeground, WarningSheet,
+    PositionedGlyph, WarningArtUpdate, WarningColourPair, WarningContent, WarningForeground,
+    WarningSheet,
 };
 use actors::warning::schedule::warning_schedule;
 use actors::warning::state::WarningState;
@@ -27,37 +27,52 @@ pub struct Content {
     art: Art,
     #[serde(skip_serializing)]
     heading: Vec<PositionedGlyph>,
-    #[serde(skip_serializing)]
-    english: Vec<WarningEnglishCell>,
     language: Language,
 }
 
 impl Content {
     #[must_use]
     pub fn new(art: Art, language: Language) -> Option<Self> {
-        if language != Language::English || art.english.is_empty() {
+        if language != Language::English || !art.english.is_admissible() {
             return None;
         }
+        crate::exact::encode::tiles::warning_text_span(art.heading.first, art.heading.cells.len())?;
         let heading = positioned_line(&art.heading)?;
-        let english = art
-            .english
-            .iter()
-            .map(|letter| {
-                Some(WarningEnglishCell {
-                    cell: position(letter.place),
-                    glyph: match letter.glyph {
-                        Some(cell) => Some(cell.look()?),
-                        None => None,
-                    },
-                })
-            })
-            .collect::<Option<_>>()?;
         Some(Self {
             art,
             heading,
-            english,
             language,
         })
+    }
+
+    pub(crate) fn accepts(&self, state: WarningState) -> bool {
+        self.with_model(|model| model.accepts_phase(state.phase))
+    }
+
+    fn with_model<T>(&self, use_model: impl FnOnce(&WarningContent<'_, Tile>) -> T) -> T {
+        let sprites = self
+            .art
+            .sprites
+            .each_ref()
+            .map(|patch| update(WarningSheet::Sprites, patch));
+        let lettering_and_doors = self
+            .art
+            .foreground
+            .each_ref()
+            .map(|patch| update(WarningSheet::Foreground, &patch.patch));
+        let runs: Vec<Vec<_>> = warning_schedule(&sprites, &lettering_and_doors)
+            .into_iter()
+            .map(|run| run.into_iter().copied().collect())
+            .collect();
+        let schedule: Vec<&[_]> = runs.iter().map(Vec::as_slice).collect();
+        let model = WarningContent {
+            schedule: &schedule,
+            heading: &self.heading,
+            subtitle: None,
+            english: &self.art.english,
+            glow_palettes: &self.art.glow,
+        };
+        use_model(&model)
     }
 }
 
@@ -145,39 +160,24 @@ pub(super) fn run(
         palette_zero: colours(0).ok_or_else(bad)?,
         palette_one: colours(16).ok_or_else(bad)?,
     };
-    let sprites = content
-        .art
-        .sprites
-        .each_ref()
-        .map(|patch| update(WarningSheet::Sprites, patch));
-    let lettering_and_doors = content
-        .art
-        .foreground
-        .each_ref()
-        .map(|patch| update(WarningSheet::Foreground, &patch.patch));
-    let runs: Vec<Vec<_>> = warning_schedule(&sprites, &lettering_and_doors)
-        .into_iter()
-        .map(|run| run.into_iter().copied().collect())
-        .collect();
-    let schedule: Vec<&[_]> = runs.iter().map(Vec::as_slice).collect();
-    let model = WarningContent {
-        schedule: &schedule,
-        heading: &content.heading,
-        subtitle: &[],
-        english: &content.english,
-        glow_palettes: &content.art.glow,
+    let inputs = WarningInputs {
+        mode,
+        finished: GameFrames(frame.finished_frames),
+        fade_steps: FadeSteps::taken(passage_fade(doors).map_err(|_| bad())?),
+        language: content.language,
+        foreground,
     };
-    let effects = step_warning(
-        &mut state,
-        WarningInputs {
-            mode,
-            finished: GameFrames(frame.finished_frames),
-            fade_steps: FadeSteps::taken(passage_fade(doors).map_err(|_| bad())?),
-            language: content.language,
-            foreground,
-        },
-        &model,
-    );
+    content.with_model(|model| {
+        let effects = step_warning(&mut state, inputs, model);
+        publish(state, effects)
+    })
+}
+
+fn publish(
+    state: WarningState,
+    effects: actors::warning::WarningEffects<'_, Tile>,
+) -> Result<Output, Fault> {
+    let bad = || Fault::Actor(ActorFault::WARNING_STATE);
     let glow = effects
         .picture
         .colours
@@ -212,7 +212,6 @@ pub(super) fn run(
                         row: u8::try_from(glyph.cell.y).ok()?,
                     },
                     glyph: Some(cell(glyph.glyph, write.palette.number())),
-                    rest: 0,
                 })
             })
         })

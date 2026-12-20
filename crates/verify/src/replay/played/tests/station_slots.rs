@@ -348,3 +348,81 @@ fn invalid_station_checkpoints_are_refused() {
         Err(canonical::DecodeError::UnknownVariant { .. })
     ));
 }
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn warning_restores_only_a_live_english_position_in_the_admitted_program() {
+    use actors::warning::state::WarningTypingProgress::{EarlyEnd, Running};
+    use actors::warning::text::WarningTerminalRest;
+    use game::production::{AdmissionFault, RoomAdmission};
+    use types::program::{At, Cursor, Frames, StepIndex};
+    at_station(
+        "samus-ceres-push",
+        1271..=1413,
+        |mut run, mut records, playback| {
+            records
+                .replay(playback, (), |(), turn, _| {
+                    turn.advance(&mut run)?;
+                    Ok(())
+                })
+                .unwrap();
+            let saved = run.production.save().unwrap();
+            let restored = run.production.restore_from(&saved).unwrap();
+            assert_eq!(restored, run.production);
+            let snapshot = RoomAdmission::into_room(restored).unwrap();
+            let running = |at| {
+                Running(Cursor {
+                    at,
+                    hold: Frames::of::<2>(),
+                    counter: None,
+                })
+            };
+            for progress in [
+                running(At::Before(StepIndex(1))),
+                running(At::On(StepIndex(58))),
+                running(At::On(StepIndex(0))),
+                EarlyEnd(WarningTerminalRest::new(2).unwrap()),
+            ] {
+                let mut changed = snapshot.clone();
+                set_warning_typing(&mut changed.0.station.actors, progress);
+                assert!(matches!(
+                    run.played.admit(changed),
+                    Err(AdmissionFault::Played(_))
+                ));
+            }
+        },
+    );
+}
+
+fn set_warning_typing(
+    actors: &mut StationActors,
+    progress: actors::warning::state::WarningTypingProgress,
+) {
+    use actors::warning::state::WarningPhase;
+
+    let mut occupied: Vec<_> = actors.occupied().map(|(_, actor)| actor.clone()).collect();
+    let StationActor::Head(head) = &mut occupied[0] else {
+        panic!("missing warning head")
+    };
+    let HeadActor::Warning { state, .. } = head.as_mut() else {
+        panic!("missing warning")
+    };
+    assert!(matches!(state.phase, WarningPhase::Typing(_)));
+    state.phase = WarningPhase::Typing(progress);
+    actors.replace(occupied).unwrap();
+}
+
+#[test]
+#[ignore = "player ROM"]
+fn warning_content_needs_timed_english_cells_before_end() {
+    use game::production::played::warning::Content;
+    use types::options::Language;
+    let mut art = crate::replay::movement::Content::load(&super::sources().rom)
+        .unwrap()
+        .assets
+        .ceres
+        .warning;
+    assert!(Content::new(art.clone(), Language::English).is_some());
+    art.english.cells.0 = vec![types::program::Step::End];
+    assert!(Content::new(art, Language::English).is_none());
+}

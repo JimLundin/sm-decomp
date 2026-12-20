@@ -59,7 +59,7 @@ use ::save_files::{Gear, PlayerProfile};
 use enum_map::EnumMap;
 use player::intro_entry::state::{EquipmentChange, IntroFile, Presence, Supplies};
 use player::intro_entry::{IntroEntryState, IntroInput};
-use render::RowColours;
+
 use scenes::intro::FightReply;
 use types::item_controls::ItemControls;
 use types::options::Settings;
@@ -177,9 +177,9 @@ impl Battle {
         &mut self,
         (dissolve, parity): (flashback::ReturnDissolve, Parity),
         play: &flashback::RoomPlay,
-        normal: RowColours,
+        programs: &scenes::flashback::EncounterContent,
     ) -> flashback::Effects {
-        flashback::turn(
+        scenes::flashback::beat(
             &mut self.encounter,
             flashback::Rules::REFERENCE,
             flashback::EncounterTurn {
@@ -187,7 +187,7 @@ impl Battle {
                 dissolve,
                 play,
             },
-            normal,
+            programs,
         )
     }
 }
@@ -318,7 +318,7 @@ impl Actors {
         .map_err(Fault::IntroRoom)?;
         let background = flashback::RoomBackgroundY(height);
         let mut encounter = flashback::EncounterState::before_encounter(background);
-        flashback::start(&mut encounter, background);
+        scenes::flashback::admit_start(&mut encounter, background);
         let mut playback = Playback::OFF;
         if playback.start(&content.pad, playback::SceneStart::Battle)
             != Some(playback::Handoff::StartBattle)
@@ -406,7 +406,7 @@ impl Actors {
         let effects = battle.encounter_turn(
             (turn.returning, turn.parity),
             &play,
-            content.encounter.normal_boss,
+            &content.encounter.programs,
         );
         if let Some(hit) = effects.missile_impact {
             apply_impact(&mut room.actor.shots, hit.0, &content.missiles)?;

@@ -39,16 +39,23 @@ fn checked_warning_imports_from_the_cartridge() {
         97
     );
     assert_eq!(art.foreground.len(), 8);
-    assert_eq!(art.english.len(), 58);
-    assert_eq!(
-        art.english
-            .iter()
-            .filter(|slot| slot.glyph.is_some())
-            .count(),
-        54
-    );
-    assert_eq!(art.english[0].rest, 0);
-    assert!(art.english[1..].iter().all(|slot| slot.rest == 2));
+    let (end, rows) = art.english.cells.0.split_last().unwrap();
+    assert_eq!(*end, Step::End);
+    assert_eq!(rows.len(), 58);
+    let mut printed = 0;
+    for (index, row) in rows.iter().enumerate() {
+        let Step::Show { shows, hold } = row else {
+            panic!("expected a timed cell")
+        };
+        assert_eq!(hold.get(), if index == 0 { 1 } else { 3 });
+        if let WarningEnglishCell::Letter { stroke, .. } = shows {
+            printed += 1;
+            assert_eq!(stroke.is_some(), printed % 2 == 0);
+        }
+    }
+    assert_eq!(printed, 54);
+    assert_eq!(art.english.terminal_rest.get(), 2);
+    assert_eq!(art.subtitle.start().hold.get(), 32);
 
     let mut malformed = rom;
     let dest = Lorom::new(&malformed)
@@ -59,4 +66,47 @@ fn checked_warning_imports_from_the_cartridge() {
         import(Lorom::new(&malformed)),
         Err(Refused::new("Ceres warning sprite transfers", Why::Layout))
     );
+}
+
+#[test]
+fn blanks_keep_their_hold_and_leave_the_next_stroke_armed() {
+    let read = Reader::new(Lorom::new(&[]), "warning pace");
+    let glyph = english_glyph(read, b'A').unwrap();
+    let letters = [glyph, None, glyph]
+        .into_iter()
+        .enumerate()
+        .map(|(i, glyph)| Letter {
+            glyph,
+            place: Place {
+                row: 1,
+                column: u8::try_from(i).unwrap(),
+            },
+        })
+        .collect::<Vec<_>>();
+    let english = program(read, letters.clone(), 4).unwrap();
+    let [
+        Step::Show {
+            shows: WarningEnglishCell::Letter { stroke: None, .. },
+            ..
+        },
+        Step::Show {
+            shows: WarningEnglishCell::Blank(_),
+            hold: space,
+        },
+        Step::Show {
+            shows: WarningEnglishCell::Letter {
+                stroke: Some(_), ..
+            },
+            hold: letter,
+        },
+        Step::End,
+    ] = english.cells.0.as_slice()
+    else {
+        panic!("expected a silent letter, a pause and an audible letter")
+    };
+    assert_eq!(
+        (space.get(), letter.get(), english.terminal_rest.get()),
+        (5, 5, 4)
+    );
+    assert!(program(read, letters, u16::MAX).is_err());
 }

@@ -425,11 +425,8 @@ fn admit_room(
             if room.map.1 != area {
                 return Err(data_failure(None, "station start map"));
             }
-            let picture = warning::Picture::new(
-                assets.looks.clock.clone(),
-                Some(&assets.ceres.warning),
-                warning::WarningPlane::Unadmitted,
-            );
+            let picture =
+                warning::Picture::new(&content.movement, warning::WarningPlane::Unadmitted)?;
             RoomEntry {
                 production,
                 played,
@@ -441,7 +438,7 @@ fn admit_room(
         Start::Room(seed) | Start::Fight(seed) => {
             let (room, (mut state, mut video, cartridge, clock, progress)) =
                 Run::seeded(seed, content)?;
-            let picture = warning::Picture::at_entry(&origin, assets, &mut video)?;
+            let picture = warning::Picture::at_entry(&origin, &content.movement, &mut video)?;
             let played = room_content(
                 content,
                 hud,

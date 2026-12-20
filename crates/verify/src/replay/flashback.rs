@@ -169,3 +169,60 @@ fn an_observed_actor_turn_survives_a_held_input_clock() {
             .contains(&Observation::quantity("flashback.turn", 1))
     );
 }
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn flashback_checkpoint_is_bound_to_its_imported_shows() {
+    use game::production::AdmissionFault;
+    use scenes::flashback::{Brain, BrainPhase, FlashBeats, PriorHits};
+    use types::program::{At, Cursor, Frames, Step, StepIndex, clip};
+
+    let sources = super::played::tests::sources();
+    let rom = super::cartridge::open(&sources.rom).unwrap();
+    let mut art = super::cartridge::from_rom(&rom).unwrap().scenes.flashback;
+    let admit = |cursor, art: &data::assets::flashback::Scene| {
+        let mut state = EncounterState::before_encounter(RoomBackgroundY(0));
+        state.brain = Some(Brain {
+            phase: BrainPhase::Endures {
+                hits: PriorHits::NONE,
+            },
+            flash: FlashBeats::NONE,
+            breath: cursor,
+        });
+        Production::admit_scene(
+            ModeState::Intro(IntroState::Flashback(Box::new(state))),
+            SceneContent::Flashback(Box::new(art.clone())),
+            Rules::default(),
+        )
+    };
+    let shown = Cursor {
+        at: At::On(StepIndex(0)),
+        ..clip::START
+    };
+    let current = admit(shown, &art).unwrap();
+    let saved = current.save().unwrap();
+    assert_eq!(current.restore_from(&saved).unwrap(), current);
+    let control = StepIndex(art.programs.brain.0.len() - 1);
+    for invalid in [
+        clip::START,
+        Cursor {
+            at: At::On(control),
+            ..shown
+        },
+        Cursor {
+            hold: Frames::of::<65535>(),
+            ..shown
+        },
+    ] {
+        assert_eq!(admit(invalid, &art), Err(AdmissionFault::WrongScope));
+    }
+    let Step::Show { hold, .. } = &mut art.programs.brain.0[0] else {
+        panic!("missing opening breath")
+    };
+    *hold = Frames::new(hold.get() + 1).unwrap();
+    let changed = admit(shown, &art).unwrap();
+    assert_eq!(
+        changed.restore_from(&saved),
+        Err(AdmissionFault::ContentChanged)
+    );
+}

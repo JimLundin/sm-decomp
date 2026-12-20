@@ -1,15 +1,22 @@
 use crate::art::{Depth, cell, sheet};
 use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, RomAddress};
+use actors::warning::text::{
+    PositionedGlyph, WarningEnglishCell, WarningEnglishProgram, WarningStroke, WarningSubtitle,
+    WarningTerminalRest,
+};
 use data::assets::art::{Cell, Colour, TileRef};
 use data::assets::ridley_warning::{
     Art, ForegroundArt, ForegroundPatch, Letter, Line, Place, SheetPatch,
 };
+use types::Pair;
+use types::program::{Frames, Program, Step, clip};
 
 const BANK: u8 = 0xa6;
 const SPRITE_LIST: u16 = 0xc4cb;
 const FOREGROUND_LIST: u16 = 0xc4fe;
 const HEADING: u16 = 0xc15d;
+const SUBTITLE_DELAY: u16 = 0xc0dd;
 const SUBTITLE_LIST: u16 = 0xc3b8;
 const GLOW: u16 = 0xc1df;
 const ENGLISH: u16 = 0xc450;
@@ -78,13 +85,13 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
     let subtitle = transfer_list(read, SUBTITLE_LIST, SUBTITLE, |dest, bytes| {
         caption(read, dest, bytes, 7)
     })?;
-    let english = english(read.record("Ceres warning English text"))?;
+    let (letters, rest) = english(read.record("Ceres warning English text"))?;
     let cells = heading
         .cells
         .iter()
         .copied()
         .chain(subtitle.iter().flat_map(|row| row.cells.iter().copied()))
-        .chain(english.iter().filter_map(|slot| slot.glyph));
+        .chain(letters.iter().filter_map(|slot| slot.glyph));
     if !cells.into_iter().all(|cell| {
         sprites
             .iter()
@@ -98,6 +105,21 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
     }) {
         return Err(read.record("Ceres warning lettering").refused(Why::Unknown));
     }
+    let delay = read.operand(RomAddress::new(BANK, SUBTITLE_DELAY), 0xa9)?;
+    let delay = Frames::new(delay).ok_or_else(|| read.refused(Why::Range))?;
+    let mut captions = Vec::new();
+    for line in subtitle {
+        let mut cell = position(line.first);
+        for glyph in line.cells {
+            captions.push(PositionedGlyph {
+                cell,
+                glyph: glyph.look().ok_or_else(|| read.refused(Why::Range))?,
+            });
+            cell.x = cell.x.saturating_add(1);
+        }
+    }
+    let subtitle = WarningSubtitle::new(delay, captions);
+    let english = program(read.record("Ceres warning English text"), letters, rest)?;
     let read = read.record("Ceres warning glow");
     let mut glow = [[Colour::BLACK; 3]; 16];
     let source = read.bytes(RomAddress::new(BANK, GLOW), 96)?;
@@ -213,10 +235,9 @@ fn caption(read: Reader<'_>, dest: u16, bytes: &[u8], palette: u8) -> Result<Lin
     Ok(Line { first, cells })
 }
 
-fn english(read: Reader<'_>) -> Result<Vec<Letter>, Refused> {
-    if read.word(RomAddress::new(BANK, ENGLISH))? != ENGLISH_TIMING
-        || read.word(RomAddress::new(BANK, ENGLISH.wrapping_add(2)))? != 2
-    {
+fn english(read: Reader<'_>) -> Result<(Vec<Letter>, u16), Refused> {
+    let rest = read.word(RomAddress::new(BANK, ENGLISH.wrapping_add(2)))?;
+    if read.word(RomAddress::new(BANK, ENGLISH))? != ENGLISH_TIMING || rest != 2 {
         return Err(read.refused(Why::Layout));
     }
     let mut cursor = ENGLISH.wrapping_add(4);
@@ -235,7 +256,6 @@ fn english(read: Reader<'_>) -> Result<Vec<Letter>, Refused> {
             slots.push(Letter {
                 place: place(dest.wrapping_add(column)).ok_or_else(|| read.refused(Why::Layout))?,
                 glyph,
-                rest: u8::from(!slots.is_empty()).wrapping_mul(2),
             });
         }
         cursor = cursor.wrapping_add(count);
@@ -243,7 +263,48 @@ fn english(read: Reader<'_>) -> Result<Vec<Letter>, Refused> {
     if read.word(RomAddress::new(BANK, cursor))? != 0 {
         return Err(read.refused(Why::Layout));
     }
-    Ok(slots)
+    Ok((slots, rest))
+}
+
+fn position(place: Place) -> Pair<u16> {
+    Pair {
+        x: u16::from(place.column),
+        y: u16::from(place.row),
+    }
+}
+
+fn program(
+    read: Reader<'_>,
+    letters: Vec<Letter>,
+    rest: u16,
+) -> Result<WarningEnglishProgram, Refused> {
+    let bad = || read.refused(Why::Range);
+    let terminal_rest = WarningTerminalRest::new(rest).ok_or_else(bad)?;
+    let pace = Frames::new(rest.checked_add(1).ok_or_else(bad)?).ok_or_else(bad)?;
+    let mut hold = Frames::ONE;
+    let mut strokes = [None, Some(WarningStroke)].into_iter().cycle();
+    let mut cells = Vec::with_capacity(letters.len().saturating_add(1));
+    for letter in letters {
+        let cell = position(letter.place);
+        let show = match letter.glyph {
+            Some(tile) => {
+                let glyph = PositionedGlyph {
+                    cell,
+                    glyph: tile.look().ok_or_else(bad)?,
+                };
+                let stroke = strokes.next().ok_or_else(bad)?;
+                WarningEnglishCell::Letter { glyph, stroke }
+            }
+            None => WarningEnglishCell::Blank(cell),
+        };
+        cells.push(clip::show(show, hold));
+        hold = pace;
+    }
+    cells.push(Step::End);
+    Ok(WarningEnglishProgram {
+        cells: Program(cells),
+        terminal_rest,
+    })
 }
 
 fn english_glyph(read: Reader<'_>, letter: u8) -> Result<Option<Cell>, Refused> {

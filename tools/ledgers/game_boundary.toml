@@ -185,7 +185,7 @@ decisions = 0
 decisions = 22
 
 ["crates/game/src/production/played/warning.rs"]
-decisions = 10
+decisions = 8
 
 ["crates/game/src/production/played/warning_drawing.rs"]
 decisions = 1

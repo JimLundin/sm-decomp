@@ -1,5 +1,8 @@
 use crate::cache::Cache;
+use actors::warning::text::WarningEnglishCell;
+use data::assets::art::{BackgroundPriority, Cell, PaletteRow};
 use data::assets::ridley_warning::{Art, SheetPatch};
+use data::assets::ridley_warning::{Letter, Place};
 use game::exact::encode::tiles;
 use import::rom::Rom;
 use oracle_record::FrameRecord;
@@ -43,8 +46,26 @@ fn check_text(drawing: &mut [u16], cache: &mut Cache, row: &str, art: &Art) {
         done.vram[span.clone()] == drawing[span],
         "{row} carried heading cells"
     );
-    for (index, letter) in art.english.iter().enumerate() {
-        let span = tiles::warning_letter(drawing, letter).unwrap();
+    for (index, step) in art.english.cells.0.iter().enumerate() {
+        let types::program::Step::Show { shows, .. } = step else {
+            continue;
+        };
+        let (position, glyph) = match shows {
+            WarningEnglishCell::Letter { glyph, .. } => (
+                glyph.cell,
+                Some(Cell::from_look(
+                    glyph.glyph,
+                    PaletteRow(5),
+                    BackgroundPriority::Front,
+                )),
+            ),
+            WarningEnglishCell::Blank(cell) => (*cell, None),
+        };
+        let place = Place {
+            column: u8::try_from(position.x).unwrap(),
+            row: u8::try_from(position.y).unwrap(),
+        };
+        let span = tiles::warning_letter(drawing, &Letter { place, glyph }).unwrap();
         assert!(
             done.vram[span.clone()] == drawing[span],
             "{row} English slot {index}"

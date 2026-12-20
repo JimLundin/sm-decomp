@@ -393,6 +393,33 @@ fn intro_room_selected(selection: Selection, mode: Option<&ModeState>) -> bool {
     selection[System::Scene] && matches!(mode, Some(ModeState::Intro(IntroState::Rooms(_))))
 }
 
+fn validate_intro_room(
+    world: &State,
+    selection: Selection,
+    content: &Content,
+) -> Result<(), AdmissionFault> {
+    if selection[System::Movement] || selection[System::Appearance] {
+        return Err(AdmissionFault::WrongScope);
+    }
+    if world.movement.is_none() || world.figure.is_none() {
+        return Err(AdmissionFault::MissingSystemState(System::Movement));
+    }
+    if world.appearance.is_none() {
+        return Err(AdmissionFault::MissingSystemState(System::Appearance));
+    }
+    if world.projectiles.is_none() {
+        return Err(AdmissionFault::MissingSystemState(System::Projectiles));
+    }
+    if content.appearance.is_none() {
+        return Err(AdmissionFault::MissingSystemContent(System::Appearance));
+    }
+    content
+        .movement
+        .as_deref()
+        .ok_or(AdmissionFault::MissingSystemContent(System::Movement))?
+        .validate()
+}
+
 fn validate_scene(
     world: &State,
     selection: Selection,
@@ -401,26 +428,7 @@ fn validate_scene(
 ) -> Result<(), AdmissionFault> {
     match (&world.mode, &content.scene) {
         (Some(ModeState::Intro(IntroState::Rooms(_))), Some(SceneContent::IntroRooms(_))) => {
-            if selection[System::Movement] || selection[System::Appearance] {
-                return Err(AdmissionFault::WrongScope);
-            }
-            if world.movement.is_none() || world.figure.is_none() {
-                return Err(AdmissionFault::MissingSystemState(System::Movement));
-            }
-            if world.appearance.is_none() {
-                return Err(AdmissionFault::MissingSystemState(System::Appearance));
-            }
-            if world.projectiles.is_none() {
-                return Err(AdmissionFault::MissingSystemState(System::Projectiles));
-            }
-            if content.appearance.is_none() {
-                return Err(AdmissionFault::MissingSystemContent(System::Appearance));
-            }
-            content
-                .movement
-                .as_deref()
-                .ok_or(AdmissionFault::MissingSystemContent(System::Movement))?
-                .validate()
+            validate_intro_room(world, selection, content)
         }
         (
             Some(ModeState::Intro(IntroState::Playback(phase))),
@@ -432,8 +440,11 @@ fn validate_scene(
                 Err(AdmissionFault::Playback)
             }
         }
-        (Some(ModeState::Intro(IntroState::Flashback(_))), Some(SceneContent::Flashback(_)))
-        | (Some(ModeState::Intro(IntroState::Discovery(_))), Some(SceneContent::Discovery(_))) => {
+        (
+            Some(ModeState::Intro(IntroState::Flashback(state))),
+            Some(SceneContent::Flashback(art)),
+        ) if scenes::flashback::admits(state, &art.programs) => Ok(()),
+        (Some(ModeState::Intro(IntroState::Discovery(_))), Some(SceneContent::Discovery(_))) => {
             Ok(())
         }
         (
