@@ -1,8 +1,12 @@
+from argparse import ArgumentParser
 from os import environ
+from pathlib import Path
 from sys import argv, executable, stderr, stdin, stdout
-from typing import Final
+from typing import Final, TypedDict, final
 
 from std.collections import FrozenList, ReadableSequence
+from std.result import Err, catching
+from std.schema import TomlValue
 
 lazy from sm_tools.oracle.shell import (
     movie_inputs,
@@ -13,6 +17,7 @@ lazy from sm_tools.oracle.shell import (
 )
 lazy from sm_tools.shell.checkout import ROOT
 lazy from sm_tools.shell.process import measured, streamed
+lazy from sm_tools.shell.repository_data import read, unique_ids
 
 USAGE: Final = "usage: oracle {relock,record-caches,record-case,record-movie,movie-inputs,vary} [ARG ...]"
 
@@ -20,11 +25,51 @@ VARIATION_USAGE: Final = "usage: oracle vary {list,run,reduce} [ARG ...]"
 VARIATION: Final = "prototype/trick-recording/variation"
 
 
+class SavedCases(TypedDict, extra_items=TomlValue):
+    cases: FrozenList[str]
+
+
+@final
+class Reduction:
+    replay_case: Path | None = None
+    replay_bin: Path | None = None
+    tools: Path | None = None
+
+
+def reduction_args(arguments: ReadableSequence[str]) -> ReadableSequence[str]:
+    parser = ArgumentParser(prog="oracle vary reduce", add_help=False)
+    _ = parser.add_argument("--replay-case", type=Path)
+    _ = parser.add_argument("--replay-bin", type=Path)
+    _ = parser.add_argument("--tools", type=Path)
+    options, _ = parser.parse_known_args(arguments, namespace=Reduction())
+    if (
+        options.replay_case is None
+        or "-h" in arguments
+        or "--help" in arguments
+    ):
+        return arguments
+    path = options.replay_case / "case.toml"
+    ids = read(path, schema=SavedCases).get("cases")
+    if not ids:
+        message = f"{path}: no replay cases"
+        raise ValueError(message)
+    unique_ids(path, ids=ids)
+    if options.replay_bin is None or options.tools is not None:
+        return arguments
+    return (*arguments, "--tools", str(options.replay_bin.parent))
+
+
 def variation(arguments: ReadableSequence[str]) -> int:
     match FrozenList(arguments):
         case ["reduce", *args]:
+            prepared = catching(OSError, ValueError)(reduction_args)(args)
+            if isinstance(prepared, Err):
+                _ = stderr.write(f"oracle vary reduce: {prepared.error}\n")
+                return 1
             return streamed(
-                executable, str(ROOT / VARIATION / "reduce_case.py"), *args
+                executable,
+                str(ROOT / VARIATION / "reduce_case.py"),
+                *prepared.value,
             )
         case ["list" | "run", *_]:
             return streamed(
