@@ -1514,7 +1514,8 @@ show immediately before a rest exposes a pre-existing constructed-case differenc
 original's rest would preserve the temporary value of 65,535 there, while the existing
 `C-contact-zero` vector preserves the model's admitted zero result. No such transition was
 found on the installed ordinary records. This round carries the existing vector and does
-not broaden the timer past §1.5. See the [retained boundary](samus-appearance.gaps.md#saved-progress-and-the-zero-time-rest).
+not broaden the timer past §1.5. See the
+[retained boundary](samus-appearance.gaps.md#saved-progress-and-the-zero-time-rest).
 
 At restore, read the saved figure and progress against their mounted content. For the
 ordinary body and tiles, query both consumers with the position the turn leaves, even when
@@ -1522,10 +1523,10 @@ that turn advanced the previous figure's clip or held a rest. The locked elevato
 picture keeps its own §13 route. Existing pending video work and its source identity continue
 through publication. Compare ordinary sprite maps at their existing draw boundary, and
 the transfer selection and published strips where the current cases already observe them.
-The invented vectors compare the selected body and tile material on every cut and each restored suffix
-within that run's mounted look. They also query both mounted art choices from the same
-carried model State without an update between lookups. Game's full checkpoints still
-admit content and rules by their existing identities.
+The invented vectors compare the selected body and tile material on every cut and each
+restored suffix within that run's mounted look. They also query both mounted art choices
+from the same carried model State without an update between lookups.
+Full checkpoints still check content and rules by their existing identities.
 
 ### What the mounted content supplies
 
@@ -1568,11 +1569,11 @@ of the animation's offer and the later spin-end offer at the drawing opportunity
 
 | Row and cuts | What the current locked records show |
 | --- | --- |
-| `samus-input-poses` 434–450 | `appearance/standing-clip` seeds once and witnesses 16 dry standing updates. The next show begins on cut 443. A one-frame longer hold first changes `appearance.time-left` at that cut. |
-| `chain-0057-9FBA` 232–239, 241–249, 251–255 | Each interval enters a rest with zero left on its first update and takes the next shown step on its second. The rest remains the selected position at the cut. Restoring before the current position rather than its successor first changes `appearance.step` at cut 233. |
-| `boss-phantoon` 570–586 | Six rises renew on the last frame of their hold, from one. Zero on that rising step is constructed. |
-| `area-maridia` 195–200, 297–298 and 391–392 | A backward redirect takes its destination on cut 198. Each kind of end gives the next figure on the same cut, at 298 and 392. A constructed jump gives way under the existing Movement rule. |
-| `samus-screw-attack` 73–76 | The Screw Attack branch changes its shown position on cut 74. Its cue follows the separate bank and vector proof. This comparison checks the carried animation quantities. |
+| `samus-input-poses` 434 to 450 | `appearance/standing-clip` seeds once and witnesses 16 dry standing updates. The next show begins on cut 443. A one-frame longer hold first changes `appearance.time-left` at that cut. |
+| `chain-0057-9FBA` 232 to 239, 241 to 249, 251 to 255 | Each interval enters a rest with zero left on its first update and takes the next shown step on its second. The rest remains the selected position at the cut. Restoring at the wrong position first changes `appearance.step` at cut 233. |
+| `boss-phantoon` 570 to 586 | Six rises renew on the last frame of their hold, from one. Zero on that rising step is constructed. |
+| `area-maridia` 195 to 200, 297 to 298 and 391 to 392 | A backward redirect takes its destination on cut 198. Each kind of end gives the next figure on the same cut, at 298 and 392. A constructed jump gives way under the existing Movement rule. |
+| `samus-screw-attack` 73 to 76 | The Screw Attack branch changes its shown position on cut 74. Its cue follows the separate bank and vector proof. This comparison checks the carried animation quantities. |
 
 The independent reference carries the four animation observations for 59 consecutive
 transitions across the seven intervals above, with 66 saved states and 308 suffix transitions
@@ -1581,7 +1582,8 @@ The two ending observations separately confirm the immediate following row's kin
 new figure's same-cut display. The comparison admits unchanged figures and producer inputs
 where they can be read independently. It does not use the record's next animation state
 as input. The bounded countdown probe distinguishes 0 from 1 with invented inputs and
-confirms the rest and end windows. The 0/1 rising boundary and the final restored terminator have constructed cases.
+confirms the rest and end windows. The 0/1 rising boundary and the final restored terminator
+have constructed cases.
 
 The queued upper and lower tile definitions match the source selection on all 59 carried
 cuts, including all three rest cuts. Twelve cuts change at least one queued definition.

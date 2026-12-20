@@ -1,6 +1,7 @@
 # How Samus looks: behaviour spec
 
-Mechanisms: render::palette, render::budget, types::supplies, types::whole_energy, types::suit, types::program
+Mechanisms: render::palette, render::budget, types::supplies,
+  types::whole_energy, types::suit, types::program
 
 What the player sees of Samus's animation from one frame to the next: which step of her pose's
 clip shows and for how long, how a clip loops, branches and ends, where the clip of the pose she
@@ -1639,7 +1640,8 @@ The boost lap is Appearance State under §5.
   C-program-look-missing-kept].
 - checked: constructed (C-program-zero-count, C-program-look, C-program-look-branch,
   C-program-look-end, C-program-look-kept, C-program-terminator, C-program-position-limit,
-  C-program-long-start, C-program-look-missing-kept); oracle (appearance/standing-clip for carried playback).
+  C-program-long-start, C-program-look-missing-kept) and oracle
+  (appearance/standing-clip for carried playback).
 
 Each show names the family's runtime frame. `player::appearance::BodyLook` gives the figure
 and step used to select that frame's picture and matching tile material. When a carried
@@ -1694,7 +1696,8 @@ Holds keep the bounds in §1.5.
   - `OrdinaryBodyPicture` (`BodyPiece`, `ChestPiece`, `StepPicture`)
 - [src/appearance/body.rs](../../crates/clean/player/src/appearance/body.rs)
   - `AppearanceClipLook` (`BodyLook::frame`, `BodyContent::mounted_frame`)
-  - `OrdinaryBodyPicture` (`BodyDraw`, `BodyDrawing::picture`, `BodyLook`, `MissingLook`, `RotatingView`)
+  - `OrdinaryBodyPicture` (`BodyDraw`, `BodyDrawing::picture`, `BodyLook`, `MissingLook`,
+    `RotatingView`)
 - [src/appearance/cannon.rs](../../crates/clean/player/src/appearance/cannon.rs)
   - `CannonItemDelay` (`CannonDelay`, `CannonDelay::after`; `types::item_controls`'s
     `ItemControlAnswer` and `ItemControlOutcome`)

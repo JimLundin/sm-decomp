@@ -16,8 +16,9 @@ refuses an unknown pose or step, a time above 255 or a boost stage above 4.
 end and spin turn before Movement. After the move, the appearance update sees the
 movement outcome, the chosen figure, the energy after the hit and the active items.
 The [picture code](../../crates/game/src/production/played/samus_picture.rs) uses
-the same `BodyLook` as [tile selection](../../crates/game/src/production/played/samus.rs). The two consumers can run at different
-times, and a flicker can suppress drawing while tiles are still delivered.
+the same `BodyLook` as [tile selection](../../crates/game/src/production/played/samus.rs).
+The two consumers can run at different times. A flicker can suppress drawing while
+tiles are still delivered.
 
 ### Saved progress and the zero-time rest
 

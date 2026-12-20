@@ -834,9 +834,10 @@ rules.
 `TouchdownRequests`: `$91:F010` calls `$91:F046` before its response. Old movement
 and old pose are `$0A23`/`$0A20`. `$91:F056` gates the ending sound on cinematic activity;
 `$91:F05B` selects screw-specific ending only for prior spinning with the prior selected
-ScrewAttack sprite; prior wall-jumping always offers SpinEnded. The [pose map](../../crates/data/src/assets/samus/map.rs)
-recovers the prior sprite with `figure_of`. Current items and the new figure cannot
-reconstruct that prior selection. Ending requests at `$91:F06B`
+ScrewAttack sprite. Prior wall-jumping always offers SpinEnded. The
+[pose map](../../crates/data/src/assets/samus/map.rs) recovers the prior sprite with
+`figure_of`. Current items and the new figure cannot reconstruct that prior selection.
+Ending requests at `$91:F06B`
 and `$91:F074` are library 1, allowance 6, independently of appearance's normal-drawing
 allowance 15. `$91:F078..F080` selects hard from whole vertical speed; `$91:F082..F085`
 returns on zero fraction on the other branch. A total-speed test is wrong. The current
