@@ -2417,7 +2417,7 @@ and replaces just its pieces.
 | --- | --- |
 | Vent puff figures | [Bank A6](https://patrickjohnston.org/bank/A6#fF142), `$F142..F259` with seven records per direction, and `$F25A..F373` for their boxes. Each has one zero-offset part. Verify one shared touch reaction and one shared shot reaction over the nonempty lists of the four facings, after bounds-checking and before extracting geometry. Figures 1 to 5 each hold one box, figures 6 to 7 none. |
 | Placed vent | [Bank A0](https://patrickjohnston.org/bank/A0#f804F), `$804F` selects a part with no pieces and a single point in `$8059`. Its touch reaction differs from the visible puffs' native reaction. Admit it as its own one-figure phase with its existing touch result. |
-| Contact order and coordinate | `$A0:8FD4..9057` and `$A0:9A5A..9B7E`. Read the starting cut's phase, room anchor from `$0F7A/$0F7E`, eligible body and protection as the actor turn starts. Add part offset and rectangle offsets independently on each axis. The picture at the later cut uses resulting phase and may translate by `$7E:7010/$7012` when mounted. |
+| Contact order and coordinate | `$A0:8FD4..9057` and `$A0:9A5A..9B7E`. Read the starting cut's phase, room anchor from `$0F7A` and `$0F7E`, eligible body and protection as the actor turn starts. Add part offset and rectangle offsets independently on each axis. The picture at the later cut uses resulting phase and may translate by `$7E:7010` and `$7012` when mounted. |
 | Ceres door species | [Bank A0](https://patrickjohnston.org/bank/A0#fE23F), `$E23F` plus 8 and 10 are horizontal and vertical half-sizes. This species supplies the ordinary doors, mounted shaft door and passage variants. |
 | Ridley's body | [Bank A6](https://patrickjohnston.org/bank/A6#fE983), `$E983..EAE0` and the picture and box targets those 11 records reference. The ten side looks have four parts and five box occurrences each. The front look has one part and two boxes. Preserve all 52 occurrences in their parts, including boxes shared between different looks. The 52 entries carry one reaction pair across these looks. |
 | Ridley's part window | [Bank A0](https://patrickjohnston.org/bank/A0#f9538), `$9538..9558`: the unsigned carry of each origin-plus-part-offset addition reaches the subsequent addition of 128. The unadjusted coordinates reach the piece writer. `$955B..956F` selects [bank 81](https://patrickjohnston.org/bank/81#f8B22)'s near or far extended writer separately per part. Both add the full stored X word, including its size bit, and keep carry entering the Y add. Each starts from the carried sprite cursor. |
@@ -2461,8 +2461,8 @@ the published cut. Keep any resumed cuts and existing digest/count receipts.
 
 ### Multipart picture controls
 
-Decode the current body look from `$0F8E`, the room position and camera from
-`$0F7A/$0F7E` and `$0911/$0915`, and use the part rules above to extract the
+Decode the current body look from `$0F8E`, the room position from `$0F7A` and `$0F7E`
+and the camera from `$0911` and `$0915`. Apply the part rules above to extract the
 expected ordered pieces. Check low entries and the two high settings per slot
 both in prepared WRAM and physical OAM. No masking of part rows or settings.
 

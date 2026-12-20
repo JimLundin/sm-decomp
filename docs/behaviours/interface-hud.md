@@ -1073,7 +1073,7 @@ countdown as the frame leaves it.
 
 - kind: output.
 - summary: the countdown contributes its figures through the
-  [sprite draw list](sprite-draw-list.md#appending-to-a-picture-already-being-prepared-1440-proposal).
+  [sprite draw list](sprite-draw-list.md#appending-to-a-picture-already-being-prepared).
 - params: none.
 - switch: none.
 - A `Shown` countdown offered by the picture's owner → a `Countdown` layer contribution in
