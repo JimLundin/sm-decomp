@@ -1,29 +1,15 @@
 use crate::audio::{
-    Content, EffectClip, EffectPartContent, EffectVoiceId, GroupState, MusicEvent, PartState,
-    Playback, ResidentMusicReply, SongMix, SongState, SoundGroup, State, TrackContent,
+    Content, CueId, EffectClip, EffectPartContent, EffectVoiceId, GroupState, MusicEvent,
+    PartState, Playback, ResidentMusicReply, SongMix, SongState, SoundGroup, State, TrackContent,
     TrackPosition, TrackState,
 };
 use crate::effects::{AdmittedGroup, PlayingPart};
 use crate::music::{AdmittedSong, AdmittedTrack, fractional};
+use crate::refusal::Inadmissible;
 use crate::sender::SenderCheckpoint;
 use enum_map::EnumMap;
 use std::collections::BTreeSet;
 const MOST_ECHO_LEVEL: u8 = 127;
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Inadmissible {
-    ResidentReply,
-    SongGraph,
-    EffectContent,
-    SavedSong,
-    SenderGroup,
-    EffectHistory,
-    RequestFamily,
-    PreparedCue,
-    LiveCue,
-    LivePartShape,
-    VoiceOrder,
-    LivePart,
-}
 #[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Admission {
     pub timbres: usize,
@@ -143,7 +129,7 @@ impl Admission {
             | MusicEvent::Complete => true,
         }
     }
-    fn admits_cue_clip(self, content: &Content, cue: crate::CueId, clip: &EffectClip) -> bool {
+    fn admits_cue_clip(self, content: &Content, cue: CueId, clip: &EffectClip) -> bool {
         let Ok(group) = content.effect_bank.queue(cue) else {
             return false;
         };

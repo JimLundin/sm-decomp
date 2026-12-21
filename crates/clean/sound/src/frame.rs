@@ -1,8 +1,9 @@
-use crate::admission::{Admission, Inadmissible};
+use crate::admission::Admission;
 use crate::audio::{Content, CueId, EffectVoiceId, ResidentMusicReply, SoundGroup, State};
 use crate::effect_bank::EffectRefusal;
 use crate::effects::{AdmittedGroup, EffectTurnError};
 use crate::music::AdmittedSong;
+use crate::refusal::Inadmissible;
 use crate::sender::SenderCheckpoint;
 use crate::sender::{EffectOfferResult, EffectService, EffectServiceResult, EffectWork};
 use crate::{effects, music};

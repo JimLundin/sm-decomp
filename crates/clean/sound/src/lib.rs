@@ -15,8 +15,9 @@ mod effects;
 pub mod frame;
 mod music;
 mod music_request;
+mod refusal;
 pub mod sender;
-pub use admission::{Admission, Inadmissible};
+pub use admission::Admission;
 pub use effect_bank::{
     EffectBank, EffectBankError, EffectBankRow, EffectOccasion, EffectOffer, EffectRefusal,
 };
@@ -29,6 +30,7 @@ pub use music_request::{
     MusicTrack, MusicTrackSelection, MusicWaiting, NoMusicSetLoading, PreparedMusicRequest,
     SharedTrackId, WaitingMusicChange,
 };
+pub use refusal::Inadmissible;
 pub use sender::{
     DemoPlayback, EffectBatch, EffectDisposition, EffectOfferResult, EffectSender, EffectService,
     EffectServiceResult, EffectWork, ExplosionSuppression, OfferCurrent, PopulationSoundOffers,
