@@ -74,6 +74,43 @@ def write(path: Path, text: str) -> None:
     _ = path.write_text(text, encoding="utf-8")
 
 
+def test_replay_checks_only_features_built_for_the_selected_target(
+    tmp_path: Path,
+) -> None:
+    write(tmp_path / "src/lib.rs", "")
+    write(tmp_path / "shared/src/lib.rs", "")
+    write(
+        tmp_path / "shared/Cargo.toml",
+        """[package]
+name = "shared"
+version = "1.0.0"
+[features]
+active = []
+inactive = []
+""",
+    )
+    manifest = """[package]
+name = "verify"
+version = "1.0.0"
+edition = "2024"
+[workspace]
+[dependencies]
+shared = { path = "shared", features = ["active"] }
+[target.'cfg(loom)'.dependencies]
+shared = { path = "shared", features = ["inactive"] }
+"""
+    path = tmp_path / "Cargo.toml"
+    write(path, manifest)
+    measured = check_mutants.replay_dependencies(tmp_path, locked=False)
+    assert "shared v1.0.0 (shared) [active]" in measured
+    assert measured == check_mutants.replay_dependencies(tmp_path, locked=True)
+
+    write(path, manifest.replace('"active"', '"inactive"'))
+    changed = check_mutants.replay_dependencies(tmp_path, locked=True)
+    assert "shared v1.0.0 (shared) [inactive]" in changed
+    assert measured != changed
+
+
 def test_rule_inventory_includes_entries_without_a_fault_or_case(
     tmp_path: Path,
 ) -> None:
@@ -89,9 +126,7 @@ def test_rule_inventory_includes_entries_without_a_fault_or_case(
     )
     write(specs / "world-blocks.decode.md", "### Notes\n")
     found = catalogue_rules(catalogue_specs(tmp_path))
-    assert found == Ok(
-        FrozenList(("world-blocks/Closure", "world-blocks/Untested"))
-    )
+    assert found == Ok(FrozenList(("world-blocks/Closure", "world-blocks/Untested")))
     with (specs / "world-blocks.md").open("a", encoding="utf-8") as spec:
         _ = spec.write("### Untested\n")
     assert isinstance(catalogue_rules(catalogue_specs(tmp_path)), Err)
@@ -99,16 +134,18 @@ def test_rule_inventory_includes_entries_without_a_fault_or_case(
 
 def kill_block(entry: Fault) -> FrozenList[str]:
     replay = f"TIMING replay case={entry.case} seconds=0.100000"
-    return FrozenList((
-        replay,
-        f"KILLED {entry.name}: {entry.case} difference",
-        f"TIMING restoration fault={entry.name} seconds=0.100000",
-        "TIMING input-check seconds=0.100000",
-        "TIMING compilation seconds=0.100000",
-        replay,
-        "TIMING input-check seconds=0.100000",
-        f"RESTORED PASS {entry.case}",
-    ))
+    return FrozenList(
+        (
+            replay,
+            f"KILLED {entry.name}: {entry.case} difference",
+            f"TIMING restoration fault={entry.name} seconds=0.100000",
+            "TIMING input-check seconds=0.100000",
+            "TIMING compilation seconds=0.100000",
+            replay,
+            "TIMING input-check seconds=0.100000",
+            f"RESTORED PASS {entry.case}",
+        )
+    )
 
 
 def test_rule_credit_requires_its_assigned_fault_and_complete_receipt() -> None:
@@ -142,29 +179,31 @@ def test_rule_credit_requires_its_assigned_fault_and_complete_receipt() -> None:
         "VentPlaced: unknown",
         "Unassigned faults: 1",
     )
-    for label, lines in FrozenOrderedDict.of({
-        "swapped restoration and resumed case": (
-            *contact[:2],
-            other_restoration,
-            other_resumed,
-            contact_pass,
-        ),
-        "wrong restoration fault": (
-            *contact[:2],
-            other_restoration,
-            *contact[3:],
-        ),
-        "wrong resumed case": (*contact[:5], other_resumed, *contact[6:]),
-        "wrong kill name": kill_block(replace(fault, name="contacts")),
-        "unassigned": kill_block(unassigned),
-        "orphaned pass": contact[-1:],
-        "missing restoration": (*contact[:2], *contact[3:]),
-        "missing resumed replay": (*contact[:5], *contact[6:]),
-        "duplicate kill": (*contact[:2], *contact[1:]),
-        "duplicate restoration": (*contact[:3], *contact[2:]),
-        "duplicate resumed replay": (*contact[:6], *contact[5:]),
-        "duplicate pass": (*contact, *contact[-1:]),
-    }).items():
+    for label, lines in FrozenOrderedDict.of(
+        {
+            "swapped restoration and resumed case": (
+                *contact[:2],
+                other_restoration,
+                other_resumed,
+                contact_pass,
+            ),
+            "wrong restoration fault": (
+                *contact[:2],
+                other_restoration,
+                *contact[3:],
+            ),
+            "wrong resumed case": (*contact[:5], other_resumed, *contact[6:]),
+            "wrong kill name": kill_block(replace(fault, name="contacts")),
+            "unassigned": kill_block(unassigned),
+            "orphaned pass": contact[-1:],
+            "missing restoration": (*contact[:2], *contact[3:]),
+            "missing resumed replay": (*contact[:5], *contact[6:]),
+            "duplicate kill": (*contact[:2], *contact[1:]),
+            "duplicate restoration": (*contact[:3], *contact[2:]),
+            "duplicate resumed replay": (*contact[:6], *contact[5:]),
+            "duplicate pass": (*contact, *contact[-1:]),
+        }
+    ).items():
         assert report(("\n".join(lines),)) == expected, label
     assert report(("\n".join(contact[:-1]), contact_pass)) == expected
     assert report(("\n".join((*contact, *kill_block(unassigned))),)) == (
@@ -175,11 +214,13 @@ def test_rule_credit_requires_its_assigned_fault_and_complete_receipt() -> None:
 
 @pytest.mark.parametrize(
     ("cached", "stamped", "status"),
-    FrozenList((
-        (False, None, 2),
-        (True, None, 3),
-        (True, "asset_sha256 = 'old'\n", 3),
-    )),
+    FrozenList(
+        (
+            (False, None, 2),
+            (True, None, 3),
+            (True, "asset_sha256 = 'old'\n", 3),
+        )
+    ),
 )
 def test_selectable_refuses_missing_or_stale_cache_before_loading_manifest(
     tmp_path: Path, *, cached: bool, stamped: str | None, status: int
@@ -191,9 +232,7 @@ def test_selectable_refuses_missing_or_stale_cache_before_loading_manifest(
     )
     if stamped is not None:
         write(tmp_path / INSTALLED, stamped)
-    assert (
-        check_mutants.replay_faults(tmp_path, environment=environment) == status
-    )
+    assert check_mutants.replay_faults(tmp_path, environment=environment) == status
 
 
 def test_selection_preserves_manifest_order_and_original_switches() -> None:
@@ -223,25 +262,19 @@ def test_the_build_and_two_selectors_are_mutually_exclusive() -> None:
         assert stopped.value.code == 2
 
 
-def selectable_fixture(
-    folder: Path, *, calls: Path, case: str
-) -> SelectableTree:
+def selectable_fixture(folder: Path, *, calls: Path, case: str) -> SelectableTree:
     tree = folder / "source"
     tree.mkdir()
     binary = replay_bin(
         folder / "replay",
         calls=calls,
         default=(0, outcome("pass", case)),
-        by_selector=FrozenOrderedDict.of({
-            "2": (1, outcome("difference", case))
-        }),
+        by_selector=FrozenOrderedDict.of({"2": (1, outcome("difference", case))}),
     )
     build = Build(
         tree=tree, executable=binary, environment=FrozenOrderedDict[str, str]()
     )
-    return SelectableTree(
-        build=build, frozen=capture(tree, listing=scratch_files)
-    )
+    return SelectableTree(build=build, frozen=capture(tree, listing=scratch_files))
 
 
 def test_missing_selectors_stop_before_building(
@@ -312,8 +345,7 @@ def test_fault_selection_builds_the_whole_roster_and_runs_one_switch(
     assert run("--case", fault.case) == 0
     assert run("--name", fault.name) == 0
     assert (
-        FrozenList(calls.read_text(encoding="utf-8").splitlines())
-        == ("", "2", "") * 2
+        FrozenList(calls.read_text(encoding="utf-8").splitlines()) == ("", "2", "") * 2
     )
     assert_focused_output(capsys.readouterr().out)
 
@@ -321,16 +353,12 @@ def test_fault_selection_builds_the_whole_roster_and_runs_one_switch(
 def assert_focused_output(log: str) -> None:
     assert log.count("BASELINE PASS audio/example") == 2
     assert (
-        log.count(
-            "KILLED zero: audio/example difference at cut 3 on audio.reply0"
-        )
-        == 2
+        log.count("KILLED zero: audio/example difference at cut 3 on audio.reply0") == 2
     )
     assert log.count("RESTORED PASS audio/example") == 2
     assert log.count("1 fault detected and restored") == 2
     assert all(
-        detail not in log
-        for detail in ("TIMING ", "RECEIPTS ", "SELECTOR OFF ")
+        detail not in log for detail in ("TIMING ", "RECEIPTS ", "SELECTOR OFF ")
     )
 
 
@@ -351,10 +379,7 @@ def test_list_needs_only_the_index_and_faults(
     ]
     selector = "row-1/0-9"
     assert check_mutants.list_cases((selector,), root=tmp_path) == 0
-    assert (
-        capsys.readouterr().out
-        == f"run played --diagnostic {selector}\tstale\n"
-    )
+    assert capsys.readouterr().out == f"run played --diagnostic {selector}\tstale\n"
     loaded = fault_manifest((tmp_path / MANIFEST).read_text())
     _, played = loaded.faults
     assert FrozenList(loaded.select(case=selector).items()) == ((2, played),)
@@ -392,9 +417,7 @@ def test_played_witnesses_use_unambiguous_ordered_movie_cuts(
         tmp_path / BASELINE,
         FABRICATED_BASELINE.replace("audio/example", played.case),
     )
-    ambiguous = validate_coverage(
-        coverage_inputs(tmp_path), faults=(played, indexed)
-    )
+    ambiguous = validate_coverage(coverage_inputs(tmp_path), faults=(played, indexed))
     assert isinstance(ambiguous, Err)
     assert "ambiguous replay ID" in str(ambiguous.error)
 
@@ -407,10 +430,12 @@ def test_the_runner_supplies_replay_data_to_faults_but_not_to_its_build(
         "from sm_tools.faults.shell.check_mutants import faults; "
         "raise SystemExit(faults(argv[1:], root=Path.cwd()))"
     )
-    environment = FrozenOrderedDict.of({
-        "PYTHONPATH": str(ROOT / "tools/src"),
-        "SM_REPLAY_DATA": str(tmp_path / "missing-replay-data"),
-    })
+    environment = FrozenOrderedDict.of(
+        {
+            "PYTHONPATH": str(ROOT / "tools/src"),
+            "SM_REPLAY_DATA": str(tmp_path / "missing-replay-data"),
+        }
+    )
     replayed = output(executable, "-c", command, cwd=tmp_path, env=environment)
     assert replayed.returncode == 3
     assert replayed.stdout
@@ -419,9 +444,7 @@ def test_the_runner_supplies_replay_data_to_faults_but_not_to_its_build(
         "from pathlib import Path; from sm_tools.faults.shell.check_mutants import faults; "
         "\ntry:\n    faults(('build',), root=Path.cwd())\nexcept FileNotFoundError:\n    raise SystemExit(17)"
     )
-    built = output(
-        executable, "-c", build_command, cwd=tmp_path, env=environment
-    )
+    built = output(executable, "-c", build_command, cwd=tmp_path, env=environment)
     assert built.returncode == 17, built.stderr.decode()
 
 
@@ -432,16 +455,20 @@ def test_check_mutants_no_longer_builds_or_replays() -> None:
 
 
 def artifact(root: Path, built: Path) -> FrozenOrderedDict[str, object]:
-    return FrozenOrderedDict.of({
-        "reason": "compiler-artifact",
-        "package_id": f"path+{(root / 'crates/verify').as_uri()}#0.1.0",
-        "profile": FrozenOrderedDict.of({"test": False}),
-        "target": FrozenOrderedDict.of({
-            "name": "replay",
-            "kind": FrozenList(("bin",)),
-        }),
-        "executable": str(built),
-    })
+    return FrozenOrderedDict.of(
+        {
+            "reason": "compiler-artifact",
+            "package_id": f"path+{(root / 'crates/verify').as_uri()}#0.1.0",
+            "profile": FrozenOrderedDict.of({"test": False}),
+            "target": FrozenOrderedDict.of(
+                {
+                    "name": "replay",
+                    "kind": FrozenList(("bin",)),
+                }
+            ),
+            "executable": str(built),
+        }
+    )
 
 
 FAKE_CARGO: Final = """import json, sys
@@ -456,19 +483,27 @@ def finishing(
     root: Path, status: int, rows: ReadableSequence[object]
 ) -> FrozenOrderedDict[str, str]:
     package = root / "crates/verify"
-    metadata = FrozenOrderedDict.of({
-        "packages": FrozenList((
-            FrozenOrderedDict.of({
-                "name": "verify",
-                "manifest_path": str(package / "Cargo.toml"),
-                "id": f"path+{package.as_uri()}#0.1.0",
-            }),
-        ))
-    })
-    outputs = FrozenOrderedDict.of({
-        "metadata": (0, dumps(metadata, default=dict)),
-        "build": (status, "\n".join(dumps(row, default=dict) for row in rows)),
-    })
+    metadata = FrozenOrderedDict.of(
+        {
+            "packages": FrozenList(
+                (
+                    FrozenOrderedDict.of(
+                        {
+                            "name": "verify",
+                            "manifest_path": str(package / "Cargo.toml"),
+                            "id": f"path+{package.as_uri()}#0.1.0",
+                        }
+                    ),
+                )
+            )
+        }
+    )
+    outputs = FrozenOrderedDict.of(
+        {
+            "metadata": (0, dumps(metadata, default=dict)),
+            "build": (status, "\n".join(dumps(row, default=dict) for row in rows)),
+        }
+    )
     cargo = root / "bin/cargo"
     write(cargo, f"#!{executable}\n{FAKE_CARGO}")
     cargo.chmod(0o755)
@@ -497,10 +532,12 @@ def test_cargo_reported_artifact_is_required_and_respects_its_location(
         (),
         (built, built),
         (
-            FrozenOrderedDict.of({
-                **built,
-                "executable": str(tmp_path / "missing"),
-            }),
+            FrozenOrderedDict.of(
+                {
+                    **built,
+                    "executable": str(tmp_path / "missing"),
+                }
+            ),
         ),
     ):
         refused = finishing(tmp_path, 0, rows)
@@ -520,25 +557,35 @@ def test_a_failed_build_names_the_fault_each_error_is_in(
 ) -> None:
     source = b"fn f() { match ::gamma_rt::active() { /* fault 1 */ 1 => { x }, /* original */ _ => { y } } }"
     write(tmp_path / "src/lib.rs", source.decode())
-    error = FrozenOrderedDict.of({
-        "reason": "compiler-message",
-        "message": FrozenOrderedDict.of({
-            "level": "error",
-            "message": "cannot find value `x` in this scope",
-            "spans": FrozenList((
-                FrozenOrderedDict.of({
-                    "file_name": "src/lib.rs",
-                    "byte_start": source.index(b"x"),
-                    "line_start": 1,
-                    "is_primary": True,
-                }),
-            )),
-        }),
-    })
-    warning = FrozenOrderedDict.of({
-        "reason": "compiler-message",
-        "message": FrozenOrderedDict.of({"level": "warning"}),
-    })
+    error = FrozenOrderedDict.of(
+        {
+            "reason": "compiler-message",
+            "message": FrozenOrderedDict.of(
+                {
+                    "level": "error",
+                    "message": "cannot find value `x` in this scope",
+                    "spans": FrozenList(
+                        (
+                            FrozenOrderedDict.of(
+                                {
+                                    "file_name": "src/lib.rs",
+                                    "byte_start": source.index(b"x"),
+                                    "line_start": 1,
+                                    "is_primary": True,
+                                }
+                            ),
+                        )
+                    ),
+                }
+            ),
+        }
+    )
+    warning = FrozenOrderedDict.of(
+        {
+            "reason": "compiler-message",
+            "message": FrozenOrderedDict.of({"level": "warning"}),
+        }
+    )
     environment = finishing(tmp_path, 101, (warning, error))
     fault = Fault(
         name="sample",
@@ -620,11 +667,13 @@ def test_synced_tree_rewrites_only_changed_files_and_drops_the_rest(
     sync_tree(
         root,
         tree=tree,
-        files=FrozenOrderedDict.of({
-            kept: b"kept\n",
-            patched: b"fault 1\n",
-            gone: b"gone\n",
-        }),
+        files=FrozenOrderedDict.of(
+            {
+                kept: b"kept\n",
+                patched: b"fault 1\n",
+                gone: b"gone\n",
+            }
+        ),
     )
     built = 1_000_000_000
     for path in scratch_files(tree):
@@ -634,10 +683,12 @@ def test_synced_tree_rewrites_only_changed_files_and_drops_the_rest(
         tree=tree,
         files=FrozenOrderedDict.of({kept: b"kept\n", patched: b"fault 2\n"}),
     )
-    assert FrozenOrderedSet(scratch_files(tree)) == FrozenOrderedSet((
-        tree / kept,
-        tree / patched,
-    ))
+    assert FrozenOrderedSet(scratch_files(tree)) == FrozenOrderedSet(
+        (
+            tree / kept,
+            tree / patched,
+        )
+    )
     assert not (tree / "crates/gone").exists()
     assert (tree / kept).stat().st_mtime_ns == built
     assert (tree / patched).stat().st_mtime_ns > built
@@ -671,11 +722,13 @@ def failures(
         tmp_path / "replay",
         calls=calls,
         fixture=ReplayFixture(
-            by_call=FrozenList((
-                baseline or healthy,
-                result,
-                restored or healthy,
-            ))
+            by_call=FrozenList(
+                (
+                    baseline or healthy,
+                    result,
+                    restored or healthy,
+                )
+            )
         ),
     )
     return replay_selectable(
@@ -768,9 +821,7 @@ def test_a_failed_fault_run_ends_with_the_line_naming_its_failures(
             environment=FrozenOrderedDict[str, str](),
         )
         return use(
-            SelectableTree(
-                build=build, frozen=capture(tree, listing=scratch_files)
-            )
+            SelectableTree(build=build, frozen=capture(tree, listing=scratch_files))
         )
 
     assert (
@@ -865,9 +916,7 @@ def test_supported_responsibilities_cannot_lose_faults() -> None:
     known = coverage_inputs(ROOT)
     assert validate_coverage(known, faults=faults) == Ok(None)
     for owner in FrozenOrderedSet(fault.responsibility for fault in faults):
-        kept = FrozenList(
-            fault for fault in faults if fault.responsibility != owner
-        )
+        kept = FrozenList(fault for fault in faults if fault.responsibility != owner)
         assert isinstance(validate_coverage(known, faults=kept), Err)
     first, *rest = faults
     for changed in (
@@ -876,9 +925,7 @@ def test_supported_responsibilities_cannot_lose_faults() -> None:
         replace(first, rule="samus-movement/DoesNotExist"),
         replace(first, rule="shared-random/AdvanceRandom"),
     ):
-        assert isinstance(
-            validate_coverage(known, faults=(changed, *rest)), Err
-        )
+        assert isinstance(validate_coverage(known, faults=(changed, *rest)), Err)
 
 
 def test_every_case_rule_is_a_catalogue_entry() -> None:
@@ -904,23 +951,25 @@ def fabricated_repository(root: Path) -> None:
     fabricate_coverage(root)
     write(
         root / MANIFEST,
-        "\n".join((
-            "[[fault]]",
-            'name = "zero"',
-            'responsibility = "audio"',
-            'file = "crates/game/src/production.rs"',
-            'before = "measured"',
-            'after = "zero"',
-            'case = "audio/example"',
-            "[[fault]]",
-            'name = "stale"',
-            'responsibility = "played"',
-            f'file = "{PLAYED_RUNNER}"',
-            'before = "pad"',
-            'after = "stale"',
-            'case = "row-1/0-9"',
-            "",
-        )),
+        "\n".join(
+            (
+                "[[fault]]",
+                'name = "zero"',
+                'responsibility = "audio"',
+                'file = "crates/game/src/production.rs"',
+                'before = "measured"',
+                'after = "zero"',
+                'case = "audio/example"',
+                "[[fault]]",
+                'name = "stale"',
+                'responsibility = "played"',
+                f'file = "{PLAYED_RUNNER}"',
+                'before = "pad"',
+                'after = "stale"',
+                'case = "row-1/0-9"',
+                "",
+            )
+        ),
     )
     write(root / PLAYED_RUNNER, "let held = pad;\n")
 
@@ -973,7 +1022,9 @@ def test_manifest_keeps_each_spelling_of_the_same_source(
     source = "crates/game/src/production.rs"
     alternate = f"./{source}"
     raw = (tmp_path / MANIFEST).read_text()
-    runtime_callers = f'[runtime_callers]\n"{alternate}" = ["first"]\n"{source}" = ["second"]\n'
+    runtime_callers = (
+        f'[runtime_callers]\n"{alternate}" = ["first"]\n"{source}" = ["second"]\n'
+    )
     original = fault_manifest(raw + runtime_callers)
     aliased = fault_manifest(raw.replace(source, alternate) + runtime_callers)
     assert FrozenList(original.callers.items()) == (
@@ -1036,9 +1087,7 @@ def test_a_fault_in_the_content_loader_is_owned(tmp_path: Path) -> None:
             'file = "crates/game/src/content/loader.rs"',
         ),
     )
-    write(
-        tmp_path / "crates/game/src/content/loader.rs", "let set = measured;\n"
-    )
+    write(tmp_path / "crates/game/src/content/loader.rs", "let set = measured;\n")
     assert check_mutants.run(("validate",), root=tmp_path) == 0
 
 
@@ -1054,7 +1103,9 @@ def test_a_baseline_case_without_an_expected_outcome_stops_validation(
 
 def played_report(stop: str, row: str = "row-1") -> str:
     held = 9 if stop == "End" else 4
-    return f'PLAYED_ALONE row={row} start=0 held={held} stop={stop} seed_held=["energy"]\n'
+    return (
+        f'PLAYED_ALONE row={row} start=0 held={held} stop={stop} seed_held=["energy"]\n'
+    )
 
 
 def test_a_played_run_kills_on_any_difference_or_data_failure() -> None:
@@ -1063,11 +1114,13 @@ def test_a_played_run_kills_on_any_difference_or_data_failure() -> None:
     ended = receipt(played_report("End"), case=case)
     assert ended is not None
     assert ended.passed
-    observed = FrozenOrderedDict.of({
-        "id": case,
-        "report": stopped.strip(),
-        "outcome": FrozenOrderedDict.of({"status": "difference"}),
-    })
+    observed = FrozenOrderedDict.of(
+        {
+            "id": case,
+            "report": stopped.strip(),
+            "outcome": FrozenOrderedDict.of({"status": "difference"}),
+        }
+    )
     assert receipt(stopped, case=case) == receipt_of(
         observed, status="difference", location=" at cut 5 on camera.x"
     )
@@ -1093,17 +1146,13 @@ def test_a_played_run_kills_on_any_difference_or_data_failure() -> None:
     for result, killed in (
         (played(0, stopped), True),
         (
-            played(
-                1, 'replay: played: DataFailure { cut: None, source: "pad" }'
-            ),
+            played(1, 'replay: played: DataFailure { cut: None, source: "pad" }'),
             True,
         ),
         (
             played(
                 0,
-                played_report(
-                    'At(DataFailure { cut: Some(5), source: "pad" })'
-                ),
+                played_report('At(DataFailure { cut: Some(5), source: "pad" })'),
             ),
             True,
         ),
@@ -1119,9 +1168,7 @@ def test_a_played_run_kills_on_any_difference_or_data_failure() -> None:
         ),
         (played(0, played_report("End")), False),
     ):
-        found = (
-            detected(fault, replay=result, crashes=CRASHES).value is not None
-        )
+        found = detected(fault, replay=result, crashes=CRASHES).value is not None
         assert found == killed, result
 
 
@@ -1135,9 +1182,7 @@ def test_a_played_startup_result_other_than_a_data_failure_is_invalid() -> None:
         case="row-1/0-9",
     )
     startup = 'replay: played: Unsupported { cut: None, dependency: "pad" }'
-    found = detected(
-        fault, replay=replay(1, startup, fault.case), crashes=CRASHES
-    )
+    found = detected(fault, replay=replay(1, startup, fault.case), crashes=CRASHES)
     assert found.value is None
     first_line, *_ = found.lines
     assert first_line.startswith("INVALID stale: "), found.lines

@@ -86,3 +86,7 @@ debug = "line-tables-only"
 incremental = true
 codegen-units = 16
 lto = false
+
+# Keep verifier edits local to smaller compilation units during replay and fault checks.
+[profile.verify.package.verify]
+codegen-units = 128
