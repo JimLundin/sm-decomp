@@ -207,7 +207,7 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
 fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_fade_follows() {
     let mut content = content();
     let mut plans = content.loader.into_plans();
-    plans.her.suits.power =
+    plans.her.suits[types::suit::Suit::Power] =
         render::SeenColours([render::Colour::new(0x0123).unwrap(); render::SEEN_COLOURS]);
     content.loader = plans.prepare();
     let mut arriving = preparing();

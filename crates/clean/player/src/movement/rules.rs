@@ -68,11 +68,63 @@ pub enum Bounces {
     Twice,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Bounce {
-    pub at: Bounces,
     pub slower: Fixed,
     pub then: Bounces,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(try_from = "[BounceRow; 2]", into = "[BounceRow; 2]")]
+pub struct BounceRules {
+    pub first: Bounce,
+    pub second: Bounce,
+}
+
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
+struct BounceRow {
+    at: Bounces,
+    slower: Fixed,
+    then: Bounces,
+}
+
+impl TryFrom<[BounceRow; 2]> for BounceRules {
+    type Error = &'static str;
+
+    fn try_from([a, b]: [BounceRow; 2]) -> Result<Self, Self::Error> {
+        let (first, second) = match (a.at, b.at) {
+            (Bounces::None, Bounces::Once) => (a, b),
+            (Bounces::Once, Bounces::None) => (b, a),
+            _ => return Err("bounce rules require one row each for None and Once"),
+        };
+        Ok(Self {
+            first: Bounce {
+                slower: first.slower,
+                then: first.then,
+            },
+            second: Bounce {
+                slower: second.slower,
+                then: second.then,
+            },
+        })
+    }
+}
+
+impl From<BounceRules> for [BounceRow; 2] {
+    fn from(rules: BounceRules) -> Self {
+        [
+            BounceRow {
+                at: Bounces::None,
+                slower: rules.first.slower,
+                then: rules.first.then,
+            },
+            BounceRow {
+                at: Bounces::Once,
+                slower: rules.second.slower,
+                then: rules.second.then,
+            },
+        ]
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -93,7 +145,7 @@ pub struct MovementRules {
     pub booster_lifts_jumps: BoosterJumpLift,
     pub bounce: Fixed,
     pub bounce_threshold: Px,
-    pub bounces: [Bounce; 2],
+    pub bounces: BounceRules,
     pub crouch_lift: Fixed,
     pub space_jump: Range<u16>,
     pub held_through: RangeInclusive<u16>,
@@ -167,18 +219,16 @@ const VANILLA: MovementRules = MovementRules {
     booster_lifts_jumps: BoosterJumpLift::Lifts,
     bounce: Wrapping(0x1_0000),
     bounce_threshold: Wrapping(3),
-    bounces: [
-        Bounce {
-            at: Bounces::None,
+    bounces: BounceRules {
+        first: Bounce {
             slower: Wrapping(0),
             then: Bounces::Once,
         },
-        Bounce {
-            at: Bounces::Once,
+        second: Bounce {
             slower: Wrapping(0x1_0000),
             then: Bounces::Twice,
         },
-    ],
+    },
     crouch_lift: Wrapping(0xA_0000),
     space_jump: 0x280..0x500,
     held_through: 1..=8,

@@ -33,24 +33,16 @@ pub(crate) fn field(name: &str, values: impl IntoIterator<Item = u16>) -> Observ
     }
 }
 
-fn id(picture: Option<&w1::PictureId>) -> Result<Option<u16>, Outcome> {
-    picture
-        .map(|picture| {
-            picture
-                .0
-                .parse()
-                .map_err(|_| data_failure(None, "intro missile picture identifier"))
-        })
-        .transpose()
-}
-
 #[test]
 fn picture_absence_and_the_largest_identifier_are_distinct() {
-    assert_eq!(id(None).unwrap(), None);
-    let picture = |value: &str| id(Some(&w1::PictureId(value.to_owned())));
-    assert_eq!(picture("65535").unwrap(), Some(u16::MAX));
-    assert!(picture("65536").is_err());
-    assert!(picture("invalid").is_err());
+    let puffs = [
+        Exhaust::Puff([0; 4], None),
+        Exhaust::Puff([0; 4], Some(u16::MAX)),
+    ];
+    assert_ne!(
+        Observation::encoded(EXHAUST, &puffs[0]).unwrap(),
+        Observation::encoded(EXHAUST, &puffs[1]).unwrap()
+    );
     assert!(index(usize::from(u16::MAX) + 1).is_err());
 }
 
@@ -127,7 +119,7 @@ pub(crate) fn shots(weapons: &w1::State) -> Result<[Observation; 3], Outcome> {
                     index(puff.next_frame.index())?,
                     puff.remaining_hold.0,
                 ],
-                id(puff.picture.as_ref())?,
+                puff.picture.map(|picture| picture.0),
             )),
         })
         .collect::<Result<Vec<_>, Outcome>>()?;
@@ -172,7 +164,7 @@ fn observe_body(body: &w1::ShotBody) -> Result<Body, Outcome> {
             body.remaining_hold.0,
             index(body.next_frame.index())?,
         ],
-        picture: id(body.picture.as_ref())?,
+        picture: body.picture.map(|picture| picture.0),
         kind: body.kind,
         exhaust_picture: if body.trail_appearance.is_some() {
             ExhaustPicture::Assigned

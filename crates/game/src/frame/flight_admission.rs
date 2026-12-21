@@ -37,11 +37,28 @@ impl RoomGoal {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Continuation {
+pub struct Continuation<Opening = flow::modes::OpeningMusicState> {
     pub journey: flight::Journey,
-    pub opening: flow::modes::OpeningMusicState,
+    pub opening: Opening,
     pub arrival: ArrivalCarry,
     pub goal: RoomGoal,
+}
+
+impl Continuation<flow::modes::SavedOpeningMusicState> {
+    pub(crate) fn restore_music(
+        self,
+        content: &CheckpointContent,
+    ) -> Result<Continuation, AdmissionFault> {
+        Ok(Continuation {
+            journey: self.journey,
+            opening: self
+                .opening
+                .restore(&content.bank)
+                .map_err(|_| AdmissionFault::Checkpoint(canonical::DecodeError::Refused))?,
+            arrival: self.arrival,
+            goal: self.goal,
+        })
+    }
 }
 
 impl Continuation {

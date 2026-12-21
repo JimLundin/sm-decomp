@@ -14,8 +14,8 @@ use types::program::{At, Cursor, Frames, StepIndex, Times};
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VectorFile {
-    vector: Vec<Vector>,
-    handoff: Vec<HandoffVector>,
+    vector: vector_file::NonEmpty<Vector>,
+    handoff: vector_file::NonEmpty<HandoffVector>,
 }
 
 #[derive(Deserialize)]
@@ -29,11 +29,7 @@ struct Vector {
     #[serde(default)]
     rules: RulesRecord,
     before: StateRecord,
-    work: Option<CutEnd>,
-    upload: Option<DriverUpload>,
-    after: Option<AfterRecord>,
-    #[serde(default)]
-    steps: Vec<Opportunity>,
+    steps: vector_file::NonEmpty<Opportunity>,
 }
 
 #[derive(Deserialize)]
@@ -249,34 +245,21 @@ fn vectors() -> VectorFile {
 fn every_vector_passes() {
     vector_file::for_each_case(vectors().vector, |vector| {
         let rules = rules(&vector.rules);
-        let restored = state(&vector.before, rules);
-        if let (Some(finished), Some(after), []) =
-            (vector.work, vector.after.as_ref(), vector.steps.as_slice())
-        {
-            let actual = step(rules, restored, frame(finished, vector.upload));
-            check_outcome(actual, after, rules, &vector.id);
-            return;
+        let mut restored = state(&vector.before, rules);
+        let mut steps = vector.steps.into_iter().peekable();
+        while let Some(opportunity) = steps.next() {
+            let actual = step(rules, restored, frame(opportunity.work, opportunity.upload));
+            check_outcome(actual, &opportunity.after, rules, &vector.id);
+            if steps.peek().is_none() {
+                return;
+            }
+            let Outcome::PowerOn(state) = actual else {
+                panic!("{}: the series continues after leaving boot", vector.id);
+            };
+            let checkpoint = toml::to_string(&state).unwrap();
+            restored = toml::from_str(&checkpoint).unwrap();
         }
-        assert!(
-            vector.work.is_none() && vector.upload.is_none() && vector.after.is_none(),
-            "{}: a series keeps each opportunity under steps",
-            vector.id
-        );
-        assert!(!vector.steps.is_empty(), "{}", vector.id);
-        check_series(&vector.id, rules, restored, vector.steps);
     });
-}
-
-fn check_series(id: &str, rules: Rules, mut restored: PowerOnState, steps: Vec<Opportunity>) {
-    for opportunity in steps {
-        let actual = step(rules, restored, frame(opportunity.work, opportunity.upload));
-        check_outcome(actual, &opportunity.after, rules, id);
-        let Outcome::PowerOn(state) = actual else {
-            panic!("the vector must stay in boot");
-        };
-        let checkpoint = toml::to_string(&state).unwrap();
-        restored = toml::from_str(&checkpoint).unwrap();
-    }
 }
 
 #[test]

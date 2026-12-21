@@ -6,12 +6,13 @@ use data::assets::audio::{
     CueAlias, CueAllowance, CueId, EffectBank, EffectBankRow, EffectOccasion, EffectOffer,
     SoundGroup,
 };
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
+use std::sync::LazyLock;
 
-use sources::CUES;
+use enum_map::EnumMap;
+use sources::cue_source;
 
 struct CueSource {
-    cue: CueId,
     alias: CueAlias,
     sources: &'static [Source],
 }
@@ -38,40 +39,40 @@ enum Load {
     IndexedPowerBeam,
 }
 
+static CUES: LazyLock<EnumMap<CueId, CueSource>> = LazyLock::new(|| EnumMap::from_fn(cue_source));
+
+type CueIndex = BTreeMap<(SoundGroup, u8), CueId>;
+
+static BY_ALIAS: LazyLock<Option<CueIndex>> = LazyLock::new(|| {
+    let mut aliases = BTreeMap::new();
+    for (cue, entry) in &*CUES {
+        let CueAlias { group, byte } = entry.alias;
+        if byte == 0 || aliases.insert((group, byte), cue).is_some() {
+            return None;
+        }
+    }
+    Some(aliases)
+});
+
 #[must_use]
 pub fn cue_for_native(group: SoundGroup, byte: u8) -> Option<CueId> {
-    native_source(CueAlias { group, byte }).map(|source| source.cue)
+    BY_ALIAS.as_ref()?.get(&(group, byte)).copied()
 }
 
-fn native_source(alias: CueAlias) -> Option<&'static CueSource> {
-    CUES.iter().find(|source| source.alias == alias)
-}
-
-pub(super) fn native_alias(cue: CueId) -> Option<CueAlias> {
-    cue_source(cue).map(|source| source.alias)
-}
-
-fn cue_source(cue: CueId) -> Option<&'static CueSource> {
-    CUES.iter().find(|source| source.cue == cue)
+pub(super) const fn native_alias(cue: CueId) -> CueAlias {
+    cue_source(cue).alias
 }
 
 pub(super) fn decode(rom: Lorom<'_>) -> Result<EffectBank, Refused> {
+    if BY_ALIAS.is_none() {
+        return Err(Refused::new("effect aliases", Why::Layout));
+    }
     let mut rows = Vec::new();
-    let mut aliases = BTreeSet::new();
-    let mut cues = BTreeSet::new();
-    for entry in CUES {
-        let CueSource {
-            cue,
-            alias,
-            sources,
-        } = *entry;
+    for (cue, entry) in &*CUES {
         let record = format!("effect offers {cue:?}");
         let read = Reader::new(rom, &record);
-        if alias.byte == 0 || !aliases.insert((alias.group, alias.byte)) || !cues.insert(cue) {
-            return Err(read.refused(Why::Layout));
-        }
-        for source in sources {
-            add_rows(read, entry, source, &mut rows)?;
+        for source in entry.sources {
+            add_rows(read, cue, source, &mut rows)?;
         }
     }
     EffectBank::new(rows).map_err(|_| Refused::new("effect bank", Why::Layout))
@@ -79,11 +80,11 @@ pub(super) fn decode(rom: Lorom<'_>) -> Result<EffectBank, Refused> {
 
 fn add_rows(
     read: Reader<'_>,
-    entry: &CueSource,
+    cue: CueId,
     source: &Source,
     rows: &mut Vec<EffectBankRow>,
 ) -> Result<(), Refused> {
-    let CueSource { cue, alias, .. } = *entry;
+    let alias = native_alias(cue);
     let row = |occasion, allowance| EffectBankRow::new(cue, alias.group, occasion, allowance);
     match *source {
         Source::Calls {
@@ -254,9 +255,8 @@ pub(crate) fn block_offer(
     }
     let (group, _) = block_dispatch(read, opcode)?;
     let byte = block_number(read, at)?;
-    let source =
-        native_source(CueAlias { group, byte }).ok_or_else(|| read.refused(Why::Unknown))?;
-    source
+    let cue = cue_for_native(group, byte).ok_or_else(|| read.refused(Why::Unknown))?;
+    cue_source(cue)
         .sources
         .iter()
         .find_map(|binding| match *binding {
@@ -264,7 +264,7 @@ pub(crate) fn block_offer(
                 occasion,
                 opcode: binding,
                 ..
-            } if binding == opcode => Some(EffectOffer::new(source.cue, occasion)),
+            } if binding == opcode => Some(EffectOffer::new(cue, occasion)),
             Source::Block { .. }
             | Source::Calls { .. }
             | Source::SpinRestart(_)
@@ -277,7 +277,7 @@ pub(crate) fn block_offer(
 pub(crate) fn discovery_offers(rom: Lorom<'_>) -> Result<[EffectOffer; 2], Refused> {
     let read = Reader::new(rom, "discovery sound");
     let offer = |cue| {
-        let source = cue_source(cue).ok_or_else(|| read.refused(Why::Unknown))?;
+        let source = cue_source(cue);
         let Some(Source::Calls {
             occasion: EffectOccasion::Usual,
             addresses,

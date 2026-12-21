@@ -133,16 +133,17 @@ impl<'a> DoorList<'a> {
         self.mark();
         let (figure, frames) = self.frame()?;
         self.rows.push(Row::Typed(Step::Show {
-            shows: DoorShow {
+            shows: DoorShow::new(
                 variant,
-                presentation: Presentation {
+                Presentation {
                     phase,
                     figure,
                     visibility,
                     solidity,
-                    ridley_draw,
                 },
-            },
+                ridley_draw,
+            )
+            .ok_or_else(|| self.read.refused(Why::Layout))?,
             hold: hold(frames),
         }));
         Ok(())
@@ -273,16 +274,17 @@ impl<'a> DoorList<'a> {
             (Phase::Unseen, Visibility::Hidden),
         ] {
             self.rows.push(Row::Typed(Step::Show {
-                shows: DoorShow {
+                shows: DoorShow::new(
                     variant,
-                    presentation: Presentation {
+                    Presentation {
                         phase,
                         figure,
                         visibility,
                         solidity: Solidity::Passable,
-                        ridley_draw: RidleyDraw::Separate,
                     },
-                },
+                    RidleyDraw::Separate,
+                )
+                .ok_or_else(|| self.read.refused(Why::Layout))?,
                 hold: DoorHold::Fixed(hold),
             }));
             self.rows.push(Row::Typed(Step::Goto(entry)));
@@ -352,6 +354,53 @@ fn figure_key(read: Reader<'_>, pointer: u16) -> Result<Option<Figure>, Refused>
 mod tests {
     use super::*;
     use crate::rom::{Rom, write_test_words};
+
+    #[test]
+    fn authored_door_shows_keep_their_canonical_layout() {
+        #[derive(serde::Serialize)]
+        struct AuthoredShow {
+            variant: DoorVariant,
+            presentation: AuthoredPresentation,
+        }
+
+        #[derive(serde::Serialize)]
+        struct AuthoredPresentation {
+            phase: Phase,
+            figure: Option<Figure>,
+            visibility: Visibility,
+            solidity: Solidity,
+            ridley_draw: RidleyDraw,
+        }
+
+        let variant = DoorVariant::RidleyDoor;
+        let presentation = Presentation {
+            phase: Phase::Locked,
+            figure: Some(Figure {
+                facing: Side::Right,
+                look: FigureLook::Ajar2,
+            }),
+            visibility: Visibility::Shown,
+            solidity: Solidity::Passable,
+        };
+        let mut authored = AuthoredShow {
+            variant,
+            presentation: AuthoredPresentation {
+                phase: presentation.phase,
+                figure: presentation.figure,
+                visibility: presentation.visibility,
+                solidity: presentation.solidity,
+                ridley_draw: RidleyDraw::WithRidley,
+            },
+        };
+        let saved = canonical::try_to_bytes(&authored).unwrap();
+        let restored: DoorShow = canonical::from_bytes(&saved).unwrap();
+        assert_eq!(restored.presentation(), presentation);
+        assert_eq!(canonical::try_to_bytes(&restored).unwrap(), saved);
+
+        authored.presentation.ridley_draw = RidleyDraw::Separate;
+        let contradictory = canonical::try_to_bytes(&authored).unwrap();
+        assert!(canonical::from_bytes::<DoorShow>(&contradictory).is_err());
+    }
 
     #[test]
     fn the_boss_lock_rejects_a_return_to_the_show_operand() {

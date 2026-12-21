@@ -153,10 +153,29 @@ The spec states the first kind; the second is yours to replace.
 - Give each variant a payload that can hold only its valid values. Constructors and decoders
   must accept the same range. Test the last valid and first invalid values in both paths.
   Use strict records when an unknown field would hide a mistake in a vector.
-- Store related values in one record. The model may pair arrays with `zip` when the types
-  guarantee the same length. A length assertion leaves the two collections independent.
-  `Option::zip` combines two optional values. When a limit matters, model the limit explicitly.
-- Use a derived enum key for a total `EnumMap`. Handle a missing entry when a lookup can fail.
+- Pass a choice as its enum or project it once into a narrower type. A receiver should
+  never need to reconstruct the choice from several arguments. Give mutually exclusive
+  actor reports their own variants. Keep independent effects in their original order.
+- Match separately loaded lists once and reject missing partners on either side. Carry
+  records or a type that guarantees the correspondence. Equal array lengths guarantee the
+  counts only. Establish the order by construction or key. An assertion followed by `zip`
+  leaves the lists independent. `Option::zip` combines optional values.
+- For one answer per fixed key use an exhaustive match or a total keyed table. Include
+  absence as a value when appropriate. Reject duplicates and missing keys on load.
+  Keep ordered search for true priority and test two qualifying entries.
+- Decode authored values into domain types directly. Reserve text for actual names and
+  prose. Only the owner can turn an open name into a checked reference. Check saved names
+  against the receiving owner on restore.
+- Check fields determined by other input on admission, then derive them from the admitted
+  data. Keep independent observations even when the expected answer happens to agree.
+- Each promised test group must decode at least one case. A case promising a sequence
+  must decode a nonempty series of actions paired with their expectations. A step can
+  expect no effects. Exercise missing, empty and incorrect expectations separately.
+- Share a quantity type when the constraints and permitted operations agree. Different
+  limits or behaviour at a limit need different types. Use `From` for lossless conversion.
+  Where constant evaluation precludes it, a public shared `const fn` may directly widen
+  its sole typed integer argument if the entire range fits on every supported target.
+  Use the bounded type's `COUNT` for the number of distinct values.
 - A private copy of state may accumulate a change until it succeeds. Commit every carried
   value together. Test failure against each original value, as in
   `unsupported_standing_looks_leave_the_room_unchanged`.
@@ -167,8 +186,9 @@ The spec states the first kind; the second is yours to replace.
   validate a required input. See [fixture setup](#tests-with-private-inputs).
 
 The `named-cases` check rejects unproven sequence pairing in model source and checks
-fixture reads and construction across crates. It reports partial indexing and long signatures
-for review. Count the receiver and each input inside an anonymous tuple, including nested
+fixture reads and construction across crates. It checks casts in clean, data, game and
+import crates. It reports potential data modelling issues, partial indexing and long
+signatures for review. Count the receiver and each input inside an anonymous tuple, including nested
 tuples. Count a named domain type once. Exempt signatures required by external traits.
 Keep the existing four-argument Clippy check while reviewing these reports.
 

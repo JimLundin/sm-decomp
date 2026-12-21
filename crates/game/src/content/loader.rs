@@ -16,9 +16,10 @@ use render::{
     ActorOwner, ActorSet, ColourOwner, OwnerSets, SeenColours, SpriteSet, TileColours, TileSet,
 };
 use rooms::loader::{
-    BeamColours, ConditionalVersion, DoorwayPlan, EachSuitColours, FlashbackRooms, HazePlacement,
-    HerColours, LoaderContent, LoaderPlans, NamedPlace, RoomPlan, SpeciesRow, StartPlace,
-    StartPlacePlan, TilePatchId, Tileset, TilesetId, VersionPlan, VersionSetup,
+    BeamColours, BeamPalettes, ConditionalVersion, DoorwayPlan, DuplicateBeamPalette,
+    FlashbackRooms, HazePlacement, HerColours, LoaderContent, LoaderPlans, NamedPlace, RoomPlan,
+    SpeciesRow, StartPlace, StartPlacePlan, TilePatchId, Tileset, TilesetId, VersionPlan,
+    VersionSetup,
 };
 use rooms::shaft_entry::door::ShaftVersion;
 use tilemap::{
@@ -37,6 +38,7 @@ pub enum ContentFault {
     SpriteRow,
     StartPlace,
     FlashbackRoom,
+    BeamPalette(DuplicateBeamPalette),
 }
 
 pub fn loader_content(
@@ -50,7 +52,7 @@ pub fn loader_content(
         .map(|room| Ok((room.id, room_plan(room, rooms, &slope_shapes)?)))
         .collect::<Result<BTreeMap<_, _>, ContentFault>>()?;
     let mut named_starts = EnumMap::default();
-    for place in &rooms.starts.places {
+    for place in rooms.starts.places() {
         let Some((room, plan)) = place
             .room
             .and_then(|room| plans.get_mut(&room).map(|plan| (room, plan)))
@@ -64,13 +66,8 @@ pub fn loader_content(
             room,
             place: StartPlace(number),
         };
-        for (name, _) in rooms
-            .starts
-            .named
-            .iter()
-            .filter(|(_, key)| *key == place.key)
-        {
-            named_starts[*name] = Some(named);
+        for name in rooms.starts.names_at(place.key) {
+            named_starts[name] = Some(named);
         }
     }
     Ok(LoaderPlans {
@@ -84,7 +81,7 @@ pub fn loader_content(
             .iter()
             .filter_map(|species| Some((Species(species.id.0), species.palette?.seen())))
             .collect(),
-        her: her_colours(&rooms.samus, &rooms.actors),
+        her: her_colours(&rooms.samus, &rooms.actors)?,
         slope_shapes,
         flashbacks,
     }
@@ -222,24 +219,17 @@ fn tilesets(rooms: &Rooms) -> BTreeMap<TilesetId, Tileset> {
         .collect()
 }
 
-fn her_colours(samus: &SamusPalettes, actors: &Actors) -> HerColours {
-    HerColours {
-        beams: samus
-            .beams
-            .iter()
-            .map(|beam| BeamColours {
-                switched_on: BeamColours::palette_key(beam.beams),
-                colours: beam.palette.seen(),
-            })
-            .collect(),
-        suits: EachSuitColours {
-            power: samus.suits.power.seen(),
-            varia: samus.suits.varia.seen(),
-            gravity: samus.suits.gravity.seen(),
-        },
+fn her_colours(samus: &SamusPalettes, actors: &Actors) -> Result<HerColours, ContentFault> {
+    let beams = samus.beams.iter().map(|beam| BeamColours {
+        switched_on: beam.beams,
+        colours: beam.palette.seen(),
+    });
+    Ok(HerColours {
+        beams: BeamPalettes::new(beams).map_err(ContentFault::BeamPalette)?,
+        suits: samus.suits.map(|_, row| row.seen()),
         flashing: actors.flash.seen(),
         common: actors.common.seen(),
-    }
+    })
 }
 
 fn map_place(room: &world::Room) -> Pair<i32> {

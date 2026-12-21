@@ -30,33 +30,31 @@ const TURN_PLANE: [u16; 2] = [0xbe29, 0xbe2f];
 const TURN_ANGLE: u16 = 0xbe35;
 
 struct Placed {
-    kind: Drifter,
     place: [u16; 2],
     drift: u16,
 }
 
-const PLACED: [Placed; 4] = [
-    Placed {
-        kind: Drifter::LargeAsteroids,
-        place: [0xbf22, 0xbf28],
-        drift: 0xbf38,
-    },
-    Placed {
-        kind: Drifter::Station,
-        place: [0xbf4c, 0xbf52],
-        drift: 0xbf62,
-    },
-    Placed {
-        kind: Drifter::SmallAsteroids,
-        place: [0xbf76, 0xbf7c],
-        drift: 0xbf8c,
-    },
-    Placed {
-        kind: Drifter::DistantStars,
-        place: [0xbea2, 0xbea8],
-        drift: 0xbfc9,
-    },
-];
+const fn placed(kind: Drifter) -> Placed {
+    match kind {
+        Drifter::LargeAsteroids => Placed {
+            place: [0xbf22, 0xbf28],
+            drift: 0xbf38,
+        },
+        Drifter::Station => Placed {
+            place: [0xbf4c, 0xbf52],
+            drift: 0xbf62,
+        },
+        Drifter::SmallAsteroids => Placed {
+            place: [0xbf76, 0xbf7c],
+            drift: 0xbf8c,
+        },
+        Drifter::DistantStars => Placed {
+            place: [0xbea2, 0xbea8],
+            drift: 0xbfc9,
+        },
+    }
+}
+
 const VORTEX_PLACE: [u16; 2] = [0xbfb3, 0xbfb9];
 const VORTEX_DRIFT: u16 = 0xbfc9;
 const VORTEX_LIST: u16 = 0xcc57;
@@ -115,10 +113,9 @@ pub fn import(rom: Lorom<'_>) -> Result<Scene, Refused> {
         )?),
     };
     for (kind, sprite) in &mut turn.sprites {
-        if let Some(placed) = PLACED.iter().find(|placed| placed.kind == kind) {
-            let name = format!("Ceres flight {kind:?}");
-            *sprite = Some(placement(read.record(&name), placed.place, placed.drift)?);
-        }
+        let placed = placed(kind);
+        let name = format!("Ceres flight {kind:?}");
+        *sprite = Some(placement(read.record(&name), placed.place, placed.drift)?);
     }
     let pictures = sprite_pictures(rom)?;
     Ok(Scene {

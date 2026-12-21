@@ -31,13 +31,26 @@ pub enum RidleyDraw {
     WithRidley,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Presentation {
     pub phase: Phase,
     pub figure: Option<Figure>,
     pub visibility: Visibility,
     pub solidity: Solidity,
-    pub ridley_draw: RidleyDraw,
+}
+
+impl Presentation {
+    #[must_use]
+    pub const fn ridley_draw(self, kind: DoorKind) -> RidleyDraw {
+        if matches!(
+            (kind, self.phase),
+            (DoorKind::RidleyDoor, Phase::Slammed | Phase::Locked)
+        ) {
+            RidleyDraw::WithRidley
+        } else {
+            RidleyDraw::Separate
+        }
+    }
 }
 
 const PLACED: Presentation = Presentation {
@@ -45,18 +58,23 @@ const PLACED: Presentation = Presentation {
     figure: None,
     visibility: Visibility::Shown,
     solidity: Solidity::Solid,
-    ridley_draw: RidleyDraw::Separate,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "DoorShowRow", into = "DoorShowRow")]
 pub struct DoorShow {
-    pub variant: DoorVariant,
-    pub presentation: Presentation,
+    variant: DoorVariant,
+    presentation: Presentation,
 }
 
 impl DoorShow {
-    fn fits_variant(self) -> bool {
-        let kind = match self.presentation.phase {
+    #[must_use]
+    pub fn new(
+        variant: DoorVariant,
+        presentation: Presentation,
+        ridley_draw: RidleyDraw,
+    ) -> Option<Self> {
+        let kind = match presentation.phase {
             Phase::Closed
             | Phase::Closing(_)
             | Phase::Open
@@ -67,16 +85,85 @@ impl DoorShow {
             }
             Phase::Standing | Phase::Unseen => DoorKind::GetawayWall,
             Phase::Wall => DoorKind::ShaftDoor,
-            Phase::Placed => return false,
+            Phase::Placed => return None,
         };
-        let draw = if kind == DoorKind::RidleyDoor
-            && matches!(self.presentation.phase, Phase::Slammed | Phase::Locked)
-        {
-            RidleyDraw::WithRidley
-        } else {
-            RidleyDraw::Separate
-        };
-        self.variant.kind() == kind && self.presentation.ridley_draw == draw
+        (variant.kind() == kind && presentation.ridley_draw(kind) == ridley_draw).then_some(Self {
+            variant,
+            presentation,
+        })
+    }
+
+    #[must_use]
+    pub const fn variant(self) -> DoorVariant {
+        self.variant
+    }
+
+    #[must_use]
+    pub const fn presentation(self) -> Presentation {
+        self.presentation
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename = "DoorShow")]
+struct DoorShowRow {
+    variant: DoorVariant,
+    presentation: PresentationRow,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename = "Presentation")]
+struct PresentationRow {
+    phase: Phase,
+    figure: Option<Figure>,
+    visibility: Visibility,
+    solidity: Solidity,
+    ridley_draw: RidleyDraw,
+}
+
+impl TryFrom<DoorShowRow> for DoorShow {
+    type Error = &'static str;
+
+    fn try_from(row: DoorShowRow) -> Result<Self, Self::Error> {
+        let PresentationRow {
+            phase,
+            figure,
+            visibility,
+            solidity,
+            ridley_draw,
+        } = row.presentation;
+        Self::new(
+            row.variant,
+            Presentation {
+                phase,
+                figure,
+                visibility,
+                solidity,
+            },
+            ridley_draw,
+        )
+        .ok_or("invalid door show kind or Ridley draw")
+    }
+}
+
+impl From<DoorShow> for DoorShowRow {
+    fn from(show: DoorShow) -> Self {
+        let Presentation {
+            phase,
+            figure,
+            visibility,
+            solidity,
+        } = show.presentation;
+        Self {
+            variant: show.variant,
+            presentation: PresentationRow {
+                phase,
+                figure,
+                visibility,
+                solidity,
+                ridley_draw: show.presentation.ridley_draw(show.variant.kind()),
+            },
+        }
     }
 }
 
@@ -165,9 +252,7 @@ impl DoorProgram {
         let within = |at: StepIndex| at.0 < rows.0.len();
         let rows_fit = rows.0.iter().enumerate().all(|(index, row)| match row {
             Step::Show { shows, hold } => {
-                shows.fits_variant()
-                    && hold.fits(shows.presentation.phase)
-                    && within(StepIndex(index).next())
+                hold.fits(shows.presentation.phase) && within(StepIndex(index).next())
             }
             Step::Signal(_) => within(StepIndex(index).next()),
             Step::Goto(to) => within(*to),

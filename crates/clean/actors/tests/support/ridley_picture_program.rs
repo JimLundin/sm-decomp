@@ -152,15 +152,19 @@ pub struct PictureProgramVector {
     pub entries: Vec<String>,
     #[serde(default)]
     authored: Vec<AuthoredRow>,
-    #[serde(default)]
-    restore_after: Vec<usize>,
-    before: Option<Snapshot>,
-    #[serde(default)]
-    steps: Vec<TurnRow>,
-    #[serde(default)]
-    invalid: Vec<InvalidRow>,
-    #[serde(default)]
-    content_admission: Vec<PictureEdit>,
+    case: PictureCase,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+enum PictureCase {
+    Trace {
+        before: Snapshot,
+        restore_after: vector_file::NonEmpty<usize>,
+        steps: vector_file::NonEmpty<TurnRow>,
+    },
+    Invalid(vector_file::NonEmpty<InvalidRow>),
+    Content(vector_file::NonEmpty<PictureEdit>),
 }
 
 #[derive(Debug, Deserialize)]
@@ -269,7 +273,7 @@ fn roar_cue_must_enter_opening() {
     assert!(RidleyPictures::new(roar, takeoff).is_none());
 }
 
-fn check_content_edits(edits: &[PictureEdit]) {
+fn check_content_edits(edits: &vector_file::NonEmpty<PictureEdit>) {
     for edit in edits {
         edit.check();
     }
@@ -599,23 +603,35 @@ pub fn after_turn(ridley: CeresRidley, receipt: Option<&RidleyRun>) -> CeresRidl
     run.ridley
 }
 
-pub fn check_replay(
+pub(super) struct RecordedTurn<'a, T> {
+    pub row: &'a T,
+    pub after: CeresRidley,
+    pub receipt: Option<RidleyRun>,
+}
+
+pub(super) fn check_replay<T>(
     (id, start): (&str, usize),
-    (checkpoints, receipts): (&[CeresRidley], &[Option<RidleyRun>]),
+    (initial, turns): (CeresRidley, &[RecordedTurn<'_, T>]),
     content: &RidleyContent,
-    mut turn: impl FnMut(CeresRidley, usize) -> Option<RidleyRun>,
+    mut turn: impl FnMut(&T, CeresRidley, usize) -> Option<RidleyRun>,
 ) {
-    let mut ridley = round_trip(checkpoints[start], content).expect("an admitted checkpoint");
-    assert_eq!(ridley, checkpoints[start], "{id} checkpoint {start}");
-    for (step, receipt) in receipts.iter().enumerate().skip(start) {
-        let run = turn(ridley, step);
+    let (past, remaining) = turns.split_at(start);
+    let checkpoint = past.last().map_or(initial, |record| record.after);
+    let mut ridley = round_trip(checkpoint, content).expect("an admitted checkpoint");
+    assert_eq!(ridley, checkpoint, "{id} checkpoint {start}");
+    for (offset, record) in remaining.iter().enumerate() {
+        let step = start.strict_add(offset);
+        let run = turn(record.row, ridley, step);
         ridley = after_turn(ridley, run.as_ref());
-        let cut = step.saturating_add(1);
+        let cut = step.strict_add(1);
         assert_eq!(
-            ridley, checkpoints[cut],
+            ridley, record.after,
             "{id} checkpoint {start}, cut {cut}: actor"
         );
-        assert_eq!(&run, receipt, "{id} checkpoint {start}, cut {cut}: receipt");
+        assert_eq!(
+            run, record.receipt,
+            "{id} checkpoint {start}, cut {cut}: receipt"
+        );
     }
 }
 
@@ -710,11 +726,6 @@ impl TurnRow {
 
 impl PictureProgramVector {
     pub fn check(&self, reference: &RidleyContent, doors: &DoorProgram, rules: &Rules) {
-        if !self.content_admission.is_empty() {
-            assert!(self.before.is_none() && self.steps.is_empty() && self.invalid.is_empty());
-            check_content_edits(&self.content_admission);
-            return;
-        }
         let content = RidleyContent {
             pictures: RidleyPictures::new(
                 self.rows(PictureProgramKind::Roar),
@@ -723,21 +734,29 @@ impl PictureProgramVector {
             .expect("admitted authored content"),
             ..reference.clone()
         };
-        let Some(before) = &self.before else {
-            self.check_refusals(&content);
-            return;
+        let (before, restore_after, steps) = match &self.case {
+            PictureCase::Trace {
+                before,
+                restore_after,
+                steps,
+            } => (before, restore_after, steps),
+            PictureCase::Invalid(rows) => {
+                for row in rows {
+                    row.check(&content);
+                }
+                return;
+            }
+            PictureCase::Content(edits) => return check_content_edits(edits),
         };
-        assert!(self.invalid.is_empty());
         let initial = before.actor(&content);
-        let mut checkpoints = vec![initial];
+        let mut before = initial;
         let turn_content = RidleySetup {
             content: &content,
             rules,
             door_program: doors,
         };
-        let mut receipts = Vec::new();
-        for (step, row) in self.steps.iter().enumerate() {
-            let before = checkpoints[step];
+        let mut turns = Vec::new();
+        for (step, row) in steps.iter().enumerate() {
             let (ridley, run) = row.run(before, step, turn_content);
             row.after.check(
                 (before, ridley, run.as_ref()),
@@ -750,23 +769,20 @@ impl PictureProgramVector {
                 self.id,
                 step.saturating_add(1)
             );
-            checkpoints.push(ridley);
-            receipts.push(run);
+            turns.push(RecordedTurn {
+                row,
+                after: ridley,
+                receipt: run,
+            });
+            before = ridley;
         }
-        for &start in &self.restore_after {
+        for &start in restore_after {
             check_replay(
                 (&self.id, start),
-                (&checkpoints, &receipts),
+                (initial, &turns),
                 &content,
-                |ridley, step| self.steps[step].run(ridley, step, turn_content).1,
+                |row, ridley, step| row.run(ridley, step, turn_content).1,
             );
-        }
-    }
-
-    fn check_refusals(&self, content: &RidleyContent) {
-        assert!(!self.invalid.is_empty() && self.steps.is_empty() && self.restore_after.is_empty());
-        for row in &self.invalid {
-            row.check(content);
         }
     }
 

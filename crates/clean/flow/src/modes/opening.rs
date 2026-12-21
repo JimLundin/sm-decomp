@@ -25,7 +25,9 @@ pub use report::{
     IntroCompletion, IntroOpeningReport, OpeningCutRefusal, OpeningCutReport, OpeningEvent,
     OpeningWorkReport,
 };
-pub use state::{OpeningMusicCheckpoint, OpeningMusicPass, OpeningMusicState};
+pub use state::{
+    OpeningMusicCheckpoint, OpeningMusicPass, OpeningMusicState, SavedOpeningMusicState,
+};
 pub use work::{OpeningRecipient, OpeningSceneWork};
 
 use self::state::Continuation;
@@ -466,8 +468,11 @@ impl CutRun<'_> {
             self.events.push(OpeningEvent::Sample(self.active, sample));
         }
         for request in offers {
-            let offer = self.context.bank.prepare(request.clone())?;
-            let result = self.state.music.offer(offer, self.context.demo);
+            let result = self.context.bank.offer(
+                &mut self.state.music,
+                request.clone(),
+                self.context.demo,
+            )?;
             self.events.push(OpeningEvent::Offer { request, result });
         }
         Ok(())

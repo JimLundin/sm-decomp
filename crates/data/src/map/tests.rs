@@ -32,3 +32,59 @@ fn every_bitmap_bit_addresses_its_map_cell() {
         }
     }
 }
+
+fn area_rows() -> Vec<AreaMap> {
+    let size = usize::from(MAP_PICTURE_COLUMNS).wrapping_mul(usize::from(MAP_ROWS));
+    MAPPED_AREAS
+        .into_iter()
+        .rev()
+        .enumerate()
+        .map(|(position, area)| AreaMap {
+            area,
+            pictures: vec![types::Look::default(); size],
+            station: MapCells([u64::try_from(position).unwrap(); 32]),
+        })
+        .collect()
+}
+
+#[test]
+fn area_map_lookup_keeps_every_area_and_the_original_wire_order() {
+    let rows = area_rows();
+    let maps = AreaMaps::try_from(rows.clone()).unwrap();
+    for row in &rows {
+        assert_eq!(maps.get(types::Area::try_from(row.area).unwrap()), row);
+    }
+    let wire = canonical::try_to_bytes(&rows).unwrap();
+    assert_eq!(canonical::try_to_bytes(&maps).unwrap(), wire);
+    assert_eq!(canonical::from_bytes::<AreaMaps>(&wire), Ok(maps));
+}
+
+#[test]
+fn area_maps_refuse_a_missing_duplicate_or_invalid_map() {
+    let mut rows = area_rows();
+    let map = rows.pop().unwrap();
+    assert_eq!(
+        AreaMaps::try_from(rows.clone()),
+        Err(AreaMapFault::Missing(map.area))
+    );
+
+    rows.push(map.clone());
+    rows.push(map.clone());
+    assert_eq!(
+        AreaMaps::try_from(rows.clone()),
+        Err(AreaMapFault::Duplicate(map.area))
+    );
+
+    rows.pop().unwrap();
+    let last = rows.last_mut().unwrap();
+    last.pictures.pop();
+    assert_eq!(
+        AreaMaps::try_from(rows.clone()),
+        Err(AreaMapFault::PictureCount(map.area))
+    );
+    rows.last_mut().unwrap().area = Area::Debug;
+    assert_eq!(
+        AreaMaps::try_from(rows),
+        Err(AreaMapFault::Unmapped(Area::Debug))
+    );
+}

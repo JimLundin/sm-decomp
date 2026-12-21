@@ -1,6 +1,9 @@
 use crate::reader::{Reader, Refused};
 use crate::rom::{Lorom, RomAddress};
-use data::assets::samus::palettes::{Beam, BeamPalette, SamusPalettes, Set, Suits};
+use data::assets::samus::palettes::{Beam, BeamPalette, SamusPalettes, Set};
+
+use enum_map::enum_map;
+use types::suit::Suit;
 
 const POWER: RomAddress = RomAddress::new(0x9b, 0x9400);
 const VARIA: RomAddress = RomAddress::new(0x9b, 0x9520);
@@ -26,10 +29,10 @@ pub fn import(rom: Lorom<'_>) -> Result<SamusPalettes, Refused> {
         })
         .collect::<Result<_, Refused>>()?;
     Ok(SamusPalettes {
-        suits: Suits {
-            power: read.record("Samus power suit palette").palette(POWER)?,
-            varia: read.record("Samus varia suit palette").palette(VARIA)?,
-            gravity: read.record("Samus gravity suit palette").palette(GRAVITY)?,
+        suits: enum_map! {
+            Suit::Power => read.record("Samus power suit palette").palette(POWER)?,
+            Suit::Varia => read.record("Samus varia suit palette").palette(VARIA)?,
+            Suit::Gravity => read.record("Samus gravity suit palette").palette(GRAVITY)?,
         },
         hurt: read.record("Samus hurt palette").palette(HURT)?,
         cinematic_grey: read

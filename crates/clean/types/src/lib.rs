@@ -167,7 +167,7 @@ impl Side {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Facing {
     Left,
     Right,
@@ -510,7 +510,9 @@ pub enum PadHold {
     Holding,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, Enum, serde::Serialize, serde::Deserialize,
+)]
 pub enum Membership {
     #[default]
     Absent,
@@ -555,6 +557,11 @@ impl<K: Enum> Set<K> {
     #[must_use]
     pub fn contains(&self, member: K) -> bool {
         self.0[member] == Membership::Present
+    }
+
+    #[must_use]
+    pub fn membership(&self, member: K) -> Membership {
+        self.0[member]
     }
 
     pub fn insert(&mut self, member: K) {

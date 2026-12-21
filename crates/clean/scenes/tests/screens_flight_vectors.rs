@@ -649,7 +649,7 @@ fn scene(row: Option<&SceneRow>) -> Scene {
     }
 }
 
-fn vectors() -> Vec<Vector> {
+fn vectors() -> vector_file::NonEmpty<Vector> {
     vector_file::load_vectors("screens-flight").expect("the vector file reads")
 }
 

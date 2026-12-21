@@ -148,7 +148,7 @@ impl CeresDoor {
 
     #[must_use]
     pub fn position_beside_ridley(self, program: &DoorProgram) -> Option<Pair<Px>> {
-        match self.presentation(program)?.ridley_draw {
+        match self.presentation(program)?.ridley_draw(self.kind()) {
             RidleyDraw::WithRidley => Some(self.position),
             RidleyDraw::Separate => None,
         }

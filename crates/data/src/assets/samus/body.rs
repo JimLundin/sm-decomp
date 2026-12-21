@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use player::appearance::{
@@ -8,6 +8,7 @@ use player::appearance::{
 
 use super::super::InvalidContent;
 use super::{TileStrip, TileUpload, map};
+use player::pose::Sprite;
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Body {
@@ -84,37 +85,47 @@ pub struct FigureClip {
     pub clip: Clip,
 }
 
-#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(try_from = "ClipRows")]
 pub struct Clips {
     figures: Vec<FigureClip>,
     pub paces: Paces,
+    #[serde(skip)]
+    by_figure: HashMap<Figure, usize>,
+}
+
+#[derive(serde::Deserialize)]
+struct ClipRows {
+    figures: Vec<FigureClip>,
+    paces: Paces,
+}
+
+impl TryFrom<ClipRows> for Clips {
+    type Error = &'static str;
+
+    fn try_from(rows: ClipRows) -> Result<Self, Self::Error> {
+        Self::new(rows.figures, rows.paces).map_err(|_| "duplicate Samus clip")
+    }
 }
 
 impl Clips {
     pub fn new(figures: Vec<FigureClip>, paces: Paces) -> Result<Self, Figure> {
-        let mut clips = Self {
-            figures: Vec::with_capacity(figures.len()),
-            paces,
-        };
-        for entry in figures {
-            match clips.get(entry.figure) {
-                Some(clip) if *clip != entry.clip => return Err(entry.figure),
-                Some(_) => (),
-                None => clips.figures.push(entry),
+        let mut by_figure = HashMap::with_capacity(figures.len());
+        for (position, entry) in figures.iter().enumerate() {
+            if by_figure.insert(entry.figure, position).is_some() {
+                return Err(entry.figure);
             }
         }
-        Ok(clips)
+        Ok(Self {
+            figures,
+            paces,
+            by_figure,
+        })
     }
 
     fn validate(&self) -> Result<(), InvalidContent> {
-        if let Some((_, entry)) = self.figures.iter().enumerate().find(|(index, entry)| {
-            !map::MAP.iter().any(|known| known.figure() == entry.figure)
-                || self
-                    .figures
-                    .iter()
-                    .take(*index)
-                    .any(|earlier| earlier.figure == entry.figure)
-                || !entry.clip.admits(entry.figure, &self.paces)
+        if let Some(entry) = self.figures.iter().find(|entry| {
+            !map::has_figure(entry.figure) || !entry.clip.admits(entry.figure, &self.paces)
         }) {
             return Err(InvalidContent::SamusClip(entry.figure));
         }
@@ -130,10 +141,8 @@ impl Clips {
 
     #[must_use]
     pub fn get(&self, figure: Figure) -> Option<&Clip> {
-        self.figures
-            .iter()
-            .find(|entry| entry.figure == figure)
-            .map(|entry| &entry.clip)
+        let entry = self.figures.get(*self.by_figure.get(&figure)?)?;
+        Some(&entry.clip)
     }
 
     #[must_use]
@@ -162,15 +171,12 @@ impl Standing {
         side: types::Side,
         pose_art: &StandingPoseArt<StandingStripId>,
     ) -> Result<(), InvalidContent> {
-        let clip = map::MAP
-            .iter()
-            .find(|entry| {
-                matches!(
-                    StandingLook::from_pose(entry.key, Step::FIRST),
-                    Some(look) if look.side == side
-                )
+        let clip = body
+            .clips
+            .get(Figure {
+                pose: StandingLook::pose(side),
+                sprite: Sprite::Plain,
             })
-            .and_then(|entry| body.clips.get(entry.figure()))
             .ok_or(InvalidContent::StandingLook(StandingLook {
                 side,
                 step: Step::FIRST,

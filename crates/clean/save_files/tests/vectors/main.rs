@@ -15,13 +15,14 @@ use save_files::{
     ChoiceProgress, ChoiceStage, FileSelectFrame, FlightFrame, FrameOfWork, LiveRun, ReadOutcome,
     ReadReceipt, Refusal, SaveCut, SaveFiles, SaveFormat, SaveWork, StartData, WriteStage,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer, de::Error as _};
 use sha2::{Digest, Sha256};
 use types::file_select::{LoadStep, Slot};
 use types::options::{FileBegins, Language, Settings, SpecialSetting};
 use types::save_files::{Binding, ExploredCells, OpaqueValue};
 use types::supplies::ReserveMode;
 use types::{Area, ControllerButton, StationId};
+use vector_file::NonEmpty;
 
 use fixture::{Fixture, mark_of};
 
@@ -161,6 +162,10 @@ macro_rules! facts {
         }
 
         impl $name {
+            fn is_empty(&self) -> bool {
+                true $(&& self.$field.is_none())*
+            }
+
             fn check(&self, id: &str, observed: &Self) {
                 $(if let Some(want) = &self.$field {
                     assert_eq!(
@@ -214,7 +219,7 @@ facts! { Facts {
     choice_stage: ChoiceStage,
     resumed_run: ResumedRun,
     reencoded_payload: ReencodedPayload,
-    settings: Vec<String>,
+    settings: Vec<ShownSetting>,
     begins: String,
     directions: Vec<String>,
     reserve_mode: String,
@@ -231,7 +236,7 @@ facts! { FrameFacts {
     active: String,
     run: String,
     pending: String,
-    settings: Vec<String>,
+    settings: Vec<ShownSetting>,
     primary: [u16; 2],
     mirror: [u16; 2],
     destination: Code,
@@ -244,37 +249,88 @@ facts! { FrameFacts {
 #[derive(Deserialize)]
 #[serde(tag = "screen", rename_all = "kebab-case", deny_unknown_fields)]
 enum FrameSpec {
-    FileSelect {
-        stage: String,
-        load_step: Option<u8>,
-        chosen: Option<String>,
-    },
-    Options {
-        settings: Vec<String>,
-    },
-    Flight {
-        phase: Option<FlightFrame>,
-    },
+    Loading { step: LoadStep },
+    Choosing { chosen: Option<SlotLabel> },
+    Options { settings: Vec<ShownSetting> },
+    Flight { phase: Option<FlightFrame> },
     Arrival {},
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FrameCheck {
+    frame: FrameSpec,
+    #[serde(deserialize_with = "frame_expectation")]
+    after: FrameFacts,
+}
+
+fn frame_expectation<'de, D: Deserializer<'de>>(deserializer: D) -> Result<FrameFacts, D::Error> {
+    let facts = FrameFacts::deserialize(deserializer)?;
+    if facts.is_empty() {
+        return Err(D::Error::custom(
+            "expected at least one fact after the frame",
+        ));
+    }
+    Ok(facts)
+}
+
+#[derive(Deserialize)]
 #[serde(untagged)]
-enum Frames {
-    Observed(Vec<u32>),
-    Work(Vec<FrameSpec>),
+enum AuthoredAction {
+    Single(SingleAction),
+    Work(Box<WorkAction>),
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Vector {
+struct WorkAction {
+    work: NonEmpty<FrameCheck>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum SingleAction {
+    Read,
+    ReadTwice,
+    Boot,
+    Menu,
+    Choose,
+    ChooseThenSave,
+    Save,
+    ResumeSave,
+    ResumeChoice,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+enum Entry {
+    BootFiles,
+    ReadSlot,
+    MenuFiles,
+    MenuInspectsFiles,
+    ChooseFile,
+    ChoiceRecorded,
+    StartRoute,
+    SettingsFollowMenu,
+    WriteFile,
+    ArrivalSaves,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct VectorInput {
     id: String,
-    entries: Vec<String>,
+    entries: NonEmpty<Entry>,
     row: Option<String>,
-    frames: Option<Frames>,
-    after: Option<Vec<FrameFacts>>,
-    action: Option<String>,
-    slot: Option<String>,
+    frames: Option<NonEmpty<u32>>,
+    action: Option<AuthoredAction>,
+    want: Option<Facts>,
+    #[serde(flatten)]
+    setup: Setup,
+}
+
+#[derive(Deserialize)]
+struct Setup {
+    slot: Option<SlotLabel>,
     #[serde(rename = "A")]
     slot_a: Option<SlotSpec>,
     #[serde(rename = "B")]
@@ -289,15 +345,73 @@ struct Vector {
     live_map: Option<u8>,
     working: Option<RunFields>,
     changed_after_checkpoint: Option<RunFields>,
-    want: Option<Facts>,
 }
 
-fn slot_named(name: &str) -> Slot {
-    match name {
-        "A" => Slot::First,
-        "B" => Slot::Second,
-        "C" => Slot::Third,
-        other => panic!("unknown slot {other}"),
+#[derive(Deserialize)]
+#[serde(try_from = "VectorInput")]
+struct Vector {
+    id: String,
+    action: Action,
+    setup: Setup,
+}
+
+enum Action {
+    Work(NonEmpty<FrameCheck>),
+    Single(SingleAction, Facts),
+    Observed {
+        at: OracleStop,
+        row: String,
+        _frames: NonEmpty<u32>,
+        want: Option<Facts>,
+    },
+}
+
+impl TryFrom<VectorInput> for Vector {
+    type Error = &'static str;
+
+    fn try_from(input: VectorInput) -> Result<Self, Self::Error> {
+        if input.want.as_ref().is_some_and(Facts::is_empty) {
+            return Err("expected at least one fact in want");
+        }
+        let action = match (input.action, input.frames, input.row, input.want) {
+            (Some(AuthoredAction::Work(steps)), None, None, None) => Action::Work(steps.work),
+            (Some(AuthoredAction::Single(action)), None, None, Some(want)) => {
+                Action::Single(action, want)
+            }
+            (None, Some(frames), Some(row), want) => Action::Observed {
+                at: OracleStop::from(*input.entries.first()),
+                row,
+                _frames: frames,
+                want,
+            },
+            _ => {
+                return Err(
+                    "expected paired work, an action with expectations, or an observation row with frames",
+                );
+            }
+        };
+        Ok(Self {
+            id: input.id,
+            action,
+            setup: input.setup,
+        })
+    }
+}
+
+#[derive(Clone, Copy, Deserialize)]
+enum SlotLabel {
+    A,
+    B,
+    C,
+}
+
+impl From<SlotLabel> for Slot {
+    fn from(label: SlotLabel) -> Self {
+        match label {
+            SlotLabel::A => Self::First,
+            SlotLabel::B => Self::Second,
+            SlotLabel::C => Self::Third,
+        }
     }
 }
 
@@ -360,8 +474,16 @@ fn reserve_mode_name(mode: Stored<ReserveMode>) -> String {
     }
 }
 
-fn settings_named(names: &[String]) -> Settings {
-    let on = |wanted: &str| names.iter().any(|name| name == wanted);
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum ShownSetting {
+    Japanese,
+    WeaponReset,
+    Moonwalk,
+}
+
+fn settings_named(names: &[ShownSetting]) -> Settings {
+    let on = |wanted| names.contains(&wanted);
     let special = |name| {
         if on(name) {
             SpecialSetting::On
@@ -369,33 +491,27 @@ fn settings_named(names: &[String]) -> Settings {
             SpecialSetting::Off
         }
     };
-    for name in names {
-        assert!(
-            ["japanese", "weapon_reset", "moonwalk"].contains(&name.as_str()),
-            "unknown setting {name}"
-        );
-    }
     Settings {
-        language: if on("japanese") {
+        language: if on(ShownSetting::Japanese) {
             Language::Japanese
         } else {
             Language::English
         },
-        weapon_reset: special("weapon_reset"),
-        moonwalk: special("moonwalk"),
+        weapon_reset: special(ShownSetting::WeaponReset),
+        moonwalk: special(ShownSetting::Moonwalk),
     }
 }
 
-fn settings_names(settings: Settings) -> Vec<String> {
+fn settings_names(settings: Settings) -> Vec<ShownSetting> {
     let mut names = Vec::new();
     if settings.language == Language::Japanese {
-        names.push("japanese".to_owned());
+        names.push(ShownSetting::Japanese);
     }
     if settings.weapon_reset == SpecialSetting::On {
-        names.push("weapon_reset".to_owned());
+        names.push(ShownSetting::WeaponReset);
     }
     if settings.moonwalk == SpecialSetting::On {
-        names.push("moonwalk".to_owned());
+        names.push(ShownSetting::Moonwalk);
     }
     names
 }
@@ -483,7 +599,7 @@ fn record_of(spec: &SlotSpec) -> SlotRecord {
     }
 }
 
-impl Vector {
+impl Setup {
     fn spec(&self, slot: Slot) -> SlotSpec {
         match slot {
             Slot::First => &self.slot_a,
@@ -495,7 +611,7 @@ impl Vector {
     }
 
     fn slot(&self) -> Slot {
-        slot_named(self.slot.as_deref().expect("the vector names a slot"))
+        self.slot.map(Slot::from).expect("the vector names a slot")
     }
 
     fn cartridge(&self) -> Cartridge {
@@ -549,6 +665,12 @@ impl Vector {
             run,
             fixture::map_with(self.live_map.unwrap_or(0)),
         )
+    }
+}
+
+impl Vector {
+    fn owner(&self) -> SaveFiles<Fixture> {
+        self.setup.owner()
     }
 }
 
@@ -698,7 +820,7 @@ fn read(vector: &Vector, times: usize) -> Facts {
     let mut owner = vector.owner();
     let before = owner.state.cartridge.clone();
     let receipts: Vec<_> = (0..times)
-        .map(|_| owner.read_slot(vector.slot()).unwrap())
+        .map(|_| owner.read_slot(vector.setup.slot()).unwrap())
         .collect();
     let receipt = &receipts[0];
     let mut facts = Facts {
@@ -771,7 +893,7 @@ fn choose(vector: &Vector) -> Facts {
     let before = owner.state.cartridge.clone();
     let mut facts = Facts::default();
     menu_facts(&mut owner, &mut facts);
-    let progress = owner.choose_file(vector.slot(), ChoiceStage::ChoiceLoaded);
+    let progress = owner.choose_file(vector.setup.slot(), ChoiceStage::ChoiceLoaded);
     let start = loaded(progress.unwrap());
     observe_cartridge(&mut facts, &before, &owner.state.cartridge);
     observe_start(&mut facts, &owner, &start);
@@ -783,7 +905,7 @@ fn choose_then_save(vector: &Vector) -> Facts {
     let before = owner.state.cartridge.clone();
     let mut facts = Facts::default();
     menu_facts(&mut owner, &mut facts);
-    let progress = owner.choose_file(vector.slot(), ChoiceStage::ChoiceLoaded);
+    let progress = owner.choose_file(vector.setup.slot(), ChoiceStage::ChoiceLoaded);
     let start = loaded(progress.unwrap());
     facts.choice_digest = Some(digest(&owner.state.cartridge));
     let blank = ExploredCells::zeroed();
@@ -822,12 +944,13 @@ enum SavePath {
 }
 
 fn save(vector: &Vector, path: SavePath) -> Facts {
-    let slot = vector.slot();
+    let slot = vector.setup.slot();
     let mut owner = vector.owner();
     owner.state.active = Some(slot);
     let before = owner.state.cartridge.clone();
     let mut continuous = owner.clone();
-    let (cut, run, live_map) = vector.live_run(vector.run.as_ref().expect("a save's run"));
+    let setup = &vector.setup;
+    let (cut, run, live_map) = setup.live_run(setup.run.as_ref().expect("a save's run"));
     owner
         .write_file(
             cut,
@@ -847,8 +970,8 @@ fn save(vector: &Vector, path: SavePath) -> Facts {
     };
     if path == SavePath::Resume {
         owner = restored(&owner);
-        let changed = vector.changed_after_checkpoint.clone().unwrap_or_default();
-        let (later_cut, later, later_map) = vector.live_run(&changed);
+        let changed = setup.changed_after_checkpoint.clone().unwrap_or_default();
+        let (later_cut, later, later_map) = setup.live_run(&changed);
         let refused = owner.write_file(
             later_cut,
             LiveRun {
@@ -881,7 +1004,7 @@ fn save(vector: &Vector, path: SavePath) -> Facts {
 }
 
 fn resume_choice(vector: &Vector) -> Facts {
-    let slot = vector.slot();
+    let slot = vector.setup.slot();
     let mut owner = vector.owner();
     let before = owner.state.cartridge.clone();
     let mut facts = Facts::default();
@@ -923,14 +1046,15 @@ enum OracleStop {
     Save,
 }
 
-fn oracle_stop(entry: &str) -> OracleStop {
-    match entry {
-        "BootFiles" | "ReadSlot" => OracleStop::Boot,
-        "MenuFiles" | "MenuInspectsFiles" => OracleStop::Menu,
-        "ChooseFile" | "ChoiceRecorded" | "StartRoute" => OracleStop::Choice,
-        "SettingsFollowMenu" => OracleStop::Options,
-        "WriteFile" | "ArrivalSaves" => OracleStop::Save,
-        other => panic!("no oracle path for {other}"),
+impl From<Entry> for OracleStop {
+    fn from(entry: Entry) -> Self {
+        match entry {
+            Entry::BootFiles | Entry::ReadSlot => Self::Boot,
+            Entry::MenuFiles | Entry::MenuInspectsFiles => Self::Menu,
+            Entry::ChooseFile | Entry::ChoiceRecorded | Entry::StartRoute => Self::Choice,
+            Entry::SettingsFollowMenu => Self::Options,
+            Entry::WriteFile | Entry::ArrivalSaves => Self::Save,
+        }
     }
 }
 
@@ -954,17 +1078,16 @@ fn work(owner: &mut SaveFiles<Fixture>, frame: FrameOfWork) -> SaveWork {
     owner.frame_of_work(frame).unwrap()
 }
 
-fn oracle(vector: &Vector) -> Facts {
+fn oracle(id: &str, stop: OracleStop, row: &str) -> Facts {
     let mut owner = blank_owner();
     let mut facts = Facts::default();
-    let stop = oracle_stop(&vector.entries[0]);
     owner.boot_files().unwrap();
     if stop == OracleStop::Boot {
         return facts;
     }
     let inspecting = FrameOfWork::FileSelect(FileSelectFrame::Loading(LoadStep::Step3));
     let SaveWork::Inspected(report) = work(&mut owner, inspecting) else {
-        panic!("{}: the fourth frame of work inspects", vector.id);
+        panic!("{id}: the fourth frame of work inspects");
     };
     facts.cursor = Some(slot_name(report.cursor));
     facts.slot_reads = Some(report.receipts.iter().map(SlotRead::of).collect());
@@ -973,7 +1096,7 @@ fn oracle(vector: &Vector) -> Facts {
     }
     let choosing = FrameOfWork::FileSelect(FileSelectFrame::Menu(Some(Slot::First)));
     let SaveWork::Started(start) = work(&mut owner, choosing) else {
-        panic!("{}: the frame a file is chosen in starts it", vector.id);
+        panic!("{id}: the frame a file is chosen in starts it");
     };
     let selection = owner.state.cartridge.selection;
     facts.selection = Some([selection.slot_word, selection.check_word]);
@@ -981,27 +1104,25 @@ fn oracle(vector: &Vector) -> Facts {
     match stop {
         OracleStop::Boot | OracleStop::Menu | OracleStop::Choice => facts,
         OracleStop::Options => {
-            let shown = vector.want.as_ref().and_then(|want| want.settings.clone());
             work(
                 &mut owner,
-                FrameOfWork::Options(settings_named(&shown.unwrap_or_default())),
+                FrameOfWork::Options(settings_named(&[ShownSetting::Moonwalk])),
             );
             let run = owner.state.run.as_ref().expect("a started run");
             facts.settings = Some(settings_names(run.profile.settings));
             facts
         }
         OracleStop::Save => {
-            oracle_save(vector, &mut owner, &start.run);
+            oracle_save(id, row, &mut owner, &start.run);
             facts
         }
     }
 }
 
-fn oracle_save(vector: &Vector, owner: &mut SaveFiles<Fixture>, run: &RunSnapshot) {
-    let row = vector.row.as_deref().unwrap_or_default();
-    if row.contains("arrival") {
+fn oracle_save(id: &str, row: &str, owner: &mut SaveFiles<Fixture>, run: &RunSnapshot) {
+    if row == "any-ceres-arrival" {
         let handing_on = FrameOfWork::Flight(FlightFrame::HandsOn);
-        assert_eq!(work(owner, handing_on), SaveWork::Saved, "{}", vector.id);
+        assert_eq!(work(owner, handing_on), SaveWork::Saved, "{id}");
         return;
     }
     let cut = SaveCut::CeresEscape {
@@ -1021,34 +1142,12 @@ fn oracle_save(vector: &Vector, owner: &mut SaveFiles<Fixture>, run: &RunSnapsho
         .unwrap();
 }
 
-fn load_step(step: u8) -> LoadStep {
-    match step {
-        0 => LoadStep::Step0,
-        1 => LoadStep::Step1,
-        2 => LoadStep::Step2,
-        3 => LoadStep::Step3,
-        other => panic!("no load step {other} before the menu is ready"),
-    }
-}
-
-fn file_select_frame(stage: &str, step: Option<u8>, chosen: Option<&str>) -> FileSelectFrame {
-    match (stage, step) {
-        ("loading", Some(step)) => {
-            assert!(chosen.is_none(), "no file is chosen while loading");
-            FileSelectFrame::Loading(load_step(step))
-        }
-        ("choosing", None) => FileSelectFrame::Menu(chosen.map(slot_named)),
-        (stage, step) => panic!("no file select stage {stage:?} at step {step:?}"),
-    }
-}
-
 fn frame_of(spec: &FrameSpec) -> FrameOfWork {
     match spec {
-        FrameSpec::FileSelect {
-            stage,
-            load_step,
-            chosen,
-        } => FrameOfWork::FileSelect(file_select_frame(stage, *load_step, chosen.as_deref())),
+        FrameSpec::Loading { step } => FrameOfWork::FileSelect(FileSelectFrame::Loading(*step)),
+        FrameSpec::Choosing { chosen } => {
+            FrameOfWork::FileSelect(FileSelectFrame::Menu(chosen.map(Slot::from)))
+        }
         FrameSpec::Options { settings } => FrameOfWork::Options(settings_named(settings)),
         FrameSpec::Flight { phase } => FrameOfWork::Flight(phase.unwrap_or(FlightFrame::Continues)),
         FrameSpec::Arrival {} => FrameOfWork::Arrival,
@@ -1118,63 +1217,110 @@ fn observe_frame(owner: &SaveFiles<Fixture>, before: &Cartridge, done: &SaveWork
     facts
 }
 
-fn frames(vector: &Vector) -> Facts {
-    let Some(Frames::Work(frames)) = &vector.frames else {
-        panic!("{}: frames of work to run", vector.id);
-    };
-    let after = vector.after.as_deref().expect("the facts after each frame");
-    assert_eq!(
-        frames.len(),
-        after.len(),
-        "{}: one `after` per frame",
-        vector.id
-    );
+fn frames(vector: &Vector, frames: &NonEmpty<FrameCheck>) {
     let mut owner = vector.owner();
-    for (at, (spec, want)) in frames.iter().zip(after).enumerate() {
+    for (at, FrameCheck { frame, after }) in frames.iter().enumerate() {
         let before = owner.state.cartridge.clone();
-        let done = owner.frame_of_work(frame_of(spec)).unwrap();
+        let done = owner.frame_of_work(frame_of(frame)).unwrap();
         let observed = observe_frame(&owner, &before, &done);
-        want.check(&format!("{} frame {at}", vector.id), &observed);
-    }
-    Facts::default()
-}
-
-fn run_vector(vector: &Vector) -> Facts {
-    match vector.action.as_deref() {
-        None => oracle(vector),
-        Some("read") => read(vector, 1),
-        Some("read_twice") => read(vector, 2),
-        Some("boot") => boot(vector),
-        Some("menu") => menu(vector),
-        Some("choose") => choose(vector),
-        Some("choose_then_save") => choose_then_save(vector),
-        Some("save") => save(vector, SavePath::Continuous),
-        Some("resume_save") => save(vector, SavePath::Resume),
-        Some("resume_choice") => resume_choice(vector),
-        Some("frames") => frames(vector),
-        Some(other) => panic!("{}: unknown action {other}", vector.id),
+        after.check(&format!("{} frame {at}", vector.id), &observed);
     }
 }
 
-fn vectors() -> Vec<Vector> {
-    vector_file::load_vectors("save-files").expect("the vector file reads")
+fn run_vector(vector: &Vector) {
+    match &vector.action {
+        Action::Observed { at, row, want, .. } => {
+            let observed = oracle(&vector.id, *at, row);
+            if let Some(want) = want {
+                want.check(&vector.id, &observed);
+            }
+        }
+        Action::Work(steps) => frames(vector, steps),
+        Action::Single(action, want) => {
+            let observed = match action {
+                SingleAction::Read => read(vector, 1),
+                SingleAction::ReadTwice => read(vector, 2),
+                SingleAction::Boot => boot(vector),
+                SingleAction::Menu => menu(vector),
+                SingleAction::Choose => choose(vector),
+                SingleAction::ChooseThenSave => choose_then_save(vector),
+                SingleAction::Save => save(vector, SavePath::Continuous),
+                SingleAction::ResumeSave => save(vector, SavePath::Resume),
+                SingleAction::ResumeChoice => resume_choice(vector),
+            };
+            want.check(&vector.id, &observed);
+        }
+    }
+}
+
+fn vectors() -> NonEmpty<Vector> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct VectorFile {
+        vector: NonEmpty<Vector>,
+    }
+    let file: VectorFile = vector_file::load("save-files").expect("the vector file reads");
+    file.vector
 }
 
 #[test]
 fn every_vector_passes() {
-    vector_file::for_each_case(vectors(), |vector| {
-        let observed_rows =
-            matches!(&vector.frames, Some(Frames::Observed(rows)) if !rows.is_empty());
-        assert!(
-            vector.action.is_some() || observed_rows,
-            "{}: neither an action nor an oracle record",
-            vector.id
-        );
-        let observed = run_vector(&vector);
-        if let Some(want) = &vector.want {
-            want.check(&vector.id, &observed);
-        }
-    });
+    for vector in vectors() {
+        run_vector(&vector);
+    }
+}
+
+fn decode_action(action: &str) -> Result<Vector, toml::de::Error> {
+    toml::from_str(&format!(
+        "id = \"sequence\"\nentries = [\"MenuInspectsFiles\"]\naction = {action}\n"
+    ))
+}
+
+#[test]
+fn authored_work_requires_actions_with_expectations() {
+    for action in [
+        "{ work = [] }",
+        r#""read""#,
+        r#"{ work = [{ frame = { screen = "loading", step = "Step2" } }] }"#,
+        r#"{ work = [{ frame = { screen = "loading", step = "Step2" }, after = {} }] }"#,
+        r#"{ work = [{ frame = { screen = "loading", step = "Step4" }, after = { cleared = [] } }] }"#,
+    ] {
+        assert!(decode_action(action).is_err(), "{action}");
+    }
+}
+
+#[test]
+fn recorded_observations_require_a_row_and_frames() {
+    let header = "id = \"observed\"\nentries = [\"BootFiles\"]\n";
+    for observation in [
+        "",
+        "row = \"any-power-on\"\nframes = []\n",
+        "frames = [0]\n",
+    ] {
+        assert!(toml::from_str::<Vector>(&format!("{header}{observation}")).is_err());
+    }
+    let vector: Vector =
+        toml::from_str(&format!("{header}row = \"any-power-on\"\nframes = [0]\n")).unwrap();
+    run_vector(&vector);
+}
+
+#[test]
+fn one_authored_frame_can_expect_no_cleared_slots() {
+    let vector = decode_action(
+        r#"{ work = [{ frame = { screen = "loading", step = "Step2" }, after = { cleared = [] } }] }"#,
+    )
+    .unwrap();
+    run_vector(&vector);
+}
+
+#[test]
+#[should_panic(expected = "sequence frame 0: menu")]
+fn wrong_authored_frame_expectation_fails() {
+    let vector = decode_action(
+        r#"{ work = [{ frame = { screen = "loading", step = "Step2" }, after = { menu = "Inspected" } }] }"#,
+    )
+    .unwrap();
+    run_vector(&vector);
 }
 
 #[test]
@@ -1188,8 +1334,7 @@ fn an_arbitrary_image_round_trips_byte_for_byte() {
 
 #[test]
 fn requests_wait_for_a_pending_action_and_a_choice_for_the_menu() {
-    let vector = &vectors()[0];
-    let mut owner = vector.owner();
+    let mut owner = vectors().first().owner();
     assert_eq!(
         owner.choose_file(Slot::First, ChoiceStage::ChoiceLoaded),
         Err(Refusal::MenuUninspected)

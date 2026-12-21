@@ -21,7 +21,7 @@ use types::Pair;
 use types::program::{At, Cursor, Frames, Program, Step, StepIndex, Times};
 
 use super::population::PALETTE_OWNERS;
-use super::ridley_picture_program::{after_turn, check_replay, round_trip};
+use super::ridley_picture_program::{RecordedTurn, after_turn, check_replay, round_trip};
 use super::source::Source;
 use crate::{frame, point, point_row};
 
@@ -557,7 +557,7 @@ fn rename_show(row: &mut Step<BabyFamily>, figure: BabyFigure) {
     shows.figure = figure;
 }
 
-fn check_content_edits(edits: &[BabyEdit]) {
+fn check_content_edits(edits: &vector_file::NonEmpty<BabyEdit>) {
     for edit in edits {
         edit.check();
     }
@@ -594,16 +594,20 @@ pub struct BabyProgramVector {
     pub entries: Vec<String>,
     #[serde(default)]
     authored: Vec<AuthoredShow>,
-    before: Option<SavedBaby>,
-    boss: Option<BossStart>,
-    #[serde(default)]
-    steps: Vec<Opportunity>,
-    #[serde(default)]
-    restore_after: Vec<usize>,
-    #[serde(default)]
-    invalid: Vec<RefusedBaby>,
-    #[serde(default)]
-    content_admission: Vec<BabyEdit>,
+    case: BabyCase,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+enum BabyCase {
+    Trace {
+        before: SavedBaby,
+        boss: Option<BossStart>,
+        steps: vector_file::NonEmpty<Opportunity>,
+        restore_after: vector_file::NonEmpty<usize>,
+    },
+    Invalid(vector_file::NonEmpty<RefusedBaby>),
+    Content(vector_file::NonEmpty<BabyEdit>),
 }
 
 fn placed() -> CeresRidley {
@@ -626,54 +630,45 @@ fn with_palette(reference: &RidleyContent) -> RidleyContent {
 
 impl BabyProgramVector {
     pub fn check(&self, reference: &RidleyContent, doors: &DoorProgram, rules: &Rules) {
-        if !self.content_admission.is_empty() {
-            assert!(self.before.is_none() && self.steps.is_empty() && self.invalid.is_empty());
-            check_content_edits(&self.content_admission);
-            return;
-        }
         let mut content = with_palette(reference);
         let mut rows = reference.baby_program.rows().clone();
         for row in &self.authored {
             row.edit(&mut rows);
         }
         content.baby_program = BabyProgram::new(rows).unwrap();
-        let Some(before) = &self.before else {
-            self.check_refusals(&content);
-            return;
+        let (before, boss, steps, restore_after) = match &self.case {
+            BabyCase::Trace {
+                before,
+                boss,
+                steps,
+                restore_after,
+            } => (before, boss, steps, restore_after),
+            BabyCase::Invalid(rows) => {
+                for row in rows {
+                    row.check(&content);
+                }
+                return;
+            }
+            BabyCase::Content(edits) => return check_content_edits(edits),
         };
-        assert!(self.invalid.is_empty());
         let mut ridley = CeresRidley {
             baby: before.admitted(&content.baby_program),
             ..placed()
         };
-        if let Some(boss) = &self.boss {
+        if let Some(boss) = boss {
             ridley = boss.actor(ridley);
         }
-        self.check_trace(
-            ridley,
-            RidleySetup {
-                content: &content,
-                rules,
-                door_program: doors,
-            },
-        );
-    }
-
-    fn check_refusals(&self, content: &RidleyContent) {
-        assert!(self.boss.is_none() && self.steps.is_empty() && self.restore_after.is_empty());
-        assert!(!self.invalid.is_empty());
-        for row in &self.invalid {
-            row.check(content);
-        }
-    }
-
-    fn check_trace(&self, mut ridley: CeresRidley, turn_content: RidleySetup<'_>) {
-        let mut checkpoints = vec![ridley];
-        let mut receipts = Vec::new();
-        for (index, turn) in self.steps.iter().enumerate() {
+        let turn_content = RidleySetup {
+            content: &content,
+            rules,
+            door_program: doors,
+        };
+        let initial = ridley;
+        let mut turns = Vec::new();
+        for (index, turn) in steps.iter().enumerate() {
             let cut = index.saturating_add(1);
-            assert_eq!(turn.body.is_none(), self.boss.is_some());
-            assert_eq!(turn.after.boss_phase.is_some(), self.boss.is_some());
+            assert_eq!(turn.body.is_none(), boss.is_some());
+            assert_eq!(turn.after.boss_phase.is_some(), boss.is_some());
             let run = turn.run(ridley, cut, turn_content);
             ridley = after_turn(ridley, run.as_ref());
             turn.after.check(
@@ -681,15 +676,18 @@ impl BabyProgramVector {
                 turn_content.content,
                 (&self.id, cut),
             );
-            receipts.push(run);
-            checkpoints.push(ridley);
+            turns.push(RecordedTurn {
+                row: turn,
+                after: ridley,
+                receipt: run,
+            });
         }
-        for &start in &self.restore_after {
+        for &start in restore_after {
             check_replay(
                 (&self.id, start),
-                (&checkpoints, &receipts),
-                turn_content.content,
-                |ridley, step| self.steps[step].run(ridley, step.saturating_add(1), turn_content),
+                (initial, &turns),
+                &content,
+                |turn, ridley, step| turn.run(ridley, step.strict_add(1), turn_content),
             );
         }
     }

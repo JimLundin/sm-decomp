@@ -2,6 +2,7 @@ use super::{Cartridge, CartridgeFrame, Content, Fault, FrameInput, FrameReport, 
 use super::{FrameClock, Screen, Screens, State};
 use crate::exact::save_files::Format;
 use crate::state::video::Video;
+use flow::modes::{OpeningMusicState, SavedOpeningMusicState};
 use serde::{Deserialize, Serialize};
 use types::{ControllerButton, Set};
 
@@ -12,8 +13,8 @@ pub struct CheckpointContent {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Continuation {
-    pub state: State,
+pub struct Continuation<Opening = OpeningMusicState> {
+    pub state: State<Opening>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -21,6 +22,26 @@ pub struct Cut<'a> {
     pub end: FrameInput,
     pub in_flight: Set<ControllerButton>,
     pub intro: flow::modes::IntroCutTiming<'a>,
+}
+
+impl Continuation<SavedOpeningMusicState> {
+    pub(crate) fn restore_music(self, content: &CheckpointContent) -> Result<Continuation, Fault> {
+        let state = match self.state {
+            State::PowerOn(boot) => State::PowerOn(boot),
+            State::Screens(Screens {
+                screen,
+                opening,
+                enemy_staging,
+            }) => State::Screens(Screens {
+                screen,
+                opening: opening
+                    .restore(&content.scenes.music)
+                    .map_err(Fault::Opening)?,
+                enemy_staging,
+            }),
+        };
+        Ok(Continuation { state })
+    }
 }
 
 impl Continuation {

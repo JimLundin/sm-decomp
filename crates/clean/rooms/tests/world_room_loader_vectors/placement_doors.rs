@@ -129,27 +129,28 @@ fn wall(rows: &mut Vec<Row>, variant: DoorVariant) -> StepIndex {
     entry
 }
 
-const fn fixed(variant: DoorVariant, phase: Phase) -> Row {
+fn fixed(variant: DoorVariant, phase: Phase) -> Row {
     invisible(variant, phase, DoorHold::Fixed(Frames::ONE))
 }
 
-const fn invisible(variant: DoorVariant, phase: Phase, hold: DoorHold) -> Row {
+fn invisible(variant: DoorVariant, phase: Phase, hold: DoorHold) -> Row {
     let ridley_draw = if matches!(phase, Phase::Slammed | Phase::Locked) {
         RidleyDraw::WithRidley
     } else {
         RidleyDraw::Separate
     };
     Step::Show {
-        shows: DoorShow {
+        shows: DoorShow::new(
             variant,
-            presentation: Presentation {
+            Presentation {
                 phase,
                 figure: None,
                 visibility: Visibility::Hidden,
                 solidity: Solidity::Passable,
-                ridley_draw,
             },
-        },
+            ridley_draw,
+        )
+        .expect("an admissible presentation"),
         hold,
     }
 }

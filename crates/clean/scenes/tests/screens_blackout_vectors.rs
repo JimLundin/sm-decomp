@@ -898,7 +898,7 @@ fn check_exchange(id: &str, after: &Snapshot, run: &Run) {
     check(id, "admission", after.admission, &admission);
 }
 
-fn vectors() -> Vec<Vector> {
+fn vectors() -> vector_file::NonEmpty<Vector> {
     vector_file::load_vectors("screens-blackout").expect("the vector file reads")
 }
 

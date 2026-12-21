@@ -175,7 +175,7 @@ fn show(program: &DoorProgram, variant: DoorVariant, phase: Phase) -> Result<At,
             let Step::Show { shows, .. } = row else {
                 return None;
             };
-            if shows.variant.facing() == variant.facing() && shows.presentation.phase == phase {
+            if shows.variant().facing() == variant.facing() && shows.presentation().phase == phase {
                 Some(At::On(StepIndex(index)))
             } else {
                 None
@@ -189,17 +189,17 @@ fn show(program: &DoorProgram, variant: DoorVariant, phase: Phase) -> Result<At,
 
 pub(crate) fn seed(wram: &[u8], slot: Slot, program: &DoorProgram) -> Result<CeresDoor, Outcome> {
     let variant = identity(wram, slot)?;
-    let presented = read_presentation(wram, slot, variant)?;
+    let observed = read_presentation(wram, slot, variant)?;
     let door = CeresDoor {
         variant,
         position: position(wram, slot)?,
         cursor: Cursor {
-            at: show(program, variant, presented.phase)?,
+            at: show(program, variant, observed.presentation.phase)?,
             hold: wait(wram, slot)?,
             counter: None,
         },
     };
-    if door.presentation(program) != Some(&presented) {
+    if modeled_presentation(&door, program) != Some(observed) {
         return Err(unsupported("Ceres door presentation at seed"));
     }
     Ok(door)
@@ -210,11 +210,17 @@ fn wait(wram: &[u8], slot: Slot) -> Result<Frames, Outcome> {
         .ok_or_else(|| data_failure(None, "Ceres nonzero wait"))
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct DoorObservation {
+    presentation: Presentation,
+    ridley_draw: RidleyDraw,
+}
+
 fn read_presentation(
     wram: &[u8],
     slot: Slot,
     variant: DoorVariant,
-) -> Result<Presentation, Outcome> {
+) -> Result<DoorObservation, Outcome> {
     use FigureLook::{Ajar1, Ajar2, Ajar3, Closed, Open, Side as Wall};
     let left = |look| {
         Some(Figure {
@@ -245,18 +251,20 @@ fn read_presentation(
         _ => return Err(unsupported("Ceres figure observation")),
     };
     let properties = word(wram, slot, source::ENEMY_PROPERTIES)?;
-    Ok(Presentation {
-        phase: phase(wram, slot, variant)?,
-        figure,
-        visibility: if properties & HIDDEN == 0 {
-            Visibility::Shown
-        } else {
-            Visibility::Hidden
-        },
-        solidity: if properties & INTANGIBLE == 0 {
-            Solidity::Solid
-        } else {
-            Solidity::Passable
+    Ok(DoorObservation {
+        presentation: Presentation {
+            phase: phase(wram, slot, variant)?,
+            figure,
+            visibility: if properties & HIDDEN == 0 {
+                Visibility::Shown
+            } else {
+                Visibility::Hidden
+            },
+            solidity: if properties & INTANGIBLE == 0 {
+                Solidity::Solid
+            } else {
+                Solidity::Passable
+            },
         },
         ridley_draw: if word(wram, slot, source::ENEMY_AI_VARIABLES[1])? == 0 {
             RidleyDraw::Separate
@@ -275,20 +283,28 @@ pub(crate) fn initial(
     state: &CeresDoor,
     program: &DoorProgram,
 ) -> Result<Vec<Observation>, Outcome> {
-    let show = state
-        .presentation(program)
-        .ok_or_else(|| unsupported("Ceres door cursor"))?;
-    observations(*show, state.cursor.hold)
+    let show =
+        modeled_presentation(state, program).ok_or_else(|| unsupported("Ceres door cursor"))?;
+    observations(show, state.cursor.hold)
 }
 
-fn observations(show: Presentation, wait: Frames) -> Result<Vec<Observation>, Outcome> {
+fn modeled_presentation(door: &CeresDoor, program: &DoorProgram) -> Option<DoorObservation> {
+    let show = door.presentation(program)?;
+    Some(DoorObservation {
+        presentation: *show,
+        ridley_draw: show.ridley_draw(door.kind()),
+    })
+}
+
+fn observations(observed: DoorObservation, wait: Frames) -> Result<Vec<Observation>, Outcome> {
+    let show = observed.presentation;
     Ok(Vec::from([
         Observation::encoded("ceres.phase", &show.phase)?,
         Observation::quantity("ceres.wait", i64::from(wait.get())),
         Observation::encoded("ceres.figure", &show.figure)?,
         Observation::encoded("ceres.shown", &show.visibility)?,
         Observation::encoded("ceres.solid", &show.solidity)?,
-        Observation::encoded("ceres.drawn-with-ridley", &show.ridley_draw)?,
+        Observation::encoded("ceres.drawn-with-ridley", &observed.ridley_draw)?,
     ]))
 }
 

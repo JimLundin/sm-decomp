@@ -280,7 +280,7 @@ pub(in crate::replay::played) fn check_vent_offers(
         return Ok(());
     };
     let mut offered = pass.turns.iter().filter_map(|actor| {
-        let result = actor.vent?.mounted()?;
+        let result = actor.vent()?.mounted()?;
         Some((u16::from(actor.at.ordinal()), result.participation()))
     });
     for slot in super::super::steam::slots(&turn.current.wram)? {

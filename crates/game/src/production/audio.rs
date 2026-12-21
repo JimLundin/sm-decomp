@@ -3,7 +3,7 @@ mod tests;
 
 use super::{AdmissionFault, ProductionFault, Unsupported};
 use data::assets::audio::ResidentAudio;
-use sound::frame::{AudioFrameError, AudioFrameReport, AudioPlayback, FrameCadence};
+use sound::frame::{AudioContent, AudioFrameError, AudioFrameReport, FrameCadence};
 use sound::{Admission, EffectBank, EffectWork, Inadmissible, State};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -14,21 +14,20 @@ pub enum Fault {
 }
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
-pub struct Content {
-    graph: sound::Content,
-    admission: Admission,
-    music_reply: Option<sound::ResidentMusicReply>,
-}
+#[serde(transparent)]
+pub struct Content(AudioContent);
 
 impl Content {
     pub fn resident(bank: ResidentAudio) -> Result<Self, AdmissionFault> {
         bank.fits()
             .map_err(|unfit| AdmissionFault::Audio(Fault::Bank(unfit)))?;
-        let checked = Self::checked(bank.content, bank.instruments.len(), bank.echo_delay)?;
-        Ok(Self {
-            music_reply: Some(bank.music_reply),
-            ..checked
-        })
+        let admission = Admission {
+            timbres: bank.instruments.len(),
+            echo_delay: bank.echo_delay,
+        };
+        AudioContent::admit(bank.content, admission, Some(bank.music_reply))
+            .map(Self)
+            .map_err(refused)
     }
 
     pub fn checked(
@@ -40,33 +39,19 @@ impl Content {
             timbres,
             echo_delay,
         };
-        admission.content(&graph).map_err(refused)?;
-        Ok(Self {
-            graph,
-            admission,
-            music_reply: None,
-        })
+        AudioContent::admit(graph, admission, None)
+            .map(Self)
+            .map_err(refused)
     }
 
     #[must_use]
     pub const fn silent(effect_bank: EffectBank) -> Self {
-        Self {
-            graph: sound::Content {
-                effect_bank,
-                effects: std::collections::BTreeMap::new(),
-                tracks: Vec::new(),
-            },
-            admission: Admission {
-                timbres: 0,
-                echo_delay: 0,
-            },
-            music_reply: None,
-        }
+        Self(AudioContent::silent(effect_bank))
     }
 
     #[must_use]
     pub const fn graph(&self) -> &sound::Content {
-        &self.graph
+        self.0.graph()
     }
 }
 
@@ -75,10 +60,7 @@ const fn refused(reason: Inadmissible) -> AdmissionFault {
 }
 
 pub fn validate(state: &State, content: &Content) -> Result<(), AdmissionFault> {
-    content
-        .admission
-        .state(state, &content.graph, content.music_reply.as_ref())
-        .map_err(refused)
+    content.0.validate(state).map_err(refused)
 }
 
 pub(super) fn play(
@@ -87,15 +69,11 @@ pub(super) fn play(
     work: &[EffectWork],
     cadence: FrameCadence,
 ) -> Result<AudioFrameReport, ProductionFault> {
-    let mut playback = AudioPlayback::restore(
-        &content.graph,
-        content.admission,
-        state.clone(),
-        content.music_reply.as_ref(),
-    )
-    .map_err(|reason| unsupported(Fault::Refused(reason)))?;
-    let report = playback
-        .play(work, cadence)
+    let (playback, report) = content
+        .0
+        .restore(state.clone())
+        .map_err(|reason| unsupported(Fault::Refused(reason)))?
+        .play_once(work, cadence)
         .map_err(|reason| unsupported(Fault::Frame(reason)))?;
     *state = playback.into_state();
     Ok(report)

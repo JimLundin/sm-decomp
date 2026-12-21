@@ -1,5 +1,9 @@
+use std::collections::HashMap;
+
+use super::InvalidContent;
 use crate::assets::art::{Cell, RowColours};
 use crate::room::Area;
+use enum_map::EnumMap;
 use rooms::loader::RoomId;
 use types::{DoorwayId, NamedStart};
 pub use types::{Flip, Look, Picture};
@@ -25,48 +29,89 @@ pub struct StartPlace {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(try_from = "StartRows")]
 pub struct Starts {
-    pub places: Vec<StartPlace>,
-    pub named: Vec<(NamedStart, StartKey)>,
+    places: Vec<StartPlace>,
+    named: Vec<(NamedStart, StartKey)>,
+    #[serde(skip)]
+    by_place: HashMap<StartKey, usize>,
+    #[serde(skip)]
+    by_name: EnumMap<NamedStart, Option<usize>>,
+}
+
+#[derive(serde::Deserialize)]
+struct StartRows {
+    places: Vec<StartPlace>,
+    named: Vec<(NamedStart, StartKey)>,
+}
+
+impl TryFrom<StartRows> for Starts {
+    type Error = &'static str;
+
+    fn try_from(rows: StartRows) -> Result<Self, Self::Error> {
+        Self::new(rows.places, rows.named).map_err(|_| "invalid start place or name")
+    }
 }
 
 impl Starts {
-    pub(crate) fn validate(&self) -> Result<(), super::InvalidContent> {
-        use super::InvalidContent;
+    pub fn new(
+        places: Vec<StartPlace>,
+        named: Vec<(NamedStart, StartKey)>,
+    ) -> Result<Self, InvalidContent> {
+        let mut by_place = HashMap::with_capacity(places.len());
+        for (index, place) in places.iter().enumerate() {
+            if by_place.insert(place.key, index).is_some() {
+                return Err(InvalidContent::Start(place.key));
+            }
+        }
+        let mut by_name = EnumMap::default();
+        for &(name, key) in &named {
+            let index = by_place
+                .get(&key)
+                .copied()
+                .ok_or(InvalidContent::NamedStart(name))?;
+            let slot: &mut Option<usize> = &mut by_name[name];
+            if slot.replace(index).is_some() {
+                return Err(InvalidContent::NamedStart(name));
+            }
+        }
+        Ok(Self {
+            places,
+            named,
+            by_place,
+            by_name,
+        })
+    }
 
-        let mut keys = std::collections::HashSet::new();
-        if let Some(place) = self.places.iter().find(|place| !keys.insert(place.key)) {
-            return Err(InvalidContent::Start(place.key));
-        }
-        if let Some((_, &(name, _))) = self.named.iter().enumerate().find(|(index, (name, key))| {
-            self.named
-                .iter()
-                .take(*index)
-                .any(|(earlier, _)| earlier == name)
-                || !keys.contains(key)
-        }) {
-            return Err(InvalidContent::NamedStart(name));
-        }
-        if let Some(name) = [NamedStart::StationStart, NamedStart::LandingSite]
-            .into_iter()
-            .find(|&name| self.named(name).is_none())
-        {
-            return Err(InvalidContent::NamedStart(name));
+    pub(crate) fn validate(&self) -> Result<(), InvalidContent> {
+        for name in [NamedStart::StationStart, NamedStart::LandingSite] {
+            if self.by_name[name].is_none() {
+                return Err(InvalidContent::NamedStart(name));
+            }
         }
         Ok(())
     }
 
     #[must_use]
+    pub fn places(&self) -> &[StartPlace] {
+        &self.places
+    }
+
+    #[must_use]
     pub fn place(&self, key: StartKey) -> Option<&StartPlace> {
-        self.places.iter().find(|place| place.key == key)
+        self.places.get(*self.by_place.get(&key)?)
     }
 
     #[must_use]
     pub fn named(&self, name: NamedStart) -> Option<&StartPlace> {
-        self.named
+        self.places.get(self.by_name[name]?)
+    }
+
+    pub fn names_at(&self, key: StartKey) -> impl Iterator<Item = NamedStart> {
+        let at = self.by_place.get(&key);
+        self.by_name
             .iter()
-            .find(|&&(known, _)| known == name)
-            .and_then(|&(_, key)| self.place(key))
+            .filter_map(move |(name, place)| (at.is_some() && place.as_ref() == at).then_some(name))
     }
 
     #[must_use]

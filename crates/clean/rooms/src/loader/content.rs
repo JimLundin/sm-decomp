@@ -2,13 +2,13 @@ use std::collections::BTreeMap;
 
 use actors::{PopulationEntry, Species};
 use camera::{Heights, ViewPosition};
-use enum_map::EnumMap;
+use enum_map::{Enum, EnumMap};
 use render::{ColourOwner, SeenColours, TileColours};
 use serde::{Deserialize, Serialize};
 use session::progress::{Condition, Version};
 use tilemap::{PackedSlopes, Placement, RoomCells, RoomContent, ScreensAtStart, SlopeShapes};
 use types::suit::Suit;
-use types::{Area, Beam, Cell, DoorwayId, Pair, Position, Set};
+use types::{Area, Beam, Cell, DoorwayId, Membership, Pair, Position, Set};
 
 use crate::doors::{DoorRule, ItemVisibility, RoomMusic};
 use crate::intro_rooms::state::{CollisionGrid, RoomStart};
@@ -117,8 +117,9 @@ pub struct Tileset {
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct HerColours {
-    pub beams: Vec<BeamColours>,
-    pub suits: EachSuitColours,
+    pub beams: BeamPalettes,
+    #[serde(with = "types::suit::rows")]
+    pub suits: EnumMap<Suit, SeenColours>,
     pub flashing: SeenColours,
     pub common: SeenColours,
 }
@@ -129,11 +130,64 @@ pub struct BeamColours {
     pub colours: SeenColours,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
-pub struct EachSuitColours {
-    pub power: SeenColours,
-    pub varia: SeenColours,
-    pub gravity: SeenColours,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DuplicateBeamPalette(pub Set<Beam>);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
+struct BeamPaletteKey {
+    wave: Membership,
+    ice: Membership,
+    spazer: Membership,
+    plasma: Membership,
+}
+
+impl From<&Set<Beam>> for BeamPaletteKey {
+    fn from(beams: &Set<Beam>) -> Self {
+        Self {
+            wave: beams.membership(Beam::Wave),
+            ice: beams.membership(Beam::Ice),
+            spazer: beams.membership(Beam::Spazer),
+            plasma: beams.membership(Beam::Plasma),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(transparent)]
+pub struct BeamPalettes {
+    rows: Vec<BeamColours>,
+    #[serde(skip)]
+    by_beam: EnumMap<BeamPaletteKey, Option<usize>>,
+}
+
+impl BeamPalettes {
+    pub fn new(rows: impl IntoIterator<Item = BeamColours>) -> Result<Self, DuplicateBeamPalette> {
+        let mut palettes = Self::default();
+        for row in rows {
+            palettes.insert(row)?;
+        }
+        Ok(palettes)
+    }
+
+    pub fn insert(&mut self, mut row: BeamColours) -> Result<(), DuplicateBeamPalette> {
+        row.switched_on.remove(Beam::Charge);
+        let entry = &mut self.by_beam[BeamPaletteKey::from(&row.switched_on)];
+        if entry.is_some() {
+            return Err(DuplicateBeamPalette(row.switched_on));
+        }
+        *entry = Some(self.rows.len());
+        self.rows.push(row);
+        Ok(())
+    }
+
+    pub fn colours_mut(&mut self) -> impl Iterator<Item = &mut SeenColours> {
+        self.rows.iter_mut().map(|row| &mut row.colours)
+    }
+
+    fn get(&self, switched_on: BeamPaletteKey) -> Option<&SeenColours> {
+        let index = self.by_beam[switched_on]?;
+        self.rows.get(index).map(|row| &row.colours)
+    }
 }
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
@@ -157,33 +211,10 @@ impl RoomPlan {
     }
 }
 
-impl BeamColours {
-    #[must_use]
-    pub fn palette_key(mut switched_on: Set<Beam>) -> Set<Beam> {
-        switched_on.remove(Beam::Charge);
-        switched_on
-    }
-}
-
 impl HerColours {
     #[must_use]
     pub fn beam(&self, switched_on: &Set<Beam>) -> Option<&SeenColours> {
-        let key = BeamColours::palette_key(*switched_on);
-        self.beams
-            .iter()
-            .find(|beam| beam.switched_on == key)
-            .map(|beam| &beam.colours)
-    }
-}
-
-impl EachSuitColours {
-    #[must_use]
-    pub const fn for_suit(&self, suit: Suit) -> &SeenColours {
-        match suit {
-            Suit::Power => &self.power,
-            Suit::Varia => &self.varia,
-            Suit::Gravity => &self.gravity,
-        }
+        self.beams.get(BeamPaletteKey::from(switched_on))
     }
 }
 

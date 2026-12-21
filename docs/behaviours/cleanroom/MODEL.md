@@ -76,6 +76,9 @@ add it or remove it. The original game running in the emulator is the reference.
     that stops play leaves its state unstepped. `session` owns persistent progress and time.
     Keep both top crates independent of particular actors and scenes. Game owns the platform.
 - **48** Use the shared argument and Boolean limits in the native clean Clippy profile.
+- **49** Establish data relationships on admission and retain them in the types of state,
+    reports and test cases. Preserve independent observations.
+    [Construction and ownership](DESIGN.md#construction-and-ownership)
 
 ## 2. Layers
 

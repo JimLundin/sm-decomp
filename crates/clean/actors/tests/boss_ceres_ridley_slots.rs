@@ -30,8 +30,8 @@ use actors::population::contact::Her;
 use actors::population::inputs::GameFrames;
 use actors::population::placing::{PopulationColourSets, RidleyRoomColours};
 use actors::population::roster::{
-    FrameStart, HeadActor, HerPresence, PlacedWalls, RoomActor, RosterRefused, ShownColours,
-    StationActor, StationActors, StationProgress, WarningGlowUpdate,
+    ActorTurn, FrameStart, HeadActor, HerPresence, PlacedWalls, RoomActor, RosterRefused,
+    ShownColours, StationActor, StationActors, StationProgress, WarningGlowUpdate,
 };
 use actors::population::rules::Rules;
 use actors::population::stage::{ColourSet, Stage};
@@ -524,7 +524,7 @@ fn neither_wall_joins_when_one_slot_is_free() {
     let occupants = STATION_SLOTS - 1;
     let mut actors = coasting_roster(occupants);
     let frame = advance(&mut actors, &start()).station;
-    assert_eq!(frame.turns.first().and_then(|turn| turn.placed), None);
+    assert_eq!(frame.turns.first().and_then(ActorTurn::placed), None);
     assert_eq!(frame.goal, None);
     assert_eq!(actors.occupied().count(), occupants);
     assert!(actors.doors().all(|door| door.kind() == DoorKind::Door));
@@ -540,7 +540,7 @@ fn wall_arrival_and_the_next_warning_turn_agree_through_restore() {
         assert_eq!(resumed, live);
         assert_eq!(frame.station.turns.len(), count);
         assert_eq!(
-            frame.station.turns.first().and_then(|turn| turn.placed),
+            frame.station.turns.first().and_then(ActorTurn::placed),
             admitted
         );
         assert_eq!(frame.station.goal.is_some(), admitted.is_some());
@@ -674,7 +674,7 @@ fn vent_turns_use_their_slots_among_other_actors() {
         .station
         .turns
         .iter()
-        .filter_map(|turn| turn.vent.map(|vent| (turn.at.ordinal(), vent)))
+        .filter_map(|turn| turn.vent().map(|vent| (turn.at.ordinal(), vent)))
         .collect();
     assert!(
         matches!(
@@ -963,7 +963,7 @@ fn the_overlay_burst_changes_the_following_door_shake() {
     assert_eq!(opening.overlay.unwrap().burst, None);
     let rumble = run(&opening.actors);
     assert_eq!(
-        rumble.station.turns.first().and_then(|turn| turn.drew),
+        rumble.station.turns.first().and_then(ActorTurn::drew),
         Some(0x100)
     );
     assert_eq!(rumble.station.random, 0x100);
@@ -1026,7 +1026,7 @@ fn the_first_steam_touch_wins_in_slot_order() {
         Some((Side::Right, 5))
     );
     let later = frame.station.turns.get(2).unwrap();
-    assert!(later.vent.and_then(VentTurn::touch).is_none());
+    assert!(later.vent().and_then(VentTurn::touch).is_none());
     assert_eq!(later.hit, None);
 }
 
@@ -1140,7 +1140,7 @@ fn door_due_to_open(program: &DoorProgram) -> StationActor {
         .iter()
         .position(|row| {
             matches!(row, Step::Show { shows, .. }
-                if shows.variant == variant && shows.presentation.phase == Phase::Closed)
+                if shows.variant() == variant && shows.presentation().phase == Phase::Closed)
         })
         .unwrap();
     StationActor::Room(RoomActor::Door(CeresDoor {
@@ -1193,7 +1193,7 @@ fn shaft_and_door_offers_precede_shutter_even_when_the_burst_is_culled() {
     };
     let room = run(&actors, &placed.supplementary, &ordinary);
     assert_eq!(room.sound_offers.turns, [shaft, door, shutter]);
-    assert_eq!(room.station.door_runs(&room.actors)[0].sounds, [door]);
+    assert_eq!(room.station.door_runs()[0].sounds, [door]);
 
     let burst = room.overlay.and_then(|overlay| overlay.burst).unwrap();
     assert_eq!(burst.particle, RumbleParticle::Smoke);

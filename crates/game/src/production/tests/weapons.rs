@@ -2,7 +2,7 @@ use super::super::*;
 use crate::production::weapons::ActorSlotIdentity;
 use crate::production::weapons::{ActorOccurrence, DoorOpportunity, Opportunity, QuietBeamWorld};
 
-use crate::weapons_projectiles_bridge::{PowerContent, clip_id};
+use crate::weapons_projectiles_bridge::PowerContent;
 use data::assets::{projectile as asset, samus};
 use projectiles as beam;
 use std::num::Wrapping;
@@ -111,7 +111,10 @@ fn shared_directions_name_each_weapons_flight_clip() {
     let content = content();
     for direction in asset::FLIGHT_HEADINGS {
         let clip = &content.model().flying_clips[direction];
-        assert_eq!(*clip, clip_id(asset::ClipId::Flight(direction)));
+        assert_eq!(
+            *clip,
+            beam::ClipId::PowerBeam(beam::PowerClipId::Flight(direction))
+        );
         assert!(content.model().clips.contains_key(clip));
     }
 }
@@ -157,11 +160,11 @@ fn state(x: u16, radius: u8) -> beam::State {
                 y: beam::Radius(radius),
             },
             damage: beam::Damage::new(8).unwrap(),
-            trail: beam::FrameWord(1),
-            clip: clip_id(asset::ClipId::Flight(FiringDirection::Right)),
+            trail: beam::WrappingTimer(1),
+            clip: beam::ClipId::PowerBeam(beam::PowerClipId::Flight(FiringDirection::Right)),
             next_frame: beam::ClipFrame::new(0, 1).unwrap(),
-            remaining_hold: beam::FrameWord(1),
-            picture: Some(crate::weapons_projectiles_bridge::picture(0)),
+            remaining_hold: beam::WrappingTimer(1),
+            picture: Some(beam::PictureId(0)),
             trail_appearance: None,
         },
     };
@@ -314,7 +317,7 @@ fn terrain_refusal_rolls_back_firing_and_a_staged_muzzle_impact_before_retry() {
         refused[refused_cell] = BlockKind::SpecialAir(Bts(0));
         let refused_world = QuietBeamWorld::new(16, 16, &refused).unwrap();
         let mut initial = state(128, 2);
-        initial.cooldown = beam::FrameWord(1);
+        initial.cooldown = beam::ShotCooldown(1);
         let (mut production, content, rules) = admit(initial);
         let before = production.state().clone();
         let saved = production.save().unwrap();
@@ -356,7 +359,7 @@ fn terrain_refusal_rolls_back_firing_and_a_staged_muzzle_impact_before_retry() {
         assert_eq!(output.contacts[0].consumed, Some(beam::ShotSlot::Slot0));
         let held = production.world().projectiles.as_deref().unwrap();
         assert_eq!(held.count, beam::ShotCount(2));
-        assert_eq!(held.cooldown, beam::FrameWord(25));
+        assert_eq!(held.cooldown, beam::ShotCooldown(25));
         assert!(matches!(
             held.slots[beam::ShotSlot::Slot1],
             beam::ShotState::Impact { .. }
@@ -574,7 +577,7 @@ fn late_contacts_use_actual_moved_shot_and_keep_complete_events_and_bodies() {
                 x: beam::FixedPosition::from_parts(128, beam::PixelFraction(0)),
                 y: beam::FixedPosition::from_parts(128, beam::PixelFraction(0))
             },
-            picture: Some(crate::weapons_projectiles_bridge::picture(0)),
+            picture: Some(beam::PictureId(0)),
             appearance: None
         }]
     );

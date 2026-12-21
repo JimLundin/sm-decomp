@@ -1,20 +1,11 @@
 use std::collections::BTreeMap;
 
-use crate::pose::{Action, Aim, Body, Gun, Legs, Part, Pose, PoseSet};
+use crate::pose::{Action, Aim, Body, Gun, Legs, Pose};
 use enum_map::{Enum, EnumMap, enum_map};
 use types::{Facing, Pair, Side};
 
 use crate::appearance::art::{ArtDisplacement, BodyObject, BodyPiece};
 use crate::appearance::clip::Step;
-
-const STANDING: PoseSet = PoseSet {
-    body: Part::OneOf(&[Body::Upright]),
-    action: Part::OneOf(&[Action::Still]),
-    aim: Part::OneOf(&[Aim::Forward]),
-    facing: Part::OneOf(&[Facing::Left, Facing::Right]),
-    gun: Part::OneOf(&[Gun::Stowed]),
-    legs: Part::OneOf(&[Legs::Together]),
-};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StandingLook {
@@ -24,15 +15,25 @@ pub struct StandingLook {
 
 impl StandingLook {
     #[must_use]
-    pub fn from_pose(pose: Pose, step: Step) -> Option<Self> {
-        if STANDING.contains(pose) {
-            Some(Self {
-                side: Side::of(pose.facing),
-                step,
-            })
-        } else {
-            None
+    pub const fn pose(side: Side) -> Pose {
+        let facing = match side {
+            Side::Left => Facing::Left,
+            Side::Right => Facing::Right,
+        };
+        Pose {
+            body: Body::Upright,
+            action: Action::Still,
+            facing,
+            aim: Aim::Forward,
+            gun: Gun::Stowed,
+            legs: Legs::Together,
         }
+    }
+
+    #[must_use]
+    pub fn from_pose(pose: Pose, step: Step) -> Option<Self> {
+        let side = Side::of(pose.facing);
+        (pose == Self::pose(side)).then_some(Self { side, step })
     }
 }
 

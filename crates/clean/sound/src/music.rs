@@ -9,38 +9,46 @@ enum Pass {
     Sounding,
     RootCompleted,
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct TrackMismatch;
+#[derive(Clone, Debug)]
+pub(crate) struct AdmittedTrack<'a> {
+    pub(crate) state: TrackState,
+    pub(crate) graph: &'a TrackContent,
+}
 
-pub(crate) fn turn(song: &mut SongState, content: &[TrackContent]) -> Result<(), TrackMismatch> {
-    let SongState { tracks, mix } = song;
-    if tracks.len() != content.len() {
-        return Err(TrackMismatch);
+#[derive(Clone, Debug)]
+pub(crate) struct AdmittedSong<'a> {
+    pub(crate) tracks: Vec<AdmittedTrack<'a>>,
+    pub(crate) mix: SongMix,
+}
+
+impl From<AdmittedSong<'_>> for SongState {
+    fn from(song: AdmittedSong<'_>) -> Self {
+        Self {
+            tracks: song.tracks.into_iter().map(|track| track.state).collect(),
+            mix: song.mix,
+        }
     }
-    for (index, track) in tracks.iter_mut().enumerate() {
-        let graph = content.get(index).ok_or(TrackMismatch)?;
-        if progress(track, graph, mix) == Pass::RootCompleted {
-            restart(tracks, content, mix)?;
+}
+
+pub(crate) fn turn(song: &mut AdmittedSong<'_>) {
+    let AdmittedSong { tracks, mix } = song;
+    for track in tracks.iter_mut() {
+        if progress(&mut track.state, track.graph, mix) == Pass::RootCompleted {
+            restart(tracks, mix);
             break;
         }
     }
     for track in tracks {
-        advance_ramp(track);
+        advance_ramp(&mut track.state);
     }
-    Ok(())
 }
-fn restart(
-    tracks: &mut [TrackState],
-    content: &[TrackContent],
-    mix: &mut SongMix,
-) -> Result<(), TrackMismatch> {
-    for (index, track) in tracks.iter_mut().enumerate() {
-        let graph = content.get(index).ok_or(TrackMismatch)?;
-        track.position = TrackPosition::Root { cursor: 0 };
-        track.ramp = None;
-        consume(track, graph, mix);
+
+fn restart(tracks: &mut [AdmittedTrack<'_>], mix: &mut SongMix) {
+    for AdmittedTrack { state, graph } in tracks {
+        state.position = TrackPosition::Root { cursor: 0 };
+        state.ramp = None;
+        consume(state, graph, mix);
     }
-    Ok(())
 }
 fn progress(track: &mut TrackState, graph: &TrackContent, mix: &mut SongMix) -> Pass {
     let Some(left) = count_down(track.note.0) else {

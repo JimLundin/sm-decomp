@@ -152,7 +152,7 @@ pub(crate) fn actor(wram: &[u8], content: &appearance::Content) -> Result<rooms:
         x: beam::PixelFraction(0),
         y: beam::PixelFraction(0),
     }));
-    shots.cooldown = beam::FrameWord(observed.cooldown);
+    shots.cooldown = beam::ShotCooldown(observed.cooldown);
     shots.count = beam::ShotCount(observed.shots);
     for (index, slot) in shots.slots.values_mut().enumerate() {
         let w = |at: usize| {
@@ -169,7 +169,7 @@ pub(crate) fn actor(wram: &[u8], content: &appearance::Content) -> Result<rooms:
             });
         }
         *slot = beam::ShotState::Free {
-            trail: beam::FrameWord(w(0x0c90)?),
+            trail: beam::WrappingTimer(w(0x0c90)?),
             retained_fraction: Pair {
                 x: beam::PixelFraction(w(0x0b8c)?),
                 y: beam::PixelFraction(w(0x0ba0)?),

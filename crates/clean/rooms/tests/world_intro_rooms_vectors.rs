@@ -216,7 +216,7 @@ fn show_looks_only(room: &mut CollisionGrid, cue: RoomCue<'_>) {
     }
 }
 
-fn room_vectors(vectors: &[Vector]) -> impl Iterator<Item = &Vector> {
+fn room_vectors(vectors: &vector_file::NonEmpty<Vector>) -> impl Iterator<Item = &Vector> {
     vectors
         .iter()
         .filter(|v| v.entries.iter().any(|e| e == "ShowIntroRoom"))
@@ -234,7 +234,7 @@ fn run_placement(vector: &Vector) {
     assert_eq!(samus, actor(&vector.after), "{}", vector.id);
 }
 
-fn vectors() -> Vec<Vector> {
+fn vectors() -> vector_file::NonEmpty<Vector> {
     vector_file::load_vectors("world-intro-rooms").expect("the vector file reads")
 }
 

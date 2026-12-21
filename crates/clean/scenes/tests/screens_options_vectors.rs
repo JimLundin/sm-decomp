@@ -22,8 +22,8 @@ use types::{ControllerButton, Set};
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VectorFile {
-    vector: Vec<Vector>,
-    work_cut_vector: Vec<WorkCutVector>,
+    vector: vector_file::NonEmpty<Vector>,
+    work_cut_vector: vector_file::NonEmpty<WorkCutVector>,
 }
 
 #[derive(Deserialize)]
@@ -35,7 +35,7 @@ struct WorkCutVector {
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     before: Before,
-    cuts: Vec<WorkCut>,
+    cuts: vector_file::NonEmpty<WorkCut>,
 }
 
 #[derive(Deserialize)]

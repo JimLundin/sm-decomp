@@ -25,16 +25,15 @@
 # Snapshot checks include typed fields and tail. Image digests cover all
 # 8,192 encoded bytes. Preserve all bytes outside the expected changes.
 #
-# Frames of work (action "frames") start at file select, with the cartridge as
-# the vector's slots and selection state it and no startup read. `frames` lists
-# the frames of work in order. Each names its `screen`: "file-select",
-# "options", "flight" or "arrival". For file select: `stage` as the frame
-# begins ("loading" with `load_step`, or "choosing") and `chosen` (the slot it
-# reports chosen in this frame, absent for none). For the options menu:
+# Authored frames of work start at file select, with the vector's slots and
+# selection in the cartridge and no startup read. The action's `work` lists
+# `frame` and `after` pairs in order. A frame names its `screen`: "loading"
+# with `step` ("Step0" to "Step3"), "choosing" with an optional `chosen` slot,
+# "options", "flight" or "arrival". For the options menu:
 # `settings`, the ones on after it ("japanese", "weapon_reset", "moonwalk").
 # For the flight: phase = "HandsOn" on the last frame of work, the one that
-# hands on to the arrival. `after` lists the facts checked after each frame of
-# work, in order: menu inspection and slot_reads ("Decoded" or "Empty" in slot order),
+# hands on to the arrival. Each `after` gives the facts checked after its
+# frame: menu inspection and slot_reads ("Decoded" or "Empty" in slot order),
 # `cursor` and `cleared` as for "menu", `selection`, `active` (a slot or
 # "none"), `run` ("ready" or "none"), `pending` ("none", "choice" or "write"),
 # `settings` (the run's), `primary` and `mirror` (the active slot's pairs),
@@ -300,123 +299,76 @@ want = { begins = "intro" }
 [[vector]]
 id = "C-inspect-on-fourth"
 entries = ["MenuInspectsFiles", "MenuFiles"]
-action = "frames"
 B = { words = [6], primary = [6, 65529] }
 C = { words = [2] }
-frames = [
-    { screen = "file-select", stage = "loading", load_step = 2 },
-    { screen = "file-select", stage = "loading", load_step = 3 },
-]
-after = [
-    { menu = "Uninspected" },
-    { menu = "Inspected", slot_reads = ["Empty", "Decoded", "Empty"], cursor = "A", cleared = ["C"] },
-]
+action = { work = [
+    { frame = { screen = "loading", step = "Step2" }, after = { menu = "Uninspected" } },
+    { frame = { screen = "loading", step = "Step3" }, after = { menu = "Inspected", slot_reads = ["Empty", "Decoded", "Empty"], cursor = "A", cleared = ["C"] } },
+] }
 
 [[vector]]
 id = "C-choice-made"
 entries = ["ChoiceRecorded", "ChooseFile"]
-action = "frames"
-frames = [
-    { screen = "file-select", stage = "loading", load_step = 3 },
-    { screen = "file-select", stage = "choosing", chosen = "B" },
-]
-after = [
-    { menu = "Inspected", active = "none", run = "none", pending = "none" },
-    { selection = [1, 65534], active = "B", run = "ready", pending = "none", begins = "intro" },
-]
+action = { work = [
+    { frame = { screen = "loading", step = "Step3" }, after = { menu = "Inspected", active = "none", run = "none", pending = "none" } },
+    { frame = { screen = "choosing", chosen = "B" }, after = { selection = [1, 65534], active = "B", run = "ready", pending = "none", begins = "intro" } },
+] }
 
 [[vector]]
 id = "C-choice-none"
 entries = ["ChoiceRecorded"]
-action = "frames"
-frames = [
-    { screen = "file-select", stage = "loading", load_step = 3 },
-    { screen = "file-select", stage = "choosing" },
-]
-after = [
-    { menu = "Inspected" },
-    { selection = [65535, 65535], active = "none", run = "none", pending = "none", cartridge_image = "Preserved" },
-]
+action = { work = [
+    { frame = { screen = "loading", step = "Step3" }, after = { menu = "Inspected" } },
+    { frame = { screen = "choosing" }, after = { selection = [65535, 65535], active = "none", run = "none", pending = "none", cartridge_image = "Preserved" } },
+] }
 
 [[vector]]
 id = "C-settings-follow"
 entries = ["SettingsFollowMenu"]
-action = "frames"
-frames = [
-    { screen = "file-select", stage = "loading", load_step = 3 },
-    { screen = "file-select", stage = "choosing", chosen = "A" },
-    { screen = "options", settings = ["moonwalk"] },
-    { screen = "options", settings = ["japanese", "moonwalk"] },
-]
-after = [
-    { menu = "Inspected" },
-    { active = "A", run = "ready", settings = [] },
-    { settings = ["moonwalk"], cartridge_image = "Preserved" },
-    { settings = ["japanese", "moonwalk"], cartridge_image = "Preserved" },
-]
+action = { work = [
+    { frame = { screen = "loading", step = "Step3" }, after = { menu = "Inspected" } },
+    { frame = { screen = "choosing", chosen = "A" }, after = { active = "A", run = "ready", settings = [] } },
+    { frame = { screen = "options", settings = ["moonwalk"] }, after = { settings = ["moonwalk"], cartridge_image = "Preserved" } },
+    { frame = { screen = "options", settings = ["japanese", "moonwalk"] }, after = { settings = ["japanese", "moonwalk"], cartridge_image = "Preserved" } },
+] }
 
 [[vector]]
 id = "C-settings-no-run"
 entries = ["SettingsFollowMenu"]
-action = "frames"
-frames = [
-    { screen = "options", settings = ["weapon_reset"] },
-]
-after = [
-    { run = "none", cartridge_image = "Preserved" },
-]
+action = { work = [
+    { frame = { screen = "options", settings = ["weapon_reset"] }, after = { run = "none", cartridge_image = "Preserved" } },
+] }
 
 [[vector]]
 id = "C-settings-saved"
 entries = ["SettingsFollowMenu", "ArrivalSaves"]
-action = "frames"
-frames = [
-    { screen = "file-select", stage = "loading", load_step = 3 },
-    { screen = "file-select", stage = "choosing", chosen = "A" },
-    { screen = "options", settings = ["moonwalk"] },
-    { screen = "flight", phase = "HandsOn" },
-]
-after = [
-    { menu = "Inspected" },
-    { active = "A", run = "ready" },
-    { settings = ["moonwalk"], cartridge_image = "Preserved" },
-    { pending = "none", destination = "CeresArrival", primary = [220, 65315], mirror = [220, 65315] },
-]
+action = { work = [
+    { frame = { screen = "loading", step = "Step3" }, after = { menu = "Inspected" } },
+    { frame = { screen = "choosing", chosen = "A" }, after = { active = "A", run = "ready" } },
+    { frame = { screen = "options", settings = ["moonwalk"] }, after = { settings = ["moonwalk"], cartridge_image = "Preserved" } },
+    { frame = { screen = "flight", phase = "HandsOn" }, after = { pending = "none", destination = "CeresArrival", primary = [220, 65315], mirror = [220, 65315] } },
+] }
 
 [[vector]]
 id = "C-arrival-saves"
 entries = ["ArrivalSaves", "WriteFile"]
-action = "frames"
-frames = [
-    { screen = "file-select", stage = "loading", load_step = 3 },
-    { screen = "file-select", stage = "choosing", chosen = "C" },
-    { screen = "flight" },
-    { screen = "flight", phase = "HandsOn" },
-    { screen = "arrival" },
-]
-after = [
-    { menu = "Inspected" },
-    { selection = [2, 65533], active = "C", run = "ready", primary = [0, 0], mirror = [0, 0] },
-    { primary = [0, 0], mirror = [0, 0], cartridge_image = "Preserved" },
-    { pending = "none", destination = "CeresArrival", area = "Ceres", station = 0, primary = [216, 65319], mirror = [216, 65319] },
-    { pending = "none", primary = [216, 65319], mirror = [216, 65319], cartridge_image = "Preserved" },
-]
+action = { work = [
+    { frame = { screen = "loading", step = "Step3" }, after = { menu = "Inspected" } },
+    { frame = { screen = "choosing", chosen = "C" }, after = { selection = [2, 65533], active = "C", run = "ready", primary = [0, 0], mirror = [0, 0] } },
+    { frame = { screen = "flight" }, after = { primary = [0, 0], mirror = [0, 0], cartridge_image = "Preserved" } },
+    { frame = { screen = "flight", phase = "HandsOn" }, after = { pending = "none", destination = "CeresArrival", area = "Ceres", station = 0, primary = [216, 65319], mirror = [216, 65319] } },
+    { frame = { screen = "arrival" }, after = { pending = "none", primary = [216, 65319], mirror = [216, 65319], cartridge_image = "Preserved" } },
+] }
 
 [[vector]]
 id = "C-arrival-from-file"
 entries = ["ArrivalSaves"]
-action = "frames"
 B = { run = { destination = "CeresArrival", area = "Ceres" }, primary = [16, 65519] }
-frames = [
-    { screen = "file-select", stage = "loading", load_step = 3 },
-    { screen = "file-select", stage = "choosing", chosen = "B" },
-    { screen = "arrival" },
-]
-after = [
-    { menu = "Inspected", slot_reads = ["Empty", "Decoded", "Empty"] },
-    { active = "B", run = "ready", begins = "ceres-arrival" },
-    { pending = "none", primary = [16, 65519], cartridge_image = "Preserved" },
-]
+action = { work = [
+    { frame = { screen = "loading", step = "Step3" }, after = { menu = "Inspected", slot_reads = ["Empty", "Decoded", "Empty"] } },
+    { frame = { screen = "choosing", chosen = "B" }, after = { active = "B", run = "ready", begins = "ceres-arrival" } },
+    { frame = { screen = "arrival" }, after = { pending = "none", primary = [16, 65519], cartridge_image = "Preserved" } },
+] }
 
 [[vector]]
 id = "C-route-intro"

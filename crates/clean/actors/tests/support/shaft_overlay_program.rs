@@ -5,7 +5,7 @@ use actors::door::{DoorProgram, DoorVariant, Visibility};
 use actors::passage_fade::FadeSteps;
 use actors::population::TurnInputs;
 use actors::population::roster::{
-    FrameStart, HeadActor, HerPresence, StationActor, StationActors, StationProgress,
+    ActorTurn, FrameStart, HeadActor, HerPresence, StationActor, StationActors, StationProgress,
 };
 use actors::population::rules::Rules;
 use actors::population::stage::{ColourSet, DoorOwner, Stage};
@@ -62,11 +62,17 @@ pub struct OverlayProgramVector {
     pub source: Source,
     program: AuthoredShow,
     anchor: [u16; 2],
-    before: Option<OverlayRow>,
-    #[serde(default)]
-    steps: Vec<OverlayRow>,
-    #[serde(default)]
-    reject: Vec<OverlayRow>,
+    case: OverlayCase,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+enum OverlayCase {
+    Trace {
+        before: Option<OverlayRow>,
+        steps: vector_file::NonEmpty<OverlayRow>,
+    },
+    Reject(vector_file::NonEmpty<OverlayRow>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -287,17 +293,23 @@ impl OverlayProgramVector {
     pub fn check(&self) {
         let program = OverlayProgram::new(self.program.figure.into(), self.program.hold);
         let anchor = point(self.anchor);
-        for row in &self.reject {
-            check_rejected(row, &program, anchor);
-        }
+        let (before, steps) = match &self.case {
+            OverlayCase::Trace { before, steps } => (before, steps),
+            OverlayCase::Reject(rows) => {
+                for row in rows {
+                    check_rejected(row, &program, anchor);
+                }
+                return;
+            }
+        };
         let door_program = crate::door_fixture::reference();
         let programs = (&program, &door_program);
-        let mut actors = self.before.as_ref().map(|before| {
+        let mut actors = before.as_ref().map(|before| {
             let saved = round_trip(&roster(before.saved(anchor).unwrap()));
             assert!(saved.overlay_admitted(&program), "{}: before", self.id);
             saved
         });
-        for (index, row) in self.steps.iter().enumerate() {
+        for (index, row) in steps.iter().enumerate() {
             let (turn, draws) = step(row, &mut actors, programs, anchor);
             let current = actors.as_ref().unwrap();
             let overlay = *current.overlay().unwrap();
@@ -508,7 +520,7 @@ fn turn(
         .station
         .turns
         .iter()
-        .filter_map(|turn| turn.drew)
+        .filter_map(ActorTurn::drew)
         .collect();
     assert_eq!(drawn, row.drawn.into_iter().collect::<Vec<_>>());
     assert_eq!(frame.station.random, row.drawn.unwrap_or(start.random));

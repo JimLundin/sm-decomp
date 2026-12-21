@@ -29,6 +29,7 @@ use types::{
     Block, Cell, Flip, GridCell, Heading, InsidePoint, Look, MetAs, Pair, Picture, ScreenKind, Set,
     Slope, SlopeFaces, SlopeFactor, Span, SpanLength, Way, World,
 };
+use vector_file::NonEmpty;
 
 pub mod support {
     pub mod authored;
@@ -41,8 +42,8 @@ const HEX: u32 = 16;
 #[serde(deny_unknown_fields)]
 struct VectorFile {
     reaction: BTreeMap<String, ReactionRow>,
-    vector: Vec<VectorRow>,
-    look_rejection: Vec<LookRejectionRow>,
+    vector: NonEmpty<VectorRow>,
+    look_rejection: NonEmpty<LookRejectionRow>,
 }
 
 #[derive(Deserialize)]
@@ -59,7 +60,7 @@ enum VectorRow {
 struct ReactionRow {
     family: String,
     look: Option<String>,
-    first_wait: u16,
+    first_wait: Frames,
     broken: Option<Vec<StepRow>>,
     touched: Option<Vec<StepRow>>,
     revealed: Option<Vec<StepRow>>,
@@ -105,14 +106,14 @@ struct SoundRow {
 #[serde(deny_unknown_fields)]
 struct ShowRow {
     show: Vec<(i16, i16, String, String)>,
-    frames: u16,
+    frames: Frames,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ShowLinesRow {
     show_lines: Vec<PatternLineRow>,
-    frames: u16,
+    frames: Frames,
 }
 
 #[derive(Deserialize)]
@@ -376,8 +377,14 @@ struct DrawingVector {
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     rules: Option<RulesRow>,
-    frames: Vec<DrawFrameRow>,
-    after: DrawnFrames,
+    frames: NonEmpty<DrawCheck>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DrawCheck {
+    frame: DrawFrameRow,
+    after: DrawnRow,
 }
 
 #[derive(Deserialize)]
@@ -417,14 +424,8 @@ struct OtherDrawRow {
 #[serde(deny_unknown_fields)]
 struct LineRow {
     at: (u16, u16),
-    way: String,
+    way: Direction,
     looks: Vec<String>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct DrawnFrames {
-    frames: Vec<DrawnRow>,
 }
 
 #[derive(Deserialize)]
@@ -453,8 +454,14 @@ struct MotionVector {
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     room: MotionRoomRow,
-    asks: Vec<AskRow>,
-    after: MeetsRow,
+    asks: NonEmpty<MotionCheck>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MotionCheck {
+    ask: AskRow,
+    meets: NonEmpty<MetRow>,
 }
 
 #[derive(Deserialize)]
@@ -490,25 +497,33 @@ struct SurfaceRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AskRow {
-    at: (u16, u16),
-    way: String,
-    cells: Option<u16>,
+    #[serde(deserialize_with = "grid_cell")]
+    at: GridCell,
+    way: SpanWay,
+    cells: Option<SpanLength>,
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct MeetsRow {
-    meets: Vec<Vec<MetRow>>,
+fn grid_cell<'de, D: Deserializer<'de>>(deserializer: D) -> Result<GridCell, D::Error> {
+    let at = <(u16, u16)>::deserialize(deserializer)?;
+    GridCell::try_from(cell(at)).map_err(D::Error::custom)
 }
 
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum MetRow {
-    Word(String),
+    Word(MetWord),
     Stepped(SteppedRow),
     Floor(FloorRow),
     Ceiling(CeilingRow),
     StandsFor(StandsForRow),
+}
+
+#[derive(Deserialize)]
+enum MetWord {
+    Air,
+    Solid,
+    Answered,
+    Outside,
 }
 
 #[derive(Deserialize)]
@@ -540,8 +555,13 @@ struct StandsForRow {
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum StandsForTarget {
-    Cell((u16, u16)),
-    Word(String),
+    Cell(#[serde(deserialize_with = "grid_cell")] GridCell),
+    Word(NoTarget),
+}
+
+#[derive(Deserialize)]
+enum NoTarget {
+    None,
 }
 
 struct ByBody;
@@ -768,28 +788,11 @@ fn answer(name: &str) -> Answer {
     }
 }
 
-fn direction(name: &str) -> Direction {
-    match name {
-        "Across" => Direction::Across,
-        "Down" => Direction::Down,
-        other => panic!("unknown line way {other}"),
-    }
-}
-
 fn stand_in(name: &str) -> StandInWay {
     match name {
         "Across" => StandInWay::Across,
         "Down" => StandInWay::Down,
         other => panic!("unknown stand-in {other}"),
-    }
-}
-
-fn span_way(name: &str) -> SpanWay {
-    match name {
-        "Down" => SpanWay::Down,
-        "Left" => SpanWay::Left,
-        "Right" => SpanWay::Right,
-        other => panic!("unknown span way {other}"),
     }
 }
 
@@ -872,11 +875,11 @@ fn step(row: &StepRow) -> program::Step<Blocks> {
                     cells: Vec::from([pattern_cell(to, seen)]),
                 })
                 .collect(),
-            hold: Frames::new(row.frames).expect("a positive show hold"),
+            hold: row.frames,
         },
         StepRow::ShowLines(row) => program::Step::Show {
             shows: row.show_lines.iter().map(PatternLineRow::line).collect(),
-            hold: Frames::new(row.frames).expect("a positive show hold"),
+            hold: row.frames,
         },
         StepRow::Action(StepAction::Regrow) => program::Step::Family(OwnStep::Regrow),
         StepRow::Action(StepAction::End) => program::Step::End,
@@ -909,7 +912,7 @@ impl ReactionRow {
         Reaction {
             family: family(&self.family),
             whole_look: self.look.as_deref().map(picture),
-            first_wait: Frames::new(self.first_wait).expect("a positive first wait"),
+            first_wait: self.first_wait,
             scripts: enum_map::EnumMap::from_fn(|script| {
                 steps(match script {
                     Script::Broken => self.broken.as_ref(),
@@ -1480,8 +1483,11 @@ fn step_lines(frame: &DrawFrameRow) -> impl Iterator<Item = &LineRow> {
 }
 
 fn labels(vector: &DrawingVector) -> Labels {
-    let given = vector.frames.iter().flat_map(given_lines);
-    let expected = vector.after.frames.iter().flat_map(|frame| match frame {
+    let given = vector
+        .frames
+        .iter()
+        .flat_map(|check| given_lines(&check.frame));
+    let expected = vector.frames.iter().flat_map(|check| match &check.after {
         DrawnRow::Drawn(row) => row.drawn.as_slice(),
         DrawnRow::Refused(DrawRefusal::Refused) => &[],
     });
@@ -1502,7 +1508,7 @@ fn labelled(labels: &Labels, label: &str) -> Look {
 fn line(labels: &Labels, row: &LineRow) -> Line {
     Line {
         first: cell(row.at),
-        direction: direction(&row.way),
+        direction: row.way,
         looks: row
             .looks
             .iter()
@@ -1523,7 +1529,7 @@ fn drawing_reaction(labels: &Labels, rows: &[LineRow], number: usize) -> (Reacti
                 x: i16::try_from(row.at.0).expect("a line's first column within an offset"),
                 y: i16::try_from(row.at.1).expect("a line's first row within an offset"),
             },
-            direction: direction(&row.way),
+            direction: row.way,
             cells: row
                 .looks
                 .iter()
@@ -1564,7 +1570,7 @@ fn drawing_room_size(frame: &DrawFrameRow) -> Pair<usize> {
     step_lines(frame).fold(Pair { x: 1, y: 1 }, |size, row| {
         let length = row.looks.len();
         let (x, y) = (usize::from(row.at.0), usize::from(row.at.1));
-        let (last_x, last_y) = match direction(&row.way) {
+        let (last_x, last_y) = match row.way {
             Direction::Across => (x.saturating_add(length), y.saturating_add(1)),
             Direction::Down => (x.saturating_add(1), y.saturating_add(length)),
         };
@@ -1678,17 +1684,11 @@ fn run_drawing_frame(
 }
 
 fn check_drawing(rules: &Rules, vector: &DrawingVector) -> Vec<String> {
-    assert_eq!(
-        vector.frames.len(),
-        vector.after.frames.len(),
-        "{}: one drawn per frame",
-        vector.id
-    );
     let labels = labels(vector);
     let mut out = Vec::new();
-    for (number, (frame, expected)) in vector.frames.iter().zip(&vector.after.frames).enumerate() {
+    for (number, DrawCheck { frame, after }) in vector.frames.iter().enumerate() {
         let drawn = run_drawing_frame(rules, &labels, frame);
-        let expected = match expected {
+        let expected = match after {
             DrawnRow::Drawn(row) => Some(lines(&labels, &row.drawn)),
             DrawnRow::Refused(DrawRefusal::Refused) => None,
         };
@@ -1743,9 +1743,9 @@ fn motion_content(
 
 fn span(row: &AskRow) -> Span {
     Span {
-        first: GridCell::try_from(cell(row.at)).expect("a first cell, each 0 to 4,095"),
-        way: span_way(&row.way),
-        length: SpanLength::try_from(row.cells.unwrap_or(1)).expect("a span of 1 or more cells"),
+        first: row.at,
+        way: row.way,
+        length: row.cells.unwrap_or(SpanLength::ONE),
     }
 }
 
@@ -1755,12 +1755,11 @@ fn depths(row: [u8; 16]) -> [num::Wrapping<u16>; 16] {
 
 fn met(row: &MetRow) -> Result<Block, MotionRefusal> {
     let block = match row {
-        MetRow::Word(word) => match word.as_str() {
-            "Air" => Block::Air,
-            "Solid" => Block::Solid,
-            "Answered" => Block::Answered,
-            "Outside" => return Err(MotionRefusal::Outside),
-            other => panic!("unknown meets {other}"),
+        MetRow::Word(word) => match word {
+            MetWord::Air => Block::Air,
+            MetWord::Solid => Block::Solid,
+            MetWord::Answered => Block::Answered,
+            MetWord::Outside => return Err(MotionRefusal::Outside),
         },
         MetRow::Stepped(row) => {
             let [upper_left, upper_right, lower_left, lower_right] = row.stepped;
@@ -1777,11 +1776,8 @@ fn met(row: &MetRow) -> Result<Block, MotionRefusal> {
             factor: SlopeFactor(row.factor),
         }),
         MetRow::StandsFor(row) => Block::StandsFor(match &row.stands_for {
-            StandsForTarget::Cell((x, y)) => {
-                Some(GridCell::new(*x, *y).expect("a cell of the grid"))
-            }
-            StandsForTarget::Word(word) if word == "None" => None,
-            StandsForTarget::Word(other) => panic!("unknown stands_for {other}"),
+            StandsForTarget::Cell(at) => Some(*at),
+            StandsForTarget::Word(NoTarget::None) => None,
         }),
     };
     Ok(block)
@@ -1796,21 +1792,15 @@ fn check_motion(reactions: &Reactions, vector: &MotionVector) -> Vec<String> {
         y: usize::from(room.height),
     };
     let cells = room_cells(&names, &room.cells, size);
-    assert_eq!(
-        vector.asks.len(),
-        vector.after.meets.len(),
-        "{}: one meets per ask",
-        vector.id
-    );
     let world = authored::world(&cells, &content);
     let mut out = Vec::new();
-    for (number, (ask, expected)) in vector.asks.iter().zip(&vector.after.meets).enumerate() {
+    for (number, MotionCheck { ask, meets }) in vector.asks.iter().enumerate() {
         let span = span(ask);
         let mut answer = world.span(span);
         let actual: Vec<_> = (0..span.length.get())
             .map(|_| answer().map(|met| met.block))
             .collect();
-        let expected: Vec<_> = expected.iter().map(met).collect();
+        let expected: Vec<_> = meets.iter().map(met).collect();
         differ(&format!("ask {number} meets"), &actual, &expected, &mut out);
     }
     out
@@ -2030,6 +2020,70 @@ fn every_vector_passes() {
             .iter()
             .map(|vector| vector_file::case_result(vector.id(), &run_vector(vector, &reactions))),
     );
+}
+
+fn drawing_case(frames: &str) -> Result<DrawingVector, toml::de::Error> {
+    toml::from_str(&format!(
+        "id = \"drawing\"\nsource = \"constructed\"\nentries = [\"LinesInView\"]\nframes = {frames}"
+    ))
+}
+
+#[test]
+fn drawing_requires_paired_frames_and_expectations() {
+    for frames in [
+        "[]",
+        "[{ frame = { view = [0, 0] } }]",
+        "[{ after = { drawn = [] } }]",
+    ] {
+        assert!(drawing_case(frames).is_err(), "{frames}");
+    }
+}
+
+#[test]
+fn drawing_can_expect_no_lines_and_detects_a_wrong_expectation() {
+    let vector = drawing_case("[{ frame = { view = [0, 0] }, after = { drawn = [] } }]").unwrap();
+    assert_eq!(check_drawing(&rules(None), &vector), Vec::<String>::new());
+
+    let wrong = drawing_case(r#"[{ frame = { view = [0, 0] }, after = "Refused" }]"#).unwrap();
+    let differences = check_drawing(&rules(None), &wrong);
+    assert_eq!(differences.len(), 1);
+    assert!(differences[0].starts_with("  frame 0 drawn:"));
+}
+
+fn motion_case(asks: &str) -> Result<MotionVector, toml::de::Error> {
+    toml::from_str(&format!(
+        "id = \"motion\"\nsource = \"constructed\"\nentries = [\"Motion\"]\nroom = {{ width = 1, height = 1, cells = [] }}\nasks = {asks}"
+    ))
+}
+
+#[test]
+fn motion_requires_paired_spans_and_expectations() {
+    for asks in [
+        "[]",
+        r#"[{ ask = { at = [0, 0], way = "Right" } }]"#,
+        r#"[{ meets = ["Air"] }]"#,
+        r#"[{ ask = { at = [0, 0], way = "Right" }, meets = [] }]"#,
+        r#"[{ ask = { at = [0, 0], way = "Right", cells = 0 }, meets = ["Air"] }]"#,
+        r#"[{ ask = { at = [4096, 0], way = "Right" }, meets = ["Air"] }]"#,
+    ] {
+        assert!(motion_case(asks).is_err(), "{asks}");
+    }
+}
+
+#[test]
+fn motion_compares_each_span_against_the_authored_expectation() {
+    let vector =
+        motion_case(r#"[{ ask = { at = [0, 0], way = "Right" }, meets = ["Air"] }]"#).unwrap();
+    assert_eq!(
+        check_motion(&Reactions::new(), &vector),
+        Vec::<String>::new()
+    );
+
+    let wrong =
+        motion_case(r#"[{ ask = { at = [0, 0], way = "Right" }, meets = ["Solid"] }]"#).unwrap();
+    let differences = check_motion(&Reactions::new(), &wrong);
+    assert_eq!(differences.len(), 1);
+    assert!(differences[0].starts_with("  ask 0 meets:"));
 }
 
 #[test]

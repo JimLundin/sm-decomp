@@ -17,7 +17,7 @@ pub(super) fn expect_music(
     expected: &mut crate::replay::readers::ExpectedCut,
     current: &oracle_record::FrameRecord,
 ) -> Result<(), Outcome> {
-    let field = music(&music_request::recorded(current)?)?;
+    let field = Observation::encoded("music.state", &music_request::recorded(current)?)?;
     expected.fields.push(field.clone());
     expected.semantics.push(field);
     expected.semantic_count = expected.semantics.len();

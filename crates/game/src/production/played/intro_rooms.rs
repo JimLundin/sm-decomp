@@ -76,6 +76,10 @@ const STANDING_LEFT: Pose = Pose {
 pub struct Actor<Shots = Box<projectiles::State>> {
     pub samus: player::State,
     pub health: player::health::State,
+    #[serde(
+        with = "crate::exact::projectiles::checkpoint",
+        bound = "Shots: crate::exact::projectiles::checkpoint::CheckpointShots"
+    )]
     pub shots: Shots,
     pub carry: crate::production::played::intro_rooms::ActorCarry,
     pub turns: player::intro_turns::IntroTurnsState,
@@ -203,6 +207,7 @@ pub struct DemoPad {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(bound = "Shots: crate::exact::projectiles::checkpoint::CheckpointShots")]
 pub struct State<Shots = Box<projectiles::State>> {
     pub actor: Actor<Shots>,
     room: Room,

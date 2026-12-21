@@ -1,10 +1,9 @@
-use core::num::Wrapping;
 use data::assets::samus::PoseContent;
 use game::production::{MovementContent, MovementFrame, MovementInputs, world::MovementWorld};
 use player::movement::Samus;
 use player::pose::Pose;
 use serde::Deserialize;
-use types::{Buttons, Fixed, Radius, Touch, ZERO, button, fixed};
+use types::{Buttons, Radius, Touch, button};
 
 #[derive(Clone, Copy, Deserialize)]
 enum JumpPress {
@@ -44,20 +43,6 @@ fn buttons(buttons: &[Button]) -> Buttons {
     })
 }
 
-pub(crate) fn fixed_value(encoded: &str) -> Fixed {
-    let digits = encoded.trim_start_matches(['+', '-']);
-    let (whole, fraction) = digits.split_once('.').unwrap();
-    let magnitude = fixed(
-        Wrapping(u16::from_str_radix(whole, 16).unwrap()),
-        u16::from_str_radix(fraction, 16).unwrap(),
-    );
-    if encoded.starts_with('-') {
-        ZERO - magnitude
-    } else {
-        magnitude
-    }
-}
-
 #[derive(Clone, Copy)]
 pub(crate) struct PoseChange {
     pub radius: Radius,
@@ -78,11 +63,13 @@ pub(crate) fn advance(
     world: &MovementWorld,
 ) -> (Samus, Vec<Touch>) {
     let next = change.next;
+    let mut known = std::collections::HashSet::new();
     let poses = data::assets::samus::map::MAP
         .iter()
         .map(|entry| entry.key)
         .chain([samus.pose])
         .chain(next.map(|(pose, _)| pose))
+        .filter(|&pose| known.insert(pose))
         .map(|pose| PoseContent {
             pose,
             radius: next_radius(pose, change),

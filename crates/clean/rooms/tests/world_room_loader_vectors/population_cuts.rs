@@ -36,7 +36,7 @@ pub(super) struct PopulationCuts {
     rules: Option<RulesRecord>,
     load: Option<Load>,
     named_field_restore: Option<NamedFieldRestore>,
-    cuts: Vec<Cut>,
+    cuts: vector_file::NonEmpty<Cut>,
 }
 
 #[derive(Deserialize)]

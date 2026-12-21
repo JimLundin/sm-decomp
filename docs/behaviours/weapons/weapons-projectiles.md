@@ -53,18 +53,18 @@ signed comparisons below define unusual values too.
 
 | Quantity | Units and domain type | Read by |
 | --- | --- | --- |
-| cooldown | `FrameWord`, wrapping 16-bit updates | `ShotSpacing`, `HoldingShoot`; output |
+| cooldown | `ShotCooldown`, 16-bit updates with signed run-down to zero | `ShotSpacing`, `HoldingShoot`; output |
 | count | `ShotCount`, wrapping 16-bit count | `HoldingShoot`, `EndingShot`; output |
 | body position | x,y `FixedPosition` | `FlyingBeam`, `ShotContact`, `LeavingView`, `MuzzleContact`, `BeamVisibility`; output |
 | heading | `Heading`, the named directions above | `InheritedMotion`, `FlyingBeam`, `ShotContact`; output |
 | speed | x,y `BeamSpeed` | `FlyingBeam`, `ShotContact`; output |
 | radius | x,y `Radius`, 0..255 px | `ShotContact`; output |
 | damage | `Damage`, 0..32767 hit points | `HoldingShoot`; C1 output |
-| trail countdown | `FrameWord`, retained even in a free slot | `BeamTrail`; output |
+| trail countdown | `WrappingTimer`, retained even in a free slot | `BeamTrail`; output |
 | retained fraction in a free slot | x,y `PixelFraction`, 1/65536 px | `MuzzleContact` |
 | consumed | `ShotConsumption`, `Available` or `Consumed` for a flying shot | `EndingShot`; output |
 | clip and next frame | `ClipId`, checked `ClipFrame` index including the end | `BeamPictures`; output |
-| remaining hold | `FrameWord`, updates | `BeamPictures`; output |
+| remaining hold | `WrappingTimer`, updates | `BeamPictures`; output |
 | visible picture and trail appearance | optional `PictureId`, optional `TrailAppearanceId` | `BeamTrail`, `BeamVisibility`; drawing output |
 
 Position, speed, radius, damage, cooldown and holds are copied quantities because each affects later
@@ -119,11 +119,10 @@ Cells: clip
 
 A `Clip` has a nonempty sequence of `Frame { hold, picture, radius, trail_appearance }`, and
 ending `Remove` or `RepeatFrom(ClipFrame)`. Holds are 0..32767 updates, radii 0..255 pixels.
-`trail_appearance` is optional: Inactive means None, a frame that leaves that channel unchanged.
-Actual imported flying frames have a named appearance; actual impact frames are Inactive.
-RepeatFrom names an existing frame. This is an
-animation clip, with no commands or original control words. The importer validates all indices,
-maps and identifiers; the model handles every valid combination, including zero damage/holds.
+A frame that omits `trail_appearance` retains the prior appearance. Imported flying frames refer to
+a typed appearance. Imported impact frames omit that appearance. RepeatFrom names an existing
+frame. The importer validates all indices, maps and identifiers. The model handles every valid
+combination, including zero damage and holds.
 
 Cells: hold, picture, radius, trail appearance
 
@@ -388,9 +387,10 @@ ordinary control restoration and drawing. Apply the assigned shoot button to bot
 fresh controls. Use the current demo fresh controls even when the setup begins with different
 movie controls. Samus supplies the cannon's eligibility, current and previous muzzle descriptors,
 pending aim, muzzle offset choice, integer centre and the preceding movement receipt. Inventory
-supplies selected weapon, remaining ammo and whether the selection cancels after a shot. W1
-reports a one-missile debit, incoming-shot protection in updates and a request to clear selection
-and its automatic-cancel setting if applicable. Inventory and contact owners apply those reports.
+supplies remaining ammo. HUD supplies `types::supplies::MissileSelection` for release, including
+whether missiles are selected for one shot. W1 reports a one-missile debit, incoming-shot
+protection in updates and a request to clear selection if applicable. Inventory and contact
+owners apply those reports.
 
 World owns the point contact response at the missile's moved centre. It supplies the width of the room
 in screens as written by the caller, separately from the room grid width in cells. During the
@@ -415,7 +415,7 @@ Additional carried quantities are available for save and restore with the shared
 | trail appearance | optional imported TrailAppearanceId for the missile's flight clip | MissileExhaust, effects output |
 | exhaust slot | one of 18 stable positions, either free or carrying a puff | MissileExhaust, CinematicMissilePictures |
 | exhaust position | x,y whole pixels, wrapping on each axis | CinematicMissilePictures, output |
-| exhaust clip position | optional displayed PictureId, next ClipFrame and remaining FrameWord | CinematicMissilePictures, output |
+| exhaust clip position | optional displayed PictureId, next ClipFrame and remaining WrappingTimer | CinematicMissilePictures, output |
 
 ### Missile content
 
@@ -532,34 +532,34 @@ encounter's burst request.
   - `MissileRelease` (`ShotCount::below_limit`, `ShotCount::record_shot`)
 - [src/domain.rs](../../../crates/clean/projectiles/src/domain.rs)
   - `BeamPictures` (`Clip`, `ClipEnding`, `ClipFrame`, `ClipId`, `ClipLibrary`, `Frame`,
-    `ClipFrame::following`, `FrameHold`, `FrameWord::tick_to_zero`, `PowerBeam`, `WeaponContent`,
-    `WeaponContent::clips`)
-  - `BeamTrail` (`Event`, `FrameWord::tick_to_zero`, `TrailAppearanceId`)
+    `ClipFrame::following`, `FrameHold`, `WrappingTimer::tick_to_zero`, `PowerBeam`,
+    `WeaponContent`, `WeaponContent::clips`)
+  - `BeamTrail` (`Event`, `WrappingTimer::tick_to_zero`, `TrailAppearanceId`)
   - `BeamVisibility` (`DrawView`, `FlickerPhase`, `PictureId`, `PictureIntent`, `PictureIntents`,
     `ScreenCentre`, `ScreenOrigin`, `ShotSlot::even`, `ShotState::body`)
   - `CannonOrigin` (`CannonInput`, `Muzzle`, `MuzzleAim`, `Offset`, `SamusCentre`)
   - `CinematicMissilePictures` (`ClipFrame::following`, `ExhaustIntent`, `ExhaustPuff`,
-    `FrameWord::tick_to_zero`, `IntroPictures`, `IntroPresentation`)
+    `WrappingTimer::tick_to_zero`, `IntroPictures`, `IntroPresentation`)
   - `EndingShot` (`ShotState`, `State`, `State::consume`)
   - `FlyingBeam` (`BeamSpeed`, `FixedPosition`, `Heading::axes`)
-  - `HoldingShoot` (`CannonInput`, `Damage`, `Event`, `FrameWord::cooldown_ready`, `PowerBeam`,
+  - `HoldingShoot` (`CannonInput`, `Damage`, `Event`, `ShotCooldown::cooldown_ready`, `PowerBeam`,
     `ShotBody`, `ShotSlot`, `State`)
   - `InheritedMotion` (`Heading`, `Inheritance`, `MovementDistance`)
   - `LeavingView` (`ScreenOrigin`)
   - `MissileBurst` (`BURST_COOLDOWN_CAP`, `BURST_COOLDOWN_LIMIT`,
-    `FrameWord::cap_after_missile_burst`, `MissileContent`, `ShotKind`)
+    `ShotCooldown::cap_after_missile_burst`, `MissileContent`, `ShotKind`)
   - `MissileExhaust` (`EXHAUST_POSITIONS`, `Event::PuffRequest`, `ExhaustAppearance`,
-    `ExhaustFrame`, `ExhaustPuff`, `ExhaustSlot`, `FrameWord::tick_to_zero`, `MissileContent`,
+    `ExhaustFrame`, `ExhaustPuff`, `ExhaustSlot`, `WrappingTimer::tick_to_zero`, `MissileContent`,
     `State`)
-  - `MissileRelease` (`Event::ClearSelection`, `Event::MissileDebit`, `FrameWord::cooldown_ready`,
-    `IntroFightUpdate`, `MissileContent`, `MissileSupply`)
+  - `MissileRelease` (`Event::ClearSelection`, `Event::MissileDebit`,
+    `ShotCooldown::cooldown_ready`, `IntroFightUpdate`, `MissileContent`, `MissileSupply`)
   - `MissileTravel` (`IntroFightUpdate`, `MissileCandidate`, `MissileLaunch`, `ShotKind`,
     `WeaponContent`, `World::contact_point`)
   - `MuzzleContact` (`PixelFraction`)
   - `NewlyCreated` (`State::newly_created`)
   - `ShotContact` (`Axis`, `Contact`, `ContactResponse`, `Event`, `Radius`, `RoomScreens`,
     `ShotSlot::DESCENDING`, `World`)
-  - `ShotSpacing` (`CannonClock`, `FrameWord`, `FrameWord::run_down_cooldown`, `UpdateInput`)
+  - `ShotSpacing` (`CannonClock`, `ShotCooldown`, `ShotCooldown::run_down_cooldown`, `UpdateInput`)
 - [src/lib.rs](../../../crates/clean/projectiles/src/lib.rs)
   - `BeamPictures` (`UpdatePass<'a, W>::clips`, `UpdatePass<'a, W>::update_slot`, `update_clip`)
   - `BeamTrail` (`Rules`, `UpdatePass<'a, W>::fly_beam`, `update_trail`)

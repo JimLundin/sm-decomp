@@ -5,8 +5,8 @@ use actors::clock::Participation;
 use actors::door::figure::{Figure, FigureLook};
 use actors::door::phase::{Phase, Quarter};
 use actors::door::{
-    CeresDoor, DoorChoice, DoorCondition, DoorFamily, DoorHold, DoorKind, DoorProgram, DoorVariant,
-    OpeningSound, RidleyDraw, Run,
+    CeresDoor, DoorChoice, DoorCondition, DoorFamily, DoorHold, DoorKind, DoorProgram, DoorShow,
+    DoorVariant, OpeningSound, RidleyDraw, Run,
 };
 use actors::population::inputs::Inputs;
 use actors::population::roster::{FrameStart, HerPresence, StationProgress};
@@ -42,7 +42,7 @@ fn row_index(
         .enumerate()
         .find_map(|(index, row)| match row {
             Step::Show { shows, .. }
-                if matches_variant(shows.variant) && shows.presentation.phase == phase =>
+                if matches_variant(shows.variant()) && shows.presentation().phase == phase =>
             {
                 Some(StepIndex(index))
             }
@@ -282,8 +282,8 @@ impl DoorEdit {
                 admitted,
             } => {
                 let show = row_index(&rows, phase(name, None), |other| other == variant).unwrap();
-                edit_ridley_draw(&mut rows.0[show.0], ridley_draw);
-                admitted
+                check_ridley_draw(&rows.0[show.0], ridley_draw, admitted);
+                return;
             }
             Self::HoldRole {
                 variant,
@@ -321,7 +321,7 @@ fn replace_opening_signals(rows: &mut Program<DoorFamily>, show: StepIndex, coun
     assert!(matches!(rows.0[first_cue.0], Step::Signal(OpeningSound)));
     let opening = first_cue.next();
     assert!(matches!(rows.0[opening.0], Step::Show { shows, .. }
-        if shows.presentation.phase == Phase::Opening(Quarter::First)));
+        if shows.presentation().phase == Phase::Opening(Quarter::First)));
     let entrance = StepIndex(rows.0.len());
     rows.0
         .extend(std::iter::repeat_n(Step::Signal(OpeningSound), count));
@@ -377,11 +377,25 @@ fn target_of_jump(row: &Step<DoorFamily>) -> StepIndex {
     *to
 }
 
-fn edit_ridley_draw(row: &mut Step<DoorFamily>, ridley_draw: RidleyDraw) {
+fn check_ridley_draw(row: &Step<DoorFamily>, draw: RidleyDraw, admitted: Admission) {
     let Step::Show { shows, .. } = row else {
-        panic!("the edit names a show")
+        panic!("the edit names a show");
     };
-    shows.presentation.ridley_draw = ridley_draw;
+    let allowed = admitted == Admission::Admitted;
+    let edited = DoorShow::new(shows.variant(), shows.presentation(), draw);
+    assert_eq!(edited.is_some(), allowed, "{shows:?} with {draw:?}");
+
+    let mut authored = toml::Value::try_from(shows).unwrap();
+    authored["presentation"]["ridley_draw"] = match draw {
+        RidleyDraw::Separate => "Separate",
+        RidleyDraw::WithRidley => "WithRidley",
+    }
+    .into();
+    assert_eq!(
+        authored.try_into::<DoorShow>().is_ok(),
+        allowed,
+        "{shows:?} with {draw:?} through deserialization"
+    );
 }
 
 fn check_content_edits(edits: &[DoorEdit]) {
@@ -603,7 +617,7 @@ impl Opportunity {
         let (next, frame) = actors
             .take_turns_with(&start, rules, |_, _, _| None)
             .unwrap();
-        let [turn]: [Run; 1] = frame.door_runs(&next).try_into().unwrap();
+        let [turn]: [Run; 1] = frame.door_runs().try_into().unwrap();
         *actors = next;
         turn
     }
@@ -640,7 +654,7 @@ impl AuthoredShow {
             .iter_mut()
             .find_map(|row| match row {
                 Step::Show { shows, hold }
-                    if shows.variant == variant && shows.presentation.phase == phase =>
+                    if shows.variant() == variant && shows.presentation().phase == phase =>
                 {
                     Some((shows, hold))
                 }
@@ -653,7 +667,9 @@ impl AuthoredShow {
                 | Step::End => None,
             })
             .expect("the authored change names a show in the program");
-        shows.presentation.figure = Some(self.figure);
+        let mut authored = toml::Value::try_from(*shows).unwrap();
+        authored["presentation"]["figure"] = toml::Value::try_from(self.figure).unwrap();
+        *shows = authored.try_into().unwrap();
         *authored_frames(hold) = self.hold;
     }
 }

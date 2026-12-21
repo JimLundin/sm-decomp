@@ -4,12 +4,12 @@ mod offer_bank;
 mod support;
 use offer_bank::{opening_bank, opening_rows};
 use serde::Deserialize;
-use serde::de::value::{Error as NameError, StrDeserializer};
 use sound::frame::{AudioPlayback, EffectCadence, FrameCadence, TurnCount};
 use sound::*;
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU8;
 use support::records::*;
+use vector_file::NonEmpty;
 const ONE_EFFECT_TURN: FrameCadence = FrameCadence {
     effects: EffectCadence::AroundService {
         before: TurnCount::ZERO,
@@ -41,213 +41,23 @@ const fn mp(value: u8) -> MusicalPitch {
 const fn ep(value: u8) -> EffectPitch {
     EffectPitch::new(value).expect("admitted effect pitch")
 }
-fn transport_cue(name: &str) -> Result<CueId, NameError> {
-    let cue = match name {
-        "Spin" => "PlainSpin",
-        name => name,
-    };
-    CueId::deserialize(StrDeserializer::<NameError>::new(cue))
-}
-fn named_cue(name: &str) -> CueId {
-    transport_cue(name).expect(name)
-}
-fn cue_list<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Vec<CueId>, D::Error> {
-    Vec::<String>::deserialize(deserializer)?
-        .iter()
-        .map(|name| transport_cue(name).map_err(serde::de::Error::custom))
-        .collect()
-}
-fn request_named(name: &str) -> Request {
-    if name == "Absent" {
-        Request::Absent
-    } else {
-        Request::Cue(named_cue(name))
-    }
-}
-fn alias_cue(value: u8) -> CueId {
-    match value {
-        7 => CueId::PlainSpin,
-        8 => CueId::ShaftExplosion,
-        other => {
-            assert_eq!(other, 9, "cue alias");
-            CueId::SpinEnded
-        }
-    }
-}
-fn alias_request(value: u8) -> Request {
-    if value == 0 {
-        Request::Absent
-    } else {
-        Request::Cue(alias_cue(value))
-    }
-}
-fn alias_queue(aliases: &[u8]) -> CueQueue {
-    queue_of(aliases.iter().copied().map(alias_cue))
-}
-fn queue_of(cues: impl IntoIterator<Item = CueId>) -> CueQueue {
-    CueQueue::try_from(cues.into_iter().collect::<VecDeque<_>>()).expect("at most fifteen cues")
-}
-fn effect_voice(value: u8) -> EffectVoiceId {
-    match value {
-        7 => EffectVoiceId::V7,
-        6 => EffectVoiceId::V6,
-        5 => EffectVoiceId::V5,
-        4 => EffectVoiceId::V4,
-        3 => EffectVoiceId::V3,
-        _ => {
-            assert_eq!(value, 2, "effect voice alias");
-            EffectVoiceId::V2
-        }
-    }
-}
-fn voice(value: u8) -> VoiceId {
-    match value {
-        0 => VoiceId::FirstMusic,
-        1 => VoiceId::SecondMusic,
-        _ => VoiceId::Effect(effect_voice(value)),
-    }
-}
-fn voices(aliases: &[u8]) -> BTreeSet<VoiceId> {
-    aliases.iter().copied().map(voice).collect()
-}
-fn effect_voices(aliases: &[u8]) -> BTreeSet<EffectVoiceId> {
-    aliases.iter().copied().map(effect_voice).collect()
-}
-fn event(fixture: &EventFixture) -> MusicEvent {
-    match fixture {
-        EventFixture::Timing {
-            duration,
-            articulation,
-        } => MusicEvent::Timing {
-            duration: MusicTurns(nz(*duration)),
-            articulation: articulation.as_ref().map(|choice| Articulation {
-                ratio: choice.ratio,
-                strength: choice.strength,
-            }),
-        },
-        EventFixture::Tone { pitch } => MusicEvent::Tone(mp(*pitch)),
-        EventFixture::Sustain => MusicEvent::Sustain,
-        EventFixture::Loudness { value } => MusicEvent::Loudness(*value),
-        EventFixture::Ramp { turns, target } => MusicEvent::Ramp {
-            turns: nz(*turns),
-            target: *target,
-        },
-        EventFixture::MasterLoudness { value } => MusicEvent::MasterLoudness(*value),
-        EventFixture::Timbre { identity } => MusicEvent::Timbre(TimbreId(*identity)),
-        EventFixture::PitchOffset { fraction } => {
-            assert_eq!(*fraction, 0);
-            MusicEvent::Offset(PitchOffset::Zero)
-        }
-        EventFixture::Percussion { identity } => MusicEvent::Percussion(*identity),
-        EventFixture::EchoMix {
-            voices: selected,
-            left,
-            right,
-        } => MusicEvent::EchoMix {
-            voices: voices(selected),
-            left: *left,
-            right: *right,
-        },
-        EventFixture::EchoSpace {
-            delay,
-            feedback,
-            filter,
-        } => MusicEvent::EchoSpace {
-            delay: *delay,
-            feedback: *feedback,
-            filter: *filter,
-        },
-        EventFixture::RepeatPhrase { phrase, count } => MusicEvent::Repeat {
-            phrase: *phrase,
-            count: nz(*count),
-        },
-        EventFixture::CompletePhrase => MusicEvent::Complete,
-    }
-}
-fn song_mix(mix: &MixFixture) -> SongMix {
-    SongMix {
-        master: Loudness(mix.master_loudness),
-        percussion: mix.percussion_set,
-        echo_voices: mix.echo_voices.iter().map(|v| voice(*v)).collect(),
-        echo_left: mix.echo_left,
-        echo_right: mix.echo_right,
-        echo_delay: mix.echo_delay,
-        feedback: mix.feedback,
-        filter: mix.filter_set,
-        echo_enabled: mix.echo_writes_enabled,
-    }
-}
-fn track(f: &TrackFixture, mix: &MixFixture, index: usize) -> (TrackState, TrackContent) {
-    let position = match f.repeat {
-        RepeatFixture::Inactive => {
-            assert_eq!(f.position.phrase, 0);
-            TrackPosition::Root {
-                cursor: f.position.cursor,
-            }
-        }
-        RepeatFixture::Active {
-            count,
-            return_cursor,
-        } => TrackPosition::Repeated {
-            phrase: f.position.phrase,
-            cursor: f.position.cursor,
-            remaining: nz(count),
-            continuation: return_cursor,
-        },
-    };
-    let ramp = match f.ramp {
-        RampFixture::Inactive => None,
-        RampFixture::Active {
-            remaining,
-            target,
-            delta,
-        } => Some(LoudnessRamp {
-            remaining: nz(remaining),
-            target,
-            increment: delta,
-        }),
-    };
-    assert_eq!(mix.tone_offsets[index], 0);
-    let state = TrackState {
-        position,
-        note: MusicTurns(nz(f.note)),
-        release: f.release,
-        duration: MusicTurns(nz(f.duration)),
-        articulation: f.articulation,
-        pitch: mp(f.pitch),
-        loudness: Loudness(f.loudness),
-        ramp,
-        timbre: TimbreId(mix.timbres[index]),
-        offset: PitchOffset::Zero,
-        strength: mix.note_strengths[index],
-    };
-    let graph = TrackContent {
-        phrases: f
-            .phrases
-            .iter()
-            .map(|p| p.iter().map(event).collect())
-            .collect(),
-    };
-    (state, graph)
-}
-fn song(tracks: &[TrackFixture], mix: &MixFixture) -> (SongState, Vec<TrackContent>) {
+fn song(tracks: &[TrackFixture], mix: &SongMix) -> (SongState, Vec<TrackContent>) {
     let (tracks, graphs) = tracks
         .iter()
-        .enumerate()
-        .map(|(index, fixture)| track(fixture, mix, index))
+        .map(|fixture| (fixture.state.clone(), fixture.content.clone()))
         .unzip();
     (
         SongState {
             tracks,
-            mix: song_mix(mix),
+            mix: mix.clone(),
         },
         graphs,
     )
 }
-fn silent_song(mix: &MixFixture) -> SongState {
+fn silent_song(mix: &SongMix) -> SongState {
     SongState {
         tracks: Vec::new(),
-        mix: song_mix(mix),
+        mix: mix.clone(),
     }
 }
 fn music_reply(identity: &str, original_byte: u8) -> ResidentMusicReply {
@@ -321,23 +131,13 @@ fn play(state: &mut State, content: &Content, work: &[EffectWork], cadence: Fram
     );
     *state = live.into_state();
 }
-fn sender_progress(kind: ProgressKind, value: u8) -> SenderProgress {
-    let turns = || nz(value);
-    match kind {
-        ProgressKind::Ready => SenderProgress::Ready,
-        ProgressKind::AwaitCue => SenderProgress::AwaitCue(alias_cue(value)),
-        ProgressKind::ClearDelay => SenderProgress::ClearDelay(turns()),
-        ProgressKind::AwaitClear => SenderProgress::AwaitClear,
-        ProgressKind::ResetDelay => SenderProgress::ResetDelay(turns()),
-    }
-}
 fn sender_vector(row: &SenderRow) {
     let id = &row.id;
     let group = row.group.unwrap_or(SoundGroup::Action);
     let mut before = SenderCheckpoint::new(OfferCurrent::ENABLED);
     before.senders[group] = SenderState {
-        queue: alias_queue(&row.queue),
-        progress: sender_progress(row.state, row.value),
+        queue: row.queue.clone(),
+        progress: row.progress.clone(),
     };
     let carried_line = Request::Cue(match group {
         SoundGroup::Action => CueId::SamusSilence,
@@ -352,28 +152,20 @@ fn sender_vector(row: &SenderRow) {
     let mut resumed = EffectSender::restore(&bank, restored).unwrap();
     let work = [SenderWork::Service {
         group,
-        reply: alias_request(row.reply),
+        reply: row.reply,
     }];
     live.apply(&work).unwrap();
     resumed.apply(&work).unwrap();
     assert_eq!(resumed.state(), live.state(), "{id}");
     let sender = &live.state().senders[group];
-    assert_eq!(
-        sender.progress,
-        sender_progress(row.after_state, row.after_value),
-        "{id}"
-    );
-    assert_eq!(sender.queue, alias_queue(&row.after_queue), "{id}");
-    let presented = if row.present == -1 {
-        carried_line
-    } else {
-        alias_request(u8::try_from(row.present).expect("presented cue alias"))
-    };
+    assert_eq!(sender.progress, row.after_progress, "{id}");
+    assert_eq!(sender.queue, row.after_queue, "{id}");
+    let presented = row.present.unwrap_or(carried_line);
     assert_eq!(live.state().request_lines[group], presented, "{id}");
 }
 fn offer_vector(row: &OfferRow) {
     let id = &row.id;
-    let cue = alias_cue(row.cue);
+    let cue = row.cue;
     let group = row.group.unwrap_or(SoundGroup::Action);
     let mut rows = opening_rows();
     let bank_row = rows
@@ -381,32 +173,32 @@ fn offer_vector(row: &OfferRow) {
         .find(|bank_row| bank_row.cue == cue && bank_row.occasion == EffectOccasion::Usual)
         .unwrap();
     assert_eq!(bank_row.queue, Some(group), "{id}: offered cue group");
-    bank_row.allowance = row.allowance;
+    bank_row.allowance = row.allowance.cues();
     let bank = EffectBank::new(rows).unwrap();
     let mut before = SenderCheckpoint::new(OfferCurrent {
         sounds: row.sounds,
         demo: row.demo,
         power_bomb: row.power_bomb,
     });
-    before.senders[group].queue = alias_queue(&row.queue);
+    before.senders[group].queue = row.queue.clone();
     let mut sender = EffectSender::restore(&bank, before).unwrap();
     sender.offer(EffectOffer::usual(cue)).unwrap();
-    assert_eq!(
-        sender.state().senders[group].queue,
-        alias_queue(&row.after_queue),
-        "{id}"
-    );
+    assert_eq!(sender.state().senders[group].queue, row.after_queue, "{id}");
 }
 struct MusicTurn {
     before: SongState,
     graphs: Vec<TrackContent>,
     state: State,
 }
-fn music_turn(tracks: &[TrackFixture], mix: &MixFixture, reserved: Option<&[u8]>) -> MusicTurn {
+fn music_turn(
+    tracks: &[TrackFixture],
+    mix: &SongMix,
+    reserved: Option<&BTreeSet<EffectVoiceId>>,
+) -> MusicTurn {
     let (before, graphs) = song(tracks, mix);
     let mut state = fresh_state(before.clone());
     if let Some(reserved) = reserved {
-        state.reservations = effect_voices(reserved);
+        state.reservations.clone_from(reserved);
     }
     play(
         &mut state,
@@ -433,7 +225,7 @@ const fn repeats(track: &TrackState) -> u8 {
         TrackPosition::Repeated { remaining, .. } => remaining.get(),
     }
 }
-fn progress_vector(row: &ProgressRow, fixture_mix: &MixFixture) {
+fn progress_vector(row: &ProgressRow, fixture_mix: &SongMix) {
     let id = &row.id;
     let turn = music_turn(&row.tracks, row.mix.as_ref().unwrap_or(fixture_mix), None);
     let before = &turn.before.tracks[0];
@@ -454,7 +246,7 @@ fn progress_vector(row: &ProgressRow, fixture_mix: &MixFixture) {
     assert_eq!(track.note.0.get(), row.after_note, "{id}");
     assert_eq!(track.release, row.after_gate, "{id}");
 }
-fn phrase_vector(row: &PhraseRow, fixture_mix: &MixFixture) {
+fn phrase_vector(row: &PhraseRow, fixture_mix: &SongMix) {
     let id = &row.id;
     let turn = music_turn(&row.tracks, row.mix.as_ref().unwrap_or(fixture_mix), None);
     assert_eq!(
@@ -480,7 +272,7 @@ fn phrase_vector(row: &PhraseRow, fixture_mix: &MixFixture) {
     assert_eq!(track.release, row.after_release, "{id}");
     assert_eq!(track.pitch.get(), row.after_pitch, "{id}");
 }
-fn ramp_vector(row: &RampRow, fixture_mix: &MixFixture) {
+fn ramp_vector(row: &RampRow, fixture_mix: &SongMix) {
     let id = &row.id;
     let turn = music_turn(&row.tracks, row.mix.as_ref().unwrap_or(fixture_mix), None);
     let before = &turn.before.tracks[0];
@@ -503,7 +295,7 @@ fn ramp_vector(row: &RampRow, fixture_mix: &MixFixture) {
         assert_eq!(active.increment, ramp.increment, "{id}");
     }
 }
-fn restart_vector(row: &RestartRow, fixture_mix: &MixFixture) {
+fn restart_vector(row: &RestartRow, fixture_mix: &SongMix) {
     let id = &row.id;
     let turn = music_turn(&row.tracks, row.mix.as_ref().unwrap_or(fixture_mix), None);
     let (first, second) = (&turn.before.tracks[0], &turn.before.tracks[1]);
@@ -538,7 +330,7 @@ fn restart_vector(row: &RestartRow, fixture_mix: &MixFixture) {
     );
     assert_eq!(song.mix.master.0, row.after_master_loudness, "{id}");
 }
-fn control_vector(row: &ControlRow, fixture_mix: &MixFixture) {
+fn control_vector(row: &ControlRow, fixture_mix: &SongMix) {
     let id = &row.id;
     if matches!(row.filter, Some(filter) if filter != 0) {
         let (before, graphs) = song(&row.tracks, row.mix.as_ref().unwrap_or(fixture_mix));
@@ -557,7 +349,7 @@ fn control_vector(row: &ControlRow, fixture_mix: &MixFixture) {
     let turn = music_turn(
         &row.tracks,
         row.mix.as_ref().unwrap_or(fixture_mix),
-        row.reserved_voices.as_deref(),
+        row.reserved_voices.as_ref(),
     );
     let before = &turn.before.tracks[0];
     if let Some(remaining) = row.ramp_remaining {
@@ -576,7 +368,7 @@ fn control_vector(row: &ControlRow, fixture_mix: &MixFixture) {
             value: row.value,
             target: None,
             length: None,
-            voices: row.voices.as_deref(),
+            voices: row.voices.as_ref(),
             left: row.left,
             right: row.right,
             delay: row.delay,
@@ -586,7 +378,7 @@ fn control_vector(row: &ControlRow, fixture_mix: &MixFixture) {
     );
     check_control(row, &turn.state.song);
     if let Some(reserved) = &row.after_reserved_voices {
-        assert_eq!(turn.state.reservations, effect_voices(reserved), "{id}");
+        assert_eq!(&turn.state.reservations, reserved, "{id}");
     }
 }
 fn intro_choices(graph: &TrackContent) -> (u8, u8, u8) {
@@ -630,8 +422,8 @@ fn check_control(row: &ControlRow, song: &SongState) {
         }
         ControlKind::PercussionChoice => assert_eq!(Some(song.mix.percussion), after, "{id}"),
         ControlKind::EchoMix => {
-            let selected = row.voices.as_deref().expect("echo-mix voices");
-            assert_eq!(song.mix.echo_voices, voices(selected), "{id}");
+            let selected = row.voices.as_ref().expect("echo-mix voices");
+            assert_eq!(&song.mix.echo_voices, selected, "{id}");
             assert_eq!(Some(song.mix.echo_left), row.after_left, "{id}");
             assert_eq!(Some(song.mix.echo_right), row.after_right, "{id}");
             assert_eq!(Some(song.mix.echo_enabled), row.after_enabled, "{id}");
@@ -654,7 +446,7 @@ struct Choices<'a> {
     value: Option<u16>,
     target: Option<u8>,
     length: Option<u8>,
-    voices: Option<&'a [u8]>,
+    voices: Option<&'a BTreeSet<VoiceId>>,
     left: Option<u8>,
     right: Option<u8>,
     delay: Option<u8>,
@@ -707,7 +499,7 @@ fn check_choice(id: &str, event: &MusicEvent, declared: &Choices<'_>) {
             right,
         } => {
             let declared_voices = declared.voices.expect("echo-mix voices");
-            assert_eq!(*selected, voices(declared_voices), "{id} voices");
+            assert_eq!(selected, declared_voices, "{id} voices");
             agree(id, "left", declared.left, *left);
             agree(id, "right", declared.right, *right);
         }
@@ -726,7 +518,7 @@ fn check_choice(id: &str, event: &MusicEvent, declared: &Choices<'_>) {
         | MusicEvent::Complete => {}
     }
 }
-fn inactive_vector(row: &InactiveRampRow, fixture_mix: &MixFixture) {
+fn inactive_vector(row: &InactiveRampRow, fixture_mix: &SongMix) {
     assert_ne!(row.first_target, row.second_target);
     assert_ne!(row.first_delta, row.second_delta);
     let (song, graphs) = song(&row.tracks, row.mix.as_ref().unwrap_or(fixture_mix));
@@ -749,8 +541,7 @@ fn inactive_vector(row: &InactiveRampRow, fixture_mix: &MixFixture) {
     );
 }
 fn admission_vector(row: &AdmissionRow) {
-    let root: Vec<_> = row.root.iter().map(event).collect();
-    let first_boundary = root.iter().find(|event| {
+    let first_boundary = row.root.iter().find(|event| {
         matches!(
             event,
             MusicEvent::Tone(_)
@@ -772,7 +563,7 @@ fn admission_vector(row: &AdmissionRow) {
 }
 fn each<'a, R>(
     seen: &mut BTreeSet<&'a str>,
-    rows: &'a [R],
+    rows: &'a NonEmpty<R>,
     id: fn(&R) -> &str,
     check: impl Fn(&R),
 ) {
@@ -784,7 +575,7 @@ fn each<'a, R>(
 #[test]
 fn every_vector_runs_through_the_model() {
     let root = vectors();
-    assert_eq!(root.schema, "audio-transport-frames-v1");
+    assert_eq!(root.schema, "audio-transport-frames-v2");
     let mix = &root.fixture_mix;
     let mut seen = BTreeSet::new();
     each(&mut seen, &root.sender, |r| &r.id, sender_vector);

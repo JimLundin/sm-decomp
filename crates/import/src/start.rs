@@ -64,14 +64,7 @@ pub fn starts(rom: Lorom<'_>) -> Result<Starts, Refused> {
             .collect::<Result<Vec<_>, _>>()?;
         places.extend(area_places);
     }
-    let starts = Starts {
-        places,
-        named: NAMED.to_vec(),
-    };
-    if NAMED.iter().any(|&(name, _)| starts.named(name).is_none()) {
-        return Err(read.refused(Why::Unknown));
-    }
-    Ok(starts)
+    Starts::new(places, NAMED.to_vec()).map_err(|_| read.refused(Why::Unknown))
 }
 
 fn place(read: Reader<'_>, key: StartKey, list: u16) -> Result<StartPlace, Refused> {
@@ -175,12 +168,9 @@ fn preview(
     use data::map::{MAP_ROWS, PAGE_COLUMNS};
 
     let read = Reader::new(rom, "opening HUD map preview");
-    let map = crate::map::load(rom)
-        .map_err(|error| error.in_record("opening HUD"))?
-        .0
-        .into_iter()
-        .find(|map| map.area == loaded.area)
-        .ok_or_else(|| read.refused(Why::Layout))?;
+    let maps = crate::map::load(rom).map_err(|error| error.in_record("opening HUD"))?;
+    let area = types::Area::try_from(loaded.area).map_err(|_| read.refused(Why::Layout))?;
+    let map = maps.get(area);
     let left = usize::from(loaded.map_position.x)
         .saturating_add(usize::from(start.her.0 / 256))
         .checked_sub(2)

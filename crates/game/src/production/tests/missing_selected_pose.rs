@@ -35,7 +35,12 @@ fn missing_selected_body_refuses_after_an_actual_pose_transition() {
 
     let content = &mut candidate;
     let content = content.movement.as_mut().unwrap();
-    content.poses.retain(|entry| entry.pose != selected);
+    let remaining = data::assets::samus::map::MAP
+        .iter()
+        .filter(|entry| entry.key != selected)
+        .map(|entry| *content.pose(entry.key).unwrap())
+        .collect();
+    content.poses = super::MovementPoses::new(remaining).unwrap();
     assert!(content.pose(initial).is_some());
     assert!(content.pose(selected).is_none());
     let identity = Identity::new(&candidate, &rules).unwrap();

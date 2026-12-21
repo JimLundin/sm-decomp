@@ -261,7 +261,6 @@ impl DefaultVector {
 #[test]
 fn every_request_admission_vector_passes() {
     let rows = fixtures().admission;
-    assert!(!rows.is_empty());
     for row in &rows {
         match row {
             AdmissionVector::Spans(spans) => spans.check(),
@@ -292,7 +291,6 @@ struct CleanupRow {
 #[test]
 fn every_cleanup_fixture_admission_vector_passes() {
     let rows = fixtures().cleanup_fixture;
-    assert!(!rows.is_empty());
     for vector in &rows {
         for row in &vector.cases {
             let bounds = row.range.range(rules(Some(vector.slots)).slots);
@@ -515,7 +513,6 @@ fn translated_boxes(request: &SpriteDrawRequest<'_>) -> impl Iterator<Item = [i1
 #[test]
 fn every_figure_content_vector_passes() {
     let rows = fixtures().figure_content;
-    assert!(!rows.is_empty());
     for row in &rows {
         match row {
             FigureVector::Content(content) => content.check(),

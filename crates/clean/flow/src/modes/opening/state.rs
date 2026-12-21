@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use sound::{MusicBank, MusicRequestState};
+use sound::{MusicBank, MusicRequestCheckpoint, MusicRequestState};
 use types::options::FileBegins;
 
 use crate::modes::file_start::file_start_end;
@@ -23,14 +23,14 @@ pub struct OpeningMusicCheckpoint {
     pub pass: OpeningMusicPass,
     pub pending_end: Option<ModeEnd>,
     pub dispatched_file: Option<FileBegins>,
-    pub music: MusicRequestState,
+    pub music: MusicRequestCheckpoint,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct OpeningMusicState {
+pub struct OpeningMusicState<Music = MusicRequestState> {
     pub(super) continuation: Continuation,
-    pub(super) music: MusicRequestState,
+    pub(super) music: Music,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -41,6 +41,19 @@ pub(super) enum Continuation {
     WorkEnded,
     IntroPublished,
     FlightFinished,
+}
+
+pub type SavedOpeningMusicState = OpeningMusicState<MusicRequestCheckpoint>;
+
+impl SavedOpeningMusicState {
+    pub fn restore(self, bank: &MusicBank) -> Result<OpeningMusicState, OpeningCutRefusal> {
+        Ok(OpeningMusicState {
+            continuation: self.continuation,
+            music: bank
+                .restore(self.music)
+                .map_err(|_| OpeningCutRefusal::InvalidContinuation)?,
+        })
+    }
 }
 
 impl OpeningMusicState {
@@ -72,10 +85,11 @@ impl OpeningMusicState {
             }
             _ => return Err(OpeningCutRefusal::InvalidContinuation),
         };
-        let state = Self {
+        let state = SavedOpeningMusicState {
             continuation,
             music: checkpoint.music,
-        };
+        }
+        .restore(bank)?;
         state.validate(active, bank)?;
         Ok(state)
     }

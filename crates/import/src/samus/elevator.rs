@@ -5,8 +5,10 @@ use data::assets::samus::body::{Standing, StandingStripId};
 use data::assets::samus::{Frame, SamusAssets, SpriteId, TileStrip, TilesId, map};
 use data::dma::{RomWords, StandingStripSources};
 use player::appearance::{
-    ArtDisplacement, BodyHalf, ElevatorArt, StandingLook, StandingPoseArt, StandingStepArt, Step,
+    ArtDisplacement, BodyHalf, ElevatorArt, Figure, StandingLook, StandingPoseArt, StandingStepArt,
+    Step,
 };
+use player::pose::Sprite;
 use types::Side;
 
 use super::Tables;
@@ -45,14 +47,13 @@ pub(super) fn from_tables(
     let bad = || Refused::new("Samus locked standing art", Why::Layout);
     let mut strips = Strips::default();
     let mut standing = |side| {
-        let (map, pictures) = map::MAP
-            .iter()
-            .zip(&body.clips)
-            .find(|(entry, _)| {
-                matches!(StandingLook::from_pose(entry.key, Step(0)), Some(look) if look.side == side)
-            })
-            .ok_or_else(bad)?;
-        let list = tables.delays.of(map.id).ok_or_else(bad)?;
+        let figure = Figure {
+            pose: StandingLook::pose(side),
+            sprite: Sprite::Plain,
+        };
+        let id = map::id_of(figure.pose, figure.sprite).ok_or_else(bad)?;
+        let pictures = body.clip(figure).ok_or_else(bad)?;
+        let list = tables.delays.of(id).ok_or_else(bad)?;
         let steps = list
             .steps()
             .enumerate()

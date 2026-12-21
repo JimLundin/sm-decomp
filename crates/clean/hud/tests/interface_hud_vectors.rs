@@ -36,14 +36,14 @@ mod shape {
         #[serde(rename = "countdown_append")]
         _countdown_appends: serde::de::IgnoredAny,
         pub pictures: PicturesIn,
-        pub vector: Vec<VectorIn>,
-        pub countdown: Vec<CountdownIn>,
+        pub vector: vector_file::NonEmpty<VectorIn>,
+        pub countdown: vector_file::NonEmpty<CountdownIn>,
         pub countdown_figures: FiguresIn,
-        pub countdown_layout: Vec<LayoutIn>,
-        pub startup_observed: Vec<StartupObservedIn>,
-        pub startup: Vec<StartupIn>,
-        pub item_controls: Vec<ItemControlsIn>,
-        pub bound_items: Vec<BoundItemsIn>,
+        pub countdown_layout: vector_file::NonEmpty<LayoutIn>,
+        pub startup_observed: vector_file::NonEmpty<StartupObservedIn>,
+        pub startup: vector_file::NonEmpty<StartupIn>,
+        pub item_controls: vector_file::NonEmpty<ItemControlsIn>,
+        pub bound_items: vector_file::NonEmpty<BoundItemsIn>,
     }
 
     #[derive(Deserialize)]
@@ -298,7 +298,7 @@ mod shape {
         pub energy: Option<WholeEnergy>,
         #[serde(rename = "protection_frames")]
         pub _protection_frames: Option<u16>,
-        pub frames: Vec<CountdownFrameIn>,
+        pub frames: vector_file::NonEmpty<CountdownFrameIn>,
     }
 
     #[derive(Deserialize)]
@@ -1156,7 +1156,7 @@ mod convert {
     const BLINK_COLOURS: u8 = 7;
 
     pub fn check_startup_observed(
-        observed: &[StartupObservedIn],
+        observed: &vector_file::NonEmpty<StartupObservedIn>,
         pictures: &HudPictures,
     ) -> Result<Vec<String>, String> {
         let mut problems = Vec::new();

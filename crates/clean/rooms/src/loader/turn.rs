@@ -67,7 +67,7 @@ impl<'c> LoadTurn<'c> {
         };
         let (placed, reply) = families(&population).ok_or(RoomLoadRefusal::FamilyUnsupported)?;
         let suit = Suit::of(&self.run.inventory.items_switched_on);
-        let suit_colours = self.content.her.suits.for_suit(suit);
+        let suit_colours = &self.content.her.suits[suit];
         let families_then_suit = reply
             .colours
             .iter()

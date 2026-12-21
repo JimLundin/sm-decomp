@@ -18,7 +18,7 @@ pub const BRAIN_ORIGIN: Pair<Px> = Pair {
 
 const WHITE: Colour = Colour::from_channels([31, 31, 31]);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 pub enum FightCue {
     CuePageTwo,
     HideSamus,

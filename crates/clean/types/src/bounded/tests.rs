@@ -262,3 +262,17 @@ fn joining_admitted_rows_combines_their_bits() {
         }
     }
 }
+
+#[test]
+fn counts_include_both_endpoints_and_only_representable_values() {
+    assert_eq!(Byte::COUNT, 256);
+    assert_eq!(Word::COUNT, 65_536);
+    assert_eq!(PositiveWord::COUNT, 65_535);
+    assert_eq!(Declared::COUNT, 7);
+    assert_eq!(Bounded::<u16, 1, 1>::COUNT, 1);
+    assert_eq!(Bounded::<u8, 9, 3>::COUNT, 0);
+    assert_eq!(Bounded::<u8, 0, 256>::COUNT, 0);
+    assert_eq!(Bounded::<num::NonZeroU16, 0, 1>::COUNT, 0);
+    assert_eq!(byte_index(u8::MAX), 255);
+    assert_eq!(word_index(u16::MAX), 65_535);
+}

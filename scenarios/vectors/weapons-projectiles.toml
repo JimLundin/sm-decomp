@@ -1,9 +1,9 @@
 # update operations call the ordinary full frame update; before contains state, input,
 # content and ordered World response sequences; after contains complete state/events/contacts.
-# heading_clips maps every Heading to ClipId; absent map assigns Power to every heading.
+# heading_clips maps every heading to a ClipId; absent map uses the right flight clip.
 # offsets/moving_offsets maps every Heading to its offset; absent maps use the common flat
-# offset/moving_offset shorthand. Impact is the common burst clip. Inactive appearance means
-# None (channel unchanged); prior meaningful appearance is retained. None is no retained id.
+# offset/moving_offset shorthand. Impact is the common burst clip. Omit a frame appearance
+# to retain the prior appearance. Pictures are u16 IDs, independent of the actual ROM.
 # scenario/step links consecutive frames. Observation operations do not prescribe public APIs.
 # RAM-quantity observations. Constructed vectors (source = "constructed") use wholly invented
 # content; the three recorded `created` vectors (W-created-intro, W-created-ceres,
@@ -58,7 +58,7 @@ id = "W-spawn-press"
 source = "constructed"
 entries = ["HoldingShoot", "ShotSpacing", "CannonOrigin"]
 operation = "spawn"
-before = { "aim" = "Right", "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "cooldown" = 0, "count" = 0, "shoot" = "Held", "damages" = [0, 0, 0, 0, 0], "damage" = 12, "radius" = [3, 2], "new_press" = "New" }
+before = { "aim" = { Aimed = "Right" }, "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "cooldown" = 0, "count" = 0, "shoot" = "Held", "damages" = [0, 0, 0, 0, 0], "damage" = 12, "radius" = [3, 2], "new_press" = "New" }
 after = { "launch" = { Spawned = 0 }, "count" = 1, "cooldown" = 15, "heading" = "Right", "centre" = [107, 202], "pending_aim" = "Unused", "trail" = 4, "damage" = 12, "remaining" = 1, "next" = 0, "radius" = [3, 2], "fire_sound" = "Requested", "invincibility" = 10 }
 
 [[vector]]
@@ -66,7 +66,7 @@ id = "W-spawn-previous"
 source = "constructed"
 entries = ["ShotSpacing"]
 operation = "spawn"
-before = { "aim" = "Right", "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "cooldown" = 0, "count" = 0, "shoot" = "Held", "damages" = [0, 0, 0, 0, 0], "damage" = 12, "radius" = [3, 2], "new_press" = "None", "previous_new_press" = "New" }
+before = { "aim" = { Aimed = "Right" }, "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "cooldown" = 0, "count" = 0, "shoot" = "Held", "damages" = [0, 0, 0, 0, 0], "damage" = 12, "radius" = [3, 2], "new_press" = "None", "previous_new_press" = "New" }
 after = { "launch" = { Spawned = 0 }, "count" = 1, "cooldown" = 15, "heading" = "Right", "centre" = [107, 202], "pending_aim" = "Unused", "trail" = 4, "damage" = 12, "remaining" = 1, "next" = 0, "radius" = [3, 2], "fire_sound" = "Requested", "invincibility" = 10 }
 
 [[vector]]
@@ -74,7 +74,7 @@ id = "W-spawn-held"
 source = "constructed"
 entries = ["ShotSpacing"]
 operation = "spawn"
-before = { "aim" = "Right", "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "cooldown" = 0, "count" = 0, "shoot" = "Held", "damages" = [0, 0, 0, 0, 0], "damage" = 12, "radius" = [3, 2], "new_press" = "None" }
+before = { "aim" = { Aimed = "Right" }, "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "cooldown" = 0, "count" = 0, "shoot" = "Held", "damages" = [0, 0, 0, 0, 0], "damage" = 12, "radius" = [3, 2], "new_press" = "None" }
 after = { "launch" = { Spawned = 0 }, "count" = 1, "cooldown" = 25, "heading" = "Right", "centre" = [107, 202], "pending_aim" = "Unused", "trail" = 4, "damage" = 12, "remaining" = 1, "next" = 0, "radius" = [3, 2], "fire_sound" = "Requested", "invincibility" = 10 }
 
 [[vector]]
@@ -82,7 +82,7 @@ id = "W-no-shoot"
 source = "constructed"
 entries = ["HoldingShoot"]
 operation = "spawn"
-before = { "aim" = "Right", "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "cooldown" = 0, "count" = 0, "shoot" = "Up", "damages" = [0, 0, 0, 0, 0], "damage" = 12, "radius" = [3, 2], "new_press" = "New" }
+before = { "aim" = { Aimed = "Right" }, "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "cooldown" = 0, "count" = 0, "shoot" = "Up", "damages" = [0, 0, 0, 0, 0], "damage" = 12, "radius" = [3, 2], "new_press" = "New" }
 after = { "launch" = "NoShot", "count" = 0, "cooldown" = 0 }
 
 [[vector]]
@@ -90,7 +90,7 @@ id = "W-full"
 source = "constructed"
 entries = ["HoldingShoot"]
 operation = "spawn"
-before = { "aim" = "Right", "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "cooldown" = 0, "count" = 5, "shoot" = "Held", "damages" = [0, 0, 0, 0, 0], "damage" = 12, "radius" = [3, 2], "new_press" = "New" }
+before = { "aim" = { Aimed = "Right" }, "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "cooldown" = 0, "count" = 5, "shoot" = "Held", "damages" = [0, 0, 0, 0, 0], "damage" = 12, "radius" = [3, 2], "new_press" = "New" }
 after = { "launch" = "NoShot", "count" = 5, "cooldown" = 0 }
 
 [[vector]]
@@ -98,7 +98,7 @@ id = "W-cooling"
 source = "constructed"
 entries = ["HoldingShoot"]
 operation = "spawn"
-before = { "aim" = "Right", "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "cooldown" = 2, "count" = 0, "shoot" = "Held", "damages" = [0, 0, 0, 0, 0], "damage" = 12, "radius" = [3, 2], "new_press" = "New" }
+before = { "aim" = { Aimed = "Right" }, "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "cooldown" = 2, "count" = 0, "shoot" = "Held", "damages" = [0, 0, 0, 0, 0], "damage" = 12, "radius" = [3, 2], "new_press" = "New" }
 after = { "launch" = "NoShot", "count" = 0, "cooldown" = 1 }
 
 [[vector]]
@@ -106,7 +106,7 @@ id = "W-slot-zero"
 source = "constructed"
 entries = ["HoldingShoot"]
 operation = "spawn"
-before = { "aim" = "Right", "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "cooldown" = 0, "count" = 3, "shoot" = "Held", "damages" = [7, 0, 9, 0, 1], "damage" = 12, "radius" = [3, 2], "new_press" = "New" }
+before = { "aim" = { Aimed = "Right" }, "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "cooldown" = 0, "count" = 3, "shoot" = "Held", "damages" = [7, 0, 9, 0, 1], "damage" = 12, "radius" = [3, 2], "new_press" = "New" }
 after = { "launch" = { Spawned = 1 }, "count" = 4, "cooldown" = 15, "heading" = "Right", "centre" = [107, 202], "pending_aim" = "Unused", "trail" = 4, "damage" = 12, "remaining" = 1, "next" = 0, "radius" = [3, 2], "fire_sound" = "Requested", "invincibility" = 10 }
 
 [[vector]]
@@ -114,7 +114,7 @@ id = "W-slot-last"
 source = "constructed"
 entries = ["HoldingShoot"]
 operation = "spawn"
-before = { "aim" = "Right", "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "cooldown" = 0, "count" = 4, "shoot" = "Held", "damages" = [7, 7, 7, 7, 7], "damage" = 12, "radius" = [3, 2], "new_press" = "New" }
+before = { "aim" = { Aimed = "Right" }, "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "cooldown" = 0, "count" = 4, "shoot" = "Held", "damages" = [7, 7, 7, 7, 7], "damage" = 12, "radius" = [3, 2], "new_press" = "New" }
 after = { "launch" = { Spawned = 4 }, "count" = 5, "cooldown" = 15, "heading" = "Right", "centre" = [107, 202], "pending_aim" = "Unused", "trail" = 4, "damage" = 12, "remaining" = 1, "next" = 0, "radius" = [3, 2], "fire_sound" = "Requested", "invincibility" = 10 }
 
 [[vector]]
@@ -146,7 +146,7 @@ id = "W-previous"
 source = "constructed"
 entries = ["CannonOrigin"]
 operation = "origin"
-before = { "aim" = "PreviousAim", "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "previous" = "Left" }
+before = { "aim" = "PreviousAim", "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "previous" = { Aimed = "Left" } }
 after = { "origin" = "CurrentAim", "heading" = "Left", "centre" = [107, 202] }
 
 [[vector]]
@@ -154,7 +154,7 @@ id = "W-moving"
 source = "constructed"
 entries = ["CannonOrigin"]
 operation = "origin"
-before = { "aim" = "Right", "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "muzzle_motion" = "Moving" }
+before = { "aim" = { Aimed = "Right" }, "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "muzzle_motion" = "Moving" }
 after = { "origin" = "CurrentAim", "heading" = "Right", "centre" = [111, 206] }
 
 [[vector]]
@@ -452,47 +452,47 @@ id = "W-clip-wait"
 source = "constructed"
 entries = ["BeamPictures"]
 operation = "clip"
-before = { "remaining" = 2, "next" = 1, "picture" = "Spark", "radius" = [3, 2], "appearance" = "Dots", "frames" = [{ "hold" = 2, "picture" = "Spark", "radius" = [3, 2], "appearance" = "Dots" }, { "hold" = 5, "picture" = "Cloud", "radius" = [4, 1], "appearance" = "Mist" }], "ending" = "RepeatFrom", "repeat" = 0 }
-after = { "remaining" = 1, "next" = 1, "picture" = "Spark", "radius" = [3, 2], "appearance" = "Dots" }
+before = { "remaining" = 2, "next" = 1, "picture" = 1, "radius" = [3, 2], "appearance" = { PowerBeam = 0 }, "frames" = [{ "hold" = 2, "picture" = 1, "radius" = [3, 2], "appearance" = { PowerBeam = 0 } }, { "hold" = 5, "picture" = 2, "radius" = [4, 1], "appearance" = { PowerBeam = 1 } }], "ending" = { RepeatFrom = 0 } }
+after = { "remaining" = 1, "next" = 1, "picture" = 1, "radius" = [3, 2], "appearance" = { PowerBeam = 0 } }
 
 [[vector]]
 id = "W-clip-zero"
 source = "constructed"
 entries = ["BeamPictures"]
 operation = "clip"
-before = { "remaining" = 0, "next" = 1, "picture" = "Spark", "radius" = [3, 2], "appearance" = "Dots", "frames" = [{ "hold" = 2, "picture" = "Spark", "radius" = [3, 2], "appearance" = "Dots" }, { "hold" = 5, "picture" = "Cloud", "radius" = [4, 1], "appearance" = "Mist" }], "ending" = "RepeatFrom", "repeat" = 0 }
-after = { "remaining" = 65535, "next" = 1, "picture" = "Spark", "radius" = [3, 2], "appearance" = "Dots" }
+before = { "remaining" = 0, "next" = 1, "picture" = 1, "radius" = [3, 2], "appearance" = { PowerBeam = 0 }, "frames" = [{ "hold" = 2, "picture" = 1, "radius" = [3, 2], "appearance" = { PowerBeam = 0 } }, { "hold" = 5, "picture" = 2, "radius" = [4, 1], "appearance" = { PowerBeam = 1 } }], "ending" = { RepeatFrom = 0 } }
+after = { "remaining" = 65535, "next" = 1, "picture" = 1, "radius" = [3, 2], "appearance" = { PowerBeam = 0 } }
 
 [[vector]]
 id = "W-clip-next"
 source = "constructed"
 entries = ["BeamPictures"]
 operation = "clip"
-before = { "remaining" = 1, "next" = 1, "picture" = "Spark", "radius" = [3, 2], "appearance" = "Dots", "frames" = [{ "hold" = 2, "picture" = "Spark", "radius" = [3, 2], "appearance" = "Dots" }, { "hold" = 5, "picture" = "Cloud", "radius" = [4, 1], "appearance" = "Mist" }], "ending" = "RepeatFrom", "repeat" = 0 }
-after = { "remaining" = 5, "next" = 2, "picture" = "Cloud", "radius" = [4, 1], "appearance" = "Mist" }
+before = { "remaining" = 1, "next" = 1, "picture" = 1, "radius" = [3, 2], "appearance" = { PowerBeam = 0 }, "frames" = [{ "hold" = 2, "picture" = 1, "radius" = [3, 2], "appearance" = { PowerBeam = 0 } }, { "hold" = 5, "picture" = 2, "radius" = [4, 1], "appearance" = { PowerBeam = 1 } }], "ending" = { RepeatFrom = 0 } }
+after = { "remaining" = 5, "next" = 2, "picture" = 2, "radius" = [4, 1], "appearance" = { PowerBeam = 1 } }
 
 [[vector]]
 id = "W-spawn-picture"
 source = "constructed"
 entries = ["BeamPictures"]
 operation = "clip"
-before = { "remaining" = 1, "next" = 0, "picture" = "Old", "radius" = [9, 7], "appearance" = "Dots", "frames" = [{ "hold" = 2, "picture" = "Spark", "radius" = [3, 2], "appearance" = "Dots" }, { "hold" = 5, "picture" = "Cloud", "radius" = [4, 1], "appearance" = "Mist" }], "ending" = "RepeatFrom", "repeat" = 0 }
-after = { "remaining" = 2, "next" = 1, "picture" = "Spark", "radius" = [3, 2], "appearance" = "Dots" }
+before = { "remaining" = 1, "next" = 0, "picture" = 4, "radius" = [9, 7], "appearance" = { PowerBeam = 0 }, "frames" = [{ "hold" = 2, "picture" = 1, "radius" = [3, 2], "appearance" = { PowerBeam = 0 } }, { "hold" = 5, "picture" = 2, "radius" = [4, 1], "appearance" = { PowerBeam = 1 } }], "ending" = { RepeatFrom = 0 } }
+after = { "remaining" = 2, "next" = 1, "picture" = 1, "radius" = [3, 2], "appearance" = { PowerBeam = 0 } }
 
 [[vector]]
 id = "W-clip-repeat"
 source = "constructed"
 entries = ["BeamPictures"]
 operation = "clip"
-before = { "remaining" = 1, "next" = 2, "picture" = "Spark", "radius" = [3, 2], "appearance" = "Dots", "frames" = [{ "hold" = 2, "picture" = "Spark", "radius" = [3, 2], "appearance" = "Dots" }, { "hold" = 5, "picture" = "Cloud", "radius" = [4, 1], "appearance" = "Mist" }], "ending" = "RepeatFrom", "repeat" = 0 }
-after = { "remaining" = 2, "next" = 1, "picture" = "Spark", "radius" = [3, 2], "appearance" = "Dots" }
+before = { "remaining" = 1, "next" = 2, "picture" = 1, "radius" = [3, 2], "appearance" = { PowerBeam = 0 }, "frames" = [{ "hold" = 2, "picture" = 1, "radius" = [3, 2], "appearance" = { PowerBeam = 0 } }, { "hold" = 5, "picture" = 2, "radius" = [4, 1], "appearance" = { PowerBeam = 1 } }], "ending" = { RepeatFrom = 0 } }
+after = { "remaining" = 2, "next" = 1, "picture" = 1, "radius" = [3, 2], "appearance" = { PowerBeam = 0 } }
 
 [[vector]]
 id = "W-clip-remove"
 source = "constructed"
 entries = ["BeamPictures", "EndingShot"]
 operation = "clip"
-before = { "remaining" = 1, "next" = 2, "picture" = "Spark", "radius" = [3, 2], "appearance" = "Dots", "frames" = [{ "hold" = 2, "picture" = "Spark", "radius" = [3, 2], "appearance" = "Dots" }, { "hold" = 5, "picture" = "Cloud", "radius" = [4, 1], "appearance" = "Mist" }], "ending" = "Remove", "repeat" = 0 }
+before = { "remaining" = 1, "next" = 2, "picture" = 1, "radius" = [3, 2], "appearance" = { PowerBeam = 0 }, "frames" = [{ "hold" = 2, "picture" = 1, "radius" = [3, 2], "appearance" = { PowerBeam = 0 } }, { "hold" = 5, "picture" = 2, "radius" = [4, 1], "appearance" = { PowerBeam = 1 } }], "ending" = "Remove" }
 after = { "clip_step" = "Remove" }
 
 [[vector]]
@@ -500,8 +500,8 @@ id = "W-whole-spawn"
 source = "constructed"
 entries = ["ShotSpacing", "HoldingShoot", "CannonOrigin", "InheritedMotion", "MuzzleContact", "FlyingBeam", "ShotContact", "BeamTrail", "LeavingView", "BeamPictures", "EndingShot"]
 operation = "update"
-before = { "state" = { "cooldown" = 0, "count" = 0, "slots" = [{ "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "input" = { "mode" = "CannonAndShots", "clock" = "Running", "shoot" = "Held", "new_press" = "New", "aim" = "Right", "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "camera" = [0, 0], "room_screens" = [4, 4] }, "content" = { "damage" = 12, "clips" = { "Power" = { "frames" = [{ "hold" = 2, "picture" = "Spark", "radius" = [3, 2], "appearance" = "Dots" }, { "hold" = 5, "picture" = "Cloud", "radius" = [4, 1], "appearance" = "Mist" }], "ending" = "RepeatFrom", "repeat" = 0 }, "Impact" = { "frames" = [{ "hold" = 3, "picture" = "Burst", "radius" = [5, 5], "appearance" = "Inactive" }], "ending" = "Remove" } } }, "world" = [["Passes"], ["Passes"]] }
-after = { "state" = { "cooldown" = 15, "count" = 1, "slots" = [{ "phase" = "Flying", "heading" = "Right", "consumed" = "Available", "position" = [7278592, 13238272], "speed" = [1040, 0], "radius" = [3, 2], "damage" = 12, "trail" = 3, "clip" = "Power", "remaining" = 2, "next" = 1, "picture" = "Spark", "appearance" = "Dots" }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "events" = [{ "kind" = "FireSound", "slot" = 0 }, { "kind" = "Protection", "updates" = 10 }], "contacts" = [{ "slot" = 0, "heading" = "Right", "axis" = "Horizontal", "centre" = [107, 202], "radius" = [3, 2], "leading" = 109, "start" = 200, "count" = 1, "visited" = [0] }, { "slot" = 0, "heading" = "Right", "axis" = "Horizontal", "centre" = [111, 202], "radius" = [3, 2], "leading" = 113, "start" = 200, "count" = 1, "visited" = [0] }] }
+before = { "state" = { "cooldown" = 0, "count" = 0, "slots" = [{ "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "input" = { "mode" = "CannonAndShots", "clock" = "Running", "shoot" = "Held", "new_press" = "New", "aim" = { Aimed = "Right" }, "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "camera" = [0, 0], "room_screens" = [4, 4] }, "content" = { "damage" = 12, "clips" = [{ id = { PowerBeam = { Flight = "Right" } }, "frames" = [{ "hold" = 2, "picture" = 1, "radius" = [3, 2], "appearance" = { PowerBeam = 0 } }, { "hold" = 5, "picture" = 2, "radius" = [4, 1], "appearance" = { PowerBeam = 1 } }], "ending" = { RepeatFrom = 0 } }, { id = { PowerBeam = "Impact" }, "frames" = [{ "hold" = 3, "picture" = 3, "radius" = [5, 5] }], "ending" = "Remove" }] }, "world" = [["Passes"], ["Passes"]] }
+after = { "state" = { "cooldown" = 15, "count" = 1, "slots" = [{ "phase" = "Flying", "heading" = "Right", "consumed" = "Available", "position" = [7278592, 13238272], "speed" = [1040, 0], "radius" = [3, 2], "damage" = 12, "trail" = 3, "clip" = { PowerBeam = { Flight = "Right" } }, "remaining" = 2, "next" = 1, "picture" = 1, "appearance" = { PowerBeam = 0 } }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "events" = [{ "kind" = "FireSound", "slot" = 0 }, { "kind" = "Protection", "updates" = 10 }], "contacts" = [{ "slot" = 0, "heading" = "Right", "axis" = "Horizontal", "centre" = [107, 202], "radius" = [3, 2], "leading" = 109, "start" = 200, "count" = 1, "visited" = [0] }, { "slot" = 0, "heading" = "Right", "axis" = "Horizontal", "centre" = [111, 202], "radius" = [3, 2], "leading" = 113, "start" = 200, "count" = 1, "visited" = [0] }] }
 scenario = "W-shot-sequence"
 step = 1
 
@@ -510,8 +510,8 @@ id = "W-whole-flight-2"
 source = "constructed"
 entries = ["ShotSpacing", "HoldingShoot", "CannonOrigin", "InheritedMotion", "MuzzleContact", "FlyingBeam", "ShotContact", "BeamTrail", "LeavingView", "BeamPictures", "EndingShot"]
 operation = "update"
-before = { "state" = { "cooldown" = 15, "count" = 1, "slots" = [{ "phase" = "Flying", "heading" = "Right", "consumed" = "Available", "position" = [7278592, 13238272], "speed" = [1040, 0], "radius" = [3, 2], "damage" = 12, "trail" = 3, "clip" = "Power", "remaining" = 2, "next" = 1, "picture" = "Spark", "appearance" = "Dots" }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "input" = { "mode" = "CannonAndShots", "clock" = "Running", "shoot" = "Up", "new_press" = "None", "aim" = "Right", "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "camera" = [0, 0], "room_screens" = [4, 4] }, "content" = { "damage" = 12, "clips" = { "Power" = { "frames" = [{ "hold" = 2, "picture" = "Spark", "radius" = [3, 2], "appearance" = "Dots" }, { "hold" = 5, "picture" = "Cloud", "radius" = [4, 1], "appearance" = "Mist" }], "ending" = "RepeatFrom", "repeat" = 0 }, "Impact" = { "frames" = [{ "hold" = 3, "picture" = "Burst", "radius" = [5, 5], "appearance" = "Inactive" }], "ending" = "Remove" } } }, "world" = [["Passes"]] }
-after = { "state" = { "cooldown" = 14, "count" = 1, "slots" = [{ "phase" = "Flying", "heading" = "Right", "consumed" = "Available", "position" = [7548928, 13238272], "speed" = [1056, 0], "radius" = [3, 2], "damage" = 12, "trail" = 2, "clip" = "Power", "remaining" = 1, "next" = 1, "picture" = "Spark", "appearance" = "Dots" }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "events" = [], "contacts" = [{ "slot" = 0, "heading" = "Right", "axis" = "Horizontal", "centre" = [115, 202], "radius" = [3, 2], "leading" = 117, "start" = 200, "count" = 1, "visited" = [0] }] }
+before = { "state" = { "cooldown" = 15, "count" = 1, "slots" = [{ "phase" = "Flying", "heading" = "Right", "consumed" = "Available", "position" = [7278592, 13238272], "speed" = [1040, 0], "radius" = [3, 2], "damage" = 12, "trail" = 3, "clip" = { PowerBeam = { Flight = "Right" } }, "remaining" = 2, "next" = 1, "picture" = 1, "appearance" = { PowerBeam = 0 } }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "input" = { "mode" = "CannonAndShots", "clock" = "Running", "shoot" = "Up", "new_press" = "None", "aim" = { Aimed = "Right" }, "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "camera" = [0, 0], "room_screens" = [4, 4] }, "content" = { "damage" = 12, "clips" = [{ id = { PowerBeam = { Flight = "Right" } }, "frames" = [{ "hold" = 2, "picture" = 1, "radius" = [3, 2], "appearance" = { PowerBeam = 0 } }, { "hold" = 5, "picture" = 2, "radius" = [4, 1], "appearance" = { PowerBeam = 1 } }], "ending" = { RepeatFrom = 0 } }, { id = { PowerBeam = "Impact" }, "frames" = [{ "hold" = 3, "picture" = 3, "radius" = [5, 5] }], "ending" = "Remove" }] }, "world" = [["Passes"]] }
+after = { "state" = { "cooldown" = 14, "count" = 1, "slots" = [{ "phase" = "Flying", "heading" = "Right", "consumed" = "Available", "position" = [7548928, 13238272], "speed" = [1056, 0], "radius" = [3, 2], "damage" = 12, "trail" = 2, "clip" = { PowerBeam = { Flight = "Right" } }, "remaining" = 1, "next" = 1, "picture" = 1, "appearance" = { PowerBeam = 0 } }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "events" = [], "contacts" = [{ "slot" = 0, "heading" = "Right", "axis" = "Horizontal", "centre" = [115, 202], "radius" = [3, 2], "leading" = 117, "start" = 200, "count" = 1, "visited" = [0] }] }
 scenario = "W-shot-sequence"
 step = 2
 
@@ -520,8 +520,8 @@ id = "W-whole-flight-3"
 source = "constructed"
 entries = ["ShotSpacing", "HoldingShoot", "CannonOrigin", "InheritedMotion", "MuzzleContact", "FlyingBeam", "ShotContact", "BeamTrail", "LeavingView", "BeamPictures", "EndingShot"]
 operation = "update"
-before = { "state" = { "cooldown" = 14, "count" = 1, "slots" = [{ "phase" = "Flying", "heading" = "Right", "consumed" = "Available", "position" = [7548928, 13238272], "speed" = [1056, 0], "radius" = [3, 2], "damage" = 12, "trail" = 2, "clip" = "Power", "remaining" = 1, "next" = 1, "picture" = "Spark", "appearance" = "Dots" }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "input" = { "mode" = "CannonAndShots", "clock" = "Running", "shoot" = "Up", "new_press" = "None", "aim" = "Right", "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "camera" = [0, 0], "room_screens" = [4, 4] }, "content" = { "damage" = 12, "clips" = { "Power" = { "frames" = [{ "hold" = 2, "picture" = "Spark", "radius" = [3, 2], "appearance" = "Dots" }, { "hold" = 5, "picture" = "Cloud", "radius" = [4, 1], "appearance" = "Mist" }], "ending" = "RepeatFrom", "repeat" = 0 }, "Impact" = { "frames" = [{ "hold" = 3, "picture" = "Burst", "radius" = [5, 5], "appearance" = "Inactive" }], "ending" = "Remove" } } }, "world" = [["Passes"]] }
-after = { "state" = { "cooldown" = 13, "count" = 1, "slots" = [{ "phase" = "Flying", "heading" = "Right", "consumed" = "Available", "position" = [7823360, 13238272], "speed" = [1072, 0], "radius" = [4, 1], "damage" = 12, "trail" = 1, "clip" = "Power", "remaining" = 5, "next" = 2, "picture" = "Cloud", "appearance" = "Mist" }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "events" = [], "contacts" = [{ "slot" = 0, "heading" = "Right", "axis" = "Horizontal", "centre" = [119, 202], "radius" = [3, 2], "leading" = 121, "start" = 200, "count" = 1, "visited" = [0] }] }
+before = { "state" = { "cooldown" = 14, "count" = 1, "slots" = [{ "phase" = "Flying", "heading" = "Right", "consumed" = "Available", "position" = [7548928, 13238272], "speed" = [1056, 0], "radius" = [3, 2], "damage" = 12, "trail" = 2, "clip" = { PowerBeam = { Flight = "Right" } }, "remaining" = 1, "next" = 1, "picture" = 1, "appearance" = { PowerBeam = 0 } }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "input" = { "mode" = "CannonAndShots", "clock" = "Running", "shoot" = "Up", "new_press" = "None", "aim" = { Aimed = "Right" }, "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "camera" = [0, 0], "room_screens" = [4, 4] }, "content" = { "damage" = 12, "clips" = [{ id = { PowerBeam = { Flight = "Right" } }, "frames" = [{ "hold" = 2, "picture" = 1, "radius" = [3, 2], "appearance" = { PowerBeam = 0 } }, { "hold" = 5, "picture" = 2, "radius" = [4, 1], "appearance" = { PowerBeam = 1 } }], "ending" = { RepeatFrom = 0 } }, { id = { PowerBeam = "Impact" }, "frames" = [{ "hold" = 3, "picture" = 3, "radius" = [5, 5] }], "ending" = "Remove" }] }, "world" = [["Passes"]] }
+after = { "state" = { "cooldown" = 13, "count" = 1, "slots" = [{ "phase" = "Flying", "heading" = "Right", "consumed" = "Available", "position" = [7823360, 13238272], "speed" = [1072, 0], "radius" = [4, 1], "damage" = 12, "trail" = 1, "clip" = { PowerBeam = { Flight = "Right" } }, "remaining" = 5, "next" = 2, "picture" = 2, "appearance" = { PowerBeam = 1 } }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "events" = [], "contacts" = [{ "slot" = 0, "heading" = "Right", "axis" = "Horizontal", "centre" = [119, 202], "radius" = [3, 2], "leading" = 121, "start" = 200, "count" = 1, "visited" = [0] }] }
 scenario = "W-shot-sequence"
 step = 3
 
@@ -530,8 +530,8 @@ id = "W-whole-trail-and-consume"
 source = "constructed"
 entries = ["ShotSpacing", "HoldingShoot", "CannonOrigin", "InheritedMotion", "MuzzleContact", "FlyingBeam", "ShotContact", "BeamTrail", "LeavingView", "BeamPictures", "EndingShot"]
 operation = "update"
-before = { "state" = { "cooldown" = 13, "count" = 1, "slots" = [{ "phase" = "Flying", "heading" = "Right", "consumed" = "Available", "position" = [7823360, 13238272], "speed" = [1072, 0], "radius" = [4, 1], "damage" = 12, "trail" = 1, "clip" = "Power", "remaining" = 5, "next" = 2, "picture" = "Cloud", "appearance" = "Mist" }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "input" = { "mode" = "CannonAndShots", "clock" = "Running", "shoot" = "Up", "new_press" = "None", "aim" = "Right", "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "camera" = [0, 0], "room_screens" = [4, 4], "consumed_slots" = [0] }, "content" = { "damage" = 12, "clips" = { "Power" = { "frames" = [{ "hold" = 2, "picture" = "Spark", "radius" = [3, 2], "appearance" = "Dots" }, { "hold" = 5, "picture" = "Cloud", "radius" = [4, 1], "appearance" = "Mist" }], "ending" = "RepeatFrom", "repeat" = 0 }, "Impact" = { "frames" = [{ "hold" = 3, "picture" = "Burst", "radius" = [5, 5], "appearance" = "Inactive" }], "ending" = "Remove" } } }, "world" = [["Passes"]] }
-after = { "state" = { "cooldown" = 12, "count" = 1, "slots" = [{ "phase" = "Flying", "heading" = "Right", "consumed" = "Consumed", "position" = [8101888, 13238272], "speed" = [1088, 0], "radius" = [4, 1], "damage" = 12, "trail" = 4, "clip" = "Power", "remaining" = 4, "next" = 2, "picture" = "Cloud", "appearance" = "Mist" }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "events" = [{ "kind" = "Trail", "slot" = 0, "position" = [7823360, 13238272], "picture" = "Cloud", "appearance" = "Mist" }], "contacts" = [{ "slot" = 0, "heading" = "Right", "axis" = "Horizontal", "centre" = [123, 202], "radius" = [4, 1], "leading" = 126, "start" = 201, "count" = 1, "visited" = [0] }] }
+before = { "state" = { "cooldown" = 13, "count" = 1, "slots" = [{ "phase" = "Flying", "heading" = "Right", "consumed" = "Available", "position" = [7823360, 13238272], "speed" = [1072, 0], "radius" = [4, 1], "damage" = 12, "trail" = 1, "clip" = { PowerBeam = { Flight = "Right" } }, "remaining" = 5, "next" = 2, "picture" = 2, "appearance" = { PowerBeam = 1 } }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "input" = { "mode" = "CannonAndShots", "clock" = "Running", "shoot" = "Up", "new_press" = "None", "aim" = { Aimed = "Right" }, "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "camera" = [0, 0], "room_screens" = [4, 4], "consumed_slots" = [0] }, "content" = { "damage" = 12, "clips" = [{ id = { PowerBeam = { Flight = "Right" } }, "frames" = [{ "hold" = 2, "picture" = 1, "radius" = [3, 2], "appearance" = { PowerBeam = 0 } }, { "hold" = 5, "picture" = 2, "radius" = [4, 1], "appearance" = { PowerBeam = 1 } }], "ending" = { RepeatFrom = 0 } }, { id = { PowerBeam = "Impact" }, "frames" = [{ "hold" = 3, "picture" = 3, "radius" = [5, 5] }], "ending" = "Remove" }] }, "world" = [["Passes"]] }
+after = { "state" = { "cooldown" = 12, "count" = 1, "slots" = [{ "phase" = "Flying", "heading" = "Right", "consumed" = "Consumed", "position" = [8101888, 13238272], "speed" = [1088, 0], "radius" = [4, 1], "damage" = 12, "trail" = 4, "clip" = { PowerBeam = { Flight = "Right" } }, "remaining" = 4, "next" = 2, "picture" = 2, "appearance" = { PowerBeam = 1 } }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "events" = [{ "kind" = "Trail", "slot" = 0, "position" = [7823360, 13238272], "picture" = 2, "appearance" = { PowerBeam = 1 } }], "contacts" = [{ "slot" = 0, "heading" = "Right", "axis" = "Horizontal", "centre" = [123, 202], "radius" = [4, 1], "leading" = 126, "start" = 201, "count" = 1, "visited" = [0] }] }
 scenario = "W-shot-sequence"
 step = 4
 
@@ -540,7 +540,7 @@ id = "W-whole-consumed-removal"
 source = "constructed"
 entries = ["ShotSpacing", "HoldingShoot", "CannonOrigin", "InheritedMotion", "MuzzleContact", "FlyingBeam", "ShotContact", "BeamTrail", "LeavingView", "BeamPictures", "EndingShot"]
 operation = "update"
-before = { "state" = { "cooldown" = 12, "count" = 1, "slots" = [{ "phase" = "Flying", "heading" = "Right", "consumed" = "Consumed", "position" = [8101888, 13238272], "speed" = [1088, 0], "radius" = [4, 1], "damage" = 12, "trail" = 4, "clip" = "Power", "remaining" = 4, "next" = 2, "picture" = "Cloud", "appearance" = "Mist" }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "input" = { "mode" = "CannonAndShots", "clock" = "Running", "shoot" = "Up", "new_press" = "None", "aim" = "Right", "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "camera" = [0, 0], "room_screens" = [4, 4] }, "content" = { "damage" = 12, "clips" = { "Power" = { "frames" = [{ "hold" = 2, "picture" = "Spark", "radius" = [3, 2], "appearance" = "Dots" }, { "hold" = 5, "picture" = "Cloud", "radius" = [4, 1], "appearance" = "Mist" }], "ending" = "RepeatFrom", "repeat" = 0 }, "Impact" = { "frames" = [{ "hold" = 3, "picture" = "Burst", "radius" = [5, 5], "appearance" = "Inactive" }], "ending" = "Remove" } } }, "world" = [] }
+before = { "state" = { "cooldown" = 12, "count" = 1, "slots" = [{ "phase" = "Flying", "heading" = "Right", "consumed" = "Consumed", "position" = [8101888, 13238272], "speed" = [1088, 0], "radius" = [4, 1], "damage" = 12, "trail" = 4, "clip" = { PowerBeam = { Flight = "Right" } }, "remaining" = 4, "next" = 2, "picture" = 2, "appearance" = { PowerBeam = 1 } }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "input" = { "mode" = "CannonAndShots", "clock" = "Running", "shoot" = "Up", "new_press" = "None", "aim" = { Aimed = "Right" }, "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "camera" = [0, 0], "room_screens" = [4, 4] }, "content" = { "damage" = 12, "clips" = [{ id = { PowerBeam = { Flight = "Right" } }, "frames" = [{ "hold" = 2, "picture" = 1, "radius" = [3, 2], "appearance" = { PowerBeam = 0 } }, { "hold" = 5, "picture" = 2, "radius" = [4, 1], "appearance" = { PowerBeam = 1 } }], "ending" = { RepeatFrom = 0 } }, { id = { PowerBeam = "Impact" }, "frames" = [{ "hold" = 3, "picture" = 3, "radius" = [5, 5] }], "ending" = "Remove" }] }, "world" = [] }
 after = { "state" = { "cooldown" = 11, "count" = 0, "slots" = [{ "phase" = "Free", "trail" = 4, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "events" = [], "contacts" = [] }
 scenario = "W-shot-sequence"
 step = 5
@@ -550,79 +550,79 @@ id = "W-whole-frozen-shots-only"
 source = "constructed"
 entries = ["ShotSpacing", "HoldingShoot", "CannonOrigin", "InheritedMotion", "MuzzleContact", "FlyingBeam", "ShotContact", "BeamTrail", "LeavingView", "BeamPictures", "EndingShot"]
 operation = "update"
-before = { "state" = { "cooldown" = 15, "count" = 1, "slots" = [{ "phase" = "Flying", "heading" = "Right", "consumed" = "Available", "position" = [7278592, 13238272], "speed" = [1040, 0], "radius" = [3, 2], "damage" = 12, "trail" = 3, "clip" = "Power", "remaining" = 2, "next" = 1, "picture" = "Spark", "appearance" = "Dots" }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "input" = { "mode" = "ShotsOnly", "clock" = "Stopped", "shoot" = "Held", "new_press" = "New", "aim" = "Right", "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "camera" = [0, 0], "room_screens" = [4, 4] }, "content" = { "damage" = 12, "clips" = { "Power" = { "frames" = [{ "hold" = 2, "picture" = "Spark", "radius" = [3, 2], "appearance" = "Dots" }, { "hold" = 5, "picture" = "Cloud", "radius" = [4, 1], "appearance" = "Mist" }], "ending" = "RepeatFrom", "repeat" = 0 }, "Impact" = { "frames" = [{ "hold" = 3, "picture" = "Burst", "radius" = [5, 5], "appearance" = "Inactive" }], "ending" = "Remove" } } }, "world" = [["Passes"]] }
-after = { "state" = { "cooldown" = 15, "count" = 1, "slots" = [{ "phase" = "Flying", "heading" = "Right", "consumed" = "Available", "position" = [7548928, 13238272], "speed" = [1056, 0], "radius" = [3, 2], "damage" = 12, "trail" = 2, "clip" = "Power", "remaining" = 1, "next" = 1, "picture" = "Spark", "appearance" = "Dots" }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "events" = [], "contacts" = [{ "slot" = 0, "heading" = "Right", "axis" = "Horizontal", "centre" = [115, 202], "radius" = [3, 2], "leading" = 117, "start" = 200, "count" = 1, "visited" = [0] }] }
+before = { "state" = { "cooldown" = 15, "count" = 1, "slots" = [{ "phase" = "Flying", "heading" = "Right", "consumed" = "Available", "position" = [7278592, 13238272], "speed" = [1040, 0], "radius" = [3, 2], "damage" = 12, "trail" = 3, "clip" = { PowerBeam = { Flight = "Right" } }, "remaining" = 2, "next" = 1, "picture" = 1, "appearance" = { PowerBeam = 0 } }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "input" = { "mode" = "ShotsOnly", "clock" = "Stopped", "shoot" = "Held", "new_press" = "New", "aim" = { Aimed = "Right" }, "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "camera" = [0, 0], "room_screens" = [4, 4] }, "content" = { "damage" = 12, "clips" = [{ id = { PowerBeam = { Flight = "Right" } }, "frames" = [{ "hold" = 2, "picture" = 1, "radius" = [3, 2], "appearance" = { PowerBeam = 0 } }, { "hold" = 5, "picture" = 2, "radius" = [4, 1], "appearance" = { PowerBeam = 1 } }], "ending" = { RepeatFrom = 0 } }, { id = { PowerBeam = "Impact" }, "frames" = [{ "hold" = 3, "picture" = 3, "radius" = [5, 5] }], "ending" = "Remove" }] }, "world" = [["Passes"]] }
+after = { "state" = { "cooldown" = 15, "count" = 1, "slots" = [{ "phase" = "Flying", "heading" = "Right", "consumed" = "Available", "position" = [7548928, 13238272], "speed" = [1056, 0], "radius" = [3, 2], "damage" = 12, "trail" = 2, "clip" = { PowerBeam = { Flight = "Right" } }, "remaining" = 1, "next" = 1, "picture" = 1, "appearance" = { PowerBeam = 0 } }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "events" = [], "contacts" = [{ "slot" = 0, "heading" = "Right", "axis" = "Horizontal", "centre" = [115, 202], "radius" = [3, 2], "leading" = 117, "start" = 200, "count" = 1, "visited" = [0] }] }
 
 [[vector]]
 id = "W-whole-contact-burst"
 source = "constructed"
 entries = ["ShotSpacing", "HoldingShoot", "CannonOrigin", "InheritedMotion", "MuzzleContact", "FlyingBeam", "ShotContact", "BeamTrail", "LeavingView", "BeamPictures", "EndingShot"]
 operation = "update"
-before = { "state" = { "cooldown" = 0, "count" = 0, "slots" = [{ "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "input" = { "mode" = "CannonAndShots", "clock" = "Running", "shoot" = "Held", "new_press" = "New", "aim" = "Right", "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "camera" = [0, 0], "room_screens" = [4, 4] }, "content" = { "damage" = 12, "clips" = { "Power" = { "frames" = [{ "hold" = 2, "picture" = "Spark", "radius" = [3, 9], "appearance" = "Dots" }, { "hold" = 5, "picture" = "Cloud", "radius" = [4, 1], "appearance" = "Mist" }], "ending" = "RepeatFrom", "repeat" = 0 }, "Impact" = { "frames" = [{ "hold" = 3, "picture" = "Burst", "radius" = [5, 5], "appearance" = "Inactive" }], "ending" = "Remove" } } }, "world" = [["Passes", "Blocks"], ["Blocks", "Blocks"]] }
-after = { "state" = { "cooldown" = 15, "count" = 1, "slots" = [{ "phase" = "Impact", "heading" = "Right", "position" = [7475200, 13238272], "speed" = [1040, 0], "radius" = [5, 5], "damage" = 8, "trail" = 3, "clip" = "Impact", "remaining" = 3, "next" = 1, "picture" = "Burst", "appearance" = "None" }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "events" = [{ "kind" = "FireSound", "slot" = 0 }, { "kind" = "Protection", "updates" = 10 }, { "kind" = "ImpactSound", "slot" = 0 }], "contacts" = [{ "slot" = 0, "heading" = "Right", "axis" = "Horizontal", "centre" = [107, 202], "radius" = [3, 9], "leading" = 109, "start" = 193, "count" = 2, "visited" = [0, 1] }, { "slot" = 0, "heading" = "Right", "axis" = "Horizontal", "centre" = [111, 202], "radius" = [3, 9], "leading" = 113, "start" = 193, "count" = 2, "visited" = [0, 1] }] }
+before = { "state" = { "cooldown" = 0, "count" = 0, "slots" = [{ "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "input" = { "mode" = "CannonAndShots", "clock" = "Running", "shoot" = "Held", "new_press" = "New", "aim" = { Aimed = "Right" }, "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "camera" = [0, 0], "room_screens" = [4, 4] }, "content" = { "damage" = 12, "clips" = [{ id = { PowerBeam = { Flight = "Right" } }, "frames" = [{ "hold" = 2, "picture" = 1, "radius" = [3, 9], "appearance" = { PowerBeam = 0 } }, { "hold" = 5, "picture" = 2, "radius" = [4, 1], "appearance" = { PowerBeam = 1 } }], "ending" = { RepeatFrom = 0 } }, { id = { PowerBeam = "Impact" }, "frames" = [{ "hold" = 3, "picture" = 3, "radius" = [5, 5] }], "ending" = "Remove" }] }, "world" = [["Passes", "Blocks"], ["Blocks", "Blocks"]] }
+after = { "state" = { "cooldown" = 15, "count" = 1, "slots" = [{ "phase" = "Impact", "heading" = "Right", "position" = [7475200, 13238272], "speed" = [1040, 0], "radius" = [5, 5], "damage" = 8, "trail" = 3, "clip" = { PowerBeam = "Impact" }, "remaining" = 3, "next" = 1, "picture" = 3 }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "events" = [{ "kind" = "FireSound", "slot" = 0 }, { "kind" = "Protection", "updates" = 10 }, { "kind" = "ImpactSound", "slot" = 0 }], "contacts" = [{ "slot" = 0, "heading" = "Right", "axis" = "Horizontal", "centre" = [107, 202], "radius" = [3, 9], "leading" = 109, "start" = 193, "count" = 2, "visited" = [0, 1] }, { "slot" = 0, "heading" = "Right", "axis" = "Horizontal", "centre" = [111, 202], "radius" = [3, 9], "leading" = 113, "start" = 193, "count" = 2, "visited" = [0, 1] }] }
 
 [[vector]]
 id = "W-whole-heading-right"
 source = "constructed"
 entries = ["ShotSpacing", "HoldingShoot", "CannonOrigin", "InheritedMotion", "MuzzleContact", "FlyingBeam", "ShotContact", "BeamTrail", "LeavingView", "BeamPictures", "EndingShot"]
 operation = "update"
-before = { "state" = { "cooldown" = 0, "count" = 0, "slots" = [{ "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "input" = { "mode" = "CannonAndShots", "clock" = "Running", "shoot" = "Held", "new_press" = "New", "aim" = "Right", "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "camera" = [0, 0], "room_screens" = [4, 4], "offsets" = { "DownLeft" = [5, 3], "DownRight" = [5, 3], "DownFacingLeft" = [5, 3], "DownFacingRight" = [5, 3], "Left" = [-9, 7], "Right" = [5, 3], "UpLeft" = [5, 3], "UpRight" = [5, 3], "UpFacingLeft" = [5, 3], "UpFacingRight" = [5, 3] }, "moving_offsets" = { "DownLeft" = [5, 3], "DownRight" = [5, 3], "DownFacingLeft" = [5, 3], "DownFacingRight" = [5, 3], "Left" = [-9, 7], "Right" = [5, 3], "UpLeft" = [5, 3], "UpRight" = [5, 3], "UpFacingLeft" = [5, 3], "UpFacingRight" = [5, 3] } }, "content" = { "damage" = 12, "heading_clips" = { "DownLeft" = "East", "DownRight" = "East", "DownFacingLeft" = "East", "DownFacingRight" = "East", "Left" = "West", "Right" = "East", "UpLeft" = "East", "UpRight" = "East", "UpFacingLeft" = "East", "UpFacingRight" = "East" }, "clips" = { "East" = { "frames" = [{ "hold" = 2, "picture" = "EastSpark", "radius" = [3, 2], "appearance" = "EastDots" }], "ending" = "RepeatFrom", "repeat" = 0 }, "West" = { "frames" = [{ "hold" = 7, "picture" = "WestNeedle", "radius" = [2, 5], "appearance" = "WestDots" }], "ending" = "RepeatFrom", "repeat" = 0 }, "Impact" = { "frames" = [{ "hold" = 3, "picture" = "Burst", "radius" = [5, 5], "appearance" = "Inactive" }], "ending" = "Remove" } } }, "world" = [["Passes"], ["Passes"]] }
-after = { "state" = { "cooldown" = 15, "count" = 1, "slots" = [{ "phase" = "Flying", "heading" = "Right", "consumed" = "Available", "position" = [7147520, 13107200], "speed" = [1040, 0], "radius" = [3, 2], "damage" = 12, "trail" = 3, "clip" = "East", "remaining" = 2, "next" = 1, "picture" = "EastSpark", "appearance" = "EastDots" }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "events" = [{ "kind" = "FireSound", "slot" = 0 }, { "kind" = "Protection", "updates" = 10 }], "contacts" = [{ "slot" = 0, "heading" = "Right", "axis" = "Horizontal", "centre" = [105, 200], "radius" = [3, 2], "leading" = 107, "start" = 198, "count" = 1, "visited" = [0] }, { "slot" = 0, "heading" = "Right", "axis" = "Horizontal", "centre" = [109, 200], "radius" = [3, 2], "leading" = 111, "start" = 198, "count" = 1, "visited" = [0] }] }
+before = { "state" = { "cooldown" = 0, "count" = 0, "slots" = [{ "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "input" = { "mode" = "CannonAndShots", "clock" = "Running", "shoot" = "Held", "new_press" = "New", "aim" = { Aimed = "Right" }, "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "camera" = [0, 0], "room_screens" = [4, 4], "offsets" = { "DownLeft" = [5, 3], "DownRight" = [5, 3], "DownFacingLeft" = [5, 3], "DownFacingRight" = [5, 3], "Left" = [-9, 7], "Right" = [5, 3], "UpLeft" = [5, 3], "UpRight" = [5, 3], "UpFacingLeft" = [5, 3], "UpFacingRight" = [5, 3] }, "moving_offsets" = { "DownLeft" = [5, 3], "DownRight" = [5, 3], "DownFacingLeft" = [5, 3], "DownFacingRight" = [5, 3], "Left" = [-9, 7], "Right" = [5, 3], "UpLeft" = [5, 3], "UpRight" = [5, 3], "UpFacingLeft" = [5, 3], "UpFacingRight" = [5, 3] } }, "content" = { "damage" = 12, "heading_clips" = { "DownLeft" = { PowerBeam = { Flight = "Right" } }, "DownRight" = { PowerBeam = { Flight = "Right" } }, "DownFacingLeft" = { PowerBeam = { Flight = "Right" } }, "DownFacingRight" = { PowerBeam = { Flight = "Right" } }, "Left" = { PowerBeam = { Flight = "Left" } }, "Right" = { PowerBeam = { Flight = "Right" } }, "UpLeft" = { PowerBeam = { Flight = "Right" } }, "UpRight" = { PowerBeam = { Flight = "Right" } }, "UpFacingLeft" = { PowerBeam = { Flight = "Right" } }, "UpFacingRight" = { PowerBeam = { Flight = "Right" } } }, "clips" = [{ id = { PowerBeam = { Flight = "Right" } }, "frames" = [{ "hold" = 2, "picture" = 5, "radius" = [3, 2], "appearance" = { PowerBeam = 2 } }], "ending" = { RepeatFrom = 0 } }, { id = { PowerBeam = { Flight = "Left" } }, "frames" = [{ "hold" = 7, "picture" = 6, "radius" = [2, 5], "appearance" = { PowerBeam = 3 } }], "ending" = { RepeatFrom = 0 } }, { id = { PowerBeam = "Impact" }, "frames" = [{ "hold" = 3, "picture" = 3, "radius" = [5, 5] }], "ending" = "Remove" }] }, "world" = [["Passes"], ["Passes"]] }
+after = { "state" = { "cooldown" = 15, "count" = 1, "slots" = [{ "phase" = "Flying", "heading" = "Right", "consumed" = "Available", "position" = [7147520, 13107200], "speed" = [1040, 0], "radius" = [3, 2], "damage" = 12, "trail" = 3, "clip" = { PowerBeam = { Flight = "Right" } }, "remaining" = 2, "next" = 1, "picture" = 5, "appearance" = { PowerBeam = 2 } }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "events" = [{ "kind" = "FireSound", "slot" = 0 }, { "kind" = "Protection", "updates" = 10 }], "contacts" = [{ "slot" = 0, "heading" = "Right", "axis" = "Horizontal", "centre" = [105, 200], "radius" = [3, 2], "leading" = 107, "start" = 198, "count" = 1, "visited" = [0] }, { "slot" = 0, "heading" = "Right", "axis" = "Horizontal", "centre" = [109, 200], "radius" = [3, 2], "leading" = 111, "start" = 198, "count" = 1, "visited" = [0] }] }
 
 [[vector]]
 id = "W-whole-heading-left"
 source = "constructed"
 entries = ["ShotSpacing", "HoldingShoot", "CannonOrigin", "InheritedMotion", "MuzzleContact", "FlyingBeam", "ShotContact", "BeamTrail", "LeavingView", "BeamPictures", "EndingShot"]
 operation = "update"
-before = { "state" = { "cooldown" = 0, "count" = 0, "slots" = [{ "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "input" = { "mode" = "CannonAndShots", "clock" = "Running", "shoot" = "Held", "new_press" = "New", "aim" = "Right", "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "camera" = [0, 0], "room_screens" = [4, 4], "offsets" = { "DownLeft" = [5, 3], "DownRight" = [5, 3], "DownFacingLeft" = [5, 3], "DownFacingRight" = [5, 3], "Left" = [-9, 7], "Right" = [5, 3], "UpLeft" = [5, 3], "UpRight" = [5, 3], "UpFacingLeft" = [5, 3], "UpFacingRight" = [5, 3] }, "moving_offsets" = { "DownLeft" = [5, 3], "DownRight" = [5, 3], "DownFacingLeft" = [5, 3], "DownFacingRight" = [5, 3], "Left" = [-9, 7], "Right" = [5, 3], "UpLeft" = [5, 3], "UpRight" = [5, 3], "UpFacingLeft" = [5, 3], "UpFacingRight" = [5, 3] }, "pending" = "Left" }, "content" = { "damage" = 12, "heading_clips" = { "DownLeft" = "East", "DownRight" = "East", "DownFacingLeft" = "East", "DownFacingRight" = "East", "Left" = "West", "Right" = "East", "UpLeft" = "East", "UpRight" = "East", "UpFacingLeft" = "East", "UpFacingRight" = "East" }, "clips" = { "East" = { "frames" = [{ "hold" = 2, "picture" = "EastSpark", "radius" = [3, 2], "appearance" = "EastDots" }], "ending" = "RepeatFrom", "repeat" = 0 }, "West" = { "frames" = [{ "hold" = 7, "picture" = "WestNeedle", "radius" = [2, 5], "appearance" = "WestDots" }], "ending" = "RepeatFrom", "repeat" = 0 }, "Impact" = { "frames" = [{ "hold" = 3, "picture" = "Burst", "radius" = [5, 5], "appearance" = "Inactive" }], "ending" = "Remove" } } }, "world" = [["Passes", "Passes"], ["Passes", "Passes"]] }
-after = { "state" = { "cooldown" = 15, "count" = 1, "slots" = [{ "phase" = "Flying", "heading" = "Left", "consumed" = "Available", "position" = [5632000, 13369344], "speed" = [64496, 0], "radius" = [2, 5], "damage" = 12, "trail" = 3, "clip" = "West", "remaining" = 7, "next" = 1, "picture" = "WestNeedle", "appearance" = "WestDots" }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "events" = [{ "kind" = "FireSound", "slot" = 0 }, { "kind" = "Protection", "updates" = 10 }, { "kind" = "PendingAimConsumed" }], "contacts" = [{ "slot" = 0, "heading" = "Left", "axis" = "Horizontal", "centre" = [90, 204], "radius" = [2, 5], "leading" = 88, "start" = 199, "count" = 2, "visited" = [0, 1] }, { "slot" = 0, "heading" = "Left", "axis" = "Horizontal", "centre" = [85, 204], "radius" = [2, 5], "leading" = 83, "start" = 199, "count" = 2, "visited" = [0, 1] }] }
+before = { "state" = { "cooldown" = 0, "count" = 0, "slots" = [{ "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "input" = { "mode" = "CannonAndShots", "clock" = "Running", "shoot" = "Held", "new_press" = "New", "aim" = { Aimed = "Right" }, "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "camera" = [0, 0], "room_screens" = [4, 4], "offsets" = { "DownLeft" = [5, 3], "DownRight" = [5, 3], "DownFacingLeft" = [5, 3], "DownFacingRight" = [5, 3], "Left" = [-9, 7], "Right" = [5, 3], "UpLeft" = [5, 3], "UpRight" = [5, 3], "UpFacingLeft" = [5, 3], "UpFacingRight" = [5, 3] }, "moving_offsets" = { "DownLeft" = [5, 3], "DownRight" = [5, 3], "DownFacingLeft" = [5, 3], "DownFacingRight" = [5, 3], "Left" = [-9, 7], "Right" = [5, 3], "UpLeft" = [5, 3], "UpRight" = [5, 3], "UpFacingLeft" = [5, 3], "UpFacingRight" = [5, 3] }, "pending" = "Left" }, "content" = { "damage" = 12, "heading_clips" = { "DownLeft" = { PowerBeam = { Flight = "Right" } }, "DownRight" = { PowerBeam = { Flight = "Right" } }, "DownFacingLeft" = { PowerBeam = { Flight = "Right" } }, "DownFacingRight" = { PowerBeam = { Flight = "Right" } }, "Left" = { PowerBeam = { Flight = "Left" } }, "Right" = { PowerBeam = { Flight = "Right" } }, "UpLeft" = { PowerBeam = { Flight = "Right" } }, "UpRight" = { PowerBeam = { Flight = "Right" } }, "UpFacingLeft" = { PowerBeam = { Flight = "Right" } }, "UpFacingRight" = { PowerBeam = { Flight = "Right" } } }, "clips" = [{ id = { PowerBeam = { Flight = "Right" } }, "frames" = [{ "hold" = 2, "picture" = 5, "radius" = [3, 2], "appearance" = { PowerBeam = 2 } }], "ending" = { RepeatFrom = 0 } }, { id = { PowerBeam = { Flight = "Left" } }, "frames" = [{ "hold" = 7, "picture" = 6, "radius" = [2, 5], "appearance" = { PowerBeam = 3 } }], "ending" = { RepeatFrom = 0 } }, { id = { PowerBeam = "Impact" }, "frames" = [{ "hold" = 3, "picture" = 3, "radius" = [5, 5] }], "ending" = "Remove" }] }, "world" = [["Passes", "Passes"], ["Passes", "Passes"]] }
+after = { "state" = { "cooldown" = 15, "count" = 1, "slots" = [{ "phase" = "Flying", "heading" = "Left", "consumed" = "Available", "position" = [5632000, 13369344], "speed" = [64496, 0], "radius" = [2, 5], "damage" = 12, "trail" = 3, "clip" = { PowerBeam = { Flight = "Left" } }, "remaining" = 7, "next" = 1, "picture" = 6, "appearance" = { PowerBeam = 3 } }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "events" = [{ "kind" = "FireSound", "slot" = 0 }, { "kind" = "Protection", "updates" = 10 }, { "kind" = "PendingAimConsumed" }], "contacts" = [{ "slot" = 0, "heading" = "Left", "axis" = "Horizontal", "centre" = [90, 204], "radius" = [2, 5], "leading" = 88, "start" = 199, "count" = 2, "visited" = [0, 1] }, { "slot" = 0, "heading" = "Left", "axis" = "Horizontal", "centre" = [85, 204], "radius" = [2, 5], "leading" = 83, "start" = 199, "count" = 2, "visited" = [0, 1] }] }
 
 [[vector]]
 id = "W-whole-reverse-slots"
 source = "constructed"
 entries = ["ShotSpacing", "HoldingShoot", "CannonOrigin", "InheritedMotion", "MuzzleContact", "FlyingBeam", "ShotContact", "BeamTrail", "LeavingView", "BeamPictures", "EndingShot"]
 operation = "update"
-before = { "state" = { "cooldown" = 1, "count" = 2, "slots" = [{ "phase" = "Flying", "heading" = "Right", "consumed" = "Available", "position" = [6553600, 13238272], "speed" = [1024, 0], "radius" = [3, 2], "damage" = 12, "trail" = 1, "clip" = "Power", "remaining" = 1, "next" = 1, "picture" = "Spark", "appearance" = "Dots" }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Flying", "heading" = "Right", "consumed" = "Available", "position" = [9830400, 13238272], "speed" = [1024, 0], "radius" = [3, 2], "damage" = 12, "trail" = 1, "clip" = "Power", "remaining" = 1, "next" = 1, "picture" = "Spark", "appearance" = "Dots" }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "input" = { "mode" = "CannonAndShots", "clock" = "Running", "shoot" = "Up", "new_press" = "None", "aim" = "Right", "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "camera" = [0, 0], "room_screens" = [4, 4] }, "content" = { "damage" = 12, "clips" = { "Power" = { "frames" = [{ "hold" = 2, "picture" = "Spark", "radius" = [3, 2], "appearance" = "Dots" }, { "hold" = 5, "picture" = "Cloud", "radius" = [4, 1], "appearance" = "Mist" }], "ending" = "RepeatFrom", "repeat" = 0 }, "Impact" = { "frames" = [{ "hold" = 3, "picture" = "Burst", "radius" = [5, 5], "appearance" = "Inactive" }], "ending" = "Remove" } } }, "world" = [["Blocks"], ["Passes"]] }
-after = { "state" = { "cooldown" = 0, "count" = 2, "slots" = [{ "phase" = "Flying", "heading" = "Right", "consumed" = "Available", "position" = [6819840, 13238272], "speed" = [1040, 0], "radius" = [4, 1], "damage" = 12, "trail" = 4, "clip" = "Power", "remaining" = 5, "next" = 2, "picture" = "Cloud", "appearance" = "Mist" }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Impact", "heading" = "Right", "position" = [10293248, 13238272], "speed" = [1040, 0], "radius" = [5, 5], "damage" = 8, "trail" = 4, "clip" = "Impact", "remaining" = 3, "next" = 1, "picture" = "Burst", "appearance" = "Dots" }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "events" = [{ "kind" = "Trail", "slot" = 3, "position" = [9830400, 13238272], "picture" = "Spark", "appearance" = "Dots" }, { "kind" = "ImpactSound", "slot" = 3 }, { "kind" = "Trail", "slot" = 0, "position" = [6553600, 13238272], "picture" = "Spark", "appearance" = "Dots" }], "contacts" = [{ "slot" = 3, "heading" = "Right", "axis" = "Horizontal", "centre" = [154, 202], "radius" = [3, 2], "leading" = 156, "start" = 200, "count" = 1, "visited" = [0] }, { "slot" = 0, "heading" = "Right", "axis" = "Horizontal", "centre" = [104, 202], "radius" = [3, 2], "leading" = 106, "start" = 200, "count" = 1, "visited" = [0] }] }
+before = { "state" = { "cooldown" = 1, "count" = 2, "slots" = [{ "phase" = "Flying", "heading" = "Right", "consumed" = "Available", "position" = [6553600, 13238272], "speed" = [1024, 0], "radius" = [3, 2], "damage" = 12, "trail" = 1, "clip" = { PowerBeam = { Flight = "Right" } }, "remaining" = 1, "next" = 1, "picture" = 1, "appearance" = { PowerBeam = 0 } }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Flying", "heading" = "Right", "consumed" = "Available", "position" = [9830400, 13238272], "speed" = [1024, 0], "radius" = [3, 2], "damage" = 12, "trail" = 1, "clip" = { PowerBeam = { Flight = "Right" } }, "remaining" = 1, "next" = 1, "picture" = 1, "appearance" = { PowerBeam = 0 } }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "input" = { "mode" = "CannonAndShots", "clock" = "Running", "shoot" = "Up", "new_press" = "None", "aim" = { Aimed = "Right" }, "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "camera" = [0, 0], "room_screens" = [4, 4] }, "content" = { "damage" = 12, "clips" = [{ id = { PowerBeam = { Flight = "Right" } }, "frames" = [{ "hold" = 2, "picture" = 1, "radius" = [3, 2], "appearance" = { PowerBeam = 0 } }, { "hold" = 5, "picture" = 2, "radius" = [4, 1], "appearance" = { PowerBeam = 1 } }], "ending" = { RepeatFrom = 0 } }, { id = { PowerBeam = "Impact" }, "frames" = [{ "hold" = 3, "picture" = 3, "radius" = [5, 5] }], "ending" = "Remove" }] }, "world" = [["Blocks"], ["Passes"]] }
+after = { "state" = { "cooldown" = 0, "count" = 2, "slots" = [{ "phase" = "Flying", "heading" = "Right", "consumed" = "Available", "position" = [6819840, 13238272], "speed" = [1040, 0], "radius" = [4, 1], "damage" = 12, "trail" = 4, "clip" = { PowerBeam = { Flight = "Right" } }, "remaining" = 5, "next" = 2, "picture" = 2, "appearance" = { PowerBeam = 1 } }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Impact", "heading" = "Right", "position" = [10293248, 13238272], "speed" = [1040, 0], "radius" = [5, 5], "damage" = 8, "trail" = 4, "clip" = { PowerBeam = "Impact" }, "remaining" = 3, "next" = 1, "picture" = 3, "appearance" = { PowerBeam = 0 } }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "events" = [{ "kind" = "Trail", "slot" = 3, "position" = [9830400, 13238272], "picture" = 1, "appearance" = { PowerBeam = 0 } }, { "kind" = "ImpactSound", "slot" = 3 }, { "kind" = "Trail", "slot" = 0, "position" = [6553600, 13238272], "picture" = 1, "appearance" = { PowerBeam = 0 } }], "contacts" = [{ "slot" = 3, "heading" = "Right", "axis" = "Horizontal", "centre" = [154, 202], "radius" = [3, 2], "leading" = 156, "start" = 200, "count" = 1, "visited" = [0] }, { "slot" = 0, "heading" = "Right", "axis" = "Horizontal", "centre" = [104, 202], "radius" = [3, 2], "leading" = 106, "start" = 200, "count" = 1, "visited" = [0] }] }
 
 [[vector]]
 id = "W-whole-impact-inactive"
 source = "constructed"
 entries = ["ShotSpacing", "HoldingShoot", "CannonOrigin", "InheritedMotion", "MuzzleContact", "FlyingBeam", "ShotContact", "BeamTrail", "LeavingView", "BeamPictures", "EndingShot"]
 operation = "update"
-before = { "state" = { "cooldown" = 13, "count" = 1, "slots" = [{ "phase" = "Impact", "heading" = "Right", "position" = [7823360, 13238272], "speed" = [1072, 0], "radius" = [5, 5], "damage" = 8, "trail" = 1, "clip" = "Impact", "remaining" = 1, "next" = 1, "picture" = "Burst", "appearance" = "Mist" }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "input" = { "mode" = "CannonAndShots", "clock" = "Running", "shoot" = "Up", "new_press" = "None", "aim" = "Right", "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "camera" = [0, 0], "room_screens" = [4, 4] }, "content" = { "damage" = 12, "clips" = { "Power" = { "frames" = [{ "hold" = 2, "picture" = "Spark", "radius" = [3, 2], "appearance" = "Dots" }, { "hold" = 5, "picture" = "Cloud", "radius" = [4, 1], "appearance" = "Mist" }], "ending" = "RepeatFrom", "repeat" = 0 }, "Impact" = { "frames" = [{ "hold" = 3, "picture" = "Burst", "radius" = [5, 5], "appearance" = "Inactive" }, { "hold" = 4, "picture" = "Cloud", "radius" = [6, 6], "appearance" = "Inactive" }], "ending" = "Remove" } } }, "world" = [] }
-after = { "state" = { "cooldown" = 12, "count" = 1, "slots" = [{ "phase" = "Impact", "heading" = "Right", "position" = [7823360, 13238272], "speed" = [1072, 0], "radius" = [6, 6], "damage" = 8, "trail" = 1, "clip" = "Impact", "remaining" = 4, "next" = 2, "picture" = "Cloud", "appearance" = "Mist" }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "events" = [], "contacts" = [] }
+before = { "state" = { "cooldown" = 13, "count" = 1, "slots" = [{ "phase" = "Impact", "heading" = "Right", "position" = [7823360, 13238272], "speed" = [1072, 0], "radius" = [5, 5], "damage" = 8, "trail" = 1, "clip" = { PowerBeam = "Impact" }, "remaining" = 1, "next" = 1, "picture" = 3, "appearance" = { PowerBeam = 1 } }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "input" = { "mode" = "CannonAndShots", "clock" = "Running", "shoot" = "Up", "new_press" = "None", "aim" = { Aimed = "Right" }, "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3, "camera" = [0, 0], "room_screens" = [4, 4] }, "content" = { "damage" = 12, "clips" = [{ id = { PowerBeam = { Flight = "Right" } }, "frames" = [{ "hold" = 2, "picture" = 1, "radius" = [3, 2], "appearance" = { PowerBeam = 0 } }, { "hold" = 5, "picture" = 2, "radius" = [4, 1], "appearance" = { PowerBeam = 1 } }], "ending" = { RepeatFrom = 0 } }, { id = { PowerBeam = "Impact" }, "frames" = [{ "hold" = 3, "picture" = 3, "radius" = [5, 5] }, { "hold" = 4, "picture" = 2, "radius" = [6, 6] }], "ending" = "Remove" }] }, "world" = [] }
+after = { "state" = { "cooldown" = 12, "count" = 1, "slots" = [{ "phase" = "Impact", "heading" = "Right", "position" = [7823360, 13238272], "speed" = [1072, 0], "radius" = [6, 6], "damage" = 8, "trail" = 1, "clip" = { PowerBeam = "Impact" }, "remaining" = 4, "next" = 2, "picture" = 2, "appearance" = { PowerBeam = 1 } }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "events" = [], "contacts" = [] }
 
 [[vector]]
 id = "W-draw-even"
 source = "constructed"
 entries = ["BeamVisibility"]
 operation = "draw"
-before = { "flicker" = "Even", "view_origin" = [20, 20], "slots" = [{ "slot" = 0, "phase" = "Flying", "centre" = [100, 200], "picture" = "Spark", "consumed" = "Available" }, { "slot" = 1, "phase" = "Flying", "centre" = [100, 200], "picture" = "Spark", "consumed" = "Available" }, { "slot" = 2, "phase" = "Flying", "centre" = [100, 200], "picture" = "Spark", "consumed" = "Available" }, { "slot" = 3, "phase" = "Flying", "centre" = [100, 200], "picture" = "Spark", "consumed" = "Available" }, { "slot" = 4, "phase" = "Flying", "centre" = [100, 200], "picture" = "Spark", "consumed" = "Available" }] }
-after = { "flying" = [{ "slot" = 3, "picture" = "Spark", "screen" = [80, 180] }, { "slot" = 1, "picture" = "Spark", "screen" = [80, 180] }], "impact" = [] }
+before = { "flicker" = "Even", view = { Normal = [20, 20] }, "slots" = [{ "slot" = 0, "phase" = "Flying", "centre" = [100, 200], "picture" = 1, "consumed" = "Available" }, { "slot" = 1, "phase" = "Flying", "centre" = [100, 200], "picture" = 1, "consumed" = "Available" }, { "slot" = 2, "phase" = "Flying", "centre" = [100, 200], "picture" = 1, "consumed" = "Available" }, { "slot" = 3, "phase" = "Flying", "centre" = [100, 200], "picture" = 1, "consumed" = "Available" }, { "slot" = 4, "phase" = "Flying", "centre" = [100, 200], "picture" = 1, "consumed" = "Available" }] }
+after = { "flying" = [{ "slot" = 3, "picture" = 1, "screen" = [80, 180] }, { "slot" = 1, "picture" = 1, "screen" = [80, 180] }], "impact" = [] }
 
 [[vector]]
 id = "W-draw-odd"
 source = "constructed"
 entries = ["BeamVisibility"]
 operation = "draw"
-before = { "flicker" = "Odd", "view_origin" = [20, 20], "slots" = [{ "slot" = 0, "phase" = "Flying", "centre" = [100, 200], "picture" = "Spark", "consumed" = "Available" }, { "slot" = 1, "phase" = "Flying", "centre" = [100, 200], "picture" = "Spark", "consumed" = "Available" }, { "slot" = 2, "phase" = "Flying", "centre" = [100, 200], "picture" = "Spark", "consumed" = "Available" }, { "slot" = 3, "phase" = "Flying", "centre" = [100, 200], "picture" = "Spark", "consumed" = "Available" }, { "slot" = 4, "phase" = "Flying", "centre" = [100, 200], "picture" = "Spark", "consumed" = "Available" }] }
-after = { "flying" = [{ "slot" = 4, "picture" = "Spark", "screen" = [80, 180] }, { "slot" = 2, "picture" = "Spark", "screen" = [80, 180] }, { "slot" = 0, "picture" = "Spark", "screen" = [80, 180] }], "impact" = [] }
+before = { "flicker" = "Odd", view = { Normal = [20, 20] }, "slots" = [{ "slot" = 0, "phase" = "Flying", "centre" = [100, 200], "picture" = 1, "consumed" = "Available" }, { "slot" = 1, "phase" = "Flying", "centre" = [100, 200], "picture" = 1, "consumed" = "Available" }, { "slot" = 2, "phase" = "Flying", "centre" = [100, 200], "picture" = 1, "consumed" = "Available" }, { "slot" = 3, "phase" = "Flying", "centre" = [100, 200], "picture" = 1, "consumed" = "Available" }, { "slot" = 4, "phase" = "Flying", "centre" = [100, 200], "picture" = 1, "consumed" = "Available" }] }
+after = { "flying" = [{ "slot" = 4, "picture" = 1, "screen" = [80, 180] }, { "slot" = 2, "picture" = 1, "screen" = [80, 180] }, { "slot" = 0, "picture" = 1, "screen" = [80, 180] }], "impact" = [] }
 
 [[vector]]
 id = "W-draw-consumed"
 source = "constructed"
 entries = ["BeamVisibility"]
 operation = "draw"
-before = { "flicker" = "Odd", "view_origin" = [20, 20], "slots" = [{ "slot" = 0, "phase" = "Flying", "centre" = [100, 200], "picture" = "Spark", "consumed" = "Consumed" }] }
-after = { "flying" = [{ "slot" = 0, "picture" = "Spark", "screen" = [80, 180] }], "impact" = [] }
+before = { "flicker" = "Odd", view = { Normal = [20, 20] }, "slots" = [{ "slot" = 0, "phase" = "Flying", "centre" = [100, 200], "picture" = 1, "consumed" = "Consumed" }] }
+after = { "flying" = [{ "slot" = 0, "picture" = 1, "screen" = [80, 180] }], "impact" = [] }
 
 [[vector]]
 id = "W-draw-absent"
 source = "constructed"
 entries = ["BeamVisibility"]
 operation = "draw"
-before = { "flicker" = "Odd", "view_origin" = [20, 20], "slots" = [{ "slot" = 0, "phase" = "Free", "centre" = [100, 200], "picture" = "Spark" }, { "slot" = 2, "phase" = "Flying", "centre" = [100, 200], "picture" = "None", "consumed" = "Available" }] }
+before = { "flicker" = "Odd", view = { Normal = [20, 20] }, "slots" = [{ "slot" = 0, "phase" = "Free", "centre" = [100, 200], "picture" = 1 }, { "slot" = 2, "phase" = "Flying", "centre" = [100, 200], "consumed" = "Available" }] }
 after = { "flying" = [], "impact" = [] }
 
 [[vector]]
@@ -630,64 +630,64 @@ id = "W-draw-view"
 source = "constructed"
 entries = ["BeamVisibility"]
 operation = "draw"
-before = { "flicker" = "Odd", "view_origin" = [20, 20], "slots" = [{ "slot" = 0, "phase" = "Flying", "centre" = [20, 19], "picture" = "Spark", "consumed" = "Available" }, { "slot" = 2, "phase" = "Flying", "centre" = [20, 276], "picture" = "Spark", "consumed" = "Available" }, { "slot" = 4, "phase" = "Flying", "centre" = [65530, 275], "picture" = "Spark", "consumed" = "Available" }] }
-after = { "flying" = [{ "slot" = 4, "picture" = "Spark", "screen" = [65510, 255] }], "impact" = [] }
+before = { "flicker" = "Odd", view = { Normal = [20, 20] }, "slots" = [{ "slot" = 0, "phase" = "Flying", "centre" = [20, 19], "picture" = 1, "consumed" = "Available" }, { "slot" = 2, "phase" = "Flying", "centre" = [20, 276], "picture" = 1, "consumed" = "Available" }, { "slot" = 4, "phase" = "Flying", "centre" = [65530, 275], "picture" = 1, "consumed" = "Available" }] }
+after = { "flying" = [{ "slot" = 4, "picture" = 1, "screen" = [65510, 255] }], "impact" = [] }
 
 [[vector]]
 id = "W-draw-impact-even"
 source = "constructed"
 entries = ["BeamVisibility"]
 operation = "draw"
-before = { "flicker" = "Even", "view_origin" = [20, 20], "slots" = [{ "slot" = 0, "phase" = "Impact", "centre" = [100, 200], "picture" = "Spark" }] }
-after = { "flying" = [], "impact" = [{ "slot" = 0, "picture" = "Spark", "screen" = [80, 180] }] }
+before = { "flicker" = "Even", view = { Normal = [20, 20] }, "slots" = [{ "slot" = 0, "phase" = "Impact", "centre" = [100, 200], "picture" = 1 }] }
+after = { "flying" = [], "impact" = [{ "slot" = 0, "picture" = 1, "screen" = [80, 180] }] }
 
 [[vector]]
 id = "W-draw-impact-odd"
 source = "constructed"
 entries = ["BeamVisibility"]
 operation = "draw"
-before = { "flicker" = "Odd", "view_origin" = [20, 20], "slots" = [{ "slot" = 0, "phase" = "Impact", "centre" = [100, 200], "picture" = "Spark" }] }
-after = { "flying" = [], "impact" = [{ "slot" = 0, "picture" = "Spark", "screen" = [80, 180] }] }
+before = { "flicker" = "Odd", view = { Normal = [20, 20] }, "slots" = [{ "slot" = 0, "phase" = "Impact", "centre" = [100, 200], "picture" = 1 }] }
+after = { "flying" = [], "impact" = [{ "slot" = 0, "picture" = 1, "screen" = [80, 180] }] }
 
 [[vector]]
 id = "W-draw-impact-edge"
 source = "constructed"
 entries = ["BeamVisibility"]
 operation = "draw"
-before = { "flicker" = "Even", "view_origin" = [20, 20], "slots" = [{ "slot" = 0, "phase" = "Impact", "centre" = [65508, 200], "picture" = "Spark" }, { "slot" = 1, "phase" = "Impact", "centre" = [65507, 200], "picture" = "Spark" }, { "slot" = 2, "phase" = "Impact", "centre" = [323, 200], "picture" = "Spark" }, { "slot" = 3, "phase" = "Impact", "centre" = [324, 200], "picture" = "Spark" }] }
-after = { "flying" = [], "impact" = [{ "slot" = 2, "picture" = "Spark", "screen" = [303, 180] }, { "slot" = 0, "picture" = "Spark", "screen" = [65488, 180] }] }
+before = { "flicker" = "Even", view = { Normal = [20, 20] }, "slots" = [{ "slot" = 0, "phase" = "Impact", "centre" = [65508, 200], "picture" = 1 }, { "slot" = 1, "phase" = "Impact", "centre" = [65507, 200], "picture" = 1 }, { "slot" = 2, "phase" = "Impact", "centre" = [323, 200], "picture" = 1 }, { "slot" = 3, "phase" = "Impact", "centre" = [324, 200], "picture" = 1 }] }
+after = { "flying" = [], "impact" = [{ "slot" = 2, "picture" = 1, "screen" = [303, 180] }, { "slot" = 0, "picture" = 1, "screen" = [65488, 180] }] }
 
 [[vector]]
 id = "W-draw-rotating"
 source = "constructed"
 entries = ["BeamVisibility"]
 operation = "draw"
-before = { "flicker" = "Odd", "view" = "Rotating", "view_origin" = [25, 25], "screen_centres" = { "0" = [400, 40] }, "slots" = [{ "slot" = 0, "phase" = "Impact", "centre" = [400, 40], "picture" = "Spark" }] }
-after = { "flying" = [], "impact" = [{ "slot" = 0, "picture" = "Spark", "screen" = [400, 40] }] }
+before = { "flicker" = "Odd", view = { Rotating = { Slot0 = [400, 40] } }, "slots" = [{ "slot" = 0, "phase" = "Impact", "centre" = [400, 40], "picture" = 1 }] }
+after = { "flying" = [], "impact" = [{ "slot" = 0, "picture" = 1, "screen" = [400, 40] }] }
 
 [[vector]]
 id = "W-draw-producers"
 source = "constructed"
 entries = ["BeamVisibility"]
 operation = "draw"
-before = { flicker = "Odd", view_origin = [20, 20], slots = [{slot = 0, phase = "Flying", centre = [100, 200], picture = "Spark", consumed = "Available"}, {slot = 1, phase = "Impact", centre = [90, 190], picture = "Cloud"}, {slot = 2, phase = "Flying", centre = [80, 180], picture = "Dots", consumed = "Available"}, {slot = 3, phase = "Impact", centre = [70, 170], picture = "Mist"}] }
-after = { flying = [{slot = 2, picture = "Dots", screen = [60, 160]}, {slot = 0, picture = "Spark", screen = [80, 180]}], impact = [{slot = 3, picture = "Mist", screen = [50, 150]}, {slot = 1, picture = "Cloud", screen = [70, 170]}] }
+before = { flicker = "Odd", view = { Normal = [20, 20] }, slots = [{slot = 0, phase = "Flying", centre = [100, 200], picture = 1, consumed = "Available"}, {slot = 1, phase = "Impact", centre = [90, 190], picture = 2}, {slot = 2, phase = "Flying", centre = [80, 180], picture = 7, consumed = "Available"}, {slot = 3, phase = "Impact", centre = [70, 170], picture = 8}] }
+after = { flying = [{slot = 2, picture = 7, screen = [60, 160]}, {slot = 0, picture = 1, screen = [80, 180]}], impact = [{slot = 3, picture = 8, screen = [50, 150]}, {slot = 1, picture = 2, screen = [70, 170]}] }
 
 [[vector]]
 id = "W-draw-rotating-flying"
 source = "constructed"
 entries = ["BeamVisibility"]
 operation = "draw"
-before = { flicker = "Odd", view = "Rotating", view_origin = [25, 25], screen_centres = { "0" = [500, 40] }, slots = [{slot = 0, phase = "Flying", centre = [100, 300], picture = "Spark", consumed = "Available"}] }
-after = { flying = [{slot = 0, picture = "Spark", screen = [500, 40]}], impact = [] }
+before = { flicker = "Odd", view = { Rotating = { Slot0 = [500, 40] } }, slots = [{slot = 0, phase = "Flying", centre = [100, 300], picture = 1, consumed = "Available"}] }
+after = { flying = [{slot = 0, picture = 1, screen = [500, 40]}], impact = [] }
 
 # Cinematic missile cases use invented content. The origin displacement is [-9, -3].
-# The flying picture Dart holds 6 updates with radii [3, 2], damage is 37, and it
-# repeats. The impact pictures Star and Fade hold 2 and 5 updates with radii [6, 6]
-# and [7, 7]. Exhaust offset is [-2, 1]. Exhaust pictures Air1 and Air2 hold for
-# 3 and 2 presentation visits. A puff's age is elapsed visits since its first picture;
-# -1 awaits the first picture. Initial shot defaults to a flying ordinary missile at [20, 27] pixels,
-# x speed -256, trail countdown 2, Dart hold 4 and next frame 1. Initial Burst values
+# Flight picture 9 holds 6 updates with radii [3, 2] and repeats. Damage is 37.
+# Impact pictures 10 and 11 hold 2 and 5 updates with radii [6, 6] and [7, 7].
+# Exhaust offset is [-2, 1]. Exhaust pictures 12 and 13 hold for 3 and 2 presentation visits.
+# A puff's age is elapsed visits since its first picture. Age -1 awaits the first picture.
+# Initial shot defaults to a flying ordinary missile at [20, 27] pixels, x speed -256,
+# trail countdown 2, picture 9, hold 4 and next frame 1. Initial Burst values
 # are supplied in the case. Missing position fractions are zero. In shot tables x
 # and y are fixed-point integers, speed is in 1/256 px per update and hold/trail
 # are measured in gameplay updates. Unlisted expected fields are outside that case's
@@ -695,7 +695,7 @@ after = { flying = [{slot = 0, picture = "Spark", screen = [500, 40]}], impact =
 # CannonAndShots, and width to one screen. contacts and candidates encode [slot, x, y]
 # and [slot, whole_x] respectively, with coordinates in pixels. debit, protection and
 # deselect stand for reports to inventory and incoming-shot protection. Pictures
-# encode [picture, x, y] in screen pixels; the picture names here are invented.
+# encode [picture, x, y] in screen pixels, with invented picture IDs.
 
 [[vector]]
 id = "W-missile-press"
@@ -703,7 +703,7 @@ source = "constructed"
 entries = ["MissileRelease", "MissileTravel", "MissileExhaust"]
 operation = "cinematic_missile_update"
 before = { x = 30, y = 30, width_screens = 0, new_press = "New" }
-after = { ammo = 2, cooldown = 10, count = 1, debit = 1, protection = 20, sounds = [], contacts = [], candidates = [[0, 20]], shots = [{ slot = 0, x = 1310720, y = 1769472, speed = -256, trail = 3, damage = 37, hold = 6, next_frame = 1, radius = [3, 2], picture = "Dart", phase = "Flying" }] }
+after = { ammo = 2, cooldown = 10, count = 1, debit = 1, protection = 20, sounds = [], contacts = [], candidates = [[0, 20]], shots = [{ slot = 0, x = 1310720, y = 1769472, speed = -256, trail = 3, damage = 37, hold = 6, next_frame = 1, radius = [3, 2], picture = 9, phase = "Flying" }] }
 
 [[vector]]
 id = "W-missile-prior"
@@ -711,7 +711,7 @@ source = "constructed"
 entries = ["MissileRelease"]
 operation = "cinematic_missile_update"
 before = { x = 30, y = 30, width_screens = 0, previous_new_press = "New" }
-after = { ammo = 2, cooldown = 10, count = 1, debit = 1, protection = 20, sounds = [], contacts = [], candidates = [[0, 20]], shots = [{ slot = 0, x = 1310720, y = 1769472, speed = -256, trail = 3, damage = 37, hold = 6, next_frame = 1, radius = [3, 2], picture = "Dart", phase = "Flying" }] }
+after = { ammo = 2, cooldown = 10, count = 1, debit = 1, protection = 20, sounds = [], contacts = [], candidates = [[0, 20]], shots = [{ slot = 0, x = 1310720, y = 1769472, speed = -256, trail = 3, damage = 37, hold = 6, next_frame = 1, radius = [3, 2], picture = 9, phase = "Flying" }] }
 
 [[vector]]
 id = "W-missile-last-ammo"
@@ -719,7 +719,7 @@ source = "constructed"
 entries = ["MissileRelease"]
 operation = "cinematic_missile_update"
 before = { x = 30, y = 30, width_screens = 0, new_press = "New", ammo = 1 }
-after = { ammo = 0, cooldown = 10, count = 1, debit = 1, protection = 20, sounds = [], contacts = [], candidates = [[0, 20]], shots = [{ slot = 0, x = 1310720, y = 1769472, speed = -256, trail = 3, damage = 37, hold = 6, next_frame = 1, radius = [3, 2], picture = "Dart", phase = "Flying" }], selection = "Cleared" }
+after = { ammo = 0, cooldown = 10, count = 1, debit = 1, protection = 20, sounds = [], contacts = [], candidates = [[0, 20]], shots = [{ slot = 0, x = 1310720, y = 1769472, speed = -256, trail = 3, damage = 37, hold = 6, next_frame = 1, radius = [3, 2], picture = 9, phase = "Flying" }], selection = "Cleared" }
 
 [[vector]]
 id = "W-missile-cancel"
@@ -727,7 +727,7 @@ source = "constructed"
 entries = ["MissileRelease"]
 operation = "cinematic_missile_update"
 before = { x = 30, y = 30, width_screens = 0, new_press = "New", selection = "OneShot" }
-after = { ammo = 2, cooldown = 10, count = 1, debit = 1, protection = 20, sounds = [], contacts = [], candidates = [[0, 20]], shots = [{ slot = 0, x = 1310720, y = 1769472, speed = -256, trail = 3, damage = 37, hold = 6, next_frame = 1, radius = [3, 2], picture = "Dart", phase = "Flying" }], selection = "Cleared" }
+after = { ammo = 2, cooldown = 10, count = 1, debit = 1, protection = 20, sounds = [], contacts = [], candidates = [[0, 20]], shots = [{ slot = 0, x = 1310720, y = 1769472, speed = -256, trail = 3, damage = 37, hold = 6, next_frame = 1, radius = [3, 2], picture = 9, phase = "Flying" }], selection = "Cleared" }
 
 [[vector]]
 id = "W-missile-empty"
@@ -798,8 +798,8 @@ id = "W-missile-locked"
 source = "constructed"
 entries = ["MissileRelease", "MissileBurst"]
 operation = "cinematic_missile_update"
-before = { mode = "ShotsOnly", new_press = "New", count = 1, cooldown = 7, shots = [{ slot = 0, phase = "Impact", hold = 1, next_frame = 0, trail = 3, damage = 8 }] }
-after = { ammo = 3, count = 1, cooldown = 7, debit = 0, candidates = [], shots = [{ slot = 0, phase = "Impact", hold = 2, next_frame = 1, trail = 3, damage = 8, radius = [6, 6], picture = "Star", x = 1310720, y = 1769472, speed = -256 }] }
+before = { mode = { Update = "ShotsOnly" }, new_press = "New", count = 1, cooldown = 7, shots = [{ slot = 0, phase = "Impact", hold = 1, next_frame = 0, trail = 3, damage = 8 }] }
+after = { ammo = 3, count = 1, cooldown = 7, debit = 0, candidates = [], shots = [{ slot = 0, phase = "Impact", hold = 2, next_frame = 1, trail = 3, damage = 8, radius = [6, 6], picture = 10, x = 1310720, y = 1769472, speed = -256 }] }
 
 [[vector]]
 id = "W-missile-hidden"
@@ -839,7 +839,7 @@ source = "constructed"
 entries = ["MissileTravel", "MissileBurst"]
 operation = "cinematic_missile_update"
 before = { count = 1, cooldown = 30, point_response = "Blocks", shots = [{ slot = 0 }] }
-after = { contacts = [[0, 18, 27]], candidates = [], cooldown = 20, sounds = [], shots = [{ slot = 0, x = 1224704, speed = -336, hold = 2, next_frame = 1, trail = 1, damage = 8, phase = "Impact", radius = [6, 6], picture = "Star" }] }
+after = { contacts = [[0, 18, 27]], candidates = [], cooldown = 20, sounds = [], shots = [{ slot = 0, x = 1224704, speed = -336, hold = 2, next_frame = 1, trail = 1, damage = 8, phase = "Impact", radius = [6, 6], picture = 10 }] }
 
 [[vector]]
 id = "W-missile-hit"
@@ -847,31 +847,31 @@ source = "constructed"
 entries = ["MissileBurst"]
 operation = "cinematic_missile_update"
 before = { count = 1, cooldown = 30, hit_slot = 0, shots = [{ slot = 0 }] }
-after = { contacts = [[0, 18, 27]], candidates = [[0, 18]], hit = 0, cooldown = 20, sounds = [], shots = [{ slot = 0, x = 1224704, speed = -336, hold = 1, next_frame = 0, trail = 1, damage = 8, phase = "Impact", radius = [3, 2], picture = "Dart" }] }
+after = { contacts = [[0, 18, 27]], candidates = [[0, 18]], hit = 0, cooldown = 20, sounds = [], shots = [{ slot = 0, x = 1224704, speed = -336, hold = 1, next_frame = 0, trail = 1, damage = 8, phase = "Impact", radius = [3, 2], picture = 9 }] }
 
 [[vector]]
 id = "W-missile-stale-hit"
 source = "constructed"
 entries = ["MissileBurst"]
 operation = "cinematic_missile_update"
-before = { mode = "ShotsOnly", count = 1, cooldown = 30, hit_slot = 1, shots = [{ slot = 0, phase = "Impact", hold = 2, damage = 8, radius = [6, 6], picture = "Star" }] }
-after = { count = 1, cooldown = 30, sounds = [], candidates = [], shots = [{ slot = 0, phase = "Impact", hold = 1, damage = 8, radius = [6, 6], picture = "Star", x = 1310720, y = 1769472, speed = -256, trail = 2, next_frame = 1 }] }
+before = { mode = { Update = "ShotsOnly" }, count = 1, cooldown = 30, hit_slot = 1, shots = [{ slot = 0, phase = "Impact", hold = 2, damage = 8, radius = [6, 6], picture = 10 }] }
+after = { count = 1, cooldown = 30, sounds = [], candidates = [], shots = [{ slot = 0, phase = "Impact", hold = 1, damage = 8, radius = [6, 6], picture = 10, x = 1310720, y = 1769472, speed = -256, trail = 2, next_frame = 1 }] }
 
 [[vector]]
 id = "W-missile-stale-impact"
 source = "constructed"
 entries = ["MissileBurst"]
 operation = "cinematic_missile_update"
-before = { mode = "ShotsOnly", count = 1, cooldown = 30, hit_slot = 0, shots = [{ slot = 0, phase = "Impact", hold = 2, damage = 8, radius = [6, 6], picture = "Star" }] }
-after = { count = 1, cooldown = 30, sounds = [], candidates = [], shots = [{ slot = 0, phase = "Impact", hold = 1, damage = 8, radius = [6, 6], picture = "Star", x = 1310720, y = 1769472, speed = -256, trail = 2, next_frame = 1 }] }
+before = { mode = { Update = "ShotsOnly" }, count = 1, cooldown = 30, hit_slot = 0, shots = [{ slot = 0, phase = "Impact", hold = 2, damage = 8, radius = [6, 6], picture = 10 }] }
+after = { count = 1, cooldown = 30, sounds = [], candidates = [], shots = [{ slot = 0, phase = "Impact", hold = 1, damage = 8, radius = [6, 6], picture = 10, x = 1310720, y = 1769472, speed = -256, trail = 2, next_frame = 1 }] }
 
 [[vector]]
 id = "W-missile-stale-beam"
 source = "constructed"
 entries = ["MissileBurst"]
 operation = "cinematic_missile_update"
-before = { mode = "ShotsOnly", count = 1, cooldown = 30, hit_slot = 0, shots = [{ slot = 0, kind = "Beam" }] }
-after = { count = 1, cooldown = 30, sounds = [], candidates = [], shots = [{ slot = 0, kind = "Beam", phase = "Flying", x = 1241088, y = 1769472, speed = -272, damage = 37, trail = 1, hold = 3, next_frame = 1, radius = [3, 2], picture = "Dart" }] }
+before = { mode = { Update = "ShotsOnly" }, count = 1, cooldown = 30, hit_slot = 0, shots = [{ slot = 0, kind = "Beam" }] }
+after = { count = 1, cooldown = 30, sounds = [], candidates = [], shots = [{ slot = 0, kind = "Beam", phase = "Flying", x = 1241088, y = 1769472, speed = -272, damage = 37, trail = 1, hold = 3, next_frame = 1, radius = [3, 2], picture = 9 }] }
 
 [[vector]]
 id = "W-missile-candidate-order"
@@ -903,7 +903,7 @@ source = "constructed"
 entries = ["CinematicMissilePictures"]
 operation = "cinematic_missile_draw"
 before = { visits = 1, shots = [{ slot = 0 }], puffs = [{ slot = 17, x = 18, y = 28, age = -1 }] }
-after = { pictures = [["Dart", 20, 27], ["Air1", 18, 28]], puffs = [{ slot = 17, x = 18, y = 28, age = 0 }] }
+after = { pictures = [[9, 20, 27], [12, 18, 28]], puffs = [{ slot = 17, x = 18, y = 28, age = 0 }] }
 
 [[vector]]
 id = "W-missile-draw-twice"
@@ -911,7 +911,7 @@ source = "constructed"
 entries = ["CinematicMissilePictures"]
 operation = "cinematic_missile_draw"
 before = { visits = 2, shots = [{ slot = 0 }, { slot = 2, x = 1441792 }], puffs = [{ slot = 17, x = 18, y = 28, age = -1 }], view = [2, 3] }
-after = { pictures = [["Dart", 20, 24], ["Dart", 18, 24], ["Air1", 16, 25], ["Dart", 20, 24], ["Dart", 18, 24], ["Air1", 16, 25]], puffs = [{ slot = 17, x = 18, y = 28, age = 1 }] }
+after = { pictures = [[9, 20, 24], [9, 18, 24], [12, 16, 25], [9, 20, 24], [9, 18, 24], [12, 16, 25]], puffs = [{ slot = 17, x = 18, y = 28, age = 1 }] }
 
 [[vector]]
 id = "W-missile-draw-retire"
@@ -927,15 +927,15 @@ source = "constructed"
 entries = ["CinematicMissilePictures"]
 operation = "cinematic_missile_draw"
 before = { visits = 2, puffs = [{ slot = 17, x = 18, y = 28, age = 2 }] }
-after = { pictures = [["Air2", 18, 28], ["Air2", 18, 28]], puffs = [{ slot = 17, x = 18, y = 28, age = 4 }] }
+after = { pictures = [[13, 18, 28], [13, 18, 28]], puffs = [{ slot = 17, x = 18, y = 28, age = 4 }] }
 
 [[vector]]
 id = "W-missile-draw-impact"
 source = "constructed"
 entries = ["CinematicMissilePictures"]
 operation = "cinematic_missile_draw"
-before = { visits = 2, shots = [{ slot = 0, phase = "Impact", picture = "Dart" }], puffs = [{ slot = 17, x = 18, y = 28, age = 0 }] }
-after = { pictures = [["Air1", 18, 28], ["Air1", 18, 28]], puffs = [{ slot = 17, x = 18, y = 28, age = 2 }] }
+before = { visits = 2, shots = [{ slot = 0, phase = "Impact", picture = 9 }], puffs = [{ slot = 17, x = 18, y = 28, age = 0 }] }
+after = { pictures = [[12, 18, 28], [12, 18, 28]], puffs = [{ slot = 17, x = 18, y = 28, age = 2 }] }
 
 [[vector]]
 id = "W-missile-draw-hidden"
@@ -953,7 +953,7 @@ source = "constructed"
 entries = ["CinematicMissilePictures"]
 operation = "cinematic_missile_presentation"
 before = { shots = [{ slot = 0 }, { slot = 2, x = 1441792 }], puffs = [{ slot = 17, x = 18, y = 28, age = 1 }], view = [2, 3] }
-after = { batches = [[["Dart", 20, 24], ["Dart", 18, 24], ["Air1", 16, 25]], [["Dart", 20, 24], ["Dart", 18, 24], ["Air2", 16, 25]]], puffs = [{ slot = 17, x = 18, y = 28, age = 3 }] }
+after = { batches = [[[9, 20, 24], [9, 18, 24], [12, 16, 25]], [[9, 20, 24], [9, 18, 24], [13, 16, 25]]], puffs = [{ slot = 17, x = 18, y = 28, age = 3 }] }
 
 # created: a newly created Samus (spec NewlyCreated), a creation rather than a frame. before
 # holds the State the creation replaces, in the update operations' state form, with puffs
@@ -991,7 +991,7 @@ id = "W-created-replaces"
 source = "constructed"
 entries = ["NewlyCreated"]
 operation = "created"
-before = { "state" = { "cooldown" = 17, "count" = 2, "slots" = [{ "phase" = "Flying", "heading" = "Right", "consumed" = "Available", "position" = [7548928, 13238272], "speed" = [1056, 0], "radius" = [3, 2], "damage" = 12, "trail" = 2, "clip" = "Power", "remaining" = 1, "next" = 1, "picture" = "Spark", "appearance" = "Dots" }, { "phase" = "Free", "trail" = 2, "retained_fraction" = [40000, 1234] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 512] }, { "phase" = "Impact", "heading" = "Right", "position" = [10293248, 13238272], "speed" = [1040, 0], "radius" = [5, 5], "damage" = 8, "trail" = 4, "clip" = "Impact", "remaining" = 3, "next" = 1, "picture" = "Burst", "appearance" = "Dots" }, { "phase" = "Free", "trail" = 3, "retained_fraction" = [65535, 0] }] }, "puffs" = [{ "slot" = 3, "x" = 40, "y" = 60, "age" = 1 }, { "slot" = 17, "x" = 57, "y" = 77, "age" = 2 }] }
+before = { "state" = { "cooldown" = 17, "count" = 2, "slots" = [{ "phase" = "Flying", "heading" = "Right", "consumed" = "Available", "position" = [7548928, 13238272], "speed" = [1056, 0], "radius" = [3, 2], "damage" = 12, "trail" = 2, "clip" = { PowerBeam = { Flight = "Right" } }, "remaining" = 1, "next" = 1, "picture" = 1, "appearance" = { PowerBeam = 0 } }, { "phase" = "Free", "trail" = 2, "retained_fraction" = [40000, 1234] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 512] }, { "phase" = "Impact", "heading" = "Right", "position" = [10293248, 13238272], "speed" = [1040, 0], "radius" = [5, 5], "damage" = 8, "trail" = 4, "clip" = { PowerBeam = "Impact" }, "remaining" = 3, "next" = 1, "picture" = 3, "appearance" = { PowerBeam = 0 } }, { "phase" = "Free", "trail" = 3, "retained_fraction" = [65535, 0] }] }, "puffs" = [{ "slot" = 3, "x" = 40, "y" = 60, "age" = 1 }, { "slot" = 17, "x" = 57, "y" = 77, "age" = 2 }] }
 after = { "state" = { "cooldown" = 0, "count" = 0, "slots" = [{ "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "puffs" = [], "events" = [] }
 
 [[vector]]
@@ -1031,7 +1031,7 @@ id = "W-missile-burst-at-cap"
 source = "constructed"
 entries = ["MissileBurst"]
 operation = "cinematic_missile_update"
-before = { mode = "ShotsOnly", count = 1, cooldown = 20, hit_slot = 0, shots = [{ slot = 0 }] }
+before = { mode = { Update = "ShotsOnly" }, count = 1, cooldown = 20, hit_slot = 0, shots = [{ slot = 0 }] }
 after = { cooldown = 20, hit = 0, shots = [{ slot = 0, phase = "Impact" }] }
 
 [[vector]]
@@ -1039,7 +1039,7 @@ id = "W-missile-burst-above-cap"
 source = "constructed"
 entries = ["MissileBurst"]
 operation = "cinematic_missile_update"
-before = { mode = "ShotsOnly", count = 1, cooldown = 21, hit_slot = 0, shots = [{ slot = 0 }] }
+before = { mode = { Update = "ShotsOnly" }, count = 1, cooldown = 21, hit_slot = 0, shots = [{ slot = 0 }] }
 after = { cooldown = 20, hit = 0, shots = [{ slot = 0, phase = "Impact" }] }
 
 [[vector]]
@@ -1047,7 +1047,7 @@ id = "W-missile-burst-high-cap"
 source = "constructed"
 entries = ["MissileBurst"]
 operation = "cinematic_missile_update"
-before = { mode = "ShotsOnly", count = 1, cooldown = 32788, hit_slot = 0, shots = [{ slot = 0 }] }
+before = { mode = { Update = "ShotsOnly" }, count = 1, cooldown = 32788, hit_slot = 0, shots = [{ slot = 0 }] }
 after = { cooldown = 20, hit = 0, shots = [{ slot = 0, phase = "Impact" }] }
 
 [[vector]]
@@ -1055,7 +1055,7 @@ id = "W-missile-burst-high-retained"
 source = "constructed"
 entries = ["MissileBurst"]
 operation = "cinematic_missile_update"
-before = { mode = "ShotsOnly", count = 1, cooldown = 32789, hit_slot = 0, shots = [{ slot = 0 }] }
+before = { mode = { Update = "ShotsOnly" }, count = 1, cooldown = 32789, hit_slot = 0, shots = [{ slot = 0 }] }
 after = { cooldown = 32789, hit = 0, shots = [{ slot = 0, phase = "Impact" }] }
 
 [[vector]]
@@ -1063,15 +1063,15 @@ id = "W-clip-load-zero"
 source = "constructed"
 entries = ["BeamPictures"]
 operation = "clip"
-before = { remaining = 1, next = 0, picture = "Old", radius = [9, 7], appearance = "Mist", frames = [{ hold = 0, picture = "Spark", radius = [3, 2], appearance = "Dots" }], ending = "RepeatFrom", repeat = 0 }
-after = { remaining = 0, next = 1, picture = "Spark", radius = [3, 2], appearance = "Dots", clip_step = "Continuing" }
+before = { remaining = 1, next = 0, picture = 4, radius = [9, 7], appearance = { PowerBeam = 1 }, frames = [{ hold = 0, picture = 1, radius = [3, 2], appearance = { PowerBeam = 0 } }], ending = { RepeatFrom = 0 } }
+after = { remaining = 0, next = 1, picture = 1, radius = [3, 2], appearance = { PowerBeam = 0 }, clip_step = "Continuing" }
 
 [[vector]]
 id = "W-missile-trail-wrap"
 source = "constructed"
 entries = ["MissileExhaust"]
 operation = "cinematic_missile_update"
-before = { mode = "ShotsOnly", count = 1, shots = [{ slot = 0, trail = 0 }] }
+before = { mode = { Update = "ShotsOnly" }, count = 1, shots = [{ slot = 0, trail = 0 }] }
 after = { exhaust = [], puffs = [], shots = [{ slot = 0, trail = 65535 }] }
 
 [[vector]]
@@ -1079,7 +1079,7 @@ id = "W-count-high-full"
 source = "constructed"
 entries = ["HoldingShoot"]
 operation = "spawn"
-before = { aim = "Right", centre = [40, 60], offset = [0, 0], moving_offset = [0, 0], lift = 0, cooldown = 0, count = 32772, shoot = "Held", damages = [0, 0, 0, 0, 0], damage = 12, radius = [3, 2], new_press = "New" }
+before = { aim = { Aimed = "Right" }, centre = [40, 60], offset = [0, 0], moving_offset = [0, 0], lift = 0, cooldown = 0, count = 32772, shoot = "Held", damages = [0, 0, 0, 0, 0], damage = 12, radius = [3, 2], new_press = "New" }
 after = { launch = "NoShot", count = 32772, cooldown = 0 }
 
 [[vector]]
@@ -1087,7 +1087,7 @@ id = "W-count-high-available"
 source = "constructed"
 entries = ["HoldingShoot"]
 operation = "spawn"
-before = { aim = "Right", centre = [40, 60], offset = [0, 0], moving_offset = [0, 0], lift = 0, cooldown = 0, count = 32773, shoot = "Held", damages = [0, 0, 0, 0, 0], damage = 12, radius = [3, 2], new_press = "New" }
+before = { aim = { Aimed = "Right" }, centre = [40, 60], offset = [0, 0], moving_offset = [0, 0], lift = 0, cooldown = 0, count = 32773, shoot = "Held", damages = [0, 0, 0, 0, 0], damage = 12, radius = [3, 2], new_press = "New" }
 after = { launch = { Spawned = 0 }, count = 32774, cooldown = 15 }
 
 [[vector]]
@@ -1095,7 +1095,7 @@ id = "W-reserve-count-wrap"
 source = "constructed"
 entries = ["HoldingShoot"]
 operation = "spawn"
-before = { aim = "Right", centre = [40, 60], offset = [0, 0], moving_offset = [0, 0], lift = 0, cooldown = 0, count = 65535, shoot = "Held", damages = [0, 0, 0, 0, 0], damage = 12, radius = [3, 2], new_press = "New" }
+before = { aim = { Aimed = "Right" }, centre = [40, 60], offset = [0, 0], moving_offset = [0, 0], lift = 0, cooldown = 0, count = 65535, shoot = "Held", damages = [0, 0, 0, 0, 0], damage = 12, radius = [3, 2], new_press = "New" }
 after = { launch = { Spawned = 0 }, count = 0, cooldown = 15 }
 
 [[vector]]
@@ -1127,7 +1127,7 @@ id = "W-missile-screen-high-inside"
 source = "constructed"
 entries = ["MissileTravel"]
 operation = "cinematic_missile_update"
-before = { mode = "ShotsOnly", count = 1, width_screens = 33023, point_response = "Blocks", shots = [{ slot = 0, x = 65536 }] }
+before = { mode = { Update = "ShotsOnly" }, count = 1, width_screens = 33023, point_response = "Blocks", shots = [{ slot = 0, x = 65536 }] }
 after = { contacts = [[0, 65535, 27]], candidates = [], shots = [{ slot = 0, phase = "Impact" }] }
 
 [[vector]]
@@ -1135,7 +1135,7 @@ id = "W-missile-screen-high-outside"
 source = "constructed"
 entries = ["MissileTravel"]
 operation = "cinematic_missile_update"
-before = { mode = "ShotsOnly", count = 1, width_screens = 33024, point_response = "Blocks", shots = [{ slot = 0, x = 65536 }] }
+before = { mode = { Update = "ShotsOnly" }, count = 1, width_screens = 33024, point_response = "Blocks", shots = [{ slot = 0, x = 65536 }] }
 after = { contacts = [], candidates = [[0, 65535]], shots = [{ slot = 0, phase = "Flying" }] }
 
 [[vector]]
@@ -1143,7 +1143,7 @@ id = "W-missile-flight-wrap"
 source = "constructed"
 entries = ["MissileTravel"]
 operation = "cinematic_missile_update"
-before = { mode = "ShotsOnly", count = 1, width_screens = 0, shots = [{ slot = 0, x = 4294963200, speed = -32760 }] }
+before = { mode = { Update = "ShotsOnly" }, count = 1, width_screens = 0, shots = [{ slot = 0, x = 4294963200, speed = -32760 }] }
 after = { candidates = [[0, 127]], shots = [{ slot = 0, x = 8366080, speed = 32696 }] }
 
 [[vector]]
@@ -1151,7 +1151,7 @@ id = "W-cool-low-ready"
 source = "constructed"
 entries = ["HoldingShoot"]
 operation = "spawn"
-before = { aim = "Right", centre = [40, 60], offset = [0, 0], moving_offset = [0, 0], lift = 0, cooldown = 257, count = 0, shoot = "Held", damages = [0, 0, 0, 0, 0], damage = 12, radius = [3, 2], new_press = "New" }
+before = { aim = { Aimed = "Right" }, centre = [40, 60], offset = [0, 0], moving_offset = [0, 0], lift = 0, cooldown = 257, count = 0, shoot = "Held", damages = [0, 0, 0, 0, 0], damage = 12, radius = [3, 2], new_press = "New" }
 after = { launch = { Spawned = 0 }, count = 1, cooldown = 15 }
 
 [[vector]]
@@ -1159,7 +1159,7 @@ id = "W-cool-low-wait"
 source = "constructed"
 entries = ["HoldingShoot"]
 operation = "spawn"
-before = { aim = "Right", centre = [40, 60], offset = [0, 0], moving_offset = [0, 0], lift = 0, cooldown = 258, count = 0, shoot = "Held", damages = [0, 0, 0, 0, 0], damage = 12, radius = [3, 2], new_press = "New" }
+before = { aim = { Aimed = "Right" }, centre = [40, 60], offset = [0, 0], moving_offset = [0, 0], lift = 0, cooldown = 258, count = 0, shoot = "Held", damages = [0, 0, 0, 0, 0], damage = 12, radius = [3, 2], new_press = "New" }
 after = { launch = "NoShot", count = 0, cooldown = 257 }
 
 [[vector]]

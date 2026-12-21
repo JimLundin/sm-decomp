@@ -103,7 +103,7 @@ fn a_pending_intro_end_cannot_resume_on_the_first_page() {
         pass: OpeningMusicPass::AwaitingFrameEnd,
         pending_end: Some(ModeEnd::IntroFinished),
         dispatched_file: None,
-        music: sound::MusicRequestState::POWER_ON,
+        music: sound::MusicRequestState::POWER_ON.checkpoint(),
     };
     let opening = OpeningMusicState::admit(checkpoint, Mode::Intro, &bank).unwrap();
     let mut state = begins(Language::English).unwrap();

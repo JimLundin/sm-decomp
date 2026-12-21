@@ -511,7 +511,7 @@ fn run_control(program: Program, state: TimelineState, work: &WorkEnd) -> Timeli
 
 #[test]
 fn every_vector_passes() {
-    let vectors: Vec<Vector> =
+    let vectors: vector_file::NonEmpty<Vector> =
         vector_file::load_vectors("screens-timeline").expect("the vector file reads");
     let mut completed = BTreeMap::<String, Fixture>::new();
     vector_file::for_each_case(vectors, |vector| {

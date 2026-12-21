@@ -210,17 +210,16 @@ pub(crate) fn compare(
     record: &oracle_record::FrameRecord,
     cut: u64,
     actual: &MusicRequestState,
-    reply: &MusicReply,
+    actual_reply: &MusicReply,
 ) -> Result<(), Outcome> {
     let expected = recorded(record).map_err(|error| super::result::at(cut, error))?;
-    let heard = expected.reply();
-    let expected = expected.checkpoint();
+    let heard = reply(&record.wram).map_err(|error| super::result::at(cut, error))?;
     let state = actual.checkpoint();
-    let field = if heard.waiting != reply.waiting {
+    let field = if heard.waiting != actual_reply.waiting {
         "music.waiting"
-    } else if heard.set != reply.set {
+    } else if heard.set != actual_reply.set {
         "music.set"
-    } else if heard.track != reply.track {
+    } else if heard.track != actual_reply.track {
         "music.track"
     } else if expected.active != state.active {
         "music.active"
@@ -262,7 +261,9 @@ pub(crate) fn seed(
         .map_err(|_| data_failure(None, "music at seed"))
 }
 
-pub(crate) fn recorded(record: &oracle_record::FrameRecord) -> Result<MusicRequestState, Outcome> {
+pub(crate) fn recorded(
+    record: &oracle_record::FrameRecord,
+) -> Result<MusicRequestCheckpoint, Outcome> {
     let upload = if cadence::uploading(record) {
         SetUpload::InProgress
     } else {
@@ -276,7 +277,7 @@ enum SetUpload {
     InProgress,
 }
 
-fn read_state(wram: &[u8], upload: SetUpload) -> Result<MusicRequestState, Outcome> {
+fn read_state(wram: &[u8], upload: SetUpload) -> Result<MusicRequestCheckpoint, Outcome> {
     let bad = || data_failure(None, "music queue state");
     let first = cursor(wram, START)?;
     let next = cursor(wram, NEXT)?;
@@ -316,16 +317,16 @@ fn read_state(wram: &[u8], upload: SetUpload) -> Result<MusicRequestState, Outco
         }
     }
     let hold = u8::try_from(word(wram, HOLD)?).map_err(|_| bad())?;
-    MusicRequestCheckpoint {
+    let checkpoint = MusicRequestCheckpoint {
         active,
         waiting,
         left_behind: MusicQueueSize::new(behind).ok_or_else(bad)?,
         set: heard.set,
         track: heard.track,
         hold: MusicEffectHold::new(hold).ok_or_else(bad)?,
-    }
-    .try_into()
-    .map_err(|_| bad())
+    };
+    checkpoint.validate_queue().map_err(|_| bad())?;
+    Ok(checkpoint)
 }
 
 fn word(wram: &[u8], at: usize) -> Result<u16, Outcome> {
@@ -339,6 +340,13 @@ fn word(wram: &[u8], at: usize) -> Result<u16, Outcome> {
 mod tests {
     use super::*;
     use sound::{MusicSet, MusicTrack, MusicTrackSelection};
+
+    fn restore(wram: &[u8], upload: SetUpload) -> MusicRequestState {
+        bank()
+            .unwrap()
+            .restore(read_state(wram, upload).unwrap())
+            .unwrap()
+    }
 
     #[test]
     fn the_bank_reads_back_the_numbers_it_writes() {
@@ -429,7 +437,7 @@ mod tests {
         wram[DELAYS] = 14;
         wram[COMMANDS] = 5;
         wram[HOLD] = 4;
-        let mut state = read_state(&wram, SetUpload::Idle).unwrap();
+        let mut state = restore(&wram, SetUpload::Idle);
         assert!(state.reply().waiting.is_waiting());
         assert_eq!(state.checkpoint().hold.get(), 4);
         assert_eq!(state.checkpoint().waiting.len(), 1);
@@ -465,17 +473,12 @@ mod tests {
         wram[ACTIVE..ACTIVE + 2].copy_from_slice(&0xff2d_u16.to_le_bytes());
         wram[DELAYS] = 8;
         assert_eq!(
-            read_state(&wram, SetUpload::InProgress)
-                .unwrap()
-                .set_loading(),
+            restore(&wram, SetUpload::InProgress).set_loading(),
             Some(&MusicSet::CERES)
         );
-        assert_eq!(
-            read_state(&wram, SetUpload::Idle).unwrap().set_loading(),
-            None
-        );
+        assert_eq!(restore(&wram, SetUpload::Idle).set_loading(), None);
         wram[NEXT] = 0;
-        let stranded = read_state(&wram, SetUpload::Idle).unwrap();
+        let stranded = restore(&wram, SetUpload::Idle);
         assert_eq!(stranded.checkpoint().left_behind.get(), 1);
         assert!(stranded.reply().waiting.is_waiting());
         assert!(read_state(&wram, SetUpload::InProgress).is_err());

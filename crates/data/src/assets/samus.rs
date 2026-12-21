@@ -9,6 +9,7 @@ use crate::spritemap::{SpriteAttributes, Spritemap};
 use core::num::NonZeroU16;
 use player::appearance::Figure;
 use player::pose::Pose;
+use std::collections::{HashMap, hash_map::Entry};
 use types::{Radius, weapons::FiringDirection};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -24,33 +25,79 @@ pub enum PoseContentFault {
     Missing(Pose),
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MovementPoses {
+    entries: Vec<PoseContent>,
+    index: PoseIndex,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct PoseIndex(HashMap<Pose, (usize, usize)>);
+
 impl PoseContent {
     pub fn validate(entries: &[Self]) -> Result<(), PoseContentFault> {
-        let conflict = entries.iter().enumerate().find(|(index, entry)| {
-            entries
-                .iter()
-                .take(*index)
-                .any(|prior| prior.pose == entry.pose && prior != *entry)
-        });
-        if let Some((_, entry)) = conflict {
-            return Err(PoseContentFault::Conflicting(entry.pose));
+        PoseIndex::new(entries)?.require_cartridge_poses()
+    }
+}
+
+impl PoseIndex {
+    fn new(entries: &[PoseContent]) -> Result<Self, PoseContentFault> {
+        let mut index = HashMap::<Pose, (usize, usize)>::with_capacity(entries.len());
+        for (position, entry) in entries.iter().enumerate() {
+            match index.entry(entry.pose) {
+                Entry::Occupied(mut previous) => {
+                    let (first, count) = previous.get_mut();
+                    if entries.get(*first) != Some(entry) || *count >= map::sprite_count(entry.pose)
+                    {
+                        return Err(PoseContentFault::Conflicting(entry.pose));
+                    }
+                    *count = count.wrapping_add(1);
+                }
+                Entry::Vacant(slot) => {
+                    slot.insert((position, 1));
+                }
+            }
         }
+        Ok(Self(index))
+    }
+
+    fn require_cartridge_poses(&self) -> Result<(), PoseContentFault> {
         if let Some(entry) = map::MAP
             .iter()
-            .find(|entry| Self::select(entries, entry.key).is_none())
+            .find(|entry| self.position(entry.key).is_none())
         {
             return Err(PoseContentFault::Missing(entry.key));
         }
         Ok(())
     }
 
+    fn position(&self, pose: Pose) -> Option<usize> {
+        self.0
+            .get(&pose)
+            .or_else(|| self.0.get(&map::shown_as(pose)))
+            .map(|&(position, _)| position)
+    }
+}
+
+impl MovementPoses {
+    pub fn new(entries: Vec<PoseContent>) -> Result<Self, PoseContentFault> {
+        let index = PoseIndex::new(&entries)?;
+        Ok(Self { entries, index })
+    }
+
+    pub fn require_cartridge_poses(&self) -> Result<(), PoseContentFault> {
+        self.index.require_cartridge_poses()
+    }
+
     #[must_use]
-    pub fn select(entries: &[Self], pose: Pose) -> Option<&Self> {
-        entries.iter().find(|entry| entry.pose == pose).or_else(|| {
-            entries
-                .iter()
-                .find(|entry| entry.pose == map::shown_as(pose))
-        })
+    pub fn get(&self, pose: Pose) -> Option<&PoseContent> {
+        self.entries.get(self.index.position(pose)?)
+    }
+}
+
+impl serde::Serialize for MovementPoses {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.entries.serialize(serializer)
     }
 }
 
@@ -174,23 +221,77 @@ pub struct Unkeyed {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(try_from = "SamusAssetRows")]
 pub struct SamusAssets {
     pub sheet: SpriteSheet,
-    pub clips: Vec<PoseArt>,
-    pub unkeyed: Vec<Unkeyed>,
+    clips: Vec<PoseArt>,
+    unkeyed: Vec<Unkeyed>,
     pub chest: Chest,
+    #[serde(skip)]
+    by_figure: HashMap<Figure, usize>,
+    #[serde(skip)]
+    by_id: HashMap<PoseId, usize>,
+}
+
+#[derive(serde::Deserialize)]
+struct SamusAssetRows {
+    sheet: SpriteSheet,
+    clips: Vec<PoseArt>,
+    unkeyed: Vec<Unkeyed>,
+    chest: Chest,
+}
+
+impl TryFrom<SamusAssetRows> for SamusAssets {
+    type Error = &'static str;
+
+    fn try_from(rows: SamusAssetRows) -> Result<Self, Self::Error> {
+        Self::new(rows.sheet, rows.clips, rows.unkeyed, rows.chest)
+    }
 }
 
 impl SamusAssets {
+    pub fn new(
+        sheet: SpriteSheet,
+        clips: Vec<PoseArt>,
+        unkeyed: Vec<Unkeyed>,
+        chest: Chest,
+    ) -> Result<Self, &'static str> {
+        let mut by_figure = HashMap::with_capacity(clips.len());
+        for (index, clip) in clips.iter().enumerate() {
+            if by_figure.insert(clip.figure, index).is_some() {
+                return Err("duplicate Samus pose art");
+            }
+        }
+        let mut by_id = HashMap::with_capacity(unkeyed.len());
+        for (index, pose) in unkeyed.iter().enumerate() {
+            if by_id.insert(pose.id, index).is_some() {
+                return Err("duplicate unkeyed Samus pose");
+            }
+        }
+        Ok(Self {
+            sheet,
+            clips,
+            unkeyed,
+            chest,
+            by_figure,
+            by_id,
+        })
+    }
+
+    #[must_use]
+    pub fn clips(&self) -> &[PoseArt] {
+        &self.clips
+    }
+
     #[must_use]
     pub fn clip(&self, figure: Figure) -> Option<&PoseArt> {
         let shown = map::shown_figure(figure);
-        self.clips.iter().find(|clip| clip.figure == shown)
+        self.clips.get(*self.by_figure.get(&shown)?)
     }
 
     #[must_use]
     pub fn unkeyed(&self, id: PoseId) -> Option<&Unkeyed> {
-        self.unkeyed.iter().find(|pose| pose.id == id)
+        self.unkeyed.get(*self.by_id.get(&id)?)
     }
 }
 

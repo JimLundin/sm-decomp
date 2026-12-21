@@ -119,7 +119,7 @@ fn the_shaft_clip_resolves_in_the_boss_resident_library() {
     let area = Upload::read(read, boss_upload).unwrap();
     let mut resources = Resources::new(&common, &area);
     let definition = ClipSource {
-        alias: native_alias(CueId::ShaftExplosion).unwrap(),
+        alias: native_alias(CueId::ShaftExplosion),
         parts: 1,
     };
     let mut used = Vec::new();

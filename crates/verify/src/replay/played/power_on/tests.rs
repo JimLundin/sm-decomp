@@ -675,7 +675,7 @@ fn check_constructed_release(run: &super::Run, cut: u64, input: super::front_end
     use game::production::played::intro_rooms::DemoPad;
     use hud::Selection;
     use player::appearance::CannonDelay;
-    use projectiles::FrameWord;
+    use projectiles::ShotCooldown;
     use types::supplies::{Ammo, Selectable};
 
     let mut state = run.state().unwrap().clone();
@@ -684,7 +684,7 @@ fn check_constructed_release(run: &super::Run, cut: u64, input: super::front_end
     let selected = Selection::OneShot(Selectable::Ammo(Ammo::Missiles));
     actor.carry.selection = selected;
     actor.samus.appearance.cannon = CannonDelay::new(2).unwrap();
-    actor.shots.cooldown = FrameWord(2);
+    actor.shots.cooldown = ShotCooldown(2);
     let mut expected = actor.samus.clone();
     expected.appearance.cannon = CannonDelay::new(1).unwrap();
     let poses = actor.turns.poses;
@@ -716,7 +716,7 @@ fn check_constructed_release(run: &super::Run, cut: u64, input: super::front_end
     );
     assert_eq!(
         actor.shots.cooldown,
-        FrameWord(1),
+        ShotCooldown(1),
         "weapon spacing advances once at {cut}"
     );
     assert_eq!(actor.turns.poses, poses);

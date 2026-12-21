@@ -1,18 +1,38 @@
+use flow::modes::OpeningMusicState;
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct State {
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct State<Opening = OpeningMusicState> {
     pub movement: Option<player::movement::Samus>,
     pub figure: Option<player::appearance::Figure>,
-    pub mode: Option<ModeState>,
+    pub mode: Option<ModeState<Opening>>,
     pub appearance: Option<player::appearance::Appearance>,
     pub camera: Option<camera::Camera>,
     pub progress: Option<session::progress::Progress>,
+    #[serde(with = "crate::exact::projectiles::checkpoint")]
     pub projectiles: Option<Box<projectiles::State>>,
     pub audio: Option<Box<sound::State>>,
     pub video: Option<VideoState>,
     pub cartridge: Option<Box<crate::production::played::front_end::Cartridge>>,
     pub frame_clock: Option<crate::production::played::frame::State>,
+}
+
+impl Default for State {
+    fn default() -> Self {
+        Self {
+            movement: None,
+            figure: None,
+            mode: None,
+            appearance: None,
+            camera: None,
+            progress: None,
+            projectiles: None,
+            audio: None,
+            video: None,
+            cartridge: None,
+            frame_clock: None,
+        }
+    }
 }
 
 use crate::production::played::room_video::RoomVideo;
@@ -89,21 +109,21 @@ impl From<Box<Video>> for VideoState {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum ModeState {
-    Intro(IntroState),
+pub enum ModeState<Opening = OpeningMusicState> {
+    Intro(IntroState<Opening>),
     Escape(Box<crate::production::escape_departure::State>),
     Played(Box<crate::production::played::State>),
-    FrontEnd(Box<crate::production::played::front_end::Continuation>),
+    FrontEnd(Box<crate::production::played::front_end::Continuation<Opening>>),
     Blackout(Box<crate::production::blackout::State>),
-    CeresFlight(Box<crate::production::flight_admission::Continuation>),
+    CeresFlight(Box<crate::production::flight_admission::Continuation<Opening>>),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum IntroState {
+pub enum IntroState<Opening = OpeningMusicState> {
     Missiles(Box<crate::production::intro_missile_scope::State>),
     Rooms(Box<crate::production::played::intro_rooms::Scoped>),
     Flashback(Box<scenes::flashback::EncounterState>),
     Discovery(Box<scenes::discovery::state::DiscoveryState>),
-    Script(Box<crate::production::played::intro::Playback>),
+    Script(Box<crate::production::played::intro::Playback<Opening>>),
     Playback(scenes::playback::ScenePhase),
 }

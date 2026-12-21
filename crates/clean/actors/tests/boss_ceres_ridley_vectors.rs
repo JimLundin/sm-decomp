@@ -83,8 +83,8 @@ use actors::population::contact::Her;
 use actors::population::inputs::GameFrames;
 use actors::population::inputs::Inputs;
 use actors::population::roster::{
-    ActorTurn, ActorsFrame, FlybyRequests, FrameHit, FrameStart, HeadActor, HerPresence,
-    PlacedWalls, RoomActor, ShakeUnderWay, ShownColours, StationActor, StationActors,
+    ActorAction, ActorTurn, ActorsFrame, FlybyRequests, FrameHit, FrameStart, HeadActor,
+    HerPresence, PlacedWalls, RoomActor, ShakeUnderWay, ShownColours, StationActor, StationActors,
     StationProgress,
 };
 use actors::population::rules::Rules;
@@ -93,7 +93,7 @@ use actors::population::stage::{
 };
 use actors::shaft::lights::{BeaconStep, Lights, LightsInputs};
 use actors::shaft::look::AlternatingLook;
-use actors::shaft::overlay::place_shaft_overlay;
+use actors::shaft::overlay::{OverlayTurn, place_shaft_overlay};
 use actors::shaft::pad::wait::PadWait;
 use actors::shaft::pad::{
     Cover, Pad, PadAndCover, PadAndCoverFigures, PadAndCoverStep, PadFigure, PadProgram,
@@ -118,7 +118,7 @@ struct VectorFile {
     vector: Vec<Vector>,
     door_program: Vec<DoorProgramVector>,
     shaft_overlay: Vec<OverlayVector>,
-    shaft_overlay_program: Vec<OverlayProgramVector>,
+    shaft_overlay_program: vector_file::NonEmpty<OverlayProgramVector>,
     shaft_rotation: Vec<RotationVector>,
     shaft_reach: Vec<ReachVector>,
     shaft_vent_projection: Vec<ProjectionVector>,
@@ -129,8 +129,8 @@ struct VectorFile {
     station_effect_turn: Vec<StationEffectVector>,
     station_rooms: Vec<RoomsVector>,
     ridley_picture: Vec<PictureVector>,
-    ridley_picture_program: Vec<PictureProgramVector>,
-    ridley_baby_program: Vec<BabyProgramVector>,
+    ridley_picture_program: vector_file::NonEmpty<PictureProgramVector>,
+    ridley_baby_program: vector_file::NonEmpty<BabyProgramVector>,
     figure_contact: Vec<FigureVector>,
     multipart_picture: Vec<MultipartVector>,
     figure_colour: Vec<FigureColourVector>,
@@ -925,7 +925,7 @@ fn after(
         power_contact: None,
         colours: None,
         over: None,
-        ridley_draw: show.ridley_draw,
+        ridley_draw: show.ridley_draw(door.kind()),
     }
 }
 
@@ -3779,25 +3779,28 @@ fn vector_turn(
     row: &OwnTurnRow,
     drew: impl FnOnce() -> u16,
 ) -> ActorTurn {
-    let mut turn = ActorTurn::quiet(at);
-    turn.colours
-        .extend(row.colours.iter().flatten().copied().map(shown));
-    match actor {
+    let mut hit = None;
+    let action = match actor {
         StationActor::Head(head) => match head.as_ref() {
             HeadActor::Ridley(_) => {
                 assert!(row.escape.is_none() && row.burst.is_none());
-                turn.shake = row.shake.map(shake_start);
-                turn.hit = row.hit.as_ref().map(|row| FrameHit {
+                hit = row.hit.as_ref().map(|row| FrameHit {
                     hit: touch(row),
                     worth: actors::bosses::ridley::tail::TAIL_DAMAGE,
                     by: at,
                 });
-                turn.stage = row.stage.map(stage);
-                turn.placed = match row.walls {
-                    Some(WallPlacement::Place) => Some(placed_walls()),
-                    Some(WallPlacement::Unchanged) | None => None,
-                };
-                turn.flyby = row.flyby.map(flyby_requests);
+                ActorAction::Ridley {
+                    shake: row.shake.map(shake_start),
+                    stage: row.stage.map(stage),
+                    placed: match row.walls {
+                        Some(WallPlacement::Place) => Some(placed_walls()),
+                        Some(WallPlacement::Unchanged) | None => None,
+                    },
+                    flyby: row.flyby.map(flyby_requests),
+                    sounds: Vec::new(),
+                    picture_sound: None,
+                    late_room_sound: None,
+                }
             }
             HeadActor::Warning { .. } => {
                 assert!(
@@ -3806,10 +3809,13 @@ fn vector_turn(
                         .flatten()
                         .all(|&name| name == ShownName::Glow)
                 );
-                turn.defeat = match row.escape {
-                    Some(EscapeStart::Starts) => Some(CeresDefeat::MainBoss),
-                    Some(EscapeStart::Unchanged) | None => None,
-                };
+                ActorAction::Warning {
+                    defeat: match row.escape {
+                        Some(EscapeStart::Starts) => Some(CeresDefeat::MainBoss),
+                        Some(EscapeStart::Unchanged) | None => None,
+                    },
+                    sound: None,
+                }
             }
             HeadActor::Lights | HeadActor::Overlay(_) => {
                 assert!(
@@ -3818,26 +3824,39 @@ fn vector_turn(
                         .flatten()
                         .all(|&name| name == ShownName::Beacon)
                 );
-                turn.drew = match row.burst {
-                    Some(RumbleBurstOffer::Bursts) => Some(drew()),
-                    Some(RumbleBurstOffer::Quiet) | None => None,
-                };
+                ActorAction::Overlay {
+                    turn: OverlayTurn {
+                        figure: None,
+                        lights: None,
+                        burst: None,
+                        start_rotation: None,
+                    },
+                    drew: match row.burst {
+                        Some(RumbleBurstOffer::Bursts) => Some(drew()),
+                        Some(RumbleBurstOffer::Quiet) | None => None,
+                    },
+                }
             }
         },
         StationActor::Room(RoomActor::Vent(_)) => {
             let touch = row.hit.as_ref().map(touch);
-            turn.hit = touch.map(|hit| FrameHit {
+            hit = touch.map(|hit| FrameHit {
                 hit,
                 worth: 0,
                 by: at,
             });
-            turn.vent = Some(VentTurn::Unmounted { touch });
+            ActorAction::Vent(VentTurn::Unmounted { touch })
         }
         StationActor::Room(RoomActor::Door(_) | RoomActor::MountedVent(_)) => {
             panic!("{at:?} does not take an injected turn")
         }
+    };
+    ActorTurn {
+        at,
+        action,
+        hit,
+        colours: row.colours.iter().flatten().copied().map(shown).collect(),
     }
-    turn
 }
 
 fn any_door() -> RoomActor {
@@ -3919,12 +3938,21 @@ fn turn_row(turn: &ActorTurn) -> TurnRow {
     let colours: Vec<ShownName> = turn.colours.iter().map(shown_name).collect();
     TurnRow {
         at: turn.at.index(),
-        shake: turn.shake.map(size_row),
-        drew: turn.drew.map(|number| format!("{number:04X}")),
-        stage: turn.stage.map(stage_name),
-        ridley_outcome: turn.defeat.map(|_| RidleyOutcome::Defeated),
+        shake: turn.shake().map(size_row),
+        drew: turn.drew().map(|number| format!("{number:04X}")),
+        stage: turn.stage().map(stage_name),
+        ridley_outcome: match turn.action {
+            ActorAction::Warning {
+                defeat: Some(_), ..
+            } => Some(RidleyOutcome::Defeated),
+            ActorAction::Door { .. }
+            | ActorAction::Ridley { .. }
+            | ActorAction::Warning { defeat: None, .. }
+            | ActorAction::Overlay { .. }
+            | ActorAction::Vent(_) => None,
+        },
         hit: turn.hit.map(|_| ActorHit::Hit),
-        placed: turn.placed.map(|_| 2),
+        placed: turn.placed().map(|_| 2),
         colours: if colours.is_empty() {
             None
         } else {
@@ -4036,7 +4064,7 @@ impl StationVector {
         }
         let started: Vec<usize> = turns
             .iter()
-            .filter(|turn| turn.shake.is_some())
+            .filter(|turn| turn.shake().is_some())
             .map(|turn| turn.at.index())
             .collect();
         if let Some(expected) = &after.started {
@@ -4092,11 +4120,17 @@ impl StationVector {
                 &(row.phase, row.step, row.wait),
                 &(phase, step, wait),
             );
-            let read = row
-                .read
-                .and_then(|_| turn.and_then(|turn| turn.door_shake_frames_left));
+            let read = row.read.and_then(|_| match turn?.action {
+                ActorAction::Door {
+                    shake_frames_left, ..
+                } => Some(shake_frames_left),
+                ActorAction::Ridley { .. }
+                | ActorAction::Warning { .. }
+                | ActorAction::Overlay { .. }
+                | ActorAction::Vent(_) => None,
+            });
             compare(failures, (id, &format!("{field} read")), &row.read, &read);
-            let shake = turn.and_then(|turn| turn.shake).map(size_row);
+            let shake = turn.and_then(ActorTurn::shake).map(size_row);
             compare(
                 failures,
                 (id, &format!("{field} shake")),

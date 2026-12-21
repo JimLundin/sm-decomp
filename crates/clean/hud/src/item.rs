@@ -1,9 +1,12 @@
 use types::supplies::{Ammo, Selectable};
 
-pub const CYCLE_ORDER: [Selectable; 5] = [
-    Selectable::Ammo(Ammo::Missiles),
-    Selectable::Ammo(Ammo::SuperMissiles),
-    Selectable::Ammo(Ammo::PowerBombs),
-    Selectable::GrappleBeam,
-    Selectable::XRayScope,
-];
+pub const fn next_item(current: Option<Selectable>) -> Option<Selectable> {
+    match current {
+        None => Some(Selectable::Ammo(Ammo::Missiles)),
+        Some(Selectable::Ammo(Ammo::Missiles)) => Some(Selectable::Ammo(Ammo::SuperMissiles)),
+        Some(Selectable::Ammo(Ammo::SuperMissiles)) => Some(Selectable::Ammo(Ammo::PowerBombs)),
+        Some(Selectable::Ammo(Ammo::PowerBombs)) => Some(Selectable::GrappleBeam),
+        Some(Selectable::GrappleBeam) => Some(Selectable::XRayScope),
+        Some(Selectable::XRayScope) => None,
+    }
+}

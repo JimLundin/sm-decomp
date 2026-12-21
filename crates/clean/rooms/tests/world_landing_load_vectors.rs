@@ -669,7 +669,7 @@ fn run_vector(vector: &Vector) {
     );
 }
 
-fn vectors() -> Vec<Vector> {
+fn vectors() -> vector_file::NonEmpty<Vector> {
     vector_file::load_vectors("world-landing-load").expect("the vector file reads")
 }
 

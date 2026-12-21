@@ -835,6 +835,7 @@ dependencies = [
  "tilemap",
  "toml",
  "types",
+ "vector_file",
 ]
 
 [[package]]

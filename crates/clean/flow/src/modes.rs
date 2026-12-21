@@ -20,6 +20,7 @@ pub use intro_cut::{
 pub use opening::{
     IntroCompletion, IntroOpeningReport, MusicLoadTiming, OpeningCut, OpeningCutRefusal,
     OpeningCutReport, OpeningEvent, OpeningMusicCheckpoint, OpeningMusicContext, OpeningMusicPass,
-    OpeningMusicState, OpeningRecipient, OpeningSceneWork, OpeningWorkReport, take_opening_cut,
+    OpeningMusicState, OpeningRecipient, OpeningSceneWork, OpeningWorkReport,
+    SavedOpeningMusicState, take_opening_cut,
 };
 pub use scene::{Mode, ModeEnd};

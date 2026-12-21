@@ -1,4 +1,5 @@
 use crate::room::Area;
+use enum_map::EnumMap;
 use serde::{Deserialize, Serialize};
 
 pub const MAPPED_AREAS: [Area; 7] = [
@@ -79,8 +80,69 @@ impl AreaMap {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct AreaMaps(pub Vec<AreaMap>);
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(try_from = "Vec<AreaMap>")]
+pub struct AreaMaps {
+    by_area: EnumMap<types::Area, AreaMap>,
+    order: Vec<types::Area>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AreaMapFault {
+    Unmapped(Area),
+    Duplicate(Area),
+    Missing(Area),
+    PictureCount(Area),
+}
+
+impl core::fmt::Display for AreaMapFault {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::Unmapped(area) => write!(f, "area {area:?} has no map"),
+            Self::Duplicate(area) => write!(f, "duplicate map for {area:?}"),
+            Self::Missing(area) => write!(f, "missing map for {area:?}"),
+            Self::PictureCount(area) => write!(f, "wrong map picture count for {area:?}"),
+        }
+    }
+}
+
+impl TryFrom<Vec<AreaMap>> for AreaMaps {
+    type Error = AreaMapFault;
+
+    fn try_from(maps: Vec<AreaMap>) -> Result<Self, Self::Error> {
+        let size = usize::from(MAP_PICTURE_COLUMNS).wrapping_mul(usize::from(MAP_ROWS));
+        let mut by_area = EnumMap::<types::Area, Option<AreaMap>>::default();
+        let mut order = Vec::with_capacity(maps.len());
+        for map in maps {
+            let area = types::Area::try_from(map.area).map_err(AreaMapFault::Unmapped)?;
+            let slot = &mut by_area[area];
+            if slot.is_some() {
+                return Err(AreaMapFault::Duplicate(map.area));
+            }
+            if map.pictures.len() != size {
+                return Err(AreaMapFault::PictureCount(map.area));
+            }
+            *slot = Some(map);
+            order.push(area);
+        }
+        let by_area = by_area
+            .try_map(|area, map| map.ok_or_else(|| AreaMapFault::Missing(Area::from(area))))?;
+        Ok(Self { by_area, order })
+    }
+}
+
+impl Serialize for AreaMaps {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_seq(self.order.iter().map(|&area| self.get(area)))
+    }
+}
+
+impl AreaMaps {
+    #[must_use]
+    pub fn get(&self, area: types::Area) -> &AreaMap {
+        &self.by_area[area]
+    }
+}
 
 #[cfg(test)]
 mod tests;

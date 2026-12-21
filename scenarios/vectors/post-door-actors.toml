@@ -6,9 +6,28 @@ entries = ["ActorsAfterDoorReport"]
 source = "recorded"
 row = "Ceres return passage"
 first = 1615
-shade_changes = ["Held", "Held", "Changed", "Held", "Held", "Held", "Changed", "Held", "Held", "Held", "Changed", "Held", "Held", "Held", "Changed", "Held", "Held", "Held", "Changed", "Held"]
-actor_increments = [0, 0, 4, 0, 0, 0, 4, 0, 0, 0, 4, 0, 0, 0, 4, 0, 0, 0, 4, 0]
-finished = ["Overrun", "Overrun", "Overrun", "Finished", "Overrun", "Overrun", "Overrun", "Finished", "Overrun", "Overrun", "Overrun", "Finished", "Overrun", "Overrun", "Overrun", "Finished", "Overrun", "Overrun", "Overrun", "Finished"]
+cuts = [
+    { shade = "Held", actor_increment = 0, finished = "Overrun" },
+    { shade = "Held", actor_increment = 0, finished = "Overrun" },
+    { shade = "Changed", actor_increment = 4, finished = "Overrun" },
+    { shade = "Held", actor_increment = 0, finished = "Finished" },
+    { shade = "Held", actor_increment = 0, finished = "Overrun" },
+    { shade = "Held", actor_increment = 0, finished = "Overrun" },
+    { shade = "Changed", actor_increment = 4, finished = "Overrun" },
+    { shade = "Held", actor_increment = 0, finished = "Finished" },
+    { shade = "Held", actor_increment = 0, finished = "Overrun" },
+    { shade = "Held", actor_increment = 0, finished = "Overrun" },
+    { shade = "Changed", actor_increment = 4, finished = "Overrun" },
+    { shade = "Held", actor_increment = 0, finished = "Finished" },
+    { shade = "Held", actor_increment = 0, finished = "Overrun" },
+    { shade = "Held", actor_increment = 0, finished = "Overrun" },
+    { shade = "Changed", actor_increment = 4, finished = "Overrun" },
+    { shade = "Held", actor_increment = 0, finished = "Finished" },
+    { shade = "Held", actor_increment = 0, finished = "Overrun" },
+    { shade = "Held", actor_increment = 0, finished = "Overrun" },
+    { shade = "Changed", actor_increment = 4, finished = "Overrun" },
+    { shade = "Held", actor_increment = 0, finished = "Finished" },
+]
 
 [[post_door]]
 id = "R-ordinary-darkening"
@@ -16,9 +35,13 @@ entries = ["ActorsAfterDoorReport"]
 source = "recorded"
 row = "Ceres ordinary passage"
 first = 185
-shade_changes = ["Held", "Changed", "Held", "Held", "Changed"]
-actor_increments = [0, 2, 0, 0, 2]
-finished = ["Overrun", "Finished", "Overrun", "Overrun", "Finished"]
+cuts = [
+    { shade = "Held", actor_increment = 0, finished = "Overrun" },
+    { shade = "Changed", actor_increment = 2, finished = "Finished" },
+    { shade = "Held", actor_increment = 0, finished = "Overrun" },
+    { shade = "Held", actor_increment = 0, finished = "Overrun" },
+    { shade = "Changed", actor_increment = 2, finished = "Finished" },
+]
 
 [[post_door]]
 id = "R-darkening-ends"
@@ -26,9 +49,10 @@ entries = ["ActorsAfterDoorReport"]
 source = "recorded"
 row = "Ceres ordinary passage"
 first = 223
-shade_changes = ["Changed", "Changed"]
-actor_increments = [2, 0]
-finished = ["Finished", "Finished"]
+cuts = [
+    { shade = "Changed", actor_increment = 2, finished = "Finished" },
+    { shade = "Changed", actor_increment = 0, finished = "Finished" },
+]
 
 [[post_door]]
 id = "C-report-admits"

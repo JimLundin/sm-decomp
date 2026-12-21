@@ -105,8 +105,8 @@ name = "audio-music-turns-dropped"
 rule = "audio-transport/FrameCadence"
 responsibility = "audio"
 file = "crates/game/src/production/audio.rs"
-before = "        .play(work, cadence)"
-after = "        .play(work, FrameCadence { music: sound::frame::TurnCount::ZERO, ..cadence })"
+before = "        .play_once(work, cadence)"
+after = "        .play_once(work, FrameCadence { music: sound::frame::TurnCount::ZERO, ..cadence })"
 case = "audio/native-control"
 
 [[fault]]
@@ -114,8 +114,7 @@ name = "audio-effect-turns-after-service"
 rule = "audio-transport/FrameCadence"
 responsibility = "audio"
 file = "crates/game/src/production/audio.rs"
-before = '''    let report = playback
-        .play(work, cadence)'''
+before = '''    let (playback, report) = content'''
 after = '''    use sound::frame::{EffectCadence, TurnCount};
     let effects = match cadence.effects {
         EffectCadence::AroundService { before, after } => EffectCadence::AroundService {
@@ -124,8 +123,8 @@ after = '''    use sound::frame::{EffectCadence, TurnCount};
         },
         other => other,
     };
-    let report = playback
-        .play(work, FrameCadence { effects, ..cadence })'''
+    let cadence = FrameCadence { effects, ..cadence };
+    let (playback, report) = content'''
 case = "audio/native-control"
 
 [[fault]]
@@ -248,16 +247,15 @@ name = "sender-offer-demo-bypassed"
 rule = "audio-sender/EffectJoins"
 responsibility = "audio-sender"
 file = "crates/game/src/production/audio.rs"
-before = '''    let report = playback
-        .play(work, cadence)'''
+before = '''    let (playback, report) = content'''
 after = '''    let mut work = work.to_vec();
     for step in &mut work {
         if let EffectWork::SampledOffer { current, .. } = step {
             current.demo = sound::DemoPlayback::Inactive;
         }
     }
-    let report = playback
-        .play(&work, cadence)'''
+    let work = work.as_slice();
+    let (playback, report) = content'''
 case = "sender-offer/deny-demo"
 
 [[fault]]
@@ -401,8 +399,8 @@ case = "chain-any-0003-DFD7/0-2516"
 name = "played-contents-suit-varia"
 responsibility = "played"
 file = "crates/game/src/content/loader.rs"
-before = "power: samus.suits.power.seen(),"
-after = "power: samus.suits.varia.seen(),"
+before = "suits: samus.suits.map(|_, row| row.seen()),"
+after = "suits: samus.suits.map(|suit, row| if suit == types::suit::Suit::Power { samus.suits[types::suit::Suit::Varia].seen() } else { row.seen() }),"
 case = "chain-any-0003-DFD7/0-309"
 
 [[fault]]
@@ -2219,8 +2217,8 @@ case = "landing-site/receiving-prefix"
 name = "landing-checkpoint-loses-load-progress"
 responsibility = "landing-site"
 file = "crates/game/src/exact/checkpoint.rs"
-before = "let (mut world, published_light) = decode_world(state)?;"
-after = '''let (mut world, published_light) = decode_world(state)?;
+before = "let mut world = restore_music(*world, content)?;"
+after = '''let mut world = restore_music(*world, content)?;
             if let Some(crate::ModeState::Escape(state)) = &mut world.mode
                 && let crate::production::escape_departure::State::LandingSite(run) = state.as_mut()
                 && let crate::production::played::landing_site::State::Begun(begun) = &mut run.loader

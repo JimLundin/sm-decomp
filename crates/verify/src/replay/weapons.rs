@@ -4,7 +4,7 @@ use data::assets::projectile as asset;
 use enum_map::EnumMap;
 use game::production::weapons::ActorSlotIdentity;
 use game::production::weapons::{ActorOccurrence, DoorOpportunity, QuietBeamWorld, WeaponsOutputs};
-use game::weapons_projectiles_bridge::{self as bridge, PowerContent};
+use game::weapons_projectiles_bridge::PowerContent;
 use projectiles as beam;
 use std::num::Wrapping;
 use types::weapons::FiringDirection;
@@ -60,7 +60,7 @@ impl Content {
             .iter()
             .position(|at| *at == pointer)
             .and_then(|at| u16::try_from(at).ok())
-            .map(bridge::picture)
+            .map(beam::PictureId)
             .ok_or_else(|| data_failure(None, "weapons picture observation"))
     }
 
@@ -292,7 +292,7 @@ fn decode(wram: &[u8], content: &Content) -> Result<beam::State, Outcome> {
         x: beam::PixelFraction(0),
         y: beam::PixelFraction(0),
     }));
-    state.cooldown = beam::FrameWord(word(wram, 0x0ccc)?);
+    state.cooldown = beam::ShotCooldown(word(wram, 0x0ccc)?);
     state.count = beam::ShotCount(word(wram, 0x0cce)?);
     for (index, shot) in state.slots.values_mut().enumerate() {
         *shot = observed_slot(wram, index.saturating_mul(2), content)?;
@@ -314,7 +314,7 @@ fn observed_slot(
     content: &Content,
 ) -> Result<beam::ShotState, Outcome> {
     let w = |at: usize| word(wram, at.saturating_add(offset));
-    let trail = beam::FrameWord(w(0x0c90)?);
+    let trail = beam::WrappingTimer(w(0x0c90)?);
     let fraction = types::Pair {
         x: beam::PixelFraction(w(0x0b8c)?),
         y: beam::PixelFraction(w(0x0ba0)?),
@@ -369,10 +369,10 @@ fn observed_slot(
         damage: beam::Damage::new(w(0x0c2c)?)
             .ok_or_else(|| data_failure(None, "weapons damage"))?,
         trail,
-        clip: bridge::clip_id(id),
+        clip: beam::ClipId::PowerBeam(id),
         next_frame: beam::ClipFrame::new(cursor, places.frames.len())
             .ok_or_else(|| data_failure(None, "weapons cursor relation"))?,
-        remaining_hold: beam::FrameWord(w(0x0c54)?),
+        remaining_hold: beam::WrappingTimer(w(0x0c54)?),
         picture: Some(content.picture(w(0x0cb8)?)?),
         trail_appearance: None,
     };
@@ -414,11 +414,11 @@ struct RecordedBeam {
     speed: types::Pair<beam::BeamSpeed>,
     radius: types::Pair<beam::Radius>,
     damage: beam::Damage,
-    trail: beam::FrameWord,
-    clip: beam::ClipId,
+    trail: beam::WrappingTimer,
+    clip: &'static str,
     next_frame: beam::ClipFrame,
-    remaining_hold: beam::FrameWord,
-    picture: Option<beam::PictureId>,
+    remaining_hold: beam::WrappingTimer,
+    picture: Option<String>,
 }
 
 impl From<&beam::ShotBody> for RecordedBeam {
@@ -430,10 +430,12 @@ impl From<&beam::ShotBody> for RecordedBeam {
             radius: body.radius,
             damage: body.damage,
             trail: body.trail,
-            clip: body.clip.clone(),
+            clip: game::exact::projectiles::archived_clip_name(body.clip),
             next_frame: body.next_frame,
             remaining_hold: body.remaining_hold,
-            picture: body.picture.clone(),
+            picture: body
+                .picture
+                .map(game::exact::projectiles::archived_picture_name),
         }
     }
 }
@@ -441,7 +443,7 @@ impl From<&beam::ShotBody> for RecordedBeam {
 #[derive(serde::Serialize)]
 enum Slot {
     Free {
-        trail: beam::FrameWord,
+        trail: beam::WrappingTimer,
         retained_fraction: types::Pair<beam::PixelFraction>,
     },
     Flying(RecordedBeam),

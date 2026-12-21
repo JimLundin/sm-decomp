@@ -1,19 +1,5 @@
 use super::*;
 const GROUP: SoundGroup = SoundGroup::Contact;
-fn history(counts: &[u8]) -> ReleaseHistory {
-    counts.iter().copied().map(release_memory).collect()
-}
-fn span(fixture: &SpanFixture) -> EffectSpan {
-    EffectSpan {
-        duration: EffectTurns(nz(fixture.duration)),
-        pitch: ep(fixture.pitch),
-        timbre: TimbreId(fixture.timbre),
-        motion: fixture.motion.as_ref().map(|motion| PitchMotion {
-            speed: nz(motion.speed),
-            target: ep(motion.target),
-        }),
-    }
-}
 fn clip(spans: Vec<EffectSpan>) -> EffectClip {
     EffectClip {
         parts: spans
@@ -26,7 +12,7 @@ fn clip(spans: Vec<EffectSpan>) -> EffectClip {
     }
 }
 fn prepared_footstep(root: &Vectors, retained: ReleaseHistory) -> (State, Vec<TrackContent>) {
-    let (song, tracks) = song(&root.progress[0].tracks, &root.fixture_mix);
+    let (song, tracks) = song(&root.progress.first().tracks, &root.fixture_mix);
     let mut state = fresh_state(song);
     state.groups[GROUP] = GroupState {
         history: retained,
@@ -45,77 +31,79 @@ fn stage(state: &mut State, cue: CueId) {
     state.groups[GROUP].staged = Request::Cue(cue);
 }
 pub fn history_vector(row: &HistoryRow, root: &Vectors) {
-    let (mut state, tracks) = prepared_footstep(root, history(&row.initial_history));
+    let (mut state, tracks) = prepared_footstep(root, row.initial_history.clone());
     let content = content(
         BTreeMap::from([
             (
                 CueId::Footstep,
                 clip(Vec::from_iter(std::iter::repeat_n(
-                    span(&row.prior_span),
+                    row.prior_span.clone(),
                     row.prior_parts,
                 ))),
             ),
-            (CueId::Land, clip(Vec::from([span(&row.one_span)]))),
-            (CueId::Door, clip(row.door_spans.iter().map(span).collect())),
+            (CueId::Land, clip(Vec::from([row.one_span.clone()]))),
+            (CueId::Door, clip(row.door_spans.clone())),
         ]),
         tracks,
     );
-    assert_eq!(row.steps.len(), row.history.len());
-    assert_eq!(row.steps.len(), row.owned.len());
-    let expected = row.history.iter().zip(&row.owned);
-    for (i, (step, (counts, &owned))) in row.steps.iter().zip(expected).enumerate() {
-        match step {
-            Step::AllocatePrior => assert_eq!(i, 0),
-            Step::Advance => {}
-            Step::PrepareOne => stage(&mut state, CueId::Land),
-            Step::PrepareDoor => stage(&mut state, CueId::Door),
+    for (i, step) in row.steps.iter().enumerate() {
+        match step.action {
+            HistoryAction::AllocatePrior => assert_eq!(i, 0),
+            HistoryAction::Advance => {}
+            HistoryAction::PrepareOne => stage(&mut state, CueId::Land),
+            HistoryAction::PrepareDoor => stage(&mut state, CueId::Door),
         }
         play(&mut state, &content, &[], ONE_EFFECT_TURN);
-        if matches!(step, Step::PrepareDoor) {
-            state
-                .reservations
-                .insert(effect_voice(row.door_external_voice));
+        if matches!(step.action, HistoryAction::PrepareDoor) {
+            state.reservations.insert(row.door_external_voice);
         }
         let audio = &state.groups[GROUP];
         let label = format!("{} step {i}", row.id);
-        assert_eq!(audio.history, history(counts), "{label}");
-        assert_eq!(audio.playback.owned_voices().len(), owned, "{label}");
+        assert_eq!(audio.history, step.expect.history, "{label}");
+        assert_eq!(
+            audio.playback.owned_voices().len(),
+            step.expect.owned,
+            "{label}"
+        );
     }
 }
 pub fn echo_vector(row: &EchoRow, root: &Vectors) {
-    let (mut state, tracks) = prepared_footstep(root, history(&row.release_history));
-    state.song.mix.echo_voices = voices(&row.initial_echo);
-    state.reservations = effect_voices(&row.external_voices);
+    let (mut state, tracks) = prepared_footstep(root, row.release_history.clone());
+    state.song.mix.echo_voices.clone_from(&row.initial_echo);
+    state.reservations.clone_from(&row.external_voices);
     let effects = BTreeMap::from([(
         CueId::Footstep,
         clip(Vec::from_iter(std::iter::repeat_n(
-            span(&row.span),
+            row.span.clone(),
             row.parts,
         ))),
     )]);
     let effect_content = content(effects.clone(), tracks);
     for turn in 0..row.turns {
         play(&mut state, &effect_content, &[], ONE_EFFECT_TURN);
-        assert_eq!(state.song.mix.echo_voices, voices(&row.after_echo));
+        assert_eq!(state.song.mix.echo_voices, row.after_echo);
         if turn == 0 {
             let acquired: Vec<_> = live_parts(&state.groups[GROUP].playback)
                 .into_iter()
                 .map(|(_, live)| live.voice)
                 .collect();
-            let expected: Vec<_> = row.after_voices.iter().copied().map(effect_voice).collect();
-            assert_eq!(acquired, expected);
+            assert_eq!(acquired, row.after_voices);
         }
     }
     assert!(state.groups[GROUP].playback.owned_voices().is_empty());
     reselect_echo(&row.reselect_echo, &mut state, effects);
 }
-fn reselect_echo(reselected: &[u8], state: &mut State, effects: BTreeMap<CueId, EffectClip>) {
+fn reselect_echo(
+    reselected: &BTreeSet<VoiceId>,
+    state: &mut State,
+    effects: BTreeMap<CueId, EffectClip>,
+) {
     let reservations = state.reservations.clone();
     let groups = state.groups.clone();
     let selecting = TrackContent {
         phrases: Vec::from([Vec::from([
             MusicEvent::EchoMix {
-                voices: voices(reselected),
+                voices: reselected.clone(),
                 left: 1,
                 right: 1,
             },
@@ -129,15 +117,15 @@ fn reselect_echo(reselected: &[u8], state: &mut State, effects: BTreeMap<CueId, 
     }
     let music_content = content(effects, vec![selecting; state.song.tracks.len()]);
     play(state, &music_content, &[], ONE_MUSIC_TURN);
-    assert_eq!(state.song.mix.echo_voices, voices(reselected));
+    assert_eq!(&state.song.mix.echo_voices, reselected);
     assert_eq!(state.reservations, reservations);
     assert_eq!(state.groups, groups);
 }
 #[test]
 fn restoring_and_idle_frames_keep_caller_supplied_dormant_history() {
     let root = vectors();
-    let row = &root.effect_echo[0];
-    let effects = BTreeMap::from([(CueId::Footstep, clip(vec![span(&row.span)]))]);
+    let row = root.effect_echo.first();
+    let effects = BTreeMap::from([(CueId::Footstep, clip(vec![row.span.clone()]))]);
     for count in 0u8..=u8::MAX {
         let retained = release_memory(count);
         for playback in [
@@ -162,5 +150,49 @@ fn restoring_and_idle_frames_keep_caller_supplied_dormant_history() {
             assert_eq!(state.groups, groups);
             assert_eq!(state.song, song);
         }
+    }
+}
+
+const SINGLE_HISTORY_STEP: &str = r#"
+id = "H-one-step"
+initial_history = [{ Active = 1 }, { Active = 1 }]
+prior_parts = 1
+prior_span = { duration = 1, pitch = 24, timbre = 0 }
+one_span = { duration = 1, pitch = 24, timbre = 0 }
+door_spans = [{ duration = 255, pitch = 13, timbre = 0 }]
+door_external_voice = "V7"
+[[steps]]
+action = "AllocatePrior"
+expect = { history = ["Inactive", { Active = 1 }], owned = 1 }
+"#;
+
+#[test]
+fn decodes_and_runs_one_history_step() {
+    let row = toml::from_str(SINGLE_HISTORY_STEP).unwrap();
+    history_vector(&row, &vectors());
+}
+
+#[test]
+#[should_panic(expected = "H-one-step step 0")]
+fn wrong_history_expectation_fails_at_its_cut() {
+    let raw = SINGLE_HISTORY_STEP.replace("owned = 1", "owned = 0");
+    let row = toml::from_str(&raw).unwrap();
+    history_vector(&row, &vectors());
+}
+
+#[test]
+fn history_fixture_requires_a_paired_step() {
+    let (start, _) = SINGLE_HISTORY_STEP.split_once("[[steps]]").unwrap();
+    let (without_expect, _) = SINGLE_HISTORY_STEP.split_once("expect =").unwrap();
+    for (raw, expected_error) in [
+        (format!("{start}steps = []"), "expected at least one entry"),
+        (without_expect.to_owned(), "missing field `expect`"),
+        (
+            SINGLE_HISTORY_STEP.replace("action = \"AllocatePrior\"\n", ""),
+            "missing field `action`",
+        ),
+    ] {
+        let error = toml::from_str::<HistoryRow>(&raw).err().unwrap();
+        assert!(error.to_string().contains(expected_error), "{error}");
     }
 }

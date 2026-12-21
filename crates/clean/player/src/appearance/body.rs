@@ -11,7 +11,7 @@ use crate::appearance::dust::RoomPoint;
 use crate::appearance::elevator::ShaftView;
 use crate::appearance::inputs::Figure;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct BodyLook {
     pub figure: Figure,
     pub step: Step,

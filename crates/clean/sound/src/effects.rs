@@ -1,3 +1,4 @@
+use crate::admission::Inadmissible;
 use crate::audio::{
     CueId, EffectClip, EffectPartContent, EffectSpan, EffectVoiceId, GroupState, LivePart,
     PartState, Playback, ReleaseMemory, Request, VoiceId, count_down,
@@ -20,68 +21,180 @@ pub(crate) enum EffectTurnError {
     InsufficientVoices(CueId),
 }
 
-pub fn turn(
-    group: &mut GroupState,
-    clips: &BTreeMap<CueId, EffectClip>,
+#[derive(Clone, Debug)]
+pub(crate) struct PlayingPart<'a> {
+    pub state: PartState,
+    pub graph: &'a EffectPartContent,
+    release: ReleaseMemory,
+}
+
+#[derive(Clone, Debug)]
+enum Current<'a> {
+    Empty,
+    Prepared {
+        cue: CueId,
+        clip: &'a EffectClip,
+    },
+    Active {
+        cue: CueId,
+        parts: Vec<PlayingPart<'a>>,
+    },
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct AdmittedGroup<'a> {
+    pub handled: Request,
+    pub staged: Request,
+    pub reply: Request,
+    current: Current<'a>,
+    dormant: Vec<ReleaseMemory>,
+}
+
+impl<'a> AdmittedGroup<'a> {
+    pub(crate) fn restore(
+        saved: GroupState,
+        clips: &'a BTreeMap<CueId, EffectClip>,
+    ) -> Result<Self, Inadmissible> {
+        let GroupState {
+            history,
+            handled,
+            staged,
+            reply,
+            playback,
+        } = saved;
+        let mut history = history.into_iter();
+        let current = match playback {
+            Playback::Empty => Current::Empty,
+            Playback::Prepared { cue } => Current::Prepared {
+                cue,
+                clip: clips.get(&cue).ok_or(Inadmissible::PreparedCue)?,
+            },
+            Playback::Active { cue, parts } => {
+                let clip = clips.get(&cue).ok_or(Inadmissible::LiveCue)?;
+                let paired = pair(parts, clip, &mut history).ok_or(Inadmissible::LivePartShape)?;
+                Current::Active { cue, parts: paired }
+            }
+        };
+        Ok(Self {
+            handled,
+            staged,
+            reply,
+            current,
+            dormant: history.collect(),
+        })
+    }
+
+    pub(crate) fn active(&self) -> &[PlayingPart<'a>] {
+        match &self.current {
+            Current::Active { parts, .. } => parts,
+            Current::Empty | Current::Prepared { .. } => &[],
+        }
+    }
+
+    pub(crate) fn owned_voices(&self) -> impl Iterator<Item = EffectVoiceId> {
+        self.active().iter().filter_map(|part| match &part.state {
+            PartState::Live(live) => Some(live.voice),
+            PartState::Finished => None,
+        })
+    }
+
+    fn protected(&self) -> bool {
+        match &self.current {
+            Current::Prepared { cue, .. } => *cue == CueId::Door,
+            Current::Active { cue, .. } => {
+                *cue == CueId::Door && self.owned_voices().next().is_some()
+            }
+            Current::Empty => false,
+        }
+    }
+
+    fn prepare(&mut self, cue: CueId, clip: &'a EffectClip) {
+        let previous = core::mem::replace(&mut self.current, Current::Prepared { cue, clip });
+        if let Current::Active { parts, .. } = previous {
+            self.dormant = parts
+                .into_iter()
+                .map(|part| part.release)
+                .chain(core::mem::take(&mut self.dormant))
+                .collect();
+        }
+    }
+}
+
+impl From<AdmittedGroup<'_>> for GroupState {
+    fn from(group: AdmittedGroup<'_>) -> Self {
+        let mut history = Vec::new();
+        let playback = match group.current {
+            Current::Empty => Playback::Empty,
+            Current::Prepared { cue, .. } => Playback::Prepared { cue },
+            Current::Active { cue, parts } => {
+                let parts = parts
+                    .into_iter()
+                    .map(|part| {
+                        history.push(part.release);
+                        part.state
+                    })
+                    .collect();
+                Playback::Active { cue, parts }
+            }
+        };
+        history.extend(group.dormant);
+        Self {
+            history,
+            playback,
+            handled: group.handled,
+            staged: group.staged,
+            reply: group.reply,
+        }
+    }
+}
+
+fn pair<'a>(
+    states: Vec<PartState>,
+    clip: &'a EffectClip,
+    history: &mut impl Iterator<Item = ReleaseMemory>,
+) -> Option<Vec<PlayingPart<'a>>> {
+    let mut graphs = clip.parts.iter();
+    let mut parts = Vec::with_capacity(states.len());
+    for state in states {
+        parts.push(PlayingPart {
+            state,
+            graph: graphs.next()?,
+            release: history.next()?,
+        });
+    }
+    if graphs.next().is_some() {
+        return None;
+    }
+    Some(parts)
+}
+
+pub(crate) fn turn<'a>(
+    group: &mut AdmittedGroup<'a>,
+    clips: &'a BTreeMap<CueId, EffectClip>,
     occupied: &BTreeSet<EffectVoiceId>,
     echo_voices: &mut BTreeSet<VoiceId>,
 ) -> Result<(), EffectTurnError> {
-    let next = staged_selection(group);
+    let changed = group.staged != group.handled;
     group.handled = group.staged;
-    if let Some(cue) = next {
-        clips.get(&cue).ok_or(EffectTurnError::MissingClip(cue))?;
-        group.playback = Playback::Prepared { cue };
+    if let Request::Cue(cue) = group.staged
+        && changed
+        && !group.protected()
+    {
+        let clip = clips.get(&cue).ok_or(EffectTurnError::MissingClip(cue))?;
+        group.prepare(cue, clip);
         return Ok(());
     }
-    play(group, clips, occupied, echo_voices)
-}
-fn staged_selection(group: &GroupState) -> Option<CueId> {
-    match group.staged {
-        Request::Cue(cue) if group.staged != group.handled && !protected(&group.playback) => {
-            Some(cue)
-        }
-        Request::Absent | Request::Cue(_) => None,
-    }
-}
-fn protected(playback: &Playback) -> bool {
-    match playback {
-        Playback::Prepared { cue } => *cue == CueId::Door,
-        Playback::Active { cue, parts } => {
-            *cue == CueId::Door && parts.iter().any(|part| matches!(part, PartState::Live(_)))
-        }
-        Playback::Empty => false,
-    }
-}
-fn play(
-    group: &mut GroupState,
-    clips: &BTreeMap<CueId, EffectClip>,
-    occupied: &BTreeSet<EffectVoiceId>,
-    echo_voices: &mut BTreeSet<VoiceId>,
-) -> Result<(), EffectTurnError> {
-    let cue = match group.playback {
-        Playback::Empty => return Ok(()),
-        Playback::Prepared { cue } | Playback::Active { cue, .. } => cue,
-    };
-    let clip = clips.get(&cue).ok_or(EffectTurnError::MissingClip(cue))?;
-    if matches!(group.playback, Playback::Prepared { .. }) {
-        let parts = allocate(clip.parts.len(), occupied, echo_voices)
+    if let Current::Prepared { cue, clip } = group.current {
+        let states = allocate(clip.parts.len(), occupied, echo_voices)
             .ok_or(EffectTurnError::InsufficientVoices(cue))?;
-        group.playback = Playback::Active { cue, parts };
+        let mut history = core::mem::take(&mut group.dormant).into_iter();
+        let parts = pair(states, clip, &mut history).ok_or(EffectTurnError::PartMismatch(cue))?;
+        group.dormant = history.collect();
+        group.current = Current::Active { cue, parts };
     }
-    if let Playback::Active { parts, .. } = &mut group.playback {
-        if parts.len() != clip.parts.len() || parts.len() > group.history.len() {
-            return Err(EffectTurnError::PartMismatch(cue));
-        }
-        for (index, part) in parts.iter_mut().enumerate() {
-            let graph = clip
-                .parts
-                .get(index)
-                .ok_or(EffectTurnError::PartMismatch(cue))?;
-            let release = group
-                .history
-                .get_mut(index)
-                .ok_or(EffectTurnError::PartMismatch(cue))?;
-            advance_part(part, release, graph);
+    if let Current::Active { parts, .. } = &mut group.current {
+        for part in parts {
+            advance_part(&mut part.state, &mut part.release, part.graph);
         }
     }
     Ok(())

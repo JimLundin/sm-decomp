@@ -8,7 +8,9 @@ pub enum UpdateMode {
     ShotsOnly,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Enum, Serialize, Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Enum, Serialize, Deserialize,
+)]
 pub enum FiringDirection {
     Left,
     Right,

@@ -201,9 +201,21 @@ fn standing(
 fn palettes(check: &mut Check, rom: Lorom<'_>, content: &Content) {
     let art = &content.rooms.samus;
     for (name, source, row) in [
-        ("Samus power suit", 0x9400, art.suits.power),
-        ("Samus Varia suit", 0x9520, art.suits.varia),
-        ("Samus Gravity suit", 0x9800, art.suits.gravity),
+        (
+            "Samus power suit",
+            0x9400,
+            art.suits[types::suit::Suit::Power],
+        ),
+        (
+            "Samus Varia suit",
+            0x9520,
+            art.suits[types::suit::Suit::Varia],
+        ),
+        (
+            "Samus Gravity suit",
+            0x9800,
+            art.suits[types::suit::Suit::Gravity],
+        ),
         ("Samus hurt", 0xa380, art.hurt),
         ("Samus cinematic grey", 0xa3a0, art.cinematic_grey),
     ] {

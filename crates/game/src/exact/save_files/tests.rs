@@ -81,3 +81,37 @@ fn recognized_and_opaque_supply_words_round_trip() {
         }
     }
 }
+
+#[test]
+fn destination_and_area_words_round_trip_even_when_unnamed() {
+    use ::save_files::{Destination, StoredArea};
+    use types::save_files::OpaqueValue;
+
+    let format = Format::test_format();
+    let mut payload = EncodedRun::zeroed();
+    for (code, destination) in [
+        (0, Destination::Intro),
+        (5, Destination::InPlay),
+        (0x1f, Destination::CeresArrival),
+        (0x22, Destination::ZebesFlight),
+        (6, Destination::Unrecognized(OpaqueValue::Word(6))),
+    ] {
+        payload.as_mut_slice()[170] = code;
+        for (stored, area) in [
+            (0, StoredArea::Known(Area::Crateria)),
+            (1, StoredArea::Known(Area::Brinstar)),
+            (2, StoredArea::Known(Area::Norfair)),
+            (3, StoredArea::Known(Area::WreckedShip)),
+            (4, StoredArea::Known(Area::Maridia)),
+            (5, StoredArea::Known(Area::Tourian)),
+            (6, StoredArea::Known(Area::Ceres)),
+            (7, StoredArea::Unrecognized(OpaqueValue::Word(7))),
+        ] {
+            payload.as_mut_slice()[172] = stored;
+            let run = format.decode(&payload);
+            assert_eq!(run.restart.destination, destination);
+            assert_eq!(run.restart.area, area);
+            assert_eq!(format.encode(&run), payload);
+        }
+    }
+}

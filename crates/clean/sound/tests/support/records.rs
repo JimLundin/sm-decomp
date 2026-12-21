@@ -1,169 +1,61 @@
 use super::*;
-use serde::de::IgnoredAny;
+use vector_file::NonEmpty;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Vectors {
     pub schema: String,
-    pub fixture_mix: MixFixture,
-    pub sender: Vec<SenderRow>,
-    pub offer: Vec<OfferRow>,
-    pub phrase: Vec<PhraseRow>,
-    pub ramp: Vec<RampRow>,
-    pub restart: Vec<RestartRow>,
-    pub progress: Vec<ProgressRow>,
-    pub staged: Vec<StagedRow>,
-    pub control: Vec<ControlRow>,
-    pub effect: Vec<EffectRow>,
-    pub inactive_ramp: Vec<InactiveRampRow>,
-    pub content_admission: Vec<AdmissionRow>,
-    pub resident_reply: Vec<ResidentRow>,
-    pub effect_history: Vec<HistoryRow>,
-    pub effect_echo: Vec<EchoRow>,
-    pub frame: Vec<FrameRow>,
+    pub fixture_mix: SongMix,
+    pub sender: NonEmpty<SenderRow>,
+    pub offer: NonEmpty<OfferRow>,
+    pub phrase: NonEmpty<PhraseRow>,
+    pub ramp: NonEmpty<RampRow>,
+    pub restart: NonEmpty<RestartRow>,
+    pub progress: NonEmpty<ProgressRow>,
+    pub staged: NonEmpty<StagedRow>,
+    pub control: NonEmpty<ControlRow>,
+    pub effect: NonEmpty<EffectRow>,
+    pub inactive_ramp: NonEmpty<InactiveRampRow>,
+    pub content_admission: NonEmpty<AdmissionRow>,
+    pub resident_reply: NonEmpty<ResidentRow>,
+    pub effect_history: NonEmpty<HistoryRow>,
+    pub effect_echo: NonEmpty<EchoRow>,
+    pub frame: NonEmpty<FrameRow>,
 }
 pub fn vectors() -> Vectors {
     toml::from_str(&vector_file::read("audio-transport").expect("vector file"))
         .expect("decode all supplied vectors")
-}
-#[derive(Clone, Copy, Deserialize)]
-pub enum ProgressKind {
-    Ready,
-    AwaitCue,
-    ClearDelay,
-    AwaitClear,
-    ResetDelay,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SenderRow {
     pub id: String,
     pub group: Option<SoundGroup>,
-    pub state: ProgressKind,
-    pub value: u8,
-    pub queue: Vec<u8>,
-    pub reply: u8,
-    pub after_state: ProgressKind,
-    pub after_value: u8,
-    pub after_queue: Vec<u8>,
-    pub present: i16,
+    pub progress: SenderProgress,
+    pub queue: CueQueue,
+    pub reply: Request,
+    pub after_progress: SenderProgress,
+    pub after_queue: CueQueue,
+    pub present: Option<Request>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct OfferRow {
     pub id: String,
     pub group: Option<SoundGroup>,
-    pub queue: Vec<u8>,
-    pub cue: u8,
-    pub allowance: u8,
+    pub queue: CueQueue,
+    pub cue: CueId,
+    pub allowance: CueAllowance,
     pub sounds: Sounds,
     pub demo: DemoPlayback,
     pub power_bomb: ExplosionSuppression,
-    pub after_queue: Vec<u8>,
-}
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ArticulationFixture {
-    pub ratio: u8,
-    pub strength: u8,
-}
-#[derive(Deserialize)]
-#[serde(tag = "kind", deny_unknown_fields)]
-pub enum EventFixture {
-    Timing {
-        duration: u8,
-        articulation: Option<ArticulationFixture>,
-    },
-    Tone {
-        pitch: u8,
-    },
-    Sustain,
-    Loudness {
-        value: u8,
-    },
-    Ramp {
-        turns: u8,
-        target: u8,
-    },
-    MasterLoudness {
-        value: u8,
-    },
-    Timbre {
-        identity: u16,
-    },
-    PitchOffset {
-        fraction: i32,
-    },
-    Percussion {
-        identity: u16,
-    },
-    EchoMix {
-        voices: Vec<u8>,
-        left: u8,
-        right: u8,
-    },
-    EchoSpace {
-        delay: u8,
-        feedback: u8,
-        filter: u16,
-    },
-    RepeatPhrase {
-        phrase: usize,
-        count: u8,
-    },
-    CompletePhrase,
+    pub after_queue: CueQueue,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TrackFixture {
-    pub note: u8,
-    pub release: u8,
-    pub duration: u8,
-    pub articulation: u8,
-    pub pitch: u8,
-    pub loudness: u16,
-    pub position: PositionFixture,
-    pub repeat: RepeatFixture,
-    pub ramp: RampFixture,
-    pub phrases: Vec<Vec<EventFixture>>,
-}
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct PositionFixture {
-    pub phrase: usize,
-    pub cursor: usize,
-}
-#[derive(Deserialize)]
-#[serde(tag = "kind", deny_unknown_fields)]
-pub enum RepeatFixture {
-    Inactive,
-    Active { count: u8, return_cursor: usize },
-}
-#[derive(Deserialize)]
-#[serde(tag = "kind", deny_unknown_fields)]
-pub enum RampFixture {
-    Inactive,
-    Active {
-        remaining: u8,
-        target: u8,
-        delta: i16,
-    },
-}
-#[derive(Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct MixFixture {
-    pub percussion_set: u16,
-    pub master_loudness: u16,
-    pub echo_voices: BTreeSet<u8>,
-    pub echo_left: u16,
-    pub echo_right: u16,
-    pub echo_delay: u8,
-    pub feedback: u8,
-    pub filter_set: u16,
-    pub echo_writes_enabled: EchoWrites,
-    pub timbres: Vec<u16>,
-    pub tone_offsets: Vec<i32>,
-    pub note_strengths: Vec<u8>,
+    pub state: TrackState,
+    pub content: TrackContent,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -176,7 +68,7 @@ pub struct ProgressRow {
     pub after_note: u8,
     pub after_gate: u8,
     pub tracks: Vec<TrackFixture>,
-    pub mix: Option<MixFixture>,
+    pub mix: Option<SongMix>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -197,7 +89,7 @@ pub struct PhraseRow {
     pub after_release: u8,
     pub after_pitch: u8,
     pub tracks: Vec<TrackFixture>,
-    pub mix: Option<MixFixture>,
+    pub mix: Option<SongMix>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -210,7 +102,7 @@ pub struct RampRow {
     pub after_volume: u16,
     pub after_remaining: u8,
     pub tracks: Vec<TrackFixture>,
-    pub mix: Option<MixFixture>,
+    pub mix: Option<SongMix>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -236,7 +128,7 @@ pub struct RestartRow {
     pub after_second_volume: u16,
     pub after_first_ramp_remaining: u8,
     pub tracks: Vec<TrackFixture>,
-    pub mix: Option<MixFixture>,
+    pub mix: Option<SongMix>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -259,7 +151,7 @@ pub struct ControlRow {
     pub after_value: Option<u16>,
     pub duration: Option<u8>,
     pub ratio: Option<u8>,
-    pub voices: Option<Vec<u8>>,
+    pub voices: Option<BTreeSet<VoiceId>>,
     pub left: Option<u8>,
     pub right: Option<u8>,
     pub after_left: Option<u16>,
@@ -275,10 +167,10 @@ pub struct ControlRow {
     pub ramp_target: Option<u8>,
     pub ramp_delta: Option<i16>,
     pub after_ramp_remaining: Option<u8>,
-    pub reserved_voices: Option<Vec<u8>>,
-    pub after_reserved_voices: Option<Vec<u8>>,
+    pub reserved_voices: Option<BTreeSet<EffectVoiceId>>,
+    pub after_reserved_voices: Option<BTreeSet<EffectVoiceId>>,
     pub tracks: Vec<TrackFixture>,
-    pub mix: Option<MixFixture>,
+    pub mix: Option<SongMix>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum Decision {
@@ -295,12 +187,12 @@ pub enum StagedProtection {
 #[serde(deny_unknown_fields)]
 pub struct StagedRow {
     pub id: String,
-    pub handled: String,
-    pub staged: String,
+    pub handled: Request,
+    pub staged: Request,
     pub protection: StagedProtection,
     pub decision: Decision,
-    pub after_handled: String,
-    pub after_reply: String,
+    pub after_handled: Request,
+    pub after_reply: Request,
 }
 #[derive(Deserialize, PartialEq, Eq, Default)]
 pub enum FirstPart {
@@ -314,12 +206,11 @@ pub enum FirstPart {
 pub struct EffectRow {
     pub id: String,
     pub group: SoundGroup,
-    pub pitch: u8,
-    pub duration: u8,
-    pub slide_speed: Option<u8>,
-    pub slide_target: Option<u8>,
+    pub pitch: EffectPitch,
+    pub duration: EffectTurns,
+    pub motion: Option<PitchMotion>,
     #[serde(default)]
-    pub release: Vec<u8>,
+    pub release: ReleaseHistory,
     pub turns: u16,
     pub after_pitch: Option<u8>,
     pub after_fraction: Option<u8>,
@@ -334,8 +225,8 @@ pub struct EffectRow {
     pub loop_parts: usize,
     pub after_span: Option<usize>,
     #[serde(default)]
-    pub occupied: Vec<u8>,
-    pub after_voices: Option<Vec<u8>>,
+    pub occupied: BTreeSet<EffectVoiceId>,
+    pub after_voices: Option<Vec<EffectVoiceId>>,
     pub after_owned: Option<usize>,
 }
 #[derive(Deserialize)]
@@ -348,7 +239,7 @@ pub struct InactiveRampRow {
     pub second_delta: i16,
     pub music_turns: u16,
     pub tracks: Vec<TrackFixture>,
-    pub mix: Option<MixFixture>,
+    pub mix: Option<SongMix>,
 }
 #[derive(Debug, Deserialize, PartialEq, Eq)]
 pub enum AdmissionExpected {
@@ -360,13 +251,13 @@ pub enum AdmissionExpected {
 #[serde(deny_unknown_fields)]
 pub struct AdmissionRow {
     pub id: String,
-    pub root: Vec<EventFixture>,
+    pub root: Vec<MusicEvent>,
     #[expect(
         dead_code,
         reason = "admission reads the root phrase only; the repeated phrase documents the case"
     )]
     #[serde(default)]
-    pub repeated: Vec<EventFixture>,
+    pub repeated: Vec<MusicEvent>,
     pub admission: AdmissionExpected,
 }
 #[derive(Deserialize)]
@@ -376,28 +267,17 @@ pub struct ResidentRow {
     pub resident_identity: String,
     pub resident_reply_alias: u8,
     pub tracks: Vec<TrackFixture>,
-    pub mix: Option<MixFixture>,
-    pub music_turns: u16,
-    pub expected_reply_aliases: Vec<u8>,
+    pub mix: Option<SongMix>,
+    pub turns: NonEmpty<ResidentTurn>,
     pub after_restarts: u64,
-    pub inputs: Vec<IgnoredAny>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct MotionFixture {
-    pub speed: u8,
-    pub target: u8,
-}
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct SpanFixture {
-    pub duration: u8,
-    pub pitch: u8,
-    pub timbre: u16,
-    pub motion: Option<MotionFixture>,
+pub struct ResidentTurn {
+    pub expect_reply: u8,
 }
 #[derive(Clone, Copy, Deserialize)]
-pub enum Step {
+pub enum HistoryAction {
     AllocatePrior,
     Advance,
     PrepareOne,
@@ -405,57 +285,57 @@ pub enum Step {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct HistoryCut {
+    pub history: ReleaseHistory,
+    pub owned: usize,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HistoryStep {
+    pub action: HistoryAction,
+    pub expect: HistoryCut,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct HistoryRow {
     pub id: String,
-    pub initial_history: Vec<u8>,
+    pub initial_history: ReleaseHistory,
     pub prior_parts: usize,
-    pub steps: Vec<Step>,
-    pub history: Vec<Vec<u8>>,
-    pub owned: Vec<usize>,
-    pub prior_span: SpanFixture,
-    pub one_span: SpanFixture,
-    pub door_spans: Vec<SpanFixture>,
-    pub door_external_voice: u8,
+    pub steps: NonEmpty<HistoryStep>,
+    pub prior_span: EffectSpan,
+    pub one_span: EffectSpan,
+    pub door_spans: Vec<EffectSpan>,
+    pub door_external_voice: EffectVoiceId,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EchoRow {
     pub id: String,
-    pub initial_echo: Vec<u8>,
-    pub external_voices: Vec<u8>,
+    pub initial_echo: BTreeSet<VoiceId>,
+    pub external_voices: BTreeSet<EffectVoiceId>,
     pub parts: usize,
-    pub span: SpanFixture,
-    pub release_history: Vec<u8>,
+    pub span: EffectSpan,
+    pub release_history: ReleaseHistory,
     pub turns: u16,
-    pub after_echo: Vec<u8>,
-    pub after_voices: Vec<u8>,
-    pub reselect_echo: Vec<u8>,
+    pub after_echo: BTreeSet<VoiceId>,
+    pub after_voices: Vec<EffectVoiceId>,
+    pub reselect_echo: BTreeSet<VoiceId>,
 }
-#[derive(Clone, Copy, Deserialize)]
-#[serde(tag = "kind", deny_unknown_fields)]
-pub enum Cadence {
-    AroundService { before: u8, after: u8 },
-    WithoutService { turns: u8 },
-}
-
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FrameStep {
-    #[serde(deserialize_with = "cue_list")]
     pub offers: Vec<CueId>,
-    pub cadence: Cadence,
-    #[serde(default)]
-    pub music: u8,
+    pub cadence: FrameCadence,
+    pub expect: FrameCut,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FrameCut {
-    pub progress: String,
-    #[serde(deserialize_with = "cue_list")]
-    pub queue: Vec<CueId>,
-    pub request: String,
-    pub staged: String,
-    pub reply: String,
+    pub progress: SenderProgress,
+    pub queue: CueQueue,
+    pub request: Request,
+    pub staged: Request,
+    pub reply: Request,
     pub notes: Option<Vec<u8>>,
     pub music_reply: Option<u8>,
 }
@@ -469,17 +349,27 @@ pub struct FrameRow {
     )]
     pub source: Option<String>,
     pub group: SoundGroup,
-    pub progress: String,
-    #[serde(deserialize_with = "cue_list")]
-    pub queue: Vec<CueId>,
-    pub request: String,
-    pub staged: String,
-    pub handled: String,
-    pub reply: String,
-    pub frames: Vec<FrameStep>,
-    pub expect: Vec<FrameCut>,
+    pub progress: SenderProgress,
+    pub queue: CueQueue,
+    pub request: Request,
+    pub staged: Request,
+    pub handled: Request,
+    pub reply: Request,
+    pub frames: NonEmpty<FrameStep>,
     pub tracks: Option<Vec<TrackFixture>>,
-    pub mix: Option<MixFixture>,
+    pub mix: Option<SongMix>,
     pub resident_reply_alias: Option<u8>,
     pub music_reply: Option<u8>,
+}
+
+#[test]
+fn transport_requires_cases_in_each_family() {
+    let raw = vector_file::read("audio-transport").unwrap();
+    let mut root: toml::Table = toml::from_str(&raw).unwrap();
+    root.insert("effect_history".into(), toml::Value::Array(Vec::new()));
+    let error = root.try_into::<Vectors>().err().unwrap();
+    assert!(
+        error.to_string().contains("expected at least one entry"),
+        "{error}"
+    );
 }

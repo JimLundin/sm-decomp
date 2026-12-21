@@ -387,10 +387,12 @@ fn room_bank() -> sound::EffectBank {
 }
 
 pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalettes) -> Content {
-    let poses = data::assets::samus::map::MAP.iter().map(|entry| entry.key);
-    let strips = |top, bottom| {
-        [top, bottom].map(|pixel| [Tile([[pixel; TILE_SIDE]; TILE_SIDE]); STRIP_TILES])
-    };
+    let mut known = std::collections::HashSet::new();
+    let poses = data::assets::samus::map::MAP
+        .iter()
+        .map(|entry| entry.key)
+        .filter(|&pose| known.insert(pose))
+        .collect::<Vec<_>>();
     let rooms = rooms();
     Content {
         effect_bank: room_bank(),
@@ -416,7 +418,8 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
         shaft_burst_art: None,
         movement: MovementContent::new(
             poses
-                .clone()
+                .iter()
+                .copied()
                 .map(|pose| PoseContent {
                     pose,
                     radius: Pair {
@@ -430,6 +433,7 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
         .unwrap(),
         appearance: AppearanceContent::new(
             poses
+                .into_iter()
                 .map(|pose| FigureClip {
                     figure: Figure {
                         pose,
@@ -475,12 +479,19 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
         },
         ridley: ridley_content(),
         ridley_flyby_art: None,
-        ridley_ribs_art: Some(RibsArt {
-            closed: strips(1, 2),
-            partly_open: strips(3, 4),
-            wide: strips(5, 6),
-        }),
+        ridley_ribs_art: Some(ribs_art()),
         warning: None,
+    }
+}
+
+fn ribs_art() -> RibsArt {
+    let strips = |top, bottom| {
+        [top, bottom].map(|pixel| [Tile([[pixel; TILE_SIDE]; TILE_SIDE]); STRIP_TILES])
+    };
+    RibsArt {
+        closed: strips(1, 2),
+        partly_open: strips(3, 4),
+        wide: strips(5, 6),
     }
 }
 
@@ -1294,10 +1305,14 @@ fn supplementary_fixture(
     let mut content = content();
     let mut room = grounded();
     let mut plans = content.loader.into_plans();
-    plans.her.beams.push(rooms::loader::BeamColours {
-        switched_on: types::Set::default(),
-        colours: render::SeenColours([render::Colour::BLACK; render::SEEN_COLOURS]),
-    });
+    plans
+        .her
+        .beams
+        .insert(rooms::loader::BeamColours {
+            switched_on: types::Set::default(),
+            colours: render::SeenColours([render::Colour::BLACK; render::SEEN_COLOURS]),
+        })
+        .unwrap();
     plans.tilesets.insert(
         rooms::loader::TilesetId(0),
         rooms::loader::Tileset {

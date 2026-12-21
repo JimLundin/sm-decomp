@@ -6,6 +6,8 @@ use std::path::{Path, PathBuf};
 use serde::de::DeserializeOwned;
 
 mod cut_vectors;
+mod non_empty;
+pub use non_empty::NonEmpty;
 pub mod spec;
 
 const OVERRIDE: &str = "SM_VECTOR_FILE";
@@ -34,10 +36,10 @@ pub fn load<T: DeserializeOwned>(domain: &str) -> Result<T, String> {
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VectorList<T> {
-    vector: Vec<T>,
+    vector: NonEmpty<T>,
 }
 
-pub fn load_vectors<T: DeserializeOwned>(domain: &str) -> Result<Vec<T>, String> {
+pub fn load_vectors<T: DeserializeOwned>(domain: &str) -> Result<NonEmpty<T>, String> {
     let file: VectorList<T> = load(domain)?;
     Ok(file.vector)
 }

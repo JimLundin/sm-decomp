@@ -210,13 +210,10 @@ impl super::State {
         content: &'a Content,
         rules: &Rules,
     ) -> ArrivalScene<'a> {
+        let suit = types::suit::Suit::of(&progress.inventory.items_switched_on);
         ArrivalScene {
             start: &content.start,
-            suit: content
-                .loader
-                .her
-                .suits
-                .for_suit(types::suit::Suit::of(&progress.inventory.items_switched_on)),
+            suit: &content.loader.her.suits[suit],
             sets: &content.owner_sets,
             rules: rules.arrival,
         }

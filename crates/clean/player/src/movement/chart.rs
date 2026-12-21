@@ -157,7 +157,7 @@ impl Reading<'_> {
         if a.beats.contains(&b.id) {
             return Ordering::Greater;
         }
-        match a.beats_unless.iter().find(|clause| clause.row == b.id) {
+        match a.beats_unless.as_ref().filter(|clause| clause.row == b.id) {
             Some(clause) if clause.unless.iter().any(|tests| self.fits(tests)) => Ordering::Less,
             Some(_) => Ordering::Greater,
             None => Ordering::Equal,

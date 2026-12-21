@@ -14,8 +14,8 @@ use types::program::{At, Cursor, Frames, Program, Row, Step, StepIndex, Times};
 use types::{Pair, Parts};
 
 use super::{
-    DrawDoc, InputsDoc, RING_NAMES, StateDoc, burst_step_of, by_name, cursor, draw_doc, hold,
-    normal_palette, run_step, state_of, step_of, vectors,
+    DrawDoc, InputsDoc, StateDoc, burst_step_of, cursor, draw_doc, hold, normal_palette, run_step,
+    state_of, step_of, vectors,
 };
 
 #[derive(Deserialize)]
@@ -122,17 +122,31 @@ pub(super) struct ProgramTrace {
     _entries: Vec<String>,
     restore_after: usize,
     before: StateDoc,
-    steps: Vec<InputsDoc>,
-    brain: Option<Vec<BrainShow>>,
-    ring_name: Option<String>,
-    ring: Option<Vec<RingShow>>,
-    small_low: Option<Vec<BurstShow>>,
-    large_center: Option<Vec<BurstShow>>,
-    draw: Option<Vec<Vec<DrawDoc>>>,
-    #[serde(default)]
-    cue_on: Vec<usize>,
-    #[serde(default)]
-    hide_on: Vec<usize>,
+    steps: vector_file::NonEmpty<Opportunity>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Opportunity {
+    inputs: InputsDoc,
+    expect: Picture,
+    cue: Option<FightCue>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+enum Picture {
+    Brain(BrainShow),
+    Ring {
+        path: RingPath,
+        show: RingShow,
+    },
+    Bursts {
+        small_low: BurstShow,
+        large_center: BurstShow,
+        brain: Option<BrainShow>,
+    },
+    Draw(Vec<DrawDoc>),
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -142,16 +156,25 @@ struct Cut {
     drawings: Vec<FightDrawing>,
 }
 
-fn run(mut state: EncounterState, steps: &[InputsDoc], content: &EncounterContent) -> Vec<Cut> {
+fn run<'a>(
+    mut state: EncounterState,
+    steps: impl Iterator<Item = &'a Opportunity>,
+    content: &EncounterContent,
+    id: &str,
+) -> Vec<Cut> {
     steps
-        .iter()
-        .map(|inputs| {
-            let effects = run_step(&mut state, Rules::REFERENCE, inputs, content);
-            Cut {
+        .enumerate()
+        .map(|(index, step)| {
+            let before = state.clone();
+            let effects = run_step(&mut state, Rules::REFERENCE, &step.inputs, content);
+            let cut = Cut {
                 drawings: pictures(&state, content),
                 state: state.clone(),
                 effects,
-            }
+            };
+            let label = format!("{id} cut {index}");
+            step.check(&cut, &before, &label);
+            cut
         })
         .collect()
 }
@@ -207,91 +230,51 @@ impl Cut {
     }
 }
 
-impl ProgramTrace {
-    fn check_rows<T: PartialEq + core::fmt::Debug>(
-        &self,
-        cuts: &[Cut],
-        expected: Option<&[T]>,
-        observe: impl Fn(&Cut) -> Option<T>,
-    ) {
-        let Some(expected) = expected else {
-            return;
-        };
-        assert_eq!(expected.len(), cuts.len(), "{}", self.id);
-        for (index, (cut, row)) in cuts.iter().zip(expected).enumerate() {
-            assert_eq!(observe(cut).as_ref(), Some(row), "{} cut {index}", self.id);
-        }
-    }
-
-    fn check_observations(&self, cuts: &[Cut]) {
-        self.check_rows(cuts, self.brain.as_deref(), Cut::brain);
-        match (&self.ring_name, &self.ring) {
-            (Some(name), Some(rows)) => {
-                let path = by_name(&RING_NAMES, name);
-                self.check_rows(cuts, Some(rows), |cut| cut.ring(path));
+impl Opportunity {
+    fn check(&self, cut: &Cut, before: &EncounterState, label: &str) {
+        match &self.expect {
+            Picture::Brain(show) => assert_eq!(cut.brain(), Some(*show), "{label} brain"),
+            Picture::Ring { path, show } => {
+                assert_eq!(cut.ring(*path), Some(*show), "{label} ring");
             }
-            (None, None) => {}
-            _ => panic!("{}: a ring trace needs both a path and rows", self.id),
+            Picture::Bursts {
+                small_low,
+                large_center,
+                brain,
+            } => {
+                assert_eq!(cut.burst(BurstPlace::Low), Some(*small_low), "{label} low");
+                assert_eq!(
+                    cut.burst(BurstPlace::Centre),
+                    Some(*large_center),
+                    "{label} centre"
+                );
+                if let Some(show) = brain {
+                    assert_eq!(cut.brain(), Some(*show), "{label} brain");
+                }
+            }
+            Picture::Draw(expected) => {
+                let actual: Vec<_> = cut.drawings.iter().copied().map(draw_doc).collect();
+                assert_eq!(&actual, expected, "{label} drawings");
+            }
         }
-        self.check_rows(cuts, self.small_low.as_deref(), |cut| {
-            cut.burst(BurstPlace::Low)
-        });
-        self.check_rows(cuts, self.large_center.as_deref(), |cut| {
-            cut.burst(BurstPlace::Centre)
-        });
-        self.check_rows(cuts, self.draw.as_deref(), |cut| {
-            Some(cut.drawings.iter().copied().map(draw_doc).collect())
-        });
-    }
-
-    fn check_held(&self, before: &EncounterState, cuts: &[Cut]) {
-        let previous = core::iter::once(before).chain(cuts.iter().map(|cut| &cut.state));
-        let held = self
-            .steps
-            .iter()
-            .zip(cuts)
-            .zip(previous)
-            .enumerate()
-            .filter(|(_, ((inputs, _), _))| inputs.beat == Some(super::EncounterBeat::Held));
-        for (index, ((_, cut), _)) in held.clone() {
-            assert_eq!(cut.effects, None, "{} held cut {index}", self.id);
-        }
-        let no_setup = held.filter(|(_, ((inputs, _), _))| inputs.start_at.is_none());
-        for (index, ((_, cut), prior)) in no_setup {
-            assert_eq!(&cut.state, prior, "{} held state at cut {index}", self.id);
-        }
-    }
-
-    fn check_offers(&self, cuts: &[Cut]) {
-        let offered_on = |cue| {
-            cuts.iter()
-                .enumerate()
-                .filter(|(_, cut)| cut.effects.and_then(|effects| effects.intro) == Some(cue))
-                .map(|(index, _)| index)
-                .collect::<Vec<_>>()
-        };
         assert_eq!(
-            offered_on(FightCue::CuePageTwo),
-            self.cue_on,
-            "{} page cues",
-            self.id
+            cut.effects.and_then(|effects| effects.intro),
+            self.cue,
+            "{label} cue"
         );
-        assert_eq!(
-            offered_on(FightCue::HideSamus),
-            self.hide_on,
-            "{} hide offers",
-            self.id
-        );
+        if self.inputs.beat == Some(super::EncounterBeat::Held) {
+            assert_eq!(cut.effects, None, "{label} held effects");
+            if self.inputs.start_at.is_none() {
+                assert_eq!(&cut.state, before, "{label} held state");
+            }
+        }
     }
+}
 
+impl ProgramTrace {
     fn check(&self, content: &EncounterContent) {
         assert_eq!(self.source, "constructed", "{}", self.id);
-        let start = state_of(&self.before);
-        let cuts = run(start.clone(), &self.steps, content);
-        self.check_observations(&cuts);
-        self.check_held(&start, &cuts);
-        self.check_offers(&cuts);
-
+        let cuts = run(state_of(&self.before), self.steps.iter(), content, &self.id);
         let after = self.restore_after.saturating_add(1);
         let (prefix, suffix) = cuts
             .split_at_checked(after)
@@ -303,7 +286,12 @@ impl ProgramTrace {
             toml::from_str(&saved).expect("the encounter state restores");
         assert_eq!(&restored, checkpoint, "{} saved state", self.id);
         assert!(admits(&restored, content), "{} admits checkpoint", self.id);
-        let restored_cuts = run(restored, &self.steps[prefix.len()..], content);
+        let restored_cuts = run(
+            restored,
+            self.steps.iter().skip(prefix.len()),
+            content,
+            &self.id,
+        );
         assert_eq!(restored_cuts, suffix, "{} restored suffix", self.id);
     }
 }
@@ -340,6 +328,19 @@ where
         places[place] = Some(picture);
     }
     Ok(places)
+}
+
+#[test]
+fn each_picture_step_needs_an_input_and_an_observation() {
+    let row = "inputs = {}\nexpect = { Draw = [] }";
+    assert!(toml::from_str::<Opportunity>(row).is_ok());
+    for broken in [
+        "inputs = {}",
+        "expect = { Draw = [] }",
+        "inputs = {}\nexpect = {}",
+    ] {
+        assert!(toml::from_str::<Opportunity>(broken).is_err());
+    }
 }
 
 #[test]

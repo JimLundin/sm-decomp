@@ -3,6 +3,7 @@ use crate::assets::Registry;
 use player::appearance::{BodyLook, Figure, Hold, Step};
 use player::pose::{Action, Aim, Body, Gun, Legs, Pose, Sprite};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use types::Facing;
 
 pub const FIGURES: Registry<Figure> = Registry::new(
@@ -88,7 +89,7 @@ impl NamedStep {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Pictures(Vec<(BodyLook, BodyLook)>);
+pub struct Pictures(HashMap<BodyLook, BodyLook>);
 
 impl Pictures {
     pub fn resolve(clips: &Clips, pack: Option<&Pack>) -> Result<Self, Fault> {
@@ -110,11 +111,11 @@ impl Pictures {
         if hold.get() != change.hold {
             return Err(Fault::ChangedHold(change.target.clone()));
         }
-        if self.0.iter().any(|&(old, _)| old == target) {
+        if self.0.contains_key(&target) {
             return Err(Fault::Duplicate(change.target.clone()));
         }
         let (picture, _) = change.picture.resolve(clips)?;
-        self.0.push((target, picture));
+        self.0.insert(target, picture);
         Ok(())
     }
 
@@ -124,9 +125,6 @@ impl Pictures {
             figure: map::shown_figure(look.figure),
             ..look
         };
-        match self.0.iter().find(|(target, _)| *target == base) {
-            Some(&(_, picture)) => picture,
-            None => look,
-        }
+        self.0.get(&base).copied().unwrap_or(look)
     }
 }

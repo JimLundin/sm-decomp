@@ -147,7 +147,7 @@ struct CreatedRecord {
     radius: [u16; 2],
 }
 
-fn vectors() -> Vec<Vector> {
+fn vectors() -> vector_file::NonEmpty<Vector> {
     vector_file::load_vectors("samus-intro-entry").expect("the vector file reads")
 }
 

@@ -4,7 +4,7 @@ use crate::movement::rules::MovementRules;
 use crate::movement::situation::{CLASSES, UnknownPose, classify};
 use crate::pose::Action::{Crouching, Morphing, Rolling, StandingUp, Unmorphing};
 use crate::pose::tests::every_pose;
-use crate::pose::{Aim, Body, Gun, Legs, Pose};
+use crate::pose::{Action, Aim, Body, Gun, Legs, Pose, Turn};
 use core::num::Wrapping;
 use types::button::{DOWN, UP};
 use types::{Buttons, Facing, Fixed, Item, Set, ZERO, px};
@@ -85,6 +85,33 @@ fn a_pose_no_situation_names_is_reported() {
         met: None,
     };
     assert_eq!(still.next_pose(pose), Err(UnknownPose(pose)));
+}
+
+#[test]
+fn a_specific_situation_takes_precedence_over_the_general_one() {
+    let screen = Pose {
+        body: Body::Upright,
+        action: Action::Still,
+        facing: Facing::Screen,
+        aim: Aim::Forward,
+        gun: Gun::Stowed,
+        legs: Legs::Together,
+    };
+    let diagonal_turn = Pose {
+        action: Action::Turning(Turn::Ground),
+        facing: Facing::Left,
+        aim: Aim::UpForward,
+        ..screen
+    };
+    for (pose, first_row) in [
+        (screen, RowId::RightHeld),
+        (diagonal_turn, RowId::AnyButtonHeld),
+    ] {
+        let matching = CLASSES.iter().filter(|class| class.poses.contains(pose));
+        assert_eq!(matching.count(), 2);
+        let selected = classify(pose).unwrap();
+        assert_eq!(selected.rows[0].id, first_row);
+    }
 }
 
 fn poses(s: &'static Situation) -> Vec<Pose> {

@@ -9,13 +9,14 @@ pub use domain::{
     Axis, BeamSpeed, CannonClock, CannonInput, Clip, ClipEnding, ClipFrame, ClipId, ClipLibrary,
     Contact, ContactRefusal, ContactResponse, Damage, DrawView, EXHAUST_POSITIONS, Event,
     ExhaustAppearance, ExhaustFrame, ExhaustIntent, ExhaustPuff, ExhaustSlot, FixedPosition,
-    FlickerPhase, Frame, FrameHold, FrameWord, INTRO_PRESENTATIONS, Inheritance, IntroFightUpdate,
+    FlickerPhase, Frame, FrameHold, INTRO_PRESENTATIONS, Inheritance, IntroFightUpdate,
     IntroPictures, IntroPresentation, MissileCandidate, MissileContent, MissileLaunch,
     MissileRelease, MissileSelection, MissileSupply, MovementDistance, Muzzle, MuzzleAim,
     MuzzleMotion, Offset, PictureId, PictureIntent, PictureIntents, PixelFraction, PowerBeam,
-    Radius, RoomScreens, SamusCentre, ScreenCentre, ScreenOrigin, ShootButton, ShootPress,
-    ShotBody, ShotConsumption, ShotCount, ShotKind, ShotSlot, ShotState, State, TrailAppearanceId,
-    UpdateInput, WeaponContent, World,
+    PowerClipId, PowerTrailId, Radius, RoomScreens, SamusCentre, ScreenCentre, ScreenOrigin,
+    ShootButton, ShootPress, ShotBody, ShotConsumption, ShotCooldown, ShotCount, ShotKind,
+    ShotSlot, ShotState, State, TrailAppearanceId, UpdateInput, WeaponContent, World,
+    WrappingTimer,
 };
 use sound::{CueId, EffectOffer};
 use types::Pair;
@@ -53,12 +54,12 @@ const EXHAUST_INTERVAL: u16 = 4;
 #[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
     pub acceleration: BeamSpeed,
-    pub trail_interval: FrameWord,
+    pub trail_interval: WrappingTimer,
 }
 impl Rules {
     pub const REFERENCE: Self = Self {
         acceleration: BeamSpeed(16),
-        trail_interval: FrameWord(4),
+        trail_interval: WrappingTimer(4),
     };
 }
 impl FixedPosition {
@@ -121,11 +122,11 @@ impl ShotBody {
         }
     }
 }
-pub fn update_spacing(cooldown: &mut FrameWord, mode: UpdateMode, clock: CannonClock) {
+pub fn update_spacing(cooldown: &mut ShotCooldown, mode: UpdateMode, clock: CannonClock) {
     match (mode, clock) {
         (UpdateMode::ShotsOnly, _) => (),
         (UpdateMode::CannonAndShots, CannonClock::Running) => cooldown.run_down_cooldown(),
-        (UpdateMode::CannonAndShots, CannonClock::Stopped) => *cooldown = FrameWord(FROZEN_HOLD),
+        (UpdateMode::CannonAndShots, CannonClock::Stopped) => *cooldown = ShotCooldown(FROZEN_HOLD),
     }
 }
 #[must_use]
@@ -208,7 +209,7 @@ pub fn prepare_shot(
         body,
         consumed: ShotConsumption::Available,
     };
-    state.cooldown = FrameWord(if input.has_new_press() {
+    state.cooldown = ShotCooldown(if input.has_new_press() {
         PRESSED_SPACING
     } else {
         HELD_SPACING
@@ -238,7 +239,7 @@ fn prepared_body(
             y: body.position.y.fraction(),
         },
     };
-    let clip = content.flying_clips[heading].clone();
+    let clip = content.flying_clips[heading];
     ShotBody {
         kind: ShotKind::Beam,
         position: Pair {
@@ -250,18 +251,18 @@ fn prepared_body(
             x: BeamSpeed(0),
             y: BeamSpeed(0),
         },
-        radius: first_radius(&content.clips, &clip),
+        radius: first_radius(&content.clips, clip),
         damage: content.damage,
-        trail: FrameWord(INITIAL_TRAIL),
+        trail: WrappingTimer(INITIAL_TRAIL),
         clip,
         next_frame: ClipFrame::at(0),
-        remaining_hold: FrameWord(1),
-        picture: old.body().and_then(|body| body.picture.clone()),
-        trail_appearance: old.body().and_then(|body| body.trail_appearance.clone()),
+        remaining_hold: WrappingTimer(1),
+        picture: old.body().and_then(|body| body.picture),
+        trail_appearance: old.body().and_then(|body| body.trail_appearance),
     }
 }
-fn first_radius(clips: &ClipLibrary, clip: &ClipId) -> Pair<Radius> {
-    let Some(frame) = clips.get(clip).and_then(|clip| clip.frames.first()) else {
+fn first_radius(clips: &ClipLibrary, clip: ClipId) -> Pair<Radius> {
+    let Some(frame) = clips.get(&clip).and_then(|clip| clip.frames.first()) else {
         return Pair {
             x: Radius(0),
             y: Radius(0),
@@ -271,7 +272,7 @@ fn first_radius(clips: &ClipLibrary, clip: &ClipId) -> Pair<Radius> {
 }
 fn reserve_shot(state: &mut State) -> ShotSlot {
     state.count.record_shot();
-    state.cooldown = FrameWord(1);
+    state.cooldown = ShotCooldown(1);
     first_zero_damage_slot(state).unwrap_or(ShotSlot::Slot4)
 }
 const fn cannon_available(state: &State) -> bool {
@@ -385,7 +386,7 @@ fn contact_response<W: World>(
     }
     Ok(response)
 }
-pub fn burst(shot: &mut ShotState, slot: ShotSlot, impact_clip: &ClipId, events: &mut Vec<Event>) {
+pub fn burst(shot: &mut ShotState, slot: ShotSlot, impact_clip: ClipId, events: &mut Vec<Event>) {
     let ShotState::Flying { body, .. } = shot else {
         return;
     };
@@ -393,9 +394,9 @@ pub fn burst(shot: &mut ShotState, slot: ShotSlot, impact_clip: &ClipId, events:
     body.position.x.shift_integer(body.radius.x.along(axes.x));
     body.position.y.shift_integer(body.radius.y.along(axes.y));
     body.damage = IMPACT_DAMAGE;
-    body.clip = impact_clip.clone();
+    body.clip = impact_clip;
     body.next_frame = ClipFrame::at(0);
-    body.remaining_hold = FrameWord(1);
+    body.remaining_hold = WrappingTimer(1);
     *shot = ShotState::Impact { body: body.clone() };
     events.push(Event::ImpactSound {
         slot,
@@ -410,8 +411,8 @@ pub fn update_trail(body: &mut ShotBody, slot: ShotSlot, rules: Rules, events: &
     events.push(Event::Trail {
         slot,
         position: body.position,
-        picture: body.picture.clone(),
-        appearance: body.trail_appearance.clone(),
+        picture: body.picture,
+        appearance: body.trail_appearance,
     });
 }
 #[must_use]
@@ -454,12 +455,12 @@ pub fn update_clip(body: &mut ShotBody, clips: &ClipLibrary) -> bool {
     let Some(frame) = clip.frames.get(index.index()) else {
         return false;
     };
-    body.picture = Some(frame.picture.clone());
+    body.picture = Some(frame.picture);
     body.radius = frame.radius;
-    if let Some(appearance) = &frame.trail_appearance {
-        body.trail_appearance = Some(appearance.clone());
+    if let Some(appearance) = frame.trail_appearance {
+        body.trail_appearance = Some(appearance);
     }
-    body.remaining_hold = FrameWord(frame.hold.get());
+    body.remaining_hold = WrappingTimer(frame.hold.get());
     body.next_frame = index.following();
     false
 }
@@ -598,7 +599,7 @@ impl<'a, W: World> UpdatePass<'a, W> {
         if let Some(contact) = body.contact(slot, axis, self.input.room)
             && contact_response(&contact, self.world)? == ContactResponse::Blocks
         {
-            burst(shot, slot, &self.beam.impact_clip, &mut self.events);
+            burst(shot, slot, self.beam.impact_clip, &mut self.events);
         }
         Ok(())
     }
@@ -645,7 +646,7 @@ impl<'a, W: World> UpdatePass<'a, W> {
                     reason,
                 })?;
         if response == ContactResponse::Blocks {
-            missile_burst(shot, &mut state.cooldown, &missile.impact_clip);
+            missile_burst(shot, &mut state.cooldown, missile.impact_clip);
         }
         Ok(())
     }
@@ -679,7 +680,7 @@ impl<'a, W: World> UpdatePass<'a, W> {
         {
             return;
         }
-        state.cooldown = FrameWord(1);
+        state.cooldown = ShotCooldown(1);
         let Some(slot) = first_zero_damage_slot(state) else {
             return;
         };
@@ -694,7 +695,7 @@ impl<'a, W: World> UpdatePass<'a, W> {
             consumed: ShotConsumption::Available,
         };
         state.count.record_shot();
-        state.cooldown = FrameWord(MISSILE_SPACING);
+        state.cooldown = ShotCooldown(MISSILE_SPACING);
         self.events.push(Event::MissileDebit);
         self.events.push(Event::Protection(MISSILE_PROTECTION));
         if cannon.pending_aim.is_some() {
@@ -721,12 +722,12 @@ fn missile_body(
             x: BeamSpeed(0),
             y: BeamSpeed(0),
         },
-        radius: first_radius(&missile.clips, &missile.flight_clip),
+        radius: first_radius(&missile.clips, missile.flight_clip),
         damage: missile.damage,
-        trail: FrameWord(INITIAL_TRAIL),
-        clip: missile.flight_clip.clone(),
+        trail: WrappingTimer(INITIAL_TRAIL),
+        clip: missile.flight_clip,
         next_frame: ClipFrame::at(0),
-        remaining_hold: FrameWord(1),
+        remaining_hold: WrappingTimer(1),
         picture: None,
         trail_appearance: None,
     }
@@ -748,7 +749,11 @@ pub fn missile_travel(body: &mut ShotBody, movement: Inheritance) {
 const fn within_room_screens(pixel: u16, screens: u16) -> bool {
     types::below(pixel >> BYTE_BITS, screens)
 }
-pub fn missile_burst(shot: &mut ShotState, cooldown: &mut FrameWord, impact_clip: &ClipId) -> bool {
+pub fn missile_burst(
+    shot: &mut ShotState,
+    cooldown: &mut ShotCooldown,
+    impact_clip: ClipId,
+) -> bool {
     let ShotState::Flying { body, .. } = shot else {
         return false;
     };
@@ -756,9 +761,9 @@ pub fn missile_burst(shot: &mut ShotState, cooldown: &mut FrameWord, impact_clip
         return false;
     }
     body.damage = IMPACT_DAMAGE;
-    body.clip = impact_clip.clone();
+    body.clip = impact_clip;
     body.next_frame = ClipFrame::at(0);
-    body.remaining_hold = FrameWord(1);
+    body.remaining_hold = WrappingTimer(1);
     *shot = ShotState::Impact { body: body.clone() };
     cooldown.cap_after_missile_burst();
     true
@@ -767,7 +772,7 @@ pub fn encounter_hit(state: &mut State, slot: ShotSlot, missile: &MissileContent
     missile_burst(
         &mut state.slots[slot],
         &mut state.cooldown,
-        &missile.impact_clip,
+        missile.impact_clip,
     )
 }
 fn missile_exhaust(
@@ -779,24 +784,24 @@ fn missile_exhaust(
     if !body.trail.tick_to_zero() {
         return None;
     }
-    body.trail = FrameWord(EXHAUST_INTERVAL);
+    body.trail = WrappingTimer(EXHAUST_INTERVAL);
     let centre = body.centre();
-    if let Some(appearance) = &body.trail_appearance {
+    if let Some(appearance) = body.trail_appearance {
         place_puff(exhaust, centre, appearance, missile);
     }
     Some(Event::PuffRequest {
         slot,
         centre,
-        appearance: body.trail_appearance.clone(),
+        appearance: body.trail_appearance,
     })
 }
 fn place_puff(
     exhaust: &mut [ExhaustSlot; EXHAUST_POSITIONS],
     centre: Pair<u16>,
-    appearance: &TrailAppearanceId,
+    appearance: TrailAppearanceId,
     missile: &MissileContent,
 ) {
-    let Some(offset) = missile.exhaust.get(appearance).map(|puff| puff.offset) else {
+    let Some(offset) = missile.exhaust.get(&appearance).map(|puff| puff.offset) else {
         return;
     };
     let Some(free) = exhaust
@@ -808,10 +813,10 @@ fn place_puff(
     };
     *free = ExhaustSlot::Puff(ExhaustPuff {
         position: offset.applied_to(centre),
-        appearance: appearance.clone(),
+        appearance,
         picture: None,
         next_frame: ClipFrame::at(0),
-        remaining_hold: FrameWord(1),
+        remaining_hold: WrappingTimer(1),
     });
 }
 fn missile_candidates(state: &State) -> Vec<MissileCandidate> {
@@ -907,7 +912,7 @@ impl<'a, W: World> IntroFightTurn<'a, W> {
 #[derive(Debug)]
 #[must_use = "the Discovery release continues its weapons turn with this"]
 pub struct SpacedWeaponsTurn {
-    prior_cooldown: FrameWord,
+    prior_cooldown: ShotCooldown,
 }
 pub fn space_discovery_release(state: &mut State) -> SpacedWeaponsTurn {
     let prior_cooldown = state.cooldown;
@@ -974,7 +979,7 @@ fn flying_missile_picture(
     if body.kind == ShotKind::Beam {
         return None;
     }
-    let picture = body.picture.clone()?;
+    let picture = body.picture?;
     let screen = view.relative_centre(body.centre());
     if screen.0.y >= SCREEN_HEIGHT {
         return None;
@@ -998,7 +1003,7 @@ fn visit_puff(
         *exhaust = ExhaustSlot::Free;
         return None;
     }
-    let picture = puff.picture.clone()?;
+    let picture = puff.picture?;
     let screen = view.relative_centre(puff.position);
     if screen.0.x >= SCREEN_WIDTH || screen.0.y >= SCREEN_HEIGHT {
         return None;
@@ -1020,8 +1025,8 @@ fn age_puff(puff: &mut ExhaustPuff, missile: &MissileContent) -> bool {
     else {
         return true;
     };
-    puff.picture = Some(frame.picture.clone());
-    puff.remaining_hold = FrameWord(frame.hold.get());
+    puff.picture = Some(frame.picture);
+    puff.remaining_hold = WrappingTimer(frame.hold.get());
     puff.next_frame = puff.next_frame.following();
     false
 }
@@ -1069,7 +1074,7 @@ fn picture_for(
     view: &DrawView,
 ) -> Option<PictureIntent> {
     let body = shot.body()?;
-    let picture = body.picture.as_ref()?;
+    let picture = body.picture?;
     let impact = matches!(shot, ShotState::Impact { .. });
     if !impact && slot.even() != (phase == FlickerPhase::Odd) {
         return None;
@@ -1086,7 +1091,7 @@ fn picture_for(
     }
     Some(PictureIntent {
         slot,
-        picture: picture.clone(),
+        picture,
         screen,
     })
 }

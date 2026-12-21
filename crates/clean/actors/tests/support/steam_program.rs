@@ -479,7 +479,7 @@ impl Room {
             ),
             RoomActor::MountedVent(mounted) => (
                 mounted.vent,
-                turn.vent.unwrap().mounted().unwrap().participation(),
+                turn.vent().unwrap().mounted().unwrap().participation(),
             ),
             RoomActor::Door(_) => panic!("the slot holds a vent"),
         };

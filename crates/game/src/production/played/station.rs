@@ -254,7 +254,7 @@ impl Enemies {
             })
             .transpose()?;
         let deferred = Deferred {
-            doors: frame.door_runs(&actors),
+            doors: frame.door_runs(),
             lights: overlay.and_then(|turn| turn.lights),
             steam_hit: frame.steam_hit(&actors),
         };

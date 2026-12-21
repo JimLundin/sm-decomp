@@ -20,8 +20,9 @@ use crate::colour::PaletteOwners;
 use crate::door::DoorProgram;
 use crate::population::contact::Her;
 use crate::population::roster::{
-    ActorTurn, ActorsFrame, FlybyRequests, FrameHit, FrameStart, HeadActor, HerPresence,
-    PlacedWalls, RoomActor, ShownColours, StationActor, StationActors, WarningGlowUpdate,
+    ActorAction, ActorTurn, ActorsFrame, FlybyRequests, FrameHit, FrameStart, HeadActor,
+    HerPresence, PlacedWalls, RoomActor, ShownColours, StationActor, StationActors,
+    WarningGlowUpdate,
 };
 use crate::population::rules::Rules;
 use crate::population::supplementary::SupplementaryActors;
@@ -90,37 +91,39 @@ pub fn take_population_turn(
             }
             actor_turn(at, actor, &inputs, rules)
         })?;
-    let overlay = station.turns.iter().find_map(|turn| turn.overlay);
+    let overlay = station.overlay();
     let mut blocking = station.blocking.clone();
-    let mut sounds = station.sounds().collect::<Vec<_>>();
+    let mut sound_offers = PopulationSoundOffers {
+        turns: station.sounds().collect(),
+        ..PopulationSoundOffers::default()
+    };
+    for turn in &station.turns {
+        if let ActorAction::Ridley {
+            picture_sound,
+            late_room_sound,
+            ..
+        } = turn.action
+        {
+            sound_offers.picture.extend(picture_sound);
+            sound_offers.late_room.extend(late_room_sound);
+        }
+    }
     let supplementary = match scope {
         PopulationScope::Room => {
             let turn = supplementary.turn(start.presence);
             blocking.extend(turn.blocking);
-            sounds.extend(turn.deferred);
+            sound_offers.turns.extend(turn.deferred);
             Some(turn.candidate)
         }
         PopulationScope::RidleyFlyby => None,
     };
     Some(PopulationFrame {
         actors,
+        station,
         supplementary,
         blocking,
-        sound_offers: PopulationSoundOffers {
-            turns: sounds,
-            picture: station
-                .turns
-                .iter()
-                .filter_map(|turn| turn.picture_sound)
-                .collect(),
-            late_room: station
-                .turns
-                .iter()
-                .filter_map(|turn| turn.late_room_sound)
-                .collect(),
-        },
+        sound_offers,
         overlay,
-        station,
     })
 }
 
@@ -188,13 +191,16 @@ fn head_turn(
             let warning = inputs.warning?;
             *state = warning.state;
             ActorTurn {
-                defeat: warning.defeat,
-                sounds: warning.sound.into_iter().collect(),
+                at,
+                action: ActorAction::Warning {
+                    defeat: warning.defeat,
+                    sound: warning.sound,
+                },
                 colours: match warning.glow {
                     WarningGlowUpdate::Keep => Vec::new(),
                     WarningGlowUpdate::Publish => vec![ShownColours::Glow],
                 },
-                ..ActorTurn::quiet(at)
+                hit: None,
             }
         }
     };
@@ -209,41 +215,46 @@ fn ridley_turn(at: Slot, run: &RidleyRun, inputs: &TurnInputs<'_>) -> ActorTurn 
         None => (None, None),
     };
     ActorTurn {
-        shake: run.shake,
-        sounds: run.sounds.iter().copied().chain(early_picture).collect(),
-        picture_sound,
-        late_room_sound: run.getaway.and_then(|getaway| getaway.sound),
+        at,
+        action: ActorAction::Ridley {
+            shake: run.shake,
+            sounds: run.sounds.iter().copied().chain(early_picture).collect(),
+            picture_sound,
+            late_room_sound: run.getaway.and_then(|getaway| getaway.sound),
+            stage: run.getaway.and_then(|getaway| getaway.stage),
+            placed: run.backdrop.map(|backdrop| PlacedWalls {
+                left: backdrop.left_wall.door,
+                right: backdrop.right_wall.door,
+            }),
+            flyby: run.getaway.map(|getaway| FlybyRequests {
+                push: getaway.push,
+                shake: getaway.quake,
+                body_colours: getaway.view.colour_update(),
+            }),
+        },
         hit: run.hit.map(|hit| FrameHit {
             hit,
             worth: TAIL_DAMAGE,
             by: at,
         }),
-        stage: run.getaway.and_then(|getaway| getaway.stage),
-        placed: run.backdrop.map(|backdrop| PlacedWalls {
-            left: backdrop.left_wall.door,
-            right: backdrop.right_wall.door,
-        }),
         colours: colours
             .into_iter()
             .map(|(set, run)| ShownColours::Ridley(set, run))
             .collect(),
-        flyby: run.getaway.map(|getaway| FlybyRequests {
-            push: getaway.push,
-            shake: getaway.quake,
-            body_colours: getaway.view.colour_update(),
-        }),
-        ..ActorTurn::quiet(at)
     }
 }
 
 fn overlay_turn(at: Slot, overlay: OverlayTurn, drawn: u16) -> ActorTurn {
     let beacon = overlay.lights.and_then(|lights| lights.beacon);
     ActorTurn {
-        drew: overlay.burst.map(|_| drawn),
-        sounds: overlay.burst.map(|burst| burst.sound).into_iter().collect(),
         colours: beacon.map(|_| ShownColours::Beacon).into_iter().collect(),
-        overlay: Some(overlay),
-        ..ActorTurn::quiet(at)
+        ..ActorTurn::new(
+            at,
+            ActorAction::Overlay {
+                turn: overlay,
+                drew: overlay.burst.map(|_| drawn),
+            },
+        )
     }
 }
 
@@ -254,7 +265,6 @@ fn vent_turn(at: Slot, vent: VentTurn) -> ActorTurn {
             worth: PUFF_WORTH,
             by: at,
         }),
-        vent: Some(vent),
-        ..ActorTurn::quiet(at)
+        ..ActorTurn::new(at, ActorAction::Vent(vent))
     }
 }

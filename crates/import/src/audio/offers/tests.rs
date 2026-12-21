@@ -192,3 +192,13 @@ fn scene_and_block_import_use_the_same_named_occasions() {
         Err(blocks.refused(Why::Unknown))
     );
 }
+
+#[test]
+fn each_cue_has_one_distinct_native_address() {
+    for (cue, entry) in &*CUES {
+        let alias = native_alias(cue);
+        assert_eq!(alias, entry.alias);
+        assert_eq!(cue_for_native(alias.group, alias.byte), Some(cue));
+        assert_eq!(cue_for_native(alias.group, 0), None);
+    }
+}

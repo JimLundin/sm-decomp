@@ -2,7 +2,9 @@ use core::num::Wrapping;
 
 use actors::clock::{ActorClock, Participation};
 use actors::effect::{ActiveEffect, Burst, BurstKind, EffectClip, EffectClips, EffectSlots};
-use actors::population::roster::{ActorTurn, HeadActor, RoomActor, StationActor, StationActors};
+use actors::population::roster::{
+    ActorAction, ActorTurn, HeadActor, RoomActor, StationActor, StationActors,
+};
 use actors::population::rules::Rules;
 use actors::population::stage::Stage;
 use actors::shaft::overlay::{OverlayFigure, OverlayTurn, place_shaft_overlay};
@@ -333,10 +335,7 @@ impl Vector {
                 StationActor::Room(RoomActor::Vent(mounted.vent)),
             );
             roster.push(StationActor::Room(RoomActor::MountedVent(mounted)));
-            turns.push(ActorTurn {
-                vent: Some(vent),
-                ..ActorTurn::quiet(at)
-            });
+            turns.push(ActorTurn::new(at, ActorAction::Vent(vent)));
         }
         let mut actors = StationActors::new(roster).unwrap();
         let refresh = if self.refresh == ClockRefresh::Refresh {

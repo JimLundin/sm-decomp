@@ -220,7 +220,7 @@ entries = ["BrainEndures"]
 brain = { phase = "endures", progress = 0, flash = 0, step = 2, hold = 7 }
 
 [vector.inputs]
-shots = [{ id = 0, kind = "missile", x = 84 }]
+shots = [{ id = 0, kind = "Missile", x = 84 }]
 
 [vector.expect.state]
 brain = { phase = "endures", progress = 0, flash = 0, step = 2, hold = 6 }
@@ -238,7 +238,7 @@ entries = ["BrainEndures", "BrainFlashes"]
 brain = { phase = "endures", progress = 0, flash = 0, step = 2, hold = 6 }
 
 [vector.inputs]
-shots = [{ id = 0, kind = "missile", x = 78 }]
+shots = [{ id = 0, kind = "Missile", x = 78 }]
 
 [vector.expect.state]
 brain = { phase = "endures", progress = 1, flash = 8, step = 2, hold = 5 }
@@ -335,7 +335,7 @@ entries = ["BrainEndures"]
 brain = { phase = "endures", progress = 1, flash = 0, step = 1, hold = 13 }
 
 [vector.inputs]
-shots = [{ id = 0, kind = "missile", x = 78 }]
+shots = [{ id = 0, kind = "Missile", x = 78 }]
 
 [vector.expect.state]
 brain = { phase = "endures", progress = 2, flash = 8, step = 1, hold = 12 }
@@ -428,7 +428,7 @@ entries = ["BrainEndures"]
 brain = { phase = "endures", progress = 2, flash = 0, step = 1, hold = 7 }
 
 [vector.inputs]
-shots = [{ id = 0, kind = "missile", x = 83 }]
+shots = [{ id = 0, kind = "Missile", x = 83 }]
 
 [vector.expect.state]
 brain = { phase = "endures", progress = 3, flash = 8, step = 1, hold = 6 }
@@ -453,7 +453,7 @@ first_across = { x = 3342336, y = 12910592, step = 3, hold = 8, rank = 2 }
 second_toward = { x = 13434880, y = 8192000, step = 6, hold = 6, rank = 1 }
 
 [vector.inputs]
-shots = [{ id = 0, kind = "missile", x = 83 }]
+shots = [{ id = 0, kind = "Missile", x = 83 }]
 samus_x = 148
 parity = "Even"
 
@@ -798,7 +798,7 @@ entries = ["EncounterStarts", "BrainEndures"]
 
 [vector.inputs]
 start_at = 12
-shots = [{ id = 0, kind = "missile", x = 80 }]
+shots = [{ id = 0, kind = "Missile", x = 80 }]
 
 [vector.expect.state]
 brain = { phase = "endures", flash = 8, step = 0, hold = 16, progress = 1 }
@@ -813,7 +813,7 @@ flash_row = {}
 id = "C-start-resume"
 source = "constructed"
 entries = ["EncounterStarts", "EncounterBeats", "BrainEndures"]
-steps = [{ start_at = 12, beat = "Held" }, { shots = [{ id = 0, kind = "missile", x = 80 }] }]
+steps = [{ start_at = 12, beat = "Held" }, { shots = [{ id = 0, kind = "Missile", x = 80 }] }]
 
 [vector.expect.state]
 pending_start = "Clear"
@@ -835,7 +835,7 @@ entries = ["BrainEndures"]
 brain = { phase = "endures", flash = 0, step = 0, hold = 5, progress = 0 }
 
 [vector.inputs]
-shots = [{ id = 4, kind = "missile", x = 100 }, { id = 0, kind = "missile", x = 60 }]
+shots = [{ id = 4, kind = "Missile", x = 100 }, { id = 0, kind = "Missile", x = 60 }]
 
 [vector.expect.state]
 brain = { phase = "endures", flash = 0, step = 0, hold = 4, progress = 0 }
@@ -852,7 +852,7 @@ entries = ["BrainEndures"]
 brain = { phase = "endures", flash = 0, step = 0, hold = 5, progress = 0 }
 
 [vector.inputs]
-shots = [{ id = 4, kind = "super", x = 8 }, { id = 0, kind = "beam", x = 80 }]
+shots = [{ id = 4, kind = "SuperMissile", x = 8 }, { id = 0, kind = "Beam", x = 80 }]
 
 [vector.expect.state]
 brain = { phase = "endures", flash = 0, step = 0, hold = 4, progress = 0 }
@@ -869,7 +869,7 @@ entries = ["BrainEndures"]
 brain = { phase = "shaking", flash = 0, step = 0, hold = 5, progress = 0 }
 
 [vector.inputs]
-shots = [{ id = 0, kind = "missile", x = 40 }]
+shots = [{ id = 0, kind = "Missile", x = 40 }]
 
 [vector.expect.state]
 brain = { phase = "shaking", flash = 0, step = 0, hold = 4, progress = 1 }
@@ -886,7 +886,7 @@ entries = ["BrainFlashes", "BrainEndures"]
 brain = { phase = "endures", flash = 5, step = 0, hold = 5, progress = 1 }
 
 [vector.inputs]
-shots = [{ id = 0, kind = "missile", x = 72 }]
+shots = [{ id = 0, kind = "Missile", x = 72 }]
 
 [vector.expect.state]
 brain = { phase = "endures", flash = 8, step = 0, hold = 4, progress = 2 }
@@ -994,7 +994,7 @@ pair = { which = "second", hold = 1 }
 first_toward = { x = 9273344, y = 5242880, rank = 1, step = 3, hold = 7 }
 
 [vector.inputs]
-shots = [{ id = 0, kind = "missile", x = 80 }]
+shots = [{ id = 0, kind = "Missile", x = 80 }]
 samus_x = 155
 
 [vector.expect.state]
@@ -1095,7 +1095,7 @@ rules = { contact = { limit = 96 } }
 brain = { phase = "endures", flash = 0, step = 0, hold = 5, progress = 0 }
 
 [vector.inputs]
-shots = [{ id = 0, kind = "missile", x = 95 }]
+shots = [{ id = 0, kind = "Missile", x = 95 }]
 
 [vector.expect.state]
 brain = { phase = "endures", flash = 8, step = 0, hold = 4, progress = 1 }
@@ -1113,7 +1113,7 @@ rules = { contact = { hits = 1 } }
 brain = { phase = "endures", flash = 0, step = 0, hold = 5, progress = 0 }
 
 [vector.inputs]
-shots = [{ id = 0, kind = "missile", x = 60 }]
+shots = [{ id = 0, kind = "Missile", x = 60 }]
 
 [vector.expect.state]
 brain = { phase = "shaking", flash = 8, step = 0, hold = 4, progress = 0 }
@@ -1228,8 +1228,15 @@ source = "constructed"
 restore_after = 2
 entries = ["EncounterStarts", "BrainBreathes", "EncounterBeats", "FightPictures"]
 before = { pending_start = "Pending", offset = 3 }
-steps = [{}, {}, { beat = "Held" }, {}, {}, {}, {}]
-brain = [[0, 2, 9], [0, 1, 9], [0, 1, 9], [1, 3, 4], [1, 2, 4], [1, 1, 4], [0, 2, 9]]
+steps = [
+  { inputs = {}, expect = { Brain = [0, 2, 9] } },
+  { inputs = {}, expect = { Brain = [0, 1, 9] } },
+  { inputs = { beat = "Held" }, expect = { Brain = [0, 1, 9] } },
+  { inputs = {}, expect = { Brain = [1, 3, 4] } },
+  { inputs = {}, expect = { Brain = [1, 2, 4] } },
+  { inputs = {}, expect = { Brain = [1, 1, 4] } },
+  { inputs = {}, expect = { Brain = [0, 2, 9] } },
+]
 
 [[picture_program]]
 id = "C-program-breath-restart"
@@ -1237,9 +1244,11 @@ source = "constructed"
 restore_after = 0
 entries = ["BrainBreathes", "ReturnToPage", "FightPictures"]
 before = { brain = { phase = "shaking", progress = 127, flash = 0, step = 1, hold = 3 }, offset = 3 }
-steps = [{}, {}, {}]
-brain = [[0, 2, 9], [0, 1, 9], [1, 3, 4]]
-cue_on = [0]
+steps = [
+  { inputs = {}, expect = { Brain = [0, 2, 9] }, cue = "CuePageTwo" },
+  { inputs = {}, expect = { Brain = [0, 1, 9] } },
+  { inputs = {}, expect = { Brain = [1, 3, 4] } },
+]
 
 [[picture_program]]
 id = "C-program-ring"
@@ -1247,17 +1256,15 @@ source = "constructed"
 restore_after = 3
 entries = ["RingsAppear", "RingsSweep", "EncounterBeats", "FightPictures"]
 before = { pair = { which = "first", hold = 1 } }
-ring_name = "first_toward"
-steps = [{}, {}, {}, { beat = "Held" }, {}, {}, {}, {}]
-ring = [
-  [0, 2, 6, 112, 0, 72, 0],
-  [0, 1, 6, 112, 0, 72, 0],
-  [1, 3, 8, 112, 0, 72, 0],
-  [1, 3, 8, 112, 0, 72, 0],
-  [1, 2, 8, 112, 32768, 72, 32768],
-  [1, 1, 8, 113, 0, 73, 0],
-  [2, 1, 5, 113, 32768, 73, 32768],
-  [1, 3, 8, 114, 0, 74, 0],
+steps = [
+  { inputs = {}, expect = { Ring = { path = "FirstToward", show = [0, 2, 6, 112, 0, 72, 0] } } },
+  { inputs = {}, expect = { Ring = { path = "FirstToward", show = [0, 1, 6, 112, 0, 72, 0] } } },
+  { inputs = {}, expect = { Ring = { path = "FirstToward", show = [1, 3, 8, 112, 0, 72, 0] } } },
+  { inputs = { beat = "Held" }, expect = { Ring = { path = "FirstToward", show = [1, 3, 8, 112, 0, 72, 0] } } },
+  { inputs = {}, expect = { Ring = { path = "FirstToward", show = [1, 2, 8, 112, 32768, 72, 32768] } } },
+  { inputs = {}, expect = { Ring = { path = "FirstToward", show = [1, 1, 8, 113, 0, 73, 0] } } },
+  { inputs = {}, expect = { Ring = { path = "FirstToward", show = [2, 1, 5, 113, 32768, 73, 32768] } } },
+  { inputs = {}, expect = { Ring = { path = "FirstToward", show = [1, 3, 8, 114, 0, 74, 0] } } },
 ]
 
 [[picture_program]]
@@ -1267,20 +1274,21 @@ restore_after = 7
 entries = ["BurstsPulse", "EncounterBeats", "FightPictures", "BrainEndures"]
 before = { brain = { phase = "endures", progress = 3, flash = 0, step = 0, hold = 2 }, offset = 3 }
 steps = [
-  { shots = [{ id = 3, kind = "missile", x = 75 }] },
-  {}, {}, {}, {}, {}, {}, { beat = "Held" }, {}, {}, {}, {}, {}, {}, {},
-]
-# Check the Low burst's non-unit initial delay, blank expiry, and first picture again.
-small_low = [
-  [-1, 8, "blank"], [-1, 7, "blank"], [-1, 6, "blank"], [-1, 5, "blank"],
-  [-1, 4, "blank"], [-1, 3, "blank"], [-1, 2, "blank"], [-1, 2, "blank"],
-  [-1, 1, "blank"], [0, 2, 7], [0, 1, 7], [1, 3, "blank"], [1, 2, "blank"],
-  [1, 1, "blank"], [0, 2, 7],
-]
-large_center = [
-  [-1, 1, "blank"], [0, 3, 12], [0, 2, 12], [0, 1, 12], [1, 2, "blank"],
-  [1, 1, "blank"], [0, 3, 12], [0, 3, 12], [0, 2, 12], [0, 1, 12],
-  [1, 2, "blank"], [1, 1, "blank"], [0, 3, 12], [0, 2, 12], [0, 1, 12],
+  { inputs = { shots = [{ id = 3, kind = "Missile", x = 75 }] }, expect = { Bursts = { small_low = [-1, 8, "blank"], large_center = [-1, 1, "blank"] } } },
+  { inputs = {}, expect = { Bursts = { small_low = [-1, 7, "blank"], large_center = [0, 3, 12] } } },
+  { inputs = {}, expect = { Bursts = { small_low = [-1, 6, "blank"], large_center = [0, 2, 12] } } },
+  { inputs = {}, expect = { Bursts = { small_low = [-1, 5, "blank"], large_center = [0, 1, 12] } } },
+  { inputs = {}, expect = { Bursts = { small_low = [-1, 4, "blank"], large_center = [1, 2, "blank"] } } },
+  { inputs = {}, expect = { Bursts = { small_low = [-1, 3, "blank"], large_center = [1, 1, "blank"] } } },
+  { inputs = {}, expect = { Bursts = { small_low = [-1, 2, "blank"], large_center = [0, 3, 12] } } },
+  { inputs = { beat = "Held" }, expect = { Bursts = { small_low = [-1, 2, "blank"], large_center = [0, 3, 12] } } },
+  { inputs = {}, expect = { Bursts = { small_low = [-1, 1, "blank"], large_center = [0, 2, 12] } } },
+  { inputs = {}, expect = { Bursts = { small_low = [0, 2, 7], large_center = [0, 1, 12] } } },
+  { inputs = {}, expect = { Bursts = { small_low = [0, 1, 7], large_center = [1, 2, "blank"] } } },
+  { inputs = {}, expect = { Bursts = { small_low = [1, 3, "blank"], large_center = [1, 1, "blank"] } } },
+  { inputs = {}, expect = { Bursts = { small_low = [1, 2, "blank"], large_center = [0, 3, 12] } } },
+  { inputs = {}, expect = { Bursts = { small_low = [1, 1, "blank"], large_center = [0, 2, 12] } } },
+  { inputs = {}, expect = { Bursts = { small_low = [0, 2, 7], large_center = [0, 1, 12] } } },
 ]
 
 [[picture_program]]
@@ -1288,12 +1296,10 @@ id = "C-program-burst-hide"
 source = "constructed"
 restore_after = 0
 entries = ["BurstsPulse", "ReturnToPage", "FightPictures"]
-steps = [{ beat = "Held", dissolve = "ReachesZero" }, { dissolve = "ReachesZero" }, {}]
-hide_on = [1]
-draw = [
-  [["large_center", 80, 90, 12, 5], ["brain", 56, 111, 4, 7]],
-  [],
-  [],
+steps = [
+  { inputs = { beat = "Held", dissolve = "ReachesZero" }, expect = { Draw = [["large_center", 80, 90, 12, 5], ["brain", 56, 111, 4, 7]] } },
+  { inputs = { dissolve = "ReachesZero" }, expect = { Draw = [] }, cue = "HideSamus" },
+  { inputs = {}, expect = { Draw = [] } },
 ]
 
 [picture_program.before]
@@ -1309,12 +1315,11 @@ id = "C-program-shaking-zero"
 source = "constructed"
 restore_after = 0
 entries = ["BurstsPulse", "ReturnToPage", "FightPictures"]
-steps = [{ dissolve = "ReachesZero" }, { beat = "Held", dissolve = "ReachesZero" }, { dissolve = "ReachesZero" }]
-brain = [[0, 1, 9], [0, 1, 9], [1, 3, 4]]
-small_low = [[0, 2, 7], [0, 2, 7], [0, 1, 7]]
-large_center = [[0, 3, 12], [0, 3, 12], [0, 2, 12]]
-cue_on = []
-hide_on = []
+steps = [
+  { inputs = { dissolve = "ReachesZero" }, expect = { Bursts = { small_low = [0, 2, 7], large_center = [0, 3, 12], brain = [0, 1, 9] } } },
+  { inputs = { beat = "Held", dissolve = "ReachesZero" }, expect = { Bursts = { small_low = [0, 2, 7], large_center = [0, 3, 12], brain = [0, 1, 9] } } },
+  { inputs = { dissolve = "ReachesZero" }, expect = { Bursts = { small_low = [0, 1, 7], large_center = [0, 2, 12], brain = [1, 3, 4] } } },
+]
 
 [picture_program.before]
 brain = { phase = "shaking", progress = 2, flash = 0, step = 0, hold = 2 }

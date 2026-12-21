@@ -22,12 +22,12 @@ use types::{Flip, Pair};
 #[serde(deny_unknown_fields)]
 struct DrawListFile {
     #[serde(rename = "vector")]
-    frames: Vec<FrameVector>,
-    append: Vec<append::AppendVector>,
-    contribution: Vec<append::ContributionVector>,
-    admission: Vec<content::AdmissionVector>,
-    cleanup_fixture: Vec<content::CleanupVector>,
-    figure_content: Vec<content::FigureVector>,
+    frames: vector_file::NonEmpty<FrameVector>,
+    append: vector_file::NonEmpty<append::AppendVector>,
+    contribution: vector_file::NonEmpty<append::ContributionVector>,
+    admission: vector_file::NonEmpty<content::AdmissionVector>,
+    cleanup_fixture: vector_file::NonEmpty<content::CleanupVector>,
+    figure_content: vector_file::NonEmpty<content::FigureVector>,
     #[serde(rename = "publication")]
     _publication: IgnoredAny,
 }
@@ -461,7 +461,6 @@ fn check_frame(vector: &FrameVector) {
 #[test]
 fn every_frame_vector_passes() {
     let frames = fixtures().frames;
-    assert!(!frames.is_empty());
     for vector in &frames {
         check_frame(vector);
     }

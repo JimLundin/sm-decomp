@@ -1,10 +1,11 @@
+use crate::NonEmpty;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct File<Start, Cut> {
-    vector: Vec<Envelope<Start, Cut>>,
+    vector: NonEmpty<Envelope<Start, Cut>>,
 }
 
 #[derive(Deserialize)]
@@ -24,13 +25,13 @@ struct Envelope<Start, Cut> {
     row: Option<String>,
     frame: Option<u32>,
     start: Start,
-    cut: Vec<Cut>,
+    cut: NonEmpty<Cut>,
 }
 
 pub struct CutVector<Start, Cut> {
     pub id: String,
     pub start: Start,
-    pub cuts: Vec<Cut>,
+    pub cuts: NonEmpty<Cut>,
 }
 
 pub fn parse<Start: DeserializeOwned, Cut: DeserializeOwned>(
@@ -45,9 +46,6 @@ pub fn parse<Start: DeserializeOwned, Cut: DeserializeOwned>(
                 && (vector.row.is_none() || vector.frame.is_none())
             {
                 return Err(format!("{id}: a recorded vector names its row and frame"));
-            }
-            if vector.cut.is_empty() {
-                return Err(format!("{id}: a vector supplies at least one cut"));
             }
             Ok(CutVector {
                 id,

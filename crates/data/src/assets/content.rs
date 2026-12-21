@@ -97,7 +97,6 @@ pub enum InvalidContent {
     Species(crate::id::SpeciesId),
     Start(start::StartKey),
     NamedStart(types::NamedStart),
-    AreaMap(crate::room::Area),
     SamusPose(samus::PoseContentFault),
     SamusClip(player::appearance::Figure),
     BodyFrame(player::appearance::BodyLook),
@@ -136,7 +135,6 @@ impl Content {
         self.samus_body.validate()?;
         samus::PoseContent::validate(&self.samus_poses).map_err(InvalidContent::SamusPose)?;
         self.standing_samus.validate(&self.samus_body)?;
-        self.screens.validate()?;
         self.scenes.intro_rooms.validate()?;
         self.ceres.graphics.standard.validate()?;
         let beam = &self.ceres.graphics.beam;
@@ -208,7 +206,7 @@ impl Rooms {
         {
             return Err(InvalidContent::NamedStart(types::NamedStart::StationStart));
         }
-        if let Some(place) = self.starts.places.iter().find(|place| {
+        if let Some(place) = self.starts.places().iter().find(|place| {
             matches!(place.room, Some(room) if world::rooms::name(room).is_none())
                 || matches!(place.doorway, Some(door) if world::doorways::name(door).is_none())
         }) {
@@ -310,30 +308,4 @@ fn validate_doorway(doorway: &world::Doorway) -> Result<(), InvalidContent> {
         return Err(InvalidContent::Room(doorway.room));
     }
     Ok(())
-}
-
-impl Screens {
-    fn validate(&self) -> Result<(), InvalidContent> {
-        if let Some((_, entry)) = self.maps.0.iter().enumerate().find(|(index, entry)| {
-            !map::MAPPED_AREAS.contains(&entry.area)
-                || self
-                    .maps
-                    .0
-                    .iter()
-                    .take(*index)
-                    .any(|earlier| earlier.area == entry.area)
-                || entry.pictures.len()
-                    != usize::from(map::MAP_PICTURE_COLUMNS)
-                        .wrapping_mul(usize::from(map::MAP_ROWS))
-        }) {
-            return Err(InvalidContent::AreaMap(entry.area));
-        }
-        if let Some(area) = map::MAPPED_AREAS
-            .into_iter()
-            .find(|&area| !self.maps.0.iter().any(|entry| entry.area == area))
-        {
-            return Err(InvalidContent::AreaMap(area));
-        }
-        Ok(())
-    }
 }

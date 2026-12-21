@@ -36,10 +36,7 @@ impl PlaneAngle {
         } else {
             HALF_TURN.wrapping_sub(within_half)
         };
-        let mut index = [0; size_of::<usize>()];
-        let [low, ..] = &mut index;
-        *low = step;
-        let size = match QUARTER_SINE.split_at_checked(usize::from_le_bytes(index)) {
+        let size = match QUARTER_SINE.split_at_checked(types::bounded::byte_index(step)) {
             Some((_, [first, ..])) => *first,
             Some((_, [])) | None => 0,
         };

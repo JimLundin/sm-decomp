@@ -4,12 +4,7 @@ use types::bounded::Bounded;
 use types::bounded_quantity;
 
 const LAST_PUFF_FIGURE: u16 = 7;
-pub const PUFF_FIGURES: usize = {
-    let mut bytes = 0_usize.to_le_bytes();
-    let [low, high, ..] = &mut bytes;
-    [*low, *high] = LAST_PUFF_FIGURE.to_le_bytes();
-    usize::from_le_bytes(bytes)
-};
+pub const PUFF_FIGURES: usize = PuffFigure::COUNT;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
 pub enum VentFacing {

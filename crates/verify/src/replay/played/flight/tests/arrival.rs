@@ -29,8 +29,8 @@ fn prepare(rooms: &RoomAdmission, loaded: Colour) -> RoomAdmission {
     for tileset in plans.tilesets.values_mut() {
         tileset.colours.0[0].0[1] = loaded;
     }
-    for beam in &mut plans.her.beams {
-        beam.colours.0[0] = colour(21);
+    for colours in plans.her.beams.colours_mut() {
+        colours.0[0] = colour(21);
     }
     content.loader = plans.prepare();
     RoomAdmission::new(content, rooms.rules().clone()).unwrap()

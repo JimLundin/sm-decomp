@@ -19,11 +19,16 @@ fn waiting(count: usize) -> VecDeque<WaitingMusicChange> {
     VecDeque::from(vec![silence; count])
 }
 
+fn title_bank() -> MusicBank {
+    MusicBank::new(vec![MusicSet::TITLE], Vec::new()).unwrap()
+}
+
 fn refuses(checkpoint: MusicRequestCheckpoint, reason: MusicCheckpointError) {
     let encoded = toml::to_string(&checkpoint).expect("serialize the unchecked input");
-    assert_eq!(MusicRequestState::try_from(checkpoint), Err(reason));
-    let error = toml::from_str::<MusicRequestState>(&encoded).expect_err("reject the input");
-    assert!(error.to_string().contains(&reason.to_string()), "{error}");
+    let decoded = toml::from_str(&encoded).expect("decode the checkpoint");
+    let bank = title_bank();
+    assert_eq!(bank.restore(checkpoint), Err(reason));
+    assert_eq!(bank.restore(decoded), Err(reason));
 }
 
 #[test]
@@ -71,10 +76,13 @@ fn loading_requires_the_current_set() {
         set: Some(MusicSet::TITLE),
         ..MusicRequestState::POWER_ON.into()
     };
-    let state = MusicRequestState::try_from(checkpoint.clone()).expect("the set is current");
+    let bank = title_bank();
+    let state = bank
+        .restore(checkpoint.clone())
+        .expect("the set is current");
     let encoded = toml::to_string(&checkpoint).expect("serialize the loading checkpoint");
     assert_eq!(
-        toml::from_str::<MusicRequestState>(&encoded).unwrap(),
+        bank.restore(toml::from_str(&encoded).unwrap()).unwrap(),
         state
     );
 
@@ -83,7 +91,7 @@ fn loading_requires_the_current_set() {
         "active = { LoadingSet = \"ceres\" }",
     );
     assert_ne!(duplicate, encoded);
-    assert!(toml::from_str::<MusicRequestState>(&duplicate).is_err());
+    assert!(toml::from_str::<MusicRequestCheckpoint>(&duplicate).is_err());
 
     checkpoint.set = None;
     refuses(checkpoint, MusicCheckpointError::LoadingWithoutCurrentSet);
@@ -101,28 +109,33 @@ fn loading_rejects_incomplete_or_inconsistent_progress() {
         "{ LoadingSet = { Track = { Place = 1 } } }",
     ] {
         assert!(
-            toml::from_str::<MusicRequestState>(&format!("active = {active}\n{empty}")).is_err(),
+            toml::from_str::<MusicRequestCheckpoint>(&format!("active = {active}\n{empty}"))
+                .is_err(),
             "{active}",
         );
     }
     let too_many_left_behind = empty.replace("left_behind = 0", "left_behind = 9");
     assert_ne!(too_many_left_behind, empty);
-    assert!(toml::from_str::<MusicRequestState>(&too_many_left_behind).is_err());
+    assert!(toml::from_str::<MusicRequestCheckpoint>(&too_many_left_behind).is_err());
 }
 
 #[test]
 fn a_full_load_restores_and_completes_the_same_service_once() {
-    let mut music = MusicRequestState::try_from(MusicRequestCheckpoint {
-        active: Some(ActiveMusicChange::LoadingSet),
-        set: Some(MusicSet::TITLE),
-        waiting: waiting(7),
-        hold: MusicEffectHold::new(2).unwrap(),
-        ..MusicRequestState::POWER_ON.checkpoint().clone()
-    })
-    .expect("a full queue with one loading set");
+    let bank = title_bank();
+    let mut music = bank
+        .restore(MusicRequestCheckpoint {
+            active: Some(ActiveMusicChange::LoadingSet),
+            set: Some(MusicSet::TITLE),
+            waiting: waiting(7),
+            hold: MusicEffectHold::new(2).unwrap(),
+            ..MusicRequestState::POWER_ON.checkpoint()
+        })
+        .expect("a full queue with one loading set");
     let saved = toml::to_string(&music).expect("serialize the full load");
     let state = music.clone();
-    music = toml::from_str(&saved).expect("restore the full load");
+    music = bank
+        .restore(toml::from_str(&saved).unwrap())
+        .expect("restore the full load");
     assert_eq!(music, state);
     assert_eq!(music.set_loading(), Some(&MusicSet::TITLE));
     assert_eq!(music.service(), None);
@@ -179,7 +192,7 @@ fn the_bank_checks_named_and_shared_choices_and_accepts_an_unlabelled_place() {
     let offered = MusicRequest::usual(MusicChange::SelectedTrack(shared_choice.clone()));
     assert_eq!(
         bank.prepare(offered).unwrap().selection(),
-        &MusicSelection::Track(shared_choice.clone())
+        MusicSelection::Track(shared_choice.clone())
     );
     assert_eq!(bank.track_label(None, &shared_choice), Some(&shared));
 
@@ -188,7 +201,7 @@ fn the_bank_checks_named_and_shared_choices_and_accepts_an_unlabelled_place() {
         .unwrap();
     assert_eq!(
         named.selection(),
-        &MusicSelection::Track(MusicTrackSelection::Place(first))
+        MusicSelection::Track(MusicTrackSelection::Place(first))
     );
     assert_eq!(
         bank.track_label(Some(&MusicSet::TITLE), &MusicTrackSelection::Place(first)),
@@ -200,15 +213,33 @@ fn the_bank_checks_named_and_shared_choices_and_accepts_an_unlabelled_place() {
             choice.clone(),
         )))
         .unwrap();
-    assert_eq!(direct.selection(), &MusicSelection::Track(choice.clone()));
+    assert_eq!(direct.selection(), MusicSelection::Track(choice.clone()));
     assert_eq!(bank.track_label(Some(&MusicSet::TITLE), &choice), None);
 }
 
 #[test]
 fn a_bank_checks_current_active_and_waiting_selections_at_admission_and_restore() {
-    let bank = MusicBank::new(vec![MusicSet::TITLE], Vec::new()).unwrap();
+    let name = MusicTrack::new(Cow::Borrowed("foreign"));
+    let sender = MusicBank::new(
+        vec![MusicSet::TITLE, MusicSet::CERES],
+        vec![MusicBankRow::Shared(name.clone())],
+    )
+    .unwrap();
+    let receiver = title_bank();
+    let misclassified = MusicBank::new(
+        vec![MusicSet::TITLE],
+        vec![MusicBankRow::Local {
+            set: MusicSet::TITLE,
+            place: MusicPlace::new(1).unwrap(),
+            track: Some(name.clone()),
+        }],
+    )
+    .unwrap();
+    assert!(sender.resolve_shared_track(&name).is_some());
+    assert!(misclassified.resolve_shared_track(&name).is_none());
+    assert!(receiver.resolve_set(&MusicSet::CERES).is_none());
     let local = MusicTrackSelection::Place(MusicPlace::new(u16::MAX).unwrap());
-    let foreign = MusicTrackSelection::Shared(MusicTrack::new(Cow::Borrowed("foreign")));
+    let foreign = MusicTrackSelection::Shared(name);
     let counting = |change| {
         Some(ActiveMusicChange::Counting {
             change,
@@ -229,11 +260,14 @@ fn a_bank_checks_current_active_and_waiting_selections_at_admission_and_restore(
         ..MusicRequestState::POWER_ON.into()
     };
     let check = |checkpoint, expected| {
-        let state = MusicRequestState::try_from(checkpoint).expect("valid queue structure");
-        assert_eq!(bank.validate_state(&state), expected);
+        let state = sender
+            .restore(checkpoint)
+            .expect("valid in the sending bank");
         let saved = toml::to_string(&state).expect("save the state");
-        let restored = toml::from_str(&saved).expect("restore the queue structure");
-        assert_eq!(bank.validate_state(&restored), expected);
+        let checkpoint: MusicRequestCheckpoint = toml::from_str(&saved).expect("decode names");
+        assert_eq!(checkpoint, state.checkpoint());
+        assert_eq!(receiver.restore(checkpoint.clone()).map(|_| ()), expected);
+        assert_eq!(misclassified.restore(checkpoint).map(|_| ()), expected);
     };
     check(valid.clone(), Ok(()));
     for (checkpoint, expected) in [
@@ -280,7 +314,7 @@ fn a_bank_checks_current_active_and_waiting_selections_at_admission_and_restore(
             MusicOfferError::UnknownTrack,
         ),
     ] {
-        check(checkpoint, Err(expected));
+        check(checkpoint, Err(MusicCheckpointError::Selection(expected)));
     }
 }
 
@@ -302,13 +336,16 @@ fn a_pair_admits_each_request_at_its_own_queue_position() {
         }],
     )
     .unwrap();
-    let mut music = MusicRequestState::try_from(MusicRequestCheckpoint {
-        waiting: waiting(7),
-        ..MusicRequestState::POWER_ON.checkpoint().clone()
-    })
-    .unwrap();
-    let outcomes = [set, track_offer]
-        .map(|request| music.offer(bank.prepare(request).unwrap(), DemoPlayback::Inactive));
+    let mut music = bank
+        .restore(MusicRequestCheckpoint {
+            waiting: waiting(7),
+            ..MusicRequestState::POWER_ON.checkpoint()
+        })
+        .unwrap();
+    let outcomes = [set, track_offer].map(|request| {
+        bank.offer(&mut music, request, DemoPlayback::Inactive)
+            .unwrap()
+    });
     assert_eq!(
         outcomes,
         [MusicOfferResult::Dropped, MusicOfferResult::Joined]

@@ -5,7 +5,7 @@
 decisions = 5
 
 ["crates/game/src/production/animation.rs"]
-decisions = 3
+decisions = 0
 
 ["crates/game/src/production/audio.rs"]
 decisions = 0

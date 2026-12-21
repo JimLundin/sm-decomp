@@ -167,9 +167,9 @@ mod tests {
         }
         for (set, name, place) in LOCAL {
             let track = bank.resolve_track(&name).unwrap();
-            assert_eq!(named_track_number(&name), track_number(track));
-            assert_eq!(track_number(track), Some(place + LAST_SHARED));
-            assert_eq!(bank.track_label(Some(&set), track), Some(&name));
+            assert_eq!(named_track_number(&name), track_number(&track));
+            assert_eq!(track_number(&track), Some(place + LAST_SHARED));
+            assert_eq!(bank.track_label(Some(&set), &track), Some(&name));
         }
         for id in 1..=LAST_TRACK {
             assert_eq!(read_back(id), Some(id));

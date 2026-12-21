@@ -6,40 +6,28 @@ use serde::Deserialize;
 use types::DoorwayId;
 
 mod passage_vectors;
-use passage_vectors::{CutCompletion, vector_context};
+use passage_vectors::{Cases, CutCompletion};
+use vector_file::NonEmpty;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VectorFile {
-    post_door: Vec<PostDoorVector>,
-}
-
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum PostDoorVector {
-    Recorded(Recorded),
-    Constructed(Constructed),
+    post_door: Cases<Cut, Constructed>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Recorded {
-    id: String,
-    entries: Vec<String>,
-    source: String,
-    row: String,
-    first: u32,
-    shade_changes: Vec<ShadeChange>,
-    actor_increments: Vec<u32>,
-    finished: Vec<CutCompletion>,
+struct Cut {
+    shade: ShadeChange,
+    actor_increment: u32,
+    finished: CutCompletion,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Constructed {
     id: String,
-    entries: Vec<String>,
-    source: String,
+    entries: NonEmpty<String>,
     phase: CarriedPhase,
     report: ReportedActors,
     after_door: ActorsAfterDoor,
@@ -63,18 +51,9 @@ enum ReportedActors {
     Holds,
 }
 
-fn vectors() -> (Vec<Recorded>, Vec<Constructed>) {
-    let text = vector_file::read("post-door-actors").expect("expected the post-door vectors");
-    let file: VectorFile = toml::from_str(&text).expect("expected the vectors to parse");
-    let mut recorded = Vec::new();
-    let mut constructed = Vec::new();
-    for vector in file.post_door {
-        match vector {
-            PostDoorVector::Recorded(row) => recorded.push(row),
-            PostDoorVector::Constructed(row) => constructed.push(row),
-        }
-    }
-    (recorded, constructed)
+fn vectors() -> Cases<Cut, Constructed> {
+    let file: VectorFile = vector_file::load("post-door-actors").expect("valid passage cases");
+    file.post_door
 }
 
 fn carried(phase: CarriedPhase) -> Doors {
@@ -102,32 +81,22 @@ fn report(actors: ReportedActors) -> Report {
 
 #[test]
 fn the_carried_phase_and_the_door_report_admit_the_after_door_actors() {
-    let (_, constructed) = vectors();
-    for row in &constructed {
+    for row in &vectors().constructed {
         let admitted = actors_after_door_report(&carried(row.phase), &report(row.report));
-        let case = vector_context(&row.id, &row.source, &row.entries);
+        let case = format!("{} ({:?})", row.id, row.entries);
         assert_eq!(admitted, row.after_door, "{case}");
     }
 }
 
 #[test]
 fn selected_darkening_records_align_actor_and_shade_changes() {
-    let (recorded, _) = vectors();
-    for row in &recorded {
-        let id = vector_context(&row.id, &row.source, &row.entries);
-        let cuts = row.shade_changes.len();
-        assert_eq!(
-            [row.actor_increments.len(), row.finished.len()],
-            [cuts; 2],
-            "{id} has aligned cuts in {} from frame {}",
-            row.row,
-            row.first
-        );
-        let observed = row.shade_changes.iter().zip(&row.actor_increments);
-        for (cut, (&shade_changed, &increment)) in observed.enumerate() {
+    for row in &vectors().recorded {
+        let id = row.context();
+        for (number, cut) in row.cuts.iter().enumerate() {
+            let label = format!("{id} cut {number} ({:?})", cut.finished);
             assert!(
-                increment == 0 || shade_changed == ShadeChange::Changed,
-                "{id} cut {cut}: the actor increment shares the shade-change cut"
+                cut.actor_increment == 0 || cut.shade == ShadeChange::Changed,
+                "{label} actor increment must share a shade change"
             );
         }
     }

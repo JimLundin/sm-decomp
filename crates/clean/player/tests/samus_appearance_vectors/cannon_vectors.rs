@@ -23,7 +23,7 @@ pub struct CannonHistory {
     initial_delay: u8,
     #[serde(default)]
     preserve_other_appearance: Preservation,
-    steps: Vec<HistoryStep>,
+    steps: vector_file::NonEmpty<HistoryStep>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]

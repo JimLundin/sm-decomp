@@ -72,9 +72,22 @@ fn an_empty_run_fails() {
 fn a_vector_list_has_only_the_vector_field() {
     let text = "vector = ['case']";
     let file = toml::from_str::<super::VectorList<String>>(text).unwrap();
-    assert_eq!(file.vector, ["case"]);
+    assert_eq!(file.vector.first(), "case");
 
     let extra_field = "vector = ['case']\nadditional = []";
     assert!(toml::from_str::<super::VectorList<String>>(extra_field).is_err());
     assert!(toml::from_str::<super::VectorList<String>>("").is_err());
+}
+
+#[test]
+fn decoded_cases_require_a_first_entry_and_preserve_order() {
+    type List = super::VectorList<u8>;
+    assert!(toml::from_str::<List>("vector = []").is_err());
+    assert!(super::NonEmpty::<u8>::try_from(Vec::new()).is_err());
+    let cases = toml::from_str::<List>("vector = [4, 2, 3]").unwrap().vector;
+    assert_eq!(cases.len(), 3);
+    assert!(!cases.is_empty());
+    assert_eq!(*cases.first(), 4);
+    assert_eq!((&cases).into_iter().copied().collect::<Vec<_>>(), [4, 2, 3]);
+    assert_eq!(cases.into_iter().collect::<Vec<_>>(), [4, 2, 3]);
 }

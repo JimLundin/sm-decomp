@@ -20,17 +20,8 @@ pub(crate) struct Room<'a> {
     pub(crate) drawing: Drawing,
 }
 
-const REACTION_CAPACITY: u8 = 40;
-pub const PLACE_COUNT: usize = widen(REACTION_CAPACITY);
-
-type PlaceRange = Bounded<u8, 0, { u16::from_le_bytes([REACTION_CAPACITY, 0]) - 1 }>;
-
-const fn widen(byte: u8) -> usize {
-    let mut bytes = [0; size_of::<usize>()];
-    let [low, ..] = &mut bytes;
-    *low = byte;
-    usize::from_le_bytes(bytes)
-}
+type PlaceRange = Bounded<u8, 0, 39>;
+pub const PLACE_COUNT: usize = PlaceRange::COUNT;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(crate = "types::serde", transparent)]
@@ -51,7 +42,7 @@ impl PlaceNumber {
 
     #[must_use]
     pub const fn get(self) -> usize {
-        widen(self.0.get())
+        types::bounded::byte_index(self.0.get())
     }
 }
 

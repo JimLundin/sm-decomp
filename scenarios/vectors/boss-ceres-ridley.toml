@@ -8527,6 +8527,7 @@ id = "FP-roar-program"
 source = "constructed"
 entries = ["ReadyToRoar", "Roars", "RidleyPictureRestores"]
 authored = [{ program = "Roar", row = "Waiting", hold = 3, look = "Wide" }]
+[ridley_picture_program.case.Trace]
 restore_after = [0, 1, 2, 4, 5, 6]
 before = { phase = "ReadyToRoar", position = [151, 145], fraction = [128, 64], speed = [0, 0], baby_held = [135, 167], wait = 0 }
 steps = [
@@ -8543,6 +8544,7 @@ steps = [
 id = "FP-roar-deadline"
 source = "constructed"
 entries = ["Roars", "TakesOff", "RidleyPictureRestores"]
+[ridley_picture_program.case.Trace]
 restore_after = [0, 1, 2, 3]
 before = { phase = "Roaring", position = [151, 145], fraction = [128, 64], speed = [0, 0], baby_held = [135, 167], wait = 1, show = { program = "Roar", row = "Waiting", hold = 2 } }
 steps = [
@@ -8556,6 +8558,7 @@ steps = [
 id = "FP-roar-live-exit"
 source = "constructed"
 entries = ["Roars", "TakesOff", "RidleyPictureRestores"]
+[ridley_picture_program.case.Trace]
 restore_after = [0, 1, 2, 3]
 before = { phase = "Roaring", position = [151, 145], fraction = [128, 64], speed = [0, 0], baby_held = [135, 167], wait = 0, show = { program = "Roar", row = "Wide", hold = 2 } }
 steps = [
@@ -8570,6 +8573,7 @@ id = "FP-takeoff-program"
 source = "constructed"
 entries = ["Roars", "TakesOff", "Rises", "BabyHeld", "RidleyPictureRestores", "FightParts"]
 authored = [{ program = "Takeoff", row = "Poised", hold = 2, look = "Open" }, { program = "Takeoff", row = "FirstHop", hop = [3, -7] }, { program = "Takeoff", row = "Raised", lift_speed = -320 }]
+[ridley_picture_program.case.Trace]
 restore_after = [0, 1, 2, 3, 4, 8, 12, 13, 14, 15]
 before = { phase = "Roaring", position = [151, 145], fraction = [128, 64], speed = [0, 0], baby_held = [135, 167], wait = 0, show = { program = "Roar", row = "Resting" } }
 steps = [
@@ -8595,6 +8599,7 @@ id = "FP-takeoff-settled"
 source = "constructed"
 entries = ["TakesOff", "Rises", "RidleyPictureRestores"]
 authored = [{ program = "Takeoff", row = "Settled", look = "TakeOff2" }]
+[ridley_picture_program.case.Trace]
 restore_after = [0, 1, 2]
 before = { phase = "Rising", position = [151, 150], fraction = [0, 0], speed = [0, -400], baby_held = [135, 172], show = { program = "Takeoff", row = "Raised", hold = 1 } }
 steps = [
@@ -8607,6 +8612,7 @@ steps = [
 id = "FP-takeoff-without-picture"
 source = "constructed"
 entries = ["TakesOff", "Rises", "RidleyPictureRestores"]
+[ridley_picture_program.case.Trace]
 restore_after = [0, 1]
 before = { phase = "Rising", position = [151, 150], fraction = [0, 0], speed = [0, -400], baby_held = [135, 172], other_look = "TakeOff2" }
 steps = [
@@ -8618,6 +8624,7 @@ steps = [
 id = "FP-takeoff-flight-exit"
 source = "constructed"
 entries = ["TakesOff", "Hovers", "FliesOutOfReach", "RidleyPictureRestores"]
+[ridley_picture_program.case.Trace]
 restore_after = [0, 1, 2]
 before = { phase = "Hovering", position = [151, 150], fraction = [0, 0], speed = [0, -400], baby_held = [135, 172], show = { program = "Takeoff", row = "Raised", hold = 1 } }
 steps = [
@@ -8629,6 +8636,7 @@ steps = [
 id = "FP-takeoff-attack-choice"
 source = "constructed"
 entries = ["TakesOff", "Hovers", "RidleyPictureRestores"]
+[ridley_picture_program.case.Trace]
 restore_after = [0, 1, 2]
 before = { phase = "Hovering", position = [192, 100], fraction = [0, 0], speed = [0, 0], baby_held = [176, 122], show = { program = "Takeoff", row = "Raised", hold = 2 } }
 steps = [
@@ -8640,6 +8648,7 @@ steps = [
 id = "FP-takeoff-fake-retreat"
 source = "constructed"
 entries = ["TakesOff", "Hovers", "RidleyPictureRestores"]
+[ridley_picture_program.case.Trace]
 restore_after = [0, 1]
 before = { phase = "Hovering", position = [151, 150], fraction = [0, 0], speed = [0, -400], baby_held = [135, 172], show = { program = "Takeoff", row = "Raised", hold = 1 } }
 steps = [
@@ -8652,6 +8661,7 @@ id = "FP-pre-lift-restore"
 source = "constructed"
 entries = ["TakesOff", "Rises", "RidleyPictureRestores"]
 authored = [{ program = "Takeoff", row = "Raised", hold = 3, lift_speed = -320 }]
+[ridley_picture_program.case.Trace]
 restore_after = [0, 1, 2, 3, 4]
 before = { phase = "TakingOff", position = [151, 150], fraction = [128, 64], speed = [0, 0], baby_held = [135, 172], show = { program = "Takeoff", row = "SecondHop", hold = 2 } }
 steps = [
@@ -8665,7 +8675,7 @@ steps = [
 id = "FP-program-admission"
 source = "constructed"
 entries = ["Roars", "TakesOff"]
-content_admission = [
+case.Content = [
   { program = "Takeoff", remove = "Lift", admitted = "Refused" },
   { program = "Takeoff", remove = "Lift", add = "Lift", before = "Settled", admitted = "Refused" },
   { program = "Takeoff", add = "Lift", before = "FirstHop", admitted = "Refused" },
@@ -8682,7 +8692,7 @@ source = "constructed"
 entries = ["TakesOff"]
 # Move the hop entering SecondHop to the FirstHop entrance, ahead of the
 # existing hop there. Keep both displacements and all shows and holds.
-content_admission = [
+case.Content = [
   { program = "Takeoff", move_hop_from = "SecondHop", before = "FirstHop", admitted = "Refused" },
 ]
 
@@ -8691,7 +8701,7 @@ id = "FP-roar-presence-admission"
 source = "constructed"
 entries = ["Roars"]
 # Override only the named show's voice presence. Keep its timing, look and cue.
-content_admission = [
+case.Content = [
   { program = "Roar", row = "Waiting", presence = "Voiced", admitted = "Refused" },
   { program = "Roar", row = "Opening", presence = "Quiet", admitted = "Refused" },
   { program = "Roar", row = "Wide", presence = "Quiet", admitted = "Refused" },
@@ -8702,7 +8712,7 @@ content_admission = [
 id = "FP-picture-invalid"
 source = "constructed"
 entries = ["RidleyPictureRestores"]
-invalid = [
+case.Invalid = [
   { phase = "Roaring", program = "Roar", row = "Waiting", at = "Before", hold = 1 },
   { phase = "Roaring", program = "Roar", row = "Cue", at = "On", hold = 1 },
   { phase = "Roaring", program = "Roar", row = "Resting", at = "On", hold = 1 },
@@ -8750,6 +8760,7 @@ id = "BP-placement"
 source = "constructed"
 entries = ["BabyHeld", "BabyFidgets", "BabyProgramRestores"]
 authored = [{ routine = "Fidget", step = 0, hold = 2, look = "Third" }]
+[ridley_baby_program.case.Trace]
 before = { routine = "New" }
 restore_after = [0, 1, 2, 3, 4, 5]
 steps = [
@@ -8765,6 +8776,7 @@ id = "BP-quiet-choice"
 source = "constructed"
 entries = ["BabyFidgets", "BabyCries", "BabyProgramRestores"]
 authored = [{ routine = "Fidget", step = 0, hold = 1, look = "Second" }, { routine = "Fidget", step = 7, hold = 2, look = "Third" }]
+[ridley_baby_program.case.Trace]
 before = { routine = "Fidget", step = 7, hold = 2, position = [89, 144] }
 restore_after = [0, 1, 2, 3, 4]
 steps = [
@@ -8779,6 +8791,7 @@ id = "BP-cry-arrival"
 source = "constructed"
 entries = ["BabyHeld", "BabyCries", "BabyProgramRestores"]
 authored = [{ routine = "Glow", step = 0, hold = 2, look = "Third", colour = "Glow2" }, { routine = "Glow", step = 1, hold = 1, look = "First", colour = "Glow2" }]
+[ridley_baby_program.case.Trace]
 before = { routine = "Fidget", step = 7, hold = 1, position = [91, 142] }
 restore_after = [0, 1, 2, 3, 4, 5]
 steps = [
@@ -8794,6 +8807,7 @@ id = "BP-glow-return"
 source = "constructed"
 entries = ["BabyCries", "BabyProgramRestores"]
 authored = [{ routine = "Glow", step = 11, hold = 2, look = "First", colour = "Glow3" }, { routine = "Fidget", step = 0, hold = 3, look = "Third" }]
+[ridley_baby_program.case.Trace]
 before = { routine = "Glow", step = 10, hold = 1, position = [115, 132] }
 restore_after = [0, 1, 2, 3, 4, 5]
 steps = [
@@ -8809,6 +8823,7 @@ id = "BP-legacy"
 source = "constructed"
 entries = ["BabyHeld", "BabyCries", "BabyProgramRestores"]
 authored = [{ routine = "Glow", step = 11, hold = 4, look = "First" }]
+[ridley_baby_program.case.Trace]
 before = { routine = "Glow", step = 11, legacy_runs = 3 }
 restore_after = [0, 1, 2, 3]
 steps = [
@@ -8822,6 +8837,7 @@ id = "BP-opportunity"
 source = "constructed"
 entries = ["BabyHeld", "BabyFidgets", "BabyCries", "BabyProgramRestores"]
 authored = [{ routine = "Fidget", step = 7, hold = 2 }]
+[ridley_baby_program.case.Trace]
 before = { routine = "Fidget", step = 7, hold = 2, position = [116, 216] }
 boss = { phase = "CoastingAbove", coast_runs = 0, position = [179, 65376], fraction = [37, 48] }
 restore_after = [0, 1, 2]
@@ -8834,7 +8850,7 @@ steps = [
 id = "BP-program-admission"
 source = "constructed"
 entries = ["BabyFidgets", "BabyCries", "BabyProgramRestores"]
-content_admission = [
+case.Content = [
   { edit = "Repeat", after = "FirstFidget", target = "FirstFidget", count = 2, admitted = "Refused" },
   { edit = "End", after = "FirstFidget", admitted = "Refused" },
   { edit = "OddChoice", target = "Choice", admitted = "Refused" },
@@ -8848,7 +8864,7 @@ id = "BP-invalid-restore"
 source = "constructed"
 entries = ["BabyProgramRestores"]
 authored = [{ routine = "Fidget", step = 0, hold = 3 }]
-invalid = [
+case.Invalid = [
   { form = "Cursor", at = "Before", routine = "Fidget", step = 0, hold = 1 },
   { form = "Cursor", at = "On", row = "Choice", hold = 1 },
   { form = "Cursor", at = "On", row = "FirstGlowColour", hold = 1 },
@@ -9167,6 +9183,7 @@ source = "constructed"
 entries = ["OverlayAppears", "OverlayPicture"]
 program = { figure = "Whole", hold = 2 }
 anchor = [17, 89]
+[shaft_overlay_program.case.Trace]
 steps = [
   { op = "place", stage = "Calm", placed_door = "LeftDoor", upload = "Upload", colours = "Calm", phase = "Opening", clock = 0, picture = { at = "Before", row = 0, hold = 1 }, door = "LeftDoor" },
   { op = "hold", phase = "Opening", clock = 0, picture = { at = "Before", row = 0, hold = 1 }, door = "LeftDoor" },
@@ -9180,6 +9197,7 @@ source = "constructed"
 entries = ["OverlayStands", "OverlayPicture"]
 program = { figure = "Whole", hold = 3 }
 anchor = [17, 89]
+[shaft_overlay_program.case.Trace]
 steps = [
   { op = "place", stage = "Calm", upload = "Upload", colours = "Calm", phase = "Opening", clock = 0, picture = { at = "Before", row = 0, hold = 1 } },
   { op = "turn", stage = "Calm", finished = 18, phase = "Opening", clock = 1, picture = { at = "On", row = 0, hold = 3 }, figure = "Whole", origin = [17, 89], platform = 1, beacon = 2 },
@@ -9195,6 +9213,7 @@ source = "constructed"
 entries = ["OverlayPicture", "OverlayRumbles"]
 program = { figure = "Whole", hold = 3 }
 anchor = [17, 89]
+[shaft_overlay_program.case.Trace]
 before = { phase = "Opening", clock = 2, picture = { at = "On", row = 0, hold = 2 } }
 steps = [
   { op = "turn", stage = "Escape", finished = 49, phase = "Rumbling", remaining = 48, wait = 0, point = 0, clock = 3, picture = { at = "On", row = 0, hold = 1 }, figure = "Whole", origin = [17, 89], platform = 0, beacon = 6 },
@@ -9209,6 +9228,7 @@ source = "constructed"
 entries = ["OverlayPicture"]
 program = { figure = "Offset", hold = 3 }
 anchor = [17, 89]
+[shaft_overlay_program.case.Trace]
 before = { phase = "Rumbling", remaining = 48, wait = 0, point = 0, clock = 3, picture = { at = "On", row = 0, hold = 1 } }
 steps = [
   { op = "hold", phase = "Rumbling", remaining = 48, wait = 0, point = 0, clock = 3, picture = { at = "On", row = 0, hold = 1 }, figure = "Offset", origin = [17, 89] },
@@ -9222,6 +9242,7 @@ source = "constructed"
 entries = ["OverlayAppears", "OverlayPicture", "OverlayPictureRestores", "OverlayRumbles"]
 program = { figure = "Offset", hold = 4 }
 anchor = [17, 89]
+[shaft_overlay_program.case.Trace]
 before = { phase = "Rumbling", remaining = 1, wait = 0, point = 3, clock = 61, picture = { at = "On", row = 0, hold = 4 } }
 steps = [
   { op = "turn", stage = "Escape", drawn = 16384, phase = "Rumbling", remaining = 0, wait = 4, point = 0, clock = 62, picture = { at = "On", row = 0, hold = 3 }, figure = "Offset", origin = [17, 89], particle = "SmallExplosion", centre = [13, 81], sound_limit = 6, draws = 1 },
@@ -9239,6 +9260,7 @@ source = "constructed"
 entries = ["OverlayPictureRestores"]
 program = { figure = "Whole", hold = 3 }
 anchor = [17, 89]
+[shaft_overlay_program.case.Trace]
 before = { phase = "Opening", clock = 0, picture = { at = "Before", row = 0, hold = 1 } }
 steps = [
   { op = "hold", phase = "Opening", clock = 0, picture = { at = "Before", row = 0, hold = 1 } },
@@ -9252,7 +9274,7 @@ source = "constructed"
 entries = ["OverlayPictureRestores"]
 program = { figure = "Whole", hold = 3 }
 anchor = [17, 89]
-reject = [
+case.Reject = [
   { phase = "Opening", clock = 1, picture = { at = "On", row = 1, hold = 1 } },
   { phase = "Opening", clock = 1, picture = { at = "On", row = 2, hold = 1 } },
   { phase = "Opening", clock = 0, picture = { at = "Before", row = 1, hold = 1 } },

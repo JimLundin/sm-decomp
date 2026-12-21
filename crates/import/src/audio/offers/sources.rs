@@ -12,158 +12,155 @@ use data::assets::audio::{
     SoundGroup::{self, Action, Ambient, Contact},
 };
 
-pub(super) const CUES: &[CueSource] = &[
-    cue(Footstep, Contact, 0x06, &[usual(&[0x90_a41e])]),
-    cue(
-        PlainSpin,
-        Action,
-        0x31,
-        &[
-            usual(&[0x90_8455, 0x91_f6ce, 0x91_f72f]),
-            Source::SpinRestart(0x90_f459),
-        ],
-    ),
-    cue(
-        SpinEnded,
-        Action,
-        0x32,
-        &[
-            usual(&[0x90_f5cb, 0x90_f484]),
-            calls(Touchdown, &[0x91_f06b], Load::Immediate),
-        ],
-    ),
-    cue(Land, Contact, 0x05, &[usual(&[0x91_f08f, 0x91_f2eb])]),
-    cue(
-        Beam,
-        Action,
-        0x0b,
-        &[calls(Usual, &[0x90_b8e1], Load::IndexedPowerBeam)],
-    ),
-    cue(
-        SamusSilence,
-        Action,
-        0x02,
-        &[usual(&[0x90_f49c, 0x82_83fd])],
-    ),
-    cue(
-        BackgroundSilence,
-        Ambient,
-        0x71,
-        &[usual(&[0x82_e272, 0x82_8404])],
-    ),
-    cue(Door, Contact, 0x2c, &[usual(&[0xa6_f6c0]), Source::Shutter]),
-    cue(ShaftExplosion, Ambient, 0x25, &[usual(&[0xa6_f83b])]),
-    cue(
-        SpaceJump,
-        Action,
-        0x3e,
-        &[
-            usual(&[0x90_8466, 0x91_f6d7, 0x91_f738]),
-            Source::SpinRestart(0x90_f462),
-        ],
-    ),
-    cue(
-        ScrewAttack,
-        Action,
-        0x33,
-        &[
-            usual(&[0x90_847a, 0x91_f752]),
-            Source::SpinRestart(0x90_f46b),
-        ],
-    ),
-    cue(ScrewAttackEnded, Action, 0x34, &[usual(&[0x91_f074])]),
-    cue(
-        ContactSilence,
-        Contact,
-        0x01,
-        &[
-            usual(&[0x90_ea92, 0x81_8d24]),
-            calls(Blackout, &[0x82_840b], Load::Immediate),
-        ],
-    ),
-    cue(Boosting, Contact, 0x03, &[usual(&[0x90_85a6])]),
-    cue(Hurt, Action, 0x35, &[usual(&[0x91_d8d0])]),
-    cue(HardLand, Contact, 0x04, &[usual(&[0x91_f09d])]),
-    cue(LowEnergyWarning, Contact, 0x02, &[usual(&[0x90_eaa0])]),
-    cue(BeamImpact, Ambient, 0x0c, &[usual(&[0x93_80f2])]),
-    cue(
-        MenuCursor,
-        Action,
-        0x37,
-        &[usual(&[
-            0x81_917f, 0x81_a1fa, 0x81_a207, 0x81_a2b5, 0x81_a2d4, 0x81_a2ee, 0x82_f02e, 0x82_f049,
-            0x82_ed4f, 0x82_ed6a,
-        ])],
-    ),
-    cue(FileChosen, Action, 0x2a, &[usual(&[0x81_a21c])]),
-    cue(
-        MenuSelected,
-        Action,
-        0x38,
-        &[usual(&[0x82_ed91, 0x82_f066, 0x82_f07b])],
-    ),
-    cue(ItemSwitchClick, Action, 0x39, &[usual(&[0x80_9c92])]),
-    cue(IntroClick, Contact, 0x0d, &[usual(&[0x8b_88b2])]),
-    cue(DiscoveryHatch, Ambient, 0x0b, &[usual(&[0x8b_a952])]),
-    cue(
-        DiscoveryCry,
-        Contact,
-        0x23,
-        &[usual(&[0x8b_baa2, 0x8b_bb4d])],
-    ),
-    cue(
-        RidleyRoar,
-        Ambient,
-        0x59,
-        &[calls(Usual, &[0xa6_e4c5], Load::BeforeStore)],
-    ),
-    cue(CeresBabyCry, Contact, 0x24, &[usual(&[0xa6_bfda])]),
-    cue(TailSwish, Contact, 0x21, &[usual(&[0xa6_d2ca])]),
-    cue(RidleyGetaway, Ambient, 0x4e, &[usual(&[0xa6_aad0])]),
-    cue(WarningStroke, Ambient, 0x45, &[usual(&[0xa6_c374])]),
-    cue(
-        BlockCrumbles,
-        Ambient,
-        0x0a,
-        &[
-            block(
-                Usual,
-                0x8c7c,
-                &[
-                    0xc9f9, 0xca1c, 0xca41, 0xca66, 0xca8b, 0xcaa0, 0xcab5, 0xcaca, 0xcadf, 0xcb02,
-                    0xcb27, 0xcb4c, 0xcb94, 0xcbb7, 0xcbcc, 0xcbe1, 0xcbf6, 0xcc20,
-                ],
-            ),
-            block(
-                BombBlock,
-                0x8c46,
-                &[
-                    0xcc3c, 0xcc66, 0xcc92, 0xccbe, 0xccea, 0xcd06, 0xcd22, 0xcd3e,
-                ],
-            ),
-            block(SuperMissileBlock, 0x8c10, &[0xcb71, 0xcc0b]),
-        ],
-    ),
-    cue(
-        BlockBreaksOnContact,
-        Ambient,
-        0x06,
-        &[
-            block(Usual, 0x8c7c, &[0xc951, 0xc974, 0xc997, 0xc9cf, 0xc9e4]),
-            block(
-                BombBlock,
-                0x8c46,
-                &[
-                    0xcc35, 0xcc5f, 0xcc8b, 0xccb7, 0xcce3, 0xccff, 0xcd1b, 0xcd37,
-                ],
-            ),
-        ],
-    ),
-];
+pub(super) const fn cue_source(id: CueId) -> CueSource {
+    match id {
+        Footstep => cue(Contact, 0x06, const { &[usual(&[0x90_a41e])] }),
+        PlainSpin => PLAIN_SPIN,
+        SpinEnded => SPIN_ENDED,
+        Land => cue(Contact, 0x05, const { &[usual(&[0x91_f08f, 0x91_f2eb])] }),
+        Beam => BEAM,
+        SamusSilence => cue(Action, 0x02, const { &[usual(&[0x90_f49c, 0x82_83fd])] }),
+        BackgroundSilence => cue(Ambient, 0x71, const { &[usual(&[0x82_e272, 0x82_8404])] }),
+        Door => cue(
+            Contact,
+            0x2c,
+            const { &[usual(&[0xa6_f6c0]), Source::Shutter] },
+        ),
+        ShaftExplosion => cue(Ambient, 0x25, const { &[usual(&[0xa6_f83b])] }),
+        SpaceJump => SPACE_JUMP,
+        ScrewAttack => SCREW_ATTACK,
+        ScrewAttackEnded => cue(Action, 0x34, const { &[usual(&[0x91_f074])] }),
+        ContactSilence => CONTACT_SILENCE,
+        Boosting => cue(Contact, 0x03, const { &[usual(&[0x90_85a6])] }),
+        Hurt => cue(Action, 0x35, const { &[usual(&[0x91_d8d0])] }),
+        HardLand => cue(Contact, 0x04, const { &[usual(&[0x91_f09d])] }),
+        LowEnergyWarning => cue(Contact, 0x02, const { &[usual(&[0x90_eaa0])] }),
+        BeamImpact => cue(Ambient, 0x0c, const { &[usual(&[0x93_80f2])] }),
+        MenuCursor => MENU_CURSOR,
+        FileChosen => cue(Action, 0x2a, const { &[usual(&[0x81_a21c])] }),
+        MenuSelected => MENU_SELECTED,
+        ItemSwitchClick => cue(Action, 0x39, const { &[usual(&[0x80_9c92])] }),
+        IntroClick => cue(Contact, 0x0d, const { &[usual(&[0x8b_88b2])] }),
+        DiscoveryHatch => cue(Ambient, 0x0b, const { &[usual(&[0x8b_a952])] }),
+        DiscoveryCry => cue(Contact, 0x23, const { &[usual(&[0x8b_baa2, 0x8b_bb4d])] }),
+        RidleyRoar => RIDLEY_ROAR,
+        CeresBabyCry => cue(Contact, 0x24, const { &[usual(&[0xa6_bfda])] }),
+        TailSwish => cue(Contact, 0x21, const { &[usual(&[0xa6_d2ca])] }),
+        RidleyGetaway => cue(Ambient, 0x4e, const { &[usual(&[0xa6_aad0])] }),
+        WarningStroke => cue(Ambient, 0x45, const { &[usual(&[0xa6_c374])] }),
+        BlockCrumbles => BLOCK_CRUMBLES,
+        BlockBreaksOnContact => BLOCK_BREAKS_ON_CONTACT,
+    }
+}
 
-const fn cue(cue: CueId, group: SoundGroup, byte: u8, sources: &'static [Source]) -> CueSource {
+const PLAIN_SPIN: CueSource = cue(
+    Action,
+    0x31,
+    &[
+        usual(&[0x90_8455, 0x91_f6ce, 0x91_f72f]),
+        Source::SpinRestart(0x90_f459),
+    ],
+);
+
+const SPIN_ENDED: CueSource = cue(
+    Action,
+    0x32,
+    &[
+        usual(&[0x90_f5cb, 0x90_f484]),
+        calls(Touchdown, &[0x91_f06b], Load::Immediate),
+    ],
+);
+
+const BEAM: CueSource = cue(
+    Action,
+    0x0b,
+    &[calls(Usual, &[0x90_b8e1], Load::IndexedPowerBeam)],
+);
+
+const SPACE_JUMP: CueSource = cue(
+    Action,
+    0x3e,
+    &[
+        usual(&[0x90_8466, 0x91_f6d7, 0x91_f738]),
+        Source::SpinRestart(0x90_f462),
+    ],
+);
+
+const SCREW_ATTACK: CueSource = cue(
+    Action,
+    0x33,
+    &[
+        usual(&[0x90_847a, 0x91_f752]),
+        Source::SpinRestart(0x90_f46b),
+    ],
+);
+
+const CONTACT_SILENCE: CueSource = cue(
+    Contact,
+    0x01,
+    &[
+        usual(&[0x90_ea92, 0x81_8d24]),
+        calls(Blackout, &[0x82_840b], Load::Immediate),
+    ],
+);
+
+const MENU_CURSOR: CueSource = cue(
+    Action,
+    0x37,
+    &[usual(&[
+        0x81_917f, 0x81_a1fa, 0x81_a207, 0x81_a2b5, 0x81_a2d4, 0x81_a2ee, 0x82_f02e, 0x82_f049,
+        0x82_ed4f, 0x82_ed6a,
+    ])],
+);
+
+const MENU_SELECTED: CueSource = cue(Action, 0x38, &[usual(&[0x82_ed91, 0x82_f066, 0x82_f07b])]);
+
+const RIDLEY_ROAR: CueSource = cue(
+    Ambient,
+    0x59,
+    &[calls(Usual, &[0xa6_e4c5], Load::BeforeStore)],
+);
+
+const BLOCK_CRUMBLES: CueSource = cue(
+    Ambient,
+    0x0a,
+    &[
+        block(
+            Usual,
+            0x8c7c,
+            &[
+                0xc9f9, 0xca1c, 0xca41, 0xca66, 0xca8b, 0xcaa0, 0xcab5, 0xcaca, 0xcadf, 0xcb02,
+                0xcb27, 0xcb4c, 0xcb94, 0xcbb7, 0xcbcc, 0xcbe1, 0xcbf6, 0xcc20,
+            ],
+        ),
+        block(
+            BombBlock,
+            0x8c46,
+            &[
+                0xcc3c, 0xcc66, 0xcc92, 0xccbe, 0xccea, 0xcd06, 0xcd22, 0xcd3e,
+            ],
+        ),
+        block(SuperMissileBlock, 0x8c10, &[0xcb71, 0xcc0b]),
+    ],
+);
+
+const BLOCK_BREAKS_ON_CONTACT: CueSource = cue(
+    Ambient,
+    0x06,
+    &[
+        block(Usual, 0x8c7c, &[0xc951, 0xc974, 0xc997, 0xc9cf, 0xc9e4]),
+        block(
+            BombBlock,
+            0x8c46,
+            &[
+                0xcc35, 0xcc5f, 0xcc8b, 0xccb7, 0xcce3, 0xccff, 0xcd1b, 0xcd37,
+            ],
+        ),
+    ],
+);
+
+const fn cue(group: SoundGroup, byte: u8, sources: &'static [Source]) -> CueSource {
     CueSource {
-        cue,
         alias: CueAlias { group, byte },
         sources,
     }

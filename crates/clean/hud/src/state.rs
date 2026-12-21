@@ -1,5 +1,5 @@
 use enum_map::EnumMap;
-use types::supplies::{Ammo, Selectable};
+use types::supplies::{Ammo, MissileSelection, Selectable};
 
 use crate::countdown::Countdown;
 use crate::map::MapCellSet;
@@ -37,6 +37,15 @@ impl Selection {
     }
 
     #[must_use]
+    pub const fn missile_selection(self) -> MissileSelection {
+        match self {
+            Self::Item(Selectable::Ammo(Ammo::Missiles)) => MissileSelection::Selected,
+            Self::OneShot(Selectable::Ammo(Ammo::Missiles)) => MissileSelection::OneShot,
+            Self::None | Self::Item(_) | Self::OneShot(_) => MissileSelection::Unselected,
+        }
+    }
+
+    #[must_use]
     pub const fn one_shot(self) -> Option<Selectable> {
         match self {
             Self::None | Self::Item(_) => None,
@@ -59,4 +68,24 @@ pub struct HudState {
     pub explored: MapCellSet,
     pub mini_map: MiniMapPower,
     pub countdown: Countdown,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cinematic_release_reads_the_whole_selection() {
+        let missile = Selectable::Ammo(Ammo::Missiles);
+        let other = Selectable::Ammo(Ammo::SuperMissiles);
+        for (selection, expected) in [
+            (Selection::None, MissileSelection::Unselected),
+            (Selection::Item(missile), MissileSelection::Selected),
+            (Selection::OneShot(missile), MissileSelection::OneShot),
+            (Selection::Item(other), MissileSelection::Unselected),
+            (Selection::OneShot(other), MissileSelection::Unselected),
+        ] {
+            assert_eq!(selection.missile_selection(), expected);
+        }
+    }
 }

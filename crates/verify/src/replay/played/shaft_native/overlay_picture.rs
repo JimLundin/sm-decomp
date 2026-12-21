@@ -147,12 +147,7 @@ fn fields(
 }
 
 fn reported_turn(report: &station::Report) -> Option<OverlayTurn> {
-    report
-        .actor_pass
-        .as_ref()?
-        .turns
-        .iter()
-        .find_map(|turn| turn.overlay)
+    report.actor_pass.as_ref()?.overlay()
 }
 
 pub(super) fn actual(

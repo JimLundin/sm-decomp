@@ -32,15 +32,15 @@ use types::options::FileBegins;
 use types::{ControllerButton, Set};
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub enum State {
+pub enum State<Opening = OpeningMusicState> {
     PowerOn(PowerOnState),
-    Screens(Screens),
+    Screens(Screens<Opening>),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct Screens {
+pub struct Screens<Opening = OpeningMusicState> {
     pub screen: Screen,
-    pub opening: OpeningMusicState,
+    pub opening: Opening,
     pub enemy_staging: super::room_video::EnemyStaging,
 }
 

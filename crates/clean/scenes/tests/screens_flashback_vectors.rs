@@ -23,9 +23,9 @@ use flashback_programs::{PicturePrograms, ProgramTrace, reference_content};
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VectorFile {
-    vector: Vec<Vector>,
+    vector: vector_file::NonEmpty<Vector>,
     picture_programs: PicturePrograms,
-    picture_program: Vec<ProgramTrace>,
+    picture_program: vector_file::NonEmpty<ProgramTrace>,
 }
 
 #[derive(Deserialize)]
@@ -36,7 +36,7 @@ struct Vector {
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     rules: Option<RulesDoc>,
-    steps: Option<Vec<InputsDoc>>,
+    steps: Option<vector_file::NonEmpty<InputsDoc>>,
     before: Option<StateDoc>,
     inputs: Option<InputsDoc>,
     expect: ExpectDoc,
@@ -78,7 +78,7 @@ enum EncounterBeat {
 #[serde(deny_unknown_fields)]
 struct ShotDoc {
     id: u8,
-    kind: String,
+    kind: ShotKind,
     x: u16,
 }
 
@@ -544,15 +544,9 @@ fn output_doc(
 }
 
 fn shot_of(doc: &ShotDoc) -> ShotCandidate {
-    let kind = match doc.kind.as_str() {
-        "missile" => ShotKind::Missile,
-        "super" => ShotKind::SuperMissile,
-        "beam" => ShotKind::Beam,
-        other => panic!("unknown shot kind {other}"),
-    };
     ShotCandidate {
         id: ShotId(doc.id),
-        kind,
+        kind: doc.kind,
         x: num::Wrapping(doc.x),
     }
 }
@@ -633,11 +627,19 @@ fn check(vector: &Vector, content: &EncounterContent) -> Result<(), String> {
     let rules = rules_of(vector.rules.as_ref());
     let unstated = StateDoc::default();
     let mut state = state_of(vector.before.as_ref().unwrap_or(&unstated));
-    let single = [vector.inputs.clone().unwrap_or_default()];
-    let mut effects = None;
-    for inputs in vector.steps.as_deref().unwrap_or(&single) {
-        effects = run_step(&mut state, rules, inputs, content);
-    }
+    let empty = InputsDoc::default();
+    let effects = match (&vector.steps, &vector.inputs) {
+        (Some(steps), None) => steps.iter().fold(None, |_, inputs| {
+            run_step(&mut state, rules, inputs, content)
+        }),
+        (None, inputs) => run_step(
+            &mut state,
+            rules,
+            inputs.as_ref().unwrap_or(&empty),
+            content,
+        ),
+        (Some(_), Some(_)) => return Err(format!("{}: inputs given twice", vector.id)),
+    };
     let mut mismatches = Mismatches::default();
     if let Some(expected) = &vector.expect.state {
         let actual = doc_of(&state);

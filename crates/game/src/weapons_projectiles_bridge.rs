@@ -1,6 +1,6 @@
 use crate::intent::SpriteDraw;
 use data::assets::projectile as asset;
-use data::assets::samus::{SpriteSheet, map};
+use data::assets::samus::{SpriteId, SpriteSheet, map};
 use data::pose::PoseId;
 use data::spritemap::Spritemap;
 use enum_map::EnumMap;
@@ -33,19 +33,6 @@ impl PartialEq for PowerContent {
 }
 impl Eq for PowerContent {}
 
-#[must_use]
-pub fn clip_id(id: asset::ClipId) -> beam::ClipId {
-    beam::ClipId(format!("{id:?}"))
-}
-#[must_use]
-pub fn picture(id: u16) -> beam::PictureId {
-    beam::PictureId(id.to_string())
-}
-#[must_use]
-pub fn appearance(id: u16) -> beam::TrailAppearanceId {
-    beam::TrailAppearanceId(id.to_string())
-}
-
 impl PowerContent {
     pub fn new(assets: asset::Content) -> Result<Self, Fault> {
         let source = &assets.power;
@@ -56,13 +43,13 @@ impl PowerContent {
             .chain([asset::ClipId::Impact])
             .map(|kind| {
                 let clip = projectile_clip(source.clip(kind), &source.sheet, trail)?;
-                Ok((clip_id(kind), clip))
+                Ok((beam::ClipId::PowerBeam(kind), clip))
             })
             .collect::<Result<_, Fault>>()?;
         let model = beam::PowerBeam {
             damage: source.damage,
-            flying_clips: EnumMap::from_fn(|h| clip_id(asset::ClipId::Flight(h))),
-            impact_clip: clip_id(asset::ClipId::Impact),
+            flying_clips: EnumMap::from_fn(|h| beam::ClipId::PowerBeam(asset::ClipId::Flight(h))),
+            impact_clip: beam::ClipId::PowerBeam(asset::ClipId::Impact),
             clips,
         };
         let largest_radius = model.clips.values().flat_map(|clip| &clip.frames).fold(
@@ -122,18 +109,20 @@ impl PowerContent {
         if body.next_frame.index() > clip.frames.len() {
             return Err(Fault::Content);
         }
-        if let Some(picture) = &body.picture {
+        if let Some(picture) = body.picture {
             sprite(&self.assets.power.sheet, picture)?;
         }
-        if let Some(appearance) = &body.trail_appearance {
+        if let Some(appearance) = body.trail_appearance {
             self.trail(appearance)?;
         }
         Ok(())
     }
 
-    fn trail(&self, id: &beam::TrailAppearanceId) -> Result<asset::TrailOffsets, Fault> {
-        let index = id.0.parse::<usize>().map_err(|_| Fault::Trail)?;
-        match self.assets.power.trails.get(index) {
+    fn trail(&self, id: beam::TrailAppearanceId) -> Result<asset::TrailOffsets, Fault> {
+        let beam::TrailAppearanceId::PowerBeam(beam::PowerTrailId(index)) = id else {
+            return Err(Fault::Trail);
+        };
+        match self.assets.power.trails.get(usize::from(index)) {
             Some(asset::TrailAppearance::PowerBeam(offsets)) => Ok(*offsets),
             Some(asset::TrailAppearance::Inactive) | None => Err(Fault::Trail),
         }
@@ -147,7 +136,7 @@ impl PowerContent {
             .iter()
             .map(|intent| {
                 Ok((
-                    sprite(&self.assets.power.sheet, &intent.picture)?,
+                    sprite(&self.assets.power.sheet, intent.picture)?,
                     intent.screen,
                 ))
             })
@@ -195,7 +184,7 @@ pub(crate) fn projectile_clip(
             let trail_appearance = trail(frame.trail_appearance)?;
             Ok(beam::Frame {
                 hold: frame.hold,
-                picture: picture(frame.picture.0),
+                picture: beam::PictureId(frame.picture.0),
                 radius: frame.radius,
                 trail_appearance,
             })
@@ -216,7 +205,7 @@ fn power_appearance(
 ) -> Result<Option<beam::TrailAppearanceId>, Fault> {
     let trail = trails.get(usize::from(id.0)).ok_or(Fault::Trail)?;
     Ok(match trail {
-        asset::TrailAppearance::PowerBeam(_) => Some(appearance(id.0)),
+        asset::TrailAppearance::PowerBeam(_) => Some(beam::TrailAppearanceId::PowerBeam(id)),
         asset::TrailAppearance::Inactive => None,
     })
 }
@@ -227,17 +216,13 @@ pub(crate) fn draw_pictures(
 ) -> Result<SpriteDraw, Fault> {
     let mut draw = SpriteDraw::default();
     for intent in pictures {
-        draw.place(sprite(sheet, &intent.picture)?, screen_point(intent.screen));
+        draw.place(sprite(sheet, intent.picture)?, screen_point(intent.screen));
     }
     Ok(draw)
 }
 
-fn sprite<'a>(sheet: &'a SpriteSheet, id: &beam::PictureId) -> Result<&'a Spritemap, Fault> {
-    sheet.sprites.get(picture_index(id)?).ok_or(Fault::Picture)
-}
-
-pub(crate) fn picture_index(id: &beam::PictureId) -> Result<usize, Fault> {
-    id.0.parse().map_err(|_| Fault::Picture)
+fn sprite(sheet: &SpriteSheet, id: beam::PictureId) -> Result<&Spritemap, Fault> {
+    sheet.sprite(SpriteId(id.0)).ok_or(Fault::Picture)
 }
 
 pub(crate) fn screen_point(screen: beam::ScreenCentre) -> Pair<i32> {

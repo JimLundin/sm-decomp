@@ -3290,7 +3290,7 @@ sounds = []
 # =============================================================================================
 # The drawing vectors: spec §6, "What reaches the screen": which of the lines a step draws reach
 # the screen. They are [[vector]] rows of their own shape: id, source, entries, rules
-# (optional), frames and after, and no before or frame; a reader tells them apart by `frames`.
+# (optional), and frames.
 #
 # The looks are invented ("A01", "B02", ...); none is the game's. The cached records never fill
 # the queue or the draw buffer, so the drawing entries' recorded check is the harness's, per
@@ -3298,13 +3298,13 @@ sounds = []
 #
 # Their format
 # - Each: id; source ("constructed"); entries (the spec's behaviours it exercises); rules
-#   (optional, below); frames; after. A comment gives its case.
+#   (optional, below); frames. A comment gives its case.
 # - rules (optional): the limits this vector changes, for an adjusted game, as keys beside the
 #   rows above; a limit it doesn't name is the reference one. row (68), crossing_row (32),
 #   column (34): the most transfers that may be queued for a line of that kind still to be
 #   drawn (`QueueLimits`); buffer_blocks (64): the blocks a frame's draws may take
 #   (`DrawBuffer`).
-# - frames: one or more frames in order, each { view, others, draws }:
+# - frames: one or more { frame, after } pairs in order. Each `frame` gives { view, others, draws }:
 #   - view = [x, y]: the view's top-left in the room, in pixels, as the run reads it.
 #   - others (default 0): the transfers the frame's other parts queue before the run.
 #   - draws: the run's draws, in its order (from the highest place down). Each is one of:
@@ -3315,9 +3315,8 @@ sounds = []
 #       transfers it queues there other than its lines, taken first; lines (default []), the
 #       lines its reaction draws, in order, in a step's line form and weighed as a step's lines
 #       are. Its kept lines are drawn at its place.
-# - after: { frames }, one { drawn } per frame, in order: the lines that frame's run draws, which
-#   reach the screen at its end, in the order drawn, each { at, way, looks } (the part the view
-#   kept, with its looks).
+# - after: { drawn }, the lines that reach the screen at that frame's end in the order drawn, each
+#   { at, way, looks } (the part the view kept, with its looks). A frame can draw no lines.
 
 # --- What a line shows ----------------------------------------------------------------------
 
@@ -3326,46 +3325,50 @@ sounds = []
 id = "C-row-in-view"
 source = "constructed"
 entries = ["LinesInView"]
-frames = [{ view = [256, 0], draws = [[{ at = [18, 1], way = "Across", looks = ["A01"] }]] }]
-after = { frames = [{ drawn = [{ at = [18, 1], way = "Across", looks = ["A01"] }] }] }
+frames = [
+  { frame = { view = [256, 0], draws = [[{ at = [18, 1], way = "Across", looks = ["A01"] }]] }, after = { drawn = [{ at = [18, 1], way = "Across", looks = ["A01"] }] } },
+]
 
 # Row 16 is past the screen's sixteen rows (0..15); row 15 is the last kept.
 [[vector]]
 id = "C-row-below"
 source = "constructed"
 entries = ["LinesInView"]
-frames = [{ view = [256, 0], draws = [
-  [{ at = [18, 16], way = "Across", looks = ["A01"] }],
-  [{ at = [18, 15], way = "Across", looks = ["A02"] }],
-] }]
-after = { frames = [{ drawn = [{ at = [18, 15], way = "Across", looks = ["A02"] }] }] }
+frames = [
+  { frame = { view = [256, 0], draws = [
+    [{ at = [18, 16], way = "Across", looks = ["A01"] }],
+    [{ at = [18, 15], way = "Across", looks = ["A02"] }],
+  ] }, after = { drawn = [{ at = [18, 15], way = "Across", looks = ["A02"] }] } },
+]
 
 # The view at y = 64: the top row is 64 / 16 = 4; row 3 is above it.
 [[vector]]
 id = "C-row-above"
 source = "constructed"
 entries = ["LinesInView"]
-frames = [{ view = [256, 64], draws = [
-  [{ at = [18, 3], way = "Across", looks = ["A01"] }],
-  [{ at = [18, 4], way = "Across", looks = ["A02"] }],
-] }]
-after = { frames = [{ drawn = [{ at = [18, 4], way = "Across", looks = ["A02"] }] }] }
+frames = [
+  { frame = { view = [256, 64], draws = [
+    [{ at = [18, 3], way = "Across", looks = ["A01"] }],
+    [{ at = [18, 4], way = "Across", looks = ["A02"] }],
+  ] }, after = { drawn = [{ at = [18, 4], way = "Across", looks = ["A02"] }] } },
+]
 
 # x = 256: a row keeps from column (256 + 15) / 16 - 1 = 15 to 15 + 17 = 32.
 [[vector]]
 id = "C-row-columns"
 source = "constructed"
 entries = ["LinesInView"]
-frames = [{ view = [256, 0], draws = [
-  [{ at = [2, 0], way = "Across", looks = ["A01"] }],
-  [{ at = [15, 0], way = "Across", looks = ["A02"] }],
-  [{ at = [32, 0], way = "Across", looks = ["A03"] }],
-  [{ at = [33, 0], way = "Across", looks = ["A04"] }],
-] }]
-after = { frames = [{ drawn = [
-  { at = [15, 0], way = "Across", looks = ["A02"] },
-  { at = [32, 0], way = "Across", looks = ["A03"] },
-] }] }
+frames = [
+  { frame = { view = [256, 0], draws = [
+    [{ at = [2, 0], way = "Across", looks = ["A01"] }],
+    [{ at = [15, 0], way = "Across", looks = ["A02"] }],
+    [{ at = [32, 0], way = "Across", looks = ["A03"] }],
+    [{ at = [33, 0], way = "Across", looks = ["A04"] }],
+  ] }, after = { drawn = [
+    { at = [15, 0], way = "Across", looks = ["A02"] },
+    { at = [32, 0], way = "Across", looks = ["A03"] },
+  ] } },
+]
 
 # x = 240: a row keeps from column (240 + 15) / 16 - 1 = 14 to 31; at
 # x = 241, (241 + 15) / 16 - 1 = 15 and 32.
@@ -3373,48 +3376,50 @@ after = { frames = [{ drawn = [
 id = "C-row-left-rounds-up"
 source = "constructed"
 entries = ["LinesInView"]
-frames = [{ view = [240, 0], draws = [
-  [{ at = [14, 0], way = "Across", looks = ["A01"] }],
-  [{ at = [31, 0], way = "Across", looks = ["A02"] }],
-  [{ at = [32, 0], way = "Across", looks = ["A05"] }],
-] }, { view = [241, 0], draws = [
-  [{ at = [14, 0], way = "Across", looks = ["A03"] }],
-  [{ at = [15, 0], way = "Across", looks = ["A04"] }],
-] }]
-after = { frames = [
-  { drawn = [{ at = [14, 0], way = "Across", looks = ["A01"] }, { at = [31, 0], way = "Across", looks = ["A02"] }] },
-  { drawn = [{ at = [15, 0], way = "Across", looks = ["A04"] }] },
-] }
+frames = [
+  { frame = { view = [240, 0], draws = [
+    [{ at = [14, 0], way = "Across", looks = ["A01"] }],
+    [{ at = [31, 0], way = "Across", looks = ["A02"] }],
+    [{ at = [32, 0], way = "Across", looks = ["A05"] }],
+  ] }, after = { drawn = [{ at = [14, 0], way = "Across", looks = ["A01"] }, { at = [31, 0], way = "Across", looks = ["A02"] }] } },
+  { frame = { view = [241, 0], draws = [
+    [{ at = [14, 0], way = "Across", looks = ["A03"] }],
+    [{ at = [15, 0], way = "Across", looks = ["A04"] }],
+  ] }, after = { drawn = [{ at = [15, 0], way = "Across", looks = ["A04"] }] } },
+]
 
 # Cells 13 and 14 lie left of column 15: the row is kept from 15, its third look.
 [[vector]]
 id = "C-row-clipped-left"
 source = "constructed"
 entries = ["LinesInView"]
-frames = [{ view = [256, 0], draws = [[{ at = [13, 0], way = "Across", looks = ["A01", "A02", "A03"] }]] }]
-after = { frames = [{ drawn = [{ at = [15, 0], way = "Across", looks = ["A03"] }] }] }
+frames = [
+  { frame = { view = [256, 0], draws = [[{ at = [13, 0], way = "Across", looks = ["A01", "A02", "A03"] }]] }, after = { drawn = [{ at = [15, 0], way = "Across", looks = ["A03"] }] } },
+]
 
 # Cells 31, 32 and 33: 33 lies past column 32, so the row is kept to 32.
 [[vector]]
 id = "C-row-clipped-right"
 source = "constructed"
 entries = ["LinesInView"]
-frames = [{ view = [256, 0], draws = [[{ at = [31, 0], way = "Across", looks = ["A01", "A02", "A03"] }]] }]
-after = { frames = [{ drawn = [{ at = [31, 0], way = "Across", looks = ["A01", "A02"] }] }] }
+frames = [
+  { frame = { view = [256, 0], draws = [[{ at = [31, 0], way = "Across", looks = ["A01", "A02", "A03"] }]] }, after = { drawn = [{ at = [31, 0], way = "Across", looks = ["A01", "A02"] }] } },
+]
 
 # A row over both edges, cells 13 to 34: kept from 15 to 32, eighteen blocks.
 [[vector]]
 id = "C-row-clipped-both"
 source = "constructed"
 entries = ["LinesInView"]
-frames = [{ view = [256, 0], draws = [[{ at = [13, 0], way = "Across", looks = [
-  "A01", "A02", "A03", "A04", "A05", "A06", "A07", "A08", "A09", "A10", "A11",
-  "A12", "A13", "A14", "A15", "A16", "A17", "A18", "A19", "A20", "A21", "A22",
-] }]] }]
-after = { frames = [{ drawn = [{ at = [15, 0], way = "Across", looks = [
-  "A03", "A04", "A05", "A06", "A07", "A08", "A09", "A10", "A11", "A12",
-  "A13", "A14", "A15", "A16", "A17", "A18", "A19", "A20",
-] }] }] }
+frames = [
+  { frame = { view = [256, 0], draws = [[{ at = [13, 0], way = "Across", looks = [
+    "A01", "A02", "A03", "A04", "A05", "A06", "A07", "A08", "A09", "A10", "A11",
+    "A12", "A13", "A14", "A15", "A16", "A17", "A18", "A19", "A20", "A21", "A22",
+  ] }]] }, after = { drawn = [{ at = [15, 0], way = "Across", looks = [
+    "A03", "A04", "A05", "A06", "A07", "A08", "A09", "A10", "A11", "A12",
+    "A13", "A14", "A15", "A16", "A17", "A18", "A19", "A20",
+  ] }] } },
+]
 
 # A column at x = 256 is kept in columns 256 / 16 = 16 to 32: column 15, which a row keeps,
 # is not kept for a column.
@@ -3422,32 +3427,35 @@ after = { frames = [{ drawn = [{ at = [15, 0], way = "Across", looks = [
 id = "C-column-columns"
 source = "constructed"
 entries = ["LinesInView"]
-frames = [{ view = [256, 0], draws = [
-  [{ at = [15, 0], way = "Down", looks = ["B01"] }],
-  [{ at = [16, 0], way = "Down", looks = ["B02"] }],
-  [{ at = [32, 0], way = "Down", looks = ["B03"] }],
-  [{ at = [33, 0], way = "Down", looks = ["B04"] }],
-] }]
-after = { frames = [{ drawn = [
-  { at = [16, 0], way = "Down", looks = ["B02"] },
-  { at = [32, 0], way = "Down", looks = ["B03"] },
-] }] }
+frames = [
+  { frame = { view = [256, 0], draws = [
+    [{ at = [15, 0], way = "Down", looks = ["B01"] }],
+    [{ at = [16, 0], way = "Down", looks = ["B02"] }],
+    [{ at = [32, 0], way = "Down", looks = ["B03"] }],
+    [{ at = [33, 0], way = "Down", looks = ["B04"] }],
+  ] }, after = { drawn = [
+    { at = [16, 0], way = "Down", looks = ["B02"] },
+    { at = [32, 0], way = "Down", looks = ["B03"] },
+  ] } },
+]
 
 # A column from row 14: rows 14 and 15 are kept, row 16 is past the screen's sixteen rows.
 [[vector]]
 id = "C-column-clipped-below"
 source = "constructed"
 entries = ["LinesInView"]
-frames = [{ view = [256, 0], draws = [[{ at = [20, 14], way = "Down", looks = ["B01", "B02", "B03"] }]] }]
-after = { frames = [{ drawn = [{ at = [20, 14], way = "Down", looks = ["B01", "B02"] }] }] }
+frames = [
+  { frame = { view = [256, 0], draws = [[{ at = [20, 14], way = "Down", looks = ["B01", "B02", "B03"] }]] }, after = { drawn = [{ at = [20, 14], way = "Down", looks = ["B01", "B02"] }] } },
+]
 
 # The top row is 4: a column from row 2 is kept from row 4, its third look.
 [[vector]]
 id = "C-column-clipped-above"
 source = "constructed"
 entries = ["LinesInView"]
-frames = [{ view = [256, 64], draws = [[{ at = [20, 2], way = "Down", looks = ["B01", "B02", "B03", "B04"] }]] }]
-after = { frames = [{ drawn = [{ at = [20, 4], way = "Down", looks = ["B03", "B04"] }] }] }
+frames = [
+  { frame = { view = [256, 64], draws = [[{ at = [20, 2], way = "Down", looks = ["B01", "B02", "B03", "B04"] }]] }, after = { drawn = [{ at = [20, 4], way = "Down", looks = ["B03", "B04"] }] } },
+]
 
 # --- A line out of view ends its draw --------------------------------------------------------
 
@@ -3457,34 +3465,37 @@ after = { frames = [{ drawn = [{ at = [20, 4], way = "Down", looks = ["B03", "B0
 id = "C-out-of-view-ends-draw"
 source = "constructed"
 entries = ["OutOfViewEndsTheDraw", "LinesInView"]
-frames = [{ view = [256, 0], draws = [
-  [{ at = [18, 16], way = "Across", looks = ["A01"] }, { at = [18, 5], way = "Across", looks = ["A02"] }],
-  [{ at = [19, 5], way = "Across", looks = ["A03"] }],
-] }]
-after = { frames = [{ drawn = [{ at = [19, 5], way = "Across", looks = ["A03"] }] }] }
+frames = [
+  { frame = { view = [256, 0], draws = [
+    [{ at = [18, 16], way = "Across", looks = ["A01"] }, { at = [18, 5], way = "Across", looks = ["A02"] }],
+    [{ at = [19, 5], way = "Across", looks = ["A03"] }],
+  ] }, after = { drawn = [{ at = [19, 5], way = "Across", looks = ["A03"] }] } },
+]
 
 # The first line is drawn, the second is wholly above the screen, the third is dropped.
 [[vector]]
 id = "C-out-of-view-mid-draw"
 source = "constructed"
 entries = ["OutOfViewEndsTheDraw", "LinesInView"]
-frames = [{ view = [256, 64], draws = [[
-  { at = [18, 4], way = "Across", looks = ["A01"] },
-  { at = [18, 1], way = "Down", looks = ["B01", "B02", "B03"] },
-  { at = [19, 4], way = "Across", looks = ["A02"] },
-]] }]
-after = { frames = [{ drawn = [{ at = [18, 4], way = "Across", looks = ["A01"] }] }] }
+frames = [
+  { frame = { view = [256, 64], draws = [[
+    { at = [18, 4], way = "Across", looks = ["A01"] },
+    { at = [18, 1], way = "Down", looks = ["B01", "B02", "B03"] },
+    { at = [19, 4], way = "Across", looks = ["A02"] },
+  ]] }, after = { drawn = [{ at = [18, 4], way = "Across", looks = ["A01"] }] } },
+]
 
 # A column that starts under the screen ends the draw, though a column may start above it.
 [[vector]]
 id = "C-column-under-ends-draw"
 source = "constructed"
 entries = ["OutOfViewEndsTheDraw"]
-frames = [{ view = [256, 0], draws = [[
-  { at = [20, 16], way = "Down", looks = ["B01"] },
-  { at = [21, 0], way = "Down", looks = ["B02"] },
-]] }]
-after = { frames = [{ drawn = [] }] }
+frames = [
+  { frame = { view = [256, 0], draws = [[
+    { at = [20, 16], way = "Down", looks = ["B01"] },
+    { at = [21, 0], way = "Down", looks = ["B02"] },
+  ]] }, after = { drawn = [] } },
+]
 
 # --- The queue's limits ----------------------------------------------------------------------
 
@@ -3493,16 +3504,18 @@ after = { frames = [{ drawn = [] }] }
 id = "C-queue-row-68"
 source = "constructed"
 entries = ["QueueLimits"]
-frames = [{ view = [256, 0], others = 68, draws = [[{ at = [18, 0], way = "Across", looks = ["A01"] }]] }]
-after = { frames = [{ drawn = [{ at = [18, 0], way = "Across", looks = ["A01"] }] }] }
+frames = [
+  { frame = { view = [256, 0], others = 68, draws = [[{ at = [18, 0], way = "Across", looks = ["A01"] }]] }, after = { drawn = [{ at = [18, 0], way = "Across", looks = ["A01"] }] } },
+]
 
 # 69 waiting: the row is dropped.
 [[vector]]
 id = "C-queue-row-69"
 source = "constructed"
 entries = ["QueueLimits"]
-frames = [{ view = [256, 0], others = 69, draws = [[{ at = [18, 0], way = "Across", looks = ["A01"] }]] }]
-after = { frames = [{ drawn = [] }] }
+frames = [
+  { frame = { view = [256, 0], others = 69, draws = [[{ at = [18, 0], way = "Across", looks = ["A01"] }]] }, after = { drawn = [] } },
+]
 
 # 66 waiting: the first row brings the count to 68, the second to 70, and the third is
 # dropped: the draw ends.
@@ -3510,15 +3523,16 @@ after = { frames = [{ drawn = [] }] }
 id = "C-queue-ends-draw"
 source = "constructed"
 entries = ["QueueLimits", "OutOfViewEndsTheDraw"]
-frames = [{ view = [256, 0], others = 66, draws = [[
-  { at = [18, 0], way = "Across", looks = ["A01"] },
-  { at = [18, 1], way = "Across", looks = ["A02"] },
-  { at = [18, 2], way = "Across", looks = ["A03"] },
-]] }]
-after = { frames = [{ drawn = [
-  { at = [18, 0], way = "Across", looks = ["A01"] },
-  { at = [18, 1], way = "Across", looks = ["A02"] },
-] }] }
+frames = [
+  { frame = { view = [256, 0], others = 66, draws = [[
+    { at = [18, 0], way = "Across", looks = ["A01"] },
+    { at = [18, 1], way = "Across", looks = ["A02"] },
+    { at = [18, 2], way = "Across", looks = ["A03"] },
+  ]] }, after = { drawn = [
+    { at = [18, 0], way = "Across", looks = ["A01"] },
+    { at = [18, 1], way = "Across", looks = ["A02"] },
+  ] } },
+]
 
 # A row from column 31 to 32 crosses from the room's screen of columns 16..31 into the next:
 # with 33 waiting it is dropped; a row within one screen still is (33 is under 68).
@@ -3526,11 +3540,12 @@ after = { frames = [{ drawn = [
 id = "C-queue-crossing-33"
 source = "constructed"
 entries = ["QueueLimits"]
-frames = [{ view = [256, 0], others = 33, draws = [
-  [{ at = [31, 0], way = "Across", looks = ["A01", "A02"] }],
-  [{ at = [20, 0], way = "Across", looks = ["A03", "A04"] }],
-] }]
-after = { frames = [{ drawn = [{ at = [20, 0], way = "Across", looks = ["A03", "A04"] }] }] }
+frames = [
+  { frame = { view = [256, 0], others = 33, draws = [
+    [{ at = [31, 0], way = "Across", looks = ["A01", "A02"] }],
+    [{ at = [20, 0], way = "Across", looks = ["A03", "A04"] }],
+  ] }, after = { drawn = [{ at = [20, 0], way = "Across", looks = ["A03", "A04"] }] } },
+]
 
 # With 32 waiting the crossing row is drawn and takes four transfers: 36, then a row at 36 is
 # drawn too.
@@ -3538,15 +3553,16 @@ after = { frames = [{ drawn = [{ at = [20, 0], way = "Across", looks = ["A03", "
 id = "C-queue-crossing-32"
 source = "constructed"
 entries = ["QueueLimits"]
-frames = [{ view = [256, 0], others = 32, draws = [
-  [{ at = [31, 0], way = "Across", looks = ["A01", "A02"] }],
-  [{ at = [31, 1], way = "Across", looks = ["A03", "A04"] }],
-  [{ at = [20, 1], way = "Across", looks = ["A05"] }],
-] }]
-after = { frames = [{ drawn = [
-  { at = [31, 0], way = "Across", looks = ["A01", "A02"] },
-  { at = [20, 1], way = "Across", looks = ["A05"] },
-] }] }
+frames = [
+  { frame = { view = [256, 0], others = 32, draws = [
+    [{ at = [31, 0], way = "Across", looks = ["A01", "A02"] }],
+    [{ at = [31, 1], way = "Across", looks = ["A03", "A04"] }],
+    [{ at = [20, 1], way = "Across", looks = ["A05"] }],
+  ] }, after = { drawn = [
+    { at = [31, 0], way = "Across", looks = ["A01", "A02"] },
+    { at = [20, 1], way = "Across", looks = ["A05"] },
+  ] } },
+]
 
 # A crossing row takes four transfers: from 30 waiting the first makes 34, so the second, at
 # 34, is dropped.
@@ -3554,11 +3570,12 @@ after = { frames = [{ drawn = [
 id = "C-queue-crossing-takes-four"
 source = "constructed"
 entries = ["QueueLimits"]
-frames = [{ view = [256, 0], others = 30, draws = [
-  [{ at = [31, 0], way = "Across", looks = ["A01", "A02"] }],
-  [{ at = [31, 1], way = "Across", looks = ["A03", "A04"] }],
-] }]
-after = { frames = [{ drawn = [{ at = [31, 0], way = "Across", looks = ["A01", "A02"] }] }] }
+frames = [
+  { frame = { view = [256, 0], others = 30, draws = [
+    [{ at = [31, 0], way = "Across", looks = ["A01", "A02"] }],
+    [{ at = [31, 1], way = "Across", looks = ["A03", "A04"] }],
+  ] }, after = { drawn = [{ at = [31, 0], way = "Across", looks = ["A01", "A02"] }] } },
+]
 
 # A row clipped at the left to start at column 15 and run to 16 crosses too: it is kept from
 # 15, and 15 and 16 lie in two of the room's screens.
@@ -3566,10 +3583,11 @@ after = { frames = [{ drawn = [{ at = [31, 0], way = "Across", looks = ["A01", "
 id = "C-queue-crossing-after-clip"
 source = "constructed"
 entries = ["QueueLimits", "LinesInView"]
-frames = [{ view = [256, 0], others = 33, draws = [
-  [{ at = [14, 0], way = "Across", looks = ["A01", "A02", "A03"] }],
-] }]
-after = { frames = [{ drawn = [] }] }
+frames = [
+  { frame = { view = [256, 0], others = 33, draws = [
+    [{ at = [14, 0], way = "Across", looks = ["A01", "A02", "A03"] }],
+  ] }, after = { drawn = [] } },
+]
 
 # A column: drawn with 34 waiting, not with 35.
 [[vector]]
@@ -3577,13 +3595,9 @@ id = "C-queue-column"
 source = "constructed"
 entries = ["QueueLimits"]
 frames = [
-  { view = [256, 0], others = 34, draws = [[{ at = [20, 0], way = "Down", looks = ["B01", "B02"] }]] },
-  { view = [256, 0], others = 35, draws = [[{ at = [20, 0], way = "Down", looks = ["B03", "B04"] }]] },
+  { frame = { view = [256, 0], others = 34, draws = [[{ at = [20, 0], way = "Down", looks = ["B01", "B02"] }]] }, after = { drawn = [{ at = [20, 0], way = "Down", looks = ["B01", "B02"] }] } },
+  { frame = { view = [256, 0], others = 35, draws = [[{ at = [20, 0], way = "Down", looks = ["B03", "B04"] }]] }, after = { drawn = [] } },
 ]
-after = { frames = [
-  { drawn = [{ at = [20, 0], way = "Down", looks = ["B01", "B02"] }] },
-  { drawn = [] },
-] }
 
 # Adjusted: a row's limit of 10. 11 waiting: dropped.
 [[vector]]
@@ -3592,10 +3606,9 @@ source = "constructed"
 entries = ["QueueLimits"]
 rules = { row = 10 }
 frames = [
-  { view = [256, 0], others = 10, draws = [[{ at = [18, 0], way = "Across", looks = ["A01"] }]] },
-  { view = [256, 0], others = 11, draws = [[{ at = [18, 0], way = "Across", looks = ["A02"] }]] },
+  { frame = { view = [256, 0], others = 10, draws = [[{ at = [18, 0], way = "Across", looks = ["A01"] }]] }, after = { drawn = [{ at = [18, 0], way = "Across", looks = ["A01"] }] } },
+  { frame = { view = [256, 0], others = 11, draws = [[{ at = [18, 0], way = "Across", looks = ["A02"] }]] }, after = { drawn = [] } },
 ]
-after = { frames = [{ drawn = [{ at = [18, 0], way = "Across", looks = ["A01"] }] }, { drawn = [] }] }
 
 # Adjusted: a crossing row's limit of 40 and a column's of 50.
 [[vector]]
@@ -3603,14 +3616,15 @@ id = "C-queue-adjusted-crossing-column"
 source = "constructed"
 entries = ["QueueLimits"]
 rules = { crossing_row = 40, column = 50 }
-frames = [{ view = [256, 0], others = 40, draws = [
-  [{ at = [31, 0], way = "Across", looks = ["A01", "A02"] }],
-  [{ at = [20, 0], way = "Down", looks = ["B01"] }],
-] }]
-after = { frames = [{ drawn = [
-  { at = [31, 0], way = "Across", looks = ["A01", "A02"] },
-  { at = [20, 0], way = "Down", looks = ["B01"] },
-] }] }
+frames = [
+  { frame = { view = [256, 0], others = 40, draws = [
+    [{ at = [31, 0], way = "Across", looks = ["A01", "A02"] }],
+    [{ at = [20, 0], way = "Down", looks = ["B01"] }],
+  ] }, after = { drawn = [
+    { at = [31, 0], way = "Across", looks = ["A01", "A02"] },
+    { at = [20, 0], way = "Down", looks = ["B01"] },
+  ] } },
+]
 
 # Adjusted: a row's limit of 10 holds for a crossing row too, though its own limit, 32, is
 # higher: with 20 waiting it is dropped.
@@ -3619,8 +3633,9 @@ id = "C-queue-adjusted-row-before-crossing"
 source = "constructed"
 entries = ["QueueLimits"]
 rules = { row = 10 }
-frames = [{ view = [256, 0], others = 20, draws = [[{ at = [31, 0], way = "Across", looks = ["A01", "A02"] }]] }]
-after = { frames = [{ drawn = [] }] }
+frames = [
+  { frame = { view = [256, 0], others = 20, draws = [[{ at = [31, 0], way = "Across", looks = ["A01", "A02"] }]] }, after = { drawn = [] } },
+]
 
 # --- The draw buffer -------------------------------------------------------------------------
 
@@ -3630,19 +3645,20 @@ after = { frames = [{ drawn = [] }] }
 id = "C-buffer-full"
 source = "constructed"
 entries = ["DrawBuffer"]
-frames = [{ view = [256, 0], draws = [
-  [{ at = [15, 0], way = "Across", looks = ["A01", "A02", "A03", "A04", "A05", "A06", "A07", "A08", "A09", "A10", "A11", "A12", "A13", "A14", "A15", "A16", "A17", "A18"] }],
-  [{ at = [15, 1], way = "Across", looks = ["B01", "B02", "B03", "B04", "B05", "B06", "B07", "B08", "B09", "B10", "B11", "B12", "B13", "B14", "B15", "B16", "B17", "B18"] }],
-  [{ at = [15, 2], way = "Across", looks = ["C01", "C02", "C03", "C04", "C05", "C06", "C07", "C08", "C09", "C10", "C11", "C12", "C13", "C14", "C15", "C16", "C17", "C18"] }],
-  [{ at = [16, 3], way = "Across", looks = ["D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08", "D09", "D10", "D11"] }, { at = [16, 5], way = "Across", looks = ["D12"] }],
-  [{ at = [16, 4], way = "Across", looks = ["E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08", "E09", "E10"] }],
-] }]
-after = { frames = [{ drawn = [
-  { at = [15, 0], way = "Across", looks = ["A01", "A02", "A03", "A04", "A05", "A06", "A07", "A08", "A09", "A10", "A11", "A12", "A13", "A14", "A15", "A16", "A17", "A18"] },
-  { at = [15, 1], way = "Across", looks = ["B01", "B02", "B03", "B04", "B05", "B06", "B07", "B08", "B09", "B10", "B11", "B12", "B13", "B14", "B15", "B16", "B17", "B18"] },
-  { at = [15, 2], way = "Across", looks = ["C01", "C02", "C03", "C04", "C05", "C06", "C07", "C08", "C09", "C10", "C11", "C12", "C13", "C14", "C15", "C16", "C17", "C18"] },
-  { at = [16, 4], way = "Across", looks = ["E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08", "E09", "E10"] },
-] }] }
+frames = [
+  { frame = { view = [256, 0], draws = [
+    [{ at = [15, 0], way = "Across", looks = ["A01", "A02", "A03", "A04", "A05", "A06", "A07", "A08", "A09", "A10", "A11", "A12", "A13", "A14", "A15", "A16", "A17", "A18"] }],
+    [{ at = [15, 1], way = "Across", looks = ["B01", "B02", "B03", "B04", "B05", "B06", "B07", "B08", "B09", "B10", "B11", "B12", "B13", "B14", "B15", "B16", "B17", "B18"] }],
+    [{ at = [15, 2], way = "Across", looks = ["C01", "C02", "C03", "C04", "C05", "C06", "C07", "C08", "C09", "C10", "C11", "C12", "C13", "C14", "C15", "C16", "C17", "C18"] }],
+    [{ at = [16, 3], way = "Across", looks = ["D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08", "D09", "D10", "D11"] }, { at = [16, 5], way = "Across", looks = ["D12"] }],
+    [{ at = [16, 4], way = "Across", looks = ["E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08", "E09", "E10"] }],
+  ] }, after = { drawn = [
+    { at = [15, 0], way = "Across", looks = ["A01", "A02", "A03", "A04", "A05", "A06", "A07", "A08", "A09", "A10", "A11", "A12", "A13", "A14", "A15", "A16", "A17", "A18"] },
+    { at = [15, 1], way = "Across", looks = ["B01", "B02", "B03", "B04", "B05", "B06", "B07", "B08", "B09", "B10", "B11", "B12", "B13", "B14", "B15", "B16", "B17", "B18"] },
+    { at = [15, 2], way = "Across", looks = ["C01", "C02", "C03", "C04", "C05", "C06", "C07", "C08", "C09", "C10", "C11", "C12", "C13", "C14", "C15", "C16", "C17", "C18"] },
+    { at = [16, 4], way = "Across", looks = ["E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08", "E09", "E10"] },
+  ] } },
+]
 
 # Each frame's run starts the buffer empty: a frame after a full one draws again.
 [[vector]]
@@ -3651,13 +3667,9 @@ source = "constructed"
 entries = ["DrawBuffer"]
 rules = { buffer_blocks = 2 }
 frames = [
-  { view = [256, 0], draws = [[{ at = [18, 0], way = "Across", looks = ["A01", "A02"] }], [{ at = [18, 1], way = "Across", looks = ["A03"] }]] },
-  { view = [256, 0], draws = [[{ at = [18, 1], way = "Across", looks = ["A04"] }]] },
+  { frame = { view = [256, 0], draws = [[{ at = [18, 0], way = "Across", looks = ["A01", "A02"] }], [{ at = [18, 1], way = "Across", looks = ["A03"] }]] }, after = { drawn = [{ at = [18, 0], way = "Across", looks = ["A01", "A02"] }] } },
+  { frame = { view = [256, 0], draws = [[{ at = [18, 1], way = "Across", looks = ["A04"] }]] }, after = { drawn = [{ at = [18, 1], way = "Across", looks = ["A04"] }] } },
 ]
-after = { frames = [
-  { drawn = [{ at = [18, 0], way = "Across", looks = ["A01", "A02"] }] },
-  { drawn = [{ at = [18, 1], way = "Across", looks = ["A04"] }] },
-] }
 
 # Adjusted: a buffer of 2 blocks; the kept part counts, not the line's length (a row of 4
 # clipped to 2 fits).
@@ -3666,11 +3678,12 @@ id = "C-buffer-adjusted"
 source = "constructed"
 entries = ["DrawBuffer", "LinesInView"]
 rules = { buffer_blocks = 2 }
-frames = [{ view = [256, 0], draws = [
-  [{ at = [13, 0], way = "Across", looks = ["A01", "A02", "A03", "A04"] }],
-  [{ at = [18, 1], way = "Across", looks = ["A05"] }],
-] }]
-after = { frames = [{ drawn = [{ at = [15, 0], way = "Across", looks = ["A03", "A04"] }] }] }
+frames = [
+  { frame = { view = [256, 0], draws = [
+    [{ at = [13, 0], way = "Across", looks = ["A01", "A02", "A03", "A04"] }],
+    [{ at = [18, 1], way = "Across", looks = ["A05"] }],
+  ] }, after = { drawn = [{ at = [15, 0], way = "Across", looks = ["A03", "A04"] }] } },
+]
 
 # --- Other parts' draws in the run ----------------------------------------------------------
 
@@ -3690,46 +3703,41 @@ source = "constructed"
 entries = ["DrawBuffer", "LinesInView", "OutOfViewEndsTheDraw", "QueueLimits", "ShownAtTheFramesEnd"]
 rules = { buffer_blocks = 8 }
 frames = [
-  { view = [256, 0], draws = [
-    [{ at = [18, 0], way = "Across", looks = ["A01", "A02"] }],
-    { transfers = 1, lines = [{ at = [18, 4], way = "Across", looks = ["D01", "D02", "D03", "D04"] }] },
-    [{ at = [18, 1], way = "Across", looks = ["B01", "B02", "B03"] }],
-    [{ at = [18, 2], way = "Across", looks = ["C01", "C02"] }],
-  ] },
-  { view = [256, 0], others = 62, draws = [
-    [{ at = [18, 0], way = "Across", looks = ["A03"] }],
-    { transfers = 5, lines = [{ at = [18, 4], way = "Across", looks = ["D05"] }] },
-    [{ at = [18, 1], way = "Across", looks = ["A04"] }],
-  ] },
-  { view = [256, 0], others = 66, draws = [
-    { lines = [
+  { frame = { view = [256, 0], draws = [
+      [{ at = [18, 0], way = "Across", looks = ["A01", "A02"] }],
+      { transfers = 1, lines = [{ at = [18, 4], way = "Across", looks = ["D01", "D02", "D03", "D04"] }] },
+      [{ at = [18, 1], way = "Across", looks = ["B01", "B02", "B03"] }],
+      [{ at = [18, 2], way = "Across", looks = ["C01", "C02"] }],
+    ] }, after = { drawn = [
+      { at = [18, 0], way = "Across", looks = ["A01", "A02"] },
+      { at = [18, 4], way = "Across", looks = ["D01", "D02", "D03", "D04"] },
+      { at = [18, 2], way = "Across", looks = ["C01", "C02"] },
+    ] } },
+  { frame = { view = [256, 0], others = 62, draws = [
+      [{ at = [18, 0], way = "Across", looks = ["A03"] }],
+      { transfers = 5, lines = [{ at = [18, 4], way = "Across", looks = ["D05"] }] },
+      [{ at = [18, 1], way = "Across", looks = ["A04"] }],
+    ] }, after = { drawn = [{ at = [18, 0], way = "Across", looks = ["A03"] }] } },
+  { frame = { view = [256, 0], others = 66, draws = [
+      { lines = [
+        { at = [18, 4], way = "Across", looks = ["D06"] },
+        { at = [18, 20], way = "Across", looks = ["E01"] },
+        { at = [18, 5], way = "Across", looks = ["E02"] },
+      ] },
+      [{ at = [18, 0], way = "Across", looks = ["A06"] }],
+      [{ at = [18, 1], way = "Across", looks = ["A07"] }],
+    ] }, after = { drawn = [
       { at = [18, 4], way = "Across", looks = ["D06"] },
-      { at = [18, 20], way = "Across", looks = ["E01"] },
-      { at = [18, 5], way = "Across", looks = ["E02"] },
-    ] },
-    [{ at = [18, 0], way = "Across", looks = ["A06"] }],
-    [{ at = [18, 1], way = "Across", looks = ["A07"] }],
-  ] },
+      { at = [18, 0], way = "Across", looks = ["A06"] },
+    ] } },
 ]
-after = { frames = [
-  { drawn = [
-    { at = [18, 0], way = "Across", looks = ["A01", "A02"] },
-    { at = [18, 4], way = "Across", looks = ["D01", "D02", "D03", "D04"] },
-    { at = [18, 2], way = "Across", looks = ["C01", "C02"] },
-  ] },
-  { drawn = [{ at = [18, 0], way = "Across", looks = ["A03"] }] },
-  { drawn = [
-    { at = [18, 4], way = "Across", looks = ["D06"] },
-    { at = [18, 0], way = "Across", looks = ["A06"] },
-  ] },
-] }
 
 # ----------------------------------------------------------------------------------------------
 # The room's cells to her motion: spec §9 (round #1021). Every one is constructed; the shapes are
 # invented. The cached frames her motion meets these kinds on are the harness's.
 #
 # Their format
-# - Each: id; source ("constructed"); entries; room; asks; after. A comment gives its case.
+# - Each: id; source ("constructed"); entries; room; asks. A comment gives its case.
 # - room = { width, height, doors, slopes, cells }:
 #   - doors (default []): for each place among the room's doors, from 0, "Nowhere" or
 #     { ToAnotherRoom = doorway }.
@@ -3743,9 +3751,10 @@ after = { frames = [
 #     "x", "y" or "xy", and spare ("Clear" or "Set", default "Clear") (Slope); reach, -128 to 127
 #     (StandInAcross, StandInDown); number, 0 to 255, default 0 (other kinds). Unlisted cells are Air with number 0.
 # - width: 1 to 255; width x height at most 12,800.
-# - asks: her motion's questions, in order, each a span { at = [x, y] (its first cell, 0 to
-#   4,095), way ("Right", "Left" or "Down"), cells (its length, default 1) }.
-# - after = { meets }: one list per ask, each cell of its span in order: "Air", "Solid",
+# - asks: her motion's questions in order, each { ask, meets }. An ask gives a span
+#   { at = [x, y] (its first cell, 0 to 4,095), way ("Right", "Left" or "Down"),
+#   cells (its length, default 1) }.
+# - meets: each cell of the span in order: "Air", "Solid",
 #   "Answered" (her motion asks this domain at each touch), "Outside" (outside the room),
 #   { stepped = [four quarters as square] }, { floor = [16 depths], factor }, { ceiling = [16
 #   depths], factor }, or { stands_for = [x, y] } or { stands_for = "None" }.
@@ -3764,8 +3773,14 @@ room = { width = 6, height = 1, cells = [
   { at = [4, 0], kind = "AirWithSpikes", number = 2 },
   { at = [5, 0], kind = "TouchAir", mark = "Scroll" },
 ] }
-asks = [{ at = [0, 0], way = "Right" }, { at = [1, 0], way = "Right" }, { at = [2, 0], way = "Right" }, { at = [3, 0], way = "Right" }, { at = [4, 0], way = "Right" }, { at = [5, 0], way = "Right" }]
-after = { meets = [["Air"], ["Air"], ["Air"], ["Air"], ["Air"], ["Air"]] }
+asks = [
+  { ask = { at = [0, 0], way = "Right" }, meets = ["Air"] },
+  { ask = { at = [1, 0], way = "Right" }, meets = ["Air"] },
+  { ask = { at = [2, 0], way = "Right" }, meets = ["Air"] },
+  { ask = { at = [3, 0], way = "Right" }, meets = ["Air"] },
+  { ask = { at = [4, 0], way = "Right" }, meets = ["Air"] },
+  { ask = { at = [5, 0], way = "Right" }, meets = ["Air"] },
+]
 
 # the solid kinds stop her whatever their mark: a shot block, a door's cap marked Other, a grapple block, spikes
 [[vector]]
@@ -3779,8 +3794,13 @@ room = { width = 5, height = 1, cells = [
   { at = [3, 0], kind = "Solid" },
   { at = [4, 0], kind = "Spikes", number = 3 },
 ] }
-asks = [{ at = [0, 0], way = "Right" }, { at = [1, 0], way = "Right" }, { at = [2, 0], way = "Right" }, { at = [3, 0], way = "Right" }, { at = [4, 0], way = "Right" }]
-after = { meets = [["Solid"], ["Solid"], ["Solid"], ["Solid"], ["Solid"]] }
+asks = [
+  { ask = { at = [0, 0], way = "Right" }, meets = ["Solid"] },
+  { ask = { at = [1, 0], way = "Right" }, meets = ["Solid"] },
+  { ask = { at = [2, 0], way = "Right" }, meets = ["Solid"] },
+  { ask = { at = [3, 0], way = "Right" }, meets = ["Solid"] },
+  { ask = { at = [4, 0], way = "Right" }, meets = ["Solid"] },
+]
 
 # a bomb block, a crumble block and another part's touch block (a station's cell) are answered per touch
 [[vector]]
@@ -3792,8 +3812,11 @@ room = { width = 3, height = 1, cells = [
   { at = [1, 0], kind = "TouchBlock", reaction = "crumble" },
   { at = [2, 0], kind = "TouchBlock", mark = "Other" },
 ] }
-asks = [{ at = [0, 0], way = "Right" }, { at = [1, 0], way = "Right" }, { at = [2, 0], way = "Right" }]
-after = { meets = [["Answered"], ["Answered"], ["Answered"]] }
+asks = [
+  { ask = { at = [0, 0], way = "Right" }, meets = ["Answered"] },
+  { ask = { at = [1, 0], way = "Right" }, meets = ["Answered"] },
+  { ask = { at = [2, 0], way = "Right" }, meets = ["Answered"] },
+]
 
 # --- Doors -------------------------------------------------------------------------------------
 
@@ -3806,8 +3829,10 @@ room = { width = 1, height = 2, doors = ["Nowhere", { ToAnotherRoom = 1 }], cell
   { at = [0, 0], kind = "Door", door = 1 },
   { at = [0, 1], kind = "Door", door = 1, flag = "Set" },
 ] }
-asks = [{ at = [0, 0], way = "Right" }, { at = [0, 1], way = "Right" }]
-after = { meets = [["Air"], ["Air"]] }
+asks = [
+  { ask = { at = [0, 0], way = "Right" }, meets = ["Air"] },
+  { ask = { at = [0, 1], way = "Right" }, meets = ["Air"] },
+]
 
 # a door whose place leads nowhere stops her
 [[vector]]
@@ -3815,8 +3840,9 @@ id = "C-door-nowhere"
 source = "constructed"
 entries = ["DoorCells"]
 room = { width = 1, height = 1, doors = ["Nowhere", { ToAnotherRoom = 1 }], cells = [{ at = [0, 0], kind = "Door", door = 0 }] }
-asks = [{ at = [0, 0], way = "Right" }]
-after = { meets = [["Solid"]] }
+asks = [
+  { ask = { at = [0, 0], way = "Right" }, meets = ["Solid"] },
+]
 
 # a door's mark names a place past the room's two doors: it stops her
 [[vector]]
@@ -3824,8 +3850,9 @@ id = "C-door-past-the-list"
 source = "constructed"
 entries = ["DoorCells"]
 room = { width = 1, height = 1, doors = [{ ToAnotherRoom = 0 }, { ToAnotherRoom = 1 }], cells = [{ at = [0, 0], kind = "Door", door = 2 }] }
-asks = [{ at = [0, 0], way = "Right" }]
-after = { meets = [["Solid"]] }
+asks = [
+  { ask = { at = [0, 0], way = "Right" }, meets = ["Solid"] },
+]
 
 # a door's mark past the room's one door, inside a span of 4: solid, and the span reads on to the
 # door that leads (air) and then past the room's 3 cells (outside)
@@ -3837,8 +3864,9 @@ room = { width = 3, height = 1, doors = [{ ToAnotherRoom = 0 }], cells = [
   { at = [1, 0], kind = "Door", door = 1 },
   { at = [2, 0], kind = "Door", door = 0 },
 ] }
-asks = [{ at = [0, 0], way = "Right", cells = 4 }]
-after = { meets = [["Air", "Solid", "Air", "Outside"]] }
+asks = [
+  { ask = { at = [0, 0], way = "Right", cells = 4 }, meets = ["Air", "Solid", "Air", "Outside"] },
+]
 
 # --- Slopes ------------------------------------------------------------------------------------
 
@@ -3850,10 +3878,9 @@ entries = ["SlopeCells", "WhatHerMotionMeets"]
 room = { width = 1, height = 1, slopes = { step = { square = ["Open", "Open", "Open", "Solid"] } }, cells = [
   { at = [0, 0], kind = "Slope", shape = "step", flip = "", spare = "Set" },
 ] }
-asks = [{ at = [0, 0], way = "Right" }]
-after = { meets = [
-  [{ stepped = ["Open", "Open", "Open", "Solid"] }],
-] }
+asks = [
+  { ask = { at = [0, 0], way = "Right" }, meets = [{ stepped = ["Open", "Open", "Open", "Solid"] }] },
+]
 
 # the same shape flipped across, down and both: the solid quarter moves to the mirrored place
 [[vector]]
@@ -3865,12 +3892,11 @@ room = { width = 3, height = 1, slopes = { step = { square = ["Open", "Open", "O
   { at = [1, 0], kind = "Slope", shape = "step", flip = "y" },
   { at = [2, 0], kind = "Slope", shape = "step", flip = "xy" },
 ] }
-asks = [{ at = [0, 0], way = "Right" }, { at = [1, 0], way = "Right" }, { at = [2, 0], way = "Right" }]
-after = { meets = [
-  [{ stepped = ["Open", "Open", "Solid", "Open"] }],
-  [{ stepped = ["Open", "Solid", "Open", "Open"] }],
-  [{ stepped = ["Solid", "Open", "Open", "Open"] }],
-] }
+asks = [
+  { ask = { at = [0, 0], way = "Right" }, meets = [{ stepped = ["Open", "Open", "Solid", "Open"] }] },
+  { ask = { at = [1, 0], way = "Right" }, meets = [{ stepped = ["Open", "Solid", "Open", "Open"] }] },
+  { ask = { at = [2, 0], way = "Right" }, meets = [{ stepped = ["Solid", "Open", "Open", "Open"] }] },
+]
 
 # a surface unflipped is a floor with its depths and factor
 [[vector]]
@@ -3880,10 +3906,9 @@ entries = ["SlopeCells"]
 room = { width = 1, height = 1, slopes = { ramp = { depths = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], factor = 192 } }, cells = [
   { at = [0, 0], kind = "Slope", shape = "ramp", flip = "" },
 ] }
-asks = [{ at = [0, 0], way = "Right" }]
-after = { meets = [
-  [{ floor = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], factor = 192 }],
-] }
+asks = [
+  { ask = { at = [0, 0], way = "Right" }, meets = [{ floor = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], factor = 192 }] },
+]
 
 # flipped down, the same surface is a ceiling with the same depths
 [[vector]]
@@ -3893,10 +3918,9 @@ entries = ["SlopeCells"]
 room = { width = 1, height = 1, slopes = { ramp = { depths = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], factor = 192 } }, cells = [
   { at = [0, 0], kind = "Slope", shape = "ramp", flip = "y" },
 ] }
-asks = [{ at = [0, 0], way = "Right" }]
-after = { meets = [
-  [{ ceiling = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], factor = 192 }],
-] }
+asks = [
+  { ask = { at = [0, 0], way = "Right" }, meets = [{ ceiling = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], factor = 192 }] },
+]
 
 # flipped across, the depths run the other way, a floor or, flipped both ways, a ceiling
 [[vector]]
@@ -3907,11 +3931,10 @@ room = { width = 2, height = 1, slopes = { ramp = { depths = [0, 1, 2, 3, 4, 5, 
   { at = [0, 0], kind = "Slope", shape = "ramp", flip = "x" },
   { at = [1, 0], kind = "Slope", shape = "ramp", flip = "xy" },
 ] }
-asks = [{ at = [0, 0], way = "Right" }, { at = [1, 0], way = "Right" }]
-after = { meets = [
-  [{ floor = [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0], factor = 288 }],
-  [{ ceiling = [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0], factor = 288 }],
-] }
+asks = [
+  { ask = { at = [0, 0], way = "Right" }, meets = [{ floor = [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0], factor = 288 }] },
+  { ask = { at = [1, 0], way = "Right" }, meets = [{ ceiling = [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0], factor = 288 }] },
+]
 
 # a depth of 16 stays an empty column; 17 and more are 17, a column far past
 [[vector]]
@@ -3921,10 +3944,9 @@ entries = ["SlopeCells"]
 room = { width = 1, height = 1, slopes = { lip = { depths = [8, 8, 8, 8, 16, 16, 17, 18, 20, 31, 31, 24, 17, 16, 9, 8], factor = 256 } }, cells = [
   { at = [0, 0], kind = "Slope", shape = "lip", flip = "" },
 ] }
-asks = [{ at = [0, 0], way = "Right" }]
-after = { meets = [
-  [{ floor = [8, 8, 8, 8, 16, 16, 17, 17, 17, 17, 17, 17, 17, 16, 9, 8], factor = 256 }],
-] }
+asks = [
+  { ask = { at = [0, 0], way = "Right" }, meets = [{ floor = [8, 8, 8, 8, 16, 16, 17, 17, 17, 17, 17, 17, 17, 16, 9, 8], factor = 256 }] },
+]
 
 # --- Stand-ins ---------------------------------------------------------------------------------
 
@@ -3939,11 +3961,10 @@ room = { width = 4, height = 2, cells = [
   { at = [1, 1], kind = "StandInAcross", reach = 1 },
   { at = [2, 1], kind = "Solid" },
 ] }
-asks = [{ at = [2, 0], way = "Right" }, { at = [1, 1], way = "Right" }]
-after = { meets = [
-  [{ stands_for = [0, 0] }],
-  [{ stands_for = [2, 1] }],
-] }
+asks = [
+  { ask = { at = [2, 0], way = "Right" }, meets = [{ stands_for = [0, 0] }] },
+  { ask = { at = [1, 1], way = "Right" }, meets = [{ stands_for = [2, 1] }] },
+]
 
 # at a row's end the count goes on into the next row, and back from a row's start into the row above
 [[vector]]
@@ -3954,11 +3975,10 @@ room = { width = 4, height = 2, cells = [
   { at = [3, 0], kind = "StandInAcross", reach = 1 },
   { at = [0, 1], kind = "StandInAcross", reach = -1 },
 ] }
-asks = [{ at = [3, 0], way = "Right" }, { at = [0, 1], way = "Right" }]
-after = { meets = [
-  [{ stands_for = [0, 1] }],
-  [{ stands_for = [3, 0] }],
-] }
+asks = [
+  { ask = { at = [3, 0], way = "Right" }, meets = [{ stands_for = [0, 1] }] },
+  { ask = { at = [0, 1], way = "Right" }, meets = [{ stands_for = [3, 0] }] },
+]
 
 # down the column: one up from (1, 1) is (1, 0), one down from (2, 0) is (2, 1)
 [[vector]]
@@ -3969,11 +3989,10 @@ room = { width = 3, height = 2, cells = [
   { at = [1, 1], kind = "StandInDown", reach = -1 },
   { at = [2, 0], kind = "StandInDown", reach = 1 },
 ] }
-asks = [{ at = [1, 1], way = "Right" }, { at = [2, 0], way = "Right" }]
-after = { meets = [
-  [{ stands_for = [1, 0] }],
-  [{ stands_for = [2, 1] }],
-] }
+asks = [
+  { ask = { at = [1, 1], way = "Right" }, meets = [{ stands_for = [1, 0] }] },
+  { ask = { at = [2, 0], way = "Right" }, meets = [{ stands_for = [2, 1] }] },
+]
 
 # a stand-in of reach 0 stands for none, either way
 [[vector]]
@@ -3984,11 +4003,10 @@ room = { width = 2, height = 1, cells = [
   { at = [0, 0], kind = "StandInAcross", reach = 0 },
   { at = [1, 0], kind = "StandInDown", reach = 0 },
 ] }
-asks = [{ at = [0, 0], way = "Right" }, { at = [1, 0], way = "Right" }]
-after = { meets = [
-  [{ stands_for = "None" }],
-  [{ stands_for = "None" }],
-] }
+asks = [
+  { ask = { at = [0, 0], way = "Right" }, meets = [{ stands_for = "None" }] },
+  { ask = { at = [1, 0], way = "Right" }, meets = [{ stands_for = "None" }] },
+]
 
 # --- Past the room's edges ---------------------------------------------------------------------
 
@@ -4001,8 +4019,10 @@ room = { width = 4, height = 3, cells = [
   { at = [1, 1], kind = "Solid" },
   { at = [0, 2], kind = "BombBlock", reaction = "bomb" },
 ] }
-asks = [{ at = [5, 0], way = "Right" }, { at = [4, 1], way = "Right" }]
-after = { meets = [["Solid"], ["Answered"]] }
+asks = [
+  { ask = { at = [5, 0], way = "Right" }, meets = ["Solid"] },
+  { ask = { at = [4, 1], way = "Right" }, meets = ["Answered"] },
+]
 
 # a room 64 by 128: one cell left of it (4,095) on row 0 counts 4,095, the cell (63, 63); on row 70 it counts past the room
 [[vector]]
@@ -4010,8 +4030,10 @@ id = "C-past-left-far"
 source = "constructed"
 entries = ["PastTheEdges"]
 room = { width = 64, height = 128, cells = [{ at = [63, 63], kind = "Solid" }] }
-asks = [{ at = [4095, 0], way = "Right" }, { at = [4095, 70], way = "Right" }]
-after = { meets = [["Solid"], ["Outside"]] }
+asks = [
+  { ask = { at = [4095, 0], way = "Right" }, meets = ["Solid"] },
+  { ask = { at = [4095, 70], way = "Right" }, meets = ["Outside"] },
+]
 
 # a room 4 by 3: one cell left of row 0 counts 4,095, past its 12 cells
 [[vector]]
@@ -4019,8 +4041,11 @@ id = "C-past-left"
 source = "constructed"
 entries = ["PastTheEdges"]
 room = { width = 4, height = 3, cells = [{ at = [3, 2], kind = "Solid" }] }
-asks = [{ at = [4095, 0], way = "Right" }, { at = [4095, 2], way = "Right" }, { at = [3, 2], way = "Right" }]
-after = { meets = [["Outside"], ["Outside"], ["Solid"]] }
+asks = [
+  { ask = { at = [4095, 0], way = "Right" }, meets = ["Outside"] },
+  { ask = { at = [4095, 2], way = "Right" }, meets = ["Outside"] },
+  { ask = { at = [3, 2], way = "Right" }, meets = ["Solid"] },
+]
 
 # a room 4 by 3: the row above (4,095) counts 255 x 4 = 1,020 on, outside
 [[vector]]
@@ -4028,8 +4053,10 @@ id = "C-past-top"
 source = "constructed"
 entries = ["PastTheEdges"]
 room = { width = 4, height = 3, cells = [{ at = [0, 0], kind = "Solid" }] }
-asks = [{ at = [0, 4095], way = "Right" }, { at = [3, 4095], way = "Right" }]
-after = { meets = [["Outside"], ["Outside"]] }
+asks = [
+  { ask = { at = [0, 4095], way = "Right" }, meets = ["Outside"] },
+  { ask = { at = [3, 4095], way = "Right" }, meets = ["Outside"] },
+]
 
 # a room 4 by 3: the row below counts 12 on, and one past the last row's right edge 13
 [[vector]]
@@ -4037,8 +4064,11 @@ id = "C-past-bottom"
 source = "constructed"
 entries = ["PastTheEdges"]
 room = { width = 4, height = 3, cells = [{ at = [0, 0], kind = "Solid" }] }
-asks = [{ at = [0, 3], way = "Right" }, { at = [5, 2], way = "Right" }, { at = [3, 2], way = "Right" }]
-after = { meets = [["Outside"], ["Outside"], ["Air"]] }
+asks = [
+  { ask = { at = [0, 3], way = "Right" }, meets = ["Outside"] },
+  { ask = { at = [5, 2], way = "Right" }, meets = ["Outside"] },
+  { ask = { at = [3, 2], way = "Right" }, meets = ["Air"] },
+]
 
 # a room 144 by 32: the row above (0, 4,095) counts 36,720, which wraps to 3,952: the cell (64, 27)
 [[vector]]
@@ -4046,8 +4076,11 @@ id = "C-past-top-wraps"
 source = "constructed"
 entries = ["PastTheEdges"]
 room = { width = 144, height = 32, cells = [{ at = [64, 27], kind = "Solid" }, { at = [65, 27], kind = "ShotAir", reaction = "shot" }] }
-asks = [{ at = [0, 4095], way = "Right" }, { at = [1, 4095], way = "Right" }, { at = [2, 4095], way = "Right" }]
-after = { meets = [["Solid"], ["Air"], ["Air"]] }
+asks = [
+  { ask = { at = [0, 4095], way = "Right" }, meets = ["Solid"] },
+  { ask = { at = [1, 4095], way = "Right" }, meets = ["Air"] },
+  { ask = { at = [2, 4095], way = "Right" }, meets = ["Air"] },
+]
 
 # --- A span across the room's left and top edges -------------------------------------------------
 
@@ -4057,8 +4090,9 @@ id = "C-span-left-edge-right"
 source = "constructed"
 entries = ["PastTheEdges"]
 room = { width = 4, height = 3, cells = [{ at = [0, 1], kind = "Solid" }] }
-asks = [{ at = [4095, 1], way = "Right", cells = 2 }]
-after = { meets = [["Outside", "Outside"]] }
+asks = [
+  { ask = { at = [4095, 1], way = "Right", cells = 2 }, meets = ["Outside", "Outside"] },
+]
 
 # the same room, a span of two leftward from (0, 1): it counts 4, then 3, the row above's last cell
 [[vector]]
@@ -4069,8 +4103,9 @@ room = { width = 4, height = 3, cells = [
   { at = [0, 1], kind = "ShotBlock", reaction = "shot" },
   { at = [3, 0], kind = "BombBlock", reaction = "bomb" },
 ] }
-asks = [{ at = [0, 1], way = "Left", cells = 2 }]
-after = { meets = [["Solid", "Answered"]] }
+asks = [
+  { ask = { at = [0, 1], way = "Left", cells = 2 }, meets = ["Solid", "Answered"] },
+]
 
 # a room 3 by 2: a span of 5 rightward from (2, 0) counts 2 to 6, so its cells past row 0's end are
 # row 1's (0, 1), (1, 1) and (2, 1), answered, and the fifth is past the room's 6 cells; a span of
@@ -4083,8 +4118,10 @@ room = { width = 3, height = 2, cells = [
   { at = [0, 1], kind = "Solid" },
   { at = [1, 1], kind = "TouchBlock", reaction = "crumble" },
 ] }
-asks = [{ at = [2, 0], way = "Right", cells = 5 }, { at = [1, 1], way = "Down", cells = 2 }]
-after = { meets = [["Air", "Solid", "Answered", "Air", "Outside"], ["Answered", "Outside"]] }
+asks = [
+  { ask = { at = [2, 0], way = "Right", cells = 5 }, meets = ["Air", "Solid", "Answered", "Air", "Outside"] },
+  { ask = { at = [1, 1], way = "Down", cells = 2 }, meets = ["Answered", "Outside"] },
+]
 
 # a span of two leftward from the room's first cell: it counts 0, then 32,767, outside
 [[vector]]
@@ -4092,8 +4129,9 @@ id = "C-span-left-past-zero"
 source = "constructed"
 entries = ["PastTheEdges"]
 room = { width = 4, height = 3, cells = [{ at = [0, 0], kind = "Solid" }, { at = [3, 2], kind = "Solid" }] }
-asks = [{ at = [0, 0], way = "Left", cells = 2 }]
-after = { meets = [["Solid", "Outside"]] }
+asks = [
+  { ask = { at = [0, 0], way = "Left", cells = 2 }, meets = ["Solid", "Outside"] },
+]
 
 # a room 4 by 3, a span of three down from the row above at column 1: it counts 1,021, 1,025, 1,029, all outside, though (1, 0) and (1, 1) are the room's
 [[vector]]
@@ -4101,8 +4139,9 @@ id = "C-span-top-edge-down"
 source = "constructed"
 entries = ["PastTheEdges"]
 room = { width = 4, height = 3, cells = [{ at = [1, 0], kind = "Solid" }, { at = [1, 1], kind = "Solid" }] }
-asks = [{ at = [1, 4095], way = "Down", cells = 3 }]
-after = { meets = [["Outside", "Outside", "Outside"]] }
+asks = [
+  { ask = { at = [1, 4095], way = "Down", cells = 3 }, meets = ["Outside", "Outside", "Outside"] },
+]
 
 # a room 144 by 32, a span of three down from (0, 4,095): it counts 3,952, 4,096, 4,240, the cells (64, 27), (64, 28), (64, 29)
 [[vector]]
@@ -4114,8 +4153,9 @@ room = { width = 144, height = 32, cells = [
   { at = [64, 28], kind = "TouchBlock", reaction = "crumble" },
   { at = [0, 0], kind = "Solid" },
 ] }
-asks = [{ at = [0, 4095], way = "Down", cells = 3 }]
-after = { meets = [["Solid", "Answered", "Air"]] }
+asks = [
+  { ask = { at = [0, 4095], way = "Down", cells = 3 }, meets = ["Solid", "Answered", "Air"] },
+]
 
 # ----------------------------------------------------------------------------------------------
 # Another part's draws by place: spec §6, DrawsByPlace (round #1021). A drawing vector's frames,
@@ -4124,8 +4164,7 @@ after = { meets = [["Solid", "Answered", "Air"]] }
 # - draws_by_place: the run's draws in any order, each { place, lines } (a step of this domain's
 #   reaction at that place) or { place, source = "OtherPart", transfers, lines } (another part's
 #   draw at that place); the run draws them from the highest place down.
-# - after's frame is { drawn } as above, or "Refused" for a frame the model refuses, of
-#   which nothing changes.
+# - after is { drawn } as above, or "Refused" for a frame the model refuses without changing state.
 
 # another part's draw at place 38, listed first, is drawn after place 39's step and before 37's
 [[vector]]
@@ -4134,18 +4173,15 @@ source = "constructed"
 entries = ["DrawsByPlace", "DrawBuffer"]
 rules = { buffer_blocks = 4 }
 frames = [
-  { view = [0, 0], holding = [38], draws_by_place = [
-    { place = 38, source = "OtherPart", lines = [{ at = [2, 2], way = "Across", looks = ["D01", "D02"] }] },
-    { place = 37, lines = [{ at = [2, 3], way = "Across", looks = ["C01", "C02"] }] },
-    { place = 39, lines = [{ at = [2, 1], way = "Across", looks = ["B01", "B02"] }] },
-  ] },
+  { frame = { view = [0, 0], holding = [38], draws_by_place = [
+      { place = 38, source = "OtherPart", lines = [{ at = [2, 2], way = "Across", looks = ["D01", "D02"] }] },
+      { place = 37, lines = [{ at = [2, 3], way = "Across", looks = ["C01", "C02"] }] },
+      { place = 39, lines = [{ at = [2, 1], way = "Across", looks = ["B01", "B02"] }] },
+    ] }, after = { drawn = [
+      { at = [2, 1], way = "Across", looks = ["B01", "B02"] },
+      { at = [2, 2], way = "Across", looks = ["D01", "D02"] },
+    ] } },
 ]
-after = { frames = [
-  { drawn = [
-    { at = [2, 1], way = "Across", looks = ["B01", "B02"] },
-    { at = [2, 2], way = "Across", looks = ["D01", "D02"] },
-  ] },
-] }
 
 # another part's draw names place 37, which holds no other part's reaction: the frame is refused
 [[vector]]
@@ -4153,11 +4189,10 @@ id = "C-draws-place-free"
 source = "constructed"
 entries = ["DrawsByPlace"]
 frames = [
-  { view = [0, 0], holding = [38], draws_by_place = [
-    { place = 37, source = "OtherPart", lines = [{ at = [2, 2], way = "Across", looks = ["D01"] }] },
-  ] },
+  { frame = { view = [0, 0], holding = [38], draws_by_place = [
+      { place = 37, source = "OtherPart", lines = [{ at = [2, 2], way = "Across", looks = ["D01"] }] },
+    ] }, after = "Refused" },
 ]
-after = { frames = ["Refused"] }
 
 # another part's draw names place 39, where this domain's step draws: the frame is refused
 [[vector]]
@@ -4165,12 +4200,11 @@ id = "C-draws-place-own"
 source = "constructed"
 entries = ["DrawsByPlace"]
 frames = [
-  { view = [0, 0], holding = [38], draws_by_place = [
-    { place = 39, lines = [{ at = [2, 1], way = "Across", looks = ["B01"] }] },
-    { place = 39, source = "OtherPart", lines = [{ at = [2, 2], way = "Across", looks = ["D01"] }] },
-  ] },
+  { frame = { view = [0, 0], holding = [38], draws_by_place = [
+      { place = 39, lines = [{ at = [2, 1], way = "Across", looks = ["B01"] }] },
+      { place = 39, source = "OtherPart", lines = [{ at = [2, 2], way = "Across", looks = ["D01"] }] },
+    ] }, after = "Refused" },
 ]
-after = { frames = ["Refused"] }
 
 # two draws name place 38: the frame is refused
 [[vector]]
@@ -4178,12 +4212,11 @@ id = "C-draws-place-twice"
 source = "constructed"
 entries = ["DrawsByPlace"]
 frames = [
-  { view = [0, 0], holding = [38], draws_by_place = [
-    { place = 38, source = "OtherPart", transfers = 1 },
-    { place = 38, source = "OtherPart", lines = [{ at = [2, 2], way = "Across", looks = ["D01"] }] },
-  ] },
+  { frame = { view = [0, 0], holding = [38], draws_by_place = [
+      { place = 38, source = "OtherPart", transfers = 1 },
+      { place = 38, source = "OtherPart", lines = [{ at = [2, 2], way = "Across", looks = ["D01"] }] },
+    ] }, after = "Refused" },
 ]
-after = { frames = ["Refused"] }
 
 # ----------------------------------------------------------------------------------------------
 # A room's start sets its screens: spec RoomStart (round #1021). In the main vectors' format.
@@ -4284,7 +4317,8 @@ screens_after = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"
 # Authored rooms use the same vector catalogue. The kind selects the authored runner.
 # Keys are zero-based room or catalog entries. Unlisted keys are absent. NoPassage is an exit
 # of an existing placement. Each stage uses the selected version's loaded room content.
-# Checks within a stage start from the same source room. Each reach list starts one independent
+# Contacts pair the cell queried with the expected block and any exit. Checks within a stage
+# start from the same source room. Each reach list starts one independent
 # passage attempt. The last reached active doorway wins. Cut observations use the listed rooms
 # and arrivals. Restore starts with the redirected authored content and the original live cells.
 # Run the unseal stage on both the edited and restored rooms and compare both outcomes.
@@ -4306,10 +4340,16 @@ arrivals = [
   { doorway = 41, room = "LiftLobby", position = [48, 128], way = "Left" },
   { doorway = 73, room = "UpperHall", position = [112, 208], way = "Up" },
 ]
-asks = [[18, 6], [18, 7], [18, 8], [19, 7], [17, 7]]
-contacts = [["Air", 41], ["Air", 41], ["Air", 41], ["Solid"], ["Air"]]
+contacts = [
+  { at = [18, 6], block = "Air", exit = 41 },
+  { at = [18, 7], block = "Air", exit = 41 },
+  { at = [18, 8], block = "Air", exit = 41 },
+  { at = [19, 7], block = "Solid" },
+  { at = [17, 7], block = "Air" },
+]
 
 # Each approach starts from play, with vertical speed zero and right held. Positions are in px.
+# Movement speeds and cuts use hexadecimal 16.16 values, with negatives in two's complement.
 # Use the listed door cells as expectations for movement and contact, never as contact inputs.
 approaches = [
   { name = "Top", position = [282, 104], body = "SpringBall", action = "Rolling", radius = [5, 7] },
@@ -4318,7 +4358,7 @@ approaches = [
   { name = "Both", position = [282, 153], body = "Upright", action = "Running", radius = [5, 21] },
   { name = "NoPassage", position = [298, 120], body = "SpringBall", action = "Rolling", radius = [5, 7] },
 ]
-move = { speed_x = "+0002.0000", facing = "Right", pad = ["right"], jump_pressed = "Absent" }
+move = { speed_x = 0x00020000, facing = "Right", pad = ["right"], jump_pressed = "Absent" }
 
 [[vector.stage]]
 transition = [
@@ -4327,7 +4367,13 @@ transition = [
 
 [[vector.stage]]
 redirect = { key = 128, exit = 73 }
-contacts = [["Air", 73], ["Air", 73], ["Air", 73], ["Solid"], ["Air"]]
+contacts = [
+  { at = [18, 6], block = "Air", exit = 73 },
+  { at = [18, 7], block = "Air", exit = 73 },
+  { at = [18, 8], block = "Air", exit = 73 },
+  { at = [19, 7], block = "Solid" },
+  { at = [17, 7], block = "Air" },
+]
 transition = [
   { approach = "Top", reached = [[18, 6]], doorway = 73, room = "UpperHall", position = [112, 208], travel = "Up" },
   { approach = "Middle", reached = [[18, 7]], doorway = 73, room = "UpperHall", position = [112, 208], travel = "Up" },
@@ -4338,7 +4384,13 @@ transition = [
 
 [[vector.stage]]
 seal = [18, 7]
-contacts = [["Air", 73], ["Solid"], ["Air", 73], ["Solid"], ["Air"]]
+contacts = [
+  { at = [18, 6], block = "Air", exit = 73 },
+  { at = [18, 7], block = "Solid" },
+  { at = [18, 8], block = "Air", exit = 73 },
+  { at = [19, 7], block = "Solid" },
+  { at = [17, 7], block = "Air" },
+]
 transition = [
   { approach = "Top", reached = [[18, 6]], doorway = 73, room = "UpperHall", position = [112, 208], travel = "Up" },
   { approach = "Middle", reached = [[18, 7]], passage = "NoPassage" },
@@ -4347,9 +4399,21 @@ transition = [
 save = "Saved"
 
 [[vector.stage]]
-fresh = { contacts = [["Air", 73], ["Air", 73], ["Air", 73], ["Solid"], ["Air"]] }
+fresh = { contacts = [
+  { at = [18, 6], block = "Air", exit = 73 },
+  { at = [18, 7], block = "Air", exit = 73 },
+  { at = [18, 8], block = "Air", exit = 73 },
+  { at = [19, 7], block = "Solid" },
+  { at = [17, 7], block = "Air" },
+] }
 restore = "Requested"
-contacts = [["Air", 73], ["Solid"], ["Air", 73], ["Solid"], ["Air"]]
+contacts = [
+  { at = [18, 6], block = "Air", exit = 73 },
+  { at = [18, 7], block = "Solid" },
+  { at = [18, 8], block = "Air", exit = 73 },
+  { at = [19, 7], block = "Solid" },
+  { at = [17, 7], block = "Air" },
+]
 transition = [
   { approach = "Top", reached = [[18, 6]], doorway = 73, room = "UpperHall", position = [112, 208], travel = "Up" },
   { approach = "Middle", reached = [[18, 7]], passage = "NoPassage" },
@@ -4358,7 +4422,13 @@ transition = [
 
 [[vector.stage]]
 unseal = [18, 7]
-contacts = [["Air", 73], ["Air", 73], ["Air", 73], ["Solid"], ["Air"]]
+contacts = [
+  { at = [18, 6], block = "Air", exit = 73 },
+  { at = [18, 7], block = "Air", exit = 73 },
+  { at = [18, 8], block = "Air", exit = 73 },
+  { at = [19, 7], block = "Solid" },
+  { at = [17, 7], block = "Air" },
+]
 transition = [
   { approach = "Middle", reached = [[18, 7]], doorway = 73, room = "UpperHall", position = [112, 208], travel = "Up" },
 ]
@@ -4387,6 +4457,7 @@ cells = [
   { at = [20, 25], shape = 32, flip = "" },
   { at = [3, 67], shape = 32, flip = "y" },
 ]
+[vector.outcome]
 geometry = [
   { at = [0, 0], meets = { floor = [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0], factor = 193 } },
   { at = [1, 0], meets = { floor = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], factor = 193 } },
@@ -4398,42 +4469,42 @@ geometry = [
   { at = [7, 0], meets = { stepped = ["Solid", "Solid", "Open", "Solid"] } },
 ]
 
-[[vector.probe]]
+[[vector.outcome.probe]]
 # She turns against a sloped floor. Compare the horizontal cut using the actual walk factor.
 at = [20, 25]
-before = { position = ["0145.4000", "017F.3FFF"] }
+before = { position = [0x01454000, 0x017F3FFF] }
 pose = { body = "Upright", action = "Turning", facing = "Right", radius = [5, 21], turn = "Ground" }
 pad = ["run", "right", "aim_down"]
 pressed = ["aim_down"]
 jump_pressed = "Absent"
-after = { x = "0145.D0C0", y = "0180.FFFF", speed_x = "+0000.C000" }
+after = { x = 0x0145D0C0, y = 0x0180FFFF, speed_x = 0x0000C000 }
 
-[[vector.probe]]
+[[vector.outcome.probe]]
 # A spinning Samus moves against the ceiling and is pushed down.
 at = [3, 67]
-before = { position = ["0040.7FFF", "044B.37FF"], speed_x = "-0001.6000", speed_y = "+0000.0000" }
+before = { position = [0x00407FFF, 0x044B37FF], speed_x = 0xFFFEA000, speed_y = 0x00000000 }
 pose = { body = "Upright", action = "Spinning", facing = "Left", radius = [5, 12] }
 pad = ["left", "jump"]
 jump_pressed = "Absent"
-after = { x = "003F.1FFF", y = "044C.37FF", speed_y = "+0000.1C00" }
+after = { x = 0x003F1FFF, y = 0x044C37FF, speed_y = 0x00001C00 }
 
 # Movement starts at the cut before the downward move in samus-movement's C-step-down.
 # Drive its normal move using the live room. Compare both runs at the end of that frame.
-[vector.movement]
-before = { position = ["0108.0000", "0100.8000"], speed_y = "+0005.0000" }
+[vector.outcome.movement]
+before = { position = [0x01080000, 0x01008000], speed_y = 0x00050000 }
 pose = { body = "Upright", action = "Falling", facing = "Right", radius = [5, 21] }
 next_pose = { body = "Upright", action = "Landing", facing = "Right", radius = [5, 21], landed_from = "Jump" }
 pad = []
 jump_pressed = "Absent"
-after = { position = ["0108.0000", "0103.FFFF"], speed_x = "+0000.0000", speed_y = "+0000.0000" }
+after = { position = [0x01080000, 0x0103FFFF], speed_x = 0x00000000, speed_y = 0x00000000 }
 
-[[vector.stage]]
+[[vector.outcome.stage]]
 replace = { at = [16, 17], stepped = ["Open", "Open", "Solid", "Solid"] }
 meets = { stepped = ["Open", "Open", "Solid", "Solid"] }
 movement = "Compare"
 save = "Saved"
 
-[[vector.stage]]
+[[vector.outcome.stage]]
 fresh = { meets = { floor = [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0], factor = 193 } }
 restore = "Requested"
 at = [16, 17]
@@ -4449,4 +4520,4 @@ size = [1, 1]
 version = "HallOpen"
 terrain = [{ key = 32, square = ["Solid", "Open", "Solid", "Solid"] }]
 cells = [{ at = [0, 0], shape = 33, flip = "" }]
-load = "Refused"
+outcome = { missing_shape = 33 }

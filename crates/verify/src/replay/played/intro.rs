@@ -517,8 +517,8 @@ fn advance_last_pages(
 
 #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct Departure {
-    pub(crate) intro: intro::Playback,
+pub(crate) struct Departure<Opening = flow::modes::OpeningMusicState> {
+    pub(crate) intro: intro::Playback<Opening>,
     pub(crate) frame: game::production::played::frame::State,
     pub(crate) controller: Controller,
     pub(crate) arrival: game::production::flight_admission::ArrivalCarry,
@@ -532,7 +532,24 @@ impl Departure {
         journey: game::production::played::flight::Journey,
         cut: u64,
     ) -> Result<super::flight::Continuation, Outcome> {
-        let restored = super::flight::restored(&self, cut, "intro departure checkpoint")?;
+        let restored = super::flight::restored(
+            &self,
+            cut,
+            "intro departure checkpoint",
+            |saved: Departure<flow::modes::SavedOpeningMusicState>| {
+                Ok(Self {
+                    intro: saved
+                        .intro
+                        .restore_music(music_request::bank()?.as_ref())
+                        .map_err(|_| data_failure(Some(cut), "intro departure music"))?,
+                    frame: saved.frame,
+                    controller: saved.controller,
+                    arrival: saved.arrival,
+                    goal: saved.goal,
+                    input: saved.input,
+                })
+            },
+        )?;
         let journey = game::production::played::flight::Journey::after_intro(&restored.intro.scene)
             .filter(|after| *after == journey)
             .ok_or(Outcome::CheckpointFailure { cut })?;

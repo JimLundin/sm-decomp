@@ -8,20 +8,33 @@ use player::movement::{Choices, Phase, Samus};
 use player::pose::{Action, Body, LandedFrom, Pose, Turn};
 use serde::Deserialize;
 use types::{
-    Block, Facing, Fixed, Flip, GridCell, Pair, Position, Quarter, Radius, Side, Slope, SlopeFaces,
-    SlopeFactor, Span, World, ZERO,
+    Block, Facing, Fixed, Flip, GridCell, Pair, Parts, Position, Quarter, Radius, Side, Slope,
+    SlopeFaces, SlopeFactor, Span, World, ZERO,
 };
 
 use tilemap::{SlopeShape, SlopeShapes};
 use types::room_cell::{RoomMarkFlag, ShapeNumber};
+use vector_file::NonEmpty;
 
-use super::movement::{Pad, PoseChange, advance, fixed_value};
+use super::movement::{Pad, PoseChange, advance};
 
-#[derive(Clone, Copy, Default, Deserialize)]
+#[derive(Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
 enum LoadExpectation {
-    #[default]
-    Admitted,
-    Refused,
+    Admitted(Box<LoadedChecks>),
+    Refused {
+        #[serde(rename = "missing_shape")]
+        _missing_shape: ShapeNumber,
+    },
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LoadedChecks {
+    geometry: NonEmpty<GeometryCheck>,
+    probe: NonEmpty<Movement>,
+    movement: Movement,
+    stage: NonEmpty<Stage>,
 }
 
 #[derive(Deserialize)]
@@ -32,15 +45,7 @@ pub(crate) struct Terrain {
     #[serde(rename = "terrain")]
     shapes: Vec<Shape>,
     cells: Vec<Placement>,
-    #[serde(default)]
-    geometry: Vec<GeometryCheck>,
-    #[serde(default)]
-    probe: Vec<Movement>,
-    movement: Option<Movement>,
-    #[serde(default)]
-    stage: Vec<Stage>,
-    #[serde(default)]
-    load: LoadExpectation,
+    outcome: LoadExpectation,
 }
 
 #[derive(Deserialize)]
@@ -164,18 +169,18 @@ struct Movement {
 
 #[derive(Deserialize)]
 struct Before {
-    position: [String; 2],
-    speed_x: Option<String>,
-    speed_y: Option<String>,
+    position: [Fixed; 2],
+    speed_x: Option<Fixed>,
+    speed_y: Option<Fixed>,
 }
 
 #[derive(Deserialize)]
 struct After {
-    position: Option<[String; 2]>,
-    x: Option<String>,
-    y: Option<String>,
-    speed_x: Option<String>,
-    speed_y: Option<String>,
+    position: Option<[Fixed; 2]>,
+    x: Option<Fixed>,
+    y: Option<Fixed>,
+    speed_x: Option<Fixed>,
+    speed_y: Option<Fixed>,
 }
 
 #[derive(Deserialize)]
@@ -217,33 +222,23 @@ impl SizedPose {
     }
 }
 
-fn position([x, y]: &[String; 2]) -> Position {
-    Position {
-        x: fixed_value(x),
-        y: fixed_value(y),
-    }
-}
-
-fn speed_y(encoded: Option<&str>) -> Fixed {
-    let Some(encoded) = encoded else {
-        return ZERO;
-    };
-    fixed_value(encoded)
+fn position([x, y]: [Fixed; 2]) -> Position {
+    Position { x, y }
 }
 
 fn movement(frame: &Movement, world: &MovementWorld) -> Samus {
-    let mut samus = Samus::appears(position(&frame.before.position), frame.pose.facing).samus;
+    let mut samus = Samus::appears(position(frame.before.position), frame.pose.facing).samus;
     samus.pose = frame.pose.pose(samus.pose);
     samus.choices = Choices::starting_in(samus.pose);
-    if let Some(speed) = &frame.before.speed_x {
-        samus.run.speed = fixed_value(speed.trim_start_matches('-'));
-        samus.run.way = if speed.starts_with('-') {
+    if let Some(speed) = frame.before.speed_x {
+        samus.run.speed = speed.size();
+        samus.run.way = if speed.negative() {
             Side::Left
         } else {
             Side::Right
         };
     }
-    samus.vertical.speed = speed_y(frame.before.speed_y.as_deref());
+    samus.vertical.speed = frame.before.speed_y.unwrap_or(ZERO);
     if matches!(samus.pose.action, Action::Falling | Action::Spinning) {
         samus.vertical.phase = Phase::Falling;
     }
@@ -268,24 +263,24 @@ fn movement(frame: &Movement, world: &MovementWorld) -> Samus {
 }
 
 fn assert_movement(samus: &Samus, after: &After) {
-    if let Some(expected) = &after.position {
+    if let Some(expected) = after.position {
         assert_eq!(samus.position, position(expected));
     }
-    if let Some(expected) = &after.x {
-        assert_eq!(samus.position.x, fixed_value(expected));
+    if let Some(expected) = after.x {
+        assert_eq!(samus.position.x, expected);
     }
-    if let Some(expected) = &after.y {
-        assert_eq!(samus.position.y, fixed_value(expected));
+    if let Some(expected) = after.y {
+        assert_eq!(samus.position.y, expected);
     }
-    if let Some(expected) = &after.speed_x {
+    if let Some(expected) = after.speed_x {
         let speed = match samus.run.way {
             Side::Left => ZERO - samus.run.speed,
             Side::Right => samus.run.speed,
         };
-        assert_eq!(speed, fixed_value(expected));
+        assert_eq!(speed, expected);
     }
-    if let Some(expected) = &after.speed_y {
-        assert_eq!(samus.vertical.speed, fixed_value(expected));
+    if let Some(expected) = after.speed_y {
+        assert_eq!(samus.vertical.speed, expected);
     }
 }
 
@@ -372,25 +367,28 @@ fn replace_terrain(world: &MovementWorld, replace: &Replacement) -> MovementWorl
 pub(crate) fn run(case: &Terrain) {
     let assets = super::assets();
     let loaded = load(case, &assets);
-    if matches!(case.load, LoadExpectation::Refused) {
-        assert!(matches!(
-            loaded,
-            Err(game::production::played::Fault::Load(LoadFault::Content(
-                game::content::loader::ContentFault::Slope
-            )))
-        ));
-        return;
-    }
+    let checks = match &case.outcome {
+        LoadExpectation::Admitted(checks) => checks,
+        LoadExpectation::Refused { .. } => {
+            assert!(matches!(
+                loaded,
+                Err(game::production::played::Fault::Load(LoadFault::Content(
+                    game::content::loader::ContentFault::Slope
+                )))
+            ));
+            return;
+        }
+    };
 
     let room = loaded.unwrap();
-    for GeometryCheck { at, meets } in &case.geometry {
+    for GeometryCheck { at, meets } in &checks.geometry {
         assert_eq!(
             block_at(&super::geometry(&room), *at),
             meets.block(),
             "{at:?}"
         );
     }
-    for probe in &case.probe {
+    for probe in &checks.probe {
         assert!(matches!(
             block_at(&super::geometry(&room), probe.at.unwrap()),
             Block::Slope(_)
@@ -403,11 +401,11 @@ pub(crate) fn run(case: &Terrain) {
         checkpoint: None,
         live_cut: None,
     };
-    for stage in &case.stage {
+    for stage in &checks.stage {
         let rule = TerrainRule {
             movement: stage.movement,
             meets: &stage.meets,
-            frame: case.movement.as_ref(),
+            frame: &checks.movement,
         };
         match &stage.action {
             StageAction::Replace { replace, save } => replay.replace(replace, *save, rule),
@@ -428,7 +426,7 @@ struct TerrainReplay {
 struct TerrainRule<'a> {
     movement: MovementCheck,
     meets: &'a Geometry,
-    frame: Option<&'a Movement>,
+    frame: &'a Movement,
 }
 
 #[derive(Deserialize)]
@@ -460,7 +458,7 @@ impl TerrainReplay {
             rule.meets.block()
         );
         if matches!(rule.movement, MovementCheck::Compare) {
-            self.live_cut = Some(movement(rule.frame.unwrap(), &super::geometry(&self.room)));
+            self.live_cut = Some(movement(rule.frame, &super::geometry(&self.room)));
         }
         if matches!(save, SaveCheck::Saved) {
             self.checkpoint = Some(self.room.checkpoint().unwrap());
@@ -480,7 +478,7 @@ impl TerrainReplay {
         );
         assert_eq!(target, self.room);
         if matches!(rule.movement, MovementCheck::Compare) {
-            let restored = movement(rule.frame.unwrap(), &super::geometry(&target));
+            let restored = movement(rule.frame, &super::geometry(&target));
             assert_eq!(Some(restored), self.live_cut);
         }
     }

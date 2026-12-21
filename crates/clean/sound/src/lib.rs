@@ -25,8 +25,9 @@ pub use music_request::{
     ActiveMusicChange, MusicAdmission, MusicBank, MusicBankError, MusicBankRow, MusicChange,
     MusicCheckpointError, MusicEffectHold, MusicEffects, MusicHeard, MusicOfferError,
     MusicOfferResult, MusicPasses, MusicPassesLeft, MusicPlace, MusicQueueSize, MusicReply,
-    MusicRequest, MusicRequestCheckpoint, MusicRequestState, MusicSelection, MusicSet, MusicTrack,
-    MusicTrackSelection, MusicWaiting, NoMusicSetLoading, PreparedMusicRequest, WaitingMusicChange,
+    MusicRequest, MusicRequestCheckpoint, MusicRequestState, MusicSelection, MusicSet, MusicSetId,
+    MusicTrack, MusicTrackSelection, MusicWaiting, NoMusicSetLoading, PreparedMusicRequest,
+    SharedTrackId, WaitingMusicChange,
 };
 pub use sender::{
     DemoPlayback, EffectBatch, EffectDisposition, EffectOfferResult, EffectSender, EffectService,

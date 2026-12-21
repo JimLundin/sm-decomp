@@ -5,7 +5,7 @@ use types::item_controls::{
 use crate::events::HudEvent;
 use crate::her_control::{MovedBy, she_can_switch};
 use crate::inputs::{CancelButton, Controls, Dropped, SelectButton, StockAtStart};
-use crate::item::CYCLE_ORDER;
+use crate::item::next_item;
 use crate::state::Selection;
 
 impl Selection {
@@ -18,12 +18,8 @@ impl Selection {
     }
 
     fn cycle(&mut self, stock: StockAtStart, cancel: CancelButton) {
-        let current = self.item();
-        let mut order = CYCLE_ORDER.into_iter();
-        if let Some(current) = current {
-            let _ = order.find(|&item| item == current);
-        }
-        let next = order.find(|&item| stock.has(item));
+        let next = core::iter::successors(next_item(self.item()), |&item| next_item(Some(item)))
+            .find(|&item| stock.has(item));
         *self = match (next, cancel) {
             (None, _) => Self::None,
             (Some(item), CancelButton::Held) => Self::OneShot(item),

@@ -106,47 +106,47 @@ id = "R-first-group"
 source = "recorded"
 entries = ["StationBursts"]
 before = { "stage" = "Station", "pose" = [0, 344, -66.0, -106.5], "age" = 128, "bursts" = [], "sky" = [112.0, 132.0, "First"] }
-after = { "stage" = "Station", "pose" = [0, 345, -66.25, -106.4375], "age" = 129, "bursts" = [["first-1", 0, 135.25, 138.9375, 1], ["first-2", -15, 103.25, 170.9375, 0], ["first-3", -31, 135.25, 170.9375, 0], ["first-4", -47, 103.25, 138.9375, 0], ["first-5", -63, 119.25, 154.9375, 0]], "sky" = [112.25, 132.03125, "Second"] }
+after = { "stage" = "Station", "pose" = [0, 345, -66.25, -106.4375], "age" = 129, "bursts" = [[{ group = "First", occurrence = 1 }, 0, 135.25, 138.9375, 1], [{ group = "First", occurrence = 2 }, -15, 103.25, 170.9375, 0], [{ group = "First", occurrence = 3 }, -31, 135.25, 170.9375, 0], [{ group = "First", occurrence = 4 }, -47, 103.25, 138.9375, 0], [{ group = "First", occurrence = 5 }, -63, 119.25, 154.9375, 0]], "sky" = [112.25, 132.03125, "Second"] }
 output = { "picture" = "draws" }
 
 [[vector]]
 id = "R-first-picture"
 source = "recorded"
 entries = ["StationBursts", "SceneDrawOrder"]
-before = { "stage" = "Station", "pose" = [0, 359, -69.75, -105.5625], "age" = 143, "bursts" = [["first-1", 14, 138.75, 138.0625, 5], ["first-2", -1, 106.75, 170.0625, 0], ["first-3", -17, 138.75, 170.0625, 0], ["first-4", -33, 106.75, 138.0625, 0], ["first-5", -49, 122.75, 154.0625, 0]], "sky" = [115.75, 132.46875, "Second"] }
-after = { "stage" = "Station", "pose" = [0, 360, -70.0, -105.5], "age" = 144, "bursts" = [["first-1", 15, 139.0, 138.0, 6], ["first-2", 0, 107.0, 170.0, 1], ["first-3", -16, 139.0, 170.0, 0], ["first-4", -32, 107.0, 138.0, 0], ["first-5", -48, 123.0, 154.0, 0]], "sky" = [116.0, 132.5, "First"], "draws" = [["large", 116, 159, "Sky"], ["first-1", 139, 138, "Bursts"], ["first-2", 107, 170, "Bursts"], ["small", 132, 96, "Sky"], ["backdrop-1", 112, 87, "Sky"]] }
+before = { "stage" = "Station", "pose" = [0, 359, -69.75, -105.5625], "age" = 143, "bursts" = [[{ group = "First", occurrence = 1 }, 14, 138.75, 138.0625, 5], [{ group = "First", occurrence = 2 }, -1, 106.75, 170.0625, 0], [{ group = "First", occurrence = 3 }, -17, 138.75, 170.0625, 0], [{ group = "First", occurrence = 4 }, -33, 106.75, 138.0625, 0], [{ group = "First", occurrence = 5 }, -49, 122.75, 154.0625, 0]], "sky" = [115.75, 132.46875, "Second"] }
+after = { "stage" = "Station", "pose" = [0, 360, -70.0, -105.5], "age" = 144, "bursts" = [[{ group = "First", occurrence = 1 }, 15, 139.0, 138.0, 6], [{ group = "First", occurrence = 2 }, 0, 107.0, 170.0, 1], [{ group = "First", occurrence = 3 }, -16, 139.0, 170.0, 0], [{ group = "First", occurrence = 4 }, -32, 107.0, 138.0, 0], [{ group = "First", occurrence = 5 }, -48, 123.0, 154.0, 0]], "sky" = [116.0, 132.5, "First"], "draws" = [["large", 116, 159, "Sky"], ["first-1", 139, 138, "Bursts"], ["first-2", 107, 170, "Bursts"], ["small", 132, 96, "Sky"], ["backdrop-1", 112, 87, "Sky"]] }
 output = { "picture" = "draws" }
 
 [[vector]]
 id = "R-middle-start"
 source = "recorded"
 entries = ["StationBursts"]
-before = { "stage" = "Station", "pose" = [0, 425, -86.25, -101.4375], "age" = 209, "bursts" = [["first-5", 17, 139.25, 149.9375, 6]], "sky" = [132.25, 134.53125, "Second"] }
-after = { "stage" = "Station", "pose" = [0, 426, -86.5, -101.375], "age" = 210, "bursts" = [["middle-1", 0, 153.25, 141.9375, 1]], "sky" = [132.5, 134.5625, "First"] }
+before = { "stage" = "Station", "pose" = [0, 425, -86.25, -101.4375], "age" = 209, "bursts" = [[{ group = "First", occurrence = 5 }, 17, 139.25, 149.9375, 6]], "sky" = [132.25, 134.53125, "Second"] }
+after = { "stage" = "Station", "pose" = [0, 426, -86.5, -101.375], "age" = 210, "bursts" = [[{ group = "Middle", occurrence = 1 }, 0, 153.25, 141.9375, 1]], "sky" = [132.5, 134.5625, "First"] }
 output = { "picture" = "draws" }
 
 [[vector]]
 id = "R-middle-next"
 source = "recorded"
 entries = ["StationBursts"]
-before = { "stage" = "Station", "pose" = [0, 437, -89.25, -100.6875], "age" = 221, "bursts" = [["middle-1", 11, 156.0, 141.25, 4]], "sky" = [135.25, 134.90625, "Second"] }
-after = { "stage" = "Station", "pose" = [0, 438, -89.5, -100.625], "age" = 222, "bursts" = [["middle-1", 12, 156.25, 141.1875, 5], ["middle-2", 0, 150.25, 160.9375, 1]], "sky" = [135.5, 134.9375, "First"] }
+before = { "stage" = "Station", "pose" = [0, 437, -89.25, -100.6875], "age" = 221, "bursts" = [[{ group = "Middle", occurrence = 1 }, 11, 156.0, 141.25, 4]], "sky" = [135.25, 134.90625, "Second"] }
+after = { "stage" = "Station", "pose" = [0, 438, -89.5, -100.625], "age" = 222, "bursts" = [[{ group = "Middle", occurrence = 1 }, 12, 156.25, 141.1875, 5], [{ group = "Middle", occurrence = 2 }, 0, 150.25, 160.9375, 1]], "sky" = [135.5, 134.9375, "First"] }
 output = { "picture" = "draws" }
 
 [[vector]]
 id = "R-last-group"
 source = "recorded"
 entries = ["StationBursts"]
-before = { "stage" = "Station", "pose" = [0, 488, -102.0, -97.5], "age" = 272, "bursts" = [["middle-1", 62, 168.75, 138.0625, 0], ["middle-2", 50, 162.75, 157.8125, 6], ["middle-3", 38, 138.75, 157.5625, 2], ["middle-4", 26, 146.75, 132.3125, 0], ["middle-5", 14, 154.75, 146.0625, 5], ["middle-6", 2, 170.75, 159.8125, 1]], "sky" = [148.0, 136.5, "First"] }
-after = { "stage" = "Station", "pose" = [0, 489, -102.25, -97.4375], "age" = 273, "bursts" = [["middle-1", 63, 169.0, 138.0, 0], ["middle-2", 51, 163.0, 157.75, 6], ["middle-3", 39, 139.0, 157.5, 2], ["middle-4", 27, 147.0, 132.25, 0], ["middle-5", 15, 155.0, 146.0, 6], ["middle-6", 3, 171.0, 159.75, 2], ["last-1", 0, 163.25, 141.9375, 1], ["last-2", -3, 167.25, 153.9375, 0], ["last-3", -7, 147.25, 135.9375, 0], ["last-4", -15, 143.25, 157.9375, 0]], "sky" = [148.25, 136.53125, "Second"] }
+before = { "stage" = "Station", "pose" = [0, 488, -102.0, -97.5], "age" = 272, "bursts" = [[{ group = "Middle", occurrence = 1 }, 62, 168.75, 138.0625, 0], [{ group = "Middle", occurrence = 2 }, 50, 162.75, 157.8125, 6], [{ group = "Middle", occurrence = 3 }, 38, 138.75, 157.5625, 2], [{ group = "Middle", occurrence = 4 }, 26, 146.75, 132.3125, 0], [{ group = "Middle", occurrence = 5 }, 14, 154.75, 146.0625, 5], [{ group = "Middle", occurrence = 6 }, 2, 170.75, 159.8125, 1]], "sky" = [148.0, 136.5, "First"] }
+after = { "stage" = "Station", "pose" = [0, 489, -102.25, -97.4375], "age" = 273, "bursts" = [[{ group = "Middle", occurrence = 1 }, 63, 169.0, 138.0, 0], [{ group = "Middle", occurrence = 2 }, 51, 163.0, 157.75, 6], [{ group = "Middle", occurrence = 3 }, 39, 139.0, 157.5, 2], [{ group = "Middle", occurrence = 4 }, 27, 147.0, 132.25, 0], [{ group = "Middle", occurrence = 5 }, 15, 155.0, 146.0, 6], [{ group = "Middle", occurrence = 6 }, 3, 171.0, 159.75, 2], [{ group = "Last", occurrence = 1 }, 0, 163.25, 141.9375, 1], [{ group = "Last", occurrence = 2 }, -3, 167.25, 153.9375, 0], [{ group = "Last", occurrence = 3 }, -7, 147.25, 135.9375, 0], [{ group = "Last", occurrence = 4 }, -15, 143.25, 157.9375, 0]], "sky" = [148.25, 136.53125, "Second"] }
 output = { "picture" = "draws" }
 
 [[vector]]
 id = "R-drift"
 source = "recorded"
 entries = ["StationBursts"]
-before = { "stage" = "Station", "pose" = [0, 489, -102.25, -97.4375], "age" = 273, "bursts" = [["middle-1", 63, 169.0, 138.0, 0], ["middle-2", 51, 163.0, 157.75, 6], ["middle-3", 39, 139.0, 157.5, 2], ["middle-4", 27, 147.0, 132.25, 0], ["middle-5", 15, 155.0, 146.0, 6], ["middle-6", 3, 171.0, 159.75, 2], ["last-1", 0, 163.25, 141.9375, 1], ["last-2", -3, 167.25, 153.9375, 0], ["last-3", -7, 147.25, 135.9375, 0], ["last-4", -15, 143.25, 157.9375, 0]], "sky" = [148.25, 136.53125, "Second"] }
-after = { "stage" = "Station", "pose" = [0, 490, -102.5, -97.375], "age" = 274, "bursts" = [["middle-1", 64, 169.25, 137.9375, 0], ["middle-2", 52, 163.25, 157.6875, 0], ["middle-3", 40, 139.25, 157.4375, 3], ["middle-4", 28, 147.25, 132.1875, 0], ["middle-5", 16, 155.25, 145.9375, 6], ["middle-6", 4, 171.25, 159.6875, 2], ["last-1", 1, 163.5, 141.875, 1], ["last-2", -2, 167.5, 153.875, 0], ["last-3", -6, 147.5, 135.875, 0], ["last-4", -14, 143.5, 157.875, 0]], "sky" = [148.5, 136.5625, "First"] }
+before = { "stage" = "Station", "pose" = [0, 489, -102.25, -97.4375], "age" = 273, "bursts" = [[{ group = "Middle", occurrence = 1 }, 63, 169.0, 138.0, 0], [{ group = "Middle", occurrence = 2 }, 51, 163.0, 157.75, 6], [{ group = "Middle", occurrence = 3 }, 39, 139.0, 157.5, 2], [{ group = "Middle", occurrence = 4 }, 27, 147.0, 132.25, 0], [{ group = "Middle", occurrence = 5 }, 15, 155.0, 146.0, 6], [{ group = "Middle", occurrence = 6 }, 3, 171.0, 159.75, 2], [{ group = "Last", occurrence = 1 }, 0, 163.25, 141.9375, 1], [{ group = "Last", occurrence = 2 }, -3, 167.25, 153.9375, 0], [{ group = "Last", occurrence = 3 }, -7, 147.25, 135.9375, 0], [{ group = "Last", occurrence = 4 }, -15, 143.25, 157.9375, 0]], "sky" = [148.25, 136.53125, "Second"] }
+after = { "stage" = "Station", "pose" = [0, 490, -102.5, -97.375], "age" = 274, "bursts" = [[{ group = "Middle", occurrence = 1 }, 64, 169.25, 137.9375, 0], [{ group = "Middle", occurrence = 2 }, 52, 163.25, 157.6875, 0], [{ group = "Middle", occurrence = 3 }, 40, 139.25, 157.4375, 3], [{ group = "Middle", occurrence = 4 }, 28, 147.25, 132.1875, 0], [{ group = "Middle", occurrence = 5 }, 16, 155.25, 145.9375, 6], [{ group = "Middle", occurrence = 6 }, 4, 171.25, 159.6875, 2], [{ group = "Last", occurrence = 1 }, 1, 163.5, 141.875, 1], [{ group = "Last", occurrence = 2 }, -2, 167.5, 153.875, 0], [{ group = "Last", occurrence = 3 }, -6, 147.5, 135.875, 0], [{ group = "Last", occurrence = 4 }, -14, 143.5, 157.875, 0]], "sky" = [148.5, 136.5625, "First"] }
 output = { "picture" = "draws" }
 
 [[vector]]
@@ -161,8 +161,8 @@ output = { "picture" = "draws" }
 id = "R-flash"
 source = "recorded"
 entries = ["StationBreaks", "StationBursts", "SceneDrawOrder"]
-before = { "stage" = "Station", "pose" = [0, 640, -140.0, -88.0], "view" = "Station", "age" = 424, "bursts" = [["middle-2", 202, 200.75, 148.3125, 0], ["middle-3", 190, 176.75, 148.0625, 0], ["middle-4", 178, 184.75, 122.8125, 3], ["middle-5", 166, 192.75, 136.5625, 0], ["middle-6", 154, 208.75, 150.3125, 0], ["last-1", 151, 201.0, 132.5, 3], ["last-2", 148, 205.0, 144.5, 2], ["last-3", 144, 185.0, 126.5, 1], ["last-4", 136, 181.0, 148.5, 0]], "sky" = [186.0, 141.25, "First"] }
-after = { "stage" = "Departing", "pose" = [0, 768, -140.25, -87.9375], "view" = "Gunship", "age" = 425, "bursts" = [["final-1", 0, 193.25, 135.9375, 1], ["middle-2", 203, 201.0, 148.25, 0], ["middle-3", 191, 177.0, 148.0, 0], ["middle-4", 179, 185.0, 122.75, 4], ["middle-5", 167, 193.0, 136.5, 0], ["middle-6", 155, 209.0, 150.25, 0], ["last-1", 152, 201.25, 132.4375, 3], ["last-2", 149, 205.25, 144.4375, 2], ["last-3", 145, 185.25, 126.4375, 2], ["last-4", 137, 181.25, 148.4375, 0]], "sky" = [186.25, 141.28125, "Second"], "draws" = [["large", 186, 159, "Sky"], ["final-1", 193, 135, "Bursts"], ["middle-4", 185, 122, "Bursts"], ["last-1", 201, 132, "Bursts"], ["last-2", 205, 144, "Bursts"], ["last-3", 185, 126, "Bursts"], ["small", 141, 96, "Sky"], ["backdrop-2", 112, 87, "Sky"]] }
+before = { "stage" = "Station", "pose" = [0, 640, -140.0, -88.0], "view" = "Station", "age" = 424, "bursts" = [[{ group = "Middle", occurrence = 2 }, 202, 200.75, 148.3125, 0], [{ group = "Middle", occurrence = 3 }, 190, 176.75, 148.0625, 0], [{ group = "Middle", occurrence = 4 }, 178, 184.75, 122.8125, 3], [{ group = "Middle", occurrence = 5 }, 166, 192.75, 136.5625, 0], [{ group = "Middle", occurrence = 6 }, 154, 208.75, 150.3125, 0], [{ group = "Last", occurrence = 1 }, 151, 201.0, 132.5, 3], [{ group = "Last", occurrence = 2 }, 148, 205.0, 144.5, 2], [{ group = "Last", occurrence = 3 }, 144, 185.0, 126.5, 1], [{ group = "Last", occurrence = 4 }, 136, 181.0, 148.5, 0]], "sky" = [186.0, 141.25, "First"] }
+after = { "stage" = "Departing", "pose" = [0, 768, -140.25, -87.9375], "view" = "Gunship", "age" = 425, "bursts" = [[{ group = "Final", occurrence = 1 }, 0, 193.25, 135.9375, 1], [{ group = "Middle", occurrence = 2 }, 203, 201.0, 148.25, 0], [{ group = "Middle", occurrence = 3 }, 191, 177.0, 148.0, 0], [{ group = "Middle", occurrence = 4 }, 179, 185.0, 122.75, 4], [{ group = "Middle", occurrence = 5 }, 167, 193.0, 136.5, 0], [{ group = "Middle", occurrence = 6 }, 155, 209.0, 150.25, 0], [{ group = "Last", occurrence = 1 }, 152, 201.25, 132.4375, 3], [{ group = "Last", occurrence = 2 }, 149, 205.25, 144.4375, 2], [{ group = "Last", occurrence = 3 }, 145, 185.25, 126.4375, 2], [{ group = "Last", occurrence = 4 }, 137, 181.25, 148.4375, 0]], "sky" = [186.25, 141.28125, "Second"], "draws" = [["large", 186, 159, "Sky"], ["final-1", 193, 135, "Bursts"], ["middle-4", 185, 122, "Bursts"], ["last-1", 201, 132, "Bursts"], ["last-2", 205, 144, "Bursts"], ["last-3", 185, 126, "Bursts"], ["small", 141, 96, "Sky"], ["backdrop-2", 112, 87, "Sky"]] }
 output = { "flash" = { "style" = "StationFlash", "center" = [193.0, 136.0] }, "map_writes" = [["ShipFront", "Upper"], ["Empty", "Lower"]], "picture" = "draws" }
 
 [[vector]]
@@ -177,8 +177,8 @@ output = { "picture" = "draws" }
 id = "R-burst-end"
 source = "recorded"
 entries = ["StationBursts"]
-before = { "stage" = "Departing", "pose" = [227, 304, -82.25, -87.9375], "age" = 454, "bursts" = [["final-1", 29, 200.5, 134.125, 6], ["middle-5", 196, 200.25, 134.6875, 0], ["middle-6", 184, 216.25, 148.4375, 5], ["last-1", 181, 208.5, 130.625, 3], ["last-2", 178, 212.5, 142.625, 3], ["last-3", 174, 192.5, 124.625, 2], ["last-4", 166, 188.5, 146.625, 0]], "sky" = [193.5, 142.1875, "First"] }
-after = { "stage" = "Departing", "pose" = [226, 288, -80.25, -87.9375], "age" = 455, "bursts" = [["middle-5", 197, 200.5, 134.625, 0], ["middle-6", 185, 216.5, 148.375, 6], ["last-1", 182, 208.75, 130.5625, 3], ["last-2", 179, 212.75, 142.5625, 3], ["last-3", 175, 192.75, 124.5625, 2], ["last-4", 167, 188.75, 146.5625, 0]], "sky" = [193.75, 142.21875, "Second"] }
+before = { "stage" = "Departing", "pose" = [227, 304, -82.25, -87.9375], "age" = 454, "bursts" = [[{ group = "Final", occurrence = 1 }, 29, 200.5, 134.125, 6], [{ group = "Middle", occurrence = 5 }, 196, 200.25, 134.6875, 0], [{ group = "Middle", occurrence = 6 }, 184, 216.25, 148.4375, 5], [{ group = "Last", occurrence = 1 }, 181, 208.5, 130.625, 3], [{ group = "Last", occurrence = 2 }, 178, 212.5, 142.625, 3], [{ group = "Last", occurrence = 3 }, 174, 192.5, 124.625, 2], [{ group = "Last", occurrence = 4 }, 166, 188.5, 146.625, 0]], "sky" = [193.5, 142.1875, "First"] }
+after = { "stage" = "Departing", "pose" = [226, 288, -80.25, -87.9375], "age" = 455, "bursts" = [[{ group = "Middle", occurrence = 5 }, 197, 200.5, 134.625, 0], [{ group = "Middle", occurrence = 6 }, 185, 216.5, 148.375, 6], [{ group = "Last", occurrence = 1 }, 182, 208.75, 130.5625, 3], [{ group = "Last", occurrence = 2 }, 179, 212.75, 142.5625, 3], [{ group = "Last", occurrence = 3 }, 175, 192.75, 124.5625, 2], [{ group = "Last", occurrence = 4 }, 167, 188.75, 146.5625, 0]], "sky" = [193.75, 142.21875, "Second"] }
 output = { "picture" = "draws" }
 
 [[vector]]
@@ -268,8 +268,8 @@ music = "Pending"
 id = "C-loop"
 source = "constructed"
 entries = ["StationBursts"]
-before = { "stage" = "Departing", "age" = 500, "sky" = [0, 0, "First"], "bursts" = [["middle-1", 33, 10, 20, 0]] }
-after = { "bursts" = [["middle-1", 34, 10.25, 19.9375, 1]] }
+before = { "stage" = "Departing", "age" = 500, "sky" = [0, 0, "First"], "bursts" = [[{ group = "Middle", occurrence = 1 }, 33, 10, 20, 0]] }
+after = { "bursts" = [[{ group = "Middle", occurrence = 1 }, 34, 10.25, 19.9375, 1]] }
 output = { "picture" = "draws" }
 
 [[vector]]
@@ -277,7 +277,7 @@ id = "C-typed-flash"
 source = "constructed"
 entries = ["StationBreaks", "StationBursts"]
 before = { "stage" = "Station", "age" = 444, "sky" = [1, 2, "First"], "level" = 15, "pose" = [0, 640, 4, 8], "view" = "Station" }
-after = { "stage" = "Departing", "age" = 445, "view" = "Gunship", "pose" = [0, 768, 3.75, 8.0625], "bursts" = [["final-1", 0, 49.25, 39.9375, 1]] }
+after = { "stage" = "Departing", "age" = 445, "view" = "Gunship", "pose" = [0, 768, 3.75, 8.0625], "bursts" = [[{ group = "Final", occurrence = 1 }, 0, 49.25, 39.9375, 1]] }
 output = { "flash" = { "style" = "ExampleRing", "center" = [49, 40] }, "map_writes" = [["ScoutNose", "Upper"], ["BlankRows", "Lower"]], "picture" = "draws" }
 scene = { "flash_style" = "ExampleRing", "ship_front" = "ScoutNose", "empty_map" = "BlankRows" }
 
@@ -318,27 +318,27 @@ output = { "picture" = "none" }
 id = "C-lag"
 source = "constructed"
 entries = ["SceneBlacksOut", "SceneDrawOrder"]
-before = { "stage" = "Dimming", "fade" = 0, "level" = 1, "age" = 700, "sky" = [40.5, 60.25, "First"], "bursts" = [["last-1", 7, 120.5, 100.25, 2]] }
-after = { "stage" = "Dimming", "fade" = 0, "level" = 1, "age" = 700, "sky" = [40.5, 60.25, "First"], "bursts" = [["last-1", 7, 120.5, 100.25, 2]], "draws" = [["large", 40, 159, "Sky"], ["last-1", 120, 100, "Bursts"], ["small", 60, 96, "Sky"], ["backdrop-1", 112, 87, "Sky"]] }
-output = { "picture" = "none", "described" = [["large", 40, 159, "Sky"], ["last-1", 120, 100, "Bursts"], ["small", 60, 96, "Sky"], ["backdrop-1", 112, 87, "Sky"]], "described_burst" = [{ id = "last-1", drawing = "2", at = [120, 100], colours = "Bursts" }] }
+before = { "stage" = "Dimming", "fade" = 0, "level" = 1, "age" = 700, "sky" = [40.5, 60.25, "First"], "bursts" = [[{ group = "Last", occurrence = 1 }, 7, 120.5, 100.25, 2]] }
+after = { "stage" = "Dimming", "fade" = 0, "level" = 1, "age" = 700, "sky" = [40.5, 60.25, "First"], "bursts" = [[{ group = "Last", occurrence = 1 }, 7, 120.5, 100.25, 2]], "draws" = [["large", 40, 159, "Sky"], ["last-1", 120, 100, "Bursts"], ["small", 60, 96, "Sky"], ["backdrop-1", 112, 87, "Sky"]] }
+output = { "picture" = "none", "described" = [["large", 40, 159, "Sky"], ["last-1", 120, 100, "Bursts"], ["small", 60, 96, "Sky"], ["backdrop-1", 112, 87, "Sky"]], "described_burst" = [{ id = { group = "Last", occurrence = 1 }, drawing = "2", at = [120, 100], colours = "Bursts" }] }
 cut = "Unfinished"
 
 [[vector]]
 id = "C-burst-sample-after-advance"
 source = "constructed"
 entries = ["SceneDrawOrder", "StationBursts"]
-before = { stage = "Dimming", fade = 1, level = 2, age = 700, sky = [40.5, 60.25, "First"], bursts = [["last-1", 9, 120.5, 100.25, 2]] }
-after = { age = 701, sky = [40.75, 60.28125, "Second"], bursts = [["last-1", 10, 120.75, 100.1875, 3]], draws = [["large", 40, 159, "Sky"], ["last-1", 120, 100, "Bursts"], ["small", 60, 96, "Sky"], ["backdrop-2", 112, 87, "Sky"]] }
-output = { picture = "draws", described_burst = [{ id = "last-1", drawing = "3", at = [120, 100], colours = "Bursts" }] }
+before = { stage = "Dimming", fade = 1, level = 2, age = 700, sky = [40.5, 60.25, "First"], bursts = [[{ group = "Last", occurrence = 1 }, 9, 120.5, 100.25, 2]] }
+after = { age = 701, sky = [40.75, 60.28125, "Second"], bursts = [[{ group = "Last", occurrence = 1 }, 10, 120.75, 100.1875, 3]], draws = [["large", 40, 159, "Sky"], ["last-1", 120, 100, "Bursts"], ["small", 60, 96, "Sky"], ["backdrop-2", 112, 87, "Sky"]] }
+output = { picture = "draws", described_burst = [{ id = { group = "Last", occurrence = 1 }, drawing = "3", at = [120, 100], colours = "Bursts" }] }
 
 [[vector]]
 id = "C-held-burst-order"
 source = "constructed"
 entries = ["StationBursts", "SceneDrawOrder"]
 cut = "Unfinished"
-before = { stage = "Dimming", fade = 1, level = 2, age = 700, sky = [40, 60, "First"], bursts = [["last-1", 7, 120, 100, 2], ["middle-2", 2, 80, 120, 1], ["first-1", 3, 90, 100, 2], ["middle-1", 0, 70, 120, 1], ["final-1", 0, 100, 100, 1]] }
-after = { stage = "Dimming", age = 700, bursts = [["last-1", 7, 120, 100, 2], ["middle-2", 2, 80, 120, 1], ["first-1", 3, 90, 100, 2], ["middle-1", 0, 70, 120, 1], ["final-1", 0, 100, 100, 1]], draws = [["large", 40, 159, "Sky"], ["final-1", 100, 100, "Bursts"], ["first-1", 90, 100, "Bursts"], ["middle-1", 70, 120, "Bursts"], ["middle-2", 80, 120, "Bursts"], ["last-1", 120, 100, "Bursts"], ["small", 60, 96, "Sky"], ["backdrop-1", 112, 87, "Sky"]] }
-output = { picture = "none", described_burst = [{ id = "final-1", drawing = "1", at = [100, 100], colours = "Bursts" }, { id = "first-1", drawing = "2", at = [90, 100], colours = "Bursts" }, { id = "middle-1", drawing = "1", at = [70, 120], colours = "Bursts" }, { id = "middle-2", drawing = "1", at = [80, 120], colours = "Bursts" }, { id = "last-1", drawing = "2", at = [120, 100], colours = "Bursts" }] }
+before = { stage = "Dimming", fade = 1, level = 2, age = 700, sky = [40, 60, "First"], bursts = [[{ group = "Last", occurrence = 1 }, 7, 120, 100, 2], [{ group = "Middle", occurrence = 2 }, 2, 80, 120, 1], [{ group = "First", occurrence = 1 }, 3, 90, 100, 2], [{ group = "Middle", occurrence = 1 }, 0, 70, 120, 1], [{ group = "Final", occurrence = 1 }, 0, 100, 100, 1]] }
+after = { stage = "Dimming", age = 700, bursts = [[{ group = "Last", occurrence = 1 }, 7, 120, 100, 2], [{ group = "Middle", occurrence = 2 }, 2, 80, 120, 1], [{ group = "First", occurrence = 1 }, 3, 90, 100, 2], [{ group = "Middle", occurrence = 1 }, 0, 70, 120, 1], [{ group = "Final", occurrence = 1 }, 0, 100, 100, 1]], draws = [["large", 40, 159, "Sky"], ["final-1", 100, 100, "Bursts"], ["first-1", 90, 100, "Bursts"], ["middle-1", 70, 120, "Bursts"], ["middle-2", 80, 120, "Bursts"], ["last-1", 120, 100, "Bursts"], ["small", 60, 96, "Sky"], ["backdrop-1", 112, 87, "Sky"]] }
+output = { picture = "none", described_burst = [{ id = { group = "Final", occurrence = 1 }, drawing = "1", at = [100, 100], colours = "Bursts" }, { id = { group = "First", occurrence = 1 }, drawing = "2", at = [90, 100], colours = "Bursts" }, { id = { group = "Middle", occurrence = 1 }, drawing = "1", at = [70, 120], colours = "Bursts" }, { id = { group = "Middle", occurrence = 2 }, drawing = "1", at = [80, 120], colours = "Bursts" }, { id = { group = "Last", occurrence = 1 }, drawing = "2", at = [120, 100], colours = "Bursts" }] }
 
 # Start with the Dimming scene and the fixture's track for the named group.
 # Supply the cursors directly instead of reconstructing them by running the tracks.
@@ -348,16 +348,16 @@ id = "C-restored-burst-admission"
 source = "constructed"
 entries = ["RestoredBurstCursor"]
 cases = [
-  { advance = "Unfinished", id = "last-1", at = [120, 100], cursor = { on = 1, hold = 6 }, refusal = "InvalidBurstCursor" },
-  { advance = "Unfinished", id = "last-1", at = [120, 300], cursor = { on = 5, hold = 1 }, refusal = "InvalidBurstCursor" },
-  { advance = "Finished", id = "last-1", at = [120, 300], cursor = { on = 99, hold = 1 }, refusal = "InvalidBurstCursor" },
-  { advance = "Unfinished", id = "last-1", at = [120, 100], cursor = { before = 1, hold = 3 }, refusal = "InvalidBurstCursor" },
-  { advance = "Unfinished", id = "last-1", at = [120, 100], cursor = { before = 0, hold = 3, counter = 1 }, refusal = "InvalidBurstCursor" },
-  { advance = "Unfinished", id = "last-1", at = [120, 100], cursor = { on = 1, hold = 3, counter = 7 }, refusal = "InvalidBurstCursor" },
-  { advance = "Unfinished", id = "final-1", at = [120, 100], cursor = { on = 1, hold = 3, counter = 1 }, refusal = "InvalidBurstCursor" },
-  { advance = "Unfinished", id = "last-2", at = [120, 100], cursor = { before = 0, hold = 3 }, picture = "none" },
-  { advance = "Unfinished", id = "last-1", at = [120, 100], cursor = { on = 1, hold = 3, counter = 6 }, picture = "none", described_burst = [{ id = "last-1", drawing = "2", at = [120, 100], colours = "Bursts" }] },
-  { advance = "Unfinished", id = "last-1", at = [120, 300], cursor = { on = 4, hold = 3, counter = 6 }, picture = "none" },
+  { advance = "Unfinished", id = { group = "Last", occurrence = 1 }, at = [120, 100], cursor = { at = { On = 1 }, hold = 6 }, refusal = "InvalidBurstCursor" },
+  { advance = "Unfinished", id = { group = "Last", occurrence = 1 }, at = [120, 300], cursor = { at = { On = 5 }, hold = 1 }, refusal = "InvalidBurstCursor" },
+  { advance = "Finished", id = { group = "Last", occurrence = 1 }, at = [120, 300], cursor = { at = { On = 99 }, hold = 1 }, refusal = "InvalidBurstCursor" },
+  { advance = "Unfinished", id = { group = "Last", occurrence = 1 }, at = [120, 100], cursor = { at = { Before = 1 }, hold = 3 }, refusal = "InvalidBurstCursor" },
+  { advance = "Unfinished", id = { group = "Last", occurrence = 1 }, at = [120, 100], cursor = { at = { Before = 0 }, hold = 3, counter = 1 }, refusal = "InvalidBurstCursor" },
+  { advance = "Unfinished", id = { group = "Last", occurrence = 1 }, at = [120, 100], cursor = { at = { On = 1 }, hold = 3, counter = 7 }, refusal = "InvalidBurstCursor" },
+  { advance = "Unfinished", id = { group = "Final", occurrence = 1 }, at = [120, 100], cursor = { at = { On = 1 }, hold = 3, counter = 1 }, refusal = "InvalidBurstCursor" },
+  { advance = "Unfinished", id = { group = "Last", occurrence = 2 }, at = [120, 100], cursor = { at = { Before = 0 }, hold = 3 }, picture = "none" },
+  { advance = "Unfinished", id = { group = "Last", occurrence = 1 }, at = [120, 100], cursor = { at = { On = 1 }, hold = 3, counter = 6 }, picture = "none", described_burst = [{ id = { group = "Last", occurrence = 1 }, drawing = "2", at = [120, 100], colours = "Bursts" }] },
+  { advance = "Unfinished", id = { group = "Last", occurrence = 1 }, at = [120, 300], cursor = { at = { On = 4 }, hold = 3, counter = 6 }, picture = "none" },
 ]
 
 [[burst_restore]]
@@ -366,10 +366,10 @@ source = "constructed"
 entries = ["RestoredBurstCursor"]
 advance = ["Unfinished", "Finished"]
 bursts = [
-  { id = "middle-1", at = [120, 100], cursor = { on = 0, hold = 1 } },
-  { id = "middle-1", at = [120, 110], cursor = { on = 0, hold = 1 } },
+  { id = { group = "Middle", occurrence = 1 }, at = [120, 100], cursor = { at = { On = 0 }, hold = 1 } },
+  { id = { group = "Middle", occurrence = 1 }, at = [120, 110], cursor = { at = { On = 0 }, hold = 1 } },
 ]
-refusal = { reason = "DuplicateBurstId", id = "middle-1" }
+refusal = { reason = "DuplicateBurstId", id = { group = "Middle", occurrence = 1 } }
 state_retained = "Retained"
 completed_retained = "Retained"
 display_retained = "Retained"
@@ -381,9 +381,9 @@ entries = ["RestoredBurstCursor", "StationBursts"]
 advance = ["Finished"]
 age = 209
 bursts = [
-  { id = "middle-1", at = [120, 100], cursor = { on = 0, hold = 2 } },
+  { id = { group = "Middle", occurrence = 1 }, at = [120, 100], cursor = { at = { On = 0 }, hold = 2 } },
 ]
-refusal = { reason = "DuplicateBurstId", id = "middle-1" }
+refusal = { reason = "DuplicateBurstId", id = { group = "Middle", occurrence = 1 } }
 state_retained = "Retained"
 completed_retained = "Retained"
 display_retained = "Retained"
@@ -442,8 +442,8 @@ cut = "Unfinished"
 id = "C-draws"
 source = "constructed"
 entries = ["SceneDrawOrder", "StationBursts"]
-before = { "stage" = "Departing", "level" = 15, "view" = "Gunship", "pose" = [100, 200, 0, 0], "age" = 500, "sky" = [300.75, 10.5, "First"], "bursts" = [["final-1", 3, 100.5, 120.25, 1], ["middle-1", 0, -3.75, 30.0, 1], ["last-2", -5, 90.0, 100.0, 0]] }
-after = { "age" = 501, "sky" = [301.0, 10.53125, "Second"], "bursts" = [["final-1", 4, 100.75, 120.1875, 1], ["middle-1", 1, -3.5, 29.9375, 1], ["last-2", -4, 90.25, 99.9375, 0]], "draws" = [["large", 301, 159, "Sky"], ["final-1", 100, 120, "Bursts"], ["middle-1", -4, 29, "Bursts"], ["small", 10, 96, "Sky"], ["backdrop-2", 112, 87, "Sky"]], "pieces" = [["large", [[39, 159]]]] }
+before = { "stage" = "Departing", "level" = 15, "view" = "Gunship", "pose" = [100, 200, 0, 0], "age" = 500, "sky" = [300.75, 10.5, "First"], "bursts" = [[{ group = "Final", occurrence = 1 }, 3, 100.5, 120.25, 1], [{ group = "Middle", occurrence = 1 }, 0, -3.75, 30.0, 1], [{ group = "Last", occurrence = 2 }, -5, 90.0, 100.0, 0]] }
+after = { "age" = 501, "sky" = [301.0, 10.53125, "Second"], "bursts" = [[{ group = "Final", occurrence = 1 }, 4, 100.75, 120.1875, 1], [{ group = "Middle", occurrence = 1 }, 1, -3.5, 29.9375, 1], [{ group = "Last", occurrence = 2 }, -4, 90.25, 99.9375, 0]], "draws" = [["large", 301, 159, "Sky"], ["final-1", 100, 120, "Bursts"], ["middle-1", -4, 29, "Bursts"], ["small", 10, 96, "Sky"], ["backdrop-2", 112, 87, "Sky"]], "pieces" = [["large", [[39, 159]]]] }
 output = { "picture" = "draws" }
 scene = { "pieces" = { "large" = [[250, 0]] } }
 
@@ -468,8 +468,8 @@ scene = { "pieces" = { "large" = [[-20, 64], [0, 65]], "backdrop-1" = [[200, -12
 id = "C-origin-refused"
 source = "constructed"
 entries = ["SceneDrawOrder"]
-before = { "stage" = "Departing", "level" = 15, "view" = "Gunship", "pose" = [100, 200, 0, 0], "age" = 500, "sky" = [30.0, 10.5, "First"], "bursts" = [["final-1", 3, 100.5, 300.5, 1]] }
-after = { "stage" = "Departing", "pose" = [100, 200, 0, 0], "age" = 500, "sky" = [30.0, 10.5, "First"], "bursts" = [["final-1", 3, 100.5, 300.5, 1]] }
+before = { "stage" = "Departing", "level" = 15, "view" = "Gunship", "pose" = [100, 200, 0, 0], "age" = 500, "sky" = [30.0, 10.5, "First"], "bursts" = [[{ group = "Final", occurrence = 1 }, 3, 100.5, 300.5, 1]] }
+after = { "stage" = "Departing", "pose" = [100, 200, 0, 0], "age" = 500, "sky" = [30.0, 10.5, "First"], "bursts" = [[{ group = "Final", occurrence = 1 }, 3, 100.5, 300.5, 1]] }
 output = { "outcome" = "Refused" }
 
 [[vector]]
@@ -505,7 +505,7 @@ cut = "Unfinished"
 id = "C-origin-bottom"
 source = "constructed"
 entries = ["SceneDrawOrder"]
-before = { "stage" = "Departing", "level" = 15, "view" = "Gunship", "pose" = [100, 200, 0, 0], "age" = 500, "sky" = [30.0, 10.5, "First"], "bursts" = [["final-1", 3, 100.5, 255.5, 1]] }
+before = { "stage" = "Departing", "level" = 15, "view" = "Gunship", "pose" = [100, 200, 0, 0], "age" = 500, "sky" = [30.0, 10.5, "First"], "bursts" = [[{ group = "Final", occurrence = 1 }, 3, 100.5, 255.5, 1]] }
 after = { "age" = 501, "draws" = [["large", 30, 159, "Sky"], ["final-1", 100, 255, "Bursts"], ["small", 10, 96, "Sky"], ["backdrop-2", 112, 87, "Sky"]] }
 output = { "picture" = "draws" }
 
@@ -513,16 +513,16 @@ output = { "picture" = "draws" }
 id = "C-origin-below"
 source = "constructed"
 entries = ["SceneDrawOrder"]
-before = { "stage" = "Departing", "level" = 15, "view" = "Gunship", "pose" = [100, 200, 0, 0], "age" = 500, "sky" = [30.0, 10.5, "First"], "bursts" = [["final-1", 3, 100.5, 256.0625, 1]] }
-after = { "stage" = "Departing", "age" = 500, "sky" = [30.0, 10.5, "First"], "bursts" = [["final-1", 3, 100.5, 256.0625, 1]] }
+before = { "stage" = "Departing", "level" = 15, "view" = "Gunship", "pose" = [100, 200, 0, 0], "age" = 500, "sky" = [30.0, 10.5, "First"], "bursts" = [[{ group = "Final", occurrence = 1 }, 3, 100.5, 256.0625, 1]] }
+after = { "stage" = "Departing", "age" = 500, "sky" = [30.0, 10.5, "First"], "bursts" = [[{ group = "Final", occurrence = 1 }, 3, 100.5, 256.0625, 1]] }
 output = { "outcome" = "Refused" }
 
 [[vector]]
 id = "C-origin-stalled"
 source = "constructed"
 entries = ["SceneDrawOrder"]
-before = { "stage" = "Departing", "level" = 15, "view" = "Gunship", "pose" = [100, 200, 0, 0], "age" = 500, "sky" = [30.0, 10.5, "First"], "bursts" = [["final-1", 3, 100.5, 256.0625, 1]] }
-after = { "stage" = "Departing", "age" = 500, "sky" = [30.0, 10.5, "First"], "bursts" = [["final-1", 3, 100.5, 256.0625, 1]] }
+before = { "stage" = "Departing", "level" = 15, "view" = "Gunship", "pose" = [100, 200, 0, 0], "age" = 500, "sky" = [30.0, 10.5, "First"], "bursts" = [[{ group = "Final", occurrence = 1 }, 3, 100.5, 256.0625, 1]] }
+after = { "stage" = "Departing", "age" = 500, "sky" = [30.0, 10.5, "First"], "bursts" = [[{ group = "Final", occurrence = 1 }, 3, 100.5, 256.0625, 1]] }
 output = { "outcome" = "Refused" }
 cut = "Unfinished"
 
@@ -530,7 +530,7 @@ cut = "Unfinished"
 id = "C-origin-top"
 source = "constructed"
 entries = ["SceneDrawOrder"]
-before = { "stage" = "Departing", "level" = 15, "view" = "Gunship", "pose" = [100, 200, 0, 0], "age" = 500, "sky" = [30.0, 10.5, "First"], "bursts" = [["final-1", 3, 100.5, 0.0625, 1]] }
+before = { "stage" = "Departing", "level" = 15, "view" = "Gunship", "pose" = [100, 200, 0, 0], "age" = 500, "sky" = [30.0, 10.5, "First"], "bursts" = [[{ group = "Final", occurrence = 1 }, 3, 100.5, 0.0625, 1]] }
 after = { "age" = 501, "draws" = [["large", 30, 159, "Sky"], ["final-1", 100, 0, "Bursts"], ["small", 10, 96, "Sky"], ["backdrop-2", 112, 87, "Sky"]] }
 output = { "picture" = "draws" }
 
@@ -538,15 +538,15 @@ output = { "picture" = "draws" }
 id = "C-origin-above"
 source = "constructed"
 entries = ["SceneDrawOrder"]
-before = { "stage" = "Departing", "level" = 15, "view" = "Gunship", "pose" = [100, 200, 0, 0], "age" = 500, "sky" = [30.0, 10.5, "First"], "bursts" = [["final-1", 3, 100.5, 0.0, 1]] }
-after = { "stage" = "Departing", "age" = 500, "sky" = [30.0, 10.5, "First"], "bursts" = [["final-1", 3, 100.5, 0.0, 1]] }
+before = { "stage" = "Departing", "level" = 15, "view" = "Gunship", "pose" = [100, 200, 0, 0], "age" = 500, "sky" = [30.0, 10.5, "First"], "bursts" = [[{ group = "Final", occurrence = 1 }, 3, 100.5, 0.0, 1]] }
+after = { "stage" = "Departing", "age" = 500, "sky" = [30.0, 10.5, "First"], "bursts" = [[{ group = "Final", occurrence = 1 }, 3, 100.5, 0.0, 1]] }
 output = { "outcome" = "Refused" }
 
 [[vector]]
 id = "C-draw-colours"
 source = "constructed"
 entries = ["SceneDrawOrder"]
-before = { "stage" = "Departing", "level" = 15, "view" = "Gunship", "pose" = [100, 200, 0, 0], "age" = 500, "sky" = [30.0, 10.5, "First"], "bursts" = [["final-1", 3, 100.5, 120.25, 1], ["middle-1", 0, 60.0, 30.0, 1]] }
+before = { "stage" = "Departing", "level" = 15, "view" = "Gunship", "pose" = [100, 200, 0, 0], "age" = 500, "sky" = [30.0, 10.5, "First"], "bursts" = [[{ group = "Final", occurrence = 1 }, 3, 100.5, 120.25, 1], [{ group = "Middle", occurrence = 1 }, 0, 60.0, 30.0, 1]] }
 after = { "age" = 501, "draws" = [["large", 30, 159, "Dusk"], ["final-1", 100, 120, "Gold"], ["middle-1", 60, 29, "Bursts"], ["small", 10, 96, "Dusk"], ["backdrop-2", 112, 87, "Dusk"]] }
 output = { "picture" = "draws" }
 scene = { "colours" = { "sky" = "Dusk", "final" = "Gold" } }

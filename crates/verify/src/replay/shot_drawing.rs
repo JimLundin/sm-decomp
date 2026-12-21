@@ -276,11 +276,11 @@ fn field(name: &str, bytes: Vec<u8>) -> Observation {
     }
 }
 
-fn picture(slot: u8, id: &beam::PictureId, [x, y]: [u16; 2]) -> Vec<u8> {
+fn picture(slot: u8, id: beam::PictureId, [x, y]: [u16; 2]) -> Vec<u8> {
     let mut bytes = Vec::from([slot]);
     bytes.extend(x.to_le_bytes());
     bytes.extend(y.to_le_bytes());
-    bytes.extend(id.0.as_bytes());
+    bytes.extend(game::exact::projectiles::archived_picture_name(id).as_bytes());
     bytes.push(0);
     bytes
 }
@@ -317,7 +317,7 @@ impl ExpectedCut {
             (
                 picture(
                     sprite.shot_slot,
-                    &content.picture(sprite.picture)?,
+                    content.picture(sprite.picture)?,
                     sprite.screen_centre,
                 ),
                 entry(sprite.oam_index, sprite.low, sprite.high_pair),
@@ -422,7 +422,7 @@ pub(crate) fn actual(
                 .flat_map(|intent| {
                     picture(
                         slot(intent.slot),
-                        &intent.picture,
+                        intent.picture,
                         [intent.screen.0.x, intent.screen.0.y],
                     )
                 })

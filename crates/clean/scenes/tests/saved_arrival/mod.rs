@@ -61,7 +61,7 @@ pub struct SavedVector {
     #[serde(rename = "battery")]
     _battery: Option<OwnedElsewhere>,
     completion: Option<CompletionRow>,
-    cuts: Vec<CutRow>,
+    cuts: vector_file::NonEmpty<CutRow>,
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -738,7 +738,7 @@ pub fn check(vector: &SavedVector) {
     let id = &vector.id;
     assert_eq!(vector.entries, [SAVED_ENTRY], "{id}");
     let before = options_before_the_report(vector);
-    let (report_row, later_rows) = vector.cuts.split_first().expect("the report cut");
+    let report_row = vector.cuts.first();
     let pending = match report_cut(vector, before) {
         Ok(entry) => {
             check_pending(vector, &entry);
@@ -755,7 +755,7 @@ pub fn check(vector: &SavedVector) {
         work_count: 0,
     };
     receiver.check_row(id, report_row);
-    for row in later_rows {
+    for row in vector.cuts.iter().skip(1) {
         if matches!(vector.restore_after, Some(after) if after < row.cut) {
             receiver.pending = receiver.pending.as_ref().map(saved_and_restored);
         }

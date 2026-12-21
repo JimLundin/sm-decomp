@@ -416,7 +416,7 @@ fn check_outcomes(id: &str, after: &After, taken: &[Taken]) {
     }
 }
 
-fn vectors() -> Vec<Vector> {
+fn vectors() -> vector_file::NonEmpty<Vector> {
     vector_file::load_vectors("screens-departure").expect("the vector file reads")
 }
 

@@ -258,9 +258,9 @@ struct Expected {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
-struct Journey {
+struct Journey<Opening = OpeningMusicState> {
     active: Mode,
-    state: OpeningMusicState,
+    state: Opening,
     scene: FixtureScene,
 }
 
@@ -333,9 +333,7 @@ impl Before {
             set: self.set.clone(),
             track: heard(self.track.clone()),
             hold: self.hold.unwrap_or(MusicEffectHold::NONE),
-        }
-        .try_into()
-        .expect("a valid music checkpoint");
+        };
         OpeningMusicCheckpoint {
             pass: self.pass,
             music,
@@ -390,7 +388,7 @@ impl OpeningVector {
             };
         let state = match OpeningMusicState::admit(checkpoint.clone(), active, &bank) {
             Ok(state) => state,
-            Err(refusal) => return self.check_invalid(&checkpoint, refusal),
+            Err(refusal) => return self.check_invalid(&checkpoint, &bank, refusal),
         };
         let mut journey = Journey {
             active,
@@ -403,7 +401,12 @@ impl OpeningVector {
         }
     }
 
-    fn check_invalid(&self, checkpoint: &OpeningMusicCheckpoint, refusal: OpeningCutRefusal) {
+    fn check_invalid(
+        &self,
+        checkpoint: &OpeningMusicCheckpoint,
+        bank: &MusicBank,
+        refusal: OpeningCutRefusal,
+    ) {
         let [cut] = self.cut.as_slice() else {
             panic!("{}: an invalid continuation has one cut", self.id);
         };
@@ -418,15 +421,25 @@ impl OpeningVector {
         assert_eq!(cut.expected.mode, self.before.mode);
         assert_eq!(cut.expected.pass, checkpoint.pass);
         assert_eq!(cut.expected.pending_end, checkpoint.pending_end);
-        cut.expected
-            .check_music(&checkpoint.music, &checkpoint.music.reply(), &self.id);
+        let music = bank
+            .restore(checkpoint.music.clone())
+            .expect("complete music with an invalid continuation");
+        cut.expected.check_music(&music, &music.reply(), &self.id);
     }
 }
 
 impl Cut {
     fn check(&self, journey: &mut Journey, bank: &MusicBank, at: &str) {
         if self.restore == Some(ContinuationRestore::Restore) {
-            let restored = round_trip(journey);
+            let saved = toml::to_string(journey).expect("save the opening journey");
+            let wire: Journey<flow::modes::SavedOpeningMusicState> =
+                toml::from_str(&saved).expect("read saved music names");
+            let restored = Journey {
+                active: wire.active,
+                scene: wire.scene,
+                state: wire.state.restore(bank).expect("restore opening music"),
+            };
+            assert_eq!(*journey, restored);
             *journey = restored;
         }
         let before = journey.clone();

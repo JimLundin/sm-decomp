@@ -263,7 +263,7 @@ fn check_after(state: &IntroTurnsState, vector: &Vector) {
     }
 }
 
-fn vectors() -> Vec<Vector> {
+fn vectors() -> vector_file::NonEmpty<Vector> {
     vector_file::load_vectors("samus-intro-turns").expect("the vector file reads")
 }
 

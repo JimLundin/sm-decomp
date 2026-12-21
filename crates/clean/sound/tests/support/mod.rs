@@ -26,11 +26,8 @@ const fn fixture_part(cursor: usize, instruction: u8, voice: EffectVoiceId) -> P
 }
 fn effect_fixture(row: &EffectRow) -> EffectFixture {
     let group = row.group;
-    let motion = row.slide_speed.map(|speed| PitchMotion {
-        speed: nz(speed),
-        target: ep(row.slide_target.expect("slide target")),
-    });
-    let cue = match (&motion, group) {
+    let motion = &row.motion;
+    let cue = match (motion, group) {
         (Some(_), _) => CueId::Door,
         (None, SoundGroup::Action) => CueId::PlainSpin,
         (None, SoundGroup::Ambient) => CueId::BackgroundSilence,
@@ -39,8 +36,8 @@ fn effect_fixture(row: &EffectRow) -> EffectFixture {
     let part = EffectPartContent {
         spans: Vec::from_iter(std::iter::repeat_n(
             EffectSpan {
-                duration: EffectTurns(nz(row.duration)),
-                pitch: ep(row.pitch),
+                duration: row.duration,
+                pitch: row.pitch,
                 timbre: TimbreId(0),
                 motion: motion.clone(),
             },
@@ -97,7 +94,7 @@ fn effect_fixture(row: &EffectRow) -> EffectFixture {
             )]),
             Vec::new(),
         ),
-        occupied: effect_voices(&row.occupied),
+        occupied: row.occupied.clone(),
     }
 }
 const fn release_memory(count: u8) -> ReleaseMemory {
@@ -106,16 +103,15 @@ const fn release_memory(count: u8) -> ReleaseMemory {
         None => ReleaseMemory::Inactive,
     }
 }
-fn release_fixture(declared: &[u8], count: usize) -> ReleaseHistory {
+fn release_fixture(declared: &[ReleaseMemory], count: usize) -> ReleaseHistory {
     declared
         .iter()
         .copied()
-        .map(release_memory)
         .chain(std::iter::repeat(ReleaseMemory::Inactive))
         .take(count)
         .collect()
 }
-fn effect_state(fixture: &EffectFixture, mix: &MixFixture) -> State {
+fn effect_state(fixture: &EffectFixture, mix: &SongMix) -> State {
     let mut state = fresh_state(silent_song(mix));
     state.groups[fixture.group] = fixture.audio.clone();
     state.sender.request_lines[fixture.group] = Request::Cue(fixture.cue);
@@ -135,7 +131,7 @@ fn live_parts(playback: &Playback) -> Vec<(usize, &LivePart)> {
         })
         .collect()
 }
-pub fn effect_vector(row: &EffectRow, mix: &MixFixture) {
+pub fn effect_vector(row: &EffectRow, mix: &SongMix) {
     let fixture = effect_fixture(row);
     let mut state = effect_state(&fixture, mix);
     for _ in 0..row.turns {
@@ -174,8 +170,7 @@ pub fn effect_vector(row: &EffectRow, mix: &MixFixture) {
             .into_iter()
             .map(|(_, live)| live.voice)
             .collect();
-        let expected: Vec<_> = expected.iter().copied().map(effect_voice).collect();
-        assert_eq!(voices, expected, "{id}");
+        assert_eq!(&voices, expected, "{id}");
     }
     agree(
         id,
@@ -223,7 +218,7 @@ fn shaft_explosion_plays_one_finite_ambient_part() {
         }
     );
 }
-pub fn staged_vector(row: &StagedRow, mix: &MixFixture) {
+pub fn staged_vector(row: &StagedRow, mix: &SongMix) {
     let group = SoundGroup::Contact;
     let playing = if row.protection == StagedProtection::Protected {
         CueId::Door
@@ -245,11 +240,11 @@ pub fn staged_vector(row: &StagedRow, mix: &MixFixture) {
         BTreeMap::from([(CueId::Footstep, clip.clone()), (CueId::Door, clip)]),
         Vec::new(),
     );
-    let staged = request_named(&row.staged);
+    let staged = row.staged;
     let mut state = fresh_state(silent_song(mix));
     state.groups[group] = GroupState {
         history: Vec::from_iter(std::iter::repeat_n(ReleaseMemory::Inactive, 2)),
-        handled: request_named(&row.handled),
+        handled: row.handled,
         staged,
         reply: Request::Absent,
         playback: Playback::Active {
@@ -268,8 +263,8 @@ pub fn staged_vector(row: &StagedRow, mix: &MixFixture) {
     play(&mut state, &content, &[], ONE_EFFECT_TURN);
     let audio = &state.groups[group];
     let id = &row.id;
-    assert_eq!(audio.handled, request_named(&row.after_handled), "{id}");
-    assert_eq!(audio.reply, request_named(&row.after_reply), "{id}");
+    assert_eq!(audio.handled, row.after_handled, "{id}");
+    assert_eq!(audio.reply, row.after_reply, "{id}");
     assert_eq!(audio.staged, state.sender.request_lines[group], "{id}");
     let decision = if matches!(audio.playback, Playback::Prepared { .. }) {
         Decision::Prepare

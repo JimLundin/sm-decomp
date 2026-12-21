@@ -21,16 +21,7 @@ fn asset(pose: Pose, sprite: Sprite) -> PoseArt {
 }
 
 fn assets(clips: Vec<PoseArt>) -> SamusAssets {
-    SamusAssets {
-        sheet: SpriteSheet::default(),
-        clips,
-        unkeyed: Vec::new(),
-        chest: Chest {
-            left: 0,
-            up: 0,
-            attributes: SpriteAttributes::from_word(0),
-        },
-    }
+    SamusAssets::new(SpriteSheet::default(), clips, Vec::new(), Chest::default()).unwrap()
 }
 
 #[test]
@@ -100,4 +91,145 @@ fn samus_strip_content_round_trips_and_refuses_invalid_tiles() {
         assert!(TileStrip::new(tiles).is_none());
         assert!(canonical::from_bytes::<TileStrip>(&bytes).is_err());
     }
+}
+
+#[test]
+fn the_movement_index_requires_every_pose_and_checks_shared_sprite_rows() {
+    let rows: Vec<_> = map::MAP
+        .into_iter()
+        .map(|entry| PoseContent {
+            pose: entry.key,
+            radius: types::Pair {
+                x: types::Px::default(),
+                y: types::Px::default(),
+            },
+            cannon_heading: None,
+        })
+        .collect();
+    let poses = MovementPoses::new(rows.clone()).unwrap();
+    assert_eq!(poses.require_cartridge_poses(), Ok(()));
+    assert_eq!(
+        canonical::try_to_bytes(&poses).unwrap(),
+        canonical::try_to_bytes(&rows).unwrap(),
+    );
+
+    let first = rows[0];
+    let second = rows[1];
+    let duplicate = rows.iter().skip(1).copied().chain([second]).collect();
+    assert_eq!(
+        MovementPoses::new(duplicate),
+        Err(PoseContentFault::Conflicting(second.pose))
+    );
+
+    let mut conflicting = rows.clone();
+    let same_pose = conflicting
+        .iter()
+        .rposition(|row| row.pose == first.pose)
+        .unwrap();
+    assert_ne!(same_pose, 0);
+    conflicting[same_pose].radius.x = core::num::Wrapping(1);
+    assert_eq!(
+        MovementPoses::new(conflicting),
+        Err(PoseContentFault::Conflicting(first.pose))
+    );
+    let missing = rows
+        .into_iter()
+        .filter(|row| row.pose != first.pose)
+        .collect();
+    assert_eq!(
+        MovementPoses::new(missing)
+            .unwrap()
+            .require_cartridge_poses(),
+        Err(PoseContentFault::Missing(first.pose))
+    );
+}
+
+#[test]
+fn movement_uses_the_pose_entry_before_its_display_alias() {
+    use core::num::Wrapping;
+
+    let pose = key(Body::Upright, Action::Turning(Turn::Fall), Aim::DownForward);
+    let alias = Pose {
+        aim: Aim::Down,
+        ..pose
+    };
+    let at = |pose, height| PoseContent {
+        pose,
+        radius: types::Pair {
+            x: Wrapping(5),
+            y: Wrapping(height),
+        },
+        cannon_heading: None,
+    };
+    let display = at(alias, 20);
+    let exact = at(pose, 21);
+    let both = MovementPoses::new(vec![display, exact]).unwrap();
+    assert_eq!(both.get(pose), Some(&exact));
+    let only_alias = MovementPoses::new(vec![display]).unwrap();
+    assert_eq!(only_alias.get(pose), Some(&display));
+}
+
+#[test]
+fn pose_art_admission_rejects_duplicate_figure_and_id_rows() {
+    let clip = asset(
+        key(Body::Upright, Action::Still, Aim::Forward),
+        Sprite::Plain,
+    );
+    let other = Unkeyed {
+        id: PoseId(0x0D),
+        frames: Vec::new(),
+    };
+    let put =
+        |clips, unkeyed| SamusAssets::new(SpriteSheet::default(), clips, unkeyed, Chest::default());
+    let admitted = put(vec![clip.clone()], vec![other.clone()]).unwrap();
+    let wire = canonical::try_to_bytes(&admitted).unwrap();
+    assert_eq!(canonical::from_bytes::<SamusAssets>(&wire), Ok(admitted));
+    assert!(put(vec![clip.clone(), clip], vec![other.clone()]).is_err());
+    assert!(put(Vec::new(), vec![other.clone(), other]).is_err());
+}
+
+#[test]
+fn suit_rows_keep_the_three_legacy_palette_fields_in_order() {
+    use crate::assets::art::RowColours;
+    use enum_map::enum_map;
+    use palettes::SamusPalettes;
+    use types::suit::Suit;
+
+    #[derive(serde::Serialize)]
+    struct SuitRows {
+        power: RowColours,
+        varia: RowColours,
+        gravity: RowColours,
+    }
+
+    #[derive(serde::Serialize)]
+    struct Palettes {
+        suits: SuitRows,
+        hurt: RowColours,
+        cinematic_grey: RowColours,
+        beams: Vec<palettes::BeamPalette>,
+    }
+
+    let row = |colour| RowColours([render::Colour::from_channels(colour); render::ROW_COLOURS]);
+    let [power, varia, gravity, hurt, cinematic_grey] =
+        [[1, 2, 3], [4, 5, 6], [7, 8, 9], [3, 6, 9], [2, 4, 6]].map(row);
+    let current = SamusPalettes {
+        suits: enum_map! { Suit::Power => power, Suit::Varia => varia, Suit::Gravity => gravity },
+        hurt,
+        cinematic_grey,
+        beams: Vec::new(),
+    };
+    let legacy = Palettes {
+        suits: SuitRows {
+            power,
+            varia,
+            gravity,
+        },
+        hurt,
+        cinematic_grey,
+        beams: Vec::new(),
+    };
+    let bytes = canonical::try_to_bytes(&legacy).unwrap();
+    assert_eq!(canonical::try_to_bytes(&current).unwrap(), bytes);
+    assert_eq!(canonical::from_bytes::<SamusPalettes>(&bytes), Ok(current));
 }

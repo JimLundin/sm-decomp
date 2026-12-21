@@ -6,14 +6,14 @@ use serde::{Deserialize, Serialize};
 use sound::EffectOffer;
 use std::collections::BTreeMap;
 use types::Pair;
-use types::supplies::{Ammo, Selectable};
+pub use types::supplies::MissileSelection;
 use types::weapons::{FiringDirection, UpdateMode};
 
 pub const EXHAUST_POSITIONS: usize = 18;
 const BURST_COOLDOWN_CAP: u16 = 20;
 const BURST_COOLDOWN_LIMIT: u16 = BURST_COOLDOWN_CAP + 1;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Enum, Serialize, Deserialize)]
 pub enum ShotSlot {
     Slot0,
     Slot1,
@@ -35,13 +35,17 @@ impl ShotSlot {
     }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct FrameWord(pub u16);
-impl FrameWord {
+pub struct WrappingTimer(pub u16);
+impl WrappingTimer {
     pub(crate) const fn tick_to_zero(&mut self) -> bool {
         self.0 = self.0.wrapping_sub(1);
         self.0 == 0
     }
+}
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShotCooldown(pub u16);
+impl ShotCooldown {
     pub(crate) fn run_down_cooldown(&mut self) {
         self.0 = self
             .0
@@ -80,12 +84,30 @@ types::bounded_quantity! {
     pub struct FrameHold(Bounded<u16, 0, MAX_NONNEGATIVE>) as u16;
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-pub struct ClipId(pub String);
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PictureId(pub String);
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-pub struct TrailAppearanceId(pub String);
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum PowerClipId {
+    Flight(FiringDirection),
+    Impact,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum ClipId {
+    PowerBeam(PowerClipId),
+    CinematicMissileFlight,
+    CinematicMissileImpact,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PictureId(pub u16);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct PowerTrailId(pub u16);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum TrailAppearanceId {
+    PowerBeam(PowerTrailId),
+    CinematicMissileExhaust,
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ClipFrame(usize);
 impl ClipFrame {
@@ -280,23 +302,6 @@ pub enum MissileRelease {
     Held,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(test, derive(Deserialize))]
-pub enum MissileSelection {
-    Unselected,
-    Selected,
-    OneShot,
-}
-impl MissileSelection {
-    #[must_use]
-    pub const fn from_selection(item: Option<Selectable>, one_shot: Option<Selectable>) -> Self {
-        match item {
-            Some(Selectable::Ammo(Ammo::Missiles)) if one_shot.is_some() => Self::OneShot,
-            Some(Selectable::Ammo(Ammo::Missiles)) => Self::Selected,
-            _ => Self::Unselected,
-        }
-    }
-}
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MissileSupply {
     pub release: MissileRelease,
     pub selection: MissileSelection,
@@ -344,17 +349,17 @@ pub struct ShotBody {
     pub speed: Pair<BeamSpeed>,
     pub radius: Pair<Radius>,
     pub damage: Damage,
-    pub trail: FrameWord,
+    pub trail: WrappingTimer,
     pub clip: ClipId,
     pub next_frame: ClipFrame,
-    pub remaining_hold: FrameWord,
+    pub remaining_hold: WrappingTimer,
     pub picture: Option<PictureId>,
     pub trail_appearance: Option<TrailAppearanceId>,
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ShotState {
     Free {
-        trail: FrameWord,
+        trail: WrappingTimer,
         retained_fraction: Pair<PixelFraction>,
     },
     Flying {
@@ -405,7 +410,7 @@ pub struct ExhaustPuff {
     pub appearance: TrailAppearanceId,
     pub picture: Option<PictureId>,
     pub next_frame: ClipFrame,
-    pub remaining_hold: FrameWord,
+    pub remaining_hold: WrappingTimer,
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ExhaustSlot {
@@ -414,7 +419,7 @@ pub enum ExhaustSlot {
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct State {
-    pub cooldown: FrameWord,
+    pub cooldown: ShotCooldown,
     pub count: ShotCount,
     pub slots: EnumMap<ShotSlot, ShotState>,
     pub exhaust: [ExhaustSlot; EXHAUST_POSITIONS],
@@ -430,10 +435,10 @@ impl State {
     #[must_use]
     pub fn reset(fractions: EnumMap<ShotSlot, Pair<PixelFraction>>) -> Self {
         Self {
-            cooldown: FrameWord(0),
+            cooldown: ShotCooldown(0),
             count: ShotCount(0),
             slots: EnumMap::from_fn(|slot| ShotState::Free {
-                trail: FrameWord(0),
+                trail: WrappingTimer(0),
                 retained_fraction: fractions[slot],
             }),
             exhaust: std::array::from_fn(|_| ExhaustSlot::Free),
@@ -459,6 +464,7 @@ impl State {
     }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(test, derive(Deserialize))]
 pub enum Axis {
     Horizontal,
     Vertical,

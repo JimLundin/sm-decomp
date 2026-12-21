@@ -57,7 +57,7 @@ struct After {
     support: Support,
 }
 
-fn vectors() -> Vec<Vector> {
+fn vectors() -> vector_file::NonEmpty<Vector> {
     vector_file::load_vectors("screens-title").expect("the vector file reads")
 }
 

@@ -188,16 +188,17 @@ fn show_row(
     (hold, (visibility, solidity, ridley_draw)): (DoorHold, (Visibility, Solidity, RidleyDraw)),
 ) -> Step<DoorFamily> {
     Step::Show {
-        shows: DoorShow {
+        shows: DoorShow::new(
             variant,
-            presentation: Presentation {
+            Presentation {
                 phase,
                 figure: Some(Figure { look, facing }),
                 visibility,
                 solidity,
-                ridley_draw,
             },
-        },
+            ridley_draw,
+        )
+        .expect("an admissible presentation"),
         hold,
     }
 }

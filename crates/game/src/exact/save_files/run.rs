@@ -64,19 +64,8 @@ const WEAPONS: [Option<Selectable>; 6] = [
     Some(Selectable::XRayScope),
 ];
 
-const RESERVE_MODES: [(u16, ReserveMode); 3] = [
-    (0, ReserveMode::NoTank),
-    (1, ReserveMode::Automatic),
-    (2, ReserveMode::Manual),
-];
 const RESERVE_MODE: usize = 15;
 const SPARE_SUPPLY: usize = 27;
-const DESTINATIONS: [(u16, Destination); 4] = [
-    (0, Destination::Intro),
-    (5, Destination::InPlay),
-    (0x1f, Destination::CeresArrival),
-    (0x22, Destination::ZebesFlight),
-];
 
 const fn direction(direction: MoveDirection) -> usize {
     match direction {
@@ -187,11 +176,10 @@ fn save_word(button: ControllerButton) -> Option<u16> {
 }
 
 fn button(value: u16) -> Binding {
-    let Some((button, _)) = pad::bits().find(|&(button, _)| save_word(button) == Some(value))
-    else {
-        return Binding::Unrecognized(OpaqueValue::Word(value));
-    };
-    Binding::Button(button)
+    match pad::single_button(value) {
+        Some(button) if button != SAVE_HAS_NO_WORD => Binding::Button(button),
+        Some(_) | None => Binding::Unrecognized(OpaqueValue::Word(value)),
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -336,11 +324,9 @@ fn encode_profile(profile: &PlayerProfile, raw: &mut [u16]) -> Result<(), Unenco
     }
     let reserve_mode = match profile.reserve_mode {
         Stored::Unrecognized(value) => word(value),
-        Stored::Known(mode) => RESERVE_MODES
-            .iter()
-            .find(|&&(_, key)| key == mode)
-            .map(|&(mode_word, _)| mode_word)
-            .unwrap_or_default(),
+        Stored::Known(ReserveMode::NoTank) => 0,
+        Stored::Known(ReserveMode::Automatic) => 1,
+        Stored::Known(ReserveMode::Manual) => 2,
     };
     write(raw, RESERVE_MODE, reserve_mode);
     write(raw, SPARE_SUPPLY, profile.spare_supply_word);
@@ -358,13 +344,12 @@ fn encode_profile(profile: &PlayerProfile, raw: &mut [u16]) -> Result<(), Unenco
     }
     let weapon = match profile.weapon {
         Stored::Unrecognized(value) => word(value),
-        Stored::Known(item) => u16::try_from(
-            WEAPONS
-                .iter()
-                .position(|&entry| entry == item)
-                .unwrap_or_default(),
-        )
-        .unwrap_or_default(),
+        Stored::Known(None) => 0,
+        Stored::Known(Some(Selectable::Ammo(Ammo::Missiles))) => 1,
+        Stored::Known(Some(Selectable::Ammo(Ammo::SuperMissiles))) => 2,
+        Stored::Known(Some(Selectable::Ammo(Ammo::PowerBombs))) => 3,
+        Stored::Known(Some(Selectable::GrappleBeam)) => 4,
+        Stored::Known(Some(Selectable::XRayScope)) => 5,
     };
     write(raw, 24, weapon);
     let clock = profile.play_time;
@@ -500,18 +485,23 @@ fn encode_progress(progress: &Progress, raw: &mut [u8]) {
     }
 }
 
-fn reserve_mode(value: u16) -> Stored<ReserveMode> {
-    let Some(&(_, mode)) = RESERVE_MODES.iter().find(|&&(word, _)| value == word) else {
-        return Stored::Unrecognized(OpaqueValue::Word(value));
-    };
-    Stored::Known(mode)
+const fn reserve_mode(value: u16) -> Stored<ReserveMode> {
+    match value {
+        0 => Stored::Known(ReserveMode::NoTank),
+        1 => Stored::Known(ReserveMode::Automatic),
+        2 => Stored::Known(ReserveMode::Manual),
+        _ => Stored::Unrecognized(OpaqueValue::Word(value)),
+    }
 }
 
-fn restart_destination(value: u16) -> Destination {
-    let Some(&(_, destination)) = DESTINATIONS.iter().find(|&&(word, _)| word == value) else {
-        return Destination::Unrecognized(OpaqueValue::Word(value));
-    };
-    destination
+const fn restart_destination(value: u16) -> Destination {
+    match value {
+        0 => Destination::Intro,
+        5 => Destination::InPlay,
+        0x1f => Destination::CeresArrival,
+        0x22 => Destination::ZebesFlight,
+        _ => Destination::Unrecognized(OpaqueValue::Word(value)),
+    }
 }
 
 fn write_progress_event(progress: &Progress, raw: &mut [u8], number: u8) {
@@ -608,26 +598,23 @@ impl Format {
         if let Some(profile) = words.first_chunk_mut::<PROFILE>() {
             encode_profile(&run.profile, profile).ok();
         }
-        let known = run.restart.destination;
-        let destination = if let Destination::Unrecognized(value) = known {
-            word(value)
-        } else {
-            DESTINATIONS
-                .iter()
-                .find(|&&(_, key)| key == known)
-                .map(|&(stored, _)| stored)
-                .unwrap_or_default()
+        let destination = match run.restart.destination {
+            Destination::Intro => 0,
+            Destination::InPlay => 5,
+            Destination::CeresArrival => 0x1f,
+            Destination::ZebesFlight => 0x22,
+            Destination::Unrecognized(value) => word(value),
         };
         write(words, 170, destination);
         write(words, 171, run.restart.station.0);
         let area = match run.restart.area {
-            StoredArea::Known(area) => u16::try_from(
-                AREAS
-                    .iter()
-                    .position(|&entry| entry == area)
-                    .unwrap_or_default(),
-            )
-            .unwrap_or_default(),
+            StoredArea::Known(Area::Crateria) => 0,
+            StoredArea::Known(Area::Brinstar) => 1,
+            StoredArea::Known(Area::Norfair) => 2,
+            StoredArea::Known(Area::WreckedShip) => 3,
+            StoredArea::Known(Area::Maridia) => 4,
+            StoredArea::Known(Area::Tourian) => 5,
+            StoredArea::Known(Area::Ceres) => 6,
             StoredArea::Unrecognized(value) => word(value),
         };
         write(words, 172, area);

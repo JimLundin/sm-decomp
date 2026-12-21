@@ -116,7 +116,7 @@ fn restore_requires_the_same_effect_bank_even_when_the_playback_graph_matches() 
     let carried = admit();
     let saved = carried.save().unwrap();
     let mut content = carried.content().clone();
-    let graph = &mut content.audio.as_mut().unwrap().graph;
+    let mut graph = content.audio.as_ref().unwrap().graph().clone();
     let mut rows: Vec<EffectBankRow> = graph.effect_bank.clone().into();
     rows.push(EffectBankRow::new(
         CueId::ContactSilence,
@@ -125,6 +125,7 @@ fn restore_requires_the_same_effect_bank_even_when_the_playback_graph_matches() 
         CueAllowance::Six,
     ));
     graph.effect_bank = EffectBank::new(rows).unwrap();
+    content.audio = Some(Box::new(super::Content::checked(graph, 1, 2).unwrap()));
     assert_eq!(
         Production::restore(&saved, content, crate::production::Rules::default()),
         Err(AdmissionFault::ContentChanged),

@@ -2,13 +2,15 @@ pub(crate) mod discovery;
 
 use crate::production::{AdmissionFault, ProductionContent, SceneContent, Selection, System};
 use crate::{IntroState, ModeState, State};
+use flow::modes::SavedOpeningMusicState;
 
 pub fn restore_seed(
     content: &ProductionContent,
     state: &[u8],
     selection: Selection,
 ) -> Result<Box<State>, AdmissionFault> {
-    let (mut world, published_light) = decode_world(state)?;
+    let (world, published_light) = decode_world(state)?;
+    let mut world = restore_music(*world, content)?;
     if let (Some(ModeState::Played(room)), Some(video)) = (&mut world.mode, &mut world.video)
         && let Some(video) = video.room_mut()
     {
@@ -33,7 +35,7 @@ pub fn restore_seed(
     {
         state.reattach(content).map_err(AdmissionFault::FrontEnd)?;
     }
-    Ok(world)
+    Ok(Box::new(world))
 }
 
 pub(crate) fn save_world(world: &State) -> Result<Vec<u8>, canonical::EncodeError> {
@@ -59,12 +61,85 @@ const LIGHT_CHECKPOINT: &[u8] = b"\xffSM-room-light-1";
 
 fn decode_world(
     state: &[u8],
-) -> Result<(Box<State>, Option<render::light::ScreenLight>), AdmissionFault> {
+) -> Result<
+    (
+        Box<State<SavedOpeningMusicState>>,
+        Option<render::light::ScreenLight>,
+    ),
+    AdmissionFault,
+> {
     if let Some(payload) = state.strip_prefix(LIGHT_CHECKPOINT) {
         let (light, world): (_, Vec<u8>) = decode(payload)?;
         return Ok((decode(&world)?, Some(light)));
     }
     Ok((decode(state)?, None))
+}
+
+fn restore_music(
+    world: State<SavedOpeningMusicState>,
+    content: &ProductionContent,
+) -> Result<State, AdmissionFault> {
+    let State {
+        movement,
+        figure,
+        mode,
+        appearance,
+        camera,
+        progress,
+        projectiles,
+        audio,
+        video,
+        cartridge,
+        frame_clock,
+    } = world;
+    let mode = match (mode, &content.scene) {
+        (None, _) => None,
+        (Some(ModeState::Intro(intro)), scene) => Some(ModeState::Intro(match intro {
+            IntroState::Missiles(state) => IntroState::Missiles(state),
+            IntroState::Rooms(state) => IntroState::Rooms(state),
+            IntroState::Flashback(state) => IntroState::Flashback(state),
+            IntroState::Discovery(state) => IntroState::Discovery(state),
+            IntroState::Playback(state) => IntroState::Playback(state),
+            IntroState::Script(state) => {
+                let Some(SceneContent::Intro(_, bank)) = scene else {
+                    return Err(AdmissionFault::WrongScope);
+                };
+                let restored = state
+                    .restore_music(bank)
+                    .map_err(|_| AdmissionFault::WrongScope)?;
+                IntroState::Script(Box::new(restored))
+            }
+        })),
+        (Some(ModeState::FrontEnd(state)), Some(SceneContent::FrontEnd(content))) => {
+            Some(ModeState::FrontEnd(Box::new(
+                state
+                    .restore_music(content)
+                    .map_err(AdmissionFault::FrontEnd)?,
+            )))
+        }
+        (Some(ModeState::CeresFlight(state)), Some(SceneContent::CeresFlight(content))) => Some(
+            ModeState::CeresFlight(Box::new(state.restore_music(content)?)),
+        ),
+        (Some(ModeState::Escape(state)), _) => Some(ModeState::Escape(state)),
+        (Some(ModeState::Played(state)), _) => Some(ModeState::Played(state)),
+        (Some(ModeState::Blackout(state)), _) => Some(ModeState::Blackout(state)),
+        (Some(ModeState::FrontEnd(_) | ModeState::CeresFlight(_)), _) => {
+            return Err(AdmissionFault::WrongScope);
+        }
+    };
+    Ok(State {
+        movement,
+        figure,
+        mode,
+        appearance,
+        camera,
+        progress,
+        projectiles,
+        audio,
+        video,
+        cartridge,
+        frame_clock,
+    })
 }
 
 fn decode<S: serde::de::DeserializeOwned>(state: &[u8]) -> Result<S, AdmissionFault> {

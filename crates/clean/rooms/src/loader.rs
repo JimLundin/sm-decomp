@@ -6,9 +6,9 @@ mod resolve;
 mod turn;
 
 pub use content::{
-    BeamColours, ConditionalVersion, DoorwayPlan, EachSuitColours, FlashbackRooms, HazePlacement,
-    HerColours, LoaderPlans, NamedPlace, RoomPlan, SpeciesRow, StartPlacePlan, TilePatchId,
-    Tileset, TilesetId, VersionPlan, VersionSetup,
+    BeamColours, BeamPalettes, ConditionalVersion, DoorwayPlan, DuplicateBeamPalette,
+    FlashbackRooms, HazePlacement, HerColours, LoaderPlans, NamedPlace, RoomPlan, SpeciesRow,
+    StartPlacePlan, TilePatchId, Tileset, TilesetId, VersionPlan, VersionSetup,
 };
 pub use flashback::{FlashbackLoad, FlashbackLoadProgress};
 pub use geometry::{BuiltRoom, LoaderContent};

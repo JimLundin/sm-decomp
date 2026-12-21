@@ -6,8 +6,8 @@ use std::collections::VecDeque;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use sound::{
     ActiveMusicChange, DemoPlayback, MusicAdmission, MusicBank, MusicBankRow, MusicChange,
-    MusicEffectHold, MusicEffects, MusicHeard, MusicOfferResult, MusicPasses, MusicPassesLeft,
-    MusicPlace, MusicQueueSize, MusicReply, MusicRequest, MusicRequestCheckpoint,
+    MusicCheckpointError, MusicEffectHold, MusicEffects, MusicHeard, MusicOfferResult, MusicPasses,
+    MusicPassesLeft, MusicPlace, MusicQueueSize, MusicReply, MusicRequest, MusicRequestCheckpoint,
     MusicRequestState, MusicSelection, MusicSet, MusicTrack, MusicTrackSelection, MusicWaiting,
     WaitingMusicChange,
 };
@@ -112,8 +112,8 @@ impl TryFrom<ActiveRow> for ActiveMusicChange {
 }
 
 impl StateRow {
-    fn state(&self) -> Result<MusicRequestState, String> {
-        let checkpoint = MusicRequestCheckpoint {
+    fn checkpoint(&self) -> Result<MusicRequestCheckpoint, String> {
+        Ok(MusicRequestCheckpoint {
             waiting: self.waiting.clone(),
             left_behind: MusicQueueSize::new(self.left_behind).ok_or("Capacity")?,
             active: self
@@ -124,8 +124,7 @@ impl StateRow {
             set: self.set.clone(),
             track: heard(self.track.as_ref()),
             hold: self.hold,
-        };
-        MusicRequestState::try_from(checkpoint).map_err(|why| format!("{why:?}"))
+        })
     }
 }
 
@@ -263,7 +262,7 @@ fn offers(
     requests
         .iter()
         .cloned()
-        .map(|offer| music.offer(bank.prepare(offer).expect("known music"), demo))
+        .map(|offer| bank.offer(music, offer, demo).expect("known music"))
         .collect()
 }
 
@@ -378,7 +377,9 @@ fn run_cut(
     bank: &MusicBank,
 ) -> CutResult {
     if matches!(cut.restore, Some(Restore::Restore)) {
-        let restored = round_trip(music);
+        let restored = bank
+            .restore(round_trip(&music.checkpoint()))
+            .expect("the receiving bank admits the saved music");
         assert_eq!(*music, restored);
         *music = restored;
         *sample = sample.as_ref().map(round_trip);
@@ -493,7 +494,19 @@ fn run(vector: &Vector) {
         );
         return;
     }
-    let before = vector.before.as_ref().expect("the starting state").state();
+    let before = vector
+        .before
+        .as_ref()
+        .expect("the starting state")
+        .checkpoint()
+        .and_then(|checkpoint| {
+            bank.restore(checkpoint).map_err(|reason| match reason {
+                MusicCheckpointError::Selection(error) => format!("{error:?}"),
+                reason @ (MusicCheckpointError::Capacity
+                | MusicCheckpointError::FullWaitingBeforeService
+                | MusicCheckpointError::LoadingWithoutCurrentSet) => format!("{reason:?}"),
+            })
+        });
     if let Some(wanted) = &vector.refused {
         assert_eq!(
             &before.expect_err("state is refused"),
@@ -513,10 +526,14 @@ fn run(vector: &Vector) {
     } else {
         run_cuts(vector, &mut music, &bank);
     }
-    let after = vector.after.as_ref().expect("the ending state").state();
+    let after = vector
+        .after
+        .as_ref()
+        .expect("the ending state")
+        .checkpoint();
     assert_eq!(
-        music,
-        after.expect("an admitted ending state"),
+        music.checkpoint(),
+        after.expect("a complete ending state"),
         "{}",
         vector.id
     );

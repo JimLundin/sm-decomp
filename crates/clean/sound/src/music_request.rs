@@ -111,6 +111,27 @@ impl MusicTrack {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MusicSetId(MusicSet);
+
+impl MusicSetId {
+    #[must_use]
+    pub const fn name(&self) -> &MusicSet {
+        &self.0
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(transparent)]
+pub struct SharedTrackId(MusicTrack);
+
+impl SharedTrackId {
+    #[must_use]
+    pub const fn name(&self) -> &MusicTrack {
+        &self.0
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MusicTrackSelection {
     Shared(MusicTrack),
@@ -130,6 +151,38 @@ pub enum MusicSelection {
     Silence,
     Track(MusicTrackSelection),
     Set(MusicSet),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+enum SelectedTrack {
+    Shared(SharedTrackId),
+    Place(MusicPlace),
+}
+
+impl SelectedTrack {
+    fn named(&self) -> MusicTrackSelection {
+        match self {
+            Self::Shared(track) => MusicTrackSelection::Shared(track.name().clone()),
+            Self::Place(place) => MusicTrackSelection::Place(*place),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum SelectedMusic {
+    Silence,
+    Track(SelectedTrack),
+    Set(MusicSetId),
+}
+
+impl SelectedMusic {
+    fn named(&self) -> MusicSelection {
+        match self {
+            Self::Silence => MusicSelection::Silence,
+            Self::Track(track) => MusicSelection::Track(track.named()),
+            Self::Set(set) => MusicSelection::Set(set.name().clone()),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -189,21 +242,21 @@ impl MusicRequest {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PreparedMusicRequest {
-    waiting: WaitingMusicChange,
+    waiting: WaitingMusicChange<SelectedMusic>,
     admission: MusicAdmission,
 }
 
 impl PreparedMusicRequest {
     #[must_use]
-    pub const fn selection(&self) -> &MusicSelection {
-        &self.waiting.change
+    pub fn selection(&self) -> MusicSelection {
+        self.waiting.change.named()
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct WaitingMusicChange {
-    pub change: MusicSelection,
+pub struct WaitingMusicChange<Selection = MusicSelection> {
+    pub change: Selection,
     pub delay: MusicPasses,
 }
 
@@ -256,7 +309,7 @@ impl std::error::Error for MusicOfferError {}
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct MusicBank {
     sets: BTreeMap<MusicSet, BTreeMap<MusicPlace, Option<MusicTrack>>>,
-    tracks: BTreeMap<MusicTrack, MusicTrackSelection>,
+    tracks: BTreeMap<MusicTrack, SelectedTrack>,
 }
 
 impl MusicBank {
@@ -274,7 +327,7 @@ impl MusicBank {
     fn add(&mut self, row: MusicBankRow) -> Result<(), MusicBankError> {
         match row {
             MusicBankRow::Shared(track) => {
-                self.name_track(track.clone(), MusicTrackSelection::Shared(track))
+                self.name_track(track.clone(), SelectedTrack::Shared(SharedTrackId(track)))
             }
             MusicBankRow::Local { set, place, track } => self.add_local(&set, place, track),
         }
@@ -291,7 +344,7 @@ impl MusicBank {
             return Err(MusicBankError::DuplicatePlace);
         }
         if let Some(track) = track {
-            self.name_track(track, MusicTrackSelection::Place(place))?;
+            self.name_track(track, SelectedTrack::Place(place))?;
         }
         Ok(())
     }
@@ -299,7 +352,7 @@ impl MusicBank {
     fn name_track(
         &mut self,
         track: MusicTrack,
-        choice: MusicTrackSelection,
+        choice: SelectedTrack,
     ) -> Result<(), MusicBankError> {
         match self.tracks.entry(track) {
             Entry::Occupied(entry) if *entry.get() != choice => {
@@ -314,8 +367,8 @@ impl MusicBank {
     }
 
     #[must_use]
-    pub fn resolve_track(&self, track: &MusicTrack) -> Option<&MusicTrackSelection> {
-        self.tracks.get(track)
+    pub fn resolve_track(&self, track: &MusicTrack) -> Option<MusicTrackSelection> {
+        self.tracks.get(track).map(SelectedTrack::named)
     }
 
     #[must_use]
@@ -325,31 +378,51 @@ impl MusicBank {
         choice: &MusicTrackSelection,
     ) -> Option<&MusicTrack> {
         match choice {
-            MusicTrackSelection::Shared(track) => self
-                .tracks
-                .get_key_value(track)
-                .filter(|(_, selected)| *selected == choice)
-                .map(|(name, _)| name),
+            MusicTrackSelection::Shared(track) => {
+                self.tracks.get(track).and_then(|selected| match selected {
+                    SelectedTrack::Shared(track) => Some(track.name()),
+                    SelectedTrack::Place(_) => None,
+                })
+            }
             MusicTrackSelection::Place(place) => self.sets.get(set?)?.get(place)?.as_ref(),
         }
     }
 
+    #[must_use]
+    pub fn resolve_set(&self, name: &MusicSet) -> Option<MusicSetId> {
+        self.sets
+            .get_key_value(name)
+            .map(|(set, _)| MusicSetId(set.clone()))
+    }
+
+    #[must_use]
+    pub fn resolve_shared_track(&self, name: &MusicTrack) -> Option<SharedTrackId> {
+        match self.tracks.get(name)? {
+            SelectedTrack::Shared(track) => Some(track.clone()),
+            SelectedTrack::Place(_) => None,
+        }
+    }
+
+    pub fn offer(
+        &self,
+        state: &mut MusicRequestState,
+        request: MusicRequest,
+        demo: DemoPlayback,
+    ) -> Result<MusicOfferResult, MusicOfferError> {
+        Ok(state.offer(self.prepare(request)?, demo))
+    }
+
     pub fn prepare(&self, offer: MusicRequest) -> Result<PreparedMusicRequest, MusicOfferError> {
         let change = match offer.change {
-            MusicChange::Silence => MusicSelection::Silence,
-            MusicChange::Set(set) => {
-                self.validate_set(&set)?;
-                MusicSelection::Set(set)
-            }
-            MusicChange::Track(track) => MusicSelection::Track(
-                self.resolve_track(&track)
+            MusicChange::Silence => SelectedMusic::Silence,
+            MusicChange::Set(set) => SelectedMusic::Set(self.check_set(&set)?),
+            MusicChange::Track(track) => SelectedMusic::Track(
+                self.tracks
+                    .get(&track)
                     .ok_or(MusicOfferError::UnknownTrack)?
                     .clone(),
             ),
-            MusicChange::SelectedTrack(choice) => {
-                self.validate_track(&choice)?;
-                MusicSelection::Track(choice)
-            }
+            MusicChange::SelectedTrack(choice) => SelectedMusic::Track(self.check_track(&choice)?),
         };
         Ok(PreparedMusicRequest {
             waiting: WaitingMusicChange {
@@ -360,54 +433,128 @@ impl MusicBank {
         })
     }
 
+    pub fn restore(
+        &self,
+        checkpoint: MusicRequestCheckpoint,
+    ) -> Result<MusicRequestState, MusicCheckpointError> {
+        checkpoint.validate_queue()?;
+        let set = checkpoint
+            .set
+            .as_ref()
+            .map(|name| self.check_set(name))
+            .transpose()?;
+        let track = match checkpoint.track {
+            MusicHeard::Silence => None,
+            MusicHeard::Track(track) => Some(self.check_track(&track)?),
+        };
+        let active = match checkpoint.active {
+            None => None,
+            Some(ActiveMusicChange::LoadingSet) => Some(ActiveMusicChange::LoadingSet),
+            Some(ActiveMusicChange::Counting { change, remaining }) => {
+                Some(ActiveMusicChange::Counting {
+                    change: self.check_selection(&change)?,
+                    remaining,
+                })
+            }
+        };
+        let waiting = checkpoint
+            .waiting
+            .into_iter()
+            .map(|WaitingMusicChange { change, delay }| {
+                Ok(WaitingMusicChange {
+                    change: self.check_selection(&change)?,
+                    delay,
+                })
+            })
+            .collect::<Result<_, MusicOfferError>>()?;
+        Ok(MusicRequestState(MusicRequestCheckpoint {
+            waiting,
+            left_behind: checkpoint.left_behind,
+            active,
+            set,
+            track,
+            hold: checkpoint.hold,
+        }))
+    }
+
     pub fn validate_state(&self, state: &MusicRequestState) -> Result<(), MusicOfferError> {
-        let checkpoint = state.checkpoint();
-        if let Some(set) = &checkpoint.set {
-            self.validate_set(set)?;
+        let state = &state.0;
+        if let Some(set) = &state.set {
+            self.check_selected_set(set)?;
         }
-        if let MusicHeard::Track(track) = &checkpoint.track {
-            self.validate_track(track)?;
+        if let Some(track) = &state.track {
+            self.check_selected_track(track)?;
         }
-        if let Some(ActiveMusicChange::Counting { change, .. }) = &checkpoint.active {
-            self.validate_selection(change)?;
+        if let Some(ActiveMusicChange::Counting { change, .. }) = &state.active {
+            self.check_selected_music(change)?;
         }
-        for waiting in &checkpoint.waiting {
-            self.validate_selection(&waiting.change)?;
+        for waiting in &state.waiting {
+            self.check_selected_music(&waiting.change)?;
         }
         Ok(())
     }
 
-    fn validate_selection(&self, selection: &MusicSelection) -> Result<(), MusicOfferError> {
+    fn check_selected_music(&self, selection: &SelectedMusic) -> Result<(), MusicOfferError> {
         match selection {
-            MusicSelection::Silence => Ok(()),
-            MusicSelection::Set(set) => self.validate_set(set),
-            MusicSelection::Track(track) => self.validate_track(track),
+            SelectedMusic::Silence => Ok(()),
+            SelectedMusic::Set(set) => self.check_selected_set(set),
+            SelectedMusic::Track(track) => self.check_selected_track(track),
         }
     }
 
-    fn validate_set(&self, set: &MusicSet) -> Result<(), MusicOfferError> {
-        if self.sets.contains_key(set) {
+    fn check_selected_set(&self, set: &MusicSetId) -> Result<(), MusicOfferError> {
+        if self.sets.contains_key(set.name()) {
             Ok(())
         } else {
             Err(MusicOfferError::UnknownSet)
         }
     }
 
-    fn validate_track(&self, choice: &MusicTrackSelection) -> Result<(), MusicOfferError> {
-        match choice {
-            MusicTrackSelection::Shared(track) if self.resolve_track(track) != Some(choice) => {
+    fn check_selected_track(&self, track: &SelectedTrack) -> Result<(), MusicOfferError> {
+        match track {
+            SelectedTrack::Shared(track)
+                if !matches!(
+                    self.tracks.get(track.name()),
+                    Some(SelectedTrack::Shared(_))
+                ) =>
+            {
                 Err(MusicOfferError::UnknownTrack)
             }
-            MusicTrackSelection::Shared(_) | MusicTrackSelection::Place(_) => Ok(()),
+            SelectedTrack::Shared(_) | SelectedTrack::Place(_) => Ok(()),
+        }
+    }
+
+    fn check_selection(
+        &self,
+        selection: &MusicSelection,
+    ) -> Result<SelectedMusic, MusicOfferError> {
+        match selection {
+            MusicSelection::Silence => Ok(SelectedMusic::Silence),
+            MusicSelection::Set(set) => Ok(SelectedMusic::Set(self.check_set(set)?)),
+            MusicSelection::Track(track) => Ok(SelectedMusic::Track(self.check_track(track)?)),
+        }
+    }
+
+    fn check_set(&self, set: &MusicSet) -> Result<MusicSetId, MusicOfferError> {
+        self.resolve_set(set).ok_or(MusicOfferError::UnknownSet)
+    }
+
+    fn check_track(&self, choice: &MusicTrackSelection) -> Result<SelectedTrack, MusicOfferError> {
+        match choice {
+            MusicTrackSelection::Shared(track) => self
+                .resolve_shared_track(track)
+                .map(SelectedTrack::Shared)
+                .ok_or(MusicOfferError::UnknownTrack),
+            MusicTrackSelection::Place(place) => Ok(SelectedTrack::Place(*place)),
         }
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub enum ActiveMusicChange {
+pub enum ActiveMusicChange<Selection = MusicSelection> {
     Counting {
-        change: MusicSelection,
+        change: Selection,
         remaining: MusicPassesLeft,
     },
     LoadingSet,
@@ -460,12 +607,12 @@ pub enum MusicEffects {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct MusicRequestCheckpoint {
-    pub waiting: VecDeque<WaitingMusicChange>,
+pub struct MusicRequestCheckpoint<Selection = MusicSelection, Set = MusicSet, Track = MusicHeard> {
+    pub waiting: VecDeque<WaitingMusicChange<Selection>>,
     pub left_behind: MusicQueueSize,
-    pub active: Option<ActiveMusicChange>,
-    pub set: Option<MusicSet>,
-    pub track: MusicHeard,
+    pub active: Option<ActiveMusicChange<Selection>>,
+    pub set: Option<Set>,
+    pub track: Track,
     pub hold: MusicEffectHold,
 }
 
@@ -474,6 +621,7 @@ pub enum MusicCheckpointError {
     Capacity,
     FullWaitingBeforeService,
     LoadingWithoutCurrentSet,
+    Selection(MusicOfferError),
 }
 
 impl fmt::Display for MusicCheckpointError {
@@ -482,11 +630,18 @@ impl fmt::Display for MusicCheckpointError {
             Self::Capacity => "a music queue holds at most eight changes",
             Self::FullWaitingBeforeService => "eight waiting changes require an active change",
             Self::LoadingWithoutCurrentSet => "a pending music load requires a current set",
+            Self::Selection(error) => return error.fmt(f),
         })
     }
 }
 
 impl std::error::Error for MusicCheckpointError {}
+
+impl From<MusicOfferError> for MusicCheckpointError {
+    fn from(error: MusicOfferError) -> Self {
+        Self::Selection(error)
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NoMusicSetLoading;
@@ -499,39 +654,40 @@ impl fmt::Display for NoMusicSetLoading {
 
 impl std::error::Error for NoMusicSetLoading {}
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "MusicRequestCheckpoint", into = "MusicRequestCheckpoint")]
-pub struct MusicRequestState(MusicRequestCheckpoint);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MusicRequestState(
+    MusicRequestCheckpoint<SelectedMusic, MusicSetId, Option<SelectedTrack>>,
+);
 
-impl TryFrom<MusicRequestCheckpoint> for MusicRequestState {
-    type Error = MusicCheckpointError;
+impl Serialize for MusicRequestState {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.checkpoint().serialize(serializer)
+    }
+}
 
-    fn try_from(checkpoint: MusicRequestCheckpoint) -> Result<Self, Self::Error> {
-        let playable = checkpoint.playable_count();
-        if playable.saturating_add(usize::from(checkpoint.left_behind.get()))
-            > usize::from(CAPACITY)
-        {
+impl MusicRequestCheckpoint {
+    pub fn validate_queue(&self) -> Result<(), MusicCheckpointError> {
+        let playable = self.playable_count();
+        if playable.saturating_add(usize::from(self.left_behind.get())) > usize::from(CAPACITY) {
             return Err(MusicCheckpointError::Capacity);
         }
-        if playable == usize::from(CAPACITY) && checkpoint.active.is_none() {
+        if playable == usize::from(CAPACITY) && self.active.is_none() {
             return Err(MusicCheckpointError::FullWaitingBeforeService);
         }
-        if matches!(checkpoint.active, Some(ActiveMusicChange::LoadingSet))
-            && checkpoint.set.is_none()
-        {
+        if matches!(self.active, Some(ActiveMusicChange::LoadingSet)) && self.set.is_none() {
             return Err(MusicCheckpointError::LoadingWithoutCurrentSet);
         }
-        Ok(Self(checkpoint))
+        Ok(())
     }
 }
 
 impl From<MusicRequestState> for MusicRequestCheckpoint {
     fn from(state: MusicRequestState) -> Self {
-        state.0
+        state.checkpoint()
     }
 }
 
-impl MusicRequestCheckpoint {
+impl<Selection, Set, Track> MusicRequestCheckpoint<Selection, Set, Track> {
     fn playable_count(&self) -> usize {
         self.waiting
             .len()
@@ -545,16 +701,51 @@ impl MusicRequestState {
         left_behind: MusicQueueSize::EMPTY,
         active: None,
         set: None,
-        track: MusicHeard::Silence,
+        track: None,
         hold: MusicEffectHold::NONE,
     });
 
     #[must_use]
-    pub const fn checkpoint(&self) -> &MusicRequestCheckpoint {
-        &self.0
+    pub fn checkpoint(&self) -> MusicRequestCheckpoint {
+        let active = match &self.0.active {
+            None => None,
+            Some(ActiveMusicChange::LoadingSet) => Some(ActiveMusicChange::LoadingSet),
+            Some(ActiveMusicChange::Counting { change, remaining }) => {
+                Some(ActiveMusicChange::Counting {
+                    change: change.named(),
+                    remaining: *remaining,
+                })
+            }
+        };
+        MusicRequestCheckpoint {
+            waiting: self
+                .0
+                .waiting
+                .iter()
+                .map(|change| WaitingMusicChange {
+                    change: change.change.named(),
+                    delay: change.delay,
+                })
+                .collect(),
+            left_behind: self.0.left_behind,
+            active,
+            set: self.set_name(),
+            track: self.heard(),
+            hold: self.0.hold,
+        }
     }
 
-    pub fn offer(&mut self, request: PreparedMusicRequest, demo: DemoPlayback) -> MusicOfferResult {
+    fn set_name(&self) -> Option<MusicSet> {
+        self.0.set.as_ref().map(|set| set.name().clone())
+    }
+
+    fn heard(&self) -> MusicHeard {
+        self.0.track.as_ref().map_or(MusicHeard::Silence, |track| {
+            MusicHeard::Track(track.named())
+        })
+    }
+
+    fn offer(&mut self, request: PreparedMusicRequest, demo: DemoPlayback) -> MusicOfferResult {
         if demo == DemoPlayback::Active {
             return MusicOfferResult::IgnoredInDemo;
         }
@@ -581,16 +772,16 @@ impl MusicRequestState {
             } else {
                 MusicWaiting::Ready
             },
-            set: self.0.set.clone(),
-            track: self.0.track.clone(),
+            set: self.set_name(),
+            track: self.heard(),
         }
     }
 
     #[must_use]
     pub const fn set_loading(&self) -> Option<&MusicSet> {
-        match &self.0.active {
-            Some(ActiveMusicChange::LoadingSet) => self.0.set.as_ref(),
-            Some(ActiveMusicChange::Counting { .. }) | None => None,
+        match (&self.0.active, &self.0.set) {
+            (Some(ActiveMusicChange::LoadingSet), Some(set)) => Some(set.name()),
+            _ => None,
         }
     }
 
@@ -607,7 +798,7 @@ impl MusicRequestState {
             return None;
         }
         self.select(&change);
-        Some(change)
+        Some(change.named())
     }
 
     pub fn complete_set_load(&mut self) -> Result<(), NoMusicSetLoading> {
@@ -626,7 +817,7 @@ impl MusicRequestState {
         }
     }
 
-    fn take_a_place(&mut self, change: WaitingMusicChange) {
+    fn take_a_place(&mut self, change: WaitingMusicChange<SelectedMusic>) {
         self.0.left_behind = self.0.left_behind.one_fewer();
         self.0.waiting.push_back(change);
         if self.0.active.is_none() && self.0.waiting.len() == usize::from(CAPACITY) {
@@ -651,23 +842,21 @@ impl MusicRequestState {
             });
     }
 
-    fn select(&mut self, change: &MusicSelection) {
+    fn select(&mut self, change: &SelectedMusic) {
         match change {
-            MusicSelection::Silence => self.track_takes_effect(MusicHeard::Silence),
-            MusicSelection::Track(track) => {
-                self.track_takes_effect(MusicHeard::Track(track.clone()));
-            }
-            MusicSelection::Set(set) => self.set_takes_effect(set),
+            SelectedMusic::Silence => self.track_takes_effect(None),
+            SelectedMusic::Track(track) => self.track_takes_effect(Some(track.clone())),
+            SelectedMusic::Set(set) => self.set_takes_effect(set),
         }
     }
 
-    fn track_takes_effect(&mut self, heard: MusicHeard) {
+    fn track_takes_effect(&mut self, heard: Option<SelectedTrack>) {
         self.0.track = heard;
         self.0.hold = MusicEffectHold::FULL;
         self.start_oldest();
     }
 
-    fn set_takes_effect(&mut self, set: &MusicSet) {
+    fn set_takes_effect(&mut self, set: &MusicSetId) {
         self.0.set = Some(set.clone());
         self.0.active = Some(ActiveMusicChange::LoadingSet);
     }

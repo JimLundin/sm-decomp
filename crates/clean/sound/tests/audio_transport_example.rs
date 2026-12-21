@@ -179,8 +179,8 @@ fn complete_public_caller_example() {
         audio.sender.senders[SoundGroup::Action].progress,
         SenderProgress::AwaitCue(CueId::PlainSpin)
     );
-    let restored: State = restore(&save(audio));
-    assert_eq!(&restored, audio);
+    let restored: State = restore(&save(&audio));
+    assert_eq!(restored, audio);
     let mut resumed = AudioPlayback::restore(&content, INVENTED, restored, None).unwrap();
     for _ in 0..6 {
         resumed.play(&[], EVERY_FRAME).unwrap();
@@ -417,6 +417,33 @@ fn admission_refuses_effect_content_beyond_its_group_or_timbres() {
         Err(Inadmissible::EffectContent)
     );
 }
+#[test]
+fn playback_restore_pairs_every_saved_track_with_its_graph() {
+    let content = invented_content();
+    let state = new_audio();
+    for kept in 0..=content.tracks.len() {
+        let mut content = content.clone();
+        let mut state = state.clone();
+        content.tracks.truncate(kept);
+        state.song.tracks.truncate(kept);
+        let restored = AudioPlayback::restore(&content, INVENTED, state.clone(), None).unwrap();
+        assert_eq!(restored.into_state(), state);
+    }
+
+    let mut extra_state = state.clone();
+    extra_state.song.tracks.push(state.song.tracks[0].clone());
+    assert_eq!(
+        AudioPlayback::restore(&content, INVENTED, extra_state, None).unwrap_err(),
+        Inadmissible::SavedSong,
+    );
+    let mut extra_graph = content.clone();
+    extra_graph.tracks.push(content.tracks[0].clone());
+    assert_eq!(
+        AudioPlayback::restore(&extra_graph, INVENTED, state, None).unwrap_err(),
+        Inadmissible::SavedSong,
+    );
+}
+
 #[test]
 fn admission_refuses_a_saved_song_off_its_graph_or_mix() {
     let refused = |change: fn(&mut SongState)| {
@@ -673,7 +700,7 @@ fn admission_refuses_a_saved_reply_identity_other_than_the_resident_one() {
 }
 
 fn resume_same_content<'a>(content: &'a Content, audio: &AudioPlayback<'_>) -> AudioPlayback<'a> {
-    let restored = restore(&save(audio.state()));
+    let restored = restore(&save(&audio.state()));
     let resumed = AudioPlayback::restore(content, INVENTED, restored, None).unwrap();
     assert_eq!(resumed.state(), audio.state());
     resumed
@@ -725,7 +752,7 @@ fn an_offer_without_a_clip_restores_until_the_driver_consumes_it() {
     );
     assert_eq!(audio.state().groups[contact].staged, Request::Cue(silence));
     assert_eq!(audio.state().groups[contact].playback, Playback::Empty);
-    let before = audio.state().clone();
+    let before = audio.state();
     let mut same_bank = resume_same_content(&content, &audio);
 
     let footstep = EffectWork::Offer(EffectOffer::usual(CueId::Footstep));
@@ -735,7 +762,7 @@ fn an_offer_without_a_clip_restores_until_the_driver_consumes_it() {
         cue: silence,
     });
     assert_eq!(audio.play(&work, EVERY_FRAME), refusal);
-    assert_eq!(audio.state(), &before);
+    assert_eq!(audio.state(), before);
     assert_eq!(same_bank.play(&work, EVERY_FRAME), refusal);
     assert_eq!(same_bank.into_state(), before);
 }

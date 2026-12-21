@@ -62,7 +62,7 @@ pub(super) fn decode(
     for (cue, parts) in OPENING_CLIPS {
         let name = cue_name(cue);
         let in_cue = |error: Refused| error.in_record(&format!("sound cue {name}"));
-        let alias = native_alias(cue).ok_or_else(|| in_cue(cue_fault()))?;
+        let alias = native_alias(cue);
         if !ports.insert((alias.group, alias.byte))
             || aliases.insert(name.to_owned(), alias).is_some()
         {

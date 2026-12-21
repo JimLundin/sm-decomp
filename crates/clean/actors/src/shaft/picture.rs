@@ -92,7 +92,7 @@ impl ScreenPoint {
 pub struct EffectSlot(Bounded<u8, 0, LAST_EFFECT_SLOT>);
 
 const LAST_EFFECT_SLOT: u16 = 17;
-pub(crate) const EFFECT_SLOT_COUNT: usize = EffectSlot(Bounded::HIGHEST).index() + 1;
+pub(crate) const EFFECT_SLOT_COUNT: usize = Bounded::<u8, 0, LAST_EFFECT_SLOT>::COUNT;
 
 impl EffectSlot {
     #[must_use]
@@ -109,10 +109,7 @@ impl EffectSlot {
 
     #[must_use]
     pub const fn index(self) -> usize {
-        let mut bytes = [0; size_of::<usize>()];
-        let [low, ..] = &mut bytes;
-        *low = self.0.get();
-        usize::from_le_bytes(bytes)
+        types::bounded::byte_index(self.0.get())
     }
 }
 

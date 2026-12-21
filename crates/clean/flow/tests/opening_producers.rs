@@ -25,7 +25,7 @@ use scenes::title::{self, TitleStage, TitleState};
 use serde::{Serialize, de::DeserializeOwned};
 use sound::{
     ActiveMusicChange, DemoPlayback, MusicBank, MusicBankRow, MusicEffectHold, MusicHeard,
-    MusicQueueSize, MusicRequestCheckpoint, MusicRequestState, MusicSet, MusicTrack,
+    MusicQueueSize, MusicRequestCheckpoint, MusicSet, MusicTrack,
 };
 use types::file_select::{LoadStep as FileLoadStep, Slot};
 use types::options::{FileBegins, Settings};
@@ -83,6 +83,14 @@ fn restore<T: Serialize + DeserializeOwned + Eq + core::fmt::Debug>(state: &T) -
     loaded
 }
 
+fn restore_music(state: &OpeningMusicState) -> OpeningMusicState {
+    let saved = toml::to_string(state).unwrap();
+    let wire: flow::modes::SavedOpeningMusicState = toml::from_str(&saved).unwrap();
+    let loaded = wire.restore(&bank()).unwrap();
+    assert_eq!(*state, loaded);
+    loaded
+}
+
 fn effects(report: &OpeningCutReport) -> usize {
     report
         .events
@@ -120,7 +128,7 @@ fn title_holds_open_at_zero_ends_and_refuses_a_way_out_across_two_ends() {
     assert_eq!(title.stage, TitleStage::OpeningPlays);
     assert_eq!(services(&report), 0);
     assert_eq!(effects(&report), 1);
-    state = restore(&state);
+    state = restore_music(&state);
     title = restore(&title);
     let before = (state.clone(), title);
     assert_eq!(
@@ -274,7 +282,7 @@ fn hold_before_menu_work(flow: &mut OpeningMusicState, recipient: OpeningRecipie
     assert_eq!(report.active, recipient.mode());
     assert_eq!(report.events, [OpeningEvent::Service(None)]);
     assert_eq!(flow.pass(), OpeningMusicPass::Open);
-    *flow = restore(flow);
+    *flow = restore_music(flow);
 }
 
 #[test]
@@ -346,7 +354,7 @@ fn assert_dispatch(way_out: WayOut, recipient: OpeningRecipient) {
     let report = options_cut(&mut state, &mut options, FrameEnd::NoneFinished).unwrap();
     assert_dispatch_events(&report, recipient, FirstWork::NextNewWork, 0);
     assert_eq!(state.pass(), OpeningMusicPass::AwaitingDispatchEnd);
-    state = restore(&state);
+    state = restore_music(&state);
     let wrong = if recipient.mode() == Mode::Arrival {
         Mode::Rooms
     } else {
@@ -437,7 +445,7 @@ fn options_refuses_unsupported_dispatch_after_restore() {
         settings: Settings::default(),
     };
     let mut options = restore(&options);
-    state = restore(&state);
+    state = restore_music(&state);
     let before = (state.clone(), options);
     assert_eq!(
         options_cut(&mut state, &mut options, one()),
@@ -483,7 +491,7 @@ fn a_real_intro_publishes_a_final_picture_after_its_pass_retires() {
         assert_eq!((report.completed, report.published), (1, 0));
         assert_eq!(state.pass(), OpeningMusicPass::AwaitingPass);
         assert_eq!(intro.publication(), Publication::Pending);
-        state = restore(&state);
+        state = restore_music(&state);
         intro = restore(&intro);
         let held = intro_cut(
             &mut state,
@@ -535,7 +543,7 @@ fn final_intro_publication_before_its_end_keeps_the_outgoing_owner() {
     assert_eq!(effects(&report.cut), 0);
     assert_eq!((report.completed, report.published), (0, 1));
     assert_eq!(state.pending_end(), Some(ModeEnd::IntroFinished));
-    state = restore(&state);
+    state = restore_music(&state);
     intro = restore(&intro);
     let (mut state, report) =
         held_then_retired(state, OpeningRecipient::Intro(intro.publication()));
@@ -560,16 +568,14 @@ fn flight_service(state: &mut OpeningMusicState) {
 
 #[test]
 fn an_untrusted_restore_refuses_before_touching_any_owner() {
-    let loading: MusicRequestState = MusicRequestCheckpoint {
+    let loading = MusicRequestCheckpoint {
         active: Some(ActiveMusicChange::LoadingSet),
         set: Some(MusicSet::TITLE),
         track: MusicHeard::Silence,
         waiting: std::collections::VecDeque::default(),
         left_behind: MusicQueueSize::EMPTY,
         hold: MusicEffectHold::FULL,
-    }
-    .try_into()
-    .unwrap();
+    };
     let idle = OpeningMusicState::POWER_ON;
     let loaded = OpeningMusicState::admit(
         OpeningMusicCheckpoint {
@@ -585,7 +591,10 @@ fn an_untrusted_restore_refuses_before_touching_any_owner() {
     let saved = toml::to_string(&loaded)
         .unwrap()
         .replace("continuation = \"Open\"", "continuation = \"Ready\"");
-    let restored = toml::from_str::<OpeningMusicState>(&saved).unwrap();
+    let restored = toml::from_str::<flow::modes::SavedOpeningMusicState>(&saved)
+        .unwrap()
+        .restore(&bank())
+        .unwrap();
     let cut = OpeningCut {
         load: MusicLoadTiming::MayReturn,
         ..ordinary(
@@ -597,7 +606,7 @@ fn an_untrusted_restore_refuses_before_touching_any_owner() {
 
     let flight = OpeningMusicState::admit(
         OpeningMusicCheckpoint {
-            music: idle.music().clone(),
+            music: idle.music().checkpoint(),
             pass: OpeningMusicPass::AwaitingPass,
             pending_end: Some(ModeEnd::CeresFlightFinished),
             dispatched_file: None,
@@ -607,11 +616,11 @@ fn an_untrusted_restore_refuses_before_touching_any_owner() {
     )
     .unwrap();
     assert_bad_cut(
-        restore(&flight),
+        restore_music(&flight),
         ordinary(OpeningRecipient::Outside(Mode::Arrival), one()),
     );
     let invalid = OpeningMusicCheckpoint {
-        music: idle.music().clone(),
+        music: idle.music().checkpoint(),
         pass: OpeningMusicPass::Open,
         pending_end: Some(ModeEnd::CeresFlightFinished),
         dispatched_file: None,

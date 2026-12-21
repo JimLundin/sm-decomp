@@ -172,15 +172,17 @@ pub(crate) fn play(
     Ok(rows.report((row, start), SEED_HELD, (held, stop)))
 }
 
-pub(crate) fn restored<T: serde::Serialize + serde::de::DeserializeOwned + PartialEq>(
+pub(crate) fn restored<T: serde::Serialize + PartialEq, Saved: serde::de::DeserializeOwned>(
     original: &T,
     cut: u64,
     owner: &'static str,
+    restore: impl FnOnce(Saved) -> Result<T, Outcome>,
 ) -> Result<T, Outcome> {
     let failure = || data_failure(Some(cut), owner);
     let bytes =
         canonical::try_to_bytes(original).map_err(|_| Outcome::CheckpointFailure { cut })?;
-    let restored = canonical::from_bytes(&bytes).map_err(|_| failure())?;
+    let saved = canonical::from_bytes(&bytes).map_err(|_| failure())?;
+    let restored = restore(saved)?;
     if original != &restored {
         return Err(failure());
     }

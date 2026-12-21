@@ -384,7 +384,7 @@ pub enum EffectWork {
 
 pub type EffectServiceResult = EnumMap<SoundGroup, Option<Request>>;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum EffectService {
     Ordinary(EnumMap<SoundGroup, Request>),
     Held,

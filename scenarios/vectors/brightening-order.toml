@@ -6,10 +6,13 @@ entries = ["BrighteningActorTurn"]
 source = "recorded"
 row = "Ceres ordinary passage"
 first = 305
-starts = ["Began", "Continues", "Began", "Continues", "Continues"]
-fade_steps = ["Pending", "Ready", "Pending", "Pending", "Ready"]
-actor_increments = [2, 0, 2, 0, 0]
-finished = ["Overrun", "Finished", "Overrun", "Overrun", "Finished"]
+cuts = [
+    { start = "Began", fade = "Pending", actor_increment = 2, finished = "Overrun" },
+    { start = "Continues", fade = "Ready", actor_increment = 0, finished = "Finished" },
+    { start = "Began", fade = "Pending", actor_increment = 2, finished = "Overrun" },
+    { start = "Continues", fade = "Pending", actor_increment = 0, finished = "Overrun" },
+    { start = "Continues", fade = "Ready", actor_increment = 0, finished = "Finished" },
+]
 
 [[brightening]]
 id = "R-ordinary-boss-door"
@@ -17,10 +20,13 @@ entries = ["BrighteningActorTurn"]
 source = "recorded"
 row = "Ridley approach passage"
 first = 281
-starts = ["Began", "Continues", "Began", "Continues", "Continues"]
-fade_steps = ["Pending", "Ready", "Pending", "Pending", "Ready"]
-actor_increments = [2, 0, 2, 0, 0]
-finished = ["Overrun", "Finished", "Overrun", "Overrun", "Finished"]
+cuts = [
+    { start = "Began", fade = "Pending", actor_increment = 2, finished = "Overrun" },
+    { start = "Continues", fade = "Ready", actor_increment = 0, finished = "Finished" },
+    { start = "Began", fade = "Pending", actor_increment = 2, finished = "Overrun" },
+    { start = "Continues", fade = "Pending", actor_increment = 0, finished = "Overrun" },
+    { start = "Continues", fade = "Ready", actor_increment = 0, finished = "Finished" },
+]
 
 [[brightening]]
 id = "R-shaft-interrupted"
@@ -28,10 +34,13 @@ entries = ["BrighteningActorTurn"]
 source = "recorded"
 row = "Escape shaft passage"
 first = 239
-starts = ["Began", "Continues", "Began", "Continues", "Continues"]
-fade_steps = ["Pending", "Ready", "Pending", "Pending", "Ready"]
-actor_increments = [5, 0, 5, 0, 0]
-finished = ["Overrun", "Finished", "Overrun", "Overrun", "Finished"]
+cuts = [
+    { start = "Began", fade = "Pending", actor_increment = 5, finished = "Overrun" },
+    { start = "Continues", fade = "Ready", actor_increment = 0, finished = "Finished" },
+    { start = "Began", fade = "Pending", actor_increment = 5, finished = "Overrun" },
+    { start = "Continues", fade = "Pending", actor_increment = 0, finished = "Overrun" },
+    { start = "Continues", fade = "Ready", actor_increment = 0, finished = "Finished" },
+]
 
 [[brightening]]
 id = "C-start-and-step"
@@ -55,10 +64,10 @@ entries = ["BrighteningActorTurn"]
 source = "recorded"
 row = "Ceres ordinary passage"
 first = 343
-starts = ["Began", "Began"]
-fade_steps = ["Ready", "Ready"]
-actor_increments = [2, 2]
-finished = ["Finished", "Finished"]
+cuts = [
+    { start = "Began", fade = "Ready", actor_increment = 2, finished = "Finished" },
+    { start = "Began", fade = "Ready", actor_increment = 2, finished = "Finished" },
+]
 
 [[brightening]]
 id = "R-boss-door-same-cut"
@@ -66,10 +75,10 @@ entries = ["BrighteningActorTurn"]
 source = "recorded"
 row = "Ridley approach passage"
 first = 319
-starts = ["Began", "Began"]
-fade_steps = ["Ready", "Ready"]
-actor_increments = [2, 2]
-finished = ["Finished", "Finished"]
+cuts = [
+    { start = "Began", fade = "Ready", actor_increment = 2, finished = "Finished" },
+    { start = "Began", fade = "Ready", actor_increment = 2, finished = "Finished" },
+]
 
 [[brightening]]
 id = "R-shaft-same-cut"
@@ -77,10 +86,10 @@ entries = ["BrighteningActorTurn"]
 source = "recorded"
 row = "Escape shaft passage"
 first = 277
-starts = ["Began", "Began"]
-fade_steps = ["Ready", "Ready"]
-actor_increments = [5, 5]
-finished = ["Finished", "Finished"]
+cuts = [
+    { start = "Began", fade = "Ready", actor_increment = 5, finished = "Finished" },
+    { start = "Began", fade = "Ready", actor_increment = 5, finished = "Finished" },
+]
 
 [[brightening]]
 id = "C-start-holds-shade"

@@ -148,56 +148,114 @@ pub enum WarningGlowUpdate {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ActorAction {
+    Door {
+        run: Run,
+        shake_frames_left: u16,
+    },
+    Ridley {
+        shake: Option<ShakeStart>,
+        stage: Option<Stage>,
+        placed: Option<PlacedWalls>,
+        flyby: Option<FlybyRequests>,
+        sounds: Vec<EffectOffer>,
+        picture_sound: Option<EffectOffer>,
+        late_room_sound: Option<EffectOffer>,
+    },
+    Warning {
+        defeat: Option<CeresDefeat>,
+        sound: Option<EffectOffer>,
+    },
+    Overlay {
+        turn: OverlayTurn,
+        drew: Option<u16>,
+    },
+    Vent(VentTurn),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ActorTurn {
     pub at: Slot,
-    pub shake: Option<ShakeStart>,
-    pub drew: Option<u16>,
-    pub stage: Option<Stage>,
-    pub defeat: Option<CeresDefeat>,
+    pub action: ActorAction,
     pub hit: Option<FrameHit>,
-    pub placed: Option<PlacedWalls>,
     pub colours: Vec<ShownColours>,
-    pub door_shake_frames_left: Option<u16>,
-    pub sounds: Vec<EffectOffer>,
-    pub picture_sound: Option<EffectOffer>,
-    pub late_room_sound: Option<EffectOffer>,
-    pub vent: Option<VentTurn>,
-    pub overlay: Option<OverlayTurn>,
-    pub flyby: Option<FlybyRequests>,
 }
 
 impl ActorTurn {
     #[must_use]
-    pub const fn quiet(at: Slot) -> Self {
+    pub const fn new(at: Slot, action: ActorAction) -> Self {
         Self {
             at,
-            shake: None,
-            drew: None,
-            stage: None,
-            defeat: None,
+            action,
             hit: None,
-            placed: None,
             colours: Vec::new(),
-            door_shake_frames_left: None,
-            sounds: Vec::new(),
-            picture_sound: None,
-            late_room_sound: None,
-            vent: None,
-            overlay: None,
-            flyby: None,
         }
     }
 
-    fn door_run(&self, actors: &StationActors) -> Option<Run> {
-        self.door_shake_frames_left?;
-        let StationActor::Room(RoomActor::Door(door)) = actors.get(self.at)? else {
-            return None;
-        };
-        Some(Run {
-            door: *door,
-            sounds: self.sounds.clone(),
-            shake: self.shake,
-        })
+    #[must_use]
+    pub const fn shake(&self) -> Option<ShakeStart> {
+        match &self.action {
+            ActorAction::Door { run, .. } => run.shake,
+            ActorAction::Ridley { shake, .. } => *shake,
+            ActorAction::Warning { .. } | ActorAction::Overlay { .. } | ActorAction::Vent(_) => {
+                None
+            }
+        }
+    }
+
+    #[must_use]
+    pub const fn drew(&self) -> Option<u16> {
+        if let ActorAction::Overlay { drew, .. } = &self.action {
+            *drew
+        } else {
+            None
+        }
+    }
+
+    #[must_use]
+    pub const fn stage(&self) -> Option<Stage> {
+        match &self.action {
+            ActorAction::Ridley { stage, .. } => *stage,
+            ActorAction::Warning {
+                defeat: Some(_), ..
+            } => Some(Stage::Escape),
+            ActorAction::Door { .. }
+            | ActorAction::Warning { defeat: None, .. }
+            | ActorAction::Overlay { .. }
+            | ActorAction::Vent(_) => None,
+        }
+    }
+
+    #[must_use]
+    pub const fn placed(&self) -> Option<PlacedWalls> {
+        if let ActorAction::Ridley { placed, .. } = &self.action {
+            *placed
+        } else {
+            None
+        }
+    }
+
+    #[must_use]
+    pub const fn vent(&self) -> Option<VentTurn> {
+        if let ActorAction::Vent(turn) = &self.action {
+            Some(*turn)
+        } else {
+            None
+        }
+    }
+
+    #[must_use]
+    pub fn sounds(&self) -> &[EffectOffer] {
+        match &self.action {
+            ActorAction::Door { run, .. } => &run.sounds,
+            ActorAction::Ridley { sounds, .. } => sounds,
+            ActorAction::Warning { sound, .. } => sound.as_slice(),
+            ActorAction::Overlay { turn, .. } => turn
+                .burst
+                .as_ref()
+                .map_or(&[], |burst| core::slice::from_ref(&burst.sound)),
+            ActorAction::Vent(_) => &[],
+        }
     }
 }
 
@@ -234,15 +292,32 @@ impl ActorsFrame {
     pub fn sounds(&self) -> impl Iterator<Item = EffectOffer> + '_ {
         self.turns
             .iter()
-            .flat_map(|turn| turn.sounds.iter().copied())
+            .flat_map(|turn| turn.sounds().iter().copied())
     }
 
     #[must_use]
-    pub fn door_runs(&self, actors: &StationActors) -> Vec<Run> {
+    pub fn door_runs(&self) -> Vec<Run> {
         self.turns
             .iter()
-            .filter_map(|turn| turn.door_run(actors))
+            .filter_map(|turn| match &turn.action {
+                ActorAction::Door { run, .. } => Some(run.clone()),
+                ActorAction::Ridley { .. }
+                | ActorAction::Warning { .. }
+                | ActorAction::Overlay { .. }
+                | ActorAction::Vent(_) => None,
+            })
             .collect()
+    }
+
+    #[must_use]
+    pub fn overlay(&self) -> Option<OverlayTurn> {
+        self.turns.iter().find_map(|turn| match turn.action {
+            ActorAction::Overlay { turn, .. } => Some(turn),
+            ActorAction::Door { .. }
+            | ActorAction::Ridley { .. }
+            | ActorAction::Warning { .. }
+            | ActorAction::Vent(_) => None,
+        })
     }
 
     #[must_use]
@@ -284,12 +359,13 @@ impl ActorsFrame {
         let inputs = self.door_inputs(start);
         let run = door.run(&inputs, rules, door_program)?;
         *door = run.door;
-        Some(ActorTurn {
-            shake: run.shake,
-            door_shake_frames_left: Some(inputs.shake_frames_left),
-            sounds: run.sounds,
-            ..ActorTurn::quiet(at)
-        })
+        Some(ActorTurn::new(
+            at,
+            ActorAction::Door {
+                run,
+                shake_frames_left: inputs.shake_frames_left,
+            },
+        ))
     }
 
     fn fold(
@@ -298,32 +374,40 @@ impl ActorsFrame {
         presence: HerPresence,
         free: &mut usize,
     ) -> Option<[StationActor; 2]> {
-        if let Some(start) = turn.shake {
+        if let Some(start) = turn.shake() {
             self.shake = Some(ShakeUnderWay { start, by: turn.at });
         }
         turn.hit = turn
             .hit
             .filter(|_| self.hit.is_none() && presence == HerPresence::InTheRoom);
         self.hit = self.hit.or(turn.hit);
-        if turn.defeat.is_some() {
+        if matches!(
+            turn.action,
+            ActorAction::Warning {
+                defeat: Some(_),
+                ..
+            }
+        ) {
             self.progress.ridley = RidleyOutcome::Defeated;
-            turn.stage = Some(Stage::Escape);
         }
-        if let Some(stage) = turn.stage {
+        if let Some(stage) = turn.stage() {
             self.progress.stage = stage;
         }
-        if let Some(random) = turn.drew {
+        if let Some(random) = turn.drew() {
             self.random = random;
         }
-        self.flyby = self.flyby.or(turn.flyby);
-        let arrivals = turn.placed.map(PlacedWalls::arrivals).and_then(|walls| {
-            *free = free.checked_sub(walls.len())?;
-            Some(walls)
-        });
-        turn.placed = turn.placed.filter(|_| arrivals.is_some());
-        if let Some(walls) = turn.placed {
-            self.goal = Some(walls.left.colours(self.progress.stage));
-        }
+        let arrivals = if let ActorAction::Ridley { flyby, placed, .. } = &mut turn.action {
+            self.flyby = self.flyby.or(*flyby);
+            placed.take().and_then(|walls| {
+                let arrivals = walls.arrivals();
+                *free = free.checked_sub(arrivals.len())?;
+                *placed = Some(walls);
+                self.goal = Some(walls.left.colours(self.progress.stage));
+                Some(arrivals)
+            })
+        } else {
+            None
+        };
         self.turns.push(turn);
         arrivals
     }

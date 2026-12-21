@@ -46,7 +46,7 @@ pub fn load(rom: Lorom<'_>) -> Result<AreaMaps, Refused> {
             station: MapCells::from_bitmap(&bytes),
         });
     }
-    Ok(AreaMaps(maps))
+    AreaMaps::try_from(maps).map_err(|fault| Refused::new(&fault.to_string(), Why::Layout))
 }
 
 #[cfg(test)]

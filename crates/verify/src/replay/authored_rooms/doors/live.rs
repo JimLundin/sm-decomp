@@ -307,7 +307,7 @@ pub(crate) fn run(case: &DoorCase) {
     };
     let mut origin = scenario.fresh();
     let mut saved = None;
-    check(case, &scenario, &origin, &case.contacts);
+    check(&scenario, &origin, &case.contacts);
 
     for stage in &case.stage {
         if let Some(redirect) = &stage.redirect {
@@ -330,12 +330,7 @@ pub(crate) fn run(case: &DoorCase) {
         }
         if stage.restore.is_some() {
             let mut fresh = scenario.fresh();
-            check(
-                case,
-                &scenario,
-                &fresh,
-                &stage.fresh.as_ref().unwrap().contacts,
-            );
+            check(&scenario, &fresh, &stage.fresh.as_ref().unwrap().contacts);
             fresh.restore_passage(saved.as_ref().unwrap()).unwrap();
             origin = fresh;
         }
@@ -347,7 +342,7 @@ pub(crate) fn run(case: &DoorCase) {
             );
         }
         if let Some(contacts) = &stage.contacts {
-            check(case, &scenario, &origin, contacts);
+            check(&scenario, &origin, contacts);
         }
         for expected in &stage.transition {
             scenario.approach(case, &origin, expected);
@@ -355,8 +350,12 @@ pub(crate) fn run(case: &DoorCase) {
     }
 }
 
-fn check(case: &DoorCase, scenario: &Scenario, live: &played::State, contacts: &[super::Contact]) {
-    case.check_contacts(
+fn check(
+    scenario: &Scenario,
+    live: &played::State,
+    contacts: &vector_file::NonEmpty<super::Contact>,
+) {
+    DoorCase::check_contacts(
         &scenario.admitted.content().rooms,
         &live.passage.room,
         contacts,

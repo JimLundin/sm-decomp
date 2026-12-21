@@ -145,7 +145,6 @@ fn append_group(order: &SpriteFrameOrder, cursor: &mut SlotsUsed, group: &GroupR
 #[test]
 fn every_append_plan_passes() {
     let vectors = fixtures().append;
-    assert!(!vectors.is_empty());
     let order = SpriteFrameOrder::only(SpriteLayer::SceneObjects);
     for vector in &vectors {
         let mut cursor = SlotsUsed::restore(Rules::REFERENCE, vector.start).unwrap();
@@ -395,7 +394,6 @@ impl CursorVector {
 #[test]
 fn every_contribution_vector_passes() {
     let vectors = fixtures().contribution;
-    assert!(!vectors.is_empty());
     for vector in &vectors {
         match vector {
             ContributionVector::Ordered(ordered) => ordered.check(),

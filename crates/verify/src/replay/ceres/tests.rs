@@ -1,6 +1,6 @@
 use super::{Slot, expected};
 use crate::replay::compare::Observation;
-use actors::door::{Solidity, Visibility};
+use actors::door::{RidleyDraw, Solidity, Visibility};
 
 fn write(wram: &mut [u8], at: usize, value: u16) {
     wram[at..at.saturating_add(2)].copy_from_slice(&value.to_le_bytes());
@@ -26,6 +26,7 @@ fn expected_flags_and_figure_are_observed_independently_of_phase()
     let mut wram = captured_door();
     write(&mut wram, 0x0F8E, 0xFA13);
     write(&mut wram, 0x0F86, 0x8000);
+    write(&mut wram, 0x0FAA, 1);
     let observed = expected(&wram, Slot::try_from(0).unwrap()).unwrap();
     let closed = super::Figure {
         facing: types::Side::Right,
@@ -34,5 +35,9 @@ fn expected_flags_and_figure_are_observed_independently_of_phase()
     assert!(observed.contains(&Observation::encoded("ceres.figure", &Some(closed))?));
     assert!(observed.contains(&Observation::encoded("ceres.shown", &Visibility::Shown)?));
     assert!(observed.contains(&Observation::encoded("ceres.solid", &Solidity::Solid)?));
+    assert!(observed.contains(&Observation::encoded(
+        "ceres.drawn-with-ridley",
+        &RidleyDraw::WithRidley,
+    )?));
     Ok(())
 }

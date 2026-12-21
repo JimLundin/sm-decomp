@@ -15,7 +15,7 @@ struct Vector {
     _entries: Vec<String>,
     rules: Option<RulesRow>,
     before: StateRow,
-    steps: Vec<Step>,
+    steps: vector_file::NonEmpty<Step>,
     after: StateRow,
 }
 
@@ -79,7 +79,7 @@ enum Placed {
     Beyond(u16),
 }
 
-fn vectors() -> Vec<Vector> {
+fn vectors() -> vector_file::NonEmpty<Vector> {
     vector_file::load_vectors("sprite-budget").expect("the vector file reads")
 }
 

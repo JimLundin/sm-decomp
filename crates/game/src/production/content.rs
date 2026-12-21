@@ -1,13 +1,34 @@
 use super::AdmissionFault;
 use crate::exact::checkpoint_identity::Identity;
-use data::assets::samus::{PoseContent, PoseContentFault};
+use data::assets::samus::{MovementPoses, PoseContent, PoseContentFault};
 use player::pose::Pose;
 use types::Radius;
 use types::weapons::FiringDirection;
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(try_from = "PoseRows")]
 pub struct MovementContent {
+    poses: MovementPoses,
+}
+
+#[derive(serde::Deserialize)]
+struct PoseRows {
     poses: Vec<PoseContent>,
+}
+
+impl TryFrom<PoseRows> for MovementContent {
+    type Error = &'static str;
+
+    fn try_from(rows: PoseRows) -> Result<Self, Self::Error> {
+        Self::new(rows.poses).map_err(|_| "invalid Samus movement pose content")
+    }
+}
+
+const fn pose_fault(fault: PoseContentFault) -> AdmissionFault {
+    match fault {
+        PoseContentFault::Conflicting(pose) => AdmissionFault::ConflictingPose(pose),
+        PoseContentFault::Missing(pose) => AdmissionFault::MissingPose(pose),
+    }
 }
 
 impl MovementContent {
@@ -16,21 +37,21 @@ impl MovementContent {
     }
 
     pub fn new(poses: Vec<PoseContent>) -> Result<Self, AdmissionFault> {
+        let poses = MovementPoses::new(poses).map_err(pose_fault)?;
         let content = Self { poses };
         content.validate()?;
         Ok(content)
     }
 
     pub(super) fn validate(&self) -> Result<(), AdmissionFault> {
-        PoseContent::validate(&self.poses).map_err(|fault| match fault {
-            PoseContentFault::Conflicting(pose) => AdmissionFault::ConflictingPose(pose),
-            PoseContentFault::Missing(pose) => AdmissionFault::MissingPose(pose),
-        })
+        self.poses.require_cartridge_poses().map_err(pose_fault)
     }
 
     #[cfg(test)]
-    pub(crate) const fn unread() -> Self {
-        Self { poses: Vec::new() }
+    pub(crate) fn unread() -> Self {
+        Self {
+            poses: MovementPoses::default(),
+        }
     }
 
     #[must_use]
@@ -44,7 +65,7 @@ impl MovementContent {
     }
 
     pub(super) fn pose(&self, pose: Pose) -> Option<&PoseContent> {
-        PoseContent::select(&self.poses, pose)
+        self.poses.get(pose)
     }
 }
 

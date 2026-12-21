@@ -39,7 +39,7 @@ fn a_refused_write_cannot_restore_as_a_valid_empty_checkpoint() {
     let refused = Saved { skipped: None };
     assert_eq!(canonical::from_bytes::<Saved>(&empty).unwrap(), refused);
     assert_eq!(
-        super::flight::restored(&refused, 17, "test checkpoint"),
+        super::flight::restored(&refused, 17, "test checkpoint", Ok),
         Err(Outcome::CheckpointFailure { cut: 17 })
     );
 }

@@ -30,7 +30,7 @@ fn every_pose_of_hers_imports_with_its_frames() {
     let assets = import(cartridge.lorom()).unwrap();
     assert!(
         assets
-            .clips
+            .clips()
             .iter()
             .map(|clip| clip.figure)
             .eq(MAP.iter().map(|entry| entry.figure()))
@@ -45,7 +45,7 @@ fn every_pose_of_hers_imports_with_its_frames() {
             entry.id
         );
     }
-    let frames: usize = assets.clips.iter().map(|asset| asset.frames.len()).sum();
+    let frames: usize = assets.clips().iter().map(|asset| asset.frames.len()).sum();
     assert!(frames > assets.sheet.sprites.len());
     assert!(frames > assets.sheet.uploads.len());
 }

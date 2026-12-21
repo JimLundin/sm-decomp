@@ -1,7 +1,8 @@
 use rooms::doors::PassageWork;
 use session::modes::WorkStart;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, types::serde::Deserialize)]
+#[serde(crate = "types::serde")]
 pub enum BrighteningTurn {
     Actors,
     Fade,

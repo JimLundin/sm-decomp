@@ -2,7 +2,7 @@ use crate::intent::SpriteDraw;
 use crate::production::sprite_budget::Refusal;
 use crate::state::video::{NmiBatch, Oam};
 use crate::weapons_projectiles_bridge::{
-    Fault, PowerContent, draw_pictures, picture_index, projectile_clip, screen_point,
+    Fault, PowerContent, draw_pictures, projectile_clip, screen_point,
 };
 use data::assets::projectile as asset;
 use hud::{Ammo, Selectable, Selection};
@@ -10,10 +10,6 @@ use projectiles as w1;
 use render::sprite::SpriteLayer;
 use std::collections::BTreeMap;
 use types::supplies::Stock;
-
-const FLIGHT: &str = "cinematic-missile-flight";
-const IMPACT: &str = "cinematic-missile-impact";
-const EXHAUST: &str = "cinematic-missile-exhaust";
 
 #[derive(serde::Serialize, Clone, Debug)]
 pub struct Content {
@@ -39,27 +35,29 @@ impl Content {
         if art.impact.end != w1::ClipEnding::Remove || art.exhaust.is_empty() {
             return Err(Fault::Content);
         }
-        let flight_clip = w1::ClipId(FLIGHT.to_owned());
-        let impact_clip = w1::ClipId(IMPACT.to_owned());
-        let exhaust_id = w1::TrailAppearanceId(EXHAUST.to_owned());
+        let flight_clip = w1::ClipId::CinematicMissileFlight;
+        let impact_clip = w1::ClipId::CinematicMissileImpact;
+        let exhaust_id = w1::TrailAppearanceId::CinematicMissileExhaust;
         let exhaust = art
             .exhaust
             .iter()
             .enumerate()
-            .map(|(index, frame)| w1::ExhaustFrame {
-                hold: frame.hold,
-                picture: w1::PictureId(index.to_string()),
+            .map(|(index, frame)| {
+                Ok(w1::ExhaustFrame {
+                    hold: frame.hold,
+                    picture: w1::PictureId(u16::try_from(index).map_err(|_| Fault::Picture)?),
+                })
             })
-            .collect();
+            .collect::<Result<_, Fault>>()?;
         let missile = w1::MissileContent {
             damage: art.damage,
             clips: BTreeMap::from([
                 (
-                    flight_clip.clone(),
-                    projectile_clip(&art.flight, &art.sheet, |_| Ok(Some(exhaust_id.clone())))?,
+                    flight_clip,
+                    projectile_clip(&art.flight, &art.sheet, |_| Ok(Some(exhaust_id)))?,
                 ),
                 (
-                    impact_clip.clone(),
+                    impact_clip,
                     projectile_clip(&art.impact, &art.sheet, |_| Ok(None))?,
                 ),
             ]),
@@ -137,7 +135,7 @@ pub const fn missile_supply(
 ) -> w1::MissileSupply {
     w1::MissileSupply {
         release,
-        selection: w1::MissileSelection::from_selection(selection.item(), selection.one_shot()),
+        selection: selection.missile_selection(),
         ammo: stock.count,
     }
 }
@@ -249,7 +247,7 @@ pub fn draw_twice(
 fn draw(pictures: w1::IntroPictures, content: &Content) -> Result<SpriteDraw, Fault> {
     let mut draw = draw_pictures(&content.art.sheet, &pictures.missiles)?;
     for puff in pictures.exhaust {
-        let index = picture_index(&puff.picture)?;
+        let index = usize::from(puff.picture.0);
         let frame = content.art.exhaust.get(index).ok_or(Fault::Picture)?;
         draw.lone(screen_point(puff.screen), frame.look);
     }

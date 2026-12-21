@@ -2,6 +2,7 @@ use super::samus::{SpriteId, SpriteSheet};
 use enum_map::EnumMap;
 use player::pose::Pose;
 use projectiles::{ClipEnding, Damage, FrameHold, MuzzleAim};
+pub use projectiles::{PowerClipId as ClipId, PowerTrailId as TrailAppearanceId};
 use types::weapons::FiringDirection;
 
 pub const FLIGHT_HEADINGS: [FiringDirection; 10] = [
@@ -17,9 +18,6 @@ pub const FLIGHT_HEADINGS: [FiringDirection; 10] = [
     FiringDirection::UpFacingLeft,
 ];
 
-#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Deserialize)]
-pub struct TrailAppearanceId(pub u16);
-
 #[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 pub struct Frame {
     pub hold: FrameHold,
@@ -32,12 +30,6 @@ pub struct Frame {
 pub struct Clip {
     pub frames: Vec<Frame>,
     pub end: ClipEnding,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
-pub enum ClipId {
-    Flight(FiringDirection),
-    Impact,
 }
 
 #[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]

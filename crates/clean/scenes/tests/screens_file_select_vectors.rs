@@ -512,7 +512,7 @@ fn run(vector: &Vector) -> Vec<String> {
     }
 }
 
-fn vectors() -> Vec<Vector> {
+fn vectors() -> vector_file::NonEmpty<Vector> {
     vector_file::load_vectors("screens-file-select").expect("the vector file reads")
 }
 

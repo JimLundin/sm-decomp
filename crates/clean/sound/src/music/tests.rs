@@ -44,7 +44,7 @@ fn echo_space_changes_the_filter_on_a_song_turn() {
             MusicEvent::Complete,
         ]],
     }];
-    let mut song = SongState {
+    let song = SongState {
         tracks: vec![TrackState {
             position: TrackPosition::Root { cursor: 0 },
             note: MusicTurns(NonZeroU8::MIN),
@@ -70,10 +70,13 @@ fn echo_space_changes_the_filter_on_a_song_turn() {
             echo_enabled: EchoWrites::Disabled,
         },
     };
-    let before = song.clone();
-    assert_eq!(turn(&mut song, &[]), Err(super::TrackMismatch));
-    assert_eq!(song, before);
-    turn(&mut song, &content).unwrap();
+    let mut song = (crate::Admission {
+        timbres: 1,
+        echo_delay: 2,
+    })
+    .song(song, &content)
+    .unwrap();
+    turn(&mut song);
     assert_eq!(Some(song.mix.echo_delay), row.after_delay);
     assert_eq!(Some(song.mix.feedback), row.after_feedback);
     assert_eq!(Some(song.mix.filter), row.after_filter);

@@ -1,9 +1,12 @@
 use crate::audio::{
-    Content, CueId, EffectClip, EffectPartContent, EffectVoiceId, GroupState, MusicEvent,
-    PartState, Playback, ResidentMusicReply, SongMix, SongState, SoundGroup, State, TrackContent,
-    TrackPosition,
+    Content, EffectClip, EffectPartContent, EffectVoiceId, GroupState, MusicEvent, PartState,
+    Playback, ResidentMusicReply, SongMix, SongState, SoundGroup, State, TrackContent,
+    TrackPosition, TrackState,
 };
-use crate::music::fractional;
+use crate::effects::{AdmittedGroup, PlayingPart};
+use crate::music::{AdmittedSong, AdmittedTrack, fractional};
+use crate::sender::SenderCheckpoint;
+use enum_map::EnumMap;
 use std::collections::BTreeSet;
 const MOST_ECHO_LEVEL: u8 = 127;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,29 +49,57 @@ impl Admission {
         content: &Content,
         resident: Option<&ResidentMusicReply>,
     ) -> Result<(), Inadmissible> {
+        Self::resident(state, resident)?;
+        self.content(content)?;
+        self.check_saved_state(state, content)
+    }
+
+    pub(crate) fn check_saved_state(
+        self,
+        state: &State,
+        content: &Content,
+    ) -> Result<(), Inadmissible> {
+        self.check_song(&state.song, &content.tracks)?;
+        Self::driver(
+            &state.sender,
+            state.groups.clone(),
+            &state.reservations,
+            content,
+        )
+        .map(drop)
+    }
+
+    pub(crate) fn resident(
+        state: &State,
+        resident: Option<&ResidentMusicReply>,
+    ) -> Result<(), Inadmissible> {
         if let Some(reply) = resident
             && *reply != state.resident_music_reply
         {
             return Err(Inadmissible::ResidentReply);
         }
-        self.content(content)?;
-        if !self.admits_song(&state.song, content) {
-            return Err(Inadmissible::SavedSong);
-        }
-        state
-            .sender
+        Ok(())
+    }
+
+    pub(crate) fn driver<'a>(
+        sender: &SenderCheckpoint,
+        groups: EnumMap<SoundGroup, GroupState>,
+        reservations: &BTreeSet<EffectVoiceId>,
+        content: &'a Content,
+    ) -> Result<EnumMap<SoundGroup, AdmittedGroup<'a>>, Inadmissible> {
+        sender
             .check_senders(&content.effect_bank)
             .map_err(|_| Inadmissible::SenderGroup)?;
-        state
-            .sender
+        sender
             .check_lines(&content.effect_bank)
             .map_err(|_| Inadmissible::RequestFamily)?;
         let mut voices = BTreeSet::new();
-        for (group, saved) in &state.groups {
-            admit_requests(group, saved, content)?;
-            admit_playback(state, content, group, &mut voices)?;
-        }
-        Ok(())
+        groups.try_map(|group, saved| {
+            admit_requests(group, &saved, content)?;
+            let admitted = AdmittedGroup::restore(saved, &content.effects)?;
+            admit_live_parts(admitted.active(), reservations, &mut voices)?;
+            Ok(admitted)
+        })
     }
     fn admits_track(self, track: &TrackContent) -> bool {
         let first_boundary = track.phrases.first().into_iter().flatten().find(|event| {
@@ -112,7 +143,7 @@ impl Admission {
             | MusicEvent::Complete => true,
         }
     }
-    fn admits_cue_clip(self, content: &Content, cue: CueId, clip: &EffectClip) -> bool {
+    fn admits_cue_clip(self, content: &Content, cue: crate::CueId, clip: &EffectClip) -> bool {
         let Ok(group) = content.effect_bank.queue(cue) else {
             return false;
         };
@@ -132,13 +163,48 @@ impl Admission {
                         if motion.target.get() <= span.pitch.get())
             })
     }
-    fn admits_song(self, song: &SongState, content: &Content) -> bool {
-        song.tracks.len() == content.tracks.len()
-            && self.admits_mix(&song.mix)
-            && song.tracks.iter().enumerate().all(|(index, track)| {
-                usize::from(track.timbre.0) < self.timbres
-                    && matches!(content.tracks.get(index), Some(graph) if is_positioned(&track.position, graph))
-            })
+    pub(crate) fn song(
+        self,
+        song: SongState,
+        content: &[TrackContent],
+    ) -> Result<AdmittedSong<'_>, Inadmissible> {
+        let mut tracks = Vec::with_capacity(content.len());
+        self.match_tracks((song.tracks, &song.mix), content, |state, graph| {
+            tracks.push(AdmittedTrack { state, graph });
+        })?;
+        Ok(AdmittedSong {
+            tracks,
+            mix: song.mix,
+        })
+    }
+
+    fn check_song(self, song: &SongState, content: &[TrackContent]) -> Result<(), Inadmissible> {
+        self.match_tracks((&song.tracks, &song.mix), content, |_, _| {})
+    }
+
+    fn match_tracks<'a, T: std::borrow::Borrow<TrackState>>(
+        self,
+        (states, mix): (impl IntoIterator<Item = T>, &SongMix),
+        graphs: &'a [TrackContent],
+        mut accept: impl FnMut(T, &'a TrackContent),
+    ) -> Result<(), Inadmissible> {
+        if !self.admits_mix(mix) {
+            return Err(Inadmissible::SavedSong);
+        }
+        let mut graphs = graphs.iter();
+        for state in states {
+            let graph = graphs.next().ok_or(Inadmissible::SavedSong)?;
+            let track = state.borrow();
+            if usize::from(track.timbre.0) >= self.timbres || !is_positioned(&track.position, graph)
+            {
+                return Err(Inadmissible::SavedSong);
+            }
+            accept(state, graph);
+        }
+        if graphs.next().is_some() {
+            return Err(Inadmissible::SavedSong);
+        }
+        Ok(())
     }
     fn admits_mix(self, mix: &SongMix) -> bool {
         mix.echo_delay == self.echo_delay
@@ -207,9 +273,6 @@ const fn most_parts(group: SoundGroup) -> usize {
         SoundGroup::Contact => 2,
     }
 }
-fn plays(content: &Content, group: SoundGroup, cue: CueId) -> bool {
-    content.effect_bank.require_group(group, cue).is_ok() && content.effects.contains_key(&cue)
-}
 fn admit_requests(
     group: SoundGroup,
     saved: &GroupState,
@@ -218,53 +281,36 @@ fn admit_requests(
     if saved.history.len() != most_parts(group) {
         return Err(Inadmissible::EffectHistory);
     }
-    let admitted = [saved.handled, saved.staged, saved.reply]
-        .into_iter()
-        .all(|request| request.check(&content.effect_bank, group).is_ok());
-    if admitted {
-        Ok(())
-    } else {
-        Err(Inadmissible::RequestFamily)
+    for request in [saved.handled, saved.staged, saved.reply] {
+        request
+            .check(&content.effect_bank, group)
+            .map_err(|_| Inadmissible::RequestFamily)?;
     }
-}
-fn admit_playback(
-    state: &State,
-    content: &Content,
-    group: SoundGroup,
-    voices: &mut BTreeSet<EffectVoiceId>,
-) -> Result<(), Inadmissible> {
-    let saved = &state.groups[group];
     match &saved.playback {
         Playback::Empty => Ok(()),
-        Playback::Prepared { cue } => {
-            if plays(content, group, *cue) {
-                Ok(())
-            } else {
-                Err(Inadmissible::PreparedCue)
+        Playback::Prepared { cue } => content
+            .effect_bank
+            .require_group(group, *cue)
+            .map_err(|_| Inadmissible::PreparedCue),
+        Playback::Active { cue, .. } => {
+            if !content.effects.contains_key(cue) {
+                return Err(Inadmissible::LiveCue);
             }
-        }
-        Playback::Active { cue, parts } => {
-            let clip = content.effects.get(cue).ok_or(Inadmissible::LiveCue)?;
-            if content.effect_bank.require_group(group, *cue).is_err()
-                || parts.len() != clip.parts.len()
-                || parts.len() > saved.history.len()
-            {
-                return Err(Inadmissible::LivePartShape);
-            }
-            admit_live_parts(parts, clip, &state.reservations, voices)
+            content
+                .effect_bank
+                .require_group(group, *cue)
+                .map_err(|_| Inadmissible::LivePartShape)
         }
     }
 }
 fn admit_live_parts(
-    parts: &[PartState],
-    clip: &EffectClip,
+    parts: &[PlayingPart<'_>],
     reservations: &BTreeSet<EffectVoiceId>,
     voices: &mut BTreeSet<EffectVoiceId>,
 ) -> Result<(), Inadmissible> {
     let mut previous = None;
-    for (index, state) in parts.iter().enumerate() {
-        let part = clip.parts.get(index).ok_or(Inadmissible::LivePartShape)?;
-        let PartState::Live(live) = state else {
+    for part in parts {
+        let PartState::Live(live) = &part.state else {
             continue;
         };
         if let Some(voice) = previous
@@ -273,7 +319,7 @@ fn admit_live_parts(
             return Err(Inadmissible::VoiceOrder);
         }
         previous = Some(live.voice);
-        if live.cursor > part.spans.len()
+        if live.cursor > part.graph.spans.len()
             || matches!(&live.motion, Some(motion) if live.pitch.get() >= motion.target.get())
             || !voices.insert(live.voice)
             || reservations.contains(&live.voice)

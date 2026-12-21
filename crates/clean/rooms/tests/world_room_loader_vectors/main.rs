@@ -24,7 +24,7 @@ use rooms::doors::{DoorRule, Phase, RoomLoadCompletion, RoomMusic};
 use rooms::intro_rooms::state::{CollisionGrid, DemoPad, GridSize, IntroActor, RoomStart};
 use rooms::landing_load::{Bytes, LoadPhase, Upload, UploadContent, UploadDestination};
 use rooms::loader::{
-    BeamColours, ConditionalVersion, DoorwayPlan, EachSuitColours, Entrance, FlashbackLoad,
+    BeamColours, BeamPalettes, ConditionalVersion, DoorwayPlan, Entrance, FlashbackLoad,
     FlashbackLoadProgress, FlashbackRooms, HazePlacement, HerColours, LoadTurn, LoaderContent,
     LoaderPlans, NamedPlace, PopulationWorkStarts, RoomId, RoomLoad, RoomPlan, RoomVersion,
     SpeciesRow, StartPlace, StartPlacePlan, Tileset, TilesetId, VersionPlan, VersionSetup,
@@ -1046,14 +1046,15 @@ fn plans() -> LoaderPlans {
             .map(|&(name, id)| (Species(id), colours(&format!("{name}Colours"))))
             .collect(),
         her: HerColours {
-            beams: Vec::from([BeamColours {
+            beams: BeamPalettes::new([BeamColours {
                 switched_on: set_of([Beam::Wave]),
                 colours: colours("WaveBeam"),
-            }]),
-            suits: EachSuitColours {
-                power: colours("PowerSuit"),
-                varia: colours("VariaSuit"),
-                gravity: colours("GravitySuit"),
+            }])
+            .unwrap(),
+            suits: enum_map::enum_map! {
+                types::suit::Suit::Power => colours("PowerSuit"),
+                types::suit::Suit::Varia => colours("VariaSuit"),
+                types::suit::Suit::Gravity => colours("GravitySuit"),
             },
             flashing: colours("Flash"),
             common: colours("Common"),

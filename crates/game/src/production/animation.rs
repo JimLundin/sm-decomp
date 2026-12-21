@@ -1,10 +1,8 @@
 use data::assets::samus::palettes::SamusPalettes;
-use enum_map::enum_map;
 use player::appearance::{
     Appearance, AppearanceFrame, AppearanceRefusal, AppearanceRules, BoostSound, Clip, Figure,
     FrameOutputs, Paces, PulseColours,
 };
-use types::suit::Suit;
 
 pub use data::assets::samus::body::FigureClip;
 use data::assets::samus::{body::Clips, looks};
@@ -75,15 +73,10 @@ impl player::appearance::AppearanceContent for AppearanceContent {
 }
 
 #[must_use]
-pub fn pulse_colours(palettes: &SamusPalettes) -> PulseColours {
-    let suits = &palettes.suits;
+pub const fn pulse_colours(palettes: &SamusPalettes) -> PulseColours {
     PulseColours {
         hurt: palettes.hurt,
-        suits: enum_map! {
-            Suit::Power => suits.power,
-            Suit::Varia => suits.varia,
-            Suit::Gravity => suits.gravity,
-        },
+        suits: palettes.suits,
         cinematic_grey: palettes.cinematic_grey,
     }
 }

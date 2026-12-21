@@ -272,11 +272,11 @@ impl Vertical {
     }
 
     fn bounce(self, r: &MovementRules) -> Option<Bounce> {
-        let gated = self.bounces == Bounces::None;
-        if gated && self.speed.pixel() < r.bounce_threshold {
-            return None;
+        match self.bounces {
+            Bounces::None if self.speed.pixel() >= r.bounce_threshold => Some(r.bounces.first),
+            Bounces::Once => Some(r.bounces.second),
+            Bounces::None | Bounces::Twice => None,
         }
-        r.bounces.iter().find(|b| b.at == self.bounces).copied()
     }
 
     pub(crate) fn meet(&mut self, contact: Contact, dash: Fixed, t: &MovementTurn<impl World>) {

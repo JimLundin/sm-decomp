@@ -8,7 +8,7 @@ use types::{Fixed, Set, WholeEnergy, bounded_quantity};
 
 use crate::appearance::clip::{Clip, ClipSlowdown, Paces};
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash, Serialize, Deserialize)]
 pub struct Figure {
     pub pose: Pose,
     pub sprite: Sprite,

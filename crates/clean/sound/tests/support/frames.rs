@@ -1,39 +1,4 @@
 use super::*;
-fn progress_named(name: &str) -> SenderProgress {
-    let turns = |value: &str| nz(value.parse().expect("delay turns"));
-    match name.split_once(':') {
-        None if name == "Ready" => SenderProgress::Ready,
-        None => {
-            assert_eq!(name, "AwaitClear");
-            SenderProgress::AwaitClear
-        }
-        Some(("AwaitCue", cue)) => SenderProgress::AwaitCue(named_cue(cue)),
-        Some(("ClearDelay", value)) => SenderProgress::ClearDelay(turns(value)),
-        Some((kind, value)) => {
-            assert_eq!(kind, "ResetDelay");
-            SenderProgress::ResetDelay(turns(value))
-        }
-    }
-}
-fn queue_named(cues: &[CueId]) -> CueQueue {
-    queue_of(cues.iter().copied())
-}
-const fn turns(count: u8) -> TurnCount {
-    TurnCount::new(count).expect("at most two turns")
-}
-fn frame_cadence(step: &FrameStep) -> FrameCadence {
-    let effects = match step.cadence {
-        Cadence::AroundService { before, after } => EffectCadence::AroundService {
-            before: turns(before),
-            after: turns(after),
-        },
-        Cadence::WithoutService { turns: count } => EffectCadence::WithoutService(turns(count)),
-    };
-    FrameCadence {
-        effects,
-        music: turns(step.music),
-    }
-}
 fn every_cue_clip() -> BTreeMap<CueId, EffectClip> {
     let clip = EffectClip {
         parts: Vec::from([EffectPartContent {
@@ -60,26 +25,26 @@ fn every_cue_clip() -> BTreeMap<CueId, EffectClip> {
     .map(|cue| (cue, clip.clone()))
     .collect()
 }
-fn frame_song(row: &FrameRow, mix: &MixFixture) -> (SongState, Vec<TrackContent>) {
+fn frame_song(row: &FrameRow, mix: &SongMix) -> (SongState, Vec<TrackContent>) {
     let mix = row.mix.as_ref().unwrap_or(mix);
     let Some(tracks) = &row.tracks else {
         return (silent_song(mix), Vec::new());
     };
     song(tracks, mix)
 }
-fn frame_state(row: &FrameRow, mix: &MixFixture) -> (State, Vec<TrackContent>) {
+fn frame_state(row: &FrameRow, mix: &SongMix) -> (State, Vec<TrackContent>) {
     let (song, tracks) = frame_song(row, mix);
     let group = row.group;
     let mut state = fresh_state(song);
     state.sender.senders[group] = SenderState {
-        queue: queue_named(&row.queue),
-        progress: progress_named(&row.progress),
+        queue: row.queue.clone(),
+        progress: row.progress.clone(),
     };
-    state.sender.request_lines[group] = request_named(&row.request);
+    state.sender.request_lines[group] = row.request;
     let audio = &mut state.groups[group];
-    audio.staged = request_named(&row.staged);
-    audio.handled = request_named(&row.handled);
-    audio.reply = request_named(&row.reply);
+    audio.staged = row.staged;
+    audio.handled = row.handled;
+    audio.reply = row.reply;
     if let Some(alias) = row.resident_reply_alias {
         state.resident_music_reply.original_byte = alias;
         state.music_reply.original_byte = row.music_reply.expect("music reply");
@@ -88,27 +53,20 @@ fn frame_state(row: &FrameRow, mix: &MixFixture) -> (State, Vec<TrackContent>) {
 }
 fn check_frame_cut(expect: &FrameCut, state: &State, group: SoundGroup, label: &str) {
     assert_eq!(
-        state.sender.senders[group].progress,
-        progress_named(&expect.progress),
+        state.sender.senders[group].progress, expect.progress,
         "{label} progress"
     );
     assert_eq!(
-        state.sender.senders[group].queue,
-        queue_named(&expect.queue),
+        state.sender.senders[group].queue, expect.queue,
         "{label} queue"
     );
     assert_eq!(
-        state.sender.request_lines[group],
-        request_named(&expect.request),
+        state.sender.request_lines[group], expect.request,
         "{label} request"
     );
     let audio = &state.groups[group];
-    assert_eq!(
-        audio.staged,
-        request_named(&expect.staged),
-        "{label} staged"
-    );
-    assert_eq!(audio.reply, request_named(&expect.reply), "{label} reply");
+    assert_eq!(audio.staged, expect.staged, "{label} staged");
+    assert_eq!(audio.reply, expect.reply, "{label} reply");
     if let Some(expected) = &expect.notes {
         let notes: Vec<_> = state.song.tracks.iter().map(|t| t.note.0.get()).collect();
         assert_eq!(&notes, expected, "{label} notes");
@@ -120,7 +78,7 @@ fn check_frame_cut(expect: &FrameCut, state: &State, group: SoundGroup, label: &
         );
     }
 }
-pub fn frame_vector(row: &FrameRow, mix: &MixFixture) {
+pub fn frame_vector(row: &FrameRow, mix: &SongMix) {
     let group = row.group;
     let (mut state, tracks) = frame_state(row, mix);
     let mut content = content(every_cue_clip(), tracks);
@@ -131,15 +89,76 @@ pub fn frame_vector(row: &FrameRow, mix: &MixFixture) {
         }
     }
     content.effect_bank = EffectBank::new(rows).unwrap();
-    assert_eq!(row.frames.len(), row.expect.len());
-    for (number, (step, expect)) in row.frames.iter().zip(&row.expect).enumerate() {
+    for (number, step) in row.frames.iter().enumerate() {
         let offers: Vec<_> = step
             .offers
             .iter()
             .map(|&cue| EffectWork::Offer(EffectOffer::usual(cue)))
             .collect();
-        play(&mut state, &content, &offers, frame_cadence(step));
+        play(&mut state, &content, &offers, step.cadence);
         let label = format!("{} frame {}", row.id, number.saturating_add(1));
-        check_frame_cut(expect, &state, group, &label);
+        check_frame_cut(&step.expect, &state, group, &label);
+    }
+}
+
+const SINGLE_FRAME: &str = r#"
+id = "F-one-step"
+group = "Contact"
+progress = "Ready"
+queue = ["Footstep"]
+request = "Absent"
+staged = "Absent"
+handled = "Absent"
+reply = "Absent"
+[[frames]]
+offers = []
+cadence = { effects = { AroundService = { before = 0, after = 1 } }, music = 0 }
+expect = { progress = { AwaitCue = "Footstep" }, queue = [], request = { Cue = "Footstep" }, staged = { Cue = "Footstep" }, reply = "Absent" }
+"#;
+
+#[test]
+fn decodes_and_runs_one_frame() {
+    let row = toml::from_str(SINGLE_FRAME).unwrap();
+    frame_vector(&row, &vectors().fixture_mix);
+}
+
+#[test]
+#[should_panic(expected = "F-one-step frame 1 progress")]
+fn wrong_frame_expectation_fails_at_its_cut() {
+    let raw = SINGLE_FRAME.replace(r#"{ AwaitCue = "Footstep" }"#, r#""Ready""#);
+    let row = toml::from_str(&raw).unwrap();
+    frame_vector(&row, &vectors().fixture_mix);
+}
+
+#[test]
+fn frame_fixture_requires_a_paired_step_and_typed_values() {
+    let (start, _) = SINGLE_FRAME.split_once("[[frames]]").unwrap();
+    let (without_expect, _) = SINGLE_FRAME.split_once("expect =").unwrap();
+    for (raw, expected_error) in [
+        (format!("{start}frames = []"), "expected at least one entry"),
+        (without_expect.to_owned(), "missing field `expect`"),
+        (
+            SINGLE_FRAME
+                .lines()
+                .filter(|line| !line.starts_with("cadence ="))
+                .collect::<Vec<_>>()
+                .join("\n"),
+            "missing field `cadence`",
+        ),
+        (
+            SINGLE_FRAME.replace(r#"{ AwaitCue = "Footstep" }"#, "{ ClearDelay = 0 }"),
+            "a nonzero u8",
+        ),
+        (
+            SINGLE_FRAME.replace(r#"{ AwaitCue = "Footstep" }"#, r#""AwaitCue:Footstep""#),
+            "unknown variant",
+        ),
+        (
+            SINGLE_FRAME.replace("before = 0", "before = 3"),
+            "lies outside its range, 0 to 2",
+        ),
+    ] {
+        let error = toml::from_str::<FrameRow>(&raw).err().unwrap();
+        assert!(error.to_string().contains(expected_error), "{error}");
     }
 }

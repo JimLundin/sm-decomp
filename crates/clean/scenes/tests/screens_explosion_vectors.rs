@@ -118,7 +118,7 @@ enum PlaceRow {
     Word(String),
 }
 
-type BurstRow = (String, i16, f64, f64, u8);
+type BurstRow = (BurstId, i16, f64, f64, u8);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -468,16 +468,6 @@ fn group_name(group: BurstGroup) -> &'static str {
     }
 }
 
-fn burst_id_of(name: &str) -> BurstId {
-    let (group, occurrence) = name
-        .split_once('-')
-        .expect("a burst named group-occurrence");
-    BurstId {
-        group: group_of(group),
-        occurrence: occurrence.parse().unwrap(),
-    }
-}
-
 fn cursor_at_update(track: &BurstTrack, update: i16) -> program::Cursor {
     let mut cursor = program::Cursor {
         at: program::At::Before(program::StepIndex(0)),
@@ -497,7 +487,7 @@ fn cursor_at_update(track: &BurstTrack, update: i16) -> program::Cursor {
 }
 
 fn burst_of(row: &BurstRow, scene: &ExplosionScene) -> Burst {
-    let id = burst_id_of(&row.0);
+    let id = row.0;
     Burst {
         id,
         cursor: cursor_at_update(&scene.tracks[id.group], row.1),
@@ -543,12 +533,12 @@ fn state_of(snapshot: &Snapshot, scene: &ExplosionScene) -> ExplosionState {
     state
 }
 
-type BurstReading = (Burst, usize);
+type BurstReading = (Burst, Option<DrawingReference>);
 
-fn sample_number(track: &BurstTrack, cursor: program::Cursor) -> usize {
+fn sample_reference(track: &BurstTrack, cursor: program::Cursor) -> Option<DrawingReference> {
     match track.program().showing(cursor) {
-        Some(BurstShow::Drawing(drawing)) => drawing.reference.0.parse().unwrap(),
-        Some(BurstShow::Blank) | None => 0,
+        Some(BurstShow::Drawing(drawing)) => Some(drawing.reference.clone()),
+        Some(BurstShow::Blank) | None => None,
     }
 }
 
@@ -560,7 +550,7 @@ fn picture_readings(
         .bursts
         .iter()
         .map(|&burst| {
-            let sample = sample_number(&scene.tracks[burst.id.group], burst.cursor);
+            let sample = sample_reference(&scene.tracks[burst.id.group], burst.cursor);
             (burst, sample)
         })
         .collect();
@@ -692,7 +682,7 @@ fn check_draws(gaps: &mut Mismatches, vector: &Vector, report: &ExplosionReport)
 #[derive(Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct DescribedBurst {
-    id: String,
+    id: BurstId,
     drawing: String,
     at: [i16; 2],
     colours: String,
@@ -702,11 +692,11 @@ fn described_bursts(draws: &[SceneDrawDescription]) -> Vec<DescribedBurst> {
     draws
         .iter()
         .filter_map(|draw| {
-            let DrawSubject::Burst(_) = draw.subject else {
+            let DrawSubject::Burst(id) = draw.subject else {
                 return None;
             };
             Some(DescribedBurst {
-                id: subject_name(draw.subject),
+                id,
                 drawing: draw.drawing.0.clone(),
                 at: [draw.place.x, draw.place.y],
                 colours: draw.colours.name.clone(),
@@ -721,7 +711,12 @@ fn expected_sky((large, small, frame): (f64, f64, BackdropFrame)) -> (Fixed, Fix
 
 fn expected_bursts(rows: &[BurstRow], scene: &ExplosionScene) -> Vec<BurstReading> {
     rows.iter()
-        .map(|row| (burst_of(row, scene), usize::from(row.4)))
+        .map(|row| {
+            (
+                burst_of(row, scene),
+                num::NonZeroU8::new(row.4).map(|sample| DrawingReference(sample.to_string())),
+            )
+        })
         .collect()
 }
 
@@ -966,7 +961,10 @@ fn held_draws_uses_the_scene_tracks_to_admit_the_cursor() {
     let mut other_scene = scene.clone();
     other_scene.tracks[BurstGroup::First] = track(1, 1, None, 1);
     let burst = Burst {
-        id: burst_id_of("first-1"),
+        id: BurstId {
+            group: BurstGroup::First,
+            occurrence: num::NonZeroU8::MIN,
+        },
         cursor: cursor_at_update(&scene.tracks[BurstGroup::First], 1),
         position: point(120.0, 100.0),
     };
@@ -990,7 +988,10 @@ fn held_draws_admits_bursts_even_while_the_scene_is_pending() {
     let scene = shipped_scene(None);
     let mut state = ExplosionState::begun();
     let burst = Burst {
-        id: burst_id_of("first-1"),
+        id: BurstId {
+            group: BurstGroup::First,
+            occurrence: num::NonZeroU8::MIN,
+        },
         cursor: clip::START,
         position: point(120.0, 100.0),
     };
@@ -1683,7 +1684,7 @@ struct CursorVector {
     source: String,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
-    cases: Vec<RestoredCut>,
+    cases: vector_file::NonEmpty<RestoredCut>,
 }
 
 #[derive(Deserialize)]
@@ -1693,7 +1694,7 @@ struct DuplicateVector {
     source: String,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
-    advance: Vec<RestoredCutEnd>,
+    advance: vector_file::NonEmpty<RestoredCutEnd>,
     age: Option<u32>,
     bursts: Vec<RestoredBurst>,
     refusal: RefusedBurst,
@@ -1706,9 +1707,9 @@ struct DuplicateVector {
 #[serde(deny_unknown_fields)]
 struct RestoredCut {
     advance: RestoredCutEnd,
-    id: String,
+    id: BurstId,
     at: [i16; 2],
-    cursor: SavedCursor,
+    cursor: program::Cursor,
     refusal: Option<BurstRefusalReason>,
     picture: Option<String>,
     described_burst: Option<Vec<DescribedBurst>>,
@@ -1717,40 +1718,16 @@ struct RestoredCut {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RestoredBurst {
-    id: String,
+    id: BurstId,
     at: [i16; 2],
-    cursor: SavedCursor,
+    cursor: program::Cursor,
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct SavedCursor {
-    before: Option<program::StepIndex>,
-    on: Option<program::StepIndex>,
-    hold: program::Frames,
-    counter: Option<program::Times>,
-}
-
-impl SavedCursor {
-    fn cursor(&self) -> program::Cursor {
-        let at = match (self.before, self.on) {
-            (Some(step), None) => program::At::Before(step),
-            (None, Some(step)) => program::At::On(step),
-            _ => panic!("a restored cursor is either before or on a step"),
-        };
-        program::Cursor {
-            at,
-            hold: self.hold,
-            counter: self.counter,
-        }
-    }
-
-    fn burst(&self, id: &str, [x, y]: [i16; 2]) -> Burst {
-        Burst {
-            id: burst_id_of(id),
-            cursor: self.cursor(),
-            position: point(f64::from(x), f64::from(y)),
-        }
+fn restored_burst(id: BurstId, cursor: program::Cursor, [x, y]: [i16; 2]) -> Burst {
+    Burst {
+        id,
+        cursor,
+        position: point(f64::from(x), f64::from(y)),
     }
 }
 
@@ -1772,7 +1749,7 @@ impl BurstRefusalReason {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RefusedBurst {
-    id: String,
+    id: BurstId,
     reason: BurstRefusalReason,
 }
 
@@ -1823,7 +1800,7 @@ fn check_restored_cursors(vector: &CursorVector, explosion: &Explosion<'_>) {
 
 fn check_restored_cut(case: &RestoredCut, explosion: &Explosion<'_>, id: &str) {
     let music = music_reply(MusicWaiting::Pending);
-    let burst = case.cursor.burst(&case.id, case.at);
+    let burst = restored_burst(case.id, case.cursor, case.at);
     let mut station = restore_station(700, vec![burst]);
     let before = station.clone();
     let before_finished = FinishedPasses(300);
@@ -1833,11 +1810,11 @@ fn check_restored_cut(case: &RestoredCut, explosion: &Explosion<'_>, id: &str) {
     assert_eq!(finished, before_finished);
     if let Some(reason) = case.refusal {
         let expected = reason.at(burst.id);
-        assert_eq!(result, Err(expected), "{id} {}", case.id);
+        assert_eq!(result, Err(expected), "{id} {:?}", case.id);
         assert_eq!(
             explosion.scene.held_draws(&station.scene),
             Err(expected),
-            "{id} {}",
+            "{id} {:?}",
             case.id
         );
         assert_eq!(
@@ -1891,10 +1868,10 @@ fn check_duplicate(vector: &DuplicateVector, explosion: &Explosion<'_>) {
         vector
             .bursts
             .iter()
-            .map(|burst| burst.cursor.burst(&burst.id, burst.at))
+            .map(|burst| restored_burst(burst.id, burst.cursor, burst.at))
             .collect(),
     );
-    let id = burst_id_of(&vector.refusal.id);
+    let id = vector.refusal.id;
     let expected = vector.refusal.reason.at(id);
     if before
         .scene
@@ -2135,7 +2112,10 @@ fn the_station_refuses_counters_from_a_different_track() {
         let cursor = cursor_at_update(last, update);
         assert_eq!(cursor.counter, program::Times::new(6));
         let mut burst = Burst {
-            id: burst_id_of("last-1"),
+            id: BurstId {
+                group: BurstGroup::Last,
+                occurrence: num::NonZeroU8::MIN,
+            },
             cursor,
             position: point(120.0, 100.0),
         };

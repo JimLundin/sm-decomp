@@ -35,7 +35,10 @@ them home, and none is added.
 `Bounded<Storage, MIN, MAX>` gives a quantity an inclusive range. A value can be made only
 when the minimum is at most the maximum and both endpoints fit the storage. Its checked
 constructor accepts only values in that range, and its getter returns the stored number.
-Named constants follow the same bounds. A checked step down returns one less within the range
+Named constants follow the same bounds. `COUNT` gives the inclusive range size, or zero
+when the range has no values. `byte_index` and `word_index` widen the two unsigned storage
+widths to `usize` for constant expressions.
+A checked step down returns one less within the range
 and no value at the minimum, and a checked step up one more and no value at the maximum. Each quantity keeps its own type and its own rules for what
 happens there.
 

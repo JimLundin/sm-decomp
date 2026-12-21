@@ -8,7 +8,8 @@ use player::pose::{Action, Body};
 use rooms::loader::RoomId;
 use serde::Deserialize;
 use types::DoorwayId;
-use types::{Cell, Facing, Heading, Pair, Parts, Position, Touch};
+use types::{Cell, Facing, Fixed, Heading, Pair, Parts, Position, Touch};
+use vector_file::NonEmpty;
 
 #[derive(Deserialize)]
 pub(crate) struct DoorCase {
@@ -19,14 +20,13 @@ pub(crate) struct DoorCase {
     approaches: Vec<Approach>,
     #[serde(rename = "move")]
     motion: Motion,
-    asks: Vec<[u16; 2]>,
-    contacts: Vec<Contact>,
-    stage: Vec<Stage>,
+    contacts: NonEmpty<Contact>,
+    stage: NonEmpty<Stage>,
 }
 
 #[derive(Deserialize)]
 struct Motion {
-    speed_x: String,
+    speed_x: Fixed,
     facing: Facing,
     #[serde(flatten)]
     pad: Pad,
@@ -97,20 +97,21 @@ struct Stage {
     restore: Option<CheckpointRestore>,
     unseal: Option<[u16; 2]>,
     fresh: Option<Fresh>,
-    contacts: Option<Vec<Contact>>,
-    transition: Vec<Transition>,
+    contacts: Option<NonEmpty<Contact>>,
+    transition: NonEmpty<Transition>,
 }
 
 #[derive(Deserialize)]
 struct Fresh {
-    contacts: Vec<Contact>,
+    contacts: NonEmpty<Contact>,
 }
 
 #[derive(Deserialize)]
-#[serde(untagged)]
-enum Contact {
-    Exit((Material, u16)),
-    Cell([Material; 1]),
+#[serde(deny_unknown_fields)]
+struct Contact {
+    at: [u16; 2],
+    block: Material,
+    exit: Option<DoorwayId>,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -232,7 +233,7 @@ impl DoorCase {
         rooms
     }
 
-    fn check_contacts(&self, rooms: &Rooms, live: &passage::Room, expected: &[Contact]) {
+    fn check_contacts(rooms: &Rooms, live: &passage::Room, expected: &NonEmpty<Contact>) {
         use types::{Block, GridCell, Span, World};
         let marked = room_loading::door_cells(
             &super::loader(rooms).unwrap(),
@@ -241,16 +242,16 @@ impl DoorCase {
             &live.content,
         )
         .unwrap();
-        assert_eq!(self.asks.len(), expected.len());
-        for (&[x, y], expected) in self.asks.iter().zip(expected) {
+        for &Contact {
+            at: [x, y],
+            block: material,
+            exit,
+        } in expected
+        {
             let at = GridCell::new(x, y).unwrap();
             let block = super::geometry(live).room().span(Span::one(at))()
                 .unwrap()
                 .block;
-            let (material, exit) = match expected {
-                Contact::Exit((material, id)) => (*material, Some(*id)),
-                Contact::Cell([material]) => (*material, None),
-            };
             assert_eq!(
                 block,
                 match material {
@@ -262,7 +263,7 @@ impl DoorCase {
                 .iter()
                 .find(|d| d.cell == Cell { x, y })
                 .and_then(|d| match d.leads {
-                    rooms::doors::Leads::Doorway { doorway, .. } => Some(doorway.0),
+                    rooms::doors::Leads::Doorway { doorway, .. } => Some(doorway),
                     rooms::doors::Leads::Nowhere => None,
                 });
             assert_eq!(through, exit);
@@ -446,12 +447,12 @@ impl Approach {
         samus.pose.body = self.body;
         samus.pose.action = self.action;
         samus.choices = player::movement::Choices::starting_in(samus.pose);
-        samus.run.way = if motion.speed_x.starts_with('-') {
+        samus.run.way = if motion.speed_x.negative() {
             types::Side::Left
         } else {
             types::Side::Right
         };
-        samus.run.speed = movement::fixed_value(motion.speed_x.trim_start_matches('-'));
+        samus.run.speed = motion.speed_x.size();
         samus
     }
 
@@ -481,7 +482,7 @@ pub(crate) fn run(case: &DoorCase) {
     let program = &assets.looks.door_program;
     let mut rooms = case.rooms(assets.rooms, None);
     let mut live = super::load(&rooms, program).unwrap();
-    case.check_contacts(&rooms, &live, &case.contacts);
+    DoorCase::check_contacts(&rooms, &live, &case.contacts);
     let mut checkpoint = None;
     let mut saved_cuts = None;
     for stage in &case.stage {
@@ -501,7 +502,7 @@ pub(crate) fn run(case: &DoorCase) {
         }
         if stage.restore.is_some() {
             let mut fresh = super::load(&rooms, program).unwrap();
-            case.check_contacts(&rooms, &fresh, &stage.fresh.as_ref().unwrap().contacts);
+            DoorCase::check_contacts(&rooms, &fresh, &stage.fresh.as_ref().unwrap().contacts);
             assert_ne!(fresh.blocks.cells, live.blocks.cells);
             fresh.restore(checkpoint.as_ref().unwrap()).unwrap();
             assert_eq!(fresh.blocks.cells, live.blocks.cells);
@@ -515,7 +516,7 @@ pub(crate) fn run(case: &DoorCase) {
             );
         }
         if let Some(contacts) = &stage.contacts {
-            case.check_contacts(&rooms, &live, contacts);
+            DoorCase::check_contacts(&rooms, &live, contacts);
         }
         let cuts: Vec<_> = stage
             .transition

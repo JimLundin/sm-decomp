@@ -56,6 +56,24 @@ impl<const N: u16> Holds<N> for num::NonZeroU16 {
     const VALUE: Option<Self> = Self::new(N);
 }
 
+#[must_use]
+#[expect(
+    clippy::as_conversions,
+    reason = "every u8 fits usize and From is unavailable in const functions"
+)]
+pub const fn byte_index(value: u8) -> usize {
+    value as usize
+}
+
+#[must_use]
+#[expect(
+    clippy::as_conversions,
+    reason = "every u16 fits usize and From is unavailable in const functions"
+)]
+pub const fn word_index(value: u16) -> usize {
+    value as usize
+}
+
 const fn byte(number: u16) -> Option<u8> {
     match number.to_be_bytes() {
         [0, low] => Some(low),
@@ -81,6 +99,11 @@ impl<S: Holds<MIN> + Holds<MAX>, const MIN: u16, const MAX: u16> Bounded<S, MIN,
     const ENDS: Option<(S, S)> = match (<S as Holds<MIN>>::VALUE, <S as Holds<MAX>>::VALUE) {
         (Some(lowest), Some(highest)) if MIN <= MAX => Some((lowest, highest)),
         _ => None,
+    };
+    pub const COUNT: usize = if Self::holds_values() {
+        word_index(MAX).strict_sub(word_index(MIN)).strict_add(1)
+    } else {
+        0
     };
     pub const LOWEST: Self = Self::constant::<MIN>();
     pub const HIGHEST: Self = Self::constant::<MAX>();
@@ -265,6 +288,9 @@ macro_rules! bounded_quantity {
         $visibility struct $name($crate::bounded::Bounded<$storage, $min, $max>);
 
         impl $name {
+            $visibility const COUNT: usize =
+                $crate::bounded::Bounded::<$storage, $min, $max>::COUNT;
+
             #[must_use]
             $visibility const fn new(
                 number: $number,

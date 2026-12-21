@@ -470,16 +470,17 @@ fn starts_by(door: Option<DoorwayId>) -> data::assets::start::Starts {
         area: data::room::Area::Ceres,
         number: 0,
     };
-    data::assets::start::Starts {
-        places: Vec::from([data::assets::start::StartPlace {
+    data::assets::start::Starts::new(
+        Vec::from([data::assets::start::StartPlace {
             key,
             room: Some(CERES_ELEVATOR_ROOM),
             doorway: door,
             view: (0, 0),
             her: (0x80, 0x48),
         }]),
-        named: Vec::new(),
-    }
+        Vec::new(),
+    )
+    .unwrap()
 }
 
 #[test]

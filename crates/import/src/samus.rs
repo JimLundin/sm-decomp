@@ -155,15 +155,16 @@ pub fn from_tables(tables: &Tables) -> Result<SamusAssets, Refused> {
             })
         })
         .collect::<Result<_, Refused>>()?;
-    Ok(SamusAssets {
-        sheet: SpriteSheet {
+    SamusAssets::new(
+        SpriteSheet {
             sprites: pools.sprites,
             uploads,
         },
         clips,
         unkeyed,
-        chest: CHEST,
-    })
+        CHEST,
+    )
+    .map_err(|fault| Refused::new(fault, Why::Layout))
 }
 
 #[derive(Default)]

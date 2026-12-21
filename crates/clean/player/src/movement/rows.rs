@@ -220,7 +220,7 @@ pub struct Row {
     pub next: Next,
     pub effects: &'static [Effect],
     pub beats: &'static [RowId],
-    pub beats_unless: &'static [Beat],
+    pub beats_unless: Option<Beat>,
     pub aim_step: AimStep,
     pub place: RowPlace,
 }
@@ -320,7 +320,7 @@ pub const NO_CHANGE: Row = Row {
     next: KEEP_POSE,
     effects: &[],
     beats: &[],
-    beats_unless: &[],
+    beats_unless: None,
     aim_step: AimStep::KeepsPlace,
     place: RowPlace::Pad,
 };

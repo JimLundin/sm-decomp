@@ -38,7 +38,6 @@ pub enum ImportFault {
     Missiles,
     Weapons(crate::weapons_projectiles_bridge::Fault),
     Hud,
-    AreaMap(Area),
     Admission(AdmissionFault),
     Ridley,
     Start,
@@ -149,7 +148,7 @@ impl Content {
                 OpeningHud::Load => Some(opening(&assets.screens.opening)?),
                 OpeningHud::Omit => None,
             },
-            map: area_map(&assets.screens.maps, intake.area)?,
+            map: area_map(&assets.screens.maps, intake.area),
             start: arrival::start(
                 &assets.start,
                 assets
@@ -187,19 +186,10 @@ pub const fn hud_pictures(pictures: data::assets::hud::HudPictures) -> HudPictur
     }
 }
 
-pub fn area_map(maps: &data::map::AreaMaps, area: Area) -> Result<HerMap, ImportFault> {
-    use data::map::{MAP_PICTURE_COLUMNS, MAP_ROWS};
-
-    let fault = || ImportFault::AreaMap(area);
-    let map = maps
-        .0
-        .iter()
-        .find(|map| map.area == data::room::Area::from(area))
-        .ok_or_else(fault)?;
-    let columns = usize::from(MAP_PICTURE_COLUMNS);
-    if map.pictures.len() != columns.wrapping_mul(usize::from(MAP_ROWS)) {
-        return Err(fault());
-    }
+#[must_use]
+pub fn area_map(maps: &data::map::AreaMaps, area: Area) -> HerMap {
+    let map = maps.get(area);
+    let columns = usize::from(data::map::MAP_PICTURE_COLUMNS);
     let mut pictures = MapPictures::default();
     let looks = (0..)
         .zip(map.pictures.chunks_exact(columns))
@@ -207,10 +197,10 @@ pub fn area_map(maps: &data::map::AreaMaps, area: Area) -> Result<HerMap, Import
     for (place, look) in looks {
         pictures.set(place, look);
     }
-    Ok(HerMap {
+    HerMap {
         pictures,
         charted: map_cells(&map.station),
-    })
+    }
 }
 
 pub(crate) fn map_cells(cells: &data::map::MapCells) -> MapCellSet {

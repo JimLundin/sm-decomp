@@ -9,7 +9,7 @@ pub enum ReturnDissolve {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ShotId(pub u8);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 pub enum ShotKind {
     Missile,
     SuperMissile,

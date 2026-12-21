@@ -287,7 +287,7 @@ impl After {
                     Some(StationActor::Room(RoomActor::Door(_)))
                 )
             })
-            .flat_map(|receipt| std::iter::repeat_n(receipt.at.ordinal(), receipt.sounds.len()))
+            .flat_map(|receipt| std::iter::repeat_n(receipt.at.ordinal(), receipt.sounds().len()))
             .collect();
         compare(
             differences,

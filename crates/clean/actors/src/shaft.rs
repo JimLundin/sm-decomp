@@ -94,7 +94,7 @@ impl<'figure> ActorPictures<'figure> {
     ) -> Option<Self> {
         let mounted = turns
             .iter()
-            .filter_map(|turn| Some((turn.at, turn.vent?.mounted()?.participation())));
+            .filter_map(|turn| Some((turn.at, turn.vent()?.mounted()?.participation())));
         if !mounted
             .clone()
             .map(|(at, _)| at)

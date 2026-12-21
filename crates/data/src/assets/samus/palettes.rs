@@ -1,23 +1,8 @@
 pub use types::{Beam, Set};
 
 use crate::assets::art::{BLACK_ROW, RowColours};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct Suits {
-    pub power: RowColours,
-    pub varia: RowColours,
-    pub gravity: RowColours,
-}
-
-impl Default for Suits {
-    fn default() -> Self {
-        Self {
-            power: BLACK_ROW,
-            varia: BLACK_ROW,
-            gravity: BLACK_ROW,
-        }
-    }
-}
+use enum_map::EnumMap;
+use types::suit::Suit;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct BeamPalette {
@@ -27,7 +12,8 @@ pub struct BeamPalette {
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SamusPalettes {
-    pub suits: Suits,
+    #[serde(with = "types::suit::rows")]
+    pub suits: EnumMap<Suit, RowColours>,
     pub hurt: RowColours,
     pub cinematic_grey: RowColours,
     pub beams: Vec<BeamPalette>,
@@ -36,7 +22,7 @@ pub struct SamusPalettes {
 impl Default for SamusPalettes {
     fn default() -> Self {
         Self {
-            suits: Suits::default(),
+            suits: EnumMap::from_fn(|_| BLACK_ROW),
             hurt: BLACK_ROW,
             cinematic_grey: BLACK_ROW,
             beams: Vec::new(),
