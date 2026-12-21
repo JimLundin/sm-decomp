@@ -12,10 +12,11 @@ This entry covers selected ordinary power-shot work and the order of effect
 offers in admitted room and passage work. [Room population](population-schedule.md)
 owns visits and supplies the actor contributions. [Ordinary running](running-frame.md)
 owns the player samples. The player, Health, HUD, Rooms and the actors own
-when they have something to offer. [Sound](../audio/audio-sender.md) owns queue admission
-and delivery. Flow admits gameplay work and service. Projectile rules,
-collision rules and sprite encoding keep their own work. The separately
-admitted shot and block effects keep their own producers and comparisons.
+when they have something to offer. The [sender](../audio/audio-sender.md#effectjoins)
+decides which offers join the queue. [Audio transport](../audio/audio-transport.md#requestdelivery)
+delivers the oldest queued cue and waits for its reply. Flow admits gameplay work and service.
+Projectile rules, collision rules and sprite encoding keep their own work.
+The separately admitted shot and block effects keep their own producers and comparisons.
 The [room turn](room-work.md#roomwork) determines which owners participate.
 
 | Exchange | Receiver and type |
